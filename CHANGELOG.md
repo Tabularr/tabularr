@@ -340,11 +340,13 @@ changed offers to restore the backup the update made before it changed anything.
   *Episode: No Episode Number*, with each such file on the series' card beside its path and the name
   to rename it to, and the Overview counts them. Once the file is renamed, the next scan takes the
   series off the view.
-- **Docs — The home page shows Set Episode Order in Media Servers and New Subtitles.** A section of
-  the home page shows Set Episode Order in Media Servers, which sets the episode order of a series
-  in Plex, Jellyfin, and Emby, with each file beside the episode the server shows now and the one it
-  will show, and a New Subtitles section shows the list's alerts beside *Fix* in Edit Subtitles
-  repairing broken music notes and removing advertisements.
+- **Docs — The home page shows Set Episode Order in Media Servers, New Subtitles, and Sync to
+  Audio.** A section of the home page shows Set Episode Order in Media Servers, which sets the
+  episode order of a series in Plex, Jellyfin, and Emby, with each file beside the episode the
+  server shows now and the one it will show, and a New Subtitles section shows the list's alerts
+  beside *Fix* in Edit Subtitles repairing broken music notes. Under New Subtitles, a row says what
+  Sync to Audio in Edit Subtitles does, beside a picture of a real check that moves every line of a
+  subtitle 22.2 seconds earlier to where people speak.
 - **UI — The New Group and Edit Group dialogs on the Title Tags page show what the group will look
   like.** A Preview row shows the group as the list of groups on the left of the page shows it,
   with its icon or color and its number of tags, beside the chip of a tag that follows the group's
@@ -547,6 +549,15 @@ changed offers to restore the backup the update made before it changed anything.
   script tasks' public set, so a script task that reads Sonarr or Radarr through
   `MediaManagerFiles` opens its message, as the built-in tasks do, with one sentence that names
   each media manager it could not read, with why.
+- **UI — Each change label of a row in Fix says what changed the cue.** Point at a label such as
+  *Rewritten*, *Removed*, or *Retimed*, or move to it with the Tab key, and a tooltip gives one
+  sentence for each rule that changed that cue, such as "Repair Text Errors closed an italic tag the
+  cue opened and never closed." A cue whose Before and After look the same now says why it changed.
+- **UI — Label in Edit Subtitles lists the cues of the subtitle you pick.** Right under the rows, a
+  list shows the number, start time, and text of each cue of the first row, or of the row you click,
+  so you can read a subtitle before you set its language. The list changes nothing.
+- **UI — Fix writes Empty on the Before and After sides of a cue that shows no words.** A cue that
+  holds nothing, only spaces, or only tags a player hides used to leave its Before side blank.
 
 ### Changed
 
@@ -560,10 +571,10 @@ changed offers to restore the backup the update made before it changed anything.
 - **UI — Each view of Metadata Matches is named by a short term for its state.** Title Matching's
   views are *No Match*, with its halves *With Candidates* and *No Candidates*, *Missing TMDB* and
   its siblings, *Moved*, *Matched TMDB* and its siblings, *Set by You*, and *Hidden*. Episode
-  Matching's are *No Match*, with its halves *Wrong Order* and *No Matching Order*, *No Episode
+  Matching's are *No Match*, with its halves *Wrong Order* and *No Perfect Match*, *No Episode
   Number*, *Missing a Match*, *Not Fetched*, *No Episodes*, *Matched*, *Hidden*, *Set by You*, and
   *Set in Media Servers*. The area Media Server Episodes is *Media Server Matching*, with one page,
-  *No Match*, and its halves *Wrong Order* and *No Matching Order*, and Compare Providers' Missing
+  *No Match*, and its halves *Wrong Order* and *No Perfect Match*, and Compare Providers' Missing
   Titles is *Only on TVDB* or *Only on TMDB*. Each area's page has *Show What Each View's Name
   Means*, which lists its terms with what each one means, and the manual lists them all, with the
   halves of each No Match page. Outside its own list a view is named with its area's short name,
@@ -686,10 +697,10 @@ changed offers to restore the backup the update made before it changed anything.
   *Download* button.
 - **UI — No dot sets two parts of a line apart.** A line of parts, such as a size, a date, and a
   count, sets them apart by a gap, and parts inside one sentence read as words. The top bar's
-  *Tasks* shows its name at all times, as *Settings* does, with the count beside it while tasks
-  run, so the bar no longer shifts when a task starts or ends. The row of the episode order Tabularr
-  uses on an episode order card is bold in every cell, with its tag in normal weight. The first
-  scan's notices and the search options say *Media Table* where they said Media page.
+  *Tasks* shows its name at all times, as *Settings* does, with the count beside it while tasks run,
+  so the bar no longer shifts when a task starts or ends. The row of the episode order Tabularr uses
+  on an Episode Matching card is bold in every cell, with its tag in normal weight. The first scan's
+  notices and the search options say *Media Table* where they said Media page.
 - **Performance — The Set Episode Order in Plex and Pin to TVDB dialogs read a series without
   reading anyone's watch history.** The preview read the series once for every account on the
   server, one account after another, which took 24.7 seconds on a server with 64 accounts while
@@ -713,8 +724,8 @@ changed offers to restore the backup the update made before it changed anything.
   provider, and Match with only the rows that differ and their Edit on buttons. The confirmation
   no longer repeats the title, as in "Confirmed as this title's TMDB record.", and names the title
   Tabularr knows only when its name or year differs from the record's.
-- **UI — An episode order card on Metadata Matches shows one order at a time and what it would do in
-  Tabularr, on each media server, and in your files.** Under Episode Matching, the line under a
+- **UI — An Episode Matching card on Metadata Matches shows one order at a time and what it would do
+  in Tabularr, on each media server, and in your files.** Under Episode Matching, the line under a
   series' name says whether the series continues, how many seasons and episodes it has, and its TMDB
   and TVDB IDs with their links and copy buttons. A blue note under the title says only what the
   table cannot show, such as that no order has every file at its number, with the closest order and
@@ -799,10 +810,15 @@ changed offers to restore the backup the update made before it changed anything.
 - **Docs — The website's pictures show Tabularr as it is now.** The pictures of the Task Monitor,
   the Run Task dialog, the detail band with its Metadata line, Episode Matching, the Libraries page,
   the Help page, the preset builders, Edit Subtitles, and the others that changed since the release
-  are taken again. The home page shows The Office waiting under *Title: No Match* on Metadata
-  Matches with the details of its first candidate open, Slam Dunk's Episode Matching card, and
-  Batman: The Brave and the Bold in Compare Episodes, and its three preset builder pictures line up
-  at one size. The *Your first hour* guide shows Setup's own *Add Library* dialog.
+  are taken again in both themes. The first picture of the home page shows the Tabularr Default
+  style pack, and the track columns show rows that hold about as many tracks as each other. The home
+  page shows The Office waiting under *Title: No Match* on Metadata Matches with the details of its
+  first candidate open, Slam Dunk's Episode Matching card under *Episode: No Match (Wrong Order)*,
+  Batman: The Brave and the Bold in Compare Episodes, and Set Episode Order moving Slam Dunk from
+  TMDB's Netflix order to its Saga Española order, which makes 89 files right and none wrong, and
+  its three preset builder pictures line up at one size. New Subtitles shows four subtitles with a
+  green check among the alerts, and Fix shows the music notes that a wrong encoding broke repaired.
+  The *Your first hour* guide shows Setup's own *Add Library* dialog.
 - **UI — The switch at the top of a settings page reads Show Advanced.** It read *Show advanced*.
 - **UI — Menu items and choices take one name each.** The preset menus end with *Edit Column
   Presets…*, *Edit Filter Presets…*, and *Edit Style Presets…*, the style builder's choice is *Show
@@ -862,10 +878,10 @@ changed offers to restore the backup the update made before it changed anything.
   name the versions their steps are for and say what `127.0.0.1:7676:7676` allows. The Windows
   installer guide folds Windows Firewall's details away, Sign In and Secure It edits a Docker
   install's settings inside its volume, Behind a Reverse Proxy gives Arch Linux's nginx the
-  `include` line it lacks, and Your First Hour counts nine steps, has a tab for the Mac, and says
-  what *Fast Scan Only* does. The guides drop the steps for installs older than the first release,
-  state facts rather than test reports, and link to Choose the Address wherever a container's
-  Sonarr, Radarr, or Bazarr needs another address.
+  `include` line it lacks, and the *Your first hour* guide counts nine steps, has a tab for the Mac,
+  and says what *Fast Scan Only* does. The guides drop the steps for installs older than the first
+  release, state facts rather than test reports, and link to Choose the Address wherever a
+  container's Sonarr, Radarr, or Bazarr needs another address.
 - **Performance — A filter you used before is quick again on every request of the Media table.**
   Tabularr answers the browser with two workers, and the browser asks for the first two blocks of
   the table at once, so each worker worked out a filter on its own. Tabularr now keeps what the
@@ -1453,7 +1469,7 @@ changed offers to restore the backup the update made before it changed anything.
   numbers a series by.** A series is Episode: Matched when the order Tabularr numbers it by, of TMDB
   or of TVDB, has every file at its episode number, whatever a media server shows. Otherwise it is
   under Episode: No Match, with a switch inside the page between Wrong Order, where another order of
-  either provider has every file, and No Matching Order, where none has. A media server no longer
+  either provider has every file, and No Perfect Match, where none has. A media server no longer
   decides where a series is listed, so Episode: Kept on TVDB is gone, and Pin to TVDB… stays in the
   right-click menu of several series. A series matched on TVDB alone now has its card, Episode:
   Missing TMDB is now Episode: Missing a Match and holds a series with neither provider's episodes,
@@ -1892,18 +1908,23 @@ changed offers to restore the backup the update made before it changed anything.
   another order that has every file at its own episode number. The run writes the hints of the
   order Plex shows the series in, whether it starts from Run Task or from an Episode Matching card.
 - **Docs — The website's home page leads with the MediaInfo of every track.** The line under the
-  headline reads "Tabularr reads the MediaInfo of every track in your files and shows it beside data
-  from your media apps." It names no app, because the Works with logos below the picture name them.
-- **Docs — The home page's description for search engines leads with the MediaInfo of every
-  track.** It names Sonarr, Radarr, Plex, Jellyfin, and Emby, where it named Sonarr, Radarr, and
-  Plex, and ends with "Find and manage your media from one table."
-- **Docs — The README leads with the MediaInfo of every track.** Its first paragraph says that
-  Tabularr places the MediaInfo of every audio, video, and subtitle track beside what Sonarr, Radarr,
-  Plex, Jellyfin, and Emby know about each file, and the first item of What it does describes the
-  track columns, with a link to the manual's page on columns.
+  headline reads "Tabularr reads the MediaInfo of every track in your files and the data from your
+  media apps, and puts it all at your fingertips." It names no app, because the Works with logos
+  below the picture name them.
+- **Docs — The home page's description for search engines leads with the MediaInfo of every track.**
+  It reads "Tabularr reads the MediaInfo of every track in your files and the data from Sonarr,
+  Radarr, Lidarr, Plex, Jellyfin, and Emby, and puts it all at your fingertips. Find and manage your
+  media from one table." It names Lidarr, Jellyfin, and Emby, where it named Sonarr, Radarr, and
+  Plex.
+- **Docs — The README leads with the MediaInfo of every track.** Its first sentence reads "Tabularr
+  reads the MediaInfo of every track in your files and the data from Sonarr, Radarr, Lidarr, Plex,
+  Jellyfin, and Emby, and puts it all at your fingertips." The first item of What it does describes
+  the track columns, with a link to the manual's page on columns.
 - **Deploy — The descriptions of the Debian and RPM packages and of the Linux app lead with the
-  MediaInfo of every track.** They name Sonarr, Radarr, Plex, Jellyfin, and Emby, where they named
-  Sonarr, Radarr, Lidarr, and Plex, and say cleaning subtitles where they said fixing subtitles.
+  MediaInfo of every track.** They open with the README's first sentence, "Tabularr reads the
+  MediaInfo of every track in your files and the data from Sonarr, Radarr, Lidarr, Plex, Jellyfin,
+  and Emby, and puts it all at your fingertips.", so they name Jellyfin and Emby beside the apps
+  they named, and they say cleaning subtitles where they said fixing subtitles.
 - **UI — Read New Subtitles says what it read in plain sentences.** Its message on the Task
   Dashboard reads "Read 1 new subtitle. Its alerts show on the New Subtitles page."
 - **UI — An alert in Edit Subtitles says only what a click opens.** The tooltip of an alert at the
@@ -1981,19 +2002,194 @@ changed offers to restore the backup the update made before it changed anything.
 - **UI — Media Server Matching lists each series a media server shows wrong as its Episode Matching
   card.** *Wrong Episodes* and *Waiting for Episode Matching* became one page, *Media Server: No
   Match*, which judges Plex, Jellyfin, and Emby alike, each on its own, with a switch between *Wrong
-  Order*, where an order the server offers has every file, and *No Matching Order*, where none does.
+  Order*, where an order the server offers has every file, and *No Perfect Match*, where none does.
   The count in a server's column of a card opens *Set Episode Order* with the wrong files marked,
-  and *Hide* on a card hides every wrong file of the series, which *Hidden* lists with *Unhide*.
+  and *Hide* on a card hides every wrong file of the series, which *Hidden* lists with *Unhide*. Its
+  count is teal, like the counts of *Title: No Match* and *Episode: No Match*. Export Table as CSV
+  on the No Perfect Match half of *Media Server: No Match* saves
+  `media-server-no-perfect-match.csv`.
 - **UI — Title: No Match takes in To Decide.** Title Matching lists every title that Tabularr could
   not match by itself on a provider it needs on one page, Title: No Match, with a switch between
   With Candidates, where you choose the right one of the candidates a search found, and No
   Candidates, where a search by the folder's name found nothing. The page opens on the half that
-  holds titles, its count and its Suggested box count both halves, and the address of To Decide
-  opens the With Candidates half.
-- **UI — The Matches menu of each area parts the pages that wait for you from the lists.** A
-  divider under Title Matching, Episode Matching, and Media Server Matching separates the pages
-  whose teal counts wait for a person from the pages below them, and Title: Moved stands above it
-  with Title: No Match.
+  holds titles, and its count and its Suggested box count both halves. The old address of To Decide,
+  with `view=review`, reads as an unknown view.
+- **Connections — A sync that would release every title of a connection releases none.** When
+  Sonarr, Radarr, or Lidarr lists none of the titles Tabularr holds for it, as after a wrong path
+  mapping, Tabularr keeps all of them as managed by that connection and says why in the log and on
+  the Events page. The titles one sync releases are released together or not at all.
+- **Library — Tabularr never moves a series to an episode order with no file at its number.** A
+  scan, a sync, or a media server's order passes over an order that has none of the series' files at
+  the same episode number, and the series keeps the order it has. Aired is never passed over.
+- **UI — Media Server Matching judges a series by every library of a Plex server that holds it.** A
+  series that Plex holds in two libraries is judged by every row, and a series whose order Tabularr
+  has not read from the server yet counts as unknown rather than as not shown.
+- **UI — Set Episode Order counts Jellyfin and Emby from a fresh copy of the order.** The forecast,
+  the message after the run, and the warnings that follow read the provider's order again, and where
+  Tabularr cannot tell where a file goes, because the order lists no episode for it, or cannot match
+  the episode the order lists to the one the file holds, they say so. The *Will Show* column of the
+  dialog writes episode titles.
+- **UI — Write .plexmatch Files says why it wrote nothing.** The task checks each series before it
+  writes, and when no file gets a line, its row in the task monitor says why, for example that each
+  number a line would give belongs to another file. The series' card on Episode Matching then keeps
+  its *Write .plexmatch Files* button off, with that reason as its tooltip, until a sync of the Plex
+  server changes the series or you say which episode a file holds.
+- **UI — A New Subtitles row whose check against the audio waits has no green check.** While the
+  check waits, the row shows that it is checking and is not under *No Alerts* in the Alerts filter,
+  because the check can still find something.
+- **Processing — Sync Subtitles from Bazarr to the Audio changes only a subtitle that still waits.**
+  It leaves a subtitle you checked or ignored, and one listed again after its check was asked for.
+- **UI — Fix names its last two steps *Overlap Removal* and *Empty Cue Removal*.** The step that
+  removes the cues a fix left empty was called *Empty line removal* in 0.1.0-beta, and the step that
+  removes overlaps in an MP4 was written *Overlap removal*, so both now read in the capitals of the
+  steps beside them, and the Fix Subtitle Files page names the empty cue step the same way.
+- **UI — A subtitle task says in plain words which subtitle it picked and why.** The note under a
+  file in Staged Files, the task monitor, and the run's log, which read like *Subtitle 1 selected:
+  Track languages: en; Track formats: ass, srt*, now reads like *Tabularr picked subtitle 1
+  (English, ASS), because the run works on English tracks in ASS or SRT.* A subtitle the run does
+  not pick says which language, format, position, or track role left it out.
+- **UI — Fix names a cue it cannot read *Unreadable Cue*.** The label read *Unreadable cue*, in
+  other capitals than the steps beside it.
+- **UI — Extract Audio, Remove Audio Tracks, and Remove Subtitle Tracks say in plain words which
+  track they picked and why.** A note such as *Audio 4 selected: Not in Audio Languages to Keep* now
+  reads *Tabularr picked audio 4 (French, AC3) to remove, because its language, French, is not in
+  Audio Languages to Keep.*, and a file that keeps every track says which rule would remove each one
+  the same way. A kept track's note names the setting that keeps it, such as *Tabularr did not pick
+  audio 1 (English, AAC), because its language, English, is in Audio Languages to Keep.*, and names
+  the codecs, formats, and channel limits that keep a track, Keep Forced Subtitles for a forced
+  subtitle, and Remove Undetermined for a track with no language. A channel limit is said as two
+  facts, such as *it has 6 channels, and Minimum Channels to Keep is 6*. Only a track no setting
+  names says that no removal option names it.
+- **UI — Convert Embedded ASS to SRT and Convert Embedded VTT to SRT say which subtitles they pick
+  only to clean.** With Clean Subtitles After Conversion on, a note says *Tabularr picked subtitle 2
+  (English, SRT) to clean beside the conversion*, and a video with nothing to convert says Tabularr
+  did not pick its other subtitles, because it cleans them only beside a conversion, where the notes
+  said it picked them and the result then said nothing changed.
+- **UI — A series' Order tab and a card that moved name the half of Episode: No Match.** The Order
+  tab says *Episode: No Match (Wrong Order)* or *Episode: No Match (No Perfect Match)*, and a card
+  whose series moved to the other half says which of the two it now belongs in. *Media Server: No
+  Match* names its halves the same way.
+- **UI — Set Order says that a media server no longer lists an order.** When Plex, Jellyfin, or Emby
+  has stopped offering the order a series was asked to show, the refusal says *Plex no longer lists
+  this order.*, with the name of the server that refused.
+- **UI — The Add Library Path dialog names the work folder a path is inside.** The line under the
+  Path field says *This path is inside the work folder "{name}" at "{path}". Remove the work folder
+  first.*, with the path written as Show Paths As says, and a save of such a path is refused at the
+  Path field.
+- **UI — The Result of the Tracks Preset Builder says when it shows your edits in Edit Tracks.** A
+  preset that changes nothing yet says *This preset changes nothing yet. The tracks below show your
+  edits in Edit Tracks.* when you edited tracks by hand, and keeps its old note when you did not.
+- **UI — The Result of the Tracks Preset Builder shows a track's whole title.** A title too long for
+  its line goes on to a second line rather than being cut, and the language and the flags stay on
+  the first.
+- **UI — Each Plex server that holds a series has its own column in the season table.** With two
+  Plex servers, the table of an Episode Matching card and of the Order tab shows *In* and the
+  server's name for each, where it showed one *In Plex* column.
+- **Processing — Sync to Audio leaves a subtitle alone when its parts cross.** When the audio lines
+  a subtitle up in parts that cross one another over more than 1 percent of its lines, Sync to Audio
+  and the method Against the Audio of both sync tasks now move no line and say why, such as "the
+  audio lines the subtitle up in parts that cross one another, so 18 of its 1,499 lines would start
+  before lines that come earlier in the subtitle". Such answers were more often wrong than right,
+  and a wrong one could leave a subtitle that was nearly in sync far worse. The step writes the new
+  times of such an answer as unchanged, and the New Subtitles row shows *No sync found*.
+- **UI — Edit Tracks' Flags menu writes each flag's full name, and its Language box writes None.**
+  The Flags menu of a selection names Hearing Impaired (SDH) and Visually Impaired (AD) as a track's
+  flags do, and is wider so each name keeps its state beside it, while the SDH chip of the Select
+  bar stays short. An empty Language box reads None.
+- **UI — A flag Tabularr has not read says what that means.** The tooltip of such a flag in Edit
+  Tracks now ends "Tabularr has not read whether the file sets this flag, so the flag stays as the
+  file has it unless you turn it on or off."
+- **UI — The bar of a selection on New Subtitles lists its actions in the order of a row's
+  buttons.** The bar now reads Ignore, Review, Move to Trash, and Mark as Checked, so Review, the
+  trash, and Checked stand in the order each row shows them.
+- **UI — Every row of New Subtitles shows the same buttons in the same places.** A subtitle that
+  waits shows Delete and Blacklist, Review, the trash button, and Checked, in that order, so Delete
+  and Blacklist now comes before Review. A button that does not apply to a subtitle stays in its
+  place, turned off, and its tooltip says why, such as that no subtitle manager offers Delete and
+  Blacklist for the subtitle, or that a subtitle inside the video is removed with Edit Tracks, so no
+  row leaves an empty space where a button goes. The keyboard still reaches a button that is turned
+  off, Ask Bazarr to Sync in the Alerts column and the strip's own Ask Bazarr to Sync and Delete and
+  Blacklist in Edit Subtitles included, so a screen reader reads its reason too. While no subtitle
+  manager is connected, no row shows Delete and Blacklist. A row drawn again on its own, such as one
+  that gains Delete and Blacklist once Tabularr reads Bazarr's history of its subtitle, keeps the
+  same places.
+- **UI — An alert you can click on New Subtitles is a button.** In the Alerts column of New
+  Subtitles and in the strip of Edit Subtitles that repeats a subtitle's alerts, an alert that opens
+  a step of Edit Subtitles, such as an alert that the lines run late or that ads were found, has the
+  corner, hover, and keyboard focus of the buttons beside it and keeps the color of its alert. A
+  label that only reports, such as Timing check waiting, keeps the rounded shape of a label, so you
+  can tell what you can click from what only tells you something.
+- **UI — A check against the audio that found nothing to change is drawn lighter on New Subtitles.**
+  No sync found, Too few lines, Only a dub, and Audio not read now have lighter text and a lighter
+  edge in the Alerts column, because they leave nothing to do, so they no longer look like the Sync
+  to Audio button of a subtitle whose check found a change. Each still opens Sync to Audio when you
+  click it.
+- **UI — The strip of Edit Subtitles names a step without the dialog it stands in.** In the strip,
+  the tooltips of Ads found, Long lines, Text errors, and May be forced now say "Clean removes it",
+  "Fix wraps it", "Fix repairs it", and "Label marks it as forced", where they named Edit Subtitles
+  though you are already in it, and the tooltips of Ignore and Checked end with a period. The New
+  Subtitles page keeps its own words.
+- **UI — The tooltips of the buttons on New Subtitles end with a period.** On a row, the tooltips of
+  Review, Checked, Move to Trash, Delete and Blacklist, Sync to Audio, Check Against Audio, Ask
+  Bazarr to Sync, Still Fits the Video, Basic Sync, Compare, and Stop Ignoring, and of the Always
+  Check Against Audio link, and in the strip of Edit Subtitles, those of Ask Bazarr to Sync and
+  Still Fits the Video, now end with a period, as the tooltips of the alerts beside them do.
+- **UI — A button that Library Access turns off says where to change it in the banner's words.** Its
+  tooltip now reads "Library Access is read only. Change it in Settings → General to allow file
+  changes.", where it said "Change it on Settings → General", while the banner above it said "Change
+  it in Settings → General."
+- **Processing — The Long lines alert on New Subtitles opens Fix with only Wrap Long Lines.** Fix
+  opens with Wrap Long Lines and Keep Line Breaks on and every other option off, so its After shows
+  the wrapped lines alone. Fix Options shows which options are on, and you can still change them
+  there. Fix opened any other way keeps its preset.
+- **Processing — Restyle Punctuation and Capitals repairs Greek text that a wrong character set
+  broke.** It removed such text, so a cue such as "Ξ“ΞµΞΉΞ± ΟƒΞΏΟ…" lost its words. It now turns the
+  text back into the Greek it was, "Γεια σου", and removes only a run that cannot be turned back
+  because a byte of it was lost. The change label's tooltip says which it did.
+- **UI — The flags Hearing Impaired (SDH) and Visually Impaired (AD) are written alike everywhere.**
+  Label wrote "Hearing impaired (SDH)" and "Visual impaired (AD)", and Edit Tracks wrote "Visual
+  Impaired".
+- **UI — Label in Edit Subtitles writes None for a subtitle with no language.** It wrote "none".
+- **Processing — The Text errors alert on New Subtitles opens Fix with only the text repairs.** Fix
+  opens with Repair Text Errors and the text corrections of Subtitle Cleaning on and every option
+  that retimes, merges, splits, wraps, moves, restyles, or removes anything else off, so its After
+  shows the text repairs alone. Fix Options shows which options are on, and you can still change
+  them there. Fix opened any other way keeps its preset.
+- **UI — The language list of Label in Edit Subtitles writes each language as Edit Tracks does.** An
+  entry writes the language's code and then its name, such as "en English", where it wrote "EN
+  (English)".
+- **UI — A language alert on New Subtitles opens Label with that language set.** *English, no tag*
+  and *Reads as English* set the row's language to English, and *May be forced* sets the row's role
+  to Forced. You can still change either, and nothing is written until you apply. Label opened any
+  other way starts as before.
+- **UI — The Matches menu marks the No Match page of each area with an icon.** Title: No Match,
+  Episode: No Match, and Media Server: No Match each start with the small person with a check mark
+  of the Needs a Match band, in the menu and in the tabs a narrow window shows. Title: Moved stays a
+  plain row with its teal count.
+- **UI — The switch of Episode: No Match and Media Server: No Match leads the line with Compare and
+  the search.** The pages are laid out as Title: No Match is, with the same space under the heading,
+  and Export Table as CSV stands under Set Episode Order or Undo All at the right of the heading.
+- **UI — Set Episode Order in Media Servers ends with a short message.** The message counts the
+  files a media server's list of the order puts at another episode and leaves their names to the log
+  of the run. It names the pages a series is listed on now as the Matches menu names them, such as
+  Episode: No Match (Wrong Order) and Episode: Set in Media Servers, and a name that ends in a full
+  stop, a question mark, or an exclamation mark gets no second full stop.
+- **UI — The language list of Edit Tracks writes each language as "yi Yiddish".** Every language in
+  the main list is written as its code and its name, as the other lists of the dialog write it.
+- **Processing — The {language_name} token writes the region of a regional language tag.** A track
+  tagged pt-BR is named Portuguese (Brazil) and en-US English (United States), by the token and by
+  Track Names on Language Name, in the track names that Edit Tracks and a Tracks preset write and in
+  the preset builder's example.
+- **Docs — The home page's headings say what Tabularr does.** The section on the data of other apps
+  is labeled Sources, is headed "Every source, on the same row", and says "Tabularr reads the data
+  from your media managers, your media servers, TMDB, and TVDB, so any of it can be a column beside
+  the file's own tracks." The New Subtitles section is headed "Every new subtitle read against its
+  video when it arrives", because only a person marks a subtitle checked, and its Fix picture is
+  headed "Repaired in one step". The list of alerts in that section stands off the sentence above
+  it, where it ran straight on.
+- **Docs — Picture captions on the website show no asterisks.** The captions of the Episode orders
+  and Views pages write *Wrong Order*, *Episode: No Match*, and *Tree View* as plain text, where
+  they showed the asterisks around them.
 
 ### Fixed
 
@@ -2055,9 +2251,10 @@ changed offers to restore the backup the update made before it changed anything.
   which numbers TMDB's aired seasons in one run, is named *Absolute from Aired*, so it is no longer
   listed beside an episode group named Absolute as if they were one order, and when two of a
   series' episode groups have the same name, the second has a number after its name.
-- **UI — A card of Episode Matching leaves every open tab once its series is set in a media
-  server.** After *Set Episode Order in Media Servers* sets a series in Plex, Jellyfin, or Emby, its
-  card leaves *Media Server: No Match* in each tab that shows it, not only in the tab that set it.
+- **UI — A card of Episode Matching is drawn again in every open tab once its series is set in a
+  media server.** After Set Episode Order in Media Servers sets a series in Plex, Jellyfin, or Emby,
+  each tab that shows its card draws it again in its place, saying where its series now belongs, not
+  only the tab that set it.
 - **Diagnostics — `/api/health` reads the disk each time it is asked.** A data folder whose disk
   filled after Tabularr started answers that storage is full, with status 503, rather than the
   free space it had at the start.
@@ -2119,10 +2316,10 @@ changed offers to restore the backup the update made before it changed anything.
   then says only that you signed in and may close it, and the dialog lists your servers, with
   *Continue* for a sign-in Plex has not confirmed yet. A browser tab still opens the page in a
   window of its own and returns to Tabularr.
-- **UI — *Undo* after *Use in Tabularr* puts back the series' first source.** On an episode
-  order card of *Metadata Matches*, a *Use* that made TMDB the first source of a series whose first
-  source was the default kept TMDB first after its *Undo*, so the series kept TMDB's name, season
-  names, episode names, genres, and certification. *Undo* now puts the default back.
+- **UI — *Undo* after *Use in Tabularr* puts back the series' first source.** On an Episode Matching
+  card of *Metadata Matches*, a *Use* that made TMDB the first source of a series whose first source
+  was the default kept TMDB first after its *Undo*, so the series kept TMDB's name, season names,
+  episode names, genres, and certification. *Undo* now puts the default back.
 - **UI — *Undo* after *Use in Tabularr* says when its refetch could not be queued, and the toast of
   the *Use* leaves.** The toast of an *Undo* said that the series' episodes were fetched again even
   when the refetch could not be queued, and the toast of the *Use* it reversed stayed beside it. The
@@ -3468,9 +3665,6 @@ changed offers to restore the backup the update made before it changed anything.
   many of them have no place in the video. It counts again when a line is taken out.
 - **UI — The Keep and Take Out tooltips end with a full stop.** In Sync to Audio, the tooltips of a
   kept line's buttons end like the step's other tooltips.
-- **UI — The buttons of New Subtitles line up from row to row.** A row without Delete and Blacklist,
-  such as a subtitle a scan found, keeps an empty place for it, so Review, Delete, and Checked stand
-  in the same place in every row.
 - **UI — An Auto Tagging rule's sentence joins its file groups with or.** The rule's preview says
   "any of its @video or @disc files", and lists three or more with commas and "or".
 - **Tasks — A system task that ends with errors offers Run Again.** A row of a task that works on
@@ -3833,6 +4027,140 @@ changed offers to restore the backup the update made before it changed anything.
 - **Internal — The title of the GitHub release writes the version as the release is named.**
   `tools/prepare-release.php` titles the release "Tabularr 0.2.0-beta", as the websites write the
   version, where it wrote "Tabularr 0.2.0 beta".
+- **UI — A media server's cell on an Episode Matching card says what Set Episode Order read.** After
+  Set Episode Order in Media Servers read a series, the cell of the order the server shows it in
+  said *Not read yet* until the next sync. It now counts from that read, as *All correct*, *N
+  wrong*, or *N missing*, for Plex, Jellyfin, and Emby alike.
+- **UI — Set Episode Order keeps a line for each series in its stored log.** The log of a run named
+  only its totals, and its warnings named a series by its server's GUID instead of its title.
+- **UI — Order Now names the order a media server shows.** It could show a key such as `tmdbAiring`
+  instead of the order's name.
+- **UI — The message after Set in Plex names both Matches areas.** It names the page of Media Server
+  Matching where the series is listed, the same way it names the page of Episode Matching.
+- **UI — The CSV files of Media Server Matching and Episode Matching are written the same way.** The
+  Media Server CSV has a Group column and writes its dates in one format, the Compare CSV writes its
+  Aired dates as days, and the file names of both areas are made the same way.
+- **Tasks — Finish Media Server Reads makes one task history row for each run.** It made a row every
+  minute while media servers had not shown a series in its new order yet, and now waits in one run
+  for the next read.
+- **Processing — A waiting subtitle whose video changes is read again.** A New Subtitles row that
+  still waited kept the alerts of the old video, so the Alerts filter could list it under Audio
+  Sync. The row is now listed again and checked against the new video, as a checked row is.
+- **Docs — The guide to episode names says where a media server's wrong episodes are listed, and
+  that Plex still lists TVDB's orders.** Names and episode numbers in each app said that *Episode
+  Matching* lists the series a media server shows wrong, which *Media Server Matching* lists, and
+  that Plex offers only TMDB's orders. Plex also still lists TVDB's orders, which get no new data
+  from TVDB in Plex.
+- **UI — A Delete and Blacklist that Bazarr refuses says Bazarr's answer in plain words.** The toast
+  wrote Bazarr's address and "HTTP 500", broken in the middle of a word, and now says, for example,
+  that Bazarr cannot find the subtitle file or is not allowed to change it. The log keeps the full
+  answer.
+- **UI — Set Order no longer moves the Episode Matching page.** After Set in Plex, Jellyfin, or
+  Emby, the page jumped to the card's first button when the dialog closed, because the button that
+  opened it is turned off while the order is set. The page now stays where it was.
+- **Connections — Undo writes back the .plexmatch hints that Set in Plex emptied.** Setting a series
+  to another order in Plex empties the .plexmatch file Tabularr wrote for it, because its hints
+  number the files in the old order. Undo now writes the hints back when it returns the series to
+  their order, and has Plex scan the folder, so the files they fixed show as the right episode
+  again.
+- **UI — A card drawn again above the screen no longer moves the card you are reading.** When a task
+  ends or Set Episode Order finishes, a card above the screen that comes back taller or shorter
+  leaves the cards on the screen where they stood, and a card you click keeps its place while it
+  opens, with no jump a moment later.
+- **UI — A card of Media Server: No Match says when its series moved.** After Set in Plex, Jellyfin,
+  or Emby, a card whose series now belongs in the other half says so, and one the media servers no
+  longer show wrong says that it leaves the page when the page is loaded again. Hide for This Series
+  keeps the card on its page, and a decision under Title Matching in another tab no longer takes the
+  card away.
+- **UI — The counts of Episode Matching and Media Server Matching follow every change.** The counts
+  in the heading and in the switch between the halves of No Match change with the Matches menu after
+  a Set Order, a sync, or a Hide in another tab.
+- **UI — The icon of an app under a season table opens the series in that app.** When the order an
+  app uses for a series has no row in the table, the app's icon under the table is a link to the
+  series there, as the icons in the Used By column are.
+- **Processing — Restyle Punctuation and Capitals adds no bracket where a brace stands in for one.**
+  A cue such as "- {Heyman] Speed." no longer gains a "[" at its start, and "{sighs) I can't" no
+  longer gains a "(", when Repair Text Errors is off, because the brace typed in the bracket's place
+  already pairs it, and Repair Text Errors is what turns that brace into the bracket.
+- **UI — New Subtitles keeps a subtitle's language whole in a narrow window.** When the window is
+  narrower than 960 pixels and a subtitle file is named differently from its video, the row now cuts
+  the file name and writes its language in full, where it wrote the whole file name and cut English
+  to "En...". The file name's tooltip still gives it whole. The file name also stands on the
+  language's line, where it sat a few pixels lower.
+- **Processing — A line Keep Every Line places shows with at most one other line.** A line of a
+  scene the video lacks now starts when the line before it ends in the synced subtitle. Before, a
+  line kept after a line that runs past the next part's start began with that next part, so three
+  lines showed at once.
+- **UI — Sync to Audio shows each line's own new times when parts cross.** A subtitle whose parts
+  cross is written with its lines in the order they start, and the step showed the times of another
+  line on every row after the crossing. Each row now shows the times its line gets.
+- **UI — Delete and Blacklist on New Subtitles answers at once when Bazarr is slow.** The page
+  waited for Bazarr before it drew the waiting row, so for as long as Bazarr took to answer, the
+  page showed nothing and the button could be pressed again. The row now says at once that it waits
+  for Bazarr, whatever Bazarr does.
+- **UI — A Fix row whose styling changed shows what changed.** When Restyle Punctuation and Capitals
+  or another fix removes a bold, underline, strikethrough, or font tag, such as the red color of
+  "Red means stop.", the row shows both sides with their tags, so the two sides no longer read the
+  same while the row says it was rewritten.
+- **UI — Move to Trash on New Subtitles takes the trashed rows off the page at once.** After the
+  Delete dialog sends a selection or a row's subtitle to the trash, the rows leave the list in their
+  place, the selection clears, and the list is drawn again when the run ends, so a file the run
+  could not move comes back. Before, the rows stayed on the page, still selected.
+- **UI — Fix in Edit Subtitles shows text between angle brackets that a player shows.** Its Before
+  and After removed every span between `<` and `>`, so "Is 5 < 6 and 7 > 3 true?" showed as "Is 5 3
+  true?". They now hide only the styling tags a player hides, such as `<i>` and `<font>`, and the
+  `{...}` blocks of ASS.
+- **Processing — Fix keeps every word when it repairs a brace or a tag.** Repair Text Errors closed
+  a stray `{` with a `}` at the end of the cue, which hid every word after it, so a line such as
+  "{Heyman] Speed." showed only its dash. A brace that opens no ASS tag now becomes the bracket that
+  closes it, as in "[Heyman] Speed.", or is removed with its words kept, an ASS tag left open is
+  closed right after its codes, and a repair no longer leaves a line that holds only a dialogue
+  dash.
+- **Processing — Restyle Punctuation and Capitals keeps a line that repeats.** A cue such as "No!"
+  three times on three lines kept only one of them.
+- **UI — The Flags button of Label stands on the line of the other controls.** It sat a little above
+  the Language box, the Role buttons, and the File name box.
+- **Processing — A line taken out in Sync to Audio stays out while Keep Every Line is on.** The step
+  showed the line taken out, but Retime Subtitle Files and Retime Embedded Subtitles wrote it into
+  the subtitle anyway. Both tasks now leave out every line a person took out, as the step shows.
+- **Processing — Sync to Audio writes the kept lines in the order they start.** With Keep Every Line
+  on, a run of kept lines between two parts could be written after lines that start later, so a
+  player showed them out of order. A synced subtitle now lists every line by the time it starts.
+- **UI — The video in Sync to Audio plays the audio track the check listened to.** It started on the
+  track in the subtitle's language, such as a dub, while the check had listened to another track.
+  The player now starts on the track the check listened to, a part's Check button and a click on the
+  strip move it there, and a track a person picks in the player stays.
+- **UI — The strip of Sync to Audio draws speech only for the audio track the check listened to.**
+  Its Speech row showed the speech of whichever track Tabularr read last for the video, which could
+  be another track than the one the check compared. The row is now left out when Tabularr holds the
+  speech of no track or of another track.
+- **UI — Metadata Matches keeps its place after an action draws cards again.** After Set Episode
+  Order, Set in a media server, Hide, Confirm, or a live update, the card acted on stands where it
+  stood on the screen, and when it left the list, the card that took its place stands there. The
+  page scrolled to the top before.
+- **UI — The Tracks Preset Builder's Result shows what Apply writes for a language cleared by hand
+  in Edit Tracks.** Apply keeps the track's own language, and the Result showed the language the
+  preset gives the track instead.
+- **UI — The Tracks Preset Builder's Result shows the hand edits of a file the preset skips.** A
+  hand edit in Edit Tracks brings such a file back into the run, and the Result numbered its tracks
+  as the file holds them and said that nothing in the file changes.
+- **UI — The Tracks Preset Builder opens from Edit Tracks when many files hold a hand edit.** A
+  track order moved by hand on a few hundred files kept the builder from opening.
+- **Tasks — Find Tracks Longer Than Video skips a file in which no compared track has a duration.**
+  It said that every track ends within the tolerance of the video, which is true of no track, and
+  now skips the file as "No track to compare has a duration", with the tracks it could not check
+  named.
+- **UI — A library path chosen with Add Anyway whose save is refused for another reason says that
+  reason beside Save.** The line beside Save stayed empty, and the line under the Path field offered
+  Add Anyway again.
+- **UI — Closing a dialog whose row is gone puts the focus on the next row.** When a row's Delete or
+  Remove opened a confirm and the row was gone by the time it closed, the focus went to the first
+  row of the list.
+- **Tasks — A rescan held past the 12-hour limit waits as one run while the media manager does not
+  take it.** When Sonarr or Radarr did not answer, the run ended with errors and queued a new run
+  for the same title, so a media manager that stayed down added a row to the Tasks page every 30
+  minutes. The run now goes back to Queued as itself, its row first says which media manager did not
+  answer, and it sends the rescan once the media manager answers again.
 
 ### Security
 
