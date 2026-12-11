@@ -55,4 +55,20 @@ final class AlertChipTest extends TestCase
             self::assertStringContainsString(' alert-chip-action--' . $tone->value . '"', AlertChip::action('Alert', 'x', $tone, []));
         }
     }
+
+    /**
+     * An action writes its own markup rather than through `Badge::html()`, so it escapes its label,
+     * its tooltip, and every attribute itself, which `ViewEchoScanner` counts on, and writes an
+     * attribute set to true bare. A file name in an alert, such as one quoted from a subtitle,
+     * never breaks out of the button.
+     */
+    public function testAnActionEscapesWhatItWritesAndWritesATrueAttributeBare(): void
+    {
+        $html = AlertChip::action('Reads as <b>"French"</b>', 'Rename "a&b".srt.', BadgeTone::Warning, ['data-label-values' => '{"language":"fr"}', 'data-step-options' => true]);
+
+        self::assertStringContainsString(' data-label-values="{&quot;language&quot;:&quot;fr&quot;}" data-step-options data-tooltip="Rename &quot;a&amp;b&quot;.srt."', $html);
+        self::assertStringContainsString(' aria-label="Reads as &lt;b&gt;&quot;French&quot;&lt;/b&gt;. Rename &quot;a&amp;b&quot;.srt.">', $html);
+        self::assertStringEndsWith('>Reads as &lt;b&gt;&quot;French&quot;&lt;/b&gt;</button>', $html);
+        self::assertStringNotContainsString('<b>', $html);
+    }
 }
