@@ -13950,6 +13950,17 @@
                     ]
                 },
                 {
+                    "key": "speech_keep_every_line",
+                    "label": "Keep Every Line",
+                    "type": "checkbox",
+                    "description": "With Against the Audio, a line the check would take out is kept and moved with the lines around it. A line of a scene the video does not have is still taken out, because it has no place between the lines around it.",
+                    "default": true,
+                    "heading": "Sync",
+                    "names": [
+                        "Against the Audio"
+                    ]
+                },
+                {
                     "key": "offset_ms",
                     "label": "Subtitle Time Offset",
                     "type": "number",
@@ -19157,6 +19168,17 @@
                             "value": "none",
                             "label": "No Change Only"
                         }
+                    ]
+                },
+                {
+                    "key": "speech_keep_every_line",
+                    "label": "Keep Every Line",
+                    "type": "checkbox",
+                    "description": "With Against the Audio, a line the check would take out is kept and moved with the lines around it. A line of a scene the video does not have is still taken out, because it has no place between the lines around it.",
+                    "default": true,
+                    "heading": "Sync",
+                    "names": [
+                        "Against the Audio"
                     ]
                 },
                 {
