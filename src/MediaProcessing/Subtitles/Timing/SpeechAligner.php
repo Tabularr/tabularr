@@ -224,6 +224,28 @@ final class SpeechAligner
     /** How near the whole file's best change a window's own best shift must lie to agree with a standout. */
     public const int STANDOUT_AGREE_MS = 500;
 
+    /**
+     * How many times as well as its runner-up a window's own best shift must score for the window
+     * to have a place of its own, which a change taken for its standout must not leave at chance.
+     * A window of lines the speech fits nowhere scores its best barely above the runner-up.
+     */
+    public const float OWN_PLACE_RATIO = 1.1;
+
+    /**
+     * How many spreads above chance a change taken for its standout must score the lines of a
+     * window whose own best shift lies elsewhere, or that window may need a place of its own.
+     */
+    public const float OWN_PLACE_FIT = 1.5;
+
+    /**
+     * How many spreads higher above chance a window's own best shift must stand than the change
+     * taken for its standout for the window to need a place of its own. On the subtitle sync
+     * corpus, the windows left at chance in the subtitles in parts that the standout path answered
+     * wrongly stood up to about 8 spreads higher, and a window of loosely timed lines over sparse
+     * speech, which the change was right for, stood 2.9 higher.
+     */
+    public const float OWN_PLACE_GAP = 3.2;
+
     /** The largest ratio reported, which stands for a search whose every other shift scores the same. */
     public const float RATIO_CAP = 1000.0;
 
@@ -304,8 +326,14 @@ final class SpeechAligner
         }
 
         $search = new SpeechSearch(SpeechSignals::fromProfile($profile), $starts, $ends, $positions);
+        $alignment = $search->answer($lineCount, $breaks, $coverage, $speeds);
+        if ($alignment->isRefused() || count($alignment->parts) < 2) {
+            return $alignment;
+        }
 
-        return $search->answer($lineCount, $breaks, $coverage, $speeds);
+        $discStarts = array_map(static fn(int $i): int => $positions[$i] + 1, $breaks);
+
+        return $alignment->withParts(SpeechJoins::inOrder($alignment->parts, $cues, $discStarts), $alignment->partRatios);
     }
 
     /**

@@ -86,6 +86,18 @@ final readonly class SpeechAlignment
         return new self($lineCount, [], [], SpeechRefusal::DubOnly, 0, 0.0, 0.0, 0.0, [], 0.0, 0.0, 0, 1.0);
     }
 
+    /**
+     * The same answer with other parts, as {@see SpeechAligner} mends them so no line of one part
+     * starts at or after a line of a later part.
+     *
+     * @param list<SubtitleSyncPart> $parts
+     * @param list<float> $partRatios
+     */
+    public function withParts(array $parts, array $partRatios): self
+    {
+        return new self($this->lineCount, $parts, $partRatios, $this->refusal, $this->spokenLines, $this->coverage, $this->ratio, $this->requiredRatio, $this->speedsTried, $this->sureShare, $this->agreeShare, $this->bestOffsetMs, $this->bestFactor);
+    }
+
     public function isRefused(): bool
     {
         return $this->refusal !== null;

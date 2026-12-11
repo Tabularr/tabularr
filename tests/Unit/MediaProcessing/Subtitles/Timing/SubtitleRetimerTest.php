@@ -410,16 +410,30 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         );
     }
 
-    /** A part that moves its first line to start before a line of the part before it is refused. */
-    public function testPartsThatPutALineBeforeTheLineBeforeItAreRefused(): void
+    /**
+     * A part that moves its first line to start before a line of the part before it keeps every
+     * line's times, and the file lists its cues in the order they start, numbered again, rather
+     * than the sync being refused.
+     */
+    public function testPartsThatPutALineBeforeTheLineBeforeItAreWrittenInTheOrderTheyStart(): void
     {
         $text = "1\n00:00:05,000 --> 00:00:06,000\nA\n\n2\n00:00:07,000 --> 00:00:08,000\nB\n";
-        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(2, null, 1.0, -3000)])->getValue();
 
-        $result = (new SubtitleRetimer())->retime($text, 'srt', $change);
+        self::assertSame(
+            "1\n00:00:04,000 --> 00:00:05,000\nB\n\n2\n00:00:05,000 --> 00:00:06,000\nA\n",
+            $this->retimeInParts($text, 'srt', [SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(2, null, 1.0, -3000)])->text,
+        );
+    }
 
-        self::assertTrue($result->isInvalidArgumentFailure());
-        self::assertSame('Line 2 would start before line 1, so the parts would put the lines out of order.', $result->getMessage());
+    /** A WebVTT file keeps its header first and each cue's note with the cue when its cues are put in order. */
+    public function testAWebVttFileWithCrossingPartsKeepsItsHeaderAndItsNotes(): void
+    {
+        $text = "WEBVTT\n\nNOTE made by hand\n\n00:00:05.000 --> 00:00:06.000\nA\n\nNOTE after A\n\nb\n00:00:07.000 --> 00:00:08.000\nB";
+
+        self::assertSame(
+            "WEBVTT\n\nNOTE made by hand\n\nb\n00:00:04.000 --> 00:00:05.000\nB\n\n00:00:05.000 --> 00:00:06.000\nA\n\nNOTE after A",
+            $this->retimeInParts($text, 'vtt', [SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(2, null, 1.0, -3000)])->text,
+        );
     }
 
     /**

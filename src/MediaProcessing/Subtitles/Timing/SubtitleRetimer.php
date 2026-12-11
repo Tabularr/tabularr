@@ -15,10 +15,13 @@ use App\MediaProcessing\Subtitles\CueTime;
  * Each cue moves by the part of the change that covers its line, where lines are numbered from 1
  * in file order: each timing line of SRT or WebVTT, and each Dialogue or Comment event of ASS or
  * SSA. A line no part covers is taken out, unless the change placed it as a kept line with no
- * place between the lines around it, which keeps its own times. Where one part ends and the next begins, a line of the
- * earlier part that would run past the start of the later part's first line ends there, so the
- * written file never overlaps a join, and a change that would start a line before a line of an
- * earlier part is refused, because the lines would run out of order.
+ * place between the lines around it, which keeps its own times. Where one part ends and the next
+ * begins, a line of the earlier part that would run past the start of the later part's first line
+ * ends there, so the written file never overlaps a join. Where parts cross, so a line starts at
+ * or after a line of a later part, the lines keep their times and an SRT or WebVTT file holds its
+ * cues in the order they start, numbered again in SRT, because a player shows the lines of a
+ * file in the order it lists them. An ASS or SSA file keeps its events in their order, because a
+ * player sorts them by their times.
  *
  * The times on an SRT or WebVTT timing line, the timestamps inside a WebVTT cue's text, and the
  * Start and End fields of an ASS event change. A speed also scales the lengths an ASS event's
@@ -171,11 +174,7 @@ final class SubtitleRetimer
                 }
             }
         }
-        $joined = self::joined($times, $partOf);
-        if ($joined->isFailure()) {
-            return $joined;
-        }
-        $times = $joined->getValue();
+        [$times, $crossed] = self::joined($times, $partOf);
 
         $dropped = $clamped = 0;
         $removed = [];
@@ -199,7 +198,12 @@ final class SubtitleRetimer
         }
         if ($removed !== []) {
             $lines = array_values(array_filter($lines, static fn(int $index): bool => !isset($removed[$index]), ARRAY_FILTER_USE_KEY));
-            $lines = $srt ? self::renumber($lines) : $lines;
+        }
+        if ($crossed) {
+            $lines = self::inStartOrder($lines, $srt);
+        }
+        if ($srt && ($removed !== [] || $crossed)) {
+            $lines = self::renumber($lines);
         }
 
         return Result::successWithArray([$lines, count($timings), $dropped, $clamped, $takenOut]);
@@ -207,17 +211,18 @@ final class SubtitleRetimer
 
     /**
      * The kept lines' times with every join made safe: a line of one part that would run past the
-     * earliest start of a later part ends at that start. A line that would itself start there or
-     * later is refused, because the parts would put the lines out of order. A change of one part
-     * has no join, so its lines keep the overlaps they had, and so does a line kept with no place
-     * between the lines around it, which has no part here, because
-     * {@see SubtitleSyncChange::keeping()} placed it in order and it keeps its length on purpose.
+     * earliest start of a later part ends at that start. A line that itself starts there or later
+     * crosses the later part and keeps its times, and the second value says whether any line
+     * does, so the lines are written in the order they start. A change of one part has no join,
+     * so its lines keep the overlaps they had, and so does a line kept with no place between the
+     * lines around it, which has no part here, because {@see SubtitleSyncChange::keeping()} placed
+     * it in order and it keeps its length on purpose.
      *
      * @param array<int, array{int, int}> $times Each kept line's start and end, by its number.
      * @param array<int, int> $partOf Each kept line's part, by its number, which a placed line has none of.
-     * @return Result<array<int, array{int, int}>>
+     * @return array{array<int, array{int, int}>, bool}
      */
-    private static function joined(array $times, array $partOf): Result
+    private static function joined(array $times, array $partOf): array
     {
         $earliest = [];
         foreach ($times as $line => [$start]) {
@@ -225,8 +230,8 @@ final class SubtitleRetimer
                 continue;
             }
             $part = $partOf[$line];
-            if (!isset($earliest[$part]) || $start < $earliest[$part][0]) {
-                $earliest[$part] = [$start, $line];
+            if (!isset($earliest[$part]) || $start < $earliest[$part]) {
+                $earliest[$part] = $start;
             }
         }
         krsort($earliest);
@@ -234,25 +239,84 @@ final class SubtitleRetimer
         $soonest = null;
         foreach ($earliest as $part => $first) {
             $after[$part] = $soonest;
-            if ($soonest === null || $first[0] < $soonest[0]) {
+            if ($soonest === null || $first < $soonest) {
                 $soonest = $first;
             }
         }
+        $crossed = false;
         foreach ($times as $line => [$start, $end]) {
             if (!isset($partOf[$line])) {
                 continue;
             }
             $limit = $after[$partOf[$line]];
-            if ($limit === null || $end <= $limit[0]) {
+            if ($limit === null || $end <= $limit) {
                 continue;
             }
-            if ($start >= $limit[0]) {
-                return Result::invalidArgumentFailure(sprintf('Line %d would start before line %d, so the parts would put the lines out of order.', $limit[1], $line));
+            if ($start >= $limit) {
+                $crossed = true;
+                continue;
             }
-            $times[$line][1] = $limit[0];
+            $times[$line][1] = $limit;
         }
 
-        return Result::successWithArray($times);
+        return [$times, $crossed];
+    }
+
+    /**
+     * The lines of an SRT or WebVTT file with its cues in the order they start. Each cue moves
+     * with the lines up to the next cue, as a WebVTT note after it, and the lines before the first
+     * cue, as the WebVTT header, stay first. Every cue but the last ends with a blank line, and the
+     * file ends as it did.
+     *
+     * @param list<array{string, string}> $lines
+     * @return list<array{string, string}>
+     */
+    private static function inStartOrder(array $lines, bool $srt): array
+    {
+        $heads = [];
+        foreach ($lines as $index => [$line]) {
+            if (preg_match(self::TIMING_LINE, $line, $match) === 1) {
+                $heads[] = [self::cueHead($lines, $index, $srt), self::readTime($match[2])];
+            }
+        }
+        if (count($heads) < 2) {
+            return $lines;
+        }
+        $eol = "\n";
+        foreach ($lines as [, $end]) {
+            if ($end !== '') {
+                $eol = $end;
+                break;
+            }
+        }
+        $blocks = [];
+        foreach ($heads as $i => [$head, $start]) {
+            $block = array_slice($lines, $head, ($heads[$i + 1][0] ?? count($lines)) - $head);
+            $gap = [];
+            while ($block !== [] && trim($block[count($block) - 1][0]) === '') {
+                array_unshift($gap, array_pop($block));
+            }
+            if ($block !== [] && $block[count($block) - 1][1] === '') {
+                $block[count($block) - 1][1] = $eol;
+            }
+            $blocks[] = ['lines' => $block, 'gap' => $gap, 'start' => $start, 'at' => $i];
+        }
+        $ending = $blocks[count($blocks) - 1]['gap'];
+        $bare = $ending === [] && ($lines[count($lines) - 1][1] ?? '') === '';
+        usort($blocks, static fn(array $a, array $b): int => [$a['start'], $a['at']] <=> [$b['start'], $b['at']]);
+        $sorted = array_slice($lines, 0, $heads[0][0]);
+        foreach ($blocks as $i => $block) {
+            $last = $i === count($blocks) - 1;
+            $gap = $last ? $ending : ($block['gap'] === [] || $block['gap'] === [['', '']] ? [['', $eol]] : $block['gap']);
+            array_push($sorted, ...$block['lines'], ...$gap);
+        }
+        $final = array_pop($sorted);
+        if ($final !== null) {
+            // A file that ended with no line break still does.
+            $sorted[] = [$final[0], $bare ? '' : $final[1]];
+        }
+
+        return $sorted;
     }
 
     /**
@@ -379,11 +443,9 @@ final class SubtitleRetimer
                 }
             }
         }
-        $joined = self::joined($times, $partOf);
-        if ($joined->isFailure()) {
-            return $joined;
-        }
-        $times = $joined->getValue();
+        // A player sorts the events of an ASS file by their times, so crossing parts leave
+        // the events in their order.
+        [$times] = self::joined($times, $partOf);
 
         $cues = $dropped = $clamped = 0;
         $removed = [];
