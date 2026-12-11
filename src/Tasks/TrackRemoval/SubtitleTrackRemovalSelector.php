@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackRemoval;
 
+use App\Core\Utils\ListWords;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\TrackEdit\StreamKind;
@@ -50,7 +51,7 @@ final class SubtitleTrackRemovalSelector
             $details[] = FileReportDetail::text(TrackSelector::note(
                 $name,
                 $reason !== null,
-                $because ?? ($position->selected ? self::NOTHING_REMOVES_IT : $position->because),
+                $because ?? ($position->selected ? $this->keptBecause($track, $file->originalLanguage, $options) ?? self::NOTHING_REMOVES_IT : $position->because),
                 ' to remove',
             ));
             if ($reason !== null) {
@@ -63,6 +64,34 @@ final class SubtitleTrackRemovalSelector
             $details,
             $this->languages->keepNeedsMissingOriginal($options->languagesToKeep, $file->originalLanguage),
         );
+    }
+
+    /**
+     * Each setting that keeps a track no rule removes, in the words its note gives, as in "its
+     * format, SRT, is in Subtitle Formats to Keep", or null when no setting names the track. A
+     * forced track the language lists would remove names Keep Forced Subtitles instead.
+     */
+    private function keptBecause(TrackSnapshot $track, string $original, SubtitleTrackRemovalOptions $options): ?string
+    {
+        $because = [];
+        if (TrackRemovalLanguages::isUntagged($track->rawLanguage)) {
+            $because[] = 'it has no language, and Remove Undetermined Subtitles is off';
+        } elseif ($options->keepForced && $this->roles->isForced($track) && (
+            ($options->languagesToKeep !== [] && !$this->languages->matches($track->rawLanguage, $options->languagesToKeep, $original))
+            || $this->languages->matches($track->rawLanguage, $options->languagesToRemove, $original)
+        )) {
+            $because[] = 'it is a forced track, and Keep Forced Subtitles is on';
+        } elseif ($options->languagesToKeep !== []) {
+            $name = $this->selector->languageName($track->rawLanguage);
+            $because[] = $this->languages->keptBy($track->rawLanguage, $name !== '' ? $name : trim($track->rawLanguage), $options->languagesToKeep, $original, 'Subtitle Languages to Keep');
+        }
+        $format = SubtitleFormat::fromMediaInfo($track->format, $track->codecId)->value;
+        if ($options->formatsToKeep !== [] && in_array($format, $options->formatsToKeep, true)) {
+            $because[] = 'its format, ' . strtoupper($format) . ', is in Subtitle Formats to Keep';
+        }
+        $because = array_values(array_filter($because, static fn(?string $clause): bool => $clause !== null));
+
+        return $because === [] ? null : ListWords::joined($because);
     }
 
     /**

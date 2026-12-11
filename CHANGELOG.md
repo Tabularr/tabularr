@@ -582,6 +582,12 @@ All notable changes to this project are documented here. The format follows
   now reads *Tabularr picked audio 4 (French, AC3) to remove, because its language, French, is not
   in Audio Languages to Keep.*, and a file that keeps every track says which rule would remove each
   one the same way.
+- **UI — Remove Audio Tracks and Remove Subtitle Tracks name the setting that keeps a track.** A
+  kept track's note such as *Tabularr did not pick audio 1 (English, AAC), because no removal option
+  names it.* now reads *Tabularr did not pick audio 1 (English, AAC), because its language, English,
+  is in Audio Languages to Keep.*, and a note names the codecs, formats, and channel limits that keep
+  a track, Keep Forced Subtitles for a forced subtitle, and Remove Undetermined for a track with no
+  language. Only a track no setting names still says that no removal option names it.
 - **UI — Convert Embedded ASS to SRT and Convert Embedded VTT to SRT say which subtitles they pick
   only to clean.** With Clean Subtitles After Conversion on, a note says *Tabularr picked subtitle 2
   (English, SRT) to clean beside the conversion*, and a video with nothing to convert says Tabularr

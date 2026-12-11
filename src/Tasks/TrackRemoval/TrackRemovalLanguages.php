@@ -63,6 +63,24 @@ final class TrackRemovalLanguages
             && $this->normalizer->normalize($original) === null;
     }
 
+    /**
+     * Why a keep list keeps a track's language, in the words a note gives, or null when the list
+     * does not keep it. A language the list names itself is "in" the list, and one it keeps only
+     * through `original` is the title's original language.
+     *
+     * @param list<string> $keep
+     */
+    public function keptBy(string $language, string $name, array $keep, string $original, string $label): ?string
+    {
+        if (!$this->matches($language, $keep, $original)) {
+            return null;
+        }
+        $named = array_values(array_filter($keep, static fn(string $value): bool => strcasecmp($value, 'original') !== 0));
+
+        return 'its language, ' . $name . ', is '
+            . ($this->matches($language, $named, $original) ? 'in ' . $label : 'the title\'s original language, which ' . $label . ' names');
+    }
+
     /** @param list<string> $keep
      * @param list<string> $remove
      */
