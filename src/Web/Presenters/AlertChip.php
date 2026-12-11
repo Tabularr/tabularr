@@ -23,7 +23,9 @@ use App\Web\Config\Icon;
  * An alert that does something when clicked, such as opening the step of Edit Subtitles that fixes
  * what it found, is `action()`, in the row of New Subtitles and in the strip of Edit Subtitles alike:
  * a button with a button's classes, corner, hover, and focus, which keeps its tone's wash, edge, and
- * text, so it still reads as an alert.
+ * text, so it still reads as an alert. A faded action, which the row of New Subtitles gives a
+ * check against the speech that found nothing to change, draws its text and its edge lighter but
+ * keeps a button's fill, pointer, and hover, so it never looks like an off button.
  */
 final readonly class AlertChip
 {
@@ -52,11 +54,12 @@ final readonly class AlertChip
      * what it opens. A screen reader reads the label and the tooltip as the button's name.
      *
      * @param array<string, string|true> $attributes What the button does, such as its `data-action` and `data-step`.
+     * @param bool $faded whether the button draws its text and its edge lighter, for an alert that leaves nothing to do
      */
-    public static function action(string $label, string $tooltip, BadgeTone $tone, array $attributes, ?Icon $icon = null): string
+    public static function action(string $label, string $tooltip, BadgeTone $tone, array $attributes, ?Icon $icon = null, bool $faded = false): string
     {
         $toneClass = self::actionTone($tone);
-        $html = '<button type="button" class="btn alert-chip-action alert-chip-action--opens' . ($toneClass === '' ? '' : ' ' . $toneClass) . '"';
+        $html = '<button type="button" class="btn alert-chip-action alert-chip-action--opens' . ($toneClass === '' ? '' : ' ' . $toneClass) . ($faded ? ' alert-chip-action--faded' : '') . '"';
         foreach ([...$attributes, 'data-tooltip' => $tooltip, 'aria-label' => $label . '. ' . $tooltip] as $name => $value) {
             $html .= ' ' . ViewEscape::escape($name) . ($value === true ? '' : '="' . ViewEscape::escape($value) . '"');
         }

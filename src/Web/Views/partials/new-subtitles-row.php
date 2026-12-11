@@ -190,7 +190,7 @@ $whenHtml = match (true) {
                         'data-url' => $pageRow->reviewUrl($alert->speed->value ?? '', $alert->offsetMs, $alert->step, $alert->check, $alert->labelValues),
                         'data-row-action' => 'alert-step',
                         'data-step' => $alert->step->value,
-                    ], $alertIcon) ?>
+                    ], $alertIcon, $alert->isQuietSpeech()) ?>
                 <?php else: ?>
                     <?= AlertChip::note($alert->label, $alert->sentence, $alert->tone, $alertIcon) ?>
                 <?php endif; ?>
