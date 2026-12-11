@@ -7,10 +7,10 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {installActionDelegation} from 'app/actions';
 import {clockOf, lineAt, paintSpeech, paintViews, pointUnder, resetSpeech, seekSeconds, subtitleOf} from 'app/subtitle-step-speech';
-import {stepPlayer, useSubtitles} from 'app/subtitle-step-player';
+import {listenTo, stepPlayer, useSubtitles} from 'app/subtitle-step-player';
 import {beginStep, endStep, setFocus, STEP_RENDER_EVENT, stepOptions, stepRequest} from 'app/subtitle-step-table';
 
-vi.mock('app/subtitle-step-player', () => ({showVideo: vi.fn(), useSubtitles: vi.fn(), stepPlayer: vi.fn(() => null)}));
+vi.mock('app/subtitle-step-player', () => ({showVideo: vi.fn(), useSubtitles: vi.fn(), stepPlayer: vi.fn(() => null), listenTo: vi.fn()}));
 
 const NOW = {kind: 'text', text: '1\n00:00:04,000 --> 00:00:05,000\nHola.\n'};
 const AFTER = {kind: 'text', text: '1\n00:00:01,000 --> 00:00:02,000\nHola.\n'};
@@ -191,10 +191,10 @@ describe('subtitle-step-speech', () => {
      * A panel with a strip 1000 pixels wide over a video of 100 seconds, and three lines: before
      * the sync at 10, 40, and 70 seconds, and after it at 8, 38, and taken out.
      *
-     * @param {{hidden?: boolean}} [options]
+     * @param {{hidden?: boolean, audio?: string}} [options]
      */
-    function drawStrip({hidden = false} = {}) {
-        document.body.innerHTML = `<div id="subtitle-manager"><div data-speech-panel data-has-after="1">
+    function drawStrip({hidden = false, audio = ''} = {}) {
+        document.body.innerHTML = `<div id="subtitle-manager"><div data-speech-panel data-has-after="1"${audio === '' ? '' : ` data-audio-index="${audio}"`}>
             <div class="sm-sync-scroll">
                 <figure data-speech-strip data-length-ms="100000">
                     <svg data-lane="speech" tabindex="0"><rect x="100" width="50"></rect><rect x="500" width="50"></rect></svg>
@@ -255,6 +255,18 @@ describe('subtitle-step-speech', () => {
         clickAt(lane(root, 'speech'), 505);
         expect(player.seek).toHaveBeenLastCalledWith(50.5);
         expect(player.play).toHaveBeenCalledTimes(3);
+    });
+
+    it('plays the audio track the check listened to, such as the second, from a click on the strip or a part', () => {
+        const root = drawStrip({audio: '1'});
+        const player = {seek: vi.fn(), play: vi.fn(), onTimeUpdate: vi.fn()};
+        vi.mocked(stepPlayer).mockReturnValue(/** @type {any} */ (player));
+        vi.mocked(listenTo).mockClear();
+
+        clickAt(lane(root, 'speech'), 505);
+
+        expect(listenTo).toHaveBeenCalledWith(root, 1);
+        expect(vi.mocked(listenTo).mock.invocationCallOrder[0]).toBeLessThan(player.play.mock.invocationCallOrder[0]);
     });
 
     it('keeps the marked line on the line the video plays after a click on the strip, until a person scrolls the lines', () => {

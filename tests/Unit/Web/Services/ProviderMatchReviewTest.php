@@ -905,7 +905,8 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     /**
      * An address that names a view that is not there opens No Match, and the page says which view
      * it named and why: the Missing or Matched view of a provider that is turned off says so, and
-     * any other name is a view Metadata Matches does not have.
+     * any other name is a view Metadata Matches does not have, the old address of Title: Potential
+     * Match included.
      */
     public function testAViewTheAddressNamesThatIsNotThereSaysWhy(): void
     {
@@ -918,7 +919,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         self::assertSame($unknown, $absent('nothing'));
         self::assertSame($unknown, $absent('missing-plex'));
         self::assertSame($unknown, $absent('missing-nothing'));
-        self::assertSame('', $absent('review'));
+        self::assertSame($unknown, $absent('review'));
         self::assertSame('', $absent('missing-themoviedb'));
     }
 

@@ -108,7 +108,7 @@ The run says what the title waits for, by title and by the file or folder that h
 
 The run waits as one run. Its row on the {page:Tasks} goes back to *Queued*, says what the title waits for and at what time the run looks again, and stays one row until the files settle, when it shows the run's result. Each later scan that asks for the same title while it waits joins that run, so no new row is added. A run that also asked about other titles has sent their rescans, so it cannot wait, and it queues one new run for the titles still held.
 
-The wait ends 12 hours after the title was first held back, because some folders are always being written to, such as one a download client saves into. The rescan is then sent regardless, and the task log names the title and the file or folder that held it back. A file being played counts the same way. The 12 hours start again after that rescan, or once the title has settled.
+The wait ends 12 hours after the title was first held back, because some folders are always being written to, such as one a download client saves into. The rescan is then sent regardless, and the task log names the title and the file or folder that held it back. When Sonarr or Radarr does not answer that rescan, the same run keeps waiting and tries again every 30 minutes, and its row first names the program that did not answer. A file being played counts the same way. The 12 hours start again after that rescan, or once the title has settled.
 
 ## Examples
 

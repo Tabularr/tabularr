@@ -1479,6 +1479,32 @@ final class TitleTagRuleServiceTest extends TestCase
         self::assertSame('A title matches when every one of its @video, @disc, or iso files matches: Title Kind is Movie.', $preview->getValue()->explanation);
     }
 
+    /**
+     * A rule saved before its sentence joined the file groups with "or" keeps the field as it was
+     * stored, and its preview reads it with "or" all the same; one group reads alone, and a field
+     * stored with capitals, dots, and semicolons by hand reads as the groups it names.
+     */
+    public function testASavedRuleNamesItsFileGroupsWithOrWhateverItsStoredForm(): void
+    {
+        $rule = $this->saveRule('Stored', [$this->createTag('Stored')->id], 'maintain', 'any_file', [$this->condition('title', 'kind', 'eq', ['movie'])]);
+        foreach ([
+            '@video, @disc' => 'any of its @video or @disc files',
+            '@video' => 'any of its @video files',
+            '@VIDEO;.ISO ,  @disc' => 'any of its @video, iso, or @disc files',
+        ] as $stored => $files) {
+            $statement = $this->db->prepare("UPDATE tag_definitions SET config_json = json_set(config_json, '$.file_extensions', :scope) WHERE id = :id");
+            self::assertNotFalse($statement);
+            $statement->bindValue(':scope', $stored, SQLITE3_TEXT);
+            $statement->bindValue(':id', $rule->id, SQLITE3_INTEGER);
+            $statement->execute();
+
+            $preview = $this->rules->preview($rule->id);
+
+            self::assertTrue($preview->isSuccess(), $preview->getMessage());
+            self::assertSame('A title matches when ' . $files . ' matches: Title Kind is Movie.', $preview->getValue()->explanation, $stored);
+        }
+    }
+
     /** A rule that cannot be read keeps its queued titles for Sync Title Tags, and the others run. */
     public function testAScanLeavesAnUnreadableRuleQueued(): void
     {

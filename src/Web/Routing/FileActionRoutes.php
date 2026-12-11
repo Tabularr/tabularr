@@ -86,6 +86,8 @@ final class FileActionRoutes
         $router->delete('/partials/ctx-dialog/edit-tracks/title-formats/{id}', fn(Request $request): Response => $trackEditorController->deleteTitleFormat($request));
         $router->post('/partials/ctx-dialog/edit-tracks', fn(Request $request): Response => $trackEditorController->editTracksLaunch($request));
         $router->get('/partials/ctx-dialog/edit-tracks/preset-builder', fn(Request $request): Response => $trackPresetController->builder($request));
+        // Edit Tracks posts its file ids and hand edits, which can outgrow an address.
+        $router->post('/partials/ctx-dialog/edit-tracks/preset-builder', fn(Request $request): Response => $trackPresetController->builder($request));
         $router->post('/partials/ctx-dialog/edit-tracks/preset-builder/form', fn(Request $request): Response => $trackPresetController->form($request));
         $router->get('/partials/ctx-dialog/edit-tracks/preset-builder/sample-files', fn(Request $request): Response => $trackPresetController->sampleFiles($request));
         $router->post('/partials/ctx-dialog/edit-tracks/preset-builder/recipe', fn(Request $request): Response => $trackPresetController->recipe($request));

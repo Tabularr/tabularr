@@ -88,6 +88,15 @@
     min-width: 0;
 }
 
+/* The buttons that act on a whole view, beside its name, one under the other at the right edge. */
+.pm-view-actions {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-4);
+}
+
 .pm-view-name {
     margin: 0 0 var(--space-3);
     color: var(--text-emphasis);
@@ -1662,14 +1671,9 @@ a.pm-link:hover {
     font-variant-numeric: tabular-nums;
 }
 
-/* Teal is the highlight for what waits, and orange is only for files a media server shows wrong. */
+/* Teal is the highlight for a count that waits for a person. */
 :is(.pm-nav__count, .pm-count).is-wait {
     color: var(--accent-text);
-    font-weight: 700;
-}
-
-:is(.pm-nav__count, .pm-count).is-worry {
-    color: var(--warning-text);
     font-weight: 700;
 }
 
@@ -1677,14 +1681,9 @@ a.pm-link:hover {
     color: inherit;
 }
 
-/* In an area, the rule that parts the views that wait for a person from the lists below them. It
-   starts where the heading's rule starts and has no heading over it, so it reads as a break inside
-   the group rather than the start of another. */
-.pm-nav__divider {
-    height: 0;
-    margin: var(--space-4) var(--space-5);
-    border: 0;
-    border-top: 1px solid var(--border);
+/* The icon before No Match, the page to start with in an area, in the sidebar and in the tabs. */
+.pm-nav__icon {
+    margin-inline-end: var(--space-3);
 }
 
 .pm-nav__hidden,
@@ -1725,15 +1724,6 @@ a.pm-link:hover {
 }
 
 /* In the row of views, the rule between the views that wait for a person and the lists. */
-.pm-switcher__divider {
-    flex: none;
-    align-self: center;
-    width: 1px;
-    height: 1.25em;
-    margin: 0 var(--space-3);
-    background: var(--border-muted);
-}
-
 .pm-hidden-link {
     flex: none;
     padding-bottom: var(--space-3);
@@ -1879,17 +1869,12 @@ a.pm-link:hover {
     text-align: end;
 }
 
-.pm-counts li:is(.is-wait, .is-worry) {
+.pm-counts li.is-wait {
     color: var(--text-emphasis);
 }
 
 .pm-counts li.is-wait b {
     color: var(--accent-text);
-    font-weight: 700;
-}
-
-.pm-counts li.is-worry b {
-    color: var(--warning-text);
     font-weight: 700;
 }
 

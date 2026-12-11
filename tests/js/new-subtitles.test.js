@@ -36,6 +36,34 @@ describe("new-subtitles", () => {
         window.history.replaceState(null, "", "/");
     });
 
+    describe("the place of Delete and Blacklist", () => {
+        /**
+         * A page whose list was drawn with no row offering Delete and Blacklist.
+         *
+         * @param {string} rows
+         */
+        function drawList(rows) {
+            document.body.innerHTML = `<div id="new-subtitles"><div class="ns-list" data-new-subtitles-list>${rows}</div><div id="new-subtitles-sink"></div></div>`;
+            return /** @type {HTMLElement} */ (document.querySelector("[data-new-subtitles-list]"));
+        }
+
+        const scanRow = (id) => `<div id="new-subtitle-${id}" data-new-subtitle-row data-id="${id}"><span class="ns-actions"><span class="ns-no-blacklist"></span></span></div>`;
+        const bazarrRow = (id) => `<div id="new-subtitle-${id}" data-new-subtitle-row data-id="${id}"><span class="ns-actions"><button data-row-action="blacklist"></button></span></div>`;
+
+        it("keeps the button's place in every row once a row drawn again offers it, and gives it up once none does", () => {
+            const listed = drawList(scanRow(1) + scanRow(2));
+            const sink = document.getElementById("new-subtitles-sink");
+
+            /** @type {HTMLElement} */ (document.getElementById("new-subtitle-2")).outerHTML = bazarrRow(2);
+            sink?.dispatchEvent(new CustomEvent("htmx:afterSettle", {bubbles: true, detail: {target: sink}}));
+            expect(listed.classList.contains("ns-list--blacklist")).toBe(true);
+
+            /** @type {HTMLElement} */ (document.getElementById("new-subtitle-2")).outerHTML = scanRow(2);
+            sink?.dispatchEvent(new CustomEvent("htmx:afterSettle", {bubbles: true, detail: {target: sink}}));
+            expect(listed.classList.contains("ns-list--blacklist")).toBe(false);
+        });
+    });
+
     describe("drawRequestsEnded", () => {
         /** @param {string} requests */
         const notice = (requests) => {

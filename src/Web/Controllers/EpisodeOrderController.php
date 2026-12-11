@@ -446,7 +446,7 @@ final class EpisodeOrderController
             $rows[] = [$row->title, $row->year, $row->numberLabel(), $row->holds, $row->connectionName, $row->kind->label(), $row->shows, $row->showsDate, $row->since];
         }
 
-        return self::csv($rows, $half === EpisodeOrderGroup::Switch ? 'media-server-wrong-order' : 'media-server-no-matching-order');
+        return self::csv($rows, $half === EpisodeOrderGroup::Switch ? 'media-server-wrong-order' : 'media-server-no-perfect-match');
     }
 
     /**

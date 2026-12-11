@@ -16,8 +16,9 @@ use PHPUnit\Framework\TestCase;
  * Title Matching has one page that waits for a person, Title: No Match, which lists the titles
  * Tabularr could not match by itself on a provider they need, with a switch inside between the
  * titles that have candidates and the titles that have none. The Matches list names it once and
- * counts both halves, its Suggested box opens it, and the address of the page that listed the
- * titles with candidates on its own opens that half.
+ * counts both halves, and its Suggested box opens it. The address of the page that once listed
+ * the titles with candidates on its own, `view=review`, is a view the page does not have, so it
+ * opens No Match and says so, as any unknown view does.
  */
 final class TitleNoMatchTest extends TestCase
 {
@@ -34,16 +35,16 @@ final class TitleNoMatchTest extends TestCase
         self::assertTrue($titles[0]['current']);
     }
 
-    public function testTheAddressOfTheTitlesWithCandidatesOpensThatHalfOfNoMatch(): void
+    public function testTheOldAddressOfTheTitlesWithCandidatesReadsAsAnUnknownView(): void
     {
         $query = new ReviewMatchesQuery('review', providers: self::PROVIDERS);
 
-        self::assertSame([ReviewMatchesQuery::NOT_FOUND, ReviewMatchesQuery::NO_MATCH_CANDIDATES, ''], [$query->view, $query->group, $query->asked]);
-        self::assertTrue($query->hasCandidates());
-        self::assertFalse($query->withGroup(ReviewMatchesQuery::NO_MATCH_NONE)->hasCandidates());
+        self::assertSame([ReviewMatchesQuery::NOT_FOUND, '', 'review'], [$query->view, $query->group, $query->asked], 'No Match opens on neither half, and the page says the address names a view it does not have.');
+        self::assertSame([ReviewMatchesQuery::NOT_FOUND, 'nothing'], [(new ReviewMatchesQuery('nothing'))->view, (new ReviewMatchesQuery('nothing'))->asked]);
+        self::assertTrue((new ReviewMatchesQuery(ReviewMatchesQuery::NOT_FOUND, group: ReviewMatchesQuery::NO_MATCH_CANDIDATES))->hasCandidates());
+        self::assertFalse((new ReviewMatchesQuery(ReviewMatchesQuery::NOT_FOUND, group: ReviewMatchesQuery::NO_MATCH_NONE))->hasCandidates());
         self::assertSame('/metadata-matches/titles?view=notfound&group=none', $query->url(['group' => ReviewMatchesQuery::NO_MATCH_NONE]));
         self::assertSame(ReviewMatchesQuery::NOT_FOUND, (new ReviewMatchesQuery())->view, 'A query that names no view is No Match.');
-        self::assertSame([ReviewMatchesQuery::NOT_FOUND, 'nothing'], [(new ReviewMatchesQuery('nothing'))->view, (new ReviewMatchesQuery('nothing'))->asked]);
         self::assertSame('', (new ReviewMatchesQuery(ReviewMatchesQuery::NOT_FOUND, group: 'other'))->group, 'A half the page does not have reads as none named.');
     }
 

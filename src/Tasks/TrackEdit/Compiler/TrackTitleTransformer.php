@@ -35,7 +35,7 @@ final class TrackTitleTransformer
         if ($operation === 'leave') {
             return;
         }
-        $name = $this->languageName($track->language, $languageNames);
+        $name = $this->languageName($track, $languageNames);
         $title = match ($operation) {
             'language_name' => $name,
             'set' => $value ?? '',
@@ -54,7 +54,7 @@ final class TrackTitleTransformer
      */
     public function applyTransforms(TrackCompiledStream $track, array $transforms, array $languageNames): void
     {
-        $name = $this->languageName($track->language, $languageNames);
+        $name = $this->languageName($track, $languageNames);
         $tokens = $this->tokens($track, $name);
         // A token's value is text in a replacement, so its `$` and `\` name no group.
         $literals = array_map(static fn(string $value): string => addcslashes($value, '\\$'), $tokens);
@@ -90,7 +90,7 @@ final class TrackTitleTransformer
      */
     public function tokenValues(TrackCompiledStream $track, array $languageNames): array
     {
-        return $this->tokens($track, $this->languageName($track->language, $languageNames));
+        return $this->tokens($track, $this->languageName($track, $languageNames));
     }
 
     /** @return array<string, string> */
@@ -178,10 +178,20 @@ final class TrackTitleTransformer
         return function_exists('mb_strtolower') ? mb_strtolower($value) : strtolower($value);
     }
 
-    /** @param array<string, string> $languageNames */
-    private function languageName(string $language, array $languageNames): string
+    /**
+     * The name of a track's language: the name of its whole tag, such as Portuguese (Brazil) for
+     * pt-BR, where the names know the tag, else the name of its language alone.
+     *
+     * @param array<string, string> $languageNames
+     */
+    private function languageName(TrackCompiledStream $track, array $languageNames): string
     {
-        return $languageNames[$language]
+        $tag = $track->languageTag();
+        $language = $track->language;
+
+        return $languageNames[$tag]
+            ?? $languageNames[strtoupper($tag)]
+            ?? $languageNames[$language]
             ?? $languageNames[strtoupper($language)]
             ?? ($language === 'und' ? 'Undefined' : $language);
     }

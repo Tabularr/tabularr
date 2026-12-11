@@ -268,6 +268,17 @@ describe("a hand edit put back", () => {
         expect(handEditsByStreamOrder()).toEqual({7: {1: {keep: false, title: "By hand", flags: {forced: "on"}}}});
     });
 
+    it("gives the Tracks Preset Builder's result the track's own language for a language cleared by hand, which Apply writes", () => {
+        const track = mountSubtitle();
+        setPresetBase(planWith({language_edit: "fr"}));
+        writeLanguage(track, "fr");
+        writeLanguage(track, "");
+        recordManualOverride(track, "language");
+
+        expect(subtitleIn(planWith({language_edit: "fr"})).language_edit).toBeNull();
+        expect(handEditsByStreamOrder()).toEqual({7: {1: {language: "es"}}});
+    });
+
     it("gives the Tracks Preset Builder's result a track order dragged by hand, each track's place by its stream order", () => {
         const track = mountSubtitle();
         const file = fileById("7");

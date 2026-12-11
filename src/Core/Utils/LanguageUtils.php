@@ -338,8 +338,9 @@ class LanguageUtils
      * field and its Select bar show too: each common regional tag as its language with its region,
      * such as `English (United States)` for en-US, and each tag of
      * {@see SettingsRegistry::REGIONAL_LANGUAGE_NAMES} as that list names it. The keys keep the
-     * tags' own casing. {@see displayName()} still names en-US `English`, because a report or a
-     * track title says the language alone.
+     * tags' own casing. A track title's `{language_name}` writes these names too, through
+     * {@see trackTitleNameMap()}, but {@see displayName()} still names en-US `English`, because a
+     * report says the language alone.
      *
      * @return array<string, string>
      */
@@ -380,8 +381,7 @@ class LanguageUtils
     }
 
     /**
-     * The display name for a raw language code, used by the Edit Tracks `{language_name}`
-     * token.
+     * The display name for a raw language code, which reports and notices write.
      *
      * A regional override in {@see SettingsRegistry::REGIONAL_LANGUAGE_NAMES} wins, so
      * `es-419` reads "Spanish (Latin America)". Failing that it is the ISO2 name of the
@@ -412,8 +412,12 @@ class LanguageUtils
     }
 
     /**
-     * The names Edit Tracks gives `{language_name}`: the ISO2 map plus `MUL` and `ZXX`, named
-     * as {@see displayName()} names them. `und` keeps the compiler's and the modal's own word.
+     * The names Edit Tracks gives `{language_name}`, on the server and in the dialog alike: the
+     * ISO2 map, `MUL` and `ZXX` named as {@see displayName()} names them, and each regional tag
+     * named with its region as {@see regionalTagNames()} names it, so a pt-BR track and a pt-PT
+     * track get different titles. The keys are in capitals, such as `EN` and `PT-BR`, because a
+     * track's tag is looked up in capitals when its own casing finds nothing. `und` keeps the
+     * compiler's and the dialog's own word.
      *
      * @return array<string, string>
      */
@@ -425,22 +429,8 @@ class LanguageUtils
                 $map[strtoupper($code)] = $name;
             }
         }
-
-        return $map;
-    }
-
-    /**
-     * The track title names merged with the regional overrides, so the modal can re-resolve
-     * `{language_name}` client-side as a user edits a language. The keys are the raw lookup
-     * codes: uppercase ISO2, `MUL` and `ZXX`, plus the raw regional tag.
-     *
-     * @return array<string, string>
-     */
-    public function displayNameMap(): array
-    {
-        $map = $this->trackTitleNameMap();
-        foreach (SettingsRegistry::REGIONAL_LANGUAGE_NAMES as $tag => $name) {
-            $map[$tag] = $name;
+        foreach ($this->regionalTagNames() as $tag => $name) {
+            $map[strtoupper($tag)] = $name;
         }
 
         return $map;

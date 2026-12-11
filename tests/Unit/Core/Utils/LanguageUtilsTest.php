@@ -127,12 +127,6 @@ final class LanguageUtilsTest extends TestCase
         $this->assertSame('qqq', $utils->displayName('qqq'));
     }
 
-    /**
-     * The ISO2 → name map on its own. It is a public surface of its own (the Edit Tracks
-     * picker and the API both read it) and was only ever observed through
-     * {@see LanguageUtils::displayNameMap()}, which merges the regional overrides into it.
-     * so nothing said what the un-merged map contains, or that it contains ONLY ISO2 keys.
-     */
     /** Bokmål is named with its ring, and its name without the ring, as other apps write it, still reads as Bokmål. */
     public function testBokmalIsNamedWithItsRingAndReadWithOrWithoutIt(): void
     {
@@ -144,13 +138,17 @@ final class LanguageUtilsTest extends TestCase
         }
     }
 
+    /**
+     * The map of each ISO2 code to its name holds those codes alone. The Edit Tracks picker and
+     * the API read it, and {@see LanguageUtils::trackTitleNameMap()} adds the regional tags to it.
+     */
     public function testIso2ToNameMapIsKeyedByIso2CodeAlone(): void
     {
         $map = (new LanguageUtils())->getIso2ToNameMap();
 
         $this->assertSame('English', $map['EN']);
         $this->assertSame('Norwegian Bokmål', $map['NB']);
-        $this->assertArrayNotHasKey('es-419', $map, 'regional tags belong to displayNameMap(), not here');
+        $this->assertArrayNotHasKey('es-419', $map, 'regional tags belong to trackTitleNameMap(), not here');
         foreach (array_keys($map) as $code) {
             $this->assertMatchesRegularExpression('/^[A-Z]{2}$/', $code);
         }
@@ -186,17 +184,29 @@ final class LanguageUtilsTest extends TestCase
         $this->assertSame('No linguistic content', $map['ZXX']);
         $this->assertArrayNotHasKey('UND', $map);
         $this->assertSame($utils->displayName('mul'), $map['MUL']);
-        $this->assertSame([...$utils->getIso2ToNameMap(), 'MUL' => 'Multiple languages', 'ZXX' => 'No linguistic content'], $map);
+        $regional = [];
+        foreach ($utils->regionalTagNames() as $tag => $name) {
+            $regional[strtoupper($tag)] = $name;
+        }
+        $this->assertSame([...$utils->getIso2ToNameMap(), 'MUL' => 'Multiple languages', 'ZXX' => 'No linguistic content', ...$regional], $map);
     }
 
-    public function testDisplayNameMapMergesRegionalOverrides(): void
+    /**
+     * `{language_name}` names a regional tag as the Edit Tracks picker and a track's Language
+     * field name it, so a pt-BR track and a pt-PT track get different titles. The keys are in
+     * capitals, as the compiler looks a tag up in any casing a file writes it in.
+     */
+    public function testTrackTitleNamesNameEachRegionalTagWithItsRegion(): void
     {
-        $map = (new LanguageUtils())->displayNameMap();
+        $map = (new LanguageUtils())->trackTitleNameMap();
 
         $this->assertSame('English', $map['EN']);
-        $this->assertSame('Multiple languages', $map['MUL'], 'the modal names mul as the compiler does');
-        $this->assertSame('Spanish (Latin America)', $map['es-419']);
-        $this->assertSame('Chinese (Traditional)', $map['zh-Hant']);
+        $this->assertSame('English (United States)', $map['EN-US']);
+        $this->assertSame('Portuguese (Brazil)', $map['PT-BR']);
+        $this->assertSame('Portuguese (Portugal)', $map['PT-PT']);
+        $this->assertSame('Japanese (Japan)', $map['JA-JP']);
+        $this->assertSame('Spanish (Latin America)', $map['ES-419']);
+        $this->assertSame('Chinese (Traditional)', $map['ZH-HANT']);
     }
 
     #[DataProvider('dashVariantProvider')]

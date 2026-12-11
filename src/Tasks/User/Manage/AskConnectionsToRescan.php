@@ -428,13 +428,22 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
         return $this->holds[PathNormalizer::onDiskKey($titlePath)] ??= $this->rescanLauncher->hold($titlePath, $this->asks());
     }
 
-    /** Rescans a title held past the limit. One whose media manager did not take the rescan stays held. */
+    /**
+     * Rescans a title held past the limit. One whose media manager did not take the rescan stays
+     * held, and the attempt counts as no ask the run sent, so a run whose every title still waits
+     * looks again as the same run rather than ending with errors and handing the title to a new run,
+     * which a media manager that stays down would repeat every {@see MediaManagerRescanLauncher::OTHER_USE_WAIT_SECONDS}.
+     */
     private function rescanPastLimit(string $titlePath, string $busy, int $heldFor): ProcessOutcome
     {
+        $sentBefore = $this->asksSent;
         $this->asksSent = true;
         $this->rescanLauncher->sendingPastLimit($titlePath, $this->asks());
         $outcome = $this->askAbout($titlePath);
         $done = $this->rescanSent !== false;
+        if (!$done) {
+            $this->asksSent = $sentBefore;
+        }
         $this->pastLimit[PathNormalizer::onDiskKey($titlePath)] = $done;
         if ($this->rescanSent === true) {
             $this->logger->info(sprintf(
@@ -542,7 +551,9 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
 
         if (!$this->asksSent && !$this->deadline->runLimitReached()) {
             $at = time() + $this->rescanLauncher->looksAgainIn($held, $this->asks());
-            $this->runWait->waitUntil($at, implode(' ', $sentences) . ' This run looks again at ' . $this->timeOfDay($at) . '.');
+            // A media manager that did not take a rescan past the limit leads, because it is what the run now waits for.
+            $lead = $this->runWatch?->sentences('it was not asked to rescan', 'they were not asked to rescan') ?? '';
+            $this->runWait->waitUntil($at, trim($lead . ' ' . implode(' ', $sentences)) . ' This run looks again at ' . $this->timeOfDay($at) . '.');
 
             return;
         }

@@ -16,7 +16,9 @@ use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderRunReport;
 use App\MediaServer\EpisodeOrders\OrderShown;
+use App\MediaServer\EpisodeOrders\OrderWaitingFile;
 use App\MediaServer\EpisodeOrders\OrderWish;
+use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\WatchHistory\WatchHistoryStore;
 use App\Realtime\Mercure\Events\ProviderMatchesChangedEvent;
 use App\Realtime\Mercure\MercureEvent;
@@ -50,13 +52,39 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $request = new OrderRequest([213 => OrderWish::forOrder('tvdbDvd')], false, false);
 
         self::assertSame(
-            "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of this order puts 2 files at another episode or leaves them out: S06E06 And the Rom-Commie and S06E07 And the Sophie Doll.",
+            "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of this order puts 2 files at another episode or leaves them out, and the log of the run names them.",
             SetEpisodeOrderSystemTask::sentence($report, $request),
         );
         $report->outcomes['2 Broke Girls (2011)'] = new OrderOutcome('All as saved', OrderOutcome::GOOD)->withShown($shown);
         self::assertSame(
-            "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of this order puts 2 files at another episode or leaves them out: S06E06 And the Rom-Commie and S06E07 And the Sophie Doll. Watch history: all as saved.",
+            "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of this order puts 2 files at another episode or leaves them out, and the log of the run names them. Watch history: all as saved.",
             SetEpisodeOrderSystemTask::sentence($report, $request),
+        );
+    }
+
+    /**
+     * The closing line, which the toast shows, stays short: it counts the files a server's list puts
+     * elsewhere and leaves their names to the log of the run, and it says Tabularr reads the series
+     * again without the minutes. The log names each file, and a name that ends a sentence itself,
+     * such as "S01E22 The End?", gets no full stop after it.
+     */
+    public function testTheClosingLineCountsTheFilesAndTheLogNamesThem(): void
+    {
+        $waiting = [new OrderWaitingFile('41', new ServerEpisode('41', 2, 1, 'g1', 'I Met My Best Friend in the Bathroom'), 'S02E01 I Met My Best Friend in the Bathroom')];
+        $shown = new OrderShown('Emby', ['S01E21 Goodbye', 'S01E22 The End?'], $waiting);
+        $outcome = new OrderOutcome('1 mark moved', OrderOutcome::WARNING)->withShown($shown);
+        $report = new OrderRunReport();
+        $report->set = ['Kodocha (1996)'];
+        $report->outcomes['Kodocha (1996)'] = $outcome;
+
+        self::assertSame(
+            "The order of 1 series is set. Kodocha (1996): 1 mark moved. Emby's list of this order puts 2 files at another episode or leaves them out, and the log of the run names them. Emby does not show 1 file in the new order yet, so Tabularr reads the series again.",
+            SetEpisodeOrderSystemTask::sentence($report, new OrderRequest([], false, false)),
+        );
+        self::assertSame(
+            "1 mark moved. Emby's list of this order puts 2 files at another episode or leaves them out: S01E21 Goodbye and S01E22 The End? Emby does not show 1 file in the new order yet, so Tabularr reads the series again 1, 5, and 15 minutes after the change",
+            $outcome->text,
+            'The log keeps every name, with no full stop after the question mark.',
         );
     }
 

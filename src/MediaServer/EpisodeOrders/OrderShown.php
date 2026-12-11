@@ -72,6 +72,27 @@ final readonly class OrderShown
             : $this->label . '\'s list of this order puts ' . CountFormatter::withNoun($count, 'file', 'files') . ' at another episode or leaves ' . ($count === 1 ? 'it' : 'them') . ' out: ' . self::named($this->listedWrong);
     }
 
+    /**
+     * The sentence that counts the files the server's list of the order puts at another episode or
+     * leaves out and leaves their names to the log of the run, which a toast says, '' for none.
+     */
+    public function listedWrongCounted(): string
+    {
+        $count = count($this->listedWrong);
+
+        return $count === 0 ? ''
+            : $this->label . '\'s list of this order puts ' . CountFormatter::withNoun($count, 'file', 'files') . ' at another episode or leaves ' . ($count === 1 ? 'it' : 'them') . ' out, and the log of the run names ' . ($count === 1 ? 'it' : 'them');
+    }
+
+    /** {@see waitingText()} without when Tabularr reads the series again, which a toast says, '' for none. */
+    public function waitingShort(): string
+    {
+        $count = count($this->waiting);
+
+        return $count === 0 ? ''
+            : $this->label . ' does not show ' . CountFormatter::withNoun($count, 'file', 'files') . ' in the new order yet, so Tabularr reads the series again';
+    }
+
     /** The sentence that says how many files the server does not show in the new order yet, '' for none. */
     public function waitingText(): string
     {
