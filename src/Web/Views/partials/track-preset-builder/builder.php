@@ -110,7 +110,7 @@ $suggestionData = ViewEscape::jsonAttribute(['entries' => $languageEntries ?? []
             <?php require __DIR__ . '/_removal.php'; ?>
             <span class="tpb-header-field tpb-header-field--name">
                 <label class="shared-builder-field-label" for="track-preset-name">Name</label>
-                <input id="track-preset-name" type="text" class="control control--sm tpb-name" maxlength="<?= (int) $nameLength ?>"
+                <input id="track-preset-name" type="text" class="control control--sm control--fit tpb-name" maxlength="<?= (int) $nameLength ?>"
                        required value="<?= ViewEscape::escape($name) ?>" autocomplete="off">
             </span>
             <span class="tpb-header-field tpb-header-field--description">

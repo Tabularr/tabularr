@@ -6,16 +6,18 @@ namespace App\Library\Libraries;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Models\MessageAudience;
+use App\Core\Models\PathMessage;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
-use App\Core\Utils\PathNormalizer;
 
 /**
  * A library save the database refused, in the words a person reads in the dialog: which
  * library, and which path when one path's write failed, and that nothing was saved, with the
- * database's own words kept as the cause, which the log shows. The path is spelled as the
- * Libraries page spells it, through {@see PathNormalizer::forDisplay()}, so a Windows path
- * that config.json holds with forward slashes reads with backslashes.
+ * database's own words kept as the cause, which the log shows. The path is kept apart from the
+ * words in a {@see PathMessage}, so the answer spells it as the Libraries page shows it, through
+ * the mount map when paths are shown as the person's own computer names them. The log, and every
+ * reader without that map, reads it as the server holds it, with the separators its root calls
+ * for.
  */
 final class LibrarySaveFailure
 {
@@ -37,16 +39,16 @@ final class LibrarySaveFailure
             return $failure;
         }
 
-        $path = $path === null ? null : PathNormalizer::forDisplay($path);
         $duplicate = str_contains($failure->getMessage(), 'UNIQUE constraint failed');
-        $message = match (true) {
-            $path === null => sprintf('Tabularr could not save the library "%s", because the database refused the change. Nothing was saved, and the log has the reason the database gave.', $libraryName),
-            $duplicate     => sprintf('Tabularr could not save the library "%s", because the database already holds its path "%s" and cannot hold that path twice. Nothing was saved, and the log has the reason the database gave.', $libraryName, $path),
-            default        => sprintf('Tabularr could not save the path "%s" of the library "%s", because the database refused the change. Nothing was saved, and the log has the reason the database gave.', $path, $libraryName),
-        };
+        $message = PathMessage::of(match (true) {
+            $path === null => 'Tabularr could not save the library "{library}", because the database refused the change. Nothing was saved, and the log has the reason the database gave.',
+            $duplicate     => 'Tabularr could not save the library "{library}", because the database already holds its path "{path}" and cannot hold that path twice. Nothing was saved, and the log has the reason the database gave.',
+            default        => 'Tabularr could not save the path "{path}" of the library "{library}", because the database refused the change. Nothing was saved, and the log has the reason the database gave.',
+        }, $path === null ? [] : ['{path}' => $path], ['{library}' => $libraryName]);
 
         /** @var Result<T> */
-        return Result::databaseFailure($message)
+        return Result::databaseFailure($message->text())
+            ->withPathMessage($message)
             ->withFailureReason(MessageAudience::Reader)
             ->withCause($failure)
             ->withCategory(LogCategory::forClass(LibraryRepository::class));

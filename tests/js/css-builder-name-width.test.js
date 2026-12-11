@@ -9,10 +9,10 @@ import {describe, expect, it} from "vitest";
  * also holds the description, and in the Filter Preset Builder the Also Show field, and a wider
  * name squeezed the preset list down to its smallest width. The list and the name give way
  * alike when the header is short of room. The three builders share the rule in
- * shared-builder.css. The Tracks Preset Builder lays out its own header, but its Name field takes
- * the same width, because a wide field invites a long name, and its Description field takes the
- * 12rem the name gave up when it was 28rem wide. Bulk Rename's pattern field is not a name, so it
- * keeps its own width.
+ * shared-builder.css. The Tracks Preset Builder lays out its own header, where its Name field takes
+ * the same width at least and grows to the name it holds, so a long name shows whole where the
+ * header has room, and its Description field takes what the name leaves. Bulk Rename's pattern
+ * field is not a name, so it keeps its own width.
  */
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 
@@ -51,8 +51,14 @@ describe("a builder's Name field", () => {
         expect(list[1], "the list's shrink factor").toBe(name[1]);
     });
 
-    it("is as wide in the Tracks Preset Builder, whose header lays out its own fields", () => {
-        expect(declared("track-preset-builder.css", ".tpb-name").width).toBe("var(--builder-name-width)");
+    it("is at least as wide in the Tracks Preset Builder, and grows there to the name it holds", () => {
+        const name = declared("track-preset-builder.css", ".tpb-name");
+        const view = readFileSync(path.join(ROOT, "src/Web/Views/partials/track-preset-builder/builder.php"), "utf8");
+
+        expect(name["min-width"]).toBe("var(--builder-name-width)");
+        expect(name["max-width"], "it stops at the width of its row").toBe("100%");
+        expect(name.width, "a fixed width would stop it growing").toBeUndefined();
+        expect(view, "control--fit sizes the field to its value").toMatch(/class="control control--sm control--fit tpb-name"/);
     });
 
     it("gives the room it left in the Tracks Preset Builder to the Description field", () => {
