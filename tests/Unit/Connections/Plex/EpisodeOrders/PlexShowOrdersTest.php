@@ -98,7 +98,24 @@ final class PlexShowOrdersTest extends TestCase
             [['tmdbAiring', 'The Movie Database (Aired)', false], ['tvdbAiring', 'Deprecated - TheTVDB (Aired)', true], ['tvdbDvd', 'Deprecated - TheTVDB (DVD)', true]],
             array_map(static fn(ShowOrder $order): array => [$order->id, $order->name, $order->stopped], $show->orders),
         );
-        self::assertSame(['Deprecated - TheTVDB (Aired)', true, false], [$show->nameOf('tvdbAiring'), $show->markedDeprecated('tvdbAiring'), $show->markedDeprecated('tmdbAiring')]);
+        self::assertSame(['Deprecated - TheTVDB (Aired)', true, false], [$show->nameOf('tvdbAiring'), $show->noLongerUpdated('tvdbAiring'), $show->noLongerUpdated('tmdbAiring')]);
+    }
+
+    /**
+     * Plex Media Server 1.43.6, signed in to plex.tv, still names TheTVDB's orders "TheTVDB (DVD)"
+     * with no mark, and Plex gets no new data for them all the same, so each counts as no longer
+     * updated whatever Plex calls it, and the show keeps the name Plex gives.
+     */
+    public function testATheTvdbOrderPlexNamesWithoutTheMarkIsNoLongerUpdatedAllTheSame(): void
+    {
+        $this->orders = ':Library default|tmdbAiring:The Movie Database (Aired)|tvdbAiring:TheTVDB (Aired)|tvdbDvd:TheTVDB (DVD)';
+
+        $show = $this->service()->shows($this->connection(), 'http://plex:32400', ['6546'])->getValue()[0];
+
+        self::assertSame(
+            ['TheTVDB (DVD)', true, true, false],
+            [$show->nameOf('tvdbDvd'), $show->noLongerUpdated('tvdbDvd'), $show->noLongerUpdated('tvdbAiring'), $show->noLongerUpdated('tmdbAiring')],
+        );
     }
 
     public function testAShowPlexDidNotRefreshNamesTheLibrarysOrderAsTheLibraryDoes(): void

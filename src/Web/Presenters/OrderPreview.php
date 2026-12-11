@@ -69,7 +69,7 @@ final readonly class OrderPreview
     {
         $show = $this->shows[0] ?? null;
 
-        return $show !== null && $this->goesOn && $this->orderId !== null && $show->markedDeprecated($this->orderId)
+        return $show !== null && $this->goesOn && $this->orderId !== null && $show->noLongerUpdated($this->orderId)
             ? EpisodeOrderLine::tvdbContinuingCost($dates)
             : '';
     }

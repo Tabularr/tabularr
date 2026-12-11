@@ -1240,12 +1240,14 @@ while another step shows, so Back keeps its scroll and every check and choice.
   made through another library.
 - Only an ID of the show's own list, read right before the request, is sent. Plex stores any text and
   unmatches every episode by one it does not offer.
-- Every order of that list can be set, the ones Plex names Deprecated included. Plex signed in to
-  plex.tv names TheTVDB's orders "Deprecated - TheTVDB (Aired)", "(DVD)", and "(Absolute)", because it
-  gets no new data from TheTVDB since December 3, 2026, and still offers them and sets a series to them.
-  `ShowOrder::of()` keeps Plex's name with the mark and sets `stopped`, so the dialog shows the order
-  by Plex's name, Order Now says No longer updated under it, and choosing it for a series whose
-  provider says it goes on shows `EpisodeOrderLine::tvdbContinuingCost()`. Nothing decides by a date:
+- Every order of that list can be set, TheTVDB's included. Plex gets no new data from TheTVDB since
+  December 3, 2026, and still offers its orders and sets a series to them. Some versions of Plex name
+  them "Deprecated - TheTVDB (Aired)", "(DVD)", and "(Absolute)", which `ShowOrder::of()` keeps with
+  the mark and `stopped` set, and Plex Media Server 1.43.6, signed in to plex.tv, still names them
+  "TheTVDB (Aired)". `ServerShow::noLongerUpdated()` is true for every Plex order whose ID starts with
+  `tvdb`, whatever its name, so the dialog shows the order by Plex's name, Order Now says No longer
+  updated under it, and choosing it for a series whose provider says it goes on shows
+  `EpisodeOrderLine::tvdbContinuingCost()`. Nothing decides by a date:
   an order Plex removes or lists under another ID leaves the list at the next read and is no longer
   sent.
 - Plex keeps an order by GUID for the whole server, so the plan covers every library that holds the GUID,

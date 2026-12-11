@@ -54,7 +54,7 @@ final class KeptOrderJsonTest extends TestCase
 
             self::assertInstanceOf(ServerShow::class, $show, $listedAs);
             self::assertSame('Deprecated - TheTVDB (Aired), the library\'s default', $show->orderNameFirst(''), $listedAs);
-            self::assertTrue($show->markedDeprecated(''), $listedAs);
+            self::assertTrue($show->noLongerUpdated(''), $listedAs);
             self::assertSame(['The Movie Database (Aired)', false], [$show->orders[0]->name, $show->orders[0]->stopped], $listedAs);
         }
     }
