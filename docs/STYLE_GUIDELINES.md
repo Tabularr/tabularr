@@ -1161,6 +1161,7 @@ never builds a copy under its own prefix (CO9).
 | [State dot](#state-dot) | `state-dot.css` | default; `state-dot--accent`, `--accent-highlight`, `--info`, `--muted`, `--warning`, `--data` |
 | [Provider credit](#provider-credit) | `provider-credit.css` | default |
 | [Chip](#chip) | `chip.css` | default; `chip--muted`, `chip--sm` |
+| [Alert chip](#alert-chip) | `badge.css` | default on a badge; `alert-chip--opens`; `alert-chip-action` on a button |
 | [Language field](#language-field) | `language-field.css` | default |
 | [Track flag](#track-flag) | `track-flag.css` | default; `track-flag-group` |
 | [Segmented control](#segmented-control) | `segmented-control.css` | `segmented-control--sm`, default; `segmented-control__item--warning` |
@@ -2907,6 +2908,34 @@ and its `href`. A label that is markup, such as an icon between two words, opens
 
 ```js
 tags.append(el("span", badgeClass({small: true, tone: "muted"}), "Always blank"));
+```
+
+### Alert chip
+
+Stylesheet `badge.css`. The chips and the buttons of the Alerts column of New Subtitles and of
+the strip of Edit Subtitles that repeats a row's alerts, such as Ends 96 min late beside Basic
+Sync. One markup source for a chip: `App\Web\Presenters\AlertChip`, which
+`ComponentMarkupComesFromItsPresenterTest` enforces.
+
+- A chip is a badge in its tone with `alert-chip`, and a button beside it is `btn alert-chip-action`.
+  One rule sizes both, so each is as tall as `--ctl-height-xs`, with the inline padding
+  `--space-4`, the `--text-caption` size, and one line height. A line of them is then as tall as
+  each of them, and a cell that wraps them and centers its lines lines up a second line with the
+  first. A chip is the element that carries its tooltip, never a badge inside a wrapper, because a
+  wrapper sets the badge on its own line of text, lower than a chip beside it.
+- A chip keeps the badge's pill and a button the `--radius-md` corner of a small button, so each
+  reads as what it is.
+- `AlertChip::state()` names a state, such as Checked. `note()` holds its whole sentence in its
+  tooltip, which a keyboard reaches, and takes no hover. `opener()` is a button that opens
+  something, such as the step of Edit Subtitles that fixes what the alert found, and is
+  `alert-chip--opens`, which takes a button's hover fill and edge under the tone's wash. Either
+  draws a button's focus ring for the keyboard's focus alone.
+- A label wider than its column wraps inside its chip, which then stands on a line of its own.
+
+```php
+<?= AlertChip::note('Lines missing', $sentence, BadgeTone::Warning) ?>
+<?= AlertChip::opener('Ends 96 min late', $tooltip, BadgeTone::Warning, ['data-action' => 'new-subtitles.review', 'data-url' => $url]) ?>
+<button type="button" class="btn alert-chip-action">Basic Sync</button>
 ```
 
 ### Experimental notice

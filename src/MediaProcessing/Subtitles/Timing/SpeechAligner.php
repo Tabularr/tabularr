@@ -215,6 +215,12 @@ final class SpeechAligner
      */
     public const float PIECE_STANDOUT = 7.0;
 
+    /**
+     * The ratio an answer reports needing when it was taken for its standout rather than its ratio,
+     * which no ratio falls under. The step then says why it was taken instead of naming a ratio.
+     */
+    public const float STANDOUT_NEEDS_NO_RATIO = 1.0;
+
     /** How near the whole file's best change a window's own best shift must lie to agree with a standout. */
     public const int STANDOUT_AGREE_MS = 500;
 

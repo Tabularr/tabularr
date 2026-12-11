@@ -10,6 +10,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
+use App\MediaProcessing\Subtitles\Speech\SpeechKeptLines;
 use App\MediaProcessing\Subtitles\Speech\SpeechSync;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -35,9 +36,11 @@ final readonly class SpeechSyncedTrack
      * @param string $language The track's language, which chooses the audio track when the film's original language is not known.
      * @param int|null $audioStream The audio track a person chose, by its place among the video's audio tracks.
      * @param list<SubtitleSpeed>|null $speeds The speeds to try, or null for the aligner's own.
+     * @param bool $keepEveryLine Whether every line the check would take out is kept where it has a place.
+     * @param list<int> $keptLines The lines a person kept in Edit Subtitles, numbered from 1.
      * @return SubtitleSyncChange|Result<mixed>
      */
-    public function change(?int $videoId, string $language, string $text, ?int $audioStream, ?array $speeds = null): SubtitleSyncChange|Result
+    public function change(?int $videoId, string $language, string $text, ?int $audioStream, ?array $speeds = null, bool $keepEveryLine = false, array $keptLines = []): SubtitleSyncChange|Result
     {
         if ($videoId === null) {
             return Result::noOp('Not synced to the audio, because Tabularr holds no row for the video', LogLevel::Verbose);
@@ -59,6 +62,10 @@ final readonly class SpeechSyncedTrack
             return Result::noOp('Already in sync with the audio', LogLevel::Verbose);
         }
 
-        return $check->change() ?? Result::noOp('Not synced to the audio, because ' . SpeechCheckWords::reason($check), LogLevel::Verbose);
+        $change = $check->change();
+
+        return $change === null
+            ? Result::noOp('Not synced to the audio, because ' . SpeechCheckWords::reason($check), LogLevel::Verbose)
+            : SpeechKeptLines::applied($change, $cues->getValue()->cues, $keepEveryLine, $keptLines);
     }
 }

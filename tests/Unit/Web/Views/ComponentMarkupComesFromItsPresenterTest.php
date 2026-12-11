@@ -8,11 +8,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A badge, a status line, an empty state and a callout come from their presenter or their script factory.
+ * A badge, a status line, an empty state, a callout and an alert chip come from their presenter or their script factory.
  *
  * A view that writes `class="badge` by hand drifts from the presenter, which is how the live
  * pills lost their green dot. This reads the view and script sources and refuses a class
- * literal that names one of the four components, outside the four factories that build them.
+ * literal that names one of these components, outside the factories that build them. An alert
+ * chip has no script factory, because no script draws one.
  */
 final class ComponentMarkupComesFromItsPresenterTest extends TestCase
 {
@@ -25,6 +26,7 @@ final class ComponentMarkupComesFromItsPresenterTest extends TestCase
         'inline-status' => 'App\Web\Presenters\InlineStatus::html(), or inlineStatusHtml() and setInlineStatus() in app/inline-status',
         'empty-state' => 'App\Web\Presenters\EmptyState::html(), line(), loading() or open(), or the functions in app/empty-state',
         'callout' => 'App\Web\Presenters\Callout::html(), or open() and close(), or StatusCallout, or calloutHtml(), setCallout() and setCalloutText() in app/callout',
+        'alert-chip' => 'App\Web\Presenters\AlertChip::state(), note() or opener()',
     ];
 
     /** The script factories, which alone spell the classes out. */

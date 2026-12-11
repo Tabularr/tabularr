@@ -441,19 +441,23 @@ function waitForExtraction(root) {
         ? events.SPEECH_CHECKED || "subtitles.speech.checked"
         : events.EMBEDDED_TEXT_EXTRACTED || "embedded.text.extracted";
     const off = onMercureEvent(eventName, (frame) => {
-        let payload = frame.data;
-        if (typeof payload === "string") {
-            try {
-                payload = JSON.parse(payload);
-            } catch {
-                return;
-            }
-        }
-        if (Number(payload?.media_file_id) === videoId) {
+        if (Number(payloadOf(frame)?.media_file_id) === videoId) {
             stopWaitingForExtraction();
             requestStepRender();
         }
     });
+    // While the check waits for the video's audio to be read, the line under the panel's sentence
+    // says how many minutes of the audio the read has read, in place, without drawing the step.
+    const offProgress = pending.dataset.pendingEvent === "SPEECH_CHECKED"
+        ? onMercureEvent(events.SPEECH_READ_PROGRESS || "subtitles.speech.read.progress", (frame) => {
+            const payload = payloadOf(frame);
+            const line = root.querySelector("[data-step-pending] [data-speech-read-progress]");
+            if (Number(payload?.media_file_id) === videoId && line instanceof HTMLElement) {
+                const total = payload.total_minutes;
+                line.textContent = readProgressText(Number(payload.read_minutes || 0), typeof total === "number" ? total : null);
+            }
+        })
+        : () => {};
     // An extraction that ended before the video's topic reached the hub, or while live updates
     // were down, sent its end to nobody, so step 2 is drawn again each time they open.
     const offOpen = onMercureOpen(() => {
@@ -462,9 +466,44 @@ function waitForExtraction(root) {
     });
     stopWaiting = () => {
         off();
+        offProgress();
         offOpen();
         removeMercureTopics(PENDING_TOPIC_KEY);
     };
+}
+
+/**
+ * How far a read of a video's audio has got, as "12 of 43 minutes read", or as "12 minutes read"
+ * when the video does not say how long its audio plays.
+ *
+ * @param {number} read the whole minutes read
+ * @param {number | null} total the minutes the audio plays, or null when unknown
+ * @returns {string}
+ */
+export function readProgressText(read, total) {
+    return total === null
+        ? countText(read, "minute", "minutes") + " read"
+        : formatCount(read) + " of " + countText(total, "minute", "minutes") + " read";
+}
+
+/**
+ * The payload of a hub frame, which arrives as JSON text or already read, or null when the
+ * text is not JSON.
+ *
+ * @param {{data?: unknown}} frame
+ * @returns {Record<string, unknown> | null}
+ */
+function payloadOf(frame) {
+    let payload = frame.data;
+    if (typeof payload === "string") {
+        try {
+            payload = JSON.parse(payload);
+        } catch {
+            return null;
+        }
+    }
+
+    return payload !== null && typeof payload === "object" ? /** @type {Record<string, unknown>} */ (payload) : null;
 }
 
 function stopWaitingForExtraction() {

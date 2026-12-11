@@ -4,18 +4,19 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Checks;
 
-/** What a Tabularr task or dialog did to a subtitle file when it wrote a new version of it. */
+/**
+ * What a Tabularr task did to a subtitle file when it wrote a new version of it. A change of the
+ * timing never checks the subtitle, even one a person started in Edit Subtitles, because only a
+ * person marks a subtitle as checked, and a sync may be the first of several fixes it needs.
+ */
 enum SubtitleRewrite: string
 {
-    /**
-     * A person saved a timing change in Edit Subtitles, which they made while watching the
-     * subtitle on its video, so the new version is checked.
-     */
-    case TimingSaved = 'timing_saved';
-
     /** The new version keeps every cue's timing, such as a cleaning that only removes lines, so a check carries over. */
     case TimingKept = 'timing_kept';
 
-    /** A task changed the timing without a person watching it, such as Retime Subtitle Files, so the subtitle waits again. */
+    /**
+     * The task changed the timing, such as Retime Subtitle Files or Sync to Audio in Edit
+     * Subtitles, so the subtitle waits for a person to mark it as checked.
+     */
     case TimingChanged = 'timing_changed';
 }

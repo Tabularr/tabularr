@@ -250,14 +250,22 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('<p class="eo-detail">' . $name . ' matches every file</p>', $this->controller($orders)->tab($this->get())->getBody());
     }
 
-    /** TheTVDB's row says the last day Plex offered TheTVDB's orders in the date format of Settings, as the card's does. */
+    /**
+     * A TheTVDB order Plex lists says No longer updated in the In Plex column, with a tooltip that
+     * names the last day Plex got data from TheTVDB in the date format of Settings, as the card's does.
+     */
     public function testTheInPlexColumnNamesTheLastDayOfTheTvdbsOrdersInTheDateFormat(): void
     {
+        $lines = [
+            (new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons <i>', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true))->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT),
+            new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true, EpisodeOrderLine::OFFERED),
+        ];
         $orders = self::createStub(EpisodeOrderReview::class);
-        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(lines: $lines), EpisodeOrderReviewRow::class, ''));
 
         $body = $this->controller($orders)->tab($this->get())->getBody();
 
+        self::assertStringContainsString('>' . EpisodeOrderLine::NO_LONGER_UPDATED . '</td>', $body);
         self::assertStringContainsString('2026-12-03', $body);
         self::assertStringNotContainsString('December 3', $body);
     }

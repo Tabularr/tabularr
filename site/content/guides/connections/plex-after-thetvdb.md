@@ -19,13 +19,13 @@ TVDB and TMDB often count the same show differently. One has three seasons of 12
 
 To see which order a show has, look in two places.
 
-1. Open the library's menu in Plex, choose *Manage Library*, then *Edit Library*, and look at Episode ordering under *Advanced*. It says "The Movie Database", which is TMDB, or "Alternate", which is TVDB's aired order. Plex 1.43.6 calls TVDB's order "Alternate" since it dropped TVDB, and an older Plex calls it "TheTVDB". A new library starts on "The Movie Database".
+1. Open the library's menu in Plex, choose *Manage Library*, then *Edit Library*, and look at Episode ordering under *Advanced*. It says "The Movie Database", which is TMDB, or "Alternate", which is TVDB's aired order. Plex 1.43.6 calls TVDB's order "Alternate" since it stopped getting data from TVDB, and an older Plex calls it `TheTVDB`. A new library starts on "The Movie Database".
 2. Edit a show and look at Episode ordering under *Advanced* there. Library default means it follows the library's order exactly: Plex does not pick an order that fits your files, so a file numbered the other way stays unmatched. Anything else is the show's own order, which wins.
 
 | You see | What it means |
 |---|---|
-| The library is on "Alternate" or "TheTVDB" and the show on Library default | The show is affected |
-| The show has an order that starts with "TheTVDB" | The show is affected, whatever the library says |
+| The library is on "Alternate" or `TheTVDB` and the show on Library default | The show is affected |
+| The show has an order that starts with `Deprecated - TheTVDB` or `TheTVDB` | The show is affected, whatever the library says |
 | Both are on "The Movie Database", and your files come from Sonarr | Nothing changed on December 3. Some episodes may already be wrong, so look at the next two rows |
 | An episode is called Episode 5, with no summary | Plex has no episode with that number in the order it uses |
 | An episode has the name and summary of another one | The number exists in both orders and belongs to another episode. Plex shows no warning |
@@ -84,7 +84,7 @@ For the newer agents, a Plex developer [answered on Plex's forum](https://forums
 {task:79e7bc1a} in Tabularr helps with the second and the third choice, for one show or for hundreds:
 
 - It sets TMDB's order or an episode group on the shows you choose.
-- It pins shows to TVDB's order.
+- It sets any of TVDB's orders Plex still lists, and pins shows to TVDB's order.
 - It shows what every episode becomes before it changes anything.
 - It puts back the watched marks that a change moves.
 
@@ -115,6 +115,8 @@ Plex changes the two files while it runs. A copy taken in the middle of that can
 ## Leave it alone
 
 Do nothing for a show that has ended, or whose numbers are the same on TMDB. What Plex has stays.
+
+Plex still lists TVDB's orders for a show, under names such as `Deprecated - TheTVDB (Aired)`, `Deprecated - TheTVDB (DVD)`, and `Deprecated - TheTVDB (Absolute)`, which Plex writes without `Deprecated -` for a show it shows in TMDB's order, and you can still set a show to one of them in Plex or with Tabularr. Whatever Plex calls them, Plex gets no new data for them: episodes added and changes made at TVDB after December 3, 2026 do not reach Plex in those orders. So one of them suits a show that has ended, whose episodes Plex holds already, and not a show that is still running.
 
 For a show that is still running and that Plex numbers in TVDB's order, come back when a new season starts. Check that its episodes have the right names. If they do not, choose one of the next three.
 

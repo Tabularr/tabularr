@@ -8,6 +8,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechAudioTrack;
 use App\MediaProcessing\Subtitles\Speech\SpeechChannel;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfile;
+use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use App\MediaProcessing\Subtitles\Timing\SpeechAlignment;
 use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -18,25 +19,66 @@ use PHPUnit\Framework\TestCase;
 /** The figures Sync to Audio shows under what the check found. */
 final class SubtitleSpeechSyncStepTest extends TestCase
 {
-    public function testACheckThatLinedTheCuesUpShowsItsCoverageAndHowClearlyItWon(): void
+    public function testACheckThatLinedTheCuesUpShowsItsCoverageAndHowSureItIs(): void
     {
         $alignment = SpeechAlignment::lined(76, [SubtitleSyncPart::everyLine(1.0, -2_700)], [3.8], 76, 0.74, 3.8, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -2_700, 1.0);
 
         $facts = SubtitleSpeechSyncStep::facts(self::checkOf($alignment));
 
-        self::assertSame(['Audio', 'Spoken Lines', 'Best Place for the Lines'], array_column($facts, 'label'));
+        self::assertSame(['Audio', 'Spoken Lines', 'How Sure'], array_column($facts, 'label'));
         self::assertSame('76 of 76, over 74% of the video', $facts[1]['value']);
-        self::assertSame('3.8 times as good as the next best place, and Tabularr needs 1.4 times', $facts[2]['value']);
+        self::assertSame('Clear enough', $facts[2]['value']);
+        self::assertSame('The lines fit here 3.8 times better than anywhere else, and Tabularr needs 1.4 times. Check a few lines before you sync.', $facts[2]['tooltip'] ?? '');
     }
 
-    /** Each part's Best Place says the whole phrase, as the line above the bars does, so "the next" is never left to guess. */
-    public function testEachPartsBestPlaceSaysTheNextBestPlace(): void
+    /** From the ratio the corpus found right in 98 of 100 made cases, the step says Clear and asks for no check. */
+    public function testALineUpFromFiveTimesIsClear(): void
     {
-        $alignment = SpeechAlignment::lined(200, [SubtitleSyncPart::range(1, 104, 1.0, 100), SubtitleSyncPart::range(105, null, 1.0, 19_900)], [3.6, 2.6], 190, 0.9, 2.6, 1.3, [SubtitleSpeed::None], 1.0, 1.0, 100, 1.0);
+        $alignment = SpeechAlignment::lined(76, [SubtitleSyncPart::everyLine(1.0, -2_700)], [7.2], 76, 0.74, 7.2, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -2_700, 1.0);
+
+        $fact = SubtitleSpeechSyncStep::facts(self::checkOf($alignment))[2];
+
+        self::assertSame('Clear', $fact['value']);
+        self::assertSame('The lines fit here 7.2 times better than anywhere else, and Tabularr needs 1.4 times.', $fact['tooltip'] ?? '');
+    }
+
+    /**
+     * A shift taken because it stands far above every place further off, though a place a few
+     * seconds away fits nearly as well, names no ratio Tabularr needs, because it needed none,
+     * where it said "Tabularr needs 1 times".
+     */
+    public function testAShiftTakenForItsStandoutSaysWhyAndNamesNoRatio(): void
+    {
+        $alignment = SpeechAlignment::lined(400, [SubtitleSyncPart::everyLine(1.0, -700)], [1.2], 400, 0.9, 1.2, SpeechAligner::STANDOUT_NEEDS_NO_RATIO, [SubtitleSpeed::None], 0.4, 0.4, -700, 1.0);
+
+        $fact = SubtitleSpeechSyncStep::facts(self::checkOf($alignment))[2];
+
+        self::assertSame('Clear enough', $fact['value']);
+        self::assertSame('The lines fit here only 1.2 times better than a place a few seconds away, as in dense dialogue, but far better than anywhere further off, so Tabularr takes it. Check a few lines before you sync.', $fact['tooltip'] ?? '');
+        self::assertStringNotContainsString('needs 1 times', $fact['tooltip'] ?? '');
+    }
+
+    /** A check that found no clear place says Unclear, as the row's alert No sync found does, and what Tabularr needs. */
+    public function testACheckWithNoClearPlaceIsUnclear(): void
+    {
+        $alignment = SpeechAlignment::refused(400, SpeechRefusal::NotClearlyBest, 400, 0.9, 1.1, 1.4, [SubtitleSpeed::None], 0.2, 0.3, 0, 1.0);
+
+        $fact = SubtitleSpeechSyncStep::facts(self::checkOf($alignment))[2];
+
+        self::assertSame('Unclear', $fact['value']);
+        self::assertSame('The lines fit the best place only 1.1 times better than anywhere else, and Tabularr needs 1.4 times.', $fact['tooltip'] ?? '');
+    }
+
+    /** Each part says how sure the check is of its place in a word, and why in its tooltip. */
+    public function testEachPartSaysHowSureInAWord(): void
+    {
+        $alignment = SpeechAlignment::lined(200, [SubtitleSyncPart::range(1, 104, 1.0, 100), SubtitleSyncPart::range(105, null, 1.0, 19_900)], [6.1, 2.6], 190, 0.9, 2.6, 1.3, [SubtitleSpeed::None], 1.0, 1.0, 100, 1.0);
 
         $parts = SubtitleSpeechSyncStep::parts(self::checkOf($alignment));
 
-        self::assertSame(['3.6 times as good as the next best place', '2.6 times as good as the next best place'], array_column($parts, 'clearer'));
+        self::assertSame(['Clear', 'Clear enough'], array_column($parts, 'sure'));
+        self::assertSame('This part fits here 6.1 times better than anywhere else, and Tabularr needs at least 1.3 times.', $parts[0]['sureReason']);
+        self::assertSame('This part fits here 2.6 times better than anywhere else, and Tabularr needs at least 1.3 times. Check a few of its lines before you sync.', $parts[1]['sureReason']);
     }
 
     /** A subtitle whose cues run longer than a shorter cut of its video covers the whole video, never more of it. */

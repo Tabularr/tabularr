@@ -134,14 +134,19 @@ final readonly class ServerShow
     }
 
     /**
-     * Whether the server marks the order the show is in as one it no longer offers: the order
-     * given, or its own or its library's when none is given.
+     * Whether the server gets no new data for an order: the order given, or its own or its
+     * library's when none is given. That is one of Plex's TheTVDB orders, whose ID starts with
+     * `tvdb`, because Plex gets no new data from TheTVDB whether it names the order "Deprecated -
+     * TheTVDB (Aired)", as it does for a show it shows in one of them, or "TheTVDB (Aired)", as it does
+     * for a show it shows in The Movie Database's order, and an order any server marks
+     * Deprecated. Jellyfin and Emby name TheTVDB's orders without the prefix and read TheTVDB
+     * themselves, so theirs still get new data.
      */
-    public function stoppedOffering(?string $orderId = null): bool
+    public function noLongerUpdated(?string $orderId = null): bool
     {
         $id = $this->effectiveOrderId($orderId);
 
-        return array_find($this->orders, static fn(ShowOrder $order): bool => $order->id === $id)->stopped ?? false;
+        return str_starts_with($id, 'tvdb') || (array_find($this->orders, static fn(ShowOrder $order): bool => $order->id === $id)->stopped ?? false);
     }
 
     /** The order as a person reads it, such as "The library's, TheTVDB (Aired)". */

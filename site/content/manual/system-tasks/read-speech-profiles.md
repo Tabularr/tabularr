@@ -29,7 +29,7 @@ It reads the audio track in the film's original language, as TMDB or TVDB gives 
 <!-- task:summary 55d2172f -->
 
 1. It reads the videos one at a time, the video asked for last first, so the subtitle you looked at last does not wait behind the rest.
-2. For each video, FFmpeg reads the chosen audio track from start to end. That means reading the whole video file from its drive, because a video's sound is stored mixed in with its picture.
+2. For each video, FFmpeg reads the chosen audio track from start to end. That means reading the whole video file from its drive, because a video's sound is stored mixed in with its picture. While it reads, the *Sync to Audio* step of *Edit Subtitles* that waits for the video says how far the read has got, such as "12 of 43 minutes read", and updates the count every few seconds.
 3. It keeps each profile in Tabularr's runtime database, about 255 KB for each hour of audio, with the time the read took.
 4. Before each video, and every two seconds while FFmpeg reads one, it checks whether a library scan runs or waits to run. If one does, it stops FFmpeg and ends the run, so the scan has the drives to itself, and it starts again after the scan with the videos that are left.
 
@@ -63,7 +63,7 @@ A video is not read when its every audio track is a dub in a language other than
 
 <!-- task:overrides 55d2172f -->
 
-Tabularr starts it only while no run of it is going and no library scan runs or waits. When a run leaves videos unread and nothing was asked for since, such as a run you canceled, the next run waits a minute, then two, and so on up to an hour. A video asked for anew starts a run at once. A dry run reads nothing.
+Tabularr starts it only while no run of it is going and no library scan runs or waits. When a run leaves videos unread or subtitles unchecked and nothing was asked for since, such as a run you canceled or a subtitle whose track waits to be extracted from its video, the next run waits a minute after that run ended, then two, and so on up to an hour. A video or a subtitle asked for anew starts a run at once. A run that found nothing to do adds no row to {page:Settings.Events} and raises no notification. A dry run reads nothing.
 
 ## Pitfalls and quirks
 

@@ -108,7 +108,6 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
             <?php foreach ($seasonTable['rows'] as $rowIndex => $line): ?>
                 <?php
                 $wish = $line['wish'] ?? '';
-                $tvdbRow = $line['tvdb'] ?? false;
                 // The first row is On Disk, so the row of line n is row n + 1.
                 $lineIndex = $rowIndex - 1;
                 $pick = $picks && ($line['service'] ?? '') !== '' ? ($seasonCardOrders[$lineIndex] ?? '') : '';
@@ -139,16 +138,16 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                     </th>
                     <?php if ($columns): ?>
                         <?php if ($usersColumn): ?>
-                            <td class="pm-seasons__users"><span class="pm-users"><?php foreach ($line['usedBy'] ?? [] as $user): ?><span class="pm-users__app" data-tooltip="<?= ViewEscape::escape($user->why) ?>"><?= $user->appIconHtml() ?></span><?php endforeach; ?></span></td>
+                            <td class="pm-seasons__users"><span class="pm-users"><?php foreach ($line['usedBy'] ?? [] as $user): ?><?= $user->usedByHtml(!$seasonInfo) ?><?php endforeach; ?></span></td>
                         <?php endif; ?>
                         <td class="pm-seasons__fit<?= ($line['fits'] ?? false) ? ' is-all' : '' ?>"><?= ViewEscape::escape($line['fit'] ?? '') ?></td>
                         <?php if ($plexColumn): ?>
-                            <?php $plexTip = $tvdbRow ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>
+                            <?php $plexTip = ($line['inPlex'] ?? '') === EpisodeOrderLine::NO_LONGER_UPDATED ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>
                             <?php if (($line['plexShows'] ?? null) !== null): ?>
                                 <?php $serverShows = $line['plexShows']; ?>
                                 <td class="pm-seasons__plex"><?php require __DIR__ . '/review-matches-server-cell.php'; ?></td>
                             <?php else: ?>
-                                <td class="pm-seasons__plex"<?= $plexTip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($plexTip) . '"' ?>><?= ViewEscape::escape($tvdbRow ? EpisodeOrderLine::tvdbInPlexText($seasonDates) : ($line['inPlex'] ?? '')) ?></td>
+                                <td class="pm-seasons__plex"<?= $plexTip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($plexTip) . '"' ?>><?= ViewEscape::escape($line['inPlex'] ?? '') ?></td>
                             <?php endif; ?>
                         <?php endif; ?>
                         <?php foreach ($displayColumns as $column => $displayColumn): ?>

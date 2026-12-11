@@ -191,4 +191,42 @@ final class SubtitleSyncChangeTest extends TestCase
 
         return $change->getValue();
     }
+
+    /** A line taken out between two lines that moved alike is kept with the part of the line before it. */
+    public function testAKeptLineMovesWithThePartBeforeIt(): void
+    {
+        $change = self::inParts([SubtitleSyncPart::range(1, 3, 1.0, -500), SubtitleSyncPart::range(5, null, 1.0, -480)]);
+        $starts = [1 => 1_000, 2 => 5_000, 3 => 9_000, 4 => 13_000, 5 => 17_000, 6 => 21_000];
+
+        $kept = $change->keeping([4], $starts);
+
+        self::assertSame([], $kept->takenOut(6));
+        self::assertSame(12_500, $kept->timeOf(13_000, 4));
+        self::assertSame([4], $change->takenOut(6), 'The change it came from is left as it was.');
+    }
+
+    /** The first line, with no line before it, joins the part of the line after it. */
+    public function testAKeptFirstLineMovesWithThePartAfterIt(): void
+    {
+        $change = self::inParts([SubtitleSyncPart::range(2, null, 1.0, 2_000)]);
+
+        $kept = $change->keeping([1], [1 => 500, 2 => 4_000, 3 => 8_000]);
+
+        self::assertSame(2_500, $kept->timeOf(500, 1));
+    }
+
+    /**
+     * The lines of a scene the video lacks land after the next part has started under the part
+     * before them, and before the part before them ended under the next part, so they have no
+     * place between their neighbors and stay taken out.
+     */
+    public function testALineOfASceneTheVideoLacksStaysTakenOut(): void
+    {
+        $change = self::inParts([SubtitleSyncPart::range(1, 2, 1.0, 0), SubtitleSyncPart::range(5, null, 1.0, -90_000)]);
+        $starts = [1 => 10_000, 2 => 20_000, 3 => 60_000, 4 => 100_000, 5 => 120_000, 6 => 130_000];
+
+        $kept = $change->keeping([3, 4], $starts);
+
+        self::assertSame([3, 4], $kept->takenOut(6), 'Line 3 lands at 60 s under the part before it, after line 5 starts at 30 s, and before the video starts under the part after it.');
+    }
 }

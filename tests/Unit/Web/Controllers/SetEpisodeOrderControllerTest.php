@@ -231,19 +231,19 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         self::assertStringContainsString('Pin to TVDB', $pin);
         self::assertStringContainsString('data-set-order-wish="pin"', $pin);
-        self::assertStringContainsString('has not been seen yet', $pin);
+        self::assertStringContainsString('do not reach a series pinned to TVDB', $pin);
         self::assertStringContainsString('id="set-episode-order-preserve" checked', $pin);
         self::assertStringContainsString('id="set-episode-order-preserve" checked', $undo);
     }
 
-    /** The day Plex stopped offering TheTVDB's orders, which has passed, follows the date format of Settings, as the Order tab's does. */
+    /** The day Plex got its last data from TVDB follows the date format of Settings, as the Order tab's does. */
     public function testPinNamesTheDayInTheDateFormatOfSettings(): void
     {
         $this->allowed = [ConnectionChange::EpisodeOrders];
         $this->dateFormat = DateFormatter::FORMAT_ISO;
         $html = $this->dialog(['titles' => '1', 'mode' => 'pin']);
 
-        self::assertStringContainsString('Plex stopped offering TVDB data on 2026-12-03,', $html);
+        self::assertStringContainsString('Plex has gotten no new data from TVDB since 2026-12-03.', $html);
         self::assertStringNotContainsString('December 3', $html);
     }
 

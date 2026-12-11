@@ -26,6 +26,11 @@ final class SubtitleSyncTaskOption
     /** Which speeds a check against the audio tries besides no change. */
     public const string SPEEDS = 'speech_speeds';
 
+    /** With Against the Audio, whether every line the check would take out is kept where it has a place. */
+    public const string KEEP_EVERY_LINE = 'speech_keep_every_line';
+
+    public const bool DEFAULT_KEEP_EVERY_LINE = true;
+
     /** The changes to and from 25 frames a second, which the aligner tries unless a person chooses. */
     public const string SPEEDS_PAL = 'pal';
 
@@ -67,6 +72,7 @@ final class SubtitleSyncTaskOption
         self::METHOD => self::DEFAULT_METHOD,
         self::AUDIO_TRACK => self::DEFAULT_AUDIO_TRACK,
         self::SPEEDS => self::DEFAULT_SPEEDS,
+        self::KEEP_EVERY_LINE => self::DEFAULT_KEEP_EVERY_LINE,
         self::OFFSET => self::DEFAULT_OFFSET,
         self::SPEED => self::DEFAULT_SPEED,
         self::FACTOR => self::DEFAULT_FACTOR,
@@ -89,6 +95,8 @@ final class SubtitleSyncTaskOption
                 ['value' => self::SPEEDS_ALL, 'label' => 'Every Frame Rate Change'],
                 ['value' => self::SPEEDS_NONE, 'label' => 'No Change Only'],
             ]],
+        ['key' => self::KEEP_EVERY_LINE, 'type' => 'checkbox', 'label' => 'Keep Every Line', 'heading' => 'Sync',
+            'description' => 'With Against the Audio, a line the check would take out is kept and moved with the lines around it. A line of a scene the video does not have is still taken out, because it has no place between the lines around it.'],
         ['key' => self::OFFSET, 'type' => 'number', 'label' => 'Subtitle Time Offset', 'unit' => 'ms', 'heading' => 'Sync',
             'min' => -SubtitleSyncChange::MAX_OFFSET_MS, 'max' => SubtitleSyncChange::MAX_OFFSET_MS,
             'description' => 'Every cue moves by this many milliseconds. A negative offset shows the subtitles earlier, and a cue that would end before the video starts is removed.'],
@@ -134,6 +142,19 @@ final class SubtitleSyncTaskOption
     public static function againstTheSpeech(TaskRunOptions $options): bool
     {
         return $options->get(self::METHOD, self::DEFAULT_METHOD) === self::METHOD_SPEECH;
+    }
+
+    /**
+     * Whether the run keeps every line the check would take out, from a run's options or from the
+     * options of an Edit Subtitles request.
+     *
+     * @param TaskRunOptions|array<string, mixed> $options
+     */
+    public static function keepsEveryLine(TaskRunOptions|array $options): bool
+    {
+        $value = $options instanceof TaskRunOptions ? $options->get(self::KEEP_EVERY_LINE, self::DEFAULT_KEEP_EVERY_LINE) : ($options[self::KEEP_EVERY_LINE] ?? self::DEFAULT_KEEP_EVERY_LINE);
+
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN);
     }
 
     /** The audio track the run listens to, by its place among the video's audio tracks from 0, or null when the language chooses it. */

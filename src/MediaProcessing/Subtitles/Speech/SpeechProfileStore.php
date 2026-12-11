@@ -26,8 +26,8 @@ use App\Core\Utils\RowCast;
  * A profile is given back only while the file's row keeps the size and the modified time the
  * profile was read with, so a replaced or edited file is read again rather than lined up with the
  * speech of the file it replaced. Each profile given back for a sync counts as a use, and
- * {@see prune()} drops the profiles not used for Keep Speech Profiles' days and, past its size,
- * the least recently used first.
+ * {@see prune()} drops the profiles not used for Audio Reading Retention's days and, past Most
+ * Space for Speech Profiles, the least recently used first.
  */
 class SpeechProfileStore
 {
@@ -172,9 +172,9 @@ class SpeechProfileStore
     }
 
     /**
-     * Drops the profiles no sync used for Keep Speech Profiles' days, those of files that are
-     * gone or were replaced, and then, while the rest take more than its size, the least recently
-     * used, in one transaction.
+     * Drops the profiles no sync used for Audio Reading Retention's days, those of files that are
+     * gone or were replaced, and then, while the rest take more than Most Space for Speech
+     * Profiles, the least recently used, in one transaction.
      *
      * @return Result<int> How many profiles it dropped.
      */

@@ -15,11 +15,15 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleLineGaps;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTextLanguage;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTimingFit;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
+use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
 use App\Web\Presenters\NewSubtitleRowText;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Speech\SpeechCheckExamples;
 
 /**
  * Every label the Alerts column of New Subtitles can show follows CODING_STANDARDS "Alert
@@ -33,8 +37,11 @@ final class NewSubtitleAlertLabelRuleTest extends TestCase
     private const int MAX_CHARACTERS = 20;
     private const int MAX_WORDS = 3;
 
-    /** A number with its unit, or the pair of frame rates of a speed, reads as one word of a label. */
-    private const string AMOUNT = '/\d[\d.,]*(?:%| (?:s|min|h)\b)?(?: \d+ s\b)?(?: to \d[\d.]*)?/';
+    /**
+     * A number with its unit, a count with its noun, or the pair of frame rates of a speed, reads
+     * as one word of a label.
+     */
+    private const string AMOUNT = '/\d[\d.,]*(?:%| (?:s|min|h|parts)\b)?(?: \d+ s\b)?(?: to \d[\d.]*)?/';
 
     public function testEveryAlertLabelFollowsTheRule(): void
     {
@@ -58,7 +65,7 @@ final class NewSubtitleAlertLabelRuleTest extends TestCase
     /** The rule's own examples pass, and a label of the kind the rule replaced fails on its length. */
     public function testTheRuleCountsANumberWithItsUnitAsOneWord(): void
     {
-        foreach (['Ends 3 s late', 'Ends 9 min 59 s late', 'Speed 23.976 to 25', 'Stops at 79%', 'Runs 1.4 s early', 'Lines missing 1.7 h'] as $label) {
+        foreach (['Ends 3 s late', 'Ends 9 min 59 s late', 'Speed 23.976 to 25', 'Stops at 79%', 'Runs 1.4 s early', 'Lines missing 1.7 h', 'Lines in 12 parts'] as $label) {
             self::assertLessThanOrEqual(self::MAX_WORDS, count(preg_split('/\s+/', (string) preg_replace(self::AMOUNT, 'N', $label)) ?: []), $label);
         }
         self::assertGreaterThan(self::MAX_CHARACTERS, mb_strlen('Nothing to compare the timing with'));
@@ -137,6 +144,23 @@ final class NewSubtitleAlertLabelRuleTest extends TestCase
                 $labels[(new SubtitleTextLanguage($verdict, 'English', $name))->label()] = [$name];
             }
         }
+        // The check against the audio: a whole shift either way from a tenth of a second to five
+        // minutes, a drift, every speed, changes in parts, and every refusal.
+        for ($ms = 100; $ms <= 300_000; $ms = (int) ($ms * 1.17) + 13) {
+            $labels[SpeechCheckWords::label(SpeechCheckExamples::late($ms))] = [];
+            $labels[SpeechCheckWords::label(SpeechCheckExamples::lined([SubtitleSyncPart::everyLine(1.0, $ms)]))] = [];
+            $labels[SpeechCheckWords::label(SpeechCheckExamples::lined([SubtitleSyncPart::everyLine(1.0 + $ms / 1_000_000, 0)]))] = [];
+        }
+        foreach (SubtitleSpeed::cases() as $speed) {
+            $labels[SpeechCheckWords::label(SpeechCheckExamples::lined([SubtitleSyncPart::everyLine($speed->factor(1.0), 0)]))] = [];
+        }
+        for ($count = 2; $count <= 40; $count++) {
+            $labels[SpeechCheckWords::label(SpeechCheckExamples::lined(array_map(static fn(int $i): SubtitleSyncPart => SubtitleSyncPart::range($i * 10 + 1, $i * 10 + 10, 1.0, $i * 1_000), range(0, $count - 1))))] = [];
+        }
+        foreach (SpeechRefusal::cases() as $refusal) {
+            $labels[SpeechCheckWords::label(SpeechCheckExamples::refused($refusal))] = [];
+        }
+
         unset($labels['']);
 
         return $labels;

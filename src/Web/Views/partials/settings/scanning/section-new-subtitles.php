@@ -166,12 +166,12 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
 
         <div class="settings-row"<?= $adv('speech_profiles.keep_days') ?> data-setting-key="speech_profiles.keep_days">
             <div class="settings-row-key">
-                <strong>Keep Speech Profiles</strong>
-                <span class="settings-row-desc">Keeps the speech profile that Tabularr read from the audio of a video for this many days after a check last used it, so the next check of that video reads nothing.</span>
+                <strong>Audio Reading Retention</strong>
+                <span class="settings-row-desc">The audio reading of a video, which shows when people speak in it, is kept for this many days after a subtitle check last used it, so the next check or sync of that video reads nothing from the video file. A shorter time takes less space, but a check of a video whose audio reading was deleted reads the whole video file again, which takes from about half a minute to a few minutes for a two-hour film.</span>
             </div>
             <div class="settings-row-value">
                 <div class="control-affix control-affix--with-unit">
-                    <input type="number" class="control" name="speech_profiles.keep_days" aria-label="Keep Speech Profiles"
+                    <input type="number" class="control" name="speech_profiles.keep_days" aria-label="Audio Reading Retention"
                            min="<?= $bound('speech_profiles.keep_days', 'min') ?>" max="<?= $bound('speech_profiles.keep_days', 'max') ?>"
                            value="<?= ViewEscape::escape($val('speech_profiles.keep_days') ?? $def('speech_profiles.keep_days')) ?>">
                     <?= SettingsUnitChip::html('days') ?>

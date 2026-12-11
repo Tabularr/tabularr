@@ -151,6 +151,43 @@ final class SpeechAlignerTest extends TestCase
         self::assertSame([], $alignment->removedLines());
     }
 
+    public function testKeepsAnOpeningInPlaceWhereItsRhythmFitsTheNextRunOfLinesBetter(): void
+    {
+        // An in-sync episode whose opening narration of 27 lines scores a chance peak on the speech
+        // 8.5 minutes in, inside the run of lines the rest of the episode lines up with, which
+        // placed the opening there and took out the 49 lines between before the opening was held
+        // to the ratio of a blip.
+        $lines = self::read('Greys Anatomy S10E09.en.srt', 0);
+        $profile = (string) gzuncompress((string) file_get_contents(self::FIXTURES . 'Greys Anatomy S10E09.profile.zlib'));
+
+        $alignment = (new SpeechAligner())->align($profile, self::cues($lines));
+
+        self::assertFalse($alignment->isRefused(), 'Refused: ' . $alignment->refusal?->value . '.');
+        self::assertCount(1, $alignment->parts);
+        self::assertTrue($alignment->parts[0]->coversEveryLine());
+        self::assertLessThan(self::TOLERANCE_MS, abs($alignment->parts[0]->offsetMs));
+        self::assertSame([], $alignment->removedLines());
+    }
+
+    public function testKeepsALineThatRunsOverAJoinOfPiecesASecondApart(): void
+    {
+        // An in-sync episode whose lines follow one another 80 ms apart, split into two pieces
+        // whose shifts lie a second apart. Line 135, 3.84 s long and right where it was, ran 0.9 s
+        // past the start of the next piece's first line and was taken out as a line of a scene the
+        // video lacks, though no scene of 3.84 s fits in the second the video lacks there.
+        $lines = self::read('Coming From America (2024) S01E05.en.srt', 0);
+        $profile = (string) gzuncompress((string) file_get_contents(self::FIXTURES . 'Coming From America (2024) S01E05.profile.zlib'));
+
+        $alignment = (new SpeechAligner())->align($profile, self::cues($lines));
+
+        self::assertFalse($alignment->isRefused(), 'Refused: ' . $alignment->refusal?->value . '.');
+        self::assertGreaterThan(1, count($alignment->parts));
+        self::assertSame([], $alignment->removedLines());
+        $at = static fn(int $line): float => ($alignment->partOf($line) ?? self::fail('Line ' . $line . ' was taken out.'))->timeOf($lines[$line - 1][0]);
+        self::assertGreaterThan($at(134), $at(135));
+        self::assertLessThan($at(136), $at(135));
+    }
+
     public function testGivesEachPieceTheSpeedItsOwnDriftShows(): void
     {
         // A television recording's subtitle timed for 23.976 frames a second against the film at

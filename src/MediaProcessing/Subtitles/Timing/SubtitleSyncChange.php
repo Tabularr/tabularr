@@ -145,6 +145,105 @@ final readonly class SubtitleSyncChange
         return new self([SubtitleSyncPart::everyLine(1.0, -$fromMs)], SubtitleSpeed::None, $untilMs);
     }
 
+    /**
+     * The change with each of these lines kept where it would be taken out, moved by a part
+     * beside it: the part of the line before it when the line lands after that line and before
+     * the next part starts, and otherwise the part of the line after it when the line lands
+     * before that line and after the line before it. A line that lands out of order under both,
+     * as a line of a scene the video lacks does, has no place between its neighbors and stays
+     * taken out, because the retimer refuses lines out of order. Lines are kept in the order of
+     * the file, so a run of kept lines keeps its order.
+     *
+     * @param list<int> $lines The lines to keep, numbered from 1.
+     * @param array<int, int> $startsMs Each line's start before the change, by its number.
+     */
+    public function keeping(array $lines, array $startsMs): self
+    {
+        /** @var non-empty-list<SubtitleSyncPart> $parts */
+        $parts = $this->parts;
+        $lines = array_values(array_unique($lines));
+        sort($lines);
+        foreach ($lines as $line) {
+            if (!isset($startsMs[$line]) || self::indexIn($parts, $line) !== null) {
+                continue;
+            }
+            [$before, $after] = self::neighbors($parts, $line, $startsMs);
+            $place = self::placeOf($parts, $line, $startsMs, $before, $after);
+            if ($place !== null) {
+                $part = $parts[$place];
+                $listed = [...$part->lines, $line];
+                sort($listed);
+                $grown = new SubtitleSyncPart($listed, $part->factor, $part->offsetMs, $part->throughEnd);
+                $parts = array_map(static fn(SubtitleSyncPart $other): SubtitleSyncPart => $other === $part ? $grown : $other, $parts);
+            }
+        }
+
+        return new self($parts, $this->speed, $this->untilMs);
+    }
+
+    /**
+     * The nearest covered line before and after a line, with each one's part, or null where
+     * there is none.
+     *
+     * @param list<SubtitleSyncPart> $parts
+     * @param array<int, int> $startsMs
+     * @return array{array{int, int}|null, array{int, int}|null}
+     */
+    private static function neighbors(array $parts, int $line, array $startsMs): array
+    {
+        $before = null;
+        for ($other = $line - 1; $other >= 1 && $before === null; $other--) {
+            $index = self::indexIn($parts, $other);
+            $before = $index === null ? null : [$other, $index];
+        }
+        $after = null;
+        $last = $startsMs === [] ? 0 : max(array_keys($startsMs));
+        for ($other = $line + 1; $other <= $last && $after === null; $other++) {
+            $index = self::indexIn($parts, $other);
+            $after = $index === null ? null : [$other, $index];
+        }
+
+        return [$before, $after];
+    }
+
+    /**
+     * The part a kept line joins, or null when it lands out of order under both neighbors.
+     *
+     * @param list<SubtitleSyncPart> $parts
+     * @param array<int, int> $startsMs
+     * @param array{int, int}|null $before
+     * @param array{int, int}|null $after
+     */
+    private static function placeOf(array $parts, int $line, array $startsMs, ?array $before, ?array $after): ?int
+    {
+        $at = $startsMs[$line];
+        $low = $before === null ? null : $parts[$before[1]]->timeOf($startsMs[$before[0]]);
+        $high = $after === null ? null : $parts[$after[1]]->timeOf($startsMs[$after[0]]);
+        foreach ([$before, $after] as $neighbor) {
+            if ($neighbor === null) {
+                continue;
+            }
+            $moved = $parts[$neighbor[1]]->timeOf($at);
+            if (($low === null || $moved >= $low) && ($high === null || $moved <= $high) && $moved >= 0) {
+                return $neighbor[1];
+            }
+        }
+
+        return null;
+    }
+
+    /** @param list<SubtitleSyncPart> $parts */
+    private static function indexIn(array $parts, int $line): ?int
+    {
+        foreach ($parts as $index => $part) {
+            if ($part->covers($line)) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
     /** Whether every time stays where it is and no line is taken out. */
     public function isNoChange(): bool
     {

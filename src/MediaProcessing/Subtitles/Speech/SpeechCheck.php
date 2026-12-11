@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Speech;
 
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
+use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use App\MediaProcessing\Subtitles\Timing\SpeechAlignment;
 use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -175,6 +176,16 @@ final readonly class SpeechCheck
         $part = $this->parts[0] ?? null;
 
         return $part === null ? 0 : (int) round(abs($part->factor - 1.0) * $this->lastLineMs);
+    }
+
+    /**
+     * Whether the aligner took this answer because the whole file's best shift stands far above
+     * chance, though a place a few seconds away fits nearly as well, rather than for its ratio.
+     */
+    public function acceptedByStandout(): bool
+    {
+        return $this->refusal === null && $this->profileRefusal === null && !$this->waiting
+            && $this->requiredRatio > 0.0 && $this->requiredRatio <= SpeechAligner::STANDOUT_NEEDS_NO_RATIO;
     }
 
     /** The shift of a change of one part, in milliseconds, which is negative when the lines move earlier. */

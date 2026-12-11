@@ -32,8 +32,10 @@ enum NewSubtitleSource: string
     case Library = 'library';
 
     /**
-     * A person checked a subtitle the page did not list, such as by saving its timing in Edit
-     * Subtitles, so the page holds it to put it back on the list when its video changes.
+     * A subtitle the page did not list that a timing saved in Edit Subtitles added as checked.
+     * Nothing adds a row with this source now, because a timing change leaves a subtitle waiting
+     * for a person, and the case stays so that the rows a database already holds keep their
+     * source, "Checked in Edit Subtitles", and are not read as found by a scan.
      */
     case Checked = 'checked';
 

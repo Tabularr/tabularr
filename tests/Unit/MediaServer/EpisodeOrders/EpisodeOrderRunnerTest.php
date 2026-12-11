@@ -80,7 +80,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
         $report = $this->setOrder('order:tvdbDvd');
 
-        self::assertSame([], $this->orders->asked, 'Nothing is set that Plex no longer offers.');
+        self::assertSame([], $this->orders->asked, 'Nothing is set that Plex no longer lists.');
         self::assertSame(['Some Show' => 'Plex does not offer the order.'], $report->left);
         self::assertSame($keptRows, $this->rows('SELECT read_at, fingerprint FROM runtime.mediaserver_order_reads'), 'A run that sets nothing neither reads nor writes the kept read.');
 

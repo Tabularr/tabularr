@@ -24,9 +24,11 @@ use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
 use App\MediaProcessing\Subtitles\Naming\NameAndLanguagePreview;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameOutcome;
+use App\MediaProcessing\Subtitles\Speech\SpeechKeptLines;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\User\Subtitles\SubtitleSyncTaskOption;
 
 /**
  * Turns a step 2 Apply into the tasks of its file kinds.
@@ -49,7 +51,7 @@ readonly class SubtitleApplyRouter
 
     public const string REASON_UNREADABLE = 'This subtitle could not be read.';
 
-    public const string REASON_LINE_CHOICES = 'Cue choices apply to Clean only.';
+    public const string REASON_LINE_CHOICES = 'Cue choices apply only to Clean, and kept lines only to Sync to Audio.';
 
     public const string REASON_UNKNOWN_LANGUAGE = 'This language is not one Tabularr knows.';
 
@@ -252,6 +254,19 @@ readonly class SubtitleApplyRouter
         return preg_replace('/\.[^.]+$/', '.' . $target, $path) ?? $path;
     }
 
+    /**
+     * Whether a selection's choices keep lines that a sync against the audio would take out,
+     * which Sync to Audio sends and both Retime tasks apply.
+     *
+     * @param array<string, mixed> $options
+     */
+    private static function keepsLinesOfASync(SubtitleApplyAction $action, SubtitleApplySelection $selection, array $options): bool
+    {
+        return $action === SubtitleApplyAction::Sync
+            && ($options[SubtitleSyncTaskOption::METHOD] ?? '') === SubtitleSyncTaskOption::METHOD_SPEECH
+            && SpeechKeptLines::linesOf($selection->lineOverrides) !== null;
+    }
+
     /** @param array<string, mixed> $options */
     private function refusal(
         SubtitleApplyAction    $action,
@@ -261,7 +276,7 @@ readonly class SubtitleApplyRouter
         array                  $options,
         string                 $videoPath,
     ): ?string {
-        if ($selection->lineOverrides !== [] && !$action->acceptsLineOverrides()) {
+        if ($selection->lineOverrides !== [] && !$action->acceptsLineOverrides() && !self::keepsLinesOfASync($action, $selection, $options)) {
             return self::REASON_LINE_CHOICES;
         }
         $language = $selection->nameChange->language ?? '';

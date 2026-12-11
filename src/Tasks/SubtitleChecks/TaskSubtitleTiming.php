@@ -62,16 +62,13 @@ final class TaskSubtitleTiming
     }
 
     /**
-     * What the task does to a subtitle file it rewrites. A timing change launched from Edit
-     * Subtitles was saved by a person who watched it on the video, so it checks the subtitle.
+     * What the task does to a subtitle file it rewrites. A timing change started from Edit
+     * Subtitles changes the timing as one from the Task Picker does, so the subtitle waits for a
+     * person to mark it as checked, because the sync may be the first of several fixes it needs.
      */
-    public static function subtitle(string $taskClass, bool $fromEditSubtitles): SubtitleRewrite
+    public static function subtitle(string $taskClass): SubtitleRewrite
     {
-        if (in_array(self::shortName($taskClass), self::TIMING_KEPT, true)) {
-            return SubtitleRewrite::TimingKept;
-        }
-
-        return $fromEditSubtitles ? SubtitleRewrite::TimingSaved : SubtitleRewrite::TimingChanged;
+        return in_array(self::shortName($taskClass), self::TIMING_KEPT, true) ? SubtitleRewrite::TimingKept : SubtitleRewrite::TimingChanged;
     }
 
     /** The class's name without its namespace, which names a task in these lists. */
