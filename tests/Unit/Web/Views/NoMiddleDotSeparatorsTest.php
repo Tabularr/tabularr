@@ -20,11 +20,12 @@ use Tests\Support\ReadsFolders;
  * one gap, and parts inside one text, such as a tooltip, a menu item, a log line, or a toast,
  * become words. docs/STYLE_GUIDELINES.md "Parts of a line" states the rule. The test reads the
  * PHP under src, the scripts, and the stylesheets, and the website's PHP, templates, pages, script,
- * and stylesheet, whose browser tab title is one text, for a middle dot in any of its spellings, the
+ * and stylesheet and the preset website's PHP and templates, which separate parts with a dash, for
+ * a middle dot in any of its spellings, the
  * character itself, `&middot;`, `&#183;`, `&#xB7;`, `·`, `\u{00B7}`, and a stylesheet's
  * `\00B7`, and the few that are not a separator are named below with why.
  */
-#[ReadsFolders('src', 'web/assets/js/app', 'web/assets/css/app', 'site/src', 'site/templates', 'site/content', 'site/public/assets')]
+#[ReadsFolders('src', 'web/assets/js/app', 'web/assets/css/app', 'site/src', 'site/templates', 'site/content', 'site/public/assets', 'presets/src', 'presets/templates')]
 final class NoMiddleDotSeparatorsTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../../..';
@@ -104,6 +105,8 @@ final class NoMiddleDotSeparatorsTest extends TestCase
             'site/templates' => ['php'],
             'site/content' => ['md'],
             'site/public/assets' => ['css', 'js'],
+            'presets/src' => ['php'],
+            'presets/templates' => ['php'],
         ];
         foreach ($folders as $folder => $extensions) {
             foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . $folder, FilesystemIterator::SKIP_DOTS)) as $file) {

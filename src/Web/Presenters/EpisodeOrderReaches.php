@@ -220,7 +220,8 @@ final class EpisodeOrderReaches
      * shows right now. What Plex gets of a TVDB order it shows the series in is said only on the
      * card of that order, because it is about the order Plex uses and not the card's. Where Plex
      * has not listed TMDB's orders for the series yet, the panel offers Tabularr's own refresh
-     * of the series in Plex. Where Plex shows the series in the card's order and shows files of it
+     * of the series in Plex, or says Refresh in Plex with how where Tabularr knows no connection to
+     * ask Plex with. Where Plex shows the series in the card's order and shows files of it
      * as the wrong episode, the panel says Check in Plex with what a person does there, and offers
      * no Set, because Plex uses the order already.
      */
@@ -270,7 +271,7 @@ final class EpisodeOrderReaches
             // Tabularr asks Plex for the refresh itself where it knows the server's connection, as Set Episode Order's Refresh in Plex does.
             return $server->connectionKey !== ''
                 ? $panel(EpisodeOrderReach::ACTION, 'Plex has not listed TMDB\'s orders for this series yet.', EpisodeOrderWayAction::RefreshInPlex)
-                : $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Plex has not listed TMDB\'s orders for this series yet. Choose Refresh Metadata from the series\' menu in Plex.');
+                : $panel(EpisodeOrderReach::REFRESH, 'Plex has not listed TMDB\'s orders for this series yet. Choose Refresh Metadata from the series\' menu in Plex.');
         }
         if (!in_array($card, $server->lists, true) || $wish === '') {
             return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Plex does not list this order for this series.');

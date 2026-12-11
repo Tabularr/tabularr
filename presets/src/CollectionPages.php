@@ -111,7 +111,7 @@ final readonly class CollectionPages implements PageHandler
         }
         $view = new CollectionView($collection, $cards, $this->siteUrl, $this->now);
 
-        return $this->page($request, $session, $collection->name . ' · Collections', 'collection', $view);
+        return $this->page($request, $session, $collection->name . ' - Collections', 'collection', $view);
     }
 
     private function send(WebRequest $request, Session $session): Response

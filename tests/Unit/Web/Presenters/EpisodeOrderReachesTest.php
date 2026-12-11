@@ -676,7 +676,7 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame('Plex has not listed TMDB\'s orders for this series yet.', $refresh->why);
 
         $byHand = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [], listsRead: false)])->reaches(0, new DateFormatter()), 'Plex Main');
-        self::assertSame([EpisodeOrderReach::NOT_POSSIBLE, null], [$byHand->state, $byHand->action]);
+        self::assertSame([EpisodeOrderReach::REFRESH, null, 'Refresh in Plex'], [$byHand->state, $byHand->action, $byHand->stateWords()], 'The sentence says how, so the chip says what to do in Plex (m508a 3).');
         self::assertSame('Plex has not listed TMDB\'s orders for this series yet. Choose Refresh Metadata from the series\' menu in Plex.', $byHand->why);
     }
 

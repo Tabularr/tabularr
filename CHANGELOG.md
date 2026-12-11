@@ -552,12 +552,17 @@ All notable changes to this project are documented here. The format follows
 - **UI — A Jellyfin or Emby panel that says what to change in the server says Change in Jellyfin
   or Change in Emby.** Where the server reads the series' episodes from the other provider, or
   already shows the display order the clicked order needs, the panel says Change in Jellyfin or
-  Change in Emby beside the step to take there, where it said Not possible.
+  Change in Emby beside the step to take there, where it said Not possible. A Plex panel that says
+  to choose Refresh Metadata in Plex, because Tabularr has no connection to ask that server with,
+  says Refresh in Plex.
 - **UI — Different Seasons says matches, not fits.** On TVDB's side of Compare Providers, the view
   says that an episode group on TMDB with the seasons of TVDB gives every Tabularr user an order
   that matches their files.
-- **Docs — The website uses no middle dots.** The home page's badge and the footer set their parts
-  apart with a gap.
+- **Docs — The website separates parts with a dash, not a middle dot.** The browser tab reads
+  "Tabularr - Media Library Manager" on the home page and a page's title, a dash, and Tabularr on
+  every other page, such as "Arch Linux - Tabularr". The home page's badge and the footer use the
+  same dash, and so do the page titles of the preset website and the field names in its rule
+  descriptions, such as "Video - Format".
 
 - **UI — The In Plex, In Jellyfin, and In Emby cells say Not updated and All correct.** A TVDB
   order Plex still offers says Not updated, which fits on one line, where it said No longer

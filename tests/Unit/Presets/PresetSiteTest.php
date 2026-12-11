@@ -86,7 +86,7 @@ final class PresetSiteTest extends TestCase
         foreach (['<h1>HDR Colors</h1>', 'Tabularr 0.1.0-beta, invented library', "<h3>Made with</h3>\n            <p>Tabularr 0.1.0-beta</p>", 'Copy for import', 'Download file', 'Copy link', 'AGPL-3.0-or-later', 'Edit Style Presets…', 'ui-button">Review…</span>', 'ui-button">Save</span>', 'data-src="/preview/aaaaaaaa/0123abcdef/table"', 'data-src="/preview/aaaaaaaa/0123abcdef/marks"'] as $text) {
             self::assertStringContainsString($text, $body);
         }
-        self::assertStringContainsString('<title>HDR Colors · Presets · Tabularr</title>', $body);
+        self::assertStringContainsString('<title>HDR Colors - Presets - Tabularr</title>', $body);
         self::assertStringContainsString('&quot;name&quot;: &quot;&lt;HDR&gt;&quot;,', $body);
         self::assertStringContainsString('&quot;author&quot;: &quot;Tabularr&quot;', $body, 'What Copy gives names no author.');
 

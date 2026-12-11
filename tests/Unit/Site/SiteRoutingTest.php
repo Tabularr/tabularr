@@ -38,7 +38,7 @@ final class SiteRoutingTest extends TestCase
 
         self::assertSame(200, $response->status);
         self::assertSame('text/html; charset=utf-8', $response->headers['Content-Type']);
-        self::assertStringContainsString('<title>Your first hour · Tabularr</title>', $response->body);
+        self::assertStringContainsString('<title>Your first hour - Tabularr</title>', $response->body);
         self::assertStringContainsString('<a href="/guides/getting-started/your-first-hour" aria-current="page">Your first hour</a>', $response->body);
         self::assertStringContainsString('<ol class="steps">', $response->body);
     }
@@ -114,7 +114,7 @@ final class SiteRoutingTest extends TestCase
         $response = $this->get('/manual/subtitle-tasks');
 
         self::assertSame(200, $response->status);
-        self::assertStringContainsString('<title>Subtitles · Tabularr</title>', $response->body);
+        self::assertStringContainsString('<title>Subtitles - Tabularr</title>', $response->body);
         self::assertStringContainsString('<a class="docs-nav-category" href="/manual/subtitle-tasks" aria-current="page"><i class="fa-solid fa-closed-captioning docs-nav-icon" aria-hidden="true"></i>Subtitles</a>', $response->body);
         self::assertStringContainsString('<div class="docs-list">', $response->body);
         self::assertStringContainsString('<a class="docs-list-title" href="/manual/subtitle-tasks/rename-subtitle-files"><i class="fa-solid fa-file-pen docs-list-icon" aria-hidden="true"></i>Rename Subtitle Files</a>', $response->body);
@@ -325,11 +325,20 @@ final class SiteRoutingTest extends TestCase
      */
     public static function fixedPages(): iterable
     {
-        yield 'home' => ['/', '<title>Tabularr · Media Library Manager</title>'];
-        yield 'download' => ['/download', '<title>Download · Tabularr</title>'];
-        yield 'about' => ['/about', '<title>About · Tabularr</title>'];
-        yield 'brand' => ['/brand', '<title>Brand · Tabularr</title>'];
-        yield 'a guide page' => ['/guides/getting-started/your-first-hour', '<title>Your first hour · Tabularr</title>'];
+        yield 'home' => ['/', '<title>Tabularr - Media Library Manager</title>'];
+        yield 'download' => ['/download', '<title>Download - Tabularr</title>'];
+        yield 'about' => ['/about', '<title>About - Tabularr</title>'];
+        yield 'brand' => ['/brand', '<title>Brand - Tabularr</title>'];
+        yield 'a guide page' => ['/guides/getting-started/your-first-hour', '<title>Your first hour - Tabularr</title>'];
+    }
+
+    /** The owner separates the parts of the home page's badge and of the footer's line with a dash, never a middle dot. */
+    public function testTheHomeBadgeAndTheFooterSeparateTheirPartsWithADash(): void
+    {
+        $body = $this->get('/')->body;
+
+        self::assertMatchesRegularExpression('~<span class="eyebrow"><span aria-hidden="true">&#9679;</span> Tabularr [^<]+ - Media Library Manager</span>~', $body);
+        self::assertStringContainsString('<p class="made-by">Created by Christian Malazarte - &copy; 2023&ndash;2026 <span>', $body);
     }
 
     #[DataProvider('fixedPages')]
