@@ -148,6 +148,24 @@ final class SubtitleSpeechSyncStepTest extends TestCase
     }
 
     /**
+     * Tabularr keeps one speech profile for a video, of the audio track the last read listened to,
+     * so the strip draws its Speech row only when that is the track this check listened to, and
+     * never the speech of another track, such as a dub, beside the lines of this check. With no
+     * profile kept the row is left out, because an empty row would say that nobody speaks.
+     */
+    public function testTheSpeechRowDrawsOnlyTheTrackTheCheckListenedTo(): void
+    {
+        $check = self::checkOf(SpeechAlignment::lined(200, [SubtitleSyncPart::range(1, null, 1.0, -2_000)], [6.1], 190, 0.9, 6.1, 1.3, [SubtitleSpeed::None], 1.0, 1.0, -2_000, 1.0));
+        $bytes = str_repeat("\x00", 5_000) . str_repeat("\xff", 5_000) . str_repeat("\x00", 10_000);
+        $same = new SpeechProfile($bytes, -10.0, new SpeechAudioTrack(1, 'aac', 2, 'stereo', 'en', ''), SpeechChannel::Downmix);
+        $other = new SpeechProfile($bytes, -10.0, new SpeechAudioTrack(0, 'aac', 2, 'stereo', 'ja', ''), SpeechChannel::Downmix);
+
+        self::assertNotEmpty(SubtitleSpeechSyncStep::speechLane($same, $check, 700_000));
+        self::assertNull(SubtitleSpeechSyncStep::speechLane($other, $check, 700_000), 'The profile kept is of the Japanese track, and the check listened to the English one.');
+        self::assertNull(SubtitleSpeechSyncStep::speechLane(null, $check, 700_000), 'With no profile kept, the row is left out rather than drawn empty.');
+    }
+
+    /**
      * The step's rows of a subtitle of `$count` lines, with the lines the sync takes out, the lines
      * kept with no place, and the lines Keep Every Line keeps in a part.
      *

@@ -1400,6 +1400,17 @@ export function settledInTheList(event) {
     return root !== null && target instanceof Node && (root.contains(target) || target.contains(root));
 }
 
+/**
+ * Keeps an empty place for Delete and Blacklist in each row without it while any row of the list
+ * has the button, so Review stays in line from row to row. The server marks the list when it draws
+ * it, and this marks it again after a row is drawn again on its own, as a row is that gains the
+ * button once its subtitle manager's history is read, or loses it once it is checked.
+ */
+function keepBlacklistPlace() {
+    const listed = list();
+    listed?.classList.toggle("ns-list--blacklist", listed.querySelector(".ns-actions [data-row-action=\"blacklist\"]") !== null);
+}
+
 document.addEventListener("htmx:afterSettle", (event) => {
     if (!page()) {
         return;
@@ -1407,6 +1418,7 @@ document.addEventListener("htmx:afterSettle", (event) => {
     writeEnded(document.getElementById("new-subtitles-notice"));
     syncSelection();
     if (settledInTheList(event)) {
+        keepBlacklistPlace();
         readUnreadRows();
     }
     waitForTrackReads();

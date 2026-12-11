@@ -48,6 +48,8 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleFilePlan;
 use App\Tasks\Plans\VideoSubtitlePlan;
+use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
+use App\Tasks\SubtitleApply\VideoSubtitlePlanAdmission;
 use App\Tasks\User\Subtitles\SpeechSyncedTrack;
 use App\Tasks\User\Subtitles\SubtitleSyncTaskOption;
 use App\Tasks\User\Subtitles\SyncEmbeddedSubtitles;
@@ -491,6 +493,84 @@ final class SyncSubtitlesTest extends TestCase
     }
 
     /**
+     * A line a person took out with Take Out in Sync to Audio while Keep Every Line is on reaches
+     * the task as a Remove choice, and the file the task writes leaves it out, as the step showed,
+     * while every other line the check takes out is kept.
+     */
+    public function testAgainstTheSpeechALineTakenOutWhileKeepEveryLineIsOnIsLeftOut(): void
+    {
+        $srt = "101\n00:00:03,000 --> 00:00:04,000\nAlpha\n\n102\n00:00:05,000 --> 00:00:06,000\nBeta\n\n103\n00:00:07,000 --> 00:00:08,000\nGamma\n\n104\n00:00:09,000 --> 00:00:10,000\nDelta\n\n105\n00:00:11,000 --> 00:00:12,000\nEpsilon\n";
+        [$root, $path] = $this->sidecar($srt);
+        $installer = self::createStub(FileInstaller::class);
+        $installer->method('recordInPlaceEdit')->willReturn(Result::success());
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturn(Result::successWithObject(self::check(SpeechAlignment::lined(5, [new SubtitleSyncPart([1, 4, 5], 1.0, -2_000)], [8.0], 5, 0.9, 8.0, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -2_000, 1.0))));
+        $plan = $this->plan($path, ['line:2' => 'remove']);
+
+        $result = $this->fileTask($root, [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], $installer, speech: $speech, admission: SubtitleFilePlanAdmissionFactory::forPlan($plan))->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $written = str_replace("\r", '', (string) file_get_contents($path));
+        self::assertStringNotContainsString('Beta', $written);
+        self::assertStringContainsString("Gamma", $written);
+    }
+
+    /** The same Take Out of a line of an embedded track leaves the line out of the track the task writes. */
+    public function testAgainstTheSpeechALineTakenOutOfAnEmbeddedTrackIsLeftOut(): void
+    {
+        $srt = "1\n00:00:03,000 --> 00:00:04,000\nAlpha\n\n2\n00:00:05,000 --> 00:00:06,000\nBeta\n\n3\n00:00:07,000 --> 00:00:08,000\nGamma\n\n4\n00:00:09,000 --> 00:00:10,000\nDelta\n\n5\n00:00:11,000 --> 00:00:12,000\nEpsilon\n";
+        $path = $this->createTemporaryFile('sync-embedded-take-out', 'Movie.mkv');
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturn(Result::successWithObject(self::check(SpeechAlignment::lined(5, [new SubtitleSyncPart([1, 4, 5], 1.0, -2_000)], [8.0], 5, 0.9, 8.0, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -2_000, 1.0))));
+        $track = new SubtitleTrack();
+        $track->setId(2);
+        $track->setStreamOrder(2);
+        $track->setExtension('srt');
+        $written = null;
+        $workflow = self::createStub(SubtitlesWorkflow::class);
+        $workflow->method('extractFixEmbed')->willReturnCallback(
+            /** @param callable(SubtitleTrack, string): Result<string> $fix */
+            static function (TaskRunFile $file, SubtitleTrackCollection $received, $planned, callable $fix) use ($track, $srt, &$written): Result {
+                $synced = $fix($track, $srt);
+                self::assertInstanceOf(Result::class, $synced);
+                $written = $synced->getValue();
+
+                return Result::successWithObject(EmbeddedFixOutcome::embedded([new SubtitleTrackSummary(2, 'eng', 'srt')], [], 'output.mkv'));
+            },
+        );
+        $plan = VideoSubtitlePlanAdmissionFactory::forPlan(VideoSubtitlePlanAdmissionFactory::planFor($path, [['stream_order' => 2, 'line_overrides' => ['line:2' => 'remove']]]));
+
+        $result = $this->embeddedTask($workflow, new SubtitleTrackCollection([$track]), [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], false, $speech, $plan)->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertIsString($written);
+        self::assertStringNotContainsString('Beta', $written);
+        self::assertStringContainsString('Gamma', $written);
+    }
+
+    /**
+     * A one-file plan for a sidecar, dated with its own size and time, with a person's choices of its lines.
+     *
+     * @param array<string, 'keep'|'remove'> $overrides
+     */
+    private function plan(string $path, array $overrides): SubtitleFilePlan
+    {
+        clearstatcache(true, $path);
+        $plan = SubtitleFilePlan::fromArray([
+            'version' => 1,
+            'entries' => [[
+                'video_id' => 7,
+                'path' => $path,
+                'fingerprint' => ['size' => (int) filesize($path), 'mtime' => (int) filemtime($path)],
+                'line_overrides' => $overrides,
+            ]],
+        ]);
+        self::assertTrue($plan->isSuccess(), $plan->getMessage());
+
+        return $plan->getValue();
+    }
+
+    /**
      * The speech decides the change, and the lines the retimer takes out are the aligner's line
      * numbers, counted from 1 in the file's order, never the cue numbers the file prints. Keep
      * Every Line is off, so the line the change leaves out goes.
@@ -628,7 +708,7 @@ final class SyncSubtitlesTest extends TestCase
     }
 
     /** @param array<string, mixed> $options */
-    private function fileTask(string $root, array $options, FileInstaller $installer, bool $dry = false, bool $stage = false, ?HardLinkGuard $guard = null, ?SpeechSync $speech = null, ?int $videoId = 7): SyncSubtitleFiles
+    private function fileTask(string $root, array $options, FileInstaller $installer, bool $dry = false, bool $stage = false, ?HardLinkGuard $guard = null, ?SpeechSync $speech = null, ?int $videoId = 7, ?SubtitleFilePlanAdmission $admission = null): SyncSubtitleFiles
     {
         $runOptions = new RunOptions([]);
         $runOptions->setScriptDefaults(['auto_accept' => !$stage, 'dry_run' => $dry]);
@@ -657,7 +737,7 @@ final class SyncSubtitlesTest extends TestCase
             ),
             FileTransferFactory::sameDevice(),
             $temp,
-            SubtitleFilePlanAdmissionFactory::withoutPlan(),
+            $admission ?? SubtitleFilePlanAdmissionFactory::withoutPlan(),
             $checks,
             $speech ?? self::createStub(SpeechSync::class),
             CueListLoaderFactory::real(),
@@ -667,7 +747,7 @@ final class SyncSubtitlesTest extends TestCase
     }
 
     /** @param array<string, mixed> $options */
-    private function embeddedTask(SubtitlesWorkflow $workflow, SubtitleTrackCollection $tracks, array $options, bool $dry, ?SpeechSync $speech = null): SyncEmbeddedSubtitles
+    private function embeddedTask(SubtitlesWorkflow $workflow, SubtitleTrackCollection $tracks, array $options, bool $dry, ?SpeechSync $speech = null, ?VideoSubtitlePlanAdmission $admission = null): SyncEmbeddedSubtitles
     {
         $runOptions = new RunOptions([]);
         $runOptions->setScriptDefaults(['dry_run' => $dry, 'auto_accept' => true]);
@@ -692,7 +772,7 @@ final class SyncSubtitlesTest extends TestCase
             LiveFileQueryFactory::create(),
             new SubtitleRetimer(),
             $taskOptions,
-            VideoSubtitlePlanAdmissionFactory::withoutPlan(),
+            $admission ?? VideoSubtitlePlanAdmissionFactory::withoutPlan(),
             new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory(new TaskRunOptions(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))),
             new SpeechSyncedTrack($speech ?? self::createStub(SpeechSync::class), CueListLoaderFactory::real(), new TaskDeadline(new SettableMonotonicClock()), new ResultHandler(FileTransferFactory::silentLogger())),
         );

@@ -23,6 +23,16 @@ export function forgetAudioPicks() {
 }
 
 /**
+ * Whether the person picked an audio stream for this video in the menu while the dialog is open.
+ *
+ * @param {number} videoId
+ * @returns {boolean}
+ */
+export function audioPicked(videoId) {
+    return picked.has(videoId);
+}
+
+/**
  * The language of a subtitle as its row in the dialog's tree says it, or "" when the row is not
  * there or names no language.
  *
@@ -40,20 +50,25 @@ export function subtitleLanguage(sourceKey) {
 
 /**
  * The audio stream a player starts with: the one the person picked for this video, else the
- * default track among those in the subtitle's language, else the first in that language, else
- * the stream playback would choose.
+ * track a check against the audio listened to, so Sync to Audio plays the speech its lines were
+ * lined up with, else the default track among those in the subtitle's language, else the first
+ * in that language, else the stream playback would choose.
  *
  * @param {number} videoId
  * @param {Array<*>} tracks the `audio_tracks` of `/ui/files/{id}/mediainfo`
  * @param {string} language the subtitle's language code, or ""
  * @param {number} fallback the stream playback would choose, the default or the first
+ * @param {number | null} [listened] the track a check against the audio listened to, by its place among the audio tracks
  * @returns {number}
  */
-export function startingAudio(videoId, tracks, language, fallback) {
+export function startingAudio(videoId, tracks, language, fallback, listened = null) {
     const indexes = tracks.map((track) => Number(track.index));
     const kept = picked.get(videoId);
     if (kept !== undefined && indexes.includes(kept)) {
         return kept;
+    }
+    if (listened !== null && indexes.includes(listened)) {
+        return listened;
     }
     const code = language.trim().toLowerCase();
     if (code !== "") {

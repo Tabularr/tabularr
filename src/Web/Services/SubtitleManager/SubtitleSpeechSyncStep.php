@@ -24,6 +24,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
 use App\MediaProcessing\Subtitles\Speech\SpeechKeptLines;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfile;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileRefusal;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -57,8 +58,8 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * @phpstan-type SpeechRow array{keep?: string, n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}
  * @phpstan-type SpeechPart array{number: int, lines: string, at: string, moves: string, speed: string, sure: string, sureReason: string, seekMs: int}
  * @phpstan-type SpeechFact array{label: string, value: string, tooltip?: string}
- * @phpstan-type SpeechStrip array{lengthMs: int, speech: list<array{int, int}>, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}
- * @phpstan-type SpeechPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<SpeechFact>, coversOnlyPart: string, takenOut: string, strip: SpeechStrip|null, parts: list<SpeechPart>, rows: list<SpeechRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, speedOptions: list<array{value: string, label: string}>, speedChoice: string, options: StepOptionsView, noChange: bool, idleNote: string, result: array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}|null}
+ * @phpstan-type SpeechStrip array{lengthMs: int, speech: list<array{int, int}>|null, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}
+ * @phpstan-type SpeechPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<SpeechFact>, coversOnlyPart: string, takenOut: string, strip: SpeechStrip|null, parts: list<SpeechPart>, rows: list<SpeechRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, speedOptions: list<array{value: string, label: string}>, speedChoice: string, options: StepOptionsView, noChange: bool, idleNote: string, result: array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}|null, audioStream: int|null}
  */
 final readonly class SubtitleSpeechSyncStep
 {
@@ -157,6 +158,7 @@ final readonly class SubtitleSpeechSyncStep
             'options' => $options,
             ...self::footer('empty', false, count($keys)),
             'result' => null,
+            'audioStream' => null,
         ];
         if ($source === null || $video === null) {
             return ['panel' => $panel, 'results' => [], 'focus' => $focus];
@@ -179,6 +181,7 @@ final readonly class SubtitleSpeechSyncStep
         $kind = $check->kind();
         $change = $check->change();
         $panel['kind'] = $kind->value;
+        $panel['audioStream'] = $check->audioStream;
         $panel['speeds'] = implode(', ', array_map(static fn(string $speed): string => SubtitleSpeed::tryFrom($speed)?->label() ?? $speed, $check->speedsTried));
         $panel['facts'] = self::facts($check);
         if ($change === null) {
@@ -197,12 +200,11 @@ final readonly class SubtitleSpeechSyncStep
         $keepEvery = SubtitleSyncTaskOption::keepsEveryLine($request->options);
         $choices = self::choicesOf($request, $focus);
         $kept = SpeechKeptLines::linesOf($choices) ?? [];
-        $out = SpeechKeptLines::takenOutOf($choices) ?? [];
         $panel['keepEvery'] = $keepEvery;
         $preview = $this->previewer->preview($video, $source, $change);
         $checked = $change;
         if ($change !== null && ($keepEvery || $kept !== []) && $preview->state === SubtitlePreviewState::Ready && $preview->cues !== null) {
-            $change = SpeechKeptLines::applied($change, $preview->cues->cues, $keepEvery, $kept, $out);
+            $change = SpeechKeptLines::chosen($change, $preview->cues->cues, $keepEvery, $choices);
             $preview = $this->previewer->preview($video, $source, $change);
         }
         if ($preview->state !== SubtitlePreviewState::Ready || $preview->cues === null) {
@@ -597,11 +599,8 @@ final readonly class SubtitleSpeechSyncStep
         if ($length <= 0) {
             return null;
         }
-        $speech = [];
         $profile = $this->profiles->profile($videoId)->log($this->resultHandler, __METHOD__);
-        if ($profile->isSuccess() && $profile->getValue() !== null) {
-            $speech = self::loudRuns($profile->getValue()->bytes, $length);
-        }
+        $speech = self::speechLane($profile->isSuccess() ? $profile->getValue() : null, $check, $length);
         $now = [];
         $after = [];
         foreach ($rows as $row) {
@@ -619,6 +618,25 @@ final readonly class SubtitleSpeechSyncStep
         }
 
         return ['lengthMs' => $length, 'speech' => $speech, 'now' => self::merged($now, $length), 'after' => self::merged($after, $length), 'joins' => $joins];
+    }
+
+    /**
+     * The stretches of speech the strip's Speech row draws, from the speech profile Tabularr keeps
+     * for the video, or null when the strip leaves the row out. Tabularr keeps one profile a video,
+     * of the audio track the last read listened to, so the row is left out when that is another
+     * track than the one this check listened to, because the speech of a dub beside this check's
+     * lines would show them off where they are not, and when no profile is kept, because an empty
+     * row would say that nobody speaks.
+     *
+     * @return list<array{int, int}>|null
+     */
+    public static function speechLane(?SpeechProfile $profile, SpeechCheck $check, int $lengthMs): ?array
+    {
+        if ($profile === null || $check->audioStream !== null && $profile->track->index !== $check->audioStream) {
+            return null;
+        }
+
+        return self::loudRuns($profile->bytes, $lengthMs);
     }
 
     /**
