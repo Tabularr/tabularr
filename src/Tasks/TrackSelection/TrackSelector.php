@@ -7,6 +7,7 @@ namespace App\Tasks\TrackSelection;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
+use App\Library\Rename\ArrMediaInfoFormatter;
 use App\MediaTable\Fields\TrackPosition;
 use App\Tasks\TrackEdit\TrackFlagState;
 use App\Tasks\TrackEdit\TrackRoleDetector;
@@ -18,6 +19,9 @@ final class TrackSelector
 {
     public const array ROLES = ['forced' => 'Forced', 'sdh' => 'SDH', 'commentary' => 'Commentary', 'default' => 'Default', 'undetermined' => 'Undetermined language'];
 
+    /** What a track that no check left out is picked because of, when no option narrows the run. */
+    public const string NOTHING_LEAVES_IT_OUT = 'no option of the run leaves it out';
+
     /** Each role as a sentence names a track that has it, as in "it is an SDH track". */
     private const array ROLE_TRACKS = ['forced' => 'a forced track', 'sdh' => 'an SDH track', 'commentary' => 'a commentary track', 'default' => 'the default track', 'undetermined' => 'a track with no language'];
 
@@ -25,17 +29,51 @@ final class TrackSelector
 
     /**
      * The track as a note names it, by its kind, its position among the tracks of that kind,
-     * its language, and its format, as in "subtitle 2 (English, ASS)".
+     * its language, and its format, as in "subtitle 2 (English, ASS)" or "audio 1 (French, AC3)".
+     *
+     * @param string $format the format as the note writes it, such as `ASS` or `AC3`, or '' for none
      */
-    public function trackName(TrackSnapshot $track, string $kind): string
+    public function trackName(TrackSnapshot $track, string $kind, string $format): string
     {
-        $language = $this->languageNames->displayName($track->rawLanguage);
+        $language = $this->languageName($track->rawLanguage);
         $facts = [$language !== '' ? $language : 'no language'];
-        if (trim($track->format) !== '') {
-            $facts[] = strtoupper(trim($track->format));
+        if (trim($format) !== '') {
+            $facts[] = trim($format);
         }
 
         return $kind . ' ' . ($track->streamKindOrder + 1) . ' (' . implode(', ', $facts) . ')';
+    }
+
+    /**
+     * The note a track's decision gives in a file's report, as in "Tabularr picked subtitle 1
+     * (English, ASS), because the run works on English tracks in ASS." The purpose follows the
+     * track's name for a pick that does something other than the task's own work, as " to remove".
+     */
+    public static function note(string $trackName, bool $picked, string $because, string $purpose = ''): string
+    {
+        return 'Tabularr ' . ($picked ? 'picked ' . $trackName . $purpose : 'did not pick ' . $trackName) . ', because ' . $because . '.';
+    }
+
+    /** An audio track's codec as a note writes it, such as `AC3`, `EAC3 Atmos`, or `DTS-HD MA`. */
+    public static function audioFormat(TrackSnapshot $track): string
+    {
+        return ArrMediaInfoFormatter::audioCodec($track->format, $track->formatProfile, $track->codecId, null, $track->formatCommercial);
+    }
+
+    /**
+     * A language's name for a note, such as "English" for `en`, `eng`, or `en-GB`, or '' for a
+     * track with no language. A tag the name list does not know stays as it is.
+     */
+    public function languageName(string $code): string
+    {
+        $code = trim($code);
+        $name = $this->languageNames->displayName($code);
+        if ($name === '' || strcasecmp($name, $code) === 0) {
+            $iso2 = $this->languageNames->normalizeToIso2($code);
+            $name = $iso2 !== null && $this->languageNames->displayName($iso2) !== '' ? $this->languageNames->displayName($iso2) : $name;
+        }
+
+        return in_array(strtolower($code), ['', 'und', 'null'], true) ? '' : $name;
     }
 
     /**
@@ -107,14 +145,14 @@ final class TrackSelector
         return new TrackSelectionMatch(
             true,
             $matched === [] ? 'All tracks' : implode('; ', $matched),
-            $because === [] ? 'no option of the run leaves it out' : ListWords::joined($because),
+            $because === [] ? self::NOTHING_LEAVES_IT_OUT : ListWords::joined($because),
         );
     }
 
     /** @param list<string> $codes */
     private function languageList(array $codes): string
     {
-        return ListWords::joined(array_map(fn(string $code): string => $this->languageNames->displayName($code) !== '' ? $this->languageNames->displayName($code) : $code, $codes), 'or');
+        return ListWords::joined(array_map(fn(string $code): string => $this->languageName($code) !== '' ? $this->languageName($code) : $code, $codes), 'or');
     }
 
     /** @param list<string> $formats */

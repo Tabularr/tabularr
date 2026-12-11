@@ -504,6 +504,39 @@ final class ConvertVttToSrtTest extends TestCase
         self::assertSame(['No English VTT subtitle', 0], [$this->unchangedSummary($result), $calls]);
     }
 
+    /**
+     * A video with two English SRT tracks and no VTT track, as task 847 found one: Clean Subtitles
+     * After Conversion reads the SRT tracks only to clean them beside a conversion, so with nothing
+     * to convert its notes say Tabularr did not pick them and why, as the result says nothing
+     * changed.
+     */
+    public function testNotesOfAVideoWithNoVttTrackSayItsSrtTracksWaitForAConversion(): void
+    {
+        $tracks = [];
+        foreach ([2, 3] as $order) {
+            $track = new SubtitleTrack();
+            $track->setId($order);
+            $track->setStreamOrder($order);
+            $track->setExtension('srt');
+            $track->setLanguage('en-GB');
+            $tracks[] = $track;
+        }
+        $this->primeMkvTracks(new SubtitleTrackCollection($tracks));
+        $this->trackProvider->method('hasTracks')->willReturn(false);
+
+        $result = $this->task()->processItem(new TaskRunFile('/library/Movie.mkv'));
+
+        self::assertSame('No English VTT subtitle', $this->unchangedSummary($result));
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertNotNull($outcome->report);
+        self::assertSame([
+            'Tabularr did not pick subtitle 1 (English, SRT), because the video has no English VTT subtitle to convert, and Tabularr cleans the other subtitles only beside a conversion.',
+            'Tabularr did not pick subtitle 2 (English, SRT), because the video has no English VTT subtitle to convert, and Tabularr cleans the other subtitles only beside a conversion.',
+        ], array_map(static fn($detail): string => $detail->text, $outcome->report->details));
+    }
+
     /** The happy path converts vtt -> srt and returns a changed outcome. */
     public function testConvertsVttToSrtAndReturnsChangedOutcome(): void
     {

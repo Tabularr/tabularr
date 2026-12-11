@@ -151,7 +151,7 @@ abstract class AbstractTrackRemovalTask extends AbstractBatchProcessor
             // The file keeps every track, so its result lists them as kept, with the rule that
             // would have removed each, and never as removed.
             $lines = array_map(
-                static fn(TrackRemovalMatch $match): FileReportDetail => FileReportDetail::text(ucfirst($kind) . ' ' . ($match->track->streamKindOrder + 1) . ': ' . $match->reason),
+                static fn(TrackRemovalMatch $match): FileReportDetail => FileReportDetail::text('Tabularr would remove ' . $match->name . ', because ' . $match->because . '.'),
                 $selection->removed,
             );
             $refusal = self::withDetails($refusal, [TrackRemovalReport::keptAll($this->languageUtils, $removed, $reasons), ...$lines]);

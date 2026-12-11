@@ -12,8 +12,13 @@ use App\Tasks\Batch\Results\TaskSkip;
 /** Carries selected subtitles and the source track decisions for a file report. */
 final readonly class SubtitleTrackSelection
 {
-    /** @param list<FileReportDetail> $details */
-    public function __construct(public SubtitleTrackCollection $tracks, public array $details) {}
+    /**
+     * @param list<FileReportDetail> $details
+     * @param array<int, string> $cleanedBesideConversion the name of each track picked only to be
+     *        cleaned beside a conversion, keyed by the index of its line in `$details`, which
+     *        {@see SubtitleTrackSelectionFactory::withoutConversion()} rewrites
+     */
+    public function __construct(public SubtitleTrackCollection $tracks, public array $details, public array $cleanedBesideConversion = []) {}
 
     /** Adds source selection reasons after the task's processing details. */
     public function report(FileReport|string $report): FileReport

@@ -96,6 +96,39 @@ final class SubtitleTrackSelectionFactoryTest extends TestCase
         self::assertSame(['Tabularr picked subtitle 1 (English, ASS), because the run works on English or Japanese tracks in ASS and it is at position 1, which Required Track Positions names.'], $note);
     }
 
+    /**
+     * Convert Embedded VTT to SRT with Clean Subtitles After Conversion on picks the VTT track to
+     * convert and the SRT and ASS tracks only to clean beside that conversion, and says which is
+     * which.
+     */
+    public function testATrackPickedOnlyToCleanSaysItIsCleanedBesideTheConversion(): void
+    {
+        $tracks = new SubtitleTrackCollection([self::track(1, 'en', 'vtt'), self::track(2, 'en', 'srt'), self::track(3, 'fr', 'ass')]);
+        $selection = $this->factory()->select($tracks, null, ['en'], ['vtt'], cleanFormats: ['srt', 'ass'], cleanOption: 'Clean Subtitles After Conversion');
+
+        self::assertSame([
+            'Tabularr picked subtitle 1 (English, VTT), because the run works on English tracks in VTT.',
+            'Tabularr picked subtitle 2 (English, SRT) to clean beside the conversion, because Clean Subtitles After Conversion is on and the run works on English tracks.',
+            'Tabularr did not pick subtitle 3 (French, ASS), because the run works only on English tracks.',
+        ], array_map(static fn(FileReportDetail $detail): string => $detail->text, $selection->details));
+    }
+
+    /** With nothing to convert, a track picked only to clean says Tabularr did not pick it, and why. */
+    public function testATrackPickedOnlyToCleanIsNotPickedWhenNothingIsConverted(): void
+    {
+        $tracks = new SubtitleTrackCollection([self::track(2, 'en', 'srt'), self::track(3, 'en', 'pgs')]);
+        $factory = $this->factory();
+        $selection = $factory->withoutConversion(
+            $factory->select($tracks, null, ['en'], ['vtt'], cleanFormats: ['srt', 'ass'], cleanOption: 'Clean Subtitles After Conversion'),
+            'the video has no English VTT subtitle to convert',
+        );
+
+        self::assertSame([
+            'Tabularr did not pick subtitle 1 (English, SRT), because the video has no English VTT subtitle to convert, and Tabularr cleans the other subtitles only beside a conversion.',
+            'Tabularr did not pick subtitle 2 (English, PGS), because the run works only on VTT, SRT, or ASS tracks.',
+        ], array_map(static fn(FileReportDetail $detail): string => $detail->text, $selection->details));
+    }
+
     public function testAPlanForTheVideoIsNamedAsTheReason(): void
     {
         $tracks = new SubtitleTrackCollection([self::track(2, 'en', 'srt'), self::track(5, 'en', 'ass')]);

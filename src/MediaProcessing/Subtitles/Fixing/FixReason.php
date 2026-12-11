@@ -85,7 +85,7 @@ enum FixReason: string
     {
         return match ($this) {
             self::Cleaned => 'Subtitle Cleaning',
-            self::Unparsed => 'Unreadable cue',
+            self::Unparsed => 'Unreadable Cue',
             self::TextNormalized => 'Repair Text Errors',
             self::TextRestyled => 'Restyle Punctuation and Capitals',
             self::ParenthesesToSdh => 'Treat Parentheses as SDH',

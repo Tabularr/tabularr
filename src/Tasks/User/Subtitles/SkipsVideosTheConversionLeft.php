@@ -66,6 +66,15 @@ trait SkipsVideosTheConversionLeft
      * conversion report's order wins, and the details name every track under its own
      * reason. `$tracks` names the tracks the run looks for, such as "English ASS".
      */
+    /**
+     * What a video with nothing to convert lacks, as the subtitle notes say it, as in "the video
+     * has no English VTT subtitle to convert".
+     */
+    private static function nothingToConvert(string $wanted, string $format): string
+    {
+        return 'the video has no ' . trim($wanted . ' ' . $format) . ' subtitle to convert';
+    }
+
     private function nothingConverted(SubtitleConversionOutcome $outcome, string $format, string $tracks): TaskSkip
     {
         $first = SubtitleConversionReport::firstLeft($outcome);
