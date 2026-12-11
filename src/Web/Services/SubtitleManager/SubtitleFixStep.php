@@ -235,7 +235,7 @@ final readonly class SubtitleFixStep
 
         // A Before cue that shows nothing, as many a cue Fix removes does, writes Empty, so its row
         // says why its Before is blank.
-        return CueDiffBuilder::build($fix['before'], $fix['after'], $groups, SubtitleDiffKinds::fix(), timing: true, emptyBefore: true);
+        return CueDiffBuilder::build($fix['before'], $fix['after'], $groups, SubtitleDiffKinds::fix(), timing: true, markEmpty: true);
     }
 
     private function nameOf(SubtitleSource $source): string
