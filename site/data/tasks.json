@@ -13953,7 +13953,7 @@
                     "key": "speech_keep_every_line",
                     "label": "Keep Every Line",
                     "type": "checkbox",
-                    "description": "With Against the Audio, a line the check would take out is kept and moved with the lines around it. A line of a scene the video does not have is still taken out, because it has no place between the lines around it.",
+                    "description": "With Against the Audio, the sync takes out no line. A line the check would take out is moved with the lines around it, and a line of a scene the video does not have, which has no place between them, is kept after the line before it and shows for its own length, and the lines of such a scene follow one another.",
                     "default": true,
                     "heading": "Sync",
                     "names": [
@@ -19174,7 +19174,7 @@
                     "key": "speech_keep_every_line",
                     "label": "Keep Every Line",
                     "type": "checkbox",
-                    "description": "With Against the Audio, a line the check would take out is kept and moved with the lines around it. A line of a scene the video does not have is still taken out, because it has no place between the lines around it.",
+                    "description": "With Against the Audio, the sync takes out no line. A line the check would take out is moved with the lines around it, and a line of a scene the video does not have, which has no place between them, is kept after the line before it and shows for its own length, and the lines of such a scene follow one another.",
                     "default": true,
                     "heading": "Sync",
                     "names": [
