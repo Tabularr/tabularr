@@ -28,6 +28,7 @@ use App\Tasks\Housekeeping\TaskHistoryPruner;
 use App\Tasks\System\PruneHistoryAndLogsSystemTask;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\Tasks\StageRows;
@@ -554,7 +555,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertSame(
             [
                 'completed_with_errors',
-                'Sonarr was left out, so its filename layout was not refreshed, because it has been unavailable since 2026-12-09 15:14:00. '
+                UnbrokenTimes::in('Sonarr was left out, so its filename layout was not refreshed, because it has been unavailable since 2026-12-09 15:14:00. ')
                 . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. '
                 . 'Prune History and Logs found nothing to clean up.',
             ],

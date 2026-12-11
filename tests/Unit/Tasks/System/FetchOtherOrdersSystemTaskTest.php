@@ -22,6 +22,7 @@ use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\System\FetchOtherOrdersSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -118,7 +119,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         self::assertSame(
             [
                 'completed_with_errors',
-                'TMDB was left out, so the orders it offers are fetched on the next run, because it has been unavailable since 2026-12-09 15:14:00. '
+                UnbrokenTimes::in('TMDB was left out, so the orders it offers are fetched on the next run, because it has been unavailable since 2026-12-09 15:14:00. ')
                 . 'TMDB did not answer at api.themoviedb.org; the name api.themoviedb.org could not be found. '
                 . 'Tabularr fetched the episode orders of 1 series from TVDB, in 3 requests.',
             ],

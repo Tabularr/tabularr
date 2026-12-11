@@ -31,6 +31,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\Servarr\NoOwedPathSender;
 
 /** Pins the resolver guards and action delegation, including connection-scoped folder moves. */
@@ -159,8 +160,8 @@ final class ServarrProcessorTest extends TestCase
         $resolved = $processor->resolveTitle(self::TITLE_PATH);
 
         self::assertTrue($resolved->isFailure());
-        self::assertSame('Lab Radarr has been unavailable since 2026-12-10 16:46:39.', $resolved->getMessage());
-        self::assertStringStartsWith('Lab Radarr was left out, so it was not told about the changes, because it has been unavailable since 2026-12-10 16:46:39.', $watch->sentences());
+        self::assertSame(UnbrokenTimes::in('Lab Radarr has been unavailable since 2026-12-10 16:46:39.'), $resolved->getMessage());
+        self::assertStringStartsWith(UnbrokenTimes::in('Lab Radarr was left out, so it was not told about the changes, because it has been unavailable since 2026-12-10 16:46:39.'), $watch->sentences());
     }
 
     /** The reads the file tasks make of a held Radarr ask nothing, and a write says why in its title's line. */
@@ -180,11 +181,11 @@ final class ServarrProcessorTest extends TestCase
         self::assertNull($processor->languageIds(self::TITLE_PATH));
         $known = $processor->getKnownFilePathsByTitlePath(self::TITLE_PATH);
         self::assertTrue($known->isFailure());
-        self::assertSame('Lab Radarr has been unavailable since 2026-12-10 16:46:39.', $known->getMessage());
+        self::assertSame(UnbrokenTimes::in('Lab Radarr has been unavailable since 2026-12-10 16:46:39.'), $known->getMessage());
         $tagged = $processor->addTag(self::TITLE_PATH, 'web-dl');
         self::assertTrue($tagged->isFailure());
         self::assertSame(\App\Core\Models\LogLevel::Debug, $tagged->getLogLevel(), 'The closing line names the connection, so no title adds an Events row.');
-        self::assertSame('Lab Radarr has been unavailable since 2026-12-10 16:46:39.', $tagged->getMessage());
+        self::assertSame(UnbrokenTimes::in('Lab Radarr has been unavailable since 2026-12-10 16:46:39.'), $tagged->getMessage());
     }
 
     public function testARunAsksARadarrThatDidNotAnswerNothingMore(): void

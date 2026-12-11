@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRunWatch;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
 
 /**
@@ -43,9 +44,9 @@ final class ConnectionRunWatchTest extends TestCase
         $watch->begin();
 
         self::assertFalse($watch->mayAsk('radarr_lab'));
-        self::assertSame('Lab Radarr has been unavailable since 2026-12-10 16:46:39.', $watch->briefly('radarr_lab'));
+        self::assertSame(UnbrokenTimes::in('Lab Radarr has been unavailable since 2026-12-10 16:46:39.'), $watch->briefly('radarr_lab'));
         self::assertSame(
-            'Lab Radarr was left out, so it was not told about the changes, because it has been unavailable since 2026-12-10 16:46:39. Lab Radarr did not answer at 192.168.1.201:7878; nothing is accepting connections there.',
+            UnbrokenTimes::in('Lab Radarr was left out, so it was not told about the changes, because it has been unavailable since 2026-12-10 16:46:39. Lab Radarr did not answer at 192.168.1.201:7878; nothing is accepting connections there.'),
             $watch->sentences(),
         );
     }

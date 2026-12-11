@@ -43,6 +43,7 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleResyncTicket;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleSyncShift;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\Files\AttributeCachingMount;
 use Tests\Support\Files\FixedWritePolicy;
@@ -274,7 +275,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame([], $this->asked);
         self::assertSame(['Bazarr'], $ran->getValue()['notRead']->names());
-        $unsent = 'The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.';
+        $unsent = UnbrokenTimes::in('The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.');
         self::assertSame($unsent, $this->request()->message);
         self::assertSame([$unsent], $this->toasts);
     }
@@ -295,7 +296,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame([], $this->asked);
-        $left = 'The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.';
+        $left = UnbrokenTimes::in('The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.');
         self::assertSame([$left, $left], array_map(static fn(SubtitleManagerRequest $request): string => $request->message, $this->requests->byIds($ids)->getValue()));
     }
 
@@ -347,7 +348,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
         self::assertSame([
             [$one, 'Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when Bazarr downloads it.', true],
-            [$held, 'The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.', false],
+            [$held, UnbrokenTimes::in('The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.'), false],
             [$two, 'Bazarr did not sync 2 subtitles. The row of each subtitle says why.', false],
         ], $this->ended);
     }

@@ -48,6 +48,7 @@ use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\UnbrokenTimes;
 
 final class ServarrSyncServiceTest extends TestCase
 {
@@ -197,7 +198,7 @@ final class ServarrSyncServiceTest extends TestCase
         self::assertSame(2, $stats->getSkipped());
         self::assertSame(0, $stats->getFailed());
         self::assertSame(
-            'Lab Radarr was left out, so nothing was read from it, because it has been unavailable since 2026-12-10 16:46:39. Lab Radarr did not answer at 192.168.1.201:7878; nothing is accepting connections there.',
+            UnbrokenTimes::in('Lab Radarr was left out, so nothing was read from it, because it has been unavailable since 2026-12-10 16:46:39. Lab Radarr did not answer at 192.168.1.201:7878; nothing is accepting connections there.'),
             $watch->sentences('nothing was read from it', 'nothing was read from them'),
         );
     }

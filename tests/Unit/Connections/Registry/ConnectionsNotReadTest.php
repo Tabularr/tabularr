@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Utils\DateFormatter;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\UnbrokenTimes;
 
 /**
  * A run that could not read connections names them together first, says why once, and says
@@ -70,7 +71,7 @@ final class ConnectionsNotReadTest extends TestCase
 
         self::assertSame(
             'Lidarr, Sonarr, and Radarr could not be read, so their recent changes are read again on the next run. Nothing is accepting connections at 127.0.0.1:8686. '
-            . 'Sonarr and Radarr were left out because they have been unavailable, Sonarr since 2026-12-09 15:14:00 and Radarr since 2026-12-09 15:20:00. '
+            . UnbrokenTimes::in('Sonarr and Radarr were left out because they have been unavailable, Sonarr since 2026-12-09 15:14:00 and Radarr since 2026-12-09 15:20:00. ')
             . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. '
             . 'Radarr did not answer at 127.0.0.1:7878; nothing is accepting connections there.',
             $notRead->sentences(self::ONE, self::MANY),
@@ -84,7 +85,7 @@ final class ConnectionsNotReadTest extends TestCase
         $notRead->leftOut(self::connection('Sonarr', 'sonarr', 8989), new ConnectionOutage('2026-12-09 15:14:00', ''));
 
         self::assertSame(
-            'Sonarr was left out, so its recent changes are read again on the next run, because it has been unavailable since 2026-12-09 15:14:00.',
+            UnbrokenTimes::in('Sonarr was left out, so its recent changes are read again on the next run, because it has been unavailable since 2026-12-09 15:14:00.'),
             $notRead->sentences(self::ONE, self::MANY),
         );
     }
@@ -102,7 +103,7 @@ final class ConnectionsNotReadTest extends TestCase
 
         self::assertSame(
             'Lab Sonarr, Lab Radarr, and Lab Lidarr were left out, so their recent changes are read again on the next run, '
-            . 'because they have been unavailable, Lab Sonarr since 2026-12-09 15:14:00, Lab Radarr since 2026-12-09 15:20:00, and Lab Lidarr since 2026-12-09 15:20:00.',
+            . UnbrokenTimes::in('because they have been unavailable, Lab Sonarr since 2026-12-09 15:14:00, Lab Radarr since 2026-12-09 15:20:00, and Lab Lidarr since 2026-12-09 15:20:00.'),
             $notRead->sentences(self::ONE, self::MANY),
         );
 
@@ -110,7 +111,7 @@ final class ConnectionsNotReadTest extends TestCase
         $same->leftOut(self::connection('Lab Sonarr', 'sonarr', 8989), new ConnectionOutage('2026-12-09 15:14:00', ''));
         $same->leftOut(self::connection('Lab Radarr', 'radarr', 7878), new ConnectionOutage('2026-12-09 15:14:00', ''));
         self::assertSame(
-            'Lab Sonarr and Lab Radarr were left out, so their recent changes are read again on the next run, because they have been unavailable since 2026-12-09 15:14:00.',
+            UnbrokenTimes::in('Lab Sonarr and Lab Radarr were left out, so their recent changes are read again on the next run, because they have been unavailable since 2026-12-09 15:14:00.'),
             $same->sentences(self::ONE, self::MANY),
         );
     }
@@ -189,7 +190,7 @@ final class ConnectionsNotReadTest extends TestCase
         self::assertSame(
             'Radarr and Sonarr could not be read, so their recent changes are read again on the next run. '
             . 'The request to Radarr at 127.0.0.1:7878 failed. '
-            . 'Sonarr was left out because it has been unavailable since 2026-12-09 15:14:00. '
+            . UnbrokenTimes::in('Sonarr was left out because it has been unavailable since 2026-12-09 15:14:00. ')
             . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there.',
             $notRead->sentences(self::ONE, self::MANY),
         );
@@ -241,7 +242,7 @@ final class ConnectionsNotReadTest extends TestCase
 
         self::assertSame('Lab Jellyfin did not answer.', $notRead->briefly('Lab Jellyfin'));
         self::assertSame('Lab Plex refused the token.', $notRead->briefly('Lab Plex'));
-        self::assertSame('Lab Emby has been unavailable since 2026-12-10 07:02:02.', $notRead->briefly('Lab Emby'));
+        self::assertSame(UnbrokenTimes::in('Lab Emby has been unavailable since 2026-12-10 07:02:02.'), $notRead->briefly('Lab Emby'));
         self::assertSame('', $notRead->briefly('Sonarr'));
     }
 

@@ -19,6 +19,7 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\System\WatchHistorySaveSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Tasks\StageRows;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\WatchHistoryDatabaseTest;
@@ -116,12 +117,12 @@ final class WatchHistorySaveSystemTaskTest extends WatchHistoryDatabaseTest
         $rows = StageRows::watch();
 
         $result = $this->task(new TaskDeadline(new SettableMonotonicClock()))->execute($this->context([]), $rows->reporter());
-        self::assertSame([['Plex', 'failed', 'The watch history was not saved, because Plex has been unavailable since 2026-12-10 09:00:00.']], $rows->rows());
+        self::assertSame([['Plex', 'failed', UnbrokenTimes::in('The watch history was not saved, because Plex has been unavailable since 2026-12-10 09:00:00.')]], $rows->rows());
 
         self::assertSame('completed_with_errors', self::statusOf($result));
         self::assertSame([], $this->server->reads);
         self::assertSame(
-            'Plex was left out, so its watch history was not saved, because it has been unavailable since 2026-12-10 09:00:00. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
+            UnbrokenTimes::in('Plex was left out, so its watch history was not saved, because it has been unavailable since 2026-12-10 09:00:00. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.'),
             $result->getMessage(),
         );
     }

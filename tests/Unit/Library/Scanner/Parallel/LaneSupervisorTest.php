@@ -21,6 +21,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Files\WindowsReadDeny;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Scanner\ScanPhases;
@@ -357,7 +358,7 @@ final class LaneSupervisorTest extends TestCase
 
         self::assertSame(
             'Lab Radarr and Lab Jellyfin could not be read, so nothing was read from them. Nothing is accepting connections at 192.168.1.201:7878. '
-            . 'Lab Jellyfin was left out because it has been unavailable since 2026-12-10 16:46:39. Lab Jellyfin did not answer at 192.168.1.201:8096; nothing is accepting connections there.',
+            . UnbrokenTimes::in('Lab Jellyfin was left out because it has been unavailable since 2026-12-10 16:46:39. Lab Jellyfin did not answer at 192.168.1.201:8096; nothing is accepting connections there.'),
             $watch->sentences('nothing was read from it', 'nothing was read from them'),
         );
     }

@@ -33,6 +33,7 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\RecordingSleeper;
@@ -318,7 +319,7 @@ final class MediaServerNotifierTest extends TestCase
 
         self::assertSame(
             'Jellyfin and Plex could not be read, so they were not told about the changes. Nothing is accepting connections at jellyfin:1. '
-            . 'Plex was left out because it has been unavailable since 2026-12-10 19:58:00. Plex did not answer at plex:1; nothing is accepting connections there.',
+            . UnbrokenTimes::in('Plex was left out because it has been unavailable since 2026-12-10 19:58:00. Plex did not answer at plex:1; nothing is accepting connections there.'),
             $watch->sentences(),
         );
     }

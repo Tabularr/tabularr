@@ -29,6 +29,7 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
@@ -94,7 +95,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         self::assertSame([], $this->orders->reads);
         self::assertTrue($result->isSuccess(), "the run ends, and its message names the held server");
         self::assertSame(
-            'Plex was left out, so no episode order was checked there, because it has been unavailable since 2026-12-10 09:00:00. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
+            UnbrokenTimes::in('Plex was left out, so no episode order was checked there, because it has been unavailable since 2026-12-10 09:00:00. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.'),
             $result->getMessage(),
         );
     }

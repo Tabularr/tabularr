@@ -12,6 +12,7 @@ use App\MediaServer\EpisodeOrders\OrderWish;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\SetEpisodeOrderPreview;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\Logging\SpyLogger;
 
@@ -270,7 +271,7 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
 
         self::assertSame([], $this->orders->reads);
         self::assertSame(
-            'Plex was left out, so Tabularr could not read the series there, because it has been unavailable since 2026-12-10 09:00:00. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
+            UnbrokenTimes::in('Plex was left out, so Tabularr could not read the series there, because it has been unavailable since 2026-12-10 09:00:00. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.'),
             $preview->problem,
         );
     }
