@@ -2621,9 +2621,18 @@ names an anchor instead. It takes the first of these that applies.
   the stack, because an element that is not laid out has an all-zero rect that would put the toast at
   the window's top left. An anchor that only scrolls out of view, or that is hidden with
   `visibility`, keeps its rect, so its toast stays where it was placed until it leaves.
-- `{placement: "stack"}` is for an event that answers no click, such as a Mercure event, and
-  for a message a surface opening at the same moment repeats, such as Run Task's "Task queued",
-  which the task monitor names too.
+- `{placement: "stack"}` is for an event that answers no click, such as a Mercure event, for
+  every toast that reports something ending after a wait, and for a message a surface opening at
+  the same moment repeats, such as Run Task's "Task queued", which the task monitor names too. A
+  wait's end answers no click either, because the reader has gone on to press other things by
+  then, so the result of a task that `followJob()` or `followRestoreJob()` follows, and the toast
+  of an event Mercure pushes, go to the stack rather than beside what was last pressed. Set
+  Episode Order's result, a restore from the trash, the history, or the watch history, emptying the
+  trash, and a moved library path or title folder are such toasts. A toast that answers a click at
+  once, such as "is queued." right after the button, keeps its place by the button or in the
+  dialog's strip. `toast-after-wait-guard.test.js` finds the toasts in the callbacks of
+  `followJob()`, `followRestoreJob()`, `onMercureEvent()`, and every listener of a pushed event,
+  and fails on one without the stack.
 - `{action: {label, onClick}}` adds one button, such as Undo.
 - `data-toast-host` marks a surface that has an action bar but is not a modal, such as the
   task dashboard's bulk bar and the Tracks Preset Builder. A settings row takes none, because

@@ -253,9 +253,9 @@ function onAfterRequest(table) {
         toast.info(message);
         followRestoreJob(jobId, (end) => {
             if (end.success) {
-                toast.success(button.dataset.trashRestoreDone || end.message);
+                toast.success(button.dataset.trashRestoreDone || end.message, {placement: "stack"});
             } else {
-                toast.error(end.message);
+                toast.error(end.message, {placement: "stack"});
             }
             refreshTable(table);
         });
@@ -554,14 +554,14 @@ export function initTrashPage() {
             refreshTable(table);
             scheduleCount(0);
             if (status === "completed") {
-                toast.success(message || "The trash is empty.");
+                toast.success(message || "The trash is empty.", {placement: "stack"});
                 return;
             }
             if (status !== "completed_with_errors") {
-                toast.error(message || "The trash could not be emptied.");
+                toast.error(message || "The trash could not be emptied.", {placement: "stack"});
                 return;
             }
-            toast.warning(message || "Some files stay in the trash.");
+            toast.warning(message || "Some files stay in the trash.", {placement: "stack"});
             void offerForgetIfOffline(selected);
         });
     }
@@ -577,7 +577,7 @@ export function initTrashPage() {
         const response = await requestJson(`/settings/trash/empty-offline?${new URLSearchParams(selected)}`);
         const payload = response.data;
         if (response.ok && payload && silentMessage(payload.silent, false) !== "") {
-            toast.info(silentMessage(payload.silent, false));
+            toast.info(silentMessage(payload.silent, false), {placement: "stack"});
         }
         if (response.ok && payload && Number.isInteger(payload.offline) && forgettable(payload) > 0) {
             await offerForget(selected, payload);

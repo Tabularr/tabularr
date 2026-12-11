@@ -2381,6 +2381,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A media server that shows a series in an Episode Matching card's order says In use,
+  even while it shows some files as the wrong episode.** Its panel said Check in Plex, Check in
+  Jellyfin, or Check in Emby with a note to refresh the series in the server. It now says In use
+  and that the server shows the series in this order, the panel of a TVDB order Plex uses still
+  says that Plex has gotten no new data from TVDB since December 3, 2026, and the server's cell in
+  the season table still counts the files it shows wrong.
+- **UI — The result of a task the page waited on shows in the corner, not beside the last button
+  pressed.** Set Episode Order's result, a restore from the trash, the history, or the watch
+  history, emptying the trash, and a moved library path or title folder showed their result beside
+  whatever was pressed last, such as over the season table of an Episode Matching card.
 - **UI — The .plexmatch Files panel says Not possible on every Episode Matching card whose order
   Plex does not show the series in.** A card whose order has every file at its own episode number,
   such as TMDB Aired of Last Resort while Plex shows TVDB Aired, said Not needed. It now says "Plex

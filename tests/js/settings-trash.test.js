@@ -282,7 +282,7 @@ describe("settings-trash restore feedback", () => {
 
         expect(toastModule.toast.info).toHaveBeenCalledWith("Restore queued.");
         expect(followRestoreJob).toHaveBeenCalledWith("7", expect.any(Function));
-        expect(toastModule.toast.success).toHaveBeenCalledWith("File restored.");
+        expect(toastModule.toast.success).toHaveBeenCalledWith("File restored.", {placement: "stack"});
         expect(toastModule.toast.error).not.toHaveBeenCalled();
         expect(window.htmx.ajax).toHaveBeenCalledWith("GET", "/settings/trash/table?page=1", {
             source: document.getElementById("trash-table"),
@@ -317,7 +317,7 @@ describe("settings-trash restore feedback", () => {
 
         fireAfterRequest(restoreButton(), {successful: true, status: 200, body: QUEUED});
 
-        expect(toastModule.toast.error).toHaveBeenCalledWith("The original file is no longer available.");
+        expect(toastModule.toast.error).toHaveBeenCalledWith("The original file is no longer available.", {placement: "stack"});
         expect(toastModule.toast.success).not.toHaveBeenCalled();
         expect(window.htmx.ajax).toHaveBeenCalledWith("GET", "/settings/trash/table?page=1", expect.anything());
     });
@@ -374,7 +374,7 @@ describe("settings-trash restore feedback", () => {
 
         fireAfterRequest(restoreButton(), {successful: true, status: 200, body: QUEUED});
 
-        expect(toastModule.toast.success).toHaveBeenCalledWith("File restored.");
+        expect(toastModule.toast.success).toHaveBeenCalledWith("File restored.", {placement: "stack"});
     });
 
     it("does nothing at all on a page without the table", () => {
@@ -501,7 +501,7 @@ describe("settings-trash restore feedback", () => {
         await vi.waitFor(() => expect(document.getElementById("trash-empty").disabled).toBe(false));
         document.getElementById("trash-empty").click();
 
-        await vi.waitFor(() => expect(toastModule.toast.success).toHaveBeenCalledWith("Deleted 2 files from the trash."));
+        await vi.waitFor(() => expect(toastModule.toast.success).toHaveBeenCalledWith("Deleted 2 files from the trash.", {placement: "stack"}));
         expect(toastModule.toast.info).toHaveBeenCalledWith("Deleting from the trash.");
         expect(followJob).toHaveBeenCalledWith("12", expect.any(Function));
         expect(toastModule.toast.warning).not.toHaveBeenCalled();
@@ -535,7 +535,7 @@ describe("settings-trash restore feedback", () => {
         document.getElementById("trash-empty").click();
 
         await vi.waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).includes("/settings/trash/empty-offline?"))).toBe(true));
-        expect(toastModule.toast.warning).toHaveBeenCalledWith(sentence);
+        expect(toastModule.toast.warning).toHaveBeenCalledWith(sentence, {placement: "stack"});
         expect(toastModule.toast.success).not.toHaveBeenCalled();
         expect(confirmDialog).toHaveBeenCalledTimes(1);
     });
