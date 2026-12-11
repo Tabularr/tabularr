@@ -61,6 +61,21 @@ final class CueDiffViewTest extends TestCase
         self::assertSame(1, substr_count($html, 'class="diff-view__fold"'), 'One fold closes the one run of unchanged rows.');
     }
 
+    /**
+     * A Before cue that shows nothing writes Empty where its text would be, muted and italic as
+     * the After side writes Removed, and keeps its number and time.
+     */
+    public function testABeforeCueThatShowsNothingWritesEmpty(): void
+    {
+        $before = new CueList([new Cue(8, 1000, 1900, '', '<i> </i>', false, false, false)]);
+        $diff = CueDiffBuilder::build($before, new CueList([]), [new CueDiffGroup([0], [], ['removed'])], [new DiffKind('removed', 'Removed', DiffTone::Danger)], emptyBefore: true);
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_cue-diff.php', ['diff' => $diff, 'diffView' => ['scope' => 'subtitle-step', 'key' => 'e']]);
+
+        self::assertMatchesRegularExpression('#<span class="cue-diff__n">8</span>.*<span class="cue-diff__x"><span class="cue-diff__empty">Empty</span></span>#s', $html);
+        self::assertStringContainsString('<span class="diff-view__gone">Removed</span>', $html);
+        self::assertStringNotContainsString('cue-diff__empty', $this->render(['scope' => 'compare', 'key' => 'k']), 'A diff that does not ask for it writes no Empty.');
+    }
+
     /** @param array<string, string> $diffView */
     private function render(array $diffView): string
     {

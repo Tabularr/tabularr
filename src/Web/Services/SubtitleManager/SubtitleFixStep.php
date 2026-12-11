@@ -230,7 +230,9 @@ final readonly class SubtitleFixStep
             notes: array_map(static fn(FixReason $reason): CueDiffNote => new CueDiffNote($reason->label(), $reason->optionKey()), $group->reasons),
         ), $fix['groups']);
 
-        return CueDiffBuilder::build($fix['before'], $fix['after'], $groups, SubtitleDiffKinds::fix(), timing: true);
+        // A Before cue that shows nothing, as many a cue Fix removes does, writes Empty, so its row
+        // says why its Before is blank.
+        return CueDiffBuilder::build($fix['before'], $fix['after'], $groups, SubtitleDiffKinds::fix(), timing: true, emptyBefore: true);
     }
 
     private function nameOf(SubtitleSource $source): string

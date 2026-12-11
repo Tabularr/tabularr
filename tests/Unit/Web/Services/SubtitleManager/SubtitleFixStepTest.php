@@ -132,6 +132,30 @@ final class SubtitleFixStepTest extends TestCase
         self::assertSame(['retimed' => 1], $diff->counts);
     }
 
+    /**
+     * A Before cue a player shows nothing of, because it holds no text, only spaces, or only tags
+     * a player hides, is Empty, so its row says why its Before is blank beside the After's
+     * Removed. A cue that shows anything, a note or a dash included, is not.
+     */
+    public function testTheFixDiffMarksABeforeCueThatShowsNothingAsEmpty(): void
+    {
+        $cue = static fn(int $n, string $text, string $markup): Cue => new Cue($n, $n * 1000, $n * 1000 + 900, $text, $markup, false, false, false);
+        $before = new CueList([$cue(1, '', ''), $cue(2, '', '   '), $cue(3, '', '{\an8}<i></i>'), $cue(4, '♪', '♪'), $cue(5, 'Hello.', 'Hello.')]);
+        $after = new CueList([$cue(5, 'Hello.', 'Hello.')]);
+        $removed = static fn(int $offset): FixPreviewGroup => new FixPreviewGroup([$offset], [], [], [FixChangeKind::Removed], true);
+
+        /** @var CueDiff $diff */
+        $diff = (new \ReflectionMethod(SubtitleFixStep::class, 'diff'))->invoke(null, [
+            'before' => $before,
+            'after' => $after,
+            'groups' => [$removed(0), $removed(1), $removed(2), $removed(3), new FixPreviewGroup([4], [0], [], [], false)],
+            'kindCounts' => ['removed' => 4],
+        ]);
+
+        self::assertSame([true, true, true, false, false], array_map(static fn($row): bool => $row->before[0]->empty, $diff->rows));
+        self::assertFalse($diff->rows[4]->after[0]->empty);
+    }
+
     private function step(): SubtitleFixStep
     {
         $logger = FileTransferFactory::silentLogger();

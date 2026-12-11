@@ -21,6 +21,9 @@ use App\Web\Presenters\SubtitlePreviewPresenter;
  * offset when a feature gives one, as Cover measures a box against the fixed cue it covers.
  * Otherwise a row of one cue on each side with the same markup is measured against its Before
  * cue. A row is timing only when its timing changed and nothing else did.
+ *
+ * With `$emptyBefore` on, a Before cue a player shows nothing of is marked empty, so its cell
+ * writes Empty instead of standing blank, as Fix asks for a cue it removes.
  */
 final class CueDiffBuilder
 {
@@ -31,8 +34,9 @@ final class CueDiffBuilder
      * @param bool $timing measure each After cue's start and end against its source
      * @param bool $seekAfter seek a row to its first After cue, as Cover seeks to where a box
      *        appears, rather than to its first Before cue
+     * @param bool $emptyBefore mark each Before cue that shows nothing, which its cell writes as Empty
      */
-    public static function build(CueList $before, CueList $after, array $groups, array $kinds, bool $markup = false, bool $timing = false, ?CueList $reference = null, bool $seekAfter = false): CueDiff
+    public static function build(CueList $before, CueList $after, array $groups, array $kinds, bool $markup = false, bool $timing = false, ?CueList $reference = null, bool $seekAfter = false, bool $emptyBefore = false): CueDiff
     {
         $byKey = [];
         foreach ($kinds as $kind) {
@@ -58,7 +62,7 @@ final class CueDiffBuilder
             $beforeCues = [];
             foreach ($group->before as $offset) {
                 if (isset($before->cues[$offset])) {
-                    $beforeCues[] = self::cue($before->cues[$offset], $groupMarkup, words: $words['before']);
+                    $beforeCues[] = self::cue($before->cues[$offset], $groupMarkup, words: $words['before'], empty: $emptyBefore && preg_match('/\S/u', $before->cues[$offset]->text) !== 1);
                 }
             }
             $afterCues = [];
@@ -122,7 +126,7 @@ final class CueDiffBuilder
      *
      * @param list<array{text: string, changed: bool}> $words
      */
-    private static function cue(Cue $cue, bool $markup, ?Cue $against = null, string $mark = '', array $words = []): CueDiffCue
+    private static function cue(Cue $cue, bool $markup, ?Cue $against = null, string $mark = '', array $words = [], bool $empty = false): CueDiffCue
     {
         $text = self::shown($cue, $markup);
         if ($markup) {
@@ -150,6 +154,7 @@ final class CueDiffBuilder
             endDeltaMs: $against === null ? 0 : $cue->endMs - $against->endMs,
             mark: $mark,
             words: $words,
+            empty: $empty,
         );
     }
 
