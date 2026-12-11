@@ -74,6 +74,26 @@ final class NewSubtitlePageRowTest extends TestCase
         );
     }
 
+    /**
+     * A language alert and May be forced name the values Label's row of the subtitle opens with,
+     * and an address that opens another step names none of them.
+     */
+    public function testALabelAlertNamesTheValuesItsRowOpensWith(): void
+    {
+        self::assertSame(
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=name&label_language=en',
+            self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Label, labelValues: ['language' => 'en']),
+        );
+        self::assertSame(
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=name&label_role=forced',
+            self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Label, labelValues: ['role' => 'forced']),
+        );
+        self::assertSame(
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=fix',
+            self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Fix, labelValues: ['language' => 'en']),
+        );
+    }
+
     /** A click on an alert opens the dialog on the step that fixes what it found. */
     public function testAnAlertOpensTheStepThatFixesIt(): void
     {

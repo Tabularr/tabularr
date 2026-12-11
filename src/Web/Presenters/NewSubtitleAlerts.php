@@ -88,12 +88,14 @@ final readonly class NewSubtitleAlerts
                     $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Info, step: $step, check: $check);
                 }
             } elseif ($fact['warns']) {
-                $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Warning, SubtitleSpeed::tryFrom((string) $fact['speed']), $fact['offset'], $step);
+                $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Warning, SubtitleSpeed::tryFrom((string) $fact['speed']), $fact['offset'], $step, labelValues: self::labelValuesOf($fact['kind'], $facts));
             } elseif ($fact['pending']) {
                 $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Muted);
             } elseif ($fact['notes']) {
                 // A note fixes nothing unless it is about the language, which Label sets.
-                $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Neutral, step: $fact['kind'] === SubtitleRowFacts::LANGUAGE_KIND ? $step : null);
+                $alerts[] = $fact['kind'] === SubtitleRowFacts::LANGUAGE_KIND
+                    ? new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Neutral, step: $step, labelValues: self::labelValuesOf($fact['kind'], $facts))
+                    : new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Neutral);
             } elseif ($fact['kind'] === SubtitleRowFacts::COMPARE_KIND) {
                 $linedUp = $fact['sentence'];
             }
@@ -133,6 +135,23 @@ final readonly class NewSubtitleAlerts
             SubtitleTimingKind::StartsAfterVideo->value,
             SubtitleTimingKind::EndsEarly->value => SubtitleAction::Sync,
             default => null,
+        };
+    }
+
+    /**
+     * The values Label's row of the subtitle opens with from an alert of the kind: the language
+     * the text reads as for a language alert, and the Forced role for May be forced, or none.
+     *
+     * @return array<string, string>
+     */
+    private static function labelValuesOf(string $kind, SubtitleRowFacts $facts): array
+    {
+        $code = $facts->language->readsAsCode ?? '';
+
+        return match (true) {
+            $kind === SubtitleRowFacts::LANGUAGE_KIND && preg_match('/^[a-z]{2}$/', $code) === 1 => ['language' => $code],
+            $kind === SubtitleRowFacts::FORCED_KIND => ['role' => 'forced'],
+            default => [],
         };
     }
 
@@ -183,7 +202,7 @@ final readonly class NewSubtitleAlerts
                 continue;
             }
             if ($alert->asksForALook()) {
-                $alerts[$i] = new NewSubtitleAlert($alert->label, $alert->sentence . ' ' . $linedUp, $alert->tone, $alert->speed, $alert->offsetMs, $alert->step, $alert->speech);
+                $alerts[$i] = new NewSubtitleAlert($alert->label, $alert->sentence . ' ' . $linedUp, $alert->tone, $alert->speed, $alert->offsetMs, $alert->step, $alert->speech, $alert->check, $alert->labelValues);
                 break;
             }
         }

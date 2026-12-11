@@ -13,6 +13,7 @@ use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\LearnMore;
 use App\Web\Presenters\NewSubtitleAlert;
 use App\Web\Presenters\ViewEscape;
+use App\Web\Services\SubtitleManager\SubtitleAction;
 
 /**
  * The strip along the bottom of Edit Subtitles opened from a New Subtitles row, where the
@@ -133,6 +134,7 @@ foreach ($alerts as $alert) {
         ...($alert->speed === null ? [] : ['data-speed' => $alert->speed->value]),
         ...($alert->offsetMs === null ? [] : ['data-offset' => (string) $alert->offsetMs]),
         ...($alert->stepOptions() === [] ? [] : ['data-step-options' => (string) Json::encodeValue($alert->stepOptions())]),
+        ...($alert->step !== SubtitleAction::Label || $alert->labelValues === [] ? [] : ['data-label-values' => (string) Json::encodeValue($alert->labelValues)]),
     ], $icon);
 }
 if ($request !== '') {

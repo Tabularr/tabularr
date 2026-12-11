@@ -65,7 +65,7 @@ import {
     toggleMenu,
 } from "app/subtitle-tree";
 import {forgetAudioPicks} from "app/subtitle-audio";
-import {drawStrip, labelCheckedRows, markAlertSteps} from "app/new-subtitle-walk";
+import {drawStrip, labelCheckedRows, markAlertSteps, stripKey} from "app/new-subtitle-walk";
 import {htmxValuesOf, jsonBodySource} from "app/htmx-json-body";
 import {toggleCallout} from "app/callout";
 
@@ -322,12 +322,14 @@ const trashJobs = new Set();
 const endedTrashJobs = [];
 
 /**
- * Opens step 2 of `action` on the checked subtitles, with `options` set over the defaults.
+ * Opens step 2 of `action` on the checked subtitles, with `options` set over the defaults and
+ * `rows` set on the rows they name, as a detected language sets Label's row of its subtitle.
  *
  * @param {string} action
- * @param {Record<string, string | number | boolean>} [options]
+ * @param {Record<string, unknown>} [options]
+ * @param {Record<string, Record<string, string>>} [rows] the values of each row, by its key
  */
-function openStep(action, options = {}) {
+function openStep(action, options = {}, rows = {}) {
     const keys = selectedSources();
     if (action === "" || keys.length === 0) {
         return;
@@ -341,7 +343,30 @@ function openStep(action, options = {}) {
     speechModule?.resetSpeech();
     resetLayout();
     Object.entries(options).forEach(([key, value]) => setOption(key, value));
+    Object.entries(rows).filter(([key]) => keys.includes(key)).forEach(([key, values]) => {
+        Object.entries(values).forEach(([field, value]) => setRowValue(key, field, value));
+    });
     void renderStep();
+}
+
+/**
+ * The values of Label's row of the strip's subtitle, read from the JSON an alert of New Subtitles
+ * carries, by the row's key, or none when there is no strip or no value.
+ *
+ * @param {string | undefined} json
+ * @param {ParentNode | null} [root]
+ * @returns {Record<string, Record<string, string>>}
+ */
+export function labelRowsOf(json, root = managerRoot()) {
+    const key = stripKey(root);
+    /** @type {Record<string, string>} */
+    const values = {};
+    Object.entries(stepOptionsOf(json)).forEach(([field, value]) => {
+        if (typeof value === "string") {
+            values[field] = value;
+        }
+    });
+    return key === "" || Object.keys(values).length === 0 ? {} : {[key]: values};
 }
 
 /** Opens Upload on every received file, including those still needing a video. */
@@ -853,7 +878,8 @@ function clickRow(event) {
     const order = Array.from(root.querySelectorAll("[data-step-row]")).map((node) => String(/** @type {HTMLElement} */ (node).dataset.stepRow || ""));
     selectRow(String(row.dataset.stepRow || ""), {ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey}, order);
     paintRows(root);
-    if (stepAction() === "upload") {
+    // Upload previews the row picked, and Label lists its cues.
+    if (stepAction() === "upload" || stepAction() === "name") {
         void renderStep();
     }
 }
@@ -987,7 +1013,7 @@ function mount(root) {
         // Text errors opens Fix with only the options that repair a text error.
         const step = root.dataset.openStep;
         const options = stepOptionsOf(root.dataset.openOptions);
-        root.addEventListener("subtitles:opened", () => openStep(step, options), {once: true});
+        root.addEventListener("subtitles:opened", () => openStep(step, options, labelRowsOf(root.dataset.openLabelValues, root)), {once: true});
     }
 }
 
@@ -1029,7 +1055,7 @@ function openStepFromAlert(element) {
         values[SPEED] ??= "none";
         values[OFFSET] = Math.trunc(offset);
     }
-    openStep(step, values);
+    openStep(step, values, labelRowsOf(element.dataset.labelValues));
 }
 
 /**

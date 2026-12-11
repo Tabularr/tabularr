@@ -18,7 +18,9 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * An alert that a step of Edit Subtitles fixes names that step, such as Fix for Long lines, so a
  * click on the alert opens the dialog on the step and Review marks it in the dialog's bar. An
  * alert of a content check names the check, and Fix opens from Text errors with only the options
- * that repair a text error, which {@see SubtitleFixChecks::fixOptionsFor()} names.
+ * that repair a text error, which {@see SubtitleFixChecks::fixOptionsFor()} names. An alert that
+ * opens Label may name the values its subtitle's row opens with, as a detected language sets the
+ * row's language and May be forced its role, which nothing writes until Apply.
  */
 final readonly class NewSubtitleAlert
 {
@@ -27,6 +29,7 @@ final readonly class NewSubtitleAlert
      * @param SubtitleAction|null $step the step of Edit Subtitles that fixes what the alert found, or null when none does
      * @param bool $speech whether a check against the speech of the video found it, which the alert marks with a wave
      * @param SubtitleContentCheck|null $check the content check that found it, or null for an alert of another kind
+     * @param array<string, string> $labelValues the values of Label's row of the subtitle that Label opens with, by field, such as language
      */
     public function __construct(
         public string $label,
@@ -37,6 +40,7 @@ final readonly class NewSubtitleAlert
         public ?SubtitleAction $step = null,
         public bool $speech = false,
         public ?SubtitleContentCheck $check = null,
+        public array $labelValues = [],
     ) {}
 
     /**

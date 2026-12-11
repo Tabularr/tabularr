@@ -49,6 +49,32 @@ final class SubtitleLabelStepViewTest extends TestCase
         self::assertStringNotContainsString('title="Pick language"', $html);
     }
 
+    /**
+     * The Flags button stands on the line of the Language box, the Role buttons, and the File name
+     * box with no label above it, so it is not a labeled field, whose column puts a gap under its
+     * control and lifts it off that line.
+     */
+    public function testTheFlagsButtonStandsOnTheControlsLineWithNoLabelAboveIt(): void
+    {
+        $panel = [
+            'controls' => ['role' => 'keep', 'sdh' => 'keep', 'commentary' => 'keep', 'ad' => 'keep', 'original' => 'keep', 'language' => '', 'file_name' => 'video'],
+            'languages' => [],
+            'languageNames' => [],
+            'hasExternal' => true,
+            'applies' => '1 subtitle',
+            'rows' => [],
+        ];
+        $cspNonce = null;
+
+        ob_start();
+        include dirname(__DIR__, 4) . '/src/Web/Views/partials/_subtitle-step-name.php';
+        $html = (string) ob_get_clean();
+
+        self::assertSame(3, substr_count($html, '<div class="sm-fld">'), 'Language, Role, and File name are labeled fields.');
+        self::assertStringContainsString('<details class="sm-label-flags" data-step-keep="label-flags">', $html);
+        self::assertDoesNotMatchRegularExpression('/<details class="[^"]*\bsm-fld\b/', $html);
+    }
+
     /** A taken name explains each of its three choices on a line of its own. */
     public function testATakenNameExplainsEachChoiceOnItsOwnLine(): void
     {

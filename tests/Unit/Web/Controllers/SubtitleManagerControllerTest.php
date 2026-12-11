@@ -390,6 +390,70 @@ final class SubtitleManagerControllerTest extends TestCase
         self::assertSame(404, $this->controller()->video(new Request('GET', '/partials/subtitles/video', ['video_id' => '987654']))->getStatusCode());
     }
 
+    /**
+     * A language alert opens Label with the row's language set, and May be forced with the row's
+     * role set to Forced, so the dialog carries those values. A value that is not a two-letter
+     * code or the Forced role, or another step, carries none.
+     */
+    public function testALabelAlertOpensLabelWithTheValuesItNames(): void
+    {
+        self::assertStringContainsString('data-open-label-values="{&quot;language&quot;:&quot;en&quot;}"', $this->dialogOn(['step' => 'name', 'label_language' => 'en']));
+        self::assertStringContainsString('data-open-label-values="{&quot;role&quot;:&quot;forced&quot;}"', $this->dialogOn(['step' => 'name', 'label_role' => 'forced']));
+        self::assertStringNotContainsString('data-open-label-values', $this->dialogOn(['step' => 'name', 'label_language' => 'english', 'label_role' => 'default']));
+        self::assertStringNotContainsString('data-open-label-values', $this->dialogOn(['step' => 'fix', 'label_language' => 'en']));
+    }
+
+    /**
+     * Label lists the cues of its first row under the rows, and of the row a person picked once one
+     * is picked, each with its number, start, and text, and nothing in the list changes anything.
+     */
+    public function testLabelListsTheCuesOfTheFirstRowOrOfThePickedRow(): void
+    {
+        $embedded = 'embedded:' . $this->episodes[2] . ':uid:333';
+        $one = $this->step('name', ['sources' => [['key' => $this->externalKey(), 'name' => ['sdh' => 'keep']]]])->getBody();
+        $picked = $this->step('name', ['focus' => $this->externalKey(), 'sources' => [
+            ['key' => $embedded, 'name' => ['sdh' => 'keep']],
+            ['key' => $this->externalKey(), 'name' => ['sdh' => 'keep']],
+        ]])->getBody();
+        $first = $this->step('name', ['sources' => [
+            ['key' => $embedded, 'name' => ['sdh' => 'keep']],
+            ['key' => $this->externalKey(), 'name' => ['sdh' => 'keep']],
+        ]])->getBody();
+
+        $cues = self::section($one, 'Cues');
+        self::assertStringContainsString('<span class="sm-fname"><bdi>Harbor Lights - S01E01 - Pilot Light.en.srt</bdi></span>', $cues);
+        self::assertStringContainsString('2 cues', $cues);
+        self::assertStringContainsString('<td class="data-table__num">1</td><td class="data-table__num">00:00:01,000</td><td class="sm-sync-text "><span class="sm-sync-line">One</span></td>', $cues);
+        self::assertStringContainsString('<td class="data-table__num">2</td><td class="data-table__num">00:00:03,000</td><td class="sm-sync-text "><span class="sm-sync-line">Two</span></td>', $cues);
+        self::assertStringNotContainsString('Click a row to show its cues.', $cues);
+        self::assertDoesNotMatchRegularExpression('/<(input|button|select|textarea)\b/', $cues);
+        self::assertStringContainsString('data-step-focus="' . htmlspecialchars($this->externalKey()) . '"', self::section($picked, 'Cues'));
+        self::assertStringContainsString('<span class="sm-sync-line">One</span>', self::section($picked, 'Cues'));
+        self::assertStringContainsString('Click a row to show its cues.', self::section($picked, 'Cues'));
+        self::assertStringContainsString('data-step-focus="' . $embedded . '"', self::section($first, 'Cues'));
+    }
+
+    /**
+     * The dialog opened on the season with the query's values.
+     *
+     * @param array<string, string> $query
+     */
+    private function dialogOn(array $query): string
+    {
+        return $this->controller()->dialog(new Request('GET', '/partials/subtitles', ['folder_path' => $this->season, ...$query]))->getBody();
+    }
+
+    /** The part of `$html` from the section labelled `$label` to its end. */
+    private static function section(string $html, string $label): string
+    {
+        $start = strpos($html, '<section class="sm-label-cues" aria-label="' . $label . '">');
+        self::assertNotFalse($start, 'The ' . $label . ' section is drawn.');
+        $end = strpos($html, '</section>', $start);
+        self::assertNotFalse($end);
+
+        return substr($html, $start, $end - $start);
+    }
+
     public function testNamesStepTwoListsTheSubtitlesTheirChangeAndTheTasksItRuns(): void
     {
         $response = $this->step('name', ['sources' => [
@@ -746,6 +810,7 @@ final class SubtitleManagerControllerTest extends TestCase
             $mixed ?? new MixedEditSelectionResolver(self::createStub(MediaFileScopeRepository::class), self::createStub(TitlePathResolver::class)),
             new StagedOutputNote($config, new TaskRegistry()),
             $strip ?? self::createStub(\App\Web\Services\NewSubtitleStrip::class),
+            $this->labelCues($this->externalOnlyPreviewReader($this->treeRoot . '/embedded-text'), $this->treeRoot),
         );
     }
 
