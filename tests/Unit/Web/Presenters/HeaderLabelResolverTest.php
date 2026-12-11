@@ -9,6 +9,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Web\Config\TaskResultColumns;
 use App\Web\Presenters\HeaderLabelResolver;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 
 /**
  * The header-label contract: bare when unambiguous, qualified when not, and never
@@ -19,8 +20,11 @@ use PHPUnit\Framework\TestCase;
  * A drifting catalog label fails here loudly instead of quietly making the fixture the
  * only place the old name still exists.
  */
+#[ReadsFolders('web/assets/templates/column')]
 final class HeaderLabelResolverTest extends TestCase
 {
+    private const string MEDIA_TRACKS_TEMPLATE = __DIR__ . '/../../../../web/assets/templates/column/media-tracks.json';
+
     public function testAnUncontestedLabelStaysBare(): void
     {
         $resolved = $this->resolve(['video.format', 'file.filename']);
@@ -274,6 +278,54 @@ final class HeaderLabelResolverTest extends TestCase
         $keys = ['file.filename', 'video.format', 'audio.format'];
 
         self::assertSame($keys, array_keys($this->resolve($keys)));
+    }
+
+    /**
+     * The Media Tracks preset names both language columns "Language", a shorter name than the
+     * catalog's "Language Normalized", so the header shows the track tag beside them as it does
+     * beside "A:Format" and "S:Format". The labels are read from the shipped template, which
+     * is what a new install seeds and what an install that already has the preset holds.
+     */
+    public function testTheMediaTracksLanguageColumnsBothShowTheirTrackTag(): void
+    {
+        $template = json_decode((string) file_get_contents(self::MEDIA_TRACKS_TEMPLATE), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($template);
+        $config = $template['config'] ?? null;
+        self::assertIsArray($config);
+
+        $keys = [];
+        $labels = [];
+        foreach ($config as $column) {
+            self::assertIsArray($column);
+            $key = (string) ($column['key'] ?? '');
+            $keys[] = $key;
+            $labels[$key] = (string) ($column['label'] ?? '');
+        }
+
+        $resolved = $this->resolve($keys, $labels);
+
+        self::assertSame('A:Language', $resolved['audio.language_normalized']['label']);
+        self::assertSame('S:Language', $resolved['text.language_normalized']['label']);
+        self::assertSame('A:Format', $resolved['audio.format']['label']);
+        self::assertSame('S:Format', $resolved['text.format']['label']);
+    }
+
+    public function testALanguageLabelAPersonTypedStaysAsTyped(): void
+    {
+        $resolved = $this->resolve(
+            ['audio.language_normalized', 'text.language_normalized'],
+            ['audio.language_normalized' => 'Sprache', 'text.language_normalized' => 'Sprache'],
+        );
+
+        self::assertSame('Sprache', $resolved['audio.language_normalized']['label']);
+        self::assertSame('Sprache', $resolved['text.language_normalized']['label']);
+    }
+
+    public function testALanguageColumnAloneStaysBare(): void
+    {
+        $resolved = $this->resolve(['audio.language_normalized'], ['audio.language_normalized' => 'Language']);
+
+        self::assertSame('Language', $resolved['audio.language_normalized']['label']);
     }
 
     /**

@@ -2402,6 +2402,10 @@ All notable changes to this project are documented here. The format follows
   your computer does.** A failed library save, the message that a library's folder is missing,
   with the folder above it, and the message that two library paths overlap name each path as the
   Libraries page shows it, such as Z:\Shows, where they showed the path as the server holds it.
+- **UI — The Media Tracks column preset tells its two Language columns apart.** While the audio
+  and the subtitle language columns both show, their headers read A:Language and S:Language, as
+  the format columns beside them read A:Format and S:Format, where both read Language. A header
+  you named yourself keeps your name.
 - **UI — The Plex panel of an Episode Matching card no longer says a series left the server when
   only its connection cannot be used.** With the connection turned off or missing its address or
   token, the panel says what the last read found, such as "Plex shows all 60 files as the right
