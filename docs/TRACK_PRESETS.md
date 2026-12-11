@@ -657,8 +657,10 @@ and in place of the preset dialog wherever an Edit Tracks preset is created or e
   `TrackHandEdits` reads, and `TrackPresetResultPresenter` lays them over the compiled tracks
   as `applyManualOverrides()` lays them over the preview: a track kept or removed by hand,
   and a language, a title, or a flag set by hand, each named in the track's tip. A track kept
-  by hand that the preset removes follows the kept tracks of its type. A track order dragged by
-  hand is not shown.
+  by hand that the preset removes follows the kept tracks of its type. When the file's tracks
+  were dragged into another order, each track carries its place in that order, and the kept
+  tracks of each type follow it: a track the drag puts somewhere else than the preset does
+  names the hand edit in its tip, and one it keeps where the preset's Order moves it says so.
 - The picked sample file is remembered in the internal setting
   `track_preset_builder.sample_file`.
 - Apply to These Tracks runs the unsaved preset on the tracks open in Edit Tracks and saves

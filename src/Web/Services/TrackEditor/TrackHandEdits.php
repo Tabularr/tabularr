@@ -11,11 +11,12 @@ use App\Core\Http\RequestJson;
  * the result shows what Apply writes.
  *
  * Edit Tracks posts them as JSON, by file id and then by each track's stream order: whether
- * the track is kept, and the language, the title, and the flag decisions set by hand. Anything
- * else in it is left out, and a text too long or not JSON reads as no hand edits, because the
- * result only shows the tracks and never writes them.
+ * the track is kept, the language, the title, and the flag decisions set by hand, and, when
+ * the file's tracks were dragged into another order, the track's place in that order, counted
+ * across the file from 0. Anything else in it is left out, and a text too long or not JSON
+ * reads as no hand edits, because the result only shows the tracks and never writes them.
  *
- * @phpstan-type HandEdit array{keep?: bool, language?: string, title?: string, flags?: array<string, 'on'|'off'|'leave'>}
+ * @phpstan-type HandEdit array{keep?: bool, language?: string, title?: string, flags?: array<string, 'on'|'off'|'leave'>, order?: int<0, max>}
  */
 final class TrackHandEdits
 {
@@ -63,6 +64,9 @@ final class TrackHandEdits
             }
             if ($flags !== []) {
                 $hand['flags'] = $flags;
+            }
+            if (is_int($edit['order'] ?? null) && $edit['order'] >= 0) {
+                $hand['order'] = $edit['order'];
             }
             if ($hand !== []) {
                 $edits[$streamOrder] = $hand;

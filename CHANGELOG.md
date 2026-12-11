@@ -568,6 +568,10 @@ All notable changes to this project are documented here. The format follows
   where they showed the codec ID, show no Codec column for the video track, and head the video
   track's ID column ID. A copy of one of them that you saved from its template and never changed
   takes the same columns when you update, and a copy you changed keeps what you chose.
+- **UI — Codec ID columns start wider and grow to three codec IDs.** Every Codec ID column, of the
+  video, audio, and subtitle tracks and of the container, starts at 120 pixels, and with
+  Auto-expand Columns on an Auto Codec ID column grows to 300 pixels, so a file with three
+  subtitle codec IDs, such as S_TEXT/UTF8, S_TEXT/ASS, and S_HDMV/PGS, shows them whole.
 - **UI — A track edit you put back in Edit Tracks no longer holds off a preset.** Clicking the
   trash twice, setting a flag and clearing it, or typing a title or a language back to what the
   track had leaves the track to the presets, so a preset you choose afterwards changes it as the
@@ -2364,6 +2368,21 @@ All notable changes to this project are documented here. The format follows
   database already holds that path, and says that nothing was saved, where it said only that the
   database reported an error. The log line names them too, and the database's own reason stays in
   the log.
+- **Library — Messages about a library path spell it as the Libraries page does.** On Windows, a
+  failed library save, Move to Library's notice, the Add Library Path dialog's note that another
+  path already covers the folder, the message that a path overlaps another, and the message that a
+  library's folder is missing show the path with backslashes, such as S:\Media\Shows, where they
+  showed it with forward slashes. Move to Library's notice now reads Moved the path "S:\Media\4K"
+  to the library "Films".
+- **UI — The Tracks Preset Builder's Result shows a track order you dragged in Edit Tracks.** The
+  Result lists the tracks in the order Apply to These Tracks and Apply Edits write them, and the
+  track's tooltip says your edit moved it, or kept it in its place where the preset's Order would
+  move it, where the Result showed the preset's order alone.
+- **UI — The Tracks Preset Builder and Edit Tracks show a preset's whole name.** The Preset field
+  of both grows to the name beside the Modified mark, the Tracks Preset Builder's header moves the
+  Name and Description fields to a second line when the name needs the room, the chip of an
+  applied preset in Edit Tracks wraps its name, and a long name in the list of presets wraps
+  beside its badge, where each of them cut the name short.
 - **UI — The Plex panel of an Episode Matching card no longer says a series left the server when
   only its connection cannot be used.** With the connection turned off or missing its address or
   token, the panel says what the last read found, such as "Plex shows all 60 files as the right

@@ -108,7 +108,7 @@ const titleOf = (uid) => row(uid).querySelector('[data-field="title"]').value;
 const isKept = (uid) => row(uid).querySelector('[data-field="keep"]').checked;
 const order = (fileId) => Array.from(document.querySelectorAll(`[data-media-file-id="${fileId}"] .et-track`), (track) => track.dataset.trackUid);
 const chips = () => Array.from(document.querySelectorAll(".et-active-presets__item"), (chip) => ({
-    id: chip.dataset.presetId, label: chip.querySelector(".token-field-label").textContent, badge: chip.querySelector(".badge")?.textContent ?? "",
+    id: chip.dataset.presetId, label: chip.querySelector(".et-active-presets__name").textContent, badge: chip.querySelector(".badge")?.textContent ?? "",
 }));
 const badgeOf = (value) => combo().getOptions().find((option) => option.value === value)?.mark;
 const undo = async () => {

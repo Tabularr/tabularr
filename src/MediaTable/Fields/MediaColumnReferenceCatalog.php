@@ -2005,7 +2005,7 @@ class MediaColumnReferenceCatalog
             'channel_layout' => '4',
             'channel_positions' => '6',
             'certification' => '3',
-            'codec_id' => '3',
+            'codec_id' => '4',
             'codec_id_compatible' => '8',
             'colour_primaries' => '4',
             'colour_primaries_source' => '7',

@@ -425,7 +425,7 @@ final class ConfigNormalizer
 
                 return Result::invalidArgumentFailure(
                     'Library path ' . (PathReachability::refusesAccess($path) ? 'cannot be opened' : 'does not exist on disk')
-                    . ' for library ' . $libraryId . ': ' . LogText::path($path)
+                    . ' for library ' . $libraryId . ': ' . LogText::path(PathNormalizer::forDisplay($path))
                     . ($reason === '' ? '' : '. ' . $reason),
                     LogLevel::Warning,
                 )->withCategory(LogCategory::forClass(self::class));

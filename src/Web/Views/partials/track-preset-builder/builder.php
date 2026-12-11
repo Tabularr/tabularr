@@ -61,6 +61,7 @@ $presetCombo = ViewEscape::jsonAttribute([
     'name' => 'track_preset_id',
     'value' => (string) $id,
     'options' => $presetOptions ?? [],
+    'className' => 'combobox--fit combobox--fit-value',
 ]);
 $suggestionData = ViewEscape::jsonAttribute(['entries' => $languageEntries ?? []] + ($suggestions ?? ['languages' => [], 'formats' => []]));
 ?>
@@ -71,7 +72,7 @@ $suggestionData = ViewEscape::jsonAttribute(['entries' => $languageEntries ?? []
         <div class="modal-header__main">
             <?= ModalChrome::title('Tracks Preset Builder', Icon::EditTracks, 'track-preset-builder-title') ?>
         </div>
-        <div class="modal-header__toolbar" data-tpb-view="default export import">
+        <div class="modal-header__toolbar modal-header__toolbar--wrap" data-tpb-view="default export import">
             <label class="shared-builder-field-label" for="track-preset-selector-input">Preset</label>
             <div id="track-preset-selector" class="shared-builder-preset-select tpb-preset-select" data-combo="<?= $presetCombo ?>"></div>
             <div class="shared-builder-hamburger-wrap">
@@ -107,12 +108,16 @@ $suggestionData = ViewEscape::jsonAttribute(['entries' => $languageEntries ?? []
                 </div>
             </div>
             <?php require __DIR__ . '/_removal.php'; ?>
-            <label class="shared-builder-field-label tpb-name-label" for="track-preset-name">Name</label>
-            <input id="track-preset-name" type="text" class="control control--sm tpb-name" maxlength="<?= (int) $nameLength ?>"
-                   required value="<?= ViewEscape::escape($name) ?>" autocomplete="off">
-            <label class="shared-builder-field-label" for="track-preset-description">Description</label>
-            <input id="track-preset-description" type="text" class="control control--sm tpb-description" maxlength="<?= (int) $descriptionLength ?>"
-                   placeholder="<?= PresetLimits::DESCRIPTION_PLACEHOLDER ?>" value="<?= ViewEscape::escape($description) ?>" autocomplete="off">
+            <span class="tpb-header-field tpb-header-field--name">
+                <label class="shared-builder-field-label" for="track-preset-name">Name</label>
+                <input id="track-preset-name" type="text" class="control control--sm tpb-name" maxlength="<?= (int) $nameLength ?>"
+                       required value="<?= ViewEscape::escape($name) ?>" autocomplete="off">
+            </span>
+            <span class="tpb-header-field tpb-header-field--description">
+                <label class="shared-builder-field-label" for="track-preset-description">Description</label>
+                <input id="track-preset-description" type="text" class="control control--sm tpb-description" maxlength="<?= (int) $descriptionLength ?>"
+                       placeholder="<?= PresetLimits::DESCRIPTION_PLACEHOLDER ?>" value="<?= ViewEscape::escape($description) ?>" autocomplete="off">
+            </span>
         </div>
         <div class="modal-header__actions">
             <?= ModalChrome::help(HelpDialog::TracksPresetBuilder, $helpTopics ?? null) ?>

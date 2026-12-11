@@ -364,6 +364,13 @@
     flex-wrap: nowrap;
 }
 
+/* Items that wrap to a second line rather than overflow, for a slot whose items carry names
+   that are never cut, such as the presets applied in Edit Tracks. */
+.shared-builder-actions-right--wrap {
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
 /* Drag handle */
 .shared-builder-drag-handle {
     width: 24px;

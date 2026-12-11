@@ -277,6 +277,13 @@
     min-width: 0;
 }
 
+/* Fields that never cut what they show, such as a picker as wide as a long preset name, move
+   to a second row of the header when one row has no room for them. */
+.modal-header__toolbar--wrap {
+    flex-wrap: wrap;
+    row-gap: var(--space-3);
+}
+
 /* Narrow puts the fields on a row of their own under the title and its actions. */
 @media (width < 960px) {
     /* A dialog that is a list takes the whole height the backdrop leaves. */
