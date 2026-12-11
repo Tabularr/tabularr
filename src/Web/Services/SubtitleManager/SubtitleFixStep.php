@@ -11,6 +11,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Fixing\FixChangeKind;
 use App\MediaProcessing\Subtitles\Fixing\FixPreview;
@@ -50,6 +51,9 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  */
 final readonly class SubtitleFixStep
 {
+    /** A bold, underline, strikethrough, or font tag, which a player shows as styling. */
+    private const string STYLING_TAG = '/<\/?(?:b|u|s|font)(?:\s[^<>]*)?>/i';
+
     public function __construct(
         private SubtitleStepOptions $stepOptions,
         private SubtitlePreviewReader $reader,
@@ -210,6 +214,27 @@ final readonly class SubtitleFixStep
         return ['state' => 'ready', 'reason' => '', 'text' => $text, 'name' => SubtitleApplyGates::extractedTrackName($source, 'srt'), 'fingerprint' => $source->fingerprint];
     }
 
+    /**
+     * Whether a row of one cue on each side reads the same on both sides while the bold,
+     * underline, strikethrough, or font tags a player shows differ, as when Restyle Punctuation and
+     * Capitals removes a font color. An italic tag is left out, because the text a viewer sees
+     * already draws italics, and an italic tag closed at the end of a cue styles nothing more.
+     */
+    private static function onlyStylingChanged(CueList $before, CueList $after, FixPreviewGroup $group): bool
+    {
+        if (count($group->before) !== 1 || count($group->after) !== 1) {
+            return false;
+        }
+        $old = $before->cues[$group->before[0]] ?? null;
+        $new = $after->cues[$group->after[0]] ?? null;
+        if ($old === null || $new === null || $old->text !== $new->text) {
+            return false;
+        }
+        $styling = static fn(string $markup): array => preg_match_all(self::STYLING_TAG, $markup, $tags) > 0 ? array_map(strtolower(...), $tags[0]) : [];
+
+        return $styling($old->markup) !== $styling($new->markup);
+    }
+
     /** @return array{state: string, reason: string, text: string, name: string, fingerprint: null} */
     private static function unreadable(string $reason): array
     {
@@ -228,6 +253,9 @@ final readonly class SubtitleFixStep
             after: $group->after,
             kinds: $group->changed ? ($group->kinds === [] ? [FixChangeKind::Rewritten->value] : array_map(static fn(FixChangeKind $kind): string => $kind->value, $group->kinds)) : [],
             notes: array_map(static fn(FixReason $reason): CueDiffNote => new CueDiffNote($reason->label(), $reason->optionKey()), $group->reasons),
+            // A row whose sides read the same but whose styling a player shows changed draws its
+            // tags, so the change shows.
+            markup: $group->changed && self::onlyStylingChanged($fix['before'], $fix['after'], $group),
             // The change labels say, one sentence for each rule, what changed the cue, because
             // a change such as an italic tag closed at the end of a cue shows nothing in either side.
             labelTooltip: implode(' ', $group->sentences()),
