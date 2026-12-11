@@ -64,7 +64,7 @@ describe("a builder's Name field", () => {
     /**
      * The Preset list and the Name field fill the first row of the Tracks Preset Builder's header,
      * so the Description field takes a row of its own and the whole width of it, whatever the
-     * preset's name, which puts the room to the description, as the owner asked on 2026-12-01.
+     * preset's name, so the room the header has goes to the description.
      */
     it("leaves the Tracks Preset Builder's Description field a whole row of its own", () => {
         const field = declared("track-preset-builder.css", ".tpb-header-field--description");
