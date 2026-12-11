@@ -47,6 +47,8 @@ use App\Web\Services\SubtitleManager\SubtitleTreeService;
 use App\Web\Services\SubtitleManager\SubtitleUploadStepPresenter;
 use App\Web\Services\SubtitleManager\SubtitleViewState;
 use App\Web\Templating\ViewRenderer;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 
 /**
  * HTTP adapter for Edit Subtitles: the modal, its tree, one file's rows with their text
@@ -129,6 +131,9 @@ final class SubtitleManagerController
         // A click on an alert of New Subtitles names the step that fixes what the alert found,
         // which the dialog opens on once the tree has checked the subtitle.
         $step = SubtitleAction::tryFrom($request->getStringQuery('step'));
+        // Text errors opens Fix with only the options that repair a text error, and every other
+        // way into Fix keeps its preset.
+        $stepOptions = $step === SubtitleAction::Fix ? SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::tryFrom($request->getStringQuery('check'))) : [];
         // A timing comparison names the offset that lines the subtitle up, which Basic Sync opens
         // with. An offset Basic Sync would refuse opens Basic Sync without one.
         $offset = $request->getIntQueryOrNull('offset');
@@ -146,6 +151,7 @@ final class SubtitleManagerController
             'openSpeed' => $speed === null ? ($offset === null ? '' : SubtitleSpeed::None->value) : $speed->value,
             'openOffset' => $offset,
             'openStep' => $step === null || !$step->hasStep() ? '' : $step->value,
+            'openOptions' => $stepOptions,
         ]));
     }
 

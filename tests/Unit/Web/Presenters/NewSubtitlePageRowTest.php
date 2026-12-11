@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
@@ -54,6 +55,22 @@ final class NewSubtitlePageRowTest extends TestCase
         self::assertSame(
             '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&speed=23.976_25',
             self::row(16, null, 30)->reviewUrl('23.976_25'),
+        );
+    }
+
+    /**
+     * Text errors opens Fix with only the options that repair a text error, so its address names
+     * the check, and Long lines opens Fix with its preset, so its address names none.
+     */
+    public function testTextErrorsNamesItsCheckSoFixOpensWithTheTextRepairsOnly(): void
+    {
+        self::assertSame(
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=fix&check=text_errors',
+            self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Fix, check: SubtitleContentCheck::TextErrors),
+        );
+        self::assertSame(
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=fix',
+            self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Fix, check: SubtitleContentCheck::LongLines),
         );
     }
 

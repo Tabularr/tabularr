@@ -82,7 +82,10 @@ final readonly class NewSubtitleAlerts
             $step = $fact['pending'] ? null : self::stepOf($fact['kind']);
             if ($fact['kind'] === SubtitleRowFacts::CLEAN_KIND || str_starts_with($fact['kind'], SubtitleRowFacts::CHECK_KIND_PREFIX)) {
                 if ($fact['warns']) {
-                    $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Info, step: $step);
+                    $check = str_starts_with($fact['kind'], SubtitleRowFacts::CHECK_KIND_PREFIX)
+                        ? SubtitleContentCheck::tryFrom(substr($fact['kind'], strlen(SubtitleRowFacts::CHECK_KIND_PREFIX)))
+                        : null;
+                    $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Info, step: $step, check: $check);
                 }
             } elseif ($fact['warns']) {
                 $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Warning, SubtitleSpeed::tryFrom((string) $fact['speed']), $fact['offset'], $step);

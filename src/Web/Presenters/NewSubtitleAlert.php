@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\Web\Services\SubtitleManager\SubtitleAction;
 
@@ -14,7 +16,9 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * button opens Edit Subtitles with, and a timing comparison's alert the offset as well.
  *
  * An alert that a step of Edit Subtitles fixes names that step, such as Fix for Long lines, so a
- * click on the alert opens the dialog on the step and Review marks it in the dialog's bar.
+ * click on the alert opens the dialog on the step and Review marks it in the dialog's bar. An
+ * alert of a content check names the check, and Fix opens from Text errors with only the options
+ * that repair a text error, which {@see SubtitleFixChecks::fixOptionsFor()} names.
  */
 final readonly class NewSubtitleAlert
 {
@@ -22,6 +26,7 @@ final readonly class NewSubtitleAlert
      * @param int|null $offsetMs the Basic Sync offset the button fills in, in milliseconds, or null
      * @param SubtitleAction|null $step the step of Edit Subtitles that fixes what the alert found, or null when none does
      * @param bool $speech whether a check against the speech of the video found it, which the alert marks with a wave
+     * @param SubtitleContentCheck|null $check the content check that found it, or null for an alert of another kind
      */
     public function __construct(
         public string $label,
@@ -31,7 +36,19 @@ final readonly class NewSubtitleAlert
         public ?int $offsetMs = null,
         public ?SubtitleAction $step = null,
         public bool $speech = false,
+        public ?SubtitleContentCheck $check = null,
     ) {}
+
+    /**
+     * The options the step opens with, which only Fix from Text errors sets, or none when the step
+     * opens with its preset.
+     *
+     * @return array<string, mixed>
+     */
+    public function stepOptions(): array
+    {
+        return $this->step === SubtitleAction::Fix ? SubtitleFixChecks::fixOptionsFor($this->check) : [];
+    }
 
     /** The sentence a click on the alert ends its tooltip with, which names the step it opens, or empty when no step fixes it. */
     public function stepSentence(): string

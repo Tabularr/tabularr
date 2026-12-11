@@ -983,22 +983,44 @@ function mount(root) {
         const values = root.dataset.openOffset !== undefined && Number.isFinite(offset) ? {[SPEED]: speed, [OFFSET]: Math.trunc(offset)} : {[SPEED]: speed};
         root.addEventListener("subtitles:opened", () => openStep("sync", values), {once: true});
     } else if (root.dataset.openStep) {
-        // A click on another alert of New Subtitles opens the step that fixes what it found.
+        // A click on another alert of New Subtitles opens the step that fixes what it found, and
+        // Text errors opens Fix with only the options that repair a text error.
         const step = root.dataset.openStep;
-        root.addEventListener("subtitles:opened", () => openStep(step), {once: true});
+        const options = stepOptionsOf(root.dataset.openOptions);
+        root.addEventListener("subtitles:opened", () => openStep(step, options), {once: true});
+    }
+}
+
+/**
+ * The options a step opens with, read from the JSON an alert of New Subtitles carries, or none
+ * when it carries none or JSON that holds no object.
+ *
+ * @param {string | undefined} json
+ * @returns {Record<string, unknown>}
+ */
+export function stepOptionsOf(json) {
+    if (!json) {
+        return {};
+    }
+    try {
+        const options = JSON.parse(json);
+        return options !== null && typeof options === "object" && !Array.isArray(options) ? options : {};
+    } catch {
+        return {};
     }
 }
 
 /**
  * Opens the step that an alert of the New Subtitles strip names on the checked subtitle, with the
- * Basic Sync speed and offset the alert carries, when it carries them.
+ * Basic Sync speed and offset the alert carries, when it carries them, and with the options
+ * Text errors opens Fix with.
  *
  * @param {HTMLElement} element
  */
 function openStepFromAlert(element) {
     const step = String(element.dataset.step || "");
-    /** @type {Record<string, string | number>} */
-    const values = {};
+    /** @type {Record<string, unknown>} */
+    const values = stepOptionsOf(element.dataset.stepOptions);
     if (step === "sync" && element.dataset.speed) {
         values[SPEED] = element.dataset.speed;
     }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Utils\Json;
 use App\Web\Config\AppDestination;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpSubject;
@@ -131,6 +132,7 @@ foreach ($alerts as $alert) {
         'data-step' => $alert->step->value,
         ...($alert->speed === null ? [] : ['data-speed' => $alert->speed->value]),
         ...($alert->offsetMs === null ? [] : ['data-offset' => (string) $alert->offsetMs]),
+        ...($alert->stepOptions() === [] ? [] : ['data-step-options' => (string) Json::encodeValue($alert->stepOptions())]),
     ], $icon);
 }
 if ($request !== '') {

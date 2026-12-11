@@ -6,7 +6,7 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest
 import {getComboboxFromElement, initComboboxAuto} from 'app/combobox';
 import {installActionDelegation} from 'app/actions';
 import {dismissCtxDialog} from 'app/context-menus';
-import {labelFlagValue, refusalOf, startedNote} from 'app/subtitle-manager';
+import {labelFlagValue, refusalOf, startedNote, stepOptionsOf} from 'app/subtitle-manager';
 import {beginStep, beginUploadStep, endStep, stepOptions, stepRequest, uploadValuesOf} from 'app/subtitle-step-table';
 import {receivedLanguage, receivedSummary, resetTree} from 'app/subtitle-tree';
 import {KEYS, mountModal} from './support/subtitle-manager-fixture.js';
@@ -190,6 +190,29 @@ describe('the Edit Subtitles modal', () => {
         expect(labelFlagValue('forced', false)).toEqual(['role', 'none']);
         expect(labelFlagValue('sdh', true)).toEqual(['sdh', 'on']);
         expect(labelFlagValue('original', false)).toEqual(['original', 'off']);
+    });
+
+    it('opens Fix from a Text errors alert with only the options the alert names, and from another alert with none', async () => {
+        post.mockImplementation(() => Promise.resolve(new Response('<div data-step-part="body"></div>')));
+        const modal = mountModal();
+        chip('1-a').click();
+        const options = {normalize_text: true, clean_first: true, repair_timing: false, break_long_lines: false, cleaning_languages: []};
+        modal.insertAdjacentHTML('beforeend', `<button type="button" data-action="subtitles.open-step" data-step="fix" data-step-options='${JSON.stringify(options)}'>Text errors</button>
+            <button type="button" data-action="subtitles.open-step" data-step="fix">Long lines</button>`);
+
+        modal.querySelector('[data-step-options]').click();
+        expect(stepOptions()).toEqual(options);
+
+        modal.querySelector('[data-action="subtitles.open-step"]:not([data-step-options])').click();
+        expect(stepOptions()).toEqual({});
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    it('reads the options an alert opens its step with, and none from JSON that holds no object', () => {
+        expect(stepOptionsOf('{"normalize_text":true}')).toEqual({normalize_text: true});
+        expect(stepOptionsOf(undefined)).toEqual({});
+        expect(stepOptionsOf('[1]')).toEqual({});
+        expect(stepOptionsOf('not json')).toEqual({});
     });
 
     it('says an action is not available yet and changes nothing', () => {

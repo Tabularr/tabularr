@@ -13,6 +13,8 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestState;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 use App\Web\Services\SubtitleManager\SubtitleAction;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 
 /**
  * Everything one row of New Subtitles draws: the listing, its status, the episode's title, the
@@ -328,10 +330,11 @@ final readonly class NewSubtitlePageRow
      * The address Review opens Edit Subtitles at: the subtitle's own video, with the subtitle
      * checked and the strip of this row, and with a Basic Sync speed and offset when they are
      * named, which open Basic Sync with them filled in, and with the step of an alert when one
-     * is named, which opens the dialog on that step. A subtitle file whose video is not known
-     * opens on its folder.
+     * is named, which opens the dialog on that step. The check of an alert that opens its step
+     * with options of its own is named too, as Text errors opens Fix with only the options that
+     * repair a text error. A subtitle file whose video is not known opens on its folder.
      */
-    public function reviewUrl(string $speed = '', ?int $offsetMs = null, ?SubtitleAction $step = null): string
+    public function reviewUrl(string $speed = '', ?int $offsetMs = null, ?SubtitleAction $step = null, ?SubtitleContentCheck $check = null): string
     {
         $row = $this->listing;
         $pairs = match (true) {
@@ -342,6 +345,9 @@ final readonly class NewSubtitlePageRow
         $pairs[] = ['new_subtitle', (string) $row->id];
         if ($step !== null) {
             $pairs[] = ['step', $step->value];
+        }
+        if ($step === SubtitleAction::Fix && SubtitleFixChecks::fixOptionsFor($check) !== []) {
+            $pairs[] = ['check', $check->value ?? ''];
         }
         if ($speed !== '' || $offsetMs !== null) {
             $pairs[] = ['speed', $speed !== '' ? $speed : 'none'];
