@@ -371,7 +371,7 @@ final class RemoveAssTagsTest extends TestCase
             LiveFileQueryFactory::create(),
             AssSrtConverterTest::textConverter(),
             VideoSubtitlePlanAdmissionFactory::withoutPlan(),
-            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory(new \App\Tasks\Execution\TaskRunOptions(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))),
+            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory(new \App\Tasks\Execution\TaskRunOptions(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())),
         );
         $result = $task->processItem(new TaskRunFile($path));
         self::assertTrue($result->isSuccess(), $result->getMessage());

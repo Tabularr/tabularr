@@ -406,7 +406,7 @@ final class SiteRoutingTest extends TestCase
     public function testTheHomePageShowsItsSectionsInTheMockupsOrder(): void
     {
         $body  = $this->get('/')->body;
-        $marks = ['class="hero"', 'class="logos"', 'Shape the table', 'What every service knows', 'Your whole library',
+        $marks = ['class="hero"', 'class="logos"', 'Shape the table', 'Every source, on the same row', 'Your whole library',
             'Tasks you check', 'class="desk"', 'class="readonly group"', 'Built to last', 'class="story"', 'class="faq"',
             'class="download"'];
 

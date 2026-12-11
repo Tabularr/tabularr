@@ -90,7 +90,7 @@ While a library's view shows, the view buttons have the colored edge the *Filter
 
 A value a [style](styles.md) marks keeps the style's look under each of them. File rows never change. A closed tree is all folders, so in *Tree View* the style marks every row until you open one. It is under *Display* in the table options, and on {page:Settings.MediaTable}.
 
-![The Media Table in *Tree View*, with a library open on its title folders and one title open on its season's files](shot:table-tree "*Tree View*. A library opens on its title folders, and each loads its own when you expand it."){.narrow}
+![The Media Table in *Tree View*, with a library open on its title folders and one title open on its season's files](shot:table-tree "Tree View. A library opens on its title folders, and each loads its own when you expand it."){.narrow}
 
 In *Tree View*, double-clicking a folder makes it the table's new root. With *Double Click Navigates into Folder* off, under *Display* in the table options, a double click expands or collapses the folder instead. *Title Folder Auto-expand Depth* sets how many levels of a title folder open along with it, and 0 opens none.
 

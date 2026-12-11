@@ -68,7 +68,7 @@ When the option is off, a styled track stays ASS, and the video is left with "1 
 
 ### Clean Subtitles After Conversion
 
-The option is on by default. When it is on, each converted track is cleaned, and so is every SRT or ASS track of the same video in a language of *Track Languages to Convert*. Cleaning runs only beside a conversion, so a video with no ASS track to convert is left as it is, and {task:d306d14d} cleans it. *Subtitle Languages to Clean* narrows which of them are cleaned, as in {task:4b48ea81}, whose [Options](/manual/subtitle-tasks/clean-subtitle-files#options) section explains the cleaning. The threshold, the gap, and the grace are always the defaults.
+The option is on by default. When it is on, each converted track is cleaned, and so is every SRT or ASS track of the same video in a language of *Track Languages to Convert*. Cleaning runs only beside a conversion, so a video with no ASS track to convert is left as it is, and {task:d306d14d} cleans it. The note of each such SRT track says that Tabularr picked it to clean beside the conversion, or, in a video with no ASS track to convert, that Tabularr did not pick it. *Subtitle Languages to Clean* narrows which of them are cleaned, as in {task:4b48ea81}, whose [Options](/manual/subtitle-tasks/clean-subtitle-files#options) section explains the cleaning. The threshold, the gap, and the grace are always the defaults.
 
 ## What it skips
 

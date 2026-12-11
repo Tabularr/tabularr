@@ -33,6 +33,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Docs — The website's home page shows Sync to Audio under New Subtitles.** A row says what Sync to
+  Audio in Edit Subtitles does, beside a picture of a real check that moves every line of a subtitle
+  22.2 seconds earlier to where people speak.
 - **UI — Each change label of a row in Fix says what changed the cue.** Point at a label such as
   *Rewritten*, *Removed*, or *Retimed*, or move to it with the Tab key, and a tooltip gives one
   sentence for each rule that changed that cue, such as "Repair Text Errors closed an italic tag the
@@ -574,6 +577,41 @@ All notable changes to this project are documented here. The format follows
   because the check can still find something.
 - **Processing — Sync Subtitles from Bazarr to the Audio changes only a subtitle that still waits.**
   It leaves a subtitle you checked or ignored, and one listed again after its check was asked for.
+- **Docs — The website's pictures show this version's screens.** Twenty-six pictures on
+  tabularr.com were taken again in both themes: the task icons of Run Task, the selection band, the
+  task monitor, File History, and Staged Files, the Metadata line of the media panel, the Plex
+  permissions that name the tasks in Media Servers, the date and time fields of Add Schedule, New Auto
+  Tagging Rule, the bit rates of the style templates, the Episode Order line of Metadata Choices,
+  Title: No Match, Compare Episodes, New Subtitles, Edit Subtitles, Edit Tracks, the Set up step of a Sonarr trigger,
+  Run Task in the right-click menu, and a run of Get Latest from NFO Files. The first picture of the
+  home page shows the Tabularr Default style pack. The track columns show rows that hold about as many
+  tracks as each other. Episode Orders shows Slam Dunk under *Episode: No Match (Wrong Order)*. Set
+  Episode Order in Plex shows Slam Dunk moving from TMDB's Netflix order to its Saga Española order,
+  which makes 89 files right and none wrong. New Subtitles shows four subtitles with a green check
+  among the alerts, from subtitles that read as full ones. Fix shows the music notes that a wrong
+  encoding broke repaired, and its text no longer says that the advertisements are removed, which the
+  Text errors alert leaves for their own alert.
+- **UI — Fix names its last two steps *Overlap Removal* and *Empty Cue Removal*.** The step that
+  removes the cues a fix left empty was called *Empty Line Removal*, and the step that removes
+  overlaps in an MP4 was written *Overlap removal*, so both now read in the capitals of the steps
+  beside them, and the Fix Subtitle Files page names the empty cue step the same way.
+- **UI — A subtitle task says in plain words which subtitle it picked and why.** The note under a
+  file in Staged Files, the task monitor, and the run's log, which read like *Subtitle 1 selected:
+  Track languages: en; Track formats: ass, srt*, now reads like *Tabularr picked subtitle 1
+  (English, ASS), because the run works on English tracks in ASS or SRT.* A subtitle the run does
+  not pick says which language, format, position, or track role left it out.
+- **UI — Fix names a cue it cannot read *Unreadable Cue*.** The label read *Unreadable cue*, in
+  other capitals than the steps beside it.
+- **UI — Extract Audio, Remove Audio Tracks, and Remove Subtitle Tracks say in plain words which
+  track they picked and why.** A note such as *Audio 4 selected: Not in Audio Languages to Keep*
+  now reads *Tabularr picked audio 4 (French, AC3) to remove, because its language, French, is not
+  in Audio Languages to Keep.*, and a file that keeps every track says which rule would remove each
+  one the same way.
+- **UI — Convert Embedded ASS to SRT and Convert Embedded VTT to SRT say which subtitles they pick
+  only to clean.** With Clean Subtitles After Conversion on, a note says *Tabularr picked subtitle 2
+  (English, SRT) to clean beside the conversion*, and a video with nothing to convert says Tabularr
+  did not pick its other subtitles, because it cleans them only beside a conversion, where the notes
+  said it picked them and the result then said nothing changed.
 - **UI — A series' Order tab and a card that moved name the half of Episode: No Match.** The Order
   tab says *Episode: No Match (Wrong Order)* or *Episode: No Match (No Perfect Match)*, and a card
   whose series moved to the other half says which of the two it now belongs in. *Media Server: No
@@ -639,9 +677,10 @@ All notable changes to this project are documented here. The format follows
   though you are already in it, and the tooltips of Ignore and Checked end with a period. The New
   Subtitles page keeps its own words.
 - **UI — The tooltips of the buttons on New Subtitles end with a period.** On a row, the tooltips
-  of Review, Checked, Move to Trash, Delete and Blacklist, Sync to Audio, and Check Against Audio,
-  and in the strip of Edit Subtitles, those of Ask Bazarr to Sync and Still Fits the Video, now end
-  with a period, as the tooltips of the alerts beside them do.
+  of Review, Checked, Move to Trash, Delete and Blacklist, Sync to Audio, Check Against Audio,
+  Ask Bazarr to Sync, Still Fits the Video, Basic Sync, Compare, and Stop Ignoring, and of the
+  Always Check Against Audio link, and in the strip of Edit Subtitles, those of Ask Bazarr to Sync
+  and Still Fits the Video, now end with a period, as the tooltips of the alerts beside them do.
 - **UI — A button that Library Access turns off says where to change it in the banner's words.**
   Its tooltip now reads "Library Access is read only. Change it in Settings → General to allow file
   changes.", where it said "Change it on Settings → General", while the banner above it said
@@ -798,19 +837,34 @@ All notable changes to this project are documented here. The format follows
   series is no longer skipped with "Set that order on the series in Plex instead" when Plex lists
   another order that has every file at its own episode number. The run writes the hints of the
   order Plex shows the series in, whether it starts from Run Task or from an Episode Matching card.
+- **Docs — The home page's headings say what Tabularr does.** The section on the data of other apps
+  is labeled Sources, is headed "Every source, on the same row", and says "Tabularr reads the data from your media
+  managers, your media servers, TMDB, and TVDB, so any of it can be a column beside the file's own
+  tracks." The New Subtitles section is headed "Every new subtitle read against its video when it
+  arrives", because only a person marks a subtitle checked, and its Fix picture is headed "Repaired in
+  one step". The list of alerts in that section stands off the sentence above it, where it ran
+  straight on.
+- **Docs — Picture captions on the website show no asterisks.** The captions of the Episode orders
+  and Views pages write *Wrong Order*, *Episode: No Match*, and *Tree View* as plain text, where they
+  showed the asterisks around them.
 - **Docs — The website's home page leads with the MediaInfo of every track.** The line under the
-  headline reads "Tabularr reads the MediaInfo of every track in your files and shows it beside data
-  from your media apps." It names no app, because the Works with logos below the picture name them.
+  headline reads "Tabularr reads the MediaInfo of every track in your files and the data from your
+  media apps, and puts it all at your fingertips." It names no app, because the Works with logos
+  below the picture name them.
 - **Docs — The home page's description for search engines leads with the MediaInfo of every
-  track.** It names Sonarr, Radarr, Plex, Jellyfin, and Emby, where it named Sonarr, Radarr, and
-  Plex, and ends with "Find and manage your media from one table."
-- **Docs — The README leads with the MediaInfo of every track.** Its first paragraph says that
-  Tabularr places the MediaInfo of every audio, video, and subtitle track beside what Sonarr, Radarr,
-  Plex, Jellyfin, and Emby know about each file, and the first item of What it does describes the
-  track columns, with a link to the manual's page on columns.
+  track.** It reads "Tabularr reads the MediaInfo of every track in your files and the data from
+  Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby, and puts it all at your fingertips. Find and
+  manage your media from one table." It names Lidarr, Jellyfin, and Emby, where it named Sonarr,
+  Radarr, and Plex.
+- **Docs — The README leads with the MediaInfo of every track.** Its first sentence reads "Tabularr
+  reads the MediaInfo of every track in your files and the data from Sonarr, Radarr, Lidarr, Plex,
+  Jellyfin, and Emby, and puts it all at your fingertips." The first item of What it does describes the track
+  columns, with a link to the manual's page on columns.
 - **Deploy — The descriptions of the Debian and RPM packages and of the Linux app lead with the
-  MediaInfo of every track.** They name Sonarr, Radarr, Plex, Jellyfin, and Emby, where they named
-  Sonarr, Radarr, Lidarr, and Plex, and say cleaning subtitles where they said fixing subtitles.
+  MediaInfo of every track.** They open with the README's first sentence, "Tabularr reads the
+  MediaInfo of every track in your files and the data from Sonarr, Radarr, Lidarr, Plex, Jellyfin,
+  and Emby, and puts it all at your fingertips.", so they name Jellyfin and Emby beside the apps they
+  named, and they say cleaning subtitles where they said fixing subtitles.
 - **UI — Read New Subtitles says what it read in plain sentences.** Its message on the Task
   Dashboard reads "Read 1 new subtitle. Its alerts show on the New Subtitles page."
 - **UI — An alert in Edit Subtitles says only what a click opens.** The tooltip of an alert at the
@@ -2592,6 +2646,11 @@ All notable changes to this project are documented here. The format follows
 - **Processing — A waiting subtitle whose video changes is read again.** A New Subtitles row that
   still waited kept the alerts of the old video, so the Alerts filter could list it under Audio
   Sync. The row is now listed again and checked against the new video, as a checked row is.
+- **Docs — The guide to episode names says where a media server's wrong episodes are listed, and that
+  Plex still lists TVDB's orders.** Names and episode numbers in each app said that *Episode
+  Matching* lists the series a media server shows wrong, which *Media Server Matching* lists, and
+  that Plex offers only TMDB's orders. Plex also still lists TVDB's orders, which get no new data
+  from TVDB in Plex.
 - **Processing — A check against the audio kept from before an update meets the rule on parts that cross.**
   A check kept from before Sync to Audio refused answers whose parts cross could still offer such an
   answer. The update checks every kept answer that moves the lines in several parts again, from the

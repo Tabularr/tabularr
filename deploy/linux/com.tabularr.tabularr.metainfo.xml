@@ -47,10 +47,9 @@
 
   <description>
     <p>
-      Tabularr reads the MediaInfo of every audio, video, and subtitle track in your movies,
-      series, and music, places it beside what Sonarr, Radarr, Plex, Jellyfin, and Emby know
-      about each file, and runs tasks on the files, such as cleaning subtitles, editing
-      tracks, and converting.
+      Tabularr reads the MediaInfo of every track in your files and the data from Sonarr,
+      Radarr, Lidarr, Plex, Jellyfin, and Emby, and puts it all at your fingertips. It runs
+      tasks on the files, such as cleaning subtitles, editing tracks, and converting.
     </p>
     <p>
       It runs in the background and opens in its own window. Any web browser can open it too,

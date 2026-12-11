@@ -1,9 +1,9 @@
 # Tabularr
 
-Tabularr reads the MediaInfo of every audio, video, and subtitle track in your movie, series,
-and music libraries, and places it beside what Sonarr, Radarr, Plex, Jellyfin, and Emby know
-about each file. Find and manage your media from one table, and run tasks on the files you pick,
-such as cleaning a subtitle or removing a track you never play.
+Tabularr reads the MediaInfo of every track in your files and the data from Sonarr, Radarr, Lidarr,
+Plex, Jellyfin, and Emby, and puts it all at your fingertips. Find and manage your media from one
+table, and run tasks on the files you pick, such as cleaning a subtitle or removing a track you
+never play.
 
 [Website](https://tabularr.com) · [Download](https://tabularr.com/download) ·
 [Your first hour](https://tabularr.com/guides/getting-started/your-first-hour) ·

@@ -87,7 +87,7 @@ final class TrackTaskOptionTest extends TestCase
         $track->setExtension('srt');
         $tracks = new SubtitleTrackCollection([$track]);
         $options = new TaskRunOptions();
-        $factory = new SubtitleTrackSelectionFactory($options, new TrackSelector(new TrackRoleDetector(), new LanguageMatcher(new LanguageUtils())));
+        $factory = new SubtitleTrackSelectionFactory($options, new TrackSelector(new TrackRoleDetector(), new LanguageMatcher(new LanguageUtils()), new LanguageUtils()));
         $options->initialize(['track_positions' => ['1']]);
         self::assertTrue($factory->select($tracks)->tracks->isEmpty());
         $options->initialize(['track_positions' => ['2']]);
@@ -96,14 +96,14 @@ final class TrackTaskOptionTest extends TestCase
         self::assertTrue($factory->select($tracks)->tracks->isEmpty());
         $plan = new PlannedTracks([8 => []]);
         self::assertSame([$track], $factory->select($tracks, $plan)->tracks->toArray());
-        self::assertStringContainsString('Per-file plan', $factory->select($tracks, $plan)->report('Chosen')->toLogLine());
+        self::assertStringContainsString('because the plan Edit Subtitles made for this video includes it', $factory->select($tracks, $plan)->report('Chosen')->toLogLine());
     }
 
     public function testMalformedRoleAndPositionValuesCannotBroadenTheSelection(): void
     {
         $track = new SubtitleTrack();
         $options = new TaskRunOptions();
-        $factory = new SubtitleTrackSelectionFactory($options, new TrackSelector(new TrackRoleDetector(), new LanguageMatcher(new LanguageUtils())));
+        $factory = new SubtitleTrackSelectionFactory($options, new TrackSelector(new TrackRoleDetector(), new LanguageMatcher(new LanguageUtils()), new LanguageUtils()));
         foreach (['track_roles', 'excluded_track_roles', 'track_positions'] as $key) {
             foreach ([true, [[]], ['unknown']] as $raw) {
                 $options->initialize([$key => $raw]);

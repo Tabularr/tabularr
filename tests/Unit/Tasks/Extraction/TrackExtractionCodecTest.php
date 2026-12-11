@@ -30,7 +30,7 @@ final class TrackExtractionCodecTest extends TestCase
         $track = new TrackSnapshot(null, StreamKind::Audio, 1, 0, 'en', 'eng', '', $format, 2, '', '', [], formatProfile: $profile);
         $snapshot = new TrackFileSnapshot(1, '/library/Movie.mkv', 'mkv', '', [$track]);
         $utils = new LanguageUtils();
-        $selector = new TrackExtractionSelection(new LanguageMatcher($utils), $utils, new TrackRoleDetector(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())));
+        $selector = new TrackExtractionSelection(new LanguageMatcher($utils), $utils, new TrackRoleDetector(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils()));
 
         self::assertSame([$track], $selector->select($snapshot, false, [], [$encoder], false));
     }

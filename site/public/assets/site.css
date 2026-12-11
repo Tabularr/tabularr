@@ -515,6 +515,9 @@ section.group { padding: 104px 0 0; }
 .feat.top p { margin-bottom: 16px; }
 .feat-list { padding-left: 20px; margin: -8px 0 16px; font-size: 15px; }
 .feat-list li { padding: 2px 0; }
+/* A list under a paragraph with no bottom margin of its own stands off it by the space between two
+   paragraphs of the page's text. */
+.feat-list-spaced { margin-top: 14px; }
 
 /* The views section: a small shot of each view in one row, each with its name and what it does. */
 .views-shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
