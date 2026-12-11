@@ -291,7 +291,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
     /**
      * An alert's label is hidden from a screen reader, because its box carries the label and
      * the whole sentence as its name. The alert of a subtitle that stops early opens Basic Sync,
-     * so its box is a button, which a screen reader names by its label and needs no other role.
+     * so it is a button in its tone, which a screen reader names by its label and needs no other role.
      */
     public function testAnAlertIsNamedForAScreenReaderWithItsLabelAndItsSentence(): void
     {
@@ -300,13 +300,13 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         $row = $this->trackRow($this->readFacts());
 
-        self::assertSame(1, preg_match('/<button class="[^"]*\balert-chip--opens\b[^"]*"[^>]*>/', $row, $alert), 'The row draws an alert that opens its step.');
+        self::assertSame(1, preg_match('/<button type="button" class="[^"]*\balert-chip-action--opens\b[^"]*"[^>]*>/', $row, $alert), 'The row draws an alert that opens its step.');
         self::assertStringContainsString('data-step="sync"', $alert[0] ?? '');
         self::assertStringContainsString('aria-label="Stops at 33%. ', $alert[0] ?? '');
         self::assertStringContainsString('Click the alert to open Basic Sync in Edit Subtitles.', $alert[0] ?? '');
     }
 
-    /** The alert chip lets its label wrap inside the chip, which badge.css pins. */
+    /** An alert that opens its step is a button of the alert chip, whose label wraps inside it, which badge.css pins. */
     public function testAnAlertsLabelMayWrapInsideItsChipSoThatItNeverRunsUnderTheButtons(): void
     {
         $this->shortTrack();
@@ -314,8 +314,8 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         $row = $this->trackRow($this->readFacts());
 
-        self::assertSame(1, preg_match('/<(?:span|button) class="([^"]*)"[^>]*>(?:<i [^>]*><\/i>)?Stops at 33%</', $row, $chip), 'The row draws the alert as a chip.');
-        self::assertContains('alert-chip', explode(' ', $chip[1] ?? ''), 'Below 1200 pixels the Alerts column is narrower than the longest label.');
+        self::assertSame(1, preg_match('/<(?:span|button)(?: type="button")? class="([^"]*)"[^>]*>(?:<i [^>]*><\/i>)?Stops at 33%</', $row, $chip), 'The row draws the alert as a button of the alert chip.');
+        self::assertContains('alert-chip-action--opens', explode(' ', $chip[1] ?? ''), 'Below 1200 pixels the Alerts column is narrower than the longest label.');
     }
 
     public function testReviewOpensTheVideoWhoseNameTheSubtitleStartsWithAmongTheVideosOfItsItem(): void
