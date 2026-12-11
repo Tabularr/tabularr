@@ -79,7 +79,7 @@ The fix runs its steps in this order. The Fix step of *Edit Subtitles* names the
 | Capitalizing again | *Restyle Punctuation and Capitals* | Capitalizes the first word of a cue that a split, a merge, or a move put after the end of a sentence |
 | Lowering | *Lower Uncrowded Cues* | Returns a cue at the top of the screen to the bottom when nothing else shows with it |
 | Lyrics repair | *Repair Timing Mistakes* | Ends lyrics before the next lyrics in the same place on screen start |
-| Empty Line Removal | *Merge and Split Cues*, and always for a cue with no text at all | Removes the cues a fix left empty, as the first removal does |
+| Empty Cue Removal | *Merge and Split Cues*, and always for a cue with no text at all | Removes the cues a fix left empty, as the first removal does |
 
 With *Merge Duplicates Only* on, the fix runs the text steps, then *Merge Duplicate Cues* five times, and nothing else.
 

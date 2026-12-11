@@ -20,7 +20,7 @@ final class TrackSelectorTest extends TestCase
 {
     private function selector(): TrackSelector
     {
-        return new TrackSelector(new TrackRoleDetector(), new LanguageMatcher(new LanguageUtils()));
+        return new TrackSelector(new TrackRoleDetector(), new LanguageMatcher(new LanguageUtils()), new LanguageUtils());
     }
 
     /** @param array<string, TrackFlagState> $flags */

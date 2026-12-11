@@ -21,7 +21,7 @@ final class TrackExtractionSelectionTest extends TestCase
     private function selection(): TrackExtractionSelection
     {
         $languages = new LanguageUtils();
-        return new TrackExtractionSelection(new LanguageMatcher($languages), $languages, new TrackRoleDetector(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())));
+        return new TrackExtractionSelection(new LanguageMatcher($languages), $languages, new TrackRoleDetector(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils()));
     }
 
     private function track(int $id, string $language = 'en', string $format = 'AAC', StreamKind $kind = StreamKind::Audio, bool $descriptive = false): TrackSnapshot

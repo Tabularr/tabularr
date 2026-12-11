@@ -235,7 +235,7 @@ final class Mp4ChapterStreamCopyToolsTest extends TestCase
         $roles = new TrackRoleDetector();
         $options = new TaskRunOptions();
         $options->initialize(['languages_to_remove' => ['es']]);
-        $selector = new TrackSelector($roles, new LanguageMatcher($utils));
+        $selector = new TrackSelector($roles, new LanguageMatcher($utils), $utils);
         $writer = new TrackRemovalWriter($this->handler, $this->installer, $this->temps, $this->runner, ToolPaths::offPath(), $this->processor, $run, UnreadSourceFactory::reading());
         $class = $kind === 'audio' ? RemoveAudioTracks::class : RemoveSubtitleTracks::class;
         $task = match ($kind) {
