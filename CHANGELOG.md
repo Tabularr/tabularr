@@ -33,6 +33,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Docs — The website's home page shows Sync to Audio under New Subtitles.** A row says what Sync to
+  Audio in Edit Subtitles does, beside a picture of a real check that moves every line of a subtitle
+  22.2 seconds earlier to where people speak.
 - **UI — Each change label of a row in Fix says what changed the cue.** Point at a label such as
   *Rewritten*, *Removed*, or *Retimed*, or move to it with the Tab key, and a tooltip gives one
   sentence for each rule that changed that cue, such as "Repair Text Errors closed an italic tag the
@@ -549,12 +552,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Docs — The website's pictures show this version's screens.** Sixteen pictures on tabularr.com
-  were taken again in both themes: the task icons of Run Task, the selection band, the task monitor,
-  File History, and Staged Files, the Metadata line of the media panel, the Plex permissions that name
-  the tasks in Media Servers, the date and time fields of Add Schedule, New Auto Tagging Rule, the bit
-  rates of the style templates, the Episode Order line of Metadata Choices, Title: No Match, Compare
-  Episodes, and Set Episode Order in Plex.
+- **Docs — The website's pictures show this version's screens.** Twenty-five pictures on
+  tabularr.com were taken again in both themes: the task icons of Run Task, the selection band, the
+  task monitor, File History, and Staged Files, the Metadata line of the media panel, the Plex
+  permissions that name the tasks in Media Servers, the date and time fields of Add Schedule, New Auto
+  Tagging Rule, the bit rates of the style templates, the Episode Order line of Metadata Choices,
+  Title: No Match, Compare Episodes, Edit Subtitles, Edit Tracks, the Set up step of a Sonarr trigger,
+  Run Task in the right-click menu, and a run of Get Latest from NFO Files. The first picture of the
+  home page shows the Tabularr Default style pack. The track columns show rows that hold about as many
+  tracks as each other. Episode Orders shows Slam Dunk under *Episode: No Match (Wrong Order)*. Set
+  Episode Order in Plex shows Slam Dunk moving from TMDB's Netflix order to its Saga Española order,
+  which makes 89 files right and none wrong. Fix shows the music notes that a wrong encoding broke
+  repaired, and its text no longer says that the advertisements are removed, which the Text errors
+  alert leaves for their own alert.
 - **UI — A series' Order tab and a card that moved name the half of Episode: No Match.** The Order
   tab says *Episode: No Match (Wrong Order)* or *Episode: No Match (No Perfect Match)*, and a card
   whose series moved to the other half says which of the two it now belongs in. *Media Server: No
@@ -776,15 +786,17 @@ All notable changes to this project are documented here. The format follows
   another order that has every file at its own episode number. The run writes the hints of the
   order Plex shows the series in, whether it starts from Run Task or from an Episode Matching card.
 - **Docs — The website's home page leads with the MediaInfo of every track.** The line under the
-  headline reads "Tabularr reads the MediaInfo of every track in your files and shows it beside data
-  from your media apps." It names no app, because the Works with logos below the picture name them.
+  headline reads "Tabularr reads the MediaInfo of every track in your files and the data from your
+  media apps, and puts it all at your fingertips." It names no app, because the Works with logos
+  below the picture name them.
 - **Docs — The home page's description for search engines leads with the MediaInfo of every
-  track.** It names Sonarr, Radarr, Plex, Jellyfin, and Emby, where it named Sonarr, Radarr, and
-  Plex, and ends with "Find and manage your media from one table."
-- **Docs — The README leads with the MediaInfo of every track.** Its first paragraph says that
-  Tabularr places the MediaInfo of every audio, video, and subtitle track beside what Sonarr, Radarr,
-  Plex, Jellyfin, and Emby know about each file, and the first item of What it does describes the
-  track columns, with a link to the manual's page on columns.
+  track.** It reads "Tabularr reads the MediaInfo of every track in your files and the data from
+  Sonarr, Radarr, Plex, Jellyfin, and Emby, and puts it all at your fingertips. Find and manage your
+  media from one table." It names Jellyfin and Emby, where it named Sonarr, Radarr, and Plex.
+- **Docs — The README leads with the MediaInfo of every track.** Its first sentence reads "Tabularr
+  reads the MediaInfo of every track in your files and the data from Sonarr, Radarr, Plex, Jellyfin,
+  and Emby, and puts it all at your fingertips." The first item of What it does describes the track
+  columns, with a link to the manual's page on columns.
 - **Deploy — The descriptions of the Debian and RPM packages and of the Linux app lead with the
   MediaInfo of every track.** They name Sonarr, Radarr, Plex, Jellyfin, and Emby, where they named
   Sonarr, Radarr, Lidarr, and Plex, and say cleaning subtitles where they said fixing subtitles.

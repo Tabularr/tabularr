@@ -28,7 +28,7 @@ $releases = $view->releases;
     <div class="wrap">
         <span class="eyebrow"><span aria-hidden="true">&#9679;</span> Tabularr <?= Html::e($releases->label) ?> - <?= Html::e(LayoutView::DESCRIPTOR) ?></span>
         <h1><span>Every file.</span> <span>Every track.</span><br><span>Every source.</span> <em>One table.</em></h1>
-        <p class="lead">Tabularr reads the MediaInfo of every track in your files and shows it beside data from your media apps.</p>
+        <p class="lead">Tabularr reads the MediaInfo of every track in your files and the data from your media apps, and puts it all at your fingertips.</p>
         <div class="ctas">
             <a class="btn primary" href="/download">Download Tabularr</a>
             <a class="btn" href="/guides">Read the guides</a>
@@ -78,12 +78,12 @@ $releases = $view->releases;
         <div class="group-head">
             <div class="kicker">Every track</div>
             <h2>What is inside every file, in the table</h2>
-            <p>Tabularr reads the MediaInfo of each file once, when a scan finds it, and keeps what it says about every audio, video, and subtitle track. Sorting and filtering the whole library then reads no file again.</p>
+            <p>Tabularr reads the MediaInfo of each file once, when a scan finds it, and keeps what it says about every audio, video, and subtitle track. After that, you can sort and filter your whole library without Tabularr reading a single file again.</p>
         </div>
         <div class="row-split">
             <div class="copy">
                 <h3>A column for each fact of a track</h3>
-                <p>The codec, the language, the channels, and the default and forced flags of a track can each be a column beside the file, with a value for every track the file holds. The Media Tracks column preset, which every new install starts with, holds these columns.</p>
+                <p>Each fact about a track, such as its codec, language, channels, or flags, can be a column beside the file, with a value for every track the file holds. Every new install starts with the Media Tracks column preset, which holds these columns.</p>
                 <ul>
                     <li>Filter the whole library for the files that have no English subtitles</li>
                     <li>Filter for the files that play the wrong audio first, such as English before Japanese in an anime</li>
@@ -144,7 +144,7 @@ $releases = $view->releases;
         <div class="group-head">
             <div class="kicker caps">Metadata</div>
             <h2>Titles and episodes matched across your sources</h2>
-            <p>Tabularr matches each title to TVDB, TMDB, and Plex. When two of them number the episodes of a series differently, it shows where they differ and can convert one order to the other.</p>
+            <p>Tabularr matches each title to TVDB, TMDB, Plex, Jellyfin, and Emby. When two of them number the episodes of a series differently, it shows where they differ and can convert one order to the other.</p>
         </div>
         <div class="row-split">
             <div class="copy">
@@ -158,7 +158,7 @@ $releases = $view->releases;
             <?= $shots->frameHtml('review-matches', 'Metadata Matches with a series in a folder named The Office waiting for a person to choose between its three close candidates on TMDB, and what the score of the first candidate is made of') ?>
         </div>
         <div class="row-pair">
-            <div class="feat"><?= $shots->frameHtml('episode-orders', 'The Episode Matching card of Slam Dunk under Episode: No Match (Wrong Order), an anime whose sources number its episodes differently, with how many of its files each TMDB order has at the same episode number and whether Plex offers it') ?><h3>Episode orders side by side</h3><p>Episode Orders lists each series whose sources number its episodes differently, and how many of its episodes have another number.</p></div>
+            <div class="feat"><?= $shots->frameHtml('episode-orders', 'The Episode Matching card of Slam Dunk under Episode: No Match (Wrong Order), an anime whose sources number its episodes differently, with how many of its files each TMDB order has at the same episode number and whether Plex offers it') ?><h3>Episode orders side by side</h3><p>Episode Matching on the Metadata Matches page lists each series whose sources number its episodes differently, and how many of its files each order has at the same episode number.</p></div>
             <div class="feat"><?= $shots->frameHtml('compare-episodes', 'Compare Episodes for Batman: The Brave and the Bold, with each file beside its episode in TMDB Aired, and the three files that TMDB Aired has at a different episode number marked among the rest') ?><h3>Compare two orders</h3><p>Compare Episodes puts each episode in both orders on one row, so you see which ones move before you convert. <a href="/guides/connections/plex-after-thetvdb">Plex after TVDB</a></p></div>
         </div>
         <div class="row-split">
@@ -172,7 +172,7 @@ $releases = $view->releases;
                     <li>Plex sets the order only once Allow Setting Episode Orders is on for its connection</li>
                 </ul>
             </div>
-            <?= $shots->frameHtml('set-episode-order', 'Set Episode Order in Plex for Batman: The Brave and the Bold, with each file beside the episode Plex shows now and the one it will show in TMDB Aired') ?>
+            <?= $shots->frameHtml('set-episode-order', 'Set Episode Order in Plex for Slam Dunk, with each file beside the episode Plex shows now in TMDB\'s Netflix order and the one it will show in TMDB\'s Saga Española order, which makes 89 files right and none wrong') ?>
         </div>
         <div class="row-split flip wide-copy">
             <div class="copy">
@@ -197,7 +197,20 @@ $releases = $view->releases;
         </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('new-subtitles', 'New Subtitles with the nine new English subtitles of a season, four of them with a green check, and alerts for advertisements, text errors, a subtitle that reads as French, and one that ends 44 seconds after its video') ?><h3>What asks for a look</h3><p>A green check says nothing needs a look. An alert names what Tabularr found, and pressing it opens the step of Edit Subtitles that fixes it:</p><ul class="feat-list"><li>Advertisements, such as a subtitle site's address</li><li>Text errors, such as characters that a wrong encoding broke</li><li>Text in another language than the subtitle's name says</li><li>A last line that ends long after the video does</li></ul></div>
-            <div class="feat"><?= $shots->frameHtml('subtitle-fix', 'Fix in Edit Subtitles, with music notes that a wrong encoding broke repaired and three advertisements removed, each line beside its fixed text') ?><h3>Fixed in one step</h3><p>Fix shows each line beside what it becomes before anything is written, here with the broken music notes repaired and the advertisements removed. <a href="/manual/media-table/new-subtitles">How New Subtitles works</a></p></div>
+            <div class="feat"><?= $shots->frameHtml('subtitle-fix', 'Fix in Edit Subtitles, with six music notes that a wrong encoding broke repaired, each line beside its fixed text') ?><h3>Fixed in one step</h3><p>Fix shows each line beside what it becomes before anything is written, here with the broken music notes repaired. <a href="/manual/media-table/new-subtitles">How New Subtitles works</a></p></div>
+        </div>
+        <div class="row-split">
+            <div class="copy">
+                <h3>Sync a subtitle to the audio</h3>
+                <p>Sync to Audio in Edit Subtitles compares when people speak in the video with when each line of the subtitle shows, and finds where the lines belong. It needs no speech recognition, and nothing is written until you click Sync.</p>
+                <ul>
+                    <li>Moves every line by the same time, or each part on its own after a cut or an ad break</li>
+                    <li>Tries the speed changes that a subtitle timed for another copy needs, such as 25 to 23.976 fps</li>
+                    <li>Shows where people speak, where the lines are now, and where the sync puts them</li>
+                    <li>Keeps the original subtitle in the trash once the synced one replaces it</li>
+                </ul>
+            </div>
+            <?= $shots->frameHtml('sync-to-audio', 'Sync to Audio in Edit Subtitles for the pilot of The Office, whose lines start 22.2 seconds after the speech, with rows for the speech and for the lines before and after the sync, which moves every line 22.2 seconds earlier') ?>
         </div>
     </section>
 

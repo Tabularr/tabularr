@@ -20,7 +20,7 @@ TVDB and TMDB often count the same show differently. One has three seasons of 12
 To see which order a show has, look in two places.
 
 1. Open the library's menu in Plex, choose *Manage Library*, then *Edit Library*, and look at Episode ordering under *Advanced*. It says "The Movie Database", which is TMDB, or "Alternate", which is TVDB's aired order. Plex 1.43.6 calls TVDB's order "Alternate" since it stopped getting data from TVDB, and an older Plex calls it `TheTVDB`. A new library starts on "The Movie Database".
-2. Edit a show and look at Episode ordering under *Advanced* there. Library default means it follows the library's order exactly: Plex does not pick an order that fits your files, so a file numbered the other way stays unmatched. Anything else is the show's own order, which wins.
+2. Edit a show and look at Episode ordering under *Advanced* there. Library default means it follows the library's order exactly: Plex does not look for an order that has your files at their numbers, so a file numbered the other way stays unmatched. Anything else is the show's own order, which wins.
 
 | You see | What it means |
 |---|---|
@@ -195,7 +195,7 @@ It is a small text file in the show's folder that tells Plex which episode a vid
 
 <!-- /fold -->
 
-This suits a show whose files fit no order Plex lists. Each line names one file and the TMDB episode it holds, so the show stays on TMDB's order and every file with a line shows the right episode.
+This suits a show whose files are not at their episode numbers in any order Plex lists. Each line names one file and the TMDB episode it holds, so the show stays on TMDB's order and every file with a line shows the right episode.
 
 Tabularr writes the file with [Write .plexmatch Files](/manual/metadata-tasks/write-plexmatch-files), for the episodes it is sure of, and takes it away with [Remove .plexmatch Files](/manual/metadata-tasks/remove-plexmatch-files). It saves what you watched first and puts it back after.
 
