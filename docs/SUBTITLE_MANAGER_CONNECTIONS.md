@@ -193,7 +193,10 @@ every waiting row of the page shows Delete and Blacklist in the same place, and 
 does not apply to shows it `aria-disabled` with the reason `NewSubtitlePageRow::rejectOff()`
 gives in its tooltip. `NewSubtitleRequests` writes one
 row per subtitle into `runtime.media_subtitle_requests` and starts the system task Ask the
-Subtitle Manager, `AskSubtitleManagerSystemTask`, so the page answers at once. The task hands the
+Subtitle Manager, `AskSubtitleManagerSystemTask`, so the page answers at once. The page and the row
+it draws again name the connection from the database alone, through
+`SubtitleDownloadReader::connectionOf()`, so a subtitle manager that answers late never holds the
+page's request; only the run asks it which media managers it follows. The task hands the
 rows to `SubtitleManagerRequestRunner`, which sends them one after another from the worker. The
 page's line above the list says that Tabularr is asking, by the name of the connection the run
 asks, and carries the request IDs in `data-subtitle-requests`. When the run ends, it publishes

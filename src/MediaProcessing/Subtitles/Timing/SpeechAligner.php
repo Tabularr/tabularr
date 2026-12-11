@@ -132,6 +132,14 @@ final class SpeechAligner
      */
     public const int UNCHANGED_MS = 500;
 
+    /**
+     * The most of a subtitle's lines, as a share, that the parts of an answer may put out of the
+     * order of the file once their joins are mended. An answer whose parts cross over more lines
+     * is refused, because such an answer is more often wrong than right, and a wrong one can
+     * leave a subtitle that was nearly in sync far worse than it was.
+     */
+    public const float MAX_CROSSING_SHARE = 0.01;
+
     /** The ratio the whole file's best shift needs to leave a subtitle as it is. */
     public const float UNCHANGED_RATIO = 1.2;
 
@@ -346,8 +354,11 @@ final class SpeechAligner
         }
 
         $discStarts = array_map(static fn(int $i): int => $positions[$i] + 1, $breaks);
+        $mended = $alignment->withParts(SpeechJoins::inOrder($alignment->parts, $cues, $discStarts), $alignment->partRatios);
+        $change = $mended->change();
+        $crossing = $change === null ? 0 : SpeechJoins::crossingLines($change, $cues);
 
-        return $alignment->withParts(SpeechJoins::inOrder($alignment->parts, $cues, $discStarts), $alignment->partRatios);
+        return $crossing > self::MAX_CROSSING_SHARE * $lineCount ? $mended->crossing($crossing) : $mended;
     }
 
     /**

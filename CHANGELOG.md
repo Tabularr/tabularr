@@ -549,6 +549,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Processing — Sync to Audio leaves a subtitle alone when its parts cross.** When the audio lines
+  a subtitle up in parts that cross one another over more than 1 percent of its lines, Sync to
+  Audio and the method Against the Audio of both sync tasks now move no line and say why, such as
+  "the audio lines the subtitle up in parts that cross one another, so 18 of its 1,499 lines would
+  start before lines that come earlier in the subtitle". Such answers were more often wrong than
+  right, and a wrong one could leave a subtitle that was nearly in sync far worse. The New
+  Subtitles row shows *No sync found*.
 - **UI — The bar of a selection on New Subtitles lists its actions in the order of a row's
   buttons.** The bar now reads Ignore, Review, Move to Trash, and Mark as Checked, so Review, the
   trash, and Checked stand in the order each row shows them.
@@ -2493,6 +2500,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — A line Keep Every Line places shows with at most one other line.** A line of a
+  scene the video lacks now starts when the line before it ends in the synced subtitle. Before, a
+  line kept after a line that runs past the next part's start began with that next part, so three
+  lines showed at once.
+- **UI — Sync to Audio shows each line's own new times when parts cross.** A subtitle whose parts
+  cross is written with its lines in the order they start, and the step showed the times of
+  another line on every row after the crossing. Each row now shows the times its line gets.
+- **UI — Delete and Blacklist on New Subtitles answers at once when Bazarr is slow.** The page
+  waited for Bazarr before it drew the waiting row, so for as long as Bazarr took to answer, the
+  page showed nothing and the button could be pressed again. The row now says at once that it
+  waits for Bazarr, whatever Bazarr does.
 - **UI — Move to Trash on New Subtitles takes the trashed rows off the page at once.** After
   the Delete dialog sends a selection or a row's subtitle to the trash, the rows leave the list
   in their place, the selection clears, and the list is drawn again when the run ends, so a
