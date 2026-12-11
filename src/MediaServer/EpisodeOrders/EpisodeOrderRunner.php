@@ -14,6 +14,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SentenceEnd;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Plexmatch\PlexmatchOrderChange;
 use App\MediaServer\SeriesWriters\SeriesWriters;
@@ -100,7 +101,7 @@ final class EpisodeOrderRunner
                 return Result::successWithObject($report);
             }
             $percent = (int) floor(20 * $done / max(1, $count));
-            $say('Reading ' . $target->name . '.', $percent);
+            $say(SentenceEnd::of('Reading ' . $target->name), $percent);
             $read = $this->read($server, $target, $request->wishes[$target->titleId], $rowId->getValue())->log($this->resultHandler, __METHOD__);
             if ($read->isFailure()) {
                 self::leave($report, $target, ReaderMessage::of($read), $say, $percent);
@@ -148,7 +149,7 @@ final class EpisodeOrderRunner
             }
             $percent = 25 + (int) floor(75 * $done / count($todo));
             if ($request->dryRun) {
-                $say('Comparing ' . $pending->target->name . '.', $percent);
+                $say(SentenceEnd::of('Comparing ' . $pending->target->name), $percent);
                 $this->preview($server, $pending, $report, $say, $percent);
                 continue;
             }
@@ -288,7 +289,7 @@ final class EpisodeOrderRunner
         $report->set[] = $target->name;
         $report->setIds[] = $target->titleId;
         $report->outcomes[$target->name] = $outcome;
-        $say($target->name . ' is set.' . ($outcome->text !== '' ? ' ' . $outcome->text . '.' : ''), $percent);
+        $say($target->name . ' is set.' . ($outcome->text !== '' ? ' ' . SentenceEnd::of($outcome->text) : ''), $percent);
     }
 
     /**

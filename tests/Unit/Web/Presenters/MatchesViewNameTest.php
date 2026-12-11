@@ -29,7 +29,7 @@ final class MatchesViewNameTest extends TestCase
         yield 'set by you' => [ReviewMatchesQuery::YOURS, '', '', null, 'Set by You', 'Title: Set by You'];
         yield 'hidden' => [ReviewMatchesQuery::HIDDEN, '', '', null, 'Hidden', 'Title: Hidden'];
         yield 'wrong order' => [ReviewMatchesQuery::ORDERS, 'switch', '', null, 'Wrong Order', 'Episode: Wrong Order'];
-        yield 'no matching order' => [ReviewMatchesQuery::ORDERS, 'needs', '', null, 'No Matching Order', 'Episode: No Matching Order'];
+        yield 'no perfect match' => [ReviewMatchesQuery::ORDERS, 'needs', '', null, 'No Perfect Match', 'Episode: No Perfect Match'];
         yield 'missing a match' => [ReviewMatchesQuery::ORDERS, 'unmatched', '', null, 'Missing a Match', 'Episode: Missing a Match'];
         yield 'not fetched' => [ReviewMatchesQuery::ORDERS, 'unfetched', '', null, 'Not Fetched', 'Episode: Not Fetched'];
         yield 'no episodes' => [ReviewMatchesQuery::ORDERS, 'not', '', null, 'No Episodes', 'Episode: No Episodes'];
@@ -38,7 +38,7 @@ final class MatchesViewNameTest extends TestCase
         yield 'series set by you' => [ReviewMatchesQuery::ORDERS, 'chosen', '', null, 'Set by You', 'Episode: Set by You'];
         yield 'set in media servers' => [ReviewMatchesQuery::ORDERS, 'changed', '', null, 'Set in Media Servers', 'Episode: Set in Media Servers'];
         yield 'server no match, wrong order' => [ReviewMatchesQuery::WRONG, 'switch', '', null, 'No Match', 'Media Server: No Match'];
-        yield 'server no match, no matching order' => [ReviewMatchesQuery::WRONG, 'needs', '', null, 'No Match', 'Media Server: No Match'];
+        yield 'server no match, no perfect match' => [ReviewMatchesQuery::WRONG, 'needs', '', null, 'No Match', 'Media Server: No Match'];
         yield 'only on tvdb' => [ReviewMatchesQuery::COMPARE_TITLES, '', '', CompareSide::Tvdb, 'Only on TVDB', 'Compare: Only on TVDB'];
         yield 'only on tmdb' => [ReviewMatchesQuery::COMPARE_TITLES, '', '', CompareSide::Tmdb, 'Only on TMDB', 'Compare: Only on TMDB'];
         yield 'unlinked records' => [ReviewMatchesQuery::COMPARE_RECORDS, '', '', CompareSide::Tvdb, 'Unlinked Records', 'Compare: Unlinked Records'];
@@ -55,8 +55,8 @@ final class MatchesViewNameTest extends TestCase
     public function testEpisodeAndMediaServerMatchingEachNameTheirWaitingPageNoMatch(): void
     {
         self::assertSame(['Episode: No Match', 'Media Server: No Match'], [MatchesViewName::noMatch(MatchesArea::Episodes), MatchesViewName::noMatch(MatchesArea::Servers)]);
-        self::assertSame(['No Match', 'Wrong Order', 'No Matching Order'], array_slice(array_column(MatchesViewName::legend(MatchesArea::Servers), 'term'), 0, 3));
-        self::assertSame(['No Match', 'Wrong Order', 'No Matching Order'], array_slice(array_column(MatchesViewName::legend(MatchesArea::Episodes), 'term'), 0, 3));
+        self::assertSame(['No Match', 'Wrong Order', 'No Perfect Match'], array_slice(array_column(MatchesViewName::legend(MatchesArea::Servers), 'term'), 0, 3));
+        self::assertSame(['No Match', 'Wrong Order', 'No Perfect Match'], array_slice(array_column(MatchesViewName::legend(MatchesArea::Episodes), 'term'), 0, 3));
     }
 
     public function testTheAreasKeepTheirNamesAndHaveShortOnes(): void
@@ -72,7 +72,7 @@ final class MatchesViewNameTest extends TestCase
 
         self::assertSame(['No Match', 'Moved', 'Missing', 'Matched', 'Set by You', 'Hidden'], $terms(MatchesArea::Titles));
         self::assertSame([MatchesViewName::NO_MATCH, ...array_map(static fn(EpisodeOrderGroup $group): string => $group->label(), EpisodeOrderGroup::cases())], $terms(MatchesArea::Episodes));
-        self::assertSame([MatchesViewName::NO_MATCH, 'Wrong Order', 'No Matching Order'], $terms(MatchesArea::Servers));
+        self::assertSame([MatchesViewName::NO_MATCH, 'Wrong Order', 'No Perfect Match'], $terms(MatchesArea::Servers));
         self::assertSame(['Only on', 'Unlinked Records', 'Different Seasons'], $terms(MatchesArea::Compare));
         foreach (MatchesArea::cases() as $area) {
             foreach (MatchesViewName::legend($area) as $entry) {

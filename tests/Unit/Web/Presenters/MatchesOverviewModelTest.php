@@ -156,8 +156,8 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertSame('10,273 of 10,748 series have every file at the same episode number in Tabularr.', $model->step(MatchesArea::Episodes)->progressText);
         self::assertSame('Set the order that has every file at the same episode number in Tabularr for the 133 series that have one.', $model->step(MatchesArea::Episodes)->suggestion);
         self::assertSame([
-            ['40 series are shown by a media server in an order that does not match every file, while the server offers one that does.', 'worry'],
-            ['20 series have files a media server shows as the wrong episode, and no other order the server offers matches every file.', 'worry'],
+            ['40 series are shown by a media server in an order that does not match every file, while the server offers one that does.', 'wait'],
+            ['20 series have files a media server shows as the wrong episode, and no other order the server offers matches every file.', 'wait'],
         ], self::lines($model->step(MatchesArea::Servers)));
         self::assertSame('Emby shows 656 files wrong, Jellyfin shows 4,703, and Plex Main shows 2,872.', $model->step(MatchesArea::Servers)->servers);
         self::assertSame('772,584 of 780,815 episodes on your media servers are the right ones.', $model->step(MatchesArea::Servers)->progressText);
@@ -226,7 +226,7 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertSame([MatchesNote::EpisodesNeedTmdb], $model->step(MatchesArea::Episodes)->notes);
         self::assertSame([], $model->step(MatchesArea::Episodes)->counts);
         self::assertSame('Episode Matching shows which order of TMDB or TVDB has the files of your series at the same episode number once one of them is on.', $model->step(MatchesArea::Episodes)->progressText);
-        self::assertSame([['8 series have files a media server shows as the wrong episode, and no other order the server offers matches every file.', 'worry']], self::lines($model->step(MatchesArea::Servers)));
+        self::assertSame([['8 series have files a media server shows as the wrong episode, and no other order the server offers matches every file.', 'wait']], self::lines($model->step(MatchesArea::Servers)));
     }
 
     /**
@@ -253,7 +253,7 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertSame([
             'Title: No Match' => MatchesTone::Wait, 'Title: Moved' => MatchesTone::Quiet, 'Title: Missing TMDB' => MatchesTone::Quiet,
             'Episode: No Match' => MatchesTone::Wait, 'Episode: Matched' => MatchesTone::Quiet,
-            'Media Server: No Match' => MatchesTone::Worry,
+            'Media Server: No Match' => MatchesTone::Wait,
         ], self::tones($menu, ['Title: No Match', 'Title: Moved', 'Title: Missing TMDB', 'Episode: No Match', 'Episode: Matched', 'Media Server: No Match']), 'A view that holds nothing is quiet whatever its kind.');
         self::assertSame([[MatchesViewName::NO_MATCH, true]], array_values(array_map(static fn(array $view): array => [$view['label'], $view['current']], array_filter($menu->areas[1]['views'], static fn(array $view): bool => $view['current']))));
         self::assertNotContains(EpisodeOrderGroup::Changed->label(), array_column($menu->areas[1]['views'], 'label'), 'A group listed only while it holds a series is left out while it holds none.');

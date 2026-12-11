@@ -8,10 +8,13 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 
 /**
- * The sentence the toast of a finished Set Episode Order in Media Servers adds, which names the views of
- * Episode Matching the series it set are listed under now, because a card leaves a view it no
- * longer belongs to and a person looks for it under its new view. A series Tabularr set an order of
- * in Plex is listed under Set in Plex too, beside its own view.
+ * The sentence the toast of a finished Set Episode Order in Media Servers adds, which names the pages
+ * of Episode Matching the series it set are listed under now, because a card leaves a page it no
+ * longer belongs to and a person looks for it on its new page. Each page is named as the Matches menu
+ * names it with its area, such as "Episode: Matched", and a half of Episode: No Match is named after
+ * the page in brackets, such as "Episode: No Match (Wrong Order)", because the menu has no row for a
+ * half. A series Tabularr set an order of on a media server is listed under Episode: Set in Media
+ * Servers too, beside its own page.
  */
 final class EpisodeOrderListedNow
 {
@@ -25,9 +28,9 @@ final class EpisodeOrderListedNow
         /** @var array<string, int> $counts How many series each list of views holds, by the list's words. */
         $counts = [];
         foreach ($groups as $titleId => $group) {
-            $views = $group === null ? [] : [$group->label()];
+            $views = $group === null ? [] : [self::pageOf($group)];
             if (in_array($titleId, $setInPlex, true)) {
-                $views[] = EpisodeOrderGroup::Changed->label();
+                $views[] = MatchesViewName::group(EpisodeOrderGroup::Changed);
             }
             if ($views !== []) {
                 $words = ListWords::joined($views);
@@ -51,5 +54,13 @@ final class EpisodeOrderListedNow
         $last = array_pop($parts);
 
         return implode(', ', $parts) . ', and ' . $last . '.';
+    }
+
+    /** The page a group is listed on, named as the toast names it. */
+    private static function pageOf(EpisodeOrderGroup $group): string
+    {
+        return $group->offersWays()
+            ? MatchesViewName::noMatch(MatchesArea::Episodes) . ' (' . $group->label() . ')'
+            : MatchesViewName::group($group);
     }
 }

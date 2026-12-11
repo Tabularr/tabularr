@@ -1412,9 +1412,9 @@ was fetched and lists at least one.
 | Episode: Missing a Match (`NotMatched`) | That neither provider matched |
 | Episode: Matched (`Fits`) | Whose order Tabularr numbers it by has every file at its episode number, whatever a media server shows |
 | Episode: Wrong Order (`Switch`) | That is not Matched, but that another order of either provider has every file of at its episode number |
-| Episode: No Matching Order (`Needs`) | Any other |
+| Episode: No Perfect Match (`Needs`) | Any other |
 
-Episode: No Match is one page that lists Wrong Order and No Matching Order, with a switch inside the
+Episode: No Match is one page that lists Wrong Order and No Perfect Match, with a switch inside the
 page between the two halves, so the Matches list names it No Match and counts both.
 
 - The order Tabularr numbers a series by is the stored order of the provider row
@@ -1451,7 +1451,7 @@ page between the two halves, so the Matches list names it No Match and counts bo
   Matching. Episode: No Episode Number, Episode: Missing a Match, Episode: Not Fetched, Hidden, Set in Tabularr, and Set in
   Plex show only while they hold a series.
 - `EpisodeOrderGroup` lists the groups in the order a person works through them, which is not the
-  order of the rules: Episode: Wrong Order and Episode: No Matching Order come first.
+  order of the rules: Episode: Wrong Order and Episode: No Perfect Match come first.
 - An Episode Matching card holds one order at a time, the card's order, which nothing remembers. A
   card opens with none, and `EpisodeOrderReviewRow::finding()` says in one sentence which order has
   every file at the same episode number, or that none has and which comes closest, and whether the
@@ -1648,7 +1648,7 @@ Unhide.
   page of Metadata Matches reads the halves once rather than on every request.
   A series is under Wrong Order (`switch`) when a server shows a file that is no special wrong, the
   order the server shows the series in does not have every file at its episode number, and the
-  server offers another order that does. Every other series is under No Matching Order (`needs`):
+  server offers another order that does. Every other series is under No Perfect Match (`needs`):
   the order the server shows already has every file, no order the server offers has every file,
   only specials are shown wrong, or Tabularr holds no item of the series on that server.
 - What a server offers follows the card. Plex offers each order of its list, a TheTVDB order

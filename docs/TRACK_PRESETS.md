@@ -321,8 +321,11 @@ and `{sample_rate}` for audio, `{bit_depth}` for audio and video, and `{resoluti
 `{hdr}` for video. `{source_title}` is the track's title before the preset. The last run may have
 written that title, so the builder warns about a template that adds to it.
 `{language_name}` reads `LanguageUtils::trackTitleNameMap()`, so `mul` gives "Multiple
-languages", `zxx` "No linguistic content", and `und` nothing. Only Track Names on Language
-Name writes `Undefined`.
+languages", `zxx` "No linguistic content", `und` nothing, and a regional tag its name with its
+region, as the Edit Tracks language picker names it, such as "Portuguese (Brazil)" for pt-BR.
+The name is looked up by the track's whole tag first, which a file keeps apart from its language,
+and by the language alone when the map has no name for the tag, so Track Names on Language Name
+writes the same name. Only Track Names on Language Name writes `Undefined`.
 
 ## Precedence
 
