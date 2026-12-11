@@ -561,8 +561,9 @@ All notable changes to this project are documented here. The format follows
   has not read from the server yet counts as unknown rather than as not shown.
 - **UI — Set Episode Order counts Jellyfin and Emby from a fresh copy of the order.** The forecast,
   the message after the run, and the warnings that follow read the provider's order again, and
-  where Tabularr cannot tell where a file goes, because the order lists no episode for it, they say
-  so. The *Will Show* column of the dialog writes episode titles.
+  where Tabularr cannot tell where a file goes, because the order lists no episode for it, or cannot
+  match the episode the order lists to the one the file holds, they say so. The *Will Show* column
+  of the dialog writes episode titles.
 - **UI — Write .plexmatch Files says why it wrote nothing.** The task checks each series before it
   writes, and when no file gets a line, its row in the task monitor says why, for example that each
   number a line would give belongs to another file. The series' card on Episode Matching then keeps

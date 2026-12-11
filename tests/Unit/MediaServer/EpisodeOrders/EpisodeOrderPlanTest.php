@@ -100,6 +100,35 @@ final class EpisodeOrderPlanTest extends TestCase
         self::assertSame("Tabularr cannot tell where 1 file goes in TVDB's DVD order, because Tabularr could not fetch that order from TVDB. TVDB did not answer.", $one->unlistedText());
     }
 
+    /**
+     * A file whose number the order lists an episode at, but whose episode Tabularr cannot match to
+     * the one listed, is not known too, and the note says so beside the files the order lists no
+     * episode for, so it counts what the chip of not known files counts (lab guest 1165,
+     * 2026-12-11: 12 Monkeys in TVDB's DVD order said 1 file and the chip said 2).
+     */
+    public function testTheNoteCountsEveryFileThatIsNotKnown(): void
+    {
+        $unmatched = new PlannedEpisode(
+            new ServerEpisode('4', 4, 10, 'tvdb://4', 'Deep Water', '2019-01-02', ['tvdb' => ['4']], ['/tv/Show/S04E10.mkv']),
+            null,
+            new ServerEpisode('', 4, 10, 'tvdb://8799175', 'Landfall', '2019-01-03', ['tvdb' => ['8799175']]),
+            ['4'],
+            true,
+        );
+        $plan = new EpisodeOrderPlan(1, [self::jellyfin()], 'dvd', ['j1' => [self::unlisted('2', '/tv/Show/S01E01.mkv'), $unmatched]], 'TVDB');
+
+        self::assertSame(OrderResult::Unknown, $unmatched->result);
+        self::assertSame(2, $plan->files(static fn(PlannedEpisode $episode): bool => $episode->result === OrderResult::Unknown), 'The chip counts 2.');
+        self::assertSame(
+            "Tabularr cannot tell where 1 file goes in TVDB's DVD order, because TVDB lists no episode for it in that order. "
+            . "Tabularr cannot tell whether 1 file shows the right episode in TVDB's DVD order, because Tabularr cannot match the episode at its number in that order to the episode the file holds.",
+            $plan->unlistedText(),
+        );
+
+        $alone = new EpisodeOrderPlan(1, [self::jellyfin()], 'dvd', ['j1' => [$unmatched]], 'TVDB');
+        self::assertSame("Tabularr cannot tell whether 1 file shows the right episode in TVDB's DVD order, because Tabularr cannot match the episode at its number in that order to the episode the file holds.", $alone->unlistedText());
+    }
+
     /** Plex lists its own order, so a file its list holds no episode for is shown as none, as Plex shows it. */
     public function testAFileThePlexListHoldsNoEpisodeForBecomesUnmatched(): void
     {
