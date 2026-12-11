@@ -2281,7 +2281,7 @@ All notable changes to this project are documented here. The format follows
   inside a video that waits for the video's tracks to be extracted now waits within its own run, as
   Read New Subtitles does, instead of starting a new Read Audio for Subtitle Checks run, each a
   Completed row, every time it looks again.
-- **Subtitles — A timing change Tabularr makes adds no subtitle to New Subtitles.** A sync, a
+- **Processing — A timing change Tabularr makes adds no subtitle to New Subtitles.** A sync, a
   retime, a saved timing change, or Ask Bazarr to Sync on a subtitle the New Subtitles page never
   listed, such as one that was there before the page was turned on, no longer adds it to the page.
 - **Processing — Sync to Audio writes the parts that cross.** When the parts of a subtitle in parts
