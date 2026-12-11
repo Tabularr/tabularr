@@ -39,7 +39,7 @@ final class SubtitleStepSpeechViewTest extends TestCase
         $html = self::render(self::panel());
 
         self::assertSame(['How Sure'], self::texts($html, '//dl[contains(@class, "sm-speech-facts")]//dt[.="How Sure"]'));
-        self::assertSame('The lines fit here 7.2 times better than anywhere else, and Tabularr needs 1.4 times.', self::nodes($html, '//dt[.="How Sure"]/following-sibling::dd')->item(0)?->attributes?->getNamedItem('data-tooltip')?->nodeValue);
+        self::assertSame('The lines fit here 7.2 times better than anywhere else, and Tabularr needs 1.4 times.', (self::nodes($html, '//dt[.="How Sure"]/following-sibling::dd')[0] ?? null)?->getAttribute('data-tooltip'));
         self::assertSame(['How Sure'], self::texts($html, '//table[contains(@class, "sm-speech-parts")]//th/span[@data-tooltip]'));
         self::assertSame(['Clear enough'], self::texts($html, '//table[contains(@class, "sm-speech-parts")]//td/span[@data-tooltip]'));
     }
@@ -98,15 +98,25 @@ final class SubtitleStepSpeechViewTest extends TestCase
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_subtitle-step-speech.php', ['panel' => $panel, 'cspNonce' => 'n']);
     }
 
-    /** @return \DOMNodeList<\DOMNode> */
-    private static function nodes(string $html, string $query): \DOMNodeList
+    /**
+     * The elements a query finds, because every query here names elements.
+     *
+     * @return list<\DOMElement>
+     */
+    private static function nodes(string $html, string $query): array
     {
         $document = new \DOMDocument();
         @$document->loadHTML('<?xml encoding="utf-8"?><body>' . $html . '</body>');
         $found = (new \DOMXPath($document))->query($query);
         self::assertNotFalse($found, $query);
+        $elements = [];
+        foreach ($found as $node) {
+            if ($node instanceof \DOMElement) {
+                $elements[] = $node;
+            }
+        }
 
-        return $found;
+        return $elements;
     }
 
     /** @return list<string> */
