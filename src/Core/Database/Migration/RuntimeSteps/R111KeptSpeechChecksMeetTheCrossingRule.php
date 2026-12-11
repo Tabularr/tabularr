@@ -28,7 +28,7 @@ use App\Core\Utils\RowCast;
 final class R111KeptSpeechChecksMeetTheCrossingRule implements RuntimeMigrationStep
 {
     /** The speeds a check tries when a person chose none, which a waiting check asks for with no speeds. */
-    private const array DEFAULT_SPEEDS = ['none', '25_23.976', '23.976_25', '25_24', '24_25'];
+    private const array UNCHOSEN_SPEEDS = ['none', '25_23.976', '23.976_25', '25_24', '24_25'];
 
     public function targetVersion(): int
     {
@@ -104,7 +104,7 @@ final class R111KeptSpeechChecksMeetTheCrossingRule implements RuntimeMigrationS
     {
         $speeds = $speedsJson === null ? [] : array_values(array_filter(Json::decodeArrayOrEmpty($speedsJson), 'is_string'));
         $sorted = $speeds;
-        $default = self::DEFAULT_SPEEDS;
+        $default = self::UNCHOSEN_SPEEDS;
         sort($sorted);
         sort($default);
 
