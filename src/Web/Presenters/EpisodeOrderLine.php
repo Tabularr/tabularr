@@ -8,7 +8,6 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\ServerShow;
-use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\MetadataProvider\Models\EpisodeOrder;
@@ -21,8 +20,15 @@ final readonly class EpisodeOrderLine
     public const string OFFERED = 'Yes';
     public const string NOT_OFFERED = 'No';
 
-    /** The day Plex stops offering TheTVDB's orders. From that day on the card says Plex stopped offering them. */
-    public const string OFFERED_UNTIL_DAY = ShowOrder::PLEX_TVDB_OFFERED_UNTIL_DAY;
+    /**
+     * The day Plex got its last data from TVDB. Plex still lists TVDB's orders for a series and can
+     * still be set to one, so the day decides nothing and only the texts that say what Plex no longer
+     * gets name it.
+     */
+    public const string TVDB_LAST_UPDATE_DAY = '2026-12-03';
+
+    /** What the In Plex column says of one of TVDB's orders that Plex lists for the series. */
+    public const string NO_LONGER_UPDATED = 'No longer updated';
 
     /** A show Plex has not refreshed names no TMDB order. */
     public const string OFFERED_UNKNOWN = 'After a Refresh';
@@ -52,53 +58,40 @@ final readonly class EpisodeOrderLine
     ) {}
 
     /**
-     * What the Plex Offers It column says of TheTVDB's orders, the day in the date format of
-     * Settings: "Until December 3" before {@see OFFERED_UNTIL_DAY}, and from that day on "Plex
-     * stopped offering it on December 3, 2026". `$today` is the configured zone's today unless given.
+     * The tooltip of the In Plex cell of one of TVDB's orders that Plex lists, which says since when
+     * and why the cell says {@see NO_LONGER_UPDATED}, the day in the date format of Settings.
      */
-    public static function offeredUntil(DateFormatter $dates, ?string $today = null): string
+    public static function tvdbInPlexTooltip(DateFormatter $dates): string
     {
-        return self::stopped($dates, $today) ?? ucfirst($dates->untilDay(self::OFFERED_UNTIL_DAY));
+        return 'Plex still offers this order but has gotten no new data from TVDB ' . $dates->sinceDay(self::TVDB_LAST_UPDATE_DAY)
+            . ', so episodes added and changes made at TVDB after that day do not reach Plex in this order.';
     }
 
     /**
-     * What the In Plex column of a season table says of TheTVDB's order: Offered before
-     * {@see OFFERED_UNTIL_DAY} and No longer offered from that day on, in the words the column
-     * gives a TMDB order, so the column stays narrow. The cell's tooltip
-     * {@see tvdbInPlexTooltip()} names the day, and the Plex icon in the Used By column says
-     * whether Plex shows the series in the order.
+     * Why Set in Plex offers another order where Plex shows the series in one of TVDB's orders and
+     * still shows every file right: what the series stops getting in that order.
      */
-    public static function tvdbInPlexText(DateFormatter $dates, ?string $today = null): string
+    public static function tvdbShownNote(DateFormatter $dates): string
     {
-        return self::stopped($dates, $today) === null ? 'Offered' : 'No longer offered';
+        return 'Plex shows this series in one of TVDB\'s orders, and Plex has gotten no new data from TVDB ' . $dates->sinceDay(self::TVDB_LAST_UPDATE_DAY)
+            . ', so episodes added and changes made at TVDB after that day do not reach Plex in it.';
     }
 
     /**
-     * The tooltip of the In Plex cell of TheTVDB's order, which names the day the cell leaves out,
-     * as "Plex offers TVDB's orders until December 3." before {@see OFFERED_UNTIL_DAY} and "Plex
-     * stopped offering TVDB's orders on December 3, 2026." from that day on.
+     * What choosing one of TVDB's orders in Plex costs a series that has not ended, which Set in Plex
+     * on an Episode Matching card and the Set Episode Order dialog say before the order is set.
      */
-    public static function tvdbInPlexTooltip(DateFormatter $dates, ?string $today = null): string
+    public static function tvdbContinuingCost(DateFormatter $dates): string
     {
-        return self::stopped($dates, $today) === null
-            ? 'Plex offers TVDB\'s orders ' . $dates->untilDay(self::OFFERED_UNTIL_DAY) . '.'
-            : 'Plex stopped offering TVDB\'s orders ' . $dates->onPassedDay(self::OFFERED_UNTIL_DAY) . '.';
+        return 'This series has not ended, and Plex has gotten no new data from TVDB ' . $dates->sinceDay(self::TVDB_LAST_UPDATE_DAY)
+            . ', so new episodes and changes at TVDB do not reach Plex in this order.';
     }
 
-    /** The warning of Set Episode Order in Media Servers about what happens to TVDB data, before and from {@see OFFERED_UNTIL_DAY}. */
-    public static function tvdbDataWarning(DateFormatter $dates, ?string $today = null): string
+    /** The warning of Pin to TVDB about what a pinned series gets from TVDB in Plex. */
+    public static function tvdbDataWarning(DateFormatter $dates): string
     {
-        return ($today ?? $dates->today()) >= self::OFFERED_UNTIL_DAY
-            ? 'Plex stopped offering TVDB data ' . $dates->onPassedDay(self::OFFERED_UNTIL_DAY) . ', and said that the TVDB data a series already has stays. What Plex does with a pinned series since then has not been seen yet.'
-            : 'Plex offers TVDB data ' . $dates->untilDay(self::OFFERED_UNTIL_DAY) . ', and said that the TVDB data a series already has stays after that day. What Plex does with a pinned series after that day has not been seen yet.';
-    }
-
-    /** "Plex stopped offering it on December 3, 2026" from {@see OFFERED_UNTIL_DAY} on, else null. */
-    private static function stopped(DateFormatter $dates, ?string $today): ?string
-    {
-        return ($today ?? $dates->today()) >= self::OFFERED_UNTIL_DAY
-            ? 'Plex stopped offering it ' . $dates->onPassedDay(self::OFFERED_UNTIL_DAY)
-            : null;
+        return 'Plex has gotten no new data from TVDB ' . $dates->sinceDay(self::TVDB_LAST_UPDATE_DAY)
+            . '. What a series already has stays, but episodes added and changes made at TVDB after that day do not reach a series pinned to TVDB\'s order.';
     }
 
     public function withScore(EpisodeOrderScore $score): self

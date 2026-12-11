@@ -85,7 +85,7 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
                 <div class="so-plan__cell so-plan__now">
                     <span class="so-plan__label">Order Now</span>
                     <span class="so-plan__value"<?= ValueTitle::attribute($show->orderName($show->orderId)) ?>><?= ViewEscape::escape($show->orderName($show->orderId)) ?></span>
-                    <?php $nowHelp = array_values(array_filter([$show->namedByLibrary($show->orderId) ? 'The library\'s default' : '', $show->stoppedOffering() ? OrderPreview::STOPPED : ''])); ?>
+                    <?php $nowHelp = array_values(array_filter([$show->namedByLibrary($show->orderId) ? 'The library\'s default' : '', $show->noLongerUpdated() ? OrderPreview::DEPRECATED_NOTE : ''])); ?>
                     <?php if ($nowHelp !== []): ?><span class="so-plan__help parts"><?= LineParts::html($nowHelp) ?></span><?php endif; ?>
                 </div>
                 <span class="so-plan__to" aria-hidden="true"><?= Icon::OrderChange->html() ?></span>
@@ -123,6 +123,9 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
         ) ?>
     <?php elseif ($preview->problem !== ''): ?>
         <?= Callout::html(ViewEscape::escape($preview->problem), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+    <?php elseif ($mode === SetEpisodeOrderController::SET && ($deprecatedCost = $preview->deprecatedCost($dateFormatter ?? new DateFormatter())) !== ''): ?>
+        <?php // An order Plex marks Deprecated can be set, and for a series that goes on the dialog says what it costs before Set Order.?>
+        <?= Callout::html(ViewEscape::escape($deprecatedCost), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
     <?php endif; ?>
     <?php if ($show !== null && $preview->groupsMissing && $mode === SetEpisodeOrderController::SET): ?>
         <?php $refreshTip = $show->refreshedAt !== null && $dateFormatter !== null ? 'Plex last refreshed this series on ' . $dateFormatter->absolute($show->refreshedAt) . '.' : 'Asks Plex to refresh this series, which lists TMDB\'s other orders.'; ?>

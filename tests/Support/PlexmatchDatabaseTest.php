@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
-use App\Config\Automatic\AutomaticSettings;
 use App\Config\Cli\RunOptions;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Core\Models\Result;
-use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
@@ -31,7 +29,6 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
 use App\MetadataProvider\MetadataProviderTitles;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
-use Tests\Support\Files\NfoWriteGates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -191,7 +188,6 @@ abstract class PlexmatchDatabaseTest extends LibraryMutationDatabaseTest
             new EpisodeMapRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderTitlesRegistry(['themoviedb' => $tmdb, 'thetvdb' => $tvdb]),
             $this->shownWrong(),
-            new DateFormatterFactory(NfoWriteGates::config(true), new AutomaticSettings()),
         );
     }
 

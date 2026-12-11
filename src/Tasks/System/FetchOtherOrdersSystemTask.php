@@ -28,6 +28,9 @@ use Override;
  * Fetch Other Orders over the whole library: every series whose episode orders TMDB or TVDB were
  * never fetched gets them, so a library Tabularr scanned before every series held every order
  * catches up once. A scan fetches the orders of each series it finds, so a new install needs no run.
+ * The first start after an update from a version whose scans did not fetch every order starts it by
+ * itself, through {@see FetchOtherOrdersOwed} and {@see FetchOtherOrdersCatchUpDuty}, and every run
+ * that reaches its end, whoever started it, settles that, so it is not started by itself again.
  *
  * Only what Tabularr does not hold is asked for: a series whose orders were fetched costs no
  * request, and a run that stops partway, at its time limit or when a provider ends it, leaves the
@@ -53,6 +56,7 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
         private TaskDeadline $deadline,
         private ResultHandler $resultHandler,
         private ConnectionReach $reach,
+        private FetchOtherOrdersOwed $owed,
     ) {}
 
     /** @return Result<null> */
@@ -124,6 +128,8 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
         if ($stopped !== null) {
             return $stopped;
         }
+        // The run reached its end, or a person stopped it, so the run an update owed is done.
+        $this->owed->settle()->log($this->resultHandler, __METHOD__);
         // The providers that did not answer lead, so the part of the line the Tasks row shows
         // before it is cut names them.
         $message = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . self::sentence(count($fetched), $requests, array_keys($providers), $problems, $notRead->isEmpty()));

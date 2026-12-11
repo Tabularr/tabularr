@@ -3281,7 +3281,8 @@ merge. [METADATA_PROVIDERS.md](METADATA_PROVIDERS.md) is the role's contract bey
   Scan & Update fetches no held order again. Aired is not stored a second time for a series whose
   files fit it, because its episodes are the provider's episodes the pass stores.
   [METADATA_PROVIDERS.md "How the files fit an order"](METADATA_PROVIDERS.md#how-the-files-fit-an-order)
-  holds the rule, and the Fetch Other Orders task brings a library scanned before it up once.
+  holds the rule, and the Fetch Other Orders task brings a library scanned before it up once, which
+  Tabularr starts by itself after such an update, as that section's list says.
 - The episode map is built inside the merges a scan already makes, over the titles they cover, and
   sends no request. A title's first fill may ask TMDB for the episodes the map leaves open, in the
   pass that fetched them and once per ID.

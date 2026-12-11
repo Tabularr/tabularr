@@ -212,6 +212,9 @@ final class ViewEchoScanner
         // An app's icon in Used By escapes its logo key and its tooltip, and its classes, the
         // spinner, and the failure's mark are fixed.
         'appIconHtml'             => \App\Web\Presenters\EpisodeOrderUser::class,
+        // The same icon in a span, or in a link to the series in that app, escapes the link's
+        // address and its tooltip, and its classes and its target are fixed.
+        'usedByHtml'              => \App\Web\Presenters\EpisodeOrderUser::class,
     ];
 
     /**

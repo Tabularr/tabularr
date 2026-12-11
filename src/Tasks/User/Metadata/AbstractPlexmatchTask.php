@@ -69,7 +69,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     #[SkipReason(when: 'Every file stands at its own number in the order Plex shows the series in, so no file needs a line.')]
     private const string EVERY_FILE_AT_ITS_NUMBER = 'No .plexmatch file was written. Every file is at its own episode number in {order}, the order Plex uses';
 
-    #[SkipReason(when: 'Plex lists another order that has every file at the same episode number. Setting it in Plex writes nothing beside the media. TVDB\'s order counts only for a series that ended.')]
+    #[SkipReason(when: 'Plex lists another order that has every file at the same episode number. Setting it in Plex writes nothing beside the media. TVDB\'s order counts only for a series that ended, because Plex gets no new episodes from TVDB, so the next episode of a series that goes on would not fit it.')]
     private const string ANOTHER_ORDER_HAS_EVERY_FILE_AT_ITS_NUMBER = 'Plex lists {order}, which has every file at its own episode number';
 
     #[SkipReason(when: 'Plex shows the series in an order that is not TMDB\'s, and a line holds TMDB\'s numbers. Set The Movie Database, or one of its groups, on the series in Plex first.', blocked: true)]
