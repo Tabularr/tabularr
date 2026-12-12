@@ -334,7 +334,9 @@ class TaskRegistry implements TaskLabels
      * seconds after each arrives, and a run that waited behind a long task would leave the page
      * without its alerts for as long as that task runs. Read Audio for Subtitle Checks reads one
      * video at a time for a subtitle sync a person may be waiting on, and a run that waited behind a long
-     * task would leave the sync waiting as long.
+     * task would leave the sync waiting as long. Rebuild Episode Matches is work Tabularr starts by
+     * itself after an update, and a place it held would make the first task a person starts after
+     * the update wait for it.
      *
      * @return list<string>
      */
@@ -344,6 +346,7 @@ class TaskRegistry implements TaskLabels
             $this->keyFor(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class),
             $this->keyFor(\App\Tasks\System\ReadNewSubtitlesSystemTask::class),
             $this->keyFor(\App\Tasks\System\ReadSpeechProfilesSystemTask::class),
+            $this->keyFor(\App\Tasks\System\RebuildEpisodeMatchesSystemTask::class),
         ];
     }
 
@@ -1907,6 +1910,28 @@ class TaskRegistry implements TaskLabels
             schedulable: Schedulable::Yes,
             triggerable: Triggerable::WorksOnAFixedTarget,
             fixedTarget: 'every series of the library',
+        );
+
+        // Rebuild Episode Matches, which the background runner starts by itself after an update that
+        // changed how Tabularr matches files to episodes, until every series is matched again.
+        $definitions[] = new TaskDefinition(
+            '2546dd68',
+            \App\Tasks\System\RebuildEpisodeMatchesSystemTask::class,
+            'Rebuild Episode Matches',
+            'Every series that an earlier version of Tabularr matched to its episodes is matched again, from what Tabularr already stores, so its Episode Matching card shows what this version answers. Tabularr starts it by itself after an update that changed how it matches, and it asks no provider or server anything.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long, and the next run matches the rest. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
+            ],
+            ['run_time_limit_seconds' => SettingsRegistry::REBUILD_EPISODE_MATCHES_RUN_TIME_LIMIT_SECONDS],
+            'fa-code-compare',
+            'system',
+            showInTaskPicker: false,
+            writesFiles: false,
+            schedulable: Schedulable::StartedByTabularr,
         );
 
         // Record Trash Moves, which the background runner queues once a run that moved files to

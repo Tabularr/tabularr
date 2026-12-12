@@ -49,6 +49,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Library — Every series is matched to its episodes again after an update that changes how
+  Tabularr matches.** Rebuild Episode Matches starts by itself in the background, matches a few
+  series at a time from what Tabularr already stores, and asks no provider or server anything, so
+  each Episode Matching card, its media server cells, and its warnings show what the new version
+  answers without waiting for a scan of the series. It pauses for a library scan and goes on where
+  it stopped, also after a restart.
 - **UI — Choose Episodes is where you choose the episode a file holds.** It lists the files Tabularr
   is not sure of in the order a media server shows the series in, each with the list Compare
   Episodes used to have, Change, Add an Episode, and Clear My Choices. The buttons under the list of
