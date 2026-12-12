@@ -35,8 +35,9 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — Rename in Sonarr renames the files named for other episodes than Sonarr has them under.**
   The Sonarr panel under the order Sonarr uses on an Episode Matching card opens it, beside Open in
-  Sonarr. It lists the name Sonarr would give each file, and Rename starts Rename Files in Media
-  Manager on those files alone. A file you said holds another episode waits until it is moved to
+  Sonarr. It lists each file with its name now over the name Sonarr would give it, as Bulk Rename
+  does, in a dialog as wide as the names, and Rename starts Rename Files in Media Manager on those
+  files alone. A file you said holds another episode waits until it is moved to
   that episode in Sonarr's Manage Episodes. On Sonarr 4, the card's Used By now puts Sonarr on TVDB
   Aired, the only order Sonarr 4 knows.
 - **UI — The Set Episode Order dialog names another Plex server that reads the same .plexmatch file.**
