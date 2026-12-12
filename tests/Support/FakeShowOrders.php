@@ -44,6 +44,14 @@ final class FakeShowOrders implements MediaServerShowOrders
      */
     public array $titles = [];
 
+    /**
+     * The date and the provider ids of each episode the listings name, by its guid, which the listing
+     * gives and a file takes once the order is set, as Plex gives them. An episode with none set has none.
+     *
+     * @var array<string, array{date: string, ids: array<string, list<string>>}>
+     */
+    public array $listed = [];
+
     /** @var list<string> what was asked, as "set 900 tvdbDvd" and "refresh 901" */
     public array $asked = [];
 
@@ -177,7 +185,7 @@ final class FakeShowOrders implements MediaServerShowOrders
         $episodes = [];
         foreach ($this->lists[$orderId] ?? [] as $code => $guid) {
             [$season, $number] = sscanf($code, 'S%dE%d') ?? [0, 0];
-            $episodes[] = new ServerEpisode('', (int) $season, (int) $number, $guid, $this->titles[$guid] ?? 'Title of ' . $guid);
+            $episodes[] = new ServerEpisode('', (int) $season, (int) $number, $guid, $this->titles[$guid] ?? 'Title of ' . $guid, $this->listed[$guid]['date'] ?? null, $this->listed[$guid]['ids'] ?? []);
         }
 
         return $episodes === [] ? Result::dependencyFailure('Plex\'s metadata service lists no episodes of this series in the order.') : Result::successWithArray($episodes);
@@ -219,14 +227,17 @@ final class FakeShowOrders implements MediaServerShowOrders
     private function follow(string $remoteId): void
     {
         $list = $this->lists[$this->order !== '' ? $this->order : $this->libraryOrders[$this->items[$remoteId] ?? '1']] ?? [];
+        $listed = $this->listed;
+        // An episode whose date and ids are set takes its title from the listing too, as Plex shows it.
+        $titles = array_intersect_key($this->titles, $listed);
         $this->shown[$remoteId] = array_map(static fn(ServerEpisode $episode): ServerEpisode => new ServerEpisode(
             $episode->remoteId,
             $episode->season,
             $episode->number,
             $list[$episode->code()] ?? 'local://' . $episode->remoteId,
-            isset($list[$episode->code()]) ? 'Title of ' . $list[$episode->code()] : 'Episode ' . $episode->number,
-            $episode->date,
-            $episode->ids,
+            isset($list[$episode->code()]) ? $titles[$list[$episode->code()]] ?? 'Title of ' . $list[$episode->code()] : 'Episode ' . $episode->number,
+            $listed[$list[$episode->code()] ?? '']['date'] ?? $episode->date,
+            $listed[$list[$episode->code()] ?? '']['ids'] ?? $episode->ids,
             $episode->paths,
         ), $this->shown[$remoteId] ?? []);
     }

@@ -72,7 +72,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('data-set-order-allowed', $html);
         self::assertStringContainsString('id="set-episode-order-preserve" checked data-set-order-writes="1"', $html);
         self::assertStringContainsString('Preserve Watch History for This Series', $html);
-        self::assertStringContainsString('Watch history stays as it is, because no file becomes a different episode.', $html);
+        self::assertStringContainsString('Watch history stays as it is, because each file keeps its own watch marks.', $html);
         self::assertStringNotContainsString('set-episode-order-put-back', $html);
         self::assertStringNotContainsString('Dry Run', $html);
     }
@@ -200,7 +200,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $this->dialog(['titles' => '1,2']);
 
         self::assertStringContainsString('Preserve Watch History for These Series', $html);
-        self::assertStringContainsString('Watch history stays as it is, because no file of the chosen series becomes a different episode.', $html);
+        self::assertStringContainsString('Watch history stays as it is, because each file of the chosen series keeps its own watch marks.', $html);
     }
 
     public function testWithoutThePermissionTheDialogSaysWhereItIs(): void

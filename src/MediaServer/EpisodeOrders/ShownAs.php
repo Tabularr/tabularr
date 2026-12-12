@@ -19,11 +19,15 @@ enum ShownAs: string
     case Unknown = 'unknown';
 
     /**
-     * An agreeing name or id makes it right, and an id is no proof where the name and the date
-     * contradict it. What the guard calls another episode is another one here. An episode the server
-     * holds under no GUID of a provider is judged the same way where the server still tells which
-     * episode it shows, by an ID such as IMDb's or by a title, and its title is right where it holds
-     * a known name, as a file name Emby shows does, so the dialog judges it as a follow-up read does.
+     * An agreeing name makes it right, and so does an agreeing id where the name a server shows is no
+     * other episode's of the series and the name and the date do not both contradict it. A name of
+     * another episode beside an agreeing id leaves it not known, because one of them is wrong. What
+     * the wrong episode guard calls another episode is another one here, judged from what
+     * {@see \App\Library\EpisodeGuard\HeldEpisodeRepository} reads by the guard's rules, so the
+     * files a change shows wrong afterward are the files the guard counts once it is set. An episode
+     * the server holds under no GUID of a provider is judged the same way where the server still tells
+     * which episode it shows, by an ID such as IMDb's or by a title, and its title is right where it
+     * holds a known name, as a file name Emby shows does, so the dialog judges it as a follow-up read does.
      */
     public static function of(?HeldEpisode $held, ?ServerEpisode $shown): self
     {
@@ -41,11 +45,12 @@ enum ShownAs: string
             $agrees = $agrees || $same;
             $contradicts = $contradicts || ($ids !== [] && $known !== [] && !$same);
         }
-        $episode = new ShownEpisode(0, $contradicts, false, $shown->title, $shown->date, $held->names, $held->dates, null);
+        $episode = new ShownEpisode(0, $contradicts, false, $shown->title, $shown->date, $held->names, $held->dates, null, titleNamed: $held->titleNamed);
 
         return match (true) {
             $episode->kind() === ShownEpisodeKind::Another => self::Another,
             $episode->nameAgrees() || (!$shown->matched() && $shown->holdsName($held->names)) => self::Right,
+            $held->isSeriesName($shown->title)             => self::Unknown,
             $agrees && !($episode->nameContradicts() && $episode->dateContradicts()) => self::Right,
             default                                        => self::Unknown,
         };
