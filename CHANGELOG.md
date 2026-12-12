@@ -6,15 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- **Performance — The background runner keeps about 55 MB less memory on a large library.** The
-  background runner held as much of the database in memory as the folder view uses, though it never
-  shows the folder view, and kept it once it had stored the episode order groups. It now keeps at
-  most 8 MB of the database in memory, whatever Library Cache Size says, and its work takes no longer.
-  It also no longer loads the code that reads subtitles only to check whether New Subtitles waits
-  for a read, which saves about 3 MB on any library.
-
 ## [0.2.0-beta] - 2026-12-12
 
 The second beta. 0.2.0-beta finishes work that didn't make it into 0.1.0 and fixes what came up
@@ -1307,6 +1298,12 @@ changed offers to restore the backup the update made before it changed anything.
 
 ### Fixed
 
+- **Performance — The background runner keeps about 55 MB less memory on a large library.** The
+  background runner held as much of the database in memory as the folder view uses, though it never
+  shows the folder view, and kept it once it had stored the episode order groups. It now keeps at
+  most 8 MB of the database in memory, whatever Library Cache Size says, and its work takes no longer.
+  It also no longer loads the code that reads subtitles only to check whether New Subtitles waits
+  for a read, which saves about 3 MB on any library.
 - **Performance — The message at the end of a run takes the same memory for any number of files.**
   The message sent to Discord, ntfy, or Apprise at the end of a run over a whole library no longer
   keeps every changed file in memory, and it says what it said before.
