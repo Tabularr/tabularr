@@ -568,9 +568,9 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — One series' episode order is changed only on its card, and every other place opens the
   card.** The title panel's menu, the right-click menu of one series' rows, the series' Metadata
-  Choices, and each series under Compare: Different Seasons offer Open in Episode Matching. It
-  opens the series' card on the Metadata Matches page, where you click an order's name and choose
-  an action below the table. Metadata Choices shows the series' order beside the button, a series
+  Choices, and each series under Compare: Different Seasons offer Open in Episode Matching for every
+  series, whether or not a media server has it. It opens the series' card on the Metadata Matches
+  page, where you click an order's name and choose an action below the table. Metadata Choices shows the series' order beside the button, a series
   that Episode Matching does not list yet says why in the button's place, and the actions for
   several series at once stay as they were.
 - **UI — Compare Episodes opens on no order and changes no order.** It opens with an empty order
