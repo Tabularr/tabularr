@@ -388,9 +388,11 @@ class SrtFile
             $line->setKey($key);
             $text = $line->getText();
 
-            // Font tags carry the color some broadcasters give each speaker.
+            // Font tags carry the color some broadcasters give each speaker. A tag ends at its own
+            // `>`, so a bare `<font>` or a `<font` that no `>` of its own closes never takes the
+            // words up to a later tag's `>` with it, which HalfWrittenTags reads the same way.
             $this->applyInitReplacements($line, $text, [
-                '/(<font.+?>|<\/font>)+/isum' => ''], FixRule::FontTags);
+                '/(<font(?:\s[^<>]*)?>|<\/font\s*>)+/iu' => ''], FixRule::FontTags);
 
             // A music note that a wrong encoding broke, or that a converter wrote as a tag.
             $this->applyInitReplacements($line, $text, [
@@ -579,16 +581,17 @@ class SrtFile
             //            $this->applyInitReplacements($line, $text, [
             //                '/(?<=\S)"([,.])(?=\s|$)/mu' =>  '$1"'], __LINE__);
 
-            // add space after punctuations
+            // A space after punctuation, and none inside an override code, where a space would
+            // change the code, as in {\t(0,500, \frz360)}.
             $regexNotAfter = '$|["\s\].)<!?\'*♫♪♬]';
             $regexNotBeforePeriod = '(?<!\b\w|\W\.|\bno|\d|\bco|\bph)';
             $regexNotAfterPeriod = '(?!(com?|net|org|u(s|k)|gov|edu|me)\b|\d)';
             $this->applyInitReplacements($line, $text, [
-                '/(' . $regexNotBeforePeriod . '\.' . $regexNotAfterPeriod . '|\!|\?|;)(?!' . $regexNotAfter . ')/ium' => '$1 ',
+                OverrideCodes::skipping('/(' . $regexNotBeforePeriod . '\.' . $regexNotAfterPeriod . '|\!|\?|;)(?!' . $regexNotAfter . ')/ium') => '$1 ',
                 // account for time and thousands separator
-                '/(:|,)(?!' . $regexNotAfter . '|\d)/um'                                                               => '$1 ',
-                '/(?<=[a-zA-Z])([:,])(?=\d)/m'                                                                         => '$1 ',
-                '/(?<=\d)([:,])(?=[a-zA-Z])/m'                                                                         => '$1 '], FixRule::SpaceAfterPunctuation);
+                OverrideCodes::skipping('/(:|,)(?!' . $regexNotAfter . '|\d)/um')                                                               => '$1 ',
+                OverrideCodes::skipping('/(?<=[a-zA-Z])([:,])(?=\d)/m')                                                                         => '$1 ',
+                OverrideCodes::skipping('/(?<=\d)([:,])(?=[a-zA-Z])/m')                                                                         => '$1 '], FixRule::SpaceAfterPunctuation);
 
             // A possessive that OCR split from its name, as in sarah 's fate. Dutch writes 's
             // apart from the word before it, as in dan 's avonds, so this runs only for

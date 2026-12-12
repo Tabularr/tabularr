@@ -207,6 +207,64 @@ final class FixKeepsEveryWordTest extends TestCase
         self::assertSame([], self::lettersLost($cue, $fixed), $cue . ' => ' . $fixed);
     }
 
+    /**
+     * A font tag the restyle removes ends at its own `>`. A bare `<font>`, and a `<font` that no
+     * `>` of its own closes, as in `<font there </b>`, each made the removal run on to a later `>`
+     * and take every word in between. The last three cues are ones a fuzz of hostile cues found.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function fontTagsBesideWords(): iterable
+    {
+        yield 'a font tag with no attribute' => ['<font>Hello</font> there'];
+        yield 'a font tag with no attribute over two rows' => ["<font>Hello\nthere</font> now"];
+        yield 'a font tag in capitals with no attribute' => ['<FONT>Hello</FONT> there'];
+        yield 'a half-written font tag before a bold tag' => ['Look <font there </b> now'];
+        yield 'a half-written font tag before a font tag' => ['2.5 Ça <font<font color="red"> Speed'];
+        yield 'a half-written font tag before a strikeout tag' => ['<font</s> 1,000 now'];
+    }
+
+    #[DataProvider('fontTagsBesideWords')]
+    public function testTheRestyleRemovesAFontTagWithoutTheWordsAfterIt(string $cue): void
+    {
+        $fixed = implode("\n", $this->fixedCues([$cue], self::textOptions(restyle: true)));
+
+        self::assertSame([], self::lettersLost($cue, $fixed), $cue . ' => ' . $fixed);
+    }
+
+    public function testTheRestyleStillRemovesAWholeFontTag(): void
+    {
+        self::assertSame(
+            ['Hello there.', 'Hello there.', "Hello\nthere now."],
+            $this->fixedCues(['<font>Hello</font> there.', '<font color="red">Hello</font> there.', "<font face=\"Arial\">Hello\nthere</font> now."], self::textOptions(restyle: true)),
+        );
+    }
+
+    /**
+     * An override code whose values stand in parentheses, each in a closed block and in an
+     * override tag nothing closes. The restyle's spacing wrote a space before the parenthesis and
+     * after each comma, as in `{\pos (320,50)}` and `{\t (0,500, \frz360)}`, which changes the
+     * code a player reads. A fuzz of every override code found each one.
+     *
+     * @return iterable<string, array{string, non-empty-string}>
+     */
+    public static function overrideCodesWithValues(): iterable
+    {
+        foreach (['\\pos(320,50)', '\\move(0,0,100,100,0,500)', '\\org(320,240)', '\\fad(200,200)', '\\fade(255,0,255,0,100,200,300)', '\\t(0,500,\\frz360)', '\\t(\\fs40)', '\\clip(0,0,320,240)', '\\iclip(m 0 0 l 100 0 100 100)'] as $code) {
+            yield $code . ' in a block' => ['{' . $code . '}Hello there, now.', '{' . $code];
+            yield $code . ' in a tag nothing closes' => ['{' . $code . ' Hello there, now.', '{' . $code];
+        }
+    }
+
+    /** @param non-empty-string $code The code as the cue begins with it. */
+    #[DataProvider('overrideCodesWithValues')]
+    public function testTheRestyleLeavesTheValuesOfAnOverrideCodeAsTheyAre(string $cue, string $code): void
+    {
+        $fixed = implode("\n", $this->fixedCues([$cue], self::textOptions(restyle: true)));
+
+        self::assertStringStartsWith($code, $fixed);
+    }
+
     public function testRestyleKeepsEveryRowOfARepeatedLine(): void
     {
         self::assertSame(['No! No! No!'], $this->fixedCues(["No!\nNo!\nNo!"], self::textOptions(restyle: true)));
