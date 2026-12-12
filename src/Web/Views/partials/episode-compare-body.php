@@ -30,15 +30,18 @@ use App\Web\Presenters\ViewEscape;
  * person answered has a list for each further episode it holds, and Add an Episode gives it one
  * more, so a file that holds two episodes is answered with both. Each list sends the file's whole
  * answer. Choose Episodes opens on the files a dialog of the files a media server shows wrong named,
- * `$entries`, and lists only those. A file's name and its proofs each stay on one line that ends in
+ * or the card's Choose Episodes button, `$entries`, and lists only those, and never a file Sonarr
+ * manages, because such a file is on the episode Sonarr has it on. A file's name and its proofs each stay on one line that ends in
  * an ellipsis, with the whole text in the cell's tooltip, because a person needs to see that a file
  * has proofs, and reads them only when they ask.
  *
- * A file named for another episode than the one Sonarr has it under, which no person decided yet,
- * is under Sonarr Differs, the proof its Proofs column shows, beside the filters by fit. The filter
- * pressed stays through `$fit` when an answer draws the list again. In Choose Episodes its list
- * offers first the episode its name gives and Sonarr's, each under its heading, and in both a Play
- * button before its number opens the file in the player, so a person can watch it.
+ * A file whose own name gives another episode title than Sonarr gives the episode is under Named
+ * Otherwise, beside the filters by fit: a file Sonarr manages whose name is out of date, and a file
+ * Sonarr does not manage that is named for another episode than the one Sonarr has at its number,
+ * which no person chose yet. The filter pressed stays through `$fit` when an answer draws the list
+ * again. In Choose Episodes the list of such a file Sonarr does not manage offers first the episode
+ * its name gives and Sonarr's, each under its heading, and a Play button before its number opens
+ * the file in the player.
  *
  * The order's box is Tabularr's own combo box, which lists each order of the series by its name
  * alone, because the card's table shows the counts, the closest order, and who uses each one.
@@ -60,6 +63,9 @@ $entries = isset($entries) && is_array($entries) ? array_values(array_filter($en
 if ($entries !== []) {
     $compared['rows'] = array_values(array_filter($compared['rows'], static fn(EpisodeCompareRow $row): bool => in_array($row->entryId, $entries, true)));
 }
+if ($isChoosing) {
+    $compared['rows'] = array_values(array_filter($compared['rows'], static fn(EpisodeCompareRow $row): bool => !$row->managed));
+}
 $entryList = implode(',', $entries);
 $bodyUrl = '/partials/title/' . (int) $titleId . ($isChoosing ? '/choose-episodes?' . http_build_query(['body' => '1', 'entries' => $entryList], '', '&', PHP_QUERY_RFC3986) : '/episode-compare?body=1');
 $counts = array_count_values(array_map(static fn(EpisodeCompareRow $row): string => $row->filter()->value ?? '', $compared['rows']));
@@ -67,13 +73,13 @@ $filters = [['', 'All', count($compared['rows'])]];
 foreach ([EpisodeOrderFit::Other, EpisodeOrderFit::Review, EpisodeOrderFit::Missing] as $filterFit) {
     $filters[] = [$filterFit->value, $filterFit->label(), $counts[$filterFit->value] ?? 0];
 }
-$namedCount = count(array_filter($compared['rows'], static fn(EpisodeCompareRow $row): bool => $row->named));
+$namedCount = count(array_filter($compared['rows'], static fn(EpisodeCompareRow $row): bool => $row->namedOtherwise));
 if ($namedCount > 0) {
-    $filters[] = ['named', 'Sonarr Differs', $namedCount];
+    $filters[] = ['named', 'Named Otherwise', $namedCount];
 }
 $fitNow = isset($fit) && is_string($fit) && in_array($fit, array_column($filters, 0), true) ? $fit : '';
-// Whether a row is under the filter pressed: its fit, or Sonarr Differs for a file named otherwise than Sonarr.
-$inFilter = static fn(EpisodeCompareRow $row): bool => $fitNow === '' || ($fitNow === 'named' ? $row->named : ($row->filter()->value ?? '') === $fitNow);
+// Whether a row is under the filter pressed: its fit, or Named Otherwise for a file whose own name gives another title than Sonarr's.
+$inFilter = static fn(EpisodeCompareRow $row): bool => $fitNow === '' || ($fitNow === 'named' ? $row->namedOtherwise : ($row->filter()->value ?? '') === $fitNow);
 // A column no row fills gives its room to the rest.
 $shown = [
     'date'      => array_any($compared['rows'], static fn(EpisodeCompareRow $row): bool => $row->date !== ''),
@@ -151,7 +157,7 @@ $freeEpisodes = [
     </tr></thead>
     <tbody>
     <?php foreach ($compared['rows'] as $row): ?>
-        <tr data-fit="<?= ViewEscape::escape($row->filter()->value ?? '') ?>"<?= $row->named ? ' data-named' : '' ?><?= $row->note() !== '' ? ' class="is-warning"' : '' ?><?= $inFilter($row) ? '' : ' hidden' ?>>
+        <tr data-fit="<?= ViewEscape::escape($row->filter()->value ?? '') ?>"<?= $row->namedOtherwise ? ' data-named' : '' ?><?= $row->note() !== '' ? ' class="is-warning"' : '' ?><?= $inFilter($row) ? '' : ' hidden' ?>>
             <?php $fileTitle = ValueTitle::attribute(trim($row->number . ' ' . LogText::name($row->name))); ?>
             <?php if ($row->play !== null && PreviewableMedia::isPreviewable($row->play['extension'])): ?>
                 <?php // The Play button has a tooltip of its own, so the whole name's tooltip moves from the cell to the name beside it.?>

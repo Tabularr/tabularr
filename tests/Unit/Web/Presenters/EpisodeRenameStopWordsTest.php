@@ -8,7 +8,6 @@ use App\MetadataProvider\EpisodeRename\EpisodeRenameFile;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameState;
 use App\MetadataProvider\EpisodeRename\SeriesRenamePlan;
 use App\MetadataProvider\EpisodeRename\SeriesRenameStop;
-use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeRenameStopWords;
 use PHPUnit\Framework\TestCase;
 
@@ -31,7 +30,6 @@ final class EpisodeRenameStopWordsTest extends TestCase
         );
         self::assertSame('This order has no episode for a file of this series.', EpisodeRenameStopWords::of($plan(SeriesRenameStop::files(EpisodeRenameState::NotHeld))));
         self::assertSame('Tabularr is not sure which episode a file of this series holds.', EpisodeRenameStopWords::of($plan(SeriesRenameStop::files(EpisodeRenameState::Review))));
-        self::assertSame('Tabularr is not sure which episode a file of this series holds. ' . EpisodeOrderReviewRow::WHERE_TO_CHOOSE, EpisodeRenameStopWords::of($plan(SeriesRenameStop::files(EpisodeRenameState::Review)), EpisodeOrderReviewRow::WHERE_TO_CHOOSE), 'Where a server counts files as not known, the sentence names that count.');
         self::assertSame('Sonarr manages this series and would rename the files back to its own episode numbers.', EpisodeRenameStopWords::of($plan(SeriesRenameStop::namedBy('Sonarr'))));
         self::assertSame('The series has no such order.', EpisodeRenameStopWords::of($plan(SeriesRenameStop::withoutOrder('The series has no such order'))));
         foreach (EpisodeRenameState::cases() as $state) {

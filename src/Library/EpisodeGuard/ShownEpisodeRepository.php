@@ -763,8 +763,9 @@ class ShownEpisodeRepository
     /**
      * How many of the files outside the specials that {@see seriesOnServers()} would count as not
      * known each server shows right by the rule for a file Sonarr manages: every row of the file the
-     * server holds shows a provider's ID that no proved match names, a match proves the file's episode,
-     * Sonarr lists the file, and the server's episode title agrees with Sonarr's.
+     * server holds shows a provider's ID that no proved match names, Sonarr lists the file, and the
+     * server's episode title agrees with Sonarr's. Sonarr's placement is what Tabularr knows of such a
+     * file, so no match of it has to prove the episode.
      *
      * @param non-empty-list<int> $titleIds
      * @return Result<array<int, array<int, int>>> By series, then by connection.
@@ -775,11 +776,10 @@ class ShownEpisodeRepository
         $in = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
         $known = $this->shownKnown($allocator);
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: JUDGED and PROVED are literal constants of this class, shownKnown() and listsFile() are literal SQL over bound lists, and the series are bound lists */
+            /* sql-identifier: JUDGED is a literal constant of this class, shownKnown() and listsFile() are literal SQL over bound lists, and the series are bound lists */
             /* bulk-read-allow: the rows a page of series' servers count as not known */
             'SELECT me.media_title_id, c.id AS connection_id, me.id AS entry_id, s.title, mme.title AS sonarr_title,
                     (s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL)
-                    AND EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE m.media_entry_id = me.id AND m.provider_id IS NOT NULL AND ' . self::PROVED . ')
                     AND EXISTS (SELECT 1 FROM media_entry_items lei JOIN media_files lmf ON lmf.media_item_id = lei.media_item_id AND lmf.deleted_at IS NULL
                                  WHERE lei.media_entry_id = me.id AND ' . MediaManagerWinningRow::listsFile('lmf.id') . ') AS placed
                FROM media_entries me
@@ -789,7 +789,7 @@ class ShownEpisodeRepository
                LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
               WHERE ' . $in->sql . ' AND mv.number <> 0 AND s.shown_episode IS NULL AND NOT ' . $known->sql . '
                 AND EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = c.id AND t.matched_another_work = 0)',
-            $in->bindings + $known->bindings + self::provedBindings(),
+            $in->bindings + $known->bindings,
             'files a media server shows under IDs Tabularr cannot link',
             LogCategory::forClass(self::class),
         );

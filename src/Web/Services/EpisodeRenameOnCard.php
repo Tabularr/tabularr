@@ -51,6 +51,6 @@ final readonly class EpisodeRenameOnCard
         }
         $plan = $planned->getValue();
 
-        return $row->withRename(EpisodeRenameStopWords::of($plan, $row->whereToChoose()), count($plan->moves));
+        return $row->withRename(EpisodeRenameStopWords::of($plan), count($plan->moves));
     }
 }

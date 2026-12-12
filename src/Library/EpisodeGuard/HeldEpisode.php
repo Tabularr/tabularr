@@ -83,9 +83,10 @@ final readonly class HeldEpisode
      * {@see UNCOMPARED}. Where the server shows no provider's id, the reason is the file's own, which
      * is '' where a match proves the episode, so the server tells too little.
      *
-     * A file Sonarr manages that the server shows under IDs no match names is shown right where the
-     * server's episode title agrees with Sonarr's, {@see sonarrTitleAgrees()}, because Sonarr has the
-     * file on that episode, and a server's cell counts it so too.
+     * A file Sonarr manages is on the episode Sonarr has it on, so Tabularr knows its episode and a
+     * server that shows it under no ID a proved match names shows it under IDs Tabularr cannot link,
+     * {@see UNCOMPARED}, whatever its matches rest on. The server shows it right where its episode
+     * title agrees with Sonarr's, {@see sonarrTitleAgrees()}, and a server's cell counts it so too.
      *
      * @param array<string, list<string>> $shownIds The ids the server shows, by scheme.
      * @param string $shownTitle The episode title the server shows, '' where it shows none.
@@ -93,8 +94,11 @@ final readonly class HeldEpisode
     public function whyNotKnown(array $shownIds, string $shownTitle = ''): ?string
     {
         $why = $this->idsNotKnown($shownIds);
+        if ($why === null || !$this->managed) {
+            return $why;
+        }
 
-        return $why === self::UNCOMPARED && $this->sonarrTitleAgrees($shownTitle) ? null : $why;
+        return $this->sonarrTitleAgrees($shownTitle) ? null : self::UNCOMPARED;
     }
 
     /**

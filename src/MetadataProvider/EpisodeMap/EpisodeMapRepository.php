@@ -154,8 +154,9 @@ class EpisodeMapRepository
         foreach ($items->getValue() as $row) {
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
             $held[$entryId]['items'][RowCast::int($row['media_item_id'] ?? null)] = true;
+            $held[$entryId]['listed'] = ($held[$entryId]['listed'] ?? false) || RowCast::int($row['listed'] ?? null) === 1;
             if (isset($primary[strtolower(RowCast::string($row['file_extension'] ?? null))])) {
-                $held[$entryId]['file'] ??= ['name' => RowCast::string($row['filename'] ?? null), 'seconds' => RowCast::nullableFloat($row['duration'] ?? null), 'listed' => RowCast::int($row['listed'] ?? null) === 1];
+                $held[$entryId]['file'] ??= ['name' => RowCast::string($row['filename'] ?? null), 'seconds' => RowCast::nullableFloat($row['duration'] ?? null)];
             }
         }
 
@@ -173,7 +174,7 @@ class EpisodeMapRepository
                 $file['seconds'] ?? null,
                 array_keys($held[$entryId]['items'] ?? []),
                 $file['name'] ?? '',
-                managed: ($file['listed'] ?? false) && ($row['manager_id'] ?? null) !== null,
+                managed: ($held[$entryId]['listed'] ?? false) && ($row['manager_id'] ?? null) !== null,
             );
         }, $entries->getValue()), 'Entries read.', LogLevel::Debug);
     }
@@ -387,6 +388,46 @@ class EpisodeMapRepository
         }
 
         return Result::successWithArray($counts, 'Files named otherwise counted.', LogLevel::Debug);
+    }
+
+    /**
+     * The episodes of each of these series whose file Sonarr does not manage and whose match waits
+     * for a person on any provider, which the card's Choose Episodes button opens Choose Episodes on.
+     * An episode with a live file Sonarr lists is left out, because that file is on the episode
+     * Sonarr has it on.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, list<int>>> By title, a title with none left out.
+     */
+    public function waitingUnmanaged(array $titleIds): Result
+    {
+        $waiting = [];
+        foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $titles = SqlBoundList::in('me.media_title_id', $chunk, new SqlPlaceholderAllocator());
+            /* sql-identifier: the bound list is a placeholder list of this method, and listsFile() and the winning row subquery are literals built from constants */
+            $rows = $this->runner->fetchAll(
+                "SELECT DISTINCT me.media_title_id, me.id
+                   FROM media_entries me
+                   JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.state = 'review'
+                  WHERE " . $titles->sql . "
+                    AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL WHERE mei.media_entry_id = me.id)
+                    AND NOT (" . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . " IS NOT NULL
+                             AND EXISTS (SELECT 1 FROM media_entry_items lei JOIN media_files lmf ON lmf.media_item_id = lei.media_item_id AND lmf.deleted_at IS NULL
+                                          WHERE lei.media_entry_id = me.id AND " . MediaManagerWinningRow::listsFile('lmf.id') . "))
+                  ORDER BY me.media_title_id, me.id",
+                $titles->bindings,
+                'files Sonarr does not manage that wait for a person',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $waiting[RowCast::int($row['media_title_id'] ?? null)][] = RowCast::int($row['id'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($waiting, 'Files to choose the episodes of read.', LogLevel::Debug);
     }
 
     /**
