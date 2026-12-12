@@ -137,6 +137,14 @@ final class EpisodeOrderPlanner
         }
         $lists = [];
         $planned = [];
+        $seriesIds = [];
+        if (!array_all($shows, static fn(ServerShow $show): bool => $show->numbersByFile)) {
+            $read = $this->held->seriesIds($target->titleId);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $seriesIds = $read->getValue();
+        }
         foreach ($shows as $show) {
             $effective = $show->effectiveOrderId($orderId);
             if ($notFetched !== '' && $show->numbersByFile) {
@@ -148,7 +156,7 @@ final class EpisodeOrderPlanner
             }
             $planned[$show->remoteId] = $read->getValue();
             // A show the server matched again to another of the same title and year keeps its IDs, so only the list of its order tells it.
-            if (!$show->numbersByFile && self::listsAnotherShow([$planned[$show->remoteId]], $lists[$effective] ?? [])) {
+            if (!$show->numbersByFile && self::listsAnotherShow($seriesIds, $lists[$effective] ?? [])) {
                 return self::refused(self::movedAway($server->name(), $server->connection->type));
             }
         }
@@ -453,38 +461,28 @@ final class EpisodeOrderPlanner
 
     /**
      * Whether an order's list, which a server that lists its own orders reads for the show it holds
-     * now, is the list of another show than the one whose files Tabularr knows: of a provider whose
-     * episode IDs Tabularr knows for at least three files, it lists episodes, and not one of them is
-     * an episode of those files. The same show lists the files' episodes in every order of that
-     * provider, at other numbers where the orders differ, so only another show lists none of them.
-     * Plex keeps the IDs of the show before when a person matches the item to another show of the
-     * same title and year, so a sync cannot tell the two apart, but the list of an order is the new
-     * show's.
+     * now, is the list of another show than the series': of a provider of which Tabularr keeps at
+     * least three episode IDs of the series, `$seriesIds`, it lists episodes, and not one of them is
+     * an episode of the series. The series' own show lists some of its episodes in every order, even
+     * an order that lists only a few seasons, such as a DVD order of the seasons that came out on DVD,
+     * so only another show lists none of them, and it does whatever files the person holds. Plex keeps
+     * the IDs of the show before when a person matches the item to another show of the same title and
+     * year, so a sync cannot tell the two apart, but the list of an order is the new show's. Of fewer
+     * than three episodes a list of the series' own show may hold none, so such a provider tells
+     * nothing, and the check of the item's GUID in {@see shows()} is the only guard of such a series.
      *
-     * @param array<array-key, list<PlannedEpisode>> $planned The files of each library of the series.
+     * @param array<string, list<string>> $seriesIds The IDs of every episode of the series the providers list, by scheme.
      * @param array<array-key, ServerEpisode> $list The episodes the order lists.
      */
-    public static function listsAnotherShow(array $planned, array $list): bool
+    public static function listsAnotherShow(array $seriesIds, array $list): bool
     {
-        $known = [];
-        foreach ($planned as $episodes) {
-            foreach ($episodes as $episode) {
-                foreach ($episode->held->ids ?? [] as $scheme => $ids) {
-                    if ($ids !== []) {
-                        $known[$scheme] ??= ['files' => [], 'ids' => []];
-                        $known[$scheme]['files'][$episode->now->remoteId] = true;
-                        array_push($known[$scheme]['ids'], ...$ids);
-                    }
-                }
-            }
-        }
         $compared = false;
-        foreach ($known as $scheme => $of) {
+        foreach ($seriesIds as $scheme => $ids) {
             $listed = array_merge(...array_values(array_map(static fn(ServerEpisode $episode): array => $episode->ids[$scheme] ?? [], $list)));
-            if (count($of['files']) < 3 || $listed === []) {
+            if (count(array_unique($ids)) < 3 || $listed === []) {
                 continue;
             }
-            if (array_intersect($listed, $of['ids']) !== []) {
+            if (array_intersect($listed, $ids) !== []) {
                 return false;
             }
             $compared = true;
