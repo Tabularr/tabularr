@@ -2812,6 +2812,15 @@ All notable changes to this project are documented here. The format follows
   Set in Plex panel no longer warns that Plex would show fewer files right, which it took from
   Tabularr's own count of the order rather than from Plex's list, and the warning of the next
   episode names only the media servers that show the series in Tabularr's order.
+- **Connections — A file Sonarr renamed or moved stays a file Sonarr manages.** Get Latest from
+  Media Managers counted a file that Sonarr renamed or moved since the last library scan as one
+  Sonarr no longer lists, because Sonarr gave it a path Tabularr had not seen yet. Until the next
+  scan, such a file was matched by its old file name instead of by the episode Sonarr has it on,
+  and a whole series Sonarr moved to another folder lost every file this way.
+- **Library — A media server cell says All correct only where the server shows Sonarr's whole episode
+  title.** A file Sonarr manages that a server shows under an ID Tabularr cannot link counted as
+  right when the server's title was only the start of Sonarr's, such as "Day 1" for "Day 10", or
+  when both titles were placeholders such as "Episode 3". Such a file now counts as not known.
 - **Connections — A file Sonarr no longer lists counts as one Sonarr does not manage.** Tabularr kept
   counting a file Sonarr had dropped while the file stayed on disk as a file Sonarr manages, so it
   stayed on Sonarr's old episode and Choose Episodes could not offer it. Get Latest from Media
