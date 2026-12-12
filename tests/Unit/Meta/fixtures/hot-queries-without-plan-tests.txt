@@ -15,7 +15,6 @@ App\Core\Events\EventRepository
 App\Core\Files\TempFileRegistry
 App\Core\Notices\NoticeRepository
 App\Core\Process\ProcessLeaseRepository
-App\Library\EpisodeGuard\HeldEpisodeRepository
 App\Library\Files\MediaFileLifecycleRepository
 App\Library\Libraries\LibraryFirstScans
 App\Library\Libraries\LibraryRepository
