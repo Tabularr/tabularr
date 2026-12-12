@@ -14,7 +14,9 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
 use App\Library\Scanner\FolderIdParser;
+use App\MediaManager\Models\MediaManagerPathConnection;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 
 class ServarrContextProcessor
@@ -73,7 +75,7 @@ class ServarrContextProcessor
     public function coveredLibraryPaths(?string $type = null): array
     {
         $paths = [];
-        foreach ($this->mediaManagerSatelliteRepository->getLibraryPathConnections() as $entry) {
+        foreach ($this->libraryPathConnections() as $entry) {
             if ($type === null || strtolower($entry->type) === $type) {
                 $paths[$entry->candidatePath] = true;
             }
@@ -101,7 +103,7 @@ class ServarrContextProcessor
     public function assignedLibraryPaths(string $type): array
     {
         $paths = [];
-        foreach ($this->mediaManagerSatelliteRepository->getLibraryPathConnections() as $entry) {
+        foreach ($this->libraryPathConnections() as $entry) {
             if (strtolower($entry->type) === $type && $entry->toConnection()->isUsable()) {
                 $paths[$entry->candidatePath] = true;
             }
@@ -193,6 +195,20 @@ class ServarrContextProcessor
     {
         return $this->connectionRegistry->getConnection($connection->id)->scanRequests
             ?? $connection->scanRequests;
+    }
+
+    /**
+     * The database's library path rows of the media managers, or none when they do not read.
+     * The failure is logged, which makes it an Events row, and the callers keep every path
+     * config.json names, so a failed read narrows the paths to config.json rather than to none.
+     *
+     * @return list<MediaManagerPathConnection>
+     */
+    private function libraryPathConnections(): array
+    {
+        $connections = $this->mediaManagerSatelliteRepository->getLibraryPathConnections()->log(new ResultHandler($this->logger), __METHOD__);
+
+        return $connections->isSuccess() ? $connections->getValue() : [];
     }
 
     /**

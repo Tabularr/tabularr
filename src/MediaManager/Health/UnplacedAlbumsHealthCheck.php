@@ -55,7 +55,11 @@ final readonly class UnplacedAlbumsHealthCheck implements HealthCheck, SharedCou
         /** @var array<int, array{name: string, count: int}> $byConnection */
         $byConnection = [];
         $unread = false;
-        foreach ($this->satelliteRepository->getLibraryPathConnections() as $pathConnection) {
+        $pathConnections = $this->satelliteRepository->getLibraryPathConnections()->log($this->resultHandler, __METHOD__);
+        if ($pathConnections->isFailure()) {
+            return [self::notChecked()];
+        }
+        foreach ($pathConnections->getValue() as $pathConnection) {
             $countResult = $this->kept
                 ->remember(
                     'unanswered-albums:' . $pathConnection->id . ':' . $pathConnection->candidatePath,
@@ -74,9 +78,7 @@ final readonly class UnplacedAlbumsHealthCheck implements HealthCheck, SharedCou
             $byConnection[$pathConnection->id]['count'] += $countResult->getValue();
         }
 
-        $notChecked = $unread
-            ? [HealthIssue::notChecked(self::KEY, 'Could not check the albums of the media managers', 'its count of the albums no media manager has answered about', 'an album is not matched to its media manager')]
-            : [];
+        $notChecked = $unread ? [self::notChecked()] : [];
         if ($byConnection === []) {
             return $notChecked;
         }
@@ -104,5 +106,11 @@ final readonly class UnplacedAlbumsHealthCheck implements HealthCheck, SharedCou
             ),
             ...$notChecked,
         ];
+    }
+
+    /** The row that says the albums could not be checked, because a read the check needs failed. */
+    private static function notChecked(): HealthIssue
+    {
+        return HealthIssue::notChecked(self::KEY, 'Could not check the albums of the media managers', 'its record of the albums no media manager has answered about', 'an album is not matched to its media manager');
     }
 }

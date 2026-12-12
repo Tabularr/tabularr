@@ -163,7 +163,7 @@ final class ServarrContextProcessorTest extends TestCase
      */
     public function testCoveredLibraryPathsReadBothSourcesForOneType(): void
     {
-        $this->mediaRepository->method('getLibraryPathConnections')->willReturn([$this->dbConnection()]);
+        $this->mediaRepository->method('getLibraryPathConnections')->willReturn(Result::successWithArray([$this->dbConnection()]));
         $radarr = new Connection('radarr_main', 'Radarr', 'radarr', true, 'radarr.test', 7878, false, '', 'key', '');
         $disabled = new Connection('sonarr_old', 'Sonarr Old', 'sonarr', false, 'sonarr.test', 8989, false, '', 'key', '');
         $connections = ['sonarr_main' => $this->configConnection(false), 'radarr_main' => $radarr, 'sonarr_old' => $disabled];
@@ -189,6 +189,21 @@ final class ServarrContextProcessorTest extends TestCase
         self::assertSame(['/media/tv', '/media/anime', '/media/movies'], $processor->coveredLibraryPaths());
     }
 
+    /** Library path rows that do not read leave the paths config.json names, never none. */
+    public function testRowsThatDoNotReadLeaveTheConfiguredPaths(): void
+    {
+        $this->mediaRepository->method('getLibraryPathConnections')->willReturn(Result::databaseFailure('database is locked'));
+        $this->connectionRegistry->method('getConnection')->willReturn($this->configConnection(false));
+        $processor = new ServarrContextProcessor(
+            $this->connectionRegistry,
+            FixedLibraryRegistry::of([new Library('media', 'Media', '', [new LibraryPath('/media/tv', 'series', 1, 'sonarr_main', false)])]),
+            $this->mediaRepository,
+            self::createStub(LoggerInterface::class),
+        );
+
+        self::assertSame(['/media/tv'], $processor->coveredLibraryPaths('sonarr'));
+    }
+
     /**
      * The assigned paths come from both sources create() resolves through, and only a usable
      * connection counts: one that is off, has no API key, or has no address assigns nothing.
@@ -197,10 +212,10 @@ final class ServarrContextProcessorTest extends TestCase
     public function testAssignedLibraryPathsReadTheUsableConnectionsOfBothSources(): void
     {
         $row = static fn(string $path, string $address, string $key): MediaManagerPathConnection => new MediaManagerPathConnection($path, 7, 'sonarr_main', 'Sonarr', 'Sonarr', $address, 8989, false, '', $key, 'tv');
-        $this->mediaRepository->method('getLibraryPathConnections')->willReturn([
+        $this->mediaRepository->method('getLibraryPathConnections')->willReturn(Result::successWithArray([
             $row('/media/stale', 'sonarr.test', 'key'),
             $row('/media/noaddress', '', 'key'),
-        ]);
+        ]));
         $connections = [
             'sonarr_main' => $this->configConnection(false),
             'sonarr_4k' => new Connection('sonarr_4k', 'Sonarr 4K', 'sonarr', true, 'sonarr.test', 8990, false, '', 'key', ''),
