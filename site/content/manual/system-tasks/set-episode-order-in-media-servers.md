@@ -71,10 +71,10 @@ The second step lists the series to set, each with its new order, its libraries,
 
 | Result | What it means |
 |---|---|
-| *Stays right*, *Becomes right* | Plex shows the episode the file holds |
+| *Stays right*, *Becomes right* | Plex shows the episode the file holds, by the episode ID of the match Tabularr is sure of, as a series' card under *Episode Matching* counts a file right |
 | *Becomes wrong*, *Becomes unmatched* | Plex shows the right episode now, and a different one, or none, afterwards. These are red |
 | *Stays wrong*, *Stays unmatched* | The order does not help this file |
-| *Not known* | Neither the name nor an ID tells whether it is the right one, an ID agrees while the name Plex shows is that of another episode of the series, the file name names another episode than the one Sonarr has the file under and you have not chosen which one it holds, or on Jellyfin and Emby, the provider's order lists no episode at the file's number |
+| *Not known* | Neither the name nor an ID tells whether it is the right one, an ID agrees while the name Plex shows is that of another episode of the series, the file name names another episode than the one Sonarr has the file under and you have not chosen which one it holds, the name or an ID agrees but no match Tabularr is sure of names the episode ID Plex shows, so nothing compared the two, or on Jellyfin and Emby, the provider's order lists no episode at the file's number. A sentence over the list says how many files are not known and why |
 
 *Not Right* lists every file that is shown wrong, or as no episode, afterwards. What a file holds comes from Sonarr and from the matches Tabularr is sure of, so a series Tabularr knows little about has many *Not known* files. You can still set the order. Where a file's own name names another episode than the one Sonarr has it under, *File Holds* names both episodes, such as "The Quicksand Girlfriend or Bo Fight", and the file is *Not known* until you choose its episode in *Compare Episodes*, because only watching the file tells which one it holds. The series' card under *Episode Matching* counts such a file the same way, so the files the dialog calls wrong afterwards are the files the card counts wrong once the order is set.
 
@@ -154,7 +154,7 @@ A Plex server only answers in the order a series follows now. Which episodes ano
 
 <!-- task:skips 79e7bc1a -->
 
-A series whose order the server does not offer is left out, and so is one that Plex matched to nothing or holds as two different shows, and one that the server now matches to another show because someone matched it again in the server, even when Tabularr read the server since. The closing line names the first three for each reason and counts the rest, and the run's log names every one. A series that {task:3b3ffe32} or a .plexmatch task is working on is left out, and so is one whose watch history is being put back. *Pin to TVDB* leaves out a series with an order of its own, one that follows TMDB today, and one whose libraries follow different orders.
+A series whose order the server does not offer is left out, and so is one that Plex matched to nothing or holds as two different shows, and one that the server now matches to another show because someone matched it again in the server, even when Tabularr read the server since, or because the server's list of the order holds none of the episodes of the files Tabularr knows, as when a show of the same title and year took the series' place. The reason says to choose *Fix Match*, or *Identify* in Jellyfin and Emby, on the series in the server where that show is wrong. The closing line names the first three for each reason and counts the rest, and the run's log names every one. A series that {task:3b3ffe32} or a .plexmatch task is working on is left out, and so is one whose watch history is being put back. *Pin to TVDB* leaves out a series with an order of its own, one that follows TMDB today, and one whose libraries follow different orders.
 
 ## What overrides it
 

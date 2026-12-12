@@ -25,7 +25,7 @@ final class OrderShownTest extends TestCase
         $now = new ServerEpisode('jf-1', 4, 1, 'local://jf-1', 'Swimming', '2017-08-07', ['imdb' => ['tt6806392']], byFile: true);
         $planned = self::planned($now);
 
-        self::assertSame(ShownAs::Right, $planned->shownNow, 'The dialog shows it right now.');
+        self::assertSame(ShownAs::Unknown, $planned->shownNow, 'Jellyfin shows only an IMDb ID, which no proved match names, so the dialog cannot tell.');
         self::assertFalse($planned->changes(), 'The dialog counts no change for it.');
         self::assertSame([], OrderShown::of('Jellyfin', [$planned], [$now])->waiting);
         self::assertTrue(self::waiting($planned)->shownIn($now), 'A follow-up read finds it shown.');
