@@ -61,6 +61,7 @@ use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReach;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderUser;
+use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Repositories\EpisodeOrderReviewRepository;
 use App\Web\Services\ArtworkProxyUrlBuilder;
@@ -110,7 +111,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->tvdbTitles->scheme = ExternalIdScheme::Tvdb;
         $this->tvdbEpisodes = new FakeMetadataProviderEpisodes();
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
-        foreach ([...\App\Core\Database\Schema\RuntimeSchema::plexmatchNoLineStatements(), ...\App\Core\Database\Schema\RuntimeSchema::episodeOrderReadStatements()] as $sql) {
+        foreach ([...\App\Core\Database\Schema\RuntimeSchema::plexmatchNoLineStatements(), ...\App\Core\Database\Schema\RuntimeSchema::episodeOrderReadStatements(), ...\App\Core\Database\Schema\RuntimeSchema::orderFollowUpStatements()] as $sql) {
             $this->exec($sql);
         }
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (2, 'plex-2', 'Plex', 'plex'), (3, 'tmdb-3', 'TMDB', 'themoviedb'), (4, 'tvdb-4', 'TVDB', 'thetvdb')");
@@ -978,6 +979,40 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1101, 2, 'plex', '7', 'e1', '" . self::NOW . "', '" . self::NOW . "')");
         self::assertSame([2], $row()->keptReads, 'm519j item 2: a sync counted the series there too, and the cell still asks for the kept read\'s count, which stands where the kept read is newer.');
+    }
+
+    /**
+     * The planner's item 6 of round 2 (owner, 2026-12-12): while a server does not show the order Set
+     * Episode Order set yet, its series' card says that the server is still applying the order and when
+     * Tabularr reads it again, and gives no wrong, missing, or not known count, because the server is
+     * moving the files. Once the follow-up ends, the count is the read's own again.
+     */
+    public function testAServerStillApplyingANewOrderGivesNoCount(): void
+    {
+        $this->series(1, fits: 0);
+        $this->order(1, '', same: 1, other: 1);
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1, 2, 'plex', '7', 'r1', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, shown_episode, created_at, updated_at) VALUES (1101, 2, 'plex', '7', 'e1', 'another', '" . self::NOW . "', '" . self::NOW . "')");
+        $row = fn(): EpisodeOrderReviewRow => $this->review()->rowFor(1)->getValue() ?? self::fail('no row');
+        $plex = static fn(EpisodeOrderReviewRow $row): ?EpisodeServerShows => array_find($row->servers, static fn(EpisodeServerShows $shows): bool => $shows->connectionId === 2);
+        self::assertFalse($plex($row())?->applying() ?? true, 'Plex shows the series in its order.');
+
+        $this->exec("INSERT INTO runtime.mediaserver_order_follow_ups (connection_id, media_title_id, server_id, guid, set_at, reads, next_read_at, waiting_json, outcome_rest, outcome_kind)
+            VALUES (2, 1, 's', 'plex://show/1', '" . self::NOW . "', 0, '2026-12-12 17:45:10', '[]', '', '')");
+        $shows = $plex($row()) ?? self::fail('no Plex count');
+        self::assertTrue($shows->applying());
+        self::assertSame('5:45 PM', $shows->applyingAt, 'The time of the next read, in the zone of the app\'s dates.');
+        $cell = EpisodeOrderReviewRow::shownCell($shows, 'plex-2', 'Plex');
+        self::assertSame(['Updating'], $cell['values'], 'The busy icon and Updating stand in place of any count (owner, m561c).');
+        self::assertSame('Plex is still applying the new order. Tabularr reads this series again at 5:45 PM.', $cell['tip'] ?? '');
+        self::assertFalse($cell['wrong'], 'No count is shown, so nothing is marked wrong.');
+        self::assertTrue($cell['applying'] ?? false);
+        self::assertSame('plex-2', $cell['connection'], 'The cell opens the dialog, which says the same.');
+
+        $this->exec('DELETE FROM runtime.mediaserver_order_follow_ups');
+        $done = $plex($row());
+        self::assertNotNull($done);
+        self::assertFalse($done->applying(), 'A read found Plex done, so the count is the read\'s own.');
     }
 
     public function testARowSaysWhichOrderPlexShowsAndWhichTabularrUses(): void
@@ -2130,6 +2165,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             $this->links(),
             new \App\MediaServer\Plexmatch\PlexmatchNoLineRepository($this->main, $this->logger, $this->factory),
             new \App\MediaServer\EpisodeOrders\KeptOrderRepository($this->main, $this->logger, $this->factory),
+            new \App\MediaServer\EpisodeOrders\OrderFollowUpRepository($this->main, $this->logger, $this->factory),
+            new \App\Core\Utils\DateFormatterFactory($config, new \App\Config\Automatic\AutomaticSettings()),
         );
     }
 

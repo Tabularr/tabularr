@@ -42,7 +42,9 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
 
     /**
      * Letter case, punctuation, and spacing do not count, and neither does a title cut short, but
-     * a word does, Sonarr's generic titles included.
+     * a word does. A placeholder title of Sonarr's, such as "Episode 2" or "TBA", counts nothing,
+     * because Rename in Sonarr would write it over the file's real title (owner, 2026-12-12, "Skip
+     * placeholders"), but a placeholder title of the file's counts against Sonarr's real one.
      */
     public function testOnlyTheWordsOfTheTitlesCount(): void
     {
@@ -58,9 +60,13 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
             $this->named(102, $name);
             self::assertSame($expected, $this->files(), $name);
         }
-        $this->exec("UPDATE mediamanager_entries SET title = 'Episode 2' WHERE media_entry_id = 1020");
+        $this->named(102, 'Some Show - S01E02 - TBA.mkv');
+        self::assertSame([102], $this->files(), "The file's placeholder title disagrees with Sonarr's real one.");
         $this->named(102, 'Some Show - S01E02 - Two.mkv');
-        self::assertSame([102], $this->files(), "Sonarr's generic title disagrees with the file's.");
+        foreach (['Episode 2', 'TBA', 'S01E02'] as $placeholder) {
+            $this->exec("UPDATE mediamanager_entries SET title = '" . $placeholder . "' WHERE media_entry_id = 1020");
+            self::assertSame([], $this->files(), "Sonarr's placeholder title " . $placeholder . ' counts nothing.');
+        }
         $this->exec("UPDATE mediamanager_entries SET title = '' WHERE media_entry_id = 1020");
         self::assertSame([], $this->files(), 'Sonarr gives the episode no title to compare with.');
     }

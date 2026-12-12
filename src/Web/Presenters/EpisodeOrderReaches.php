@@ -240,8 +240,8 @@ final class EpisodeOrderReaches
 
     /**
      * A Plex server's panel. Set in Plex says what Plex would show in the card's order, without the
-     * count the season table shows, and says before its button when that is fewer files than Plex
-     * shows right now. What Plex gets of a TVDB order it shows the series in is said only on the
+     * count the season table shows, from the read of Plex's own list of the order the Set dialog
+     * kept, or that it has not read that list yet. What Plex gets of a TVDB order it shows the series in is said only on the
      * card of that order, because it is about the order Plex uses and not the card's. Where Plex
      * has not listed TMDB's orders for the series yet, the panel offers Tabularr's own refresh
      * of the series in Plex, or says Refresh in Plex with how where Tabularr knows no connection to
@@ -253,7 +253,7 @@ final class EpisodeOrderReaches
     {
         $shows = self::shows($row, $server);
         $panel = static fn(string $state, string $why = '', ?EpisodeOrderPanelAction $action = null, string $wish = '', bool $predicts = false): EpisodeOrderReach => new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, $state, $why, $action, $server->logo, $wish, connection: $server->connectionKey, typeLabel: $server->typeLabel !== '' ? $server->typeLabel : 'Plex', predicts: $predicts);
-        $set = static function (string $failed, string $wish) use ($panel, $server, $line, $shows, $row, $dates, $tvdb): EpisodeOrderReach {
+        $set = static function (string $failed, string $wish) use ($panel, $server, $line, $row, $dates, $tvdb): EpisodeOrderReach {
             $no = self::noCount($line);
             if ($no !== null) {
                 return $panel($no[0], $no[1]);
@@ -263,8 +263,9 @@ final class EpisodeOrderReaches
                 ? $panel(EpisodeOrderReach::ACTION, $failed, EpisodeOrderPanelAction::SetInPlex, $wish)
                 : $panel(EpisodeOrderReach::ACTION, $would, EpisodeOrderPanelAction::SetInPlex, $wish, $server->connectionKey !== '');
 
+            // Plex numbers a TMDB order by its own list of it, which only the Set dialog's read counts, so the panel's line
+            // from that read says how many files become right, and no count of Tabularr's own of the order is held against it.
             $warn = implode(' ', array_filter([
-                self::fewerInOrder($shows, $line, $server->name),
                 $tvdb && !in_array($row->status, ['', self::ENDED], true) ? EpisodeOrderLine::tvdbContinuingCost($dates) : '',
                 self::hintsOfAnother($row->hintsOrder, $line->plexOrderId($tvdb ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb)),
             ], static fn(string $part): bool => $part !== ''));
@@ -272,7 +273,8 @@ final class EpisodeOrderReaches
             return $warn !== '' ? $reach->withWarn($warn) : $reach;
         };
         if ($server->line === $card && $server->state === '') {
-            if ($shows !== null && $shows->allCorrect()) {
+            // A server still applying the order has no count yet, so it says Set until a read finds every file right.
+            if ($shows !== null && $shows->allCorrect() && !$shows->applying()) {
                 // One of TVDB's orders gets nothing new in Plex, so the panel of the order Plex shows says so too.
                 return $panel(EpisodeOrderReach::DONE, $tvdb ? EpisodeOrderLine::tvdbShownNote($dates) : '');
             }
@@ -358,7 +360,7 @@ final class EpisodeOrderReaches
         $type = $server->typeLabel !== '' ? $server->typeLabel : $server->name;
         $panel = static fn(string $state, string $why = '', ?EpisodeOrderPanelAction $action = null, string $wish = ''): EpisodeOrderReach => new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, $state, $why, $action, $server->logo, $wish, connection: $server->connectionKey, typeLabel: $type);
         if ($server->line === $card && $server->state === '') {
-            return $shows !== null && $shows->allCorrect() ? $panel(EpisodeOrderReach::DONE) : self::inUse($server, $shows, $panel, null);
+            return $shows !== null && $shows->allCorrect() && !$shows->applying() ? $panel(EpisodeOrderReach::DONE) : self::inUse($server, $shows, $panel, null);
         }
         if ($server->state === EpisodeOrderUser::WAITING) {
             return $panel(EpisodeOrderReach::WORKING, $server->line === $card ? 'Tabularr sets this order in ' . $type . '.' : $server->name . ' is being set to another order.');

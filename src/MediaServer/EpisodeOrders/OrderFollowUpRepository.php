@@ -6,9 +6,11 @@ namespace App\MediaServer\EpisodeOrders;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -100,6 +102,38 @@ class OrderFollowUpRepository
         }
 
         return Result::successWithArray($due, '', LogLevel::Debug);
+    }
+
+    /**
+     * When each of these series is read again on each connection whose server does not show its new
+     * order yet, as a Unix time, by title and then by the connection's row id. A series with no
+     * follow-up is left out, so its server shows the new order, or its last read was made.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, array<int, int>>>
+     */
+    public function nextReads(array $titleIds): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithArray([], '', LogLevel::Debug);
+        }
+        $titles = SqlBoundList::in('media_title_id', array_values(array_unique($titleIds)), new SqlPlaceholderAllocator());
+        /* sql-identifier: the bound list is a placeholder list of this method */
+        $rows = $this->runner->fetchAll(
+            'SELECT media_title_id, connection_id, next_read_at FROM "runtime"."mediaserver_order_follow_ups" WHERE ' . $titles->sql,
+            $titles->bindings,
+            'episode order follow-ups of series',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $next = [];
+        foreach ($rows->getValue() as $row) {
+            $next[RowCast::int($row['media_title_id'] ?? null)][RowCast::int($row['connection_id'] ?? null)] = DbClock::parse(RowCast::string($row['next_read_at'] ?? null)) ?? 0;
+        }
+
+        return Result::successWithArray($next, '', LogLevel::Debug);
     }
 
     /**

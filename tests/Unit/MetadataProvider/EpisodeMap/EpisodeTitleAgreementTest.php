@@ -66,8 +66,10 @@ final class EpisodeTitleAgreementTest extends TestCase
             'an article Sonarr does not write'   => ['The Pilot', ['Pilot']],
             'another part'                       => ['Maris Returns 1', ['Maris Returns (2)']],
             'a title longer than Sonarr\'s'      => ['Pilot (1)', ['Pilot']],
-            'a generic title of Sonarr\'s'       => ['Pilot', ['Episode 1']],
-            'a title Sonarr has as TBA'          => ['Pilot', ['TBA']],
+            'a placeholder title of the file\'s'  => ['TBA', ['The Quicksand Girlfriend']],
+            'an episode number of the file\'s'    => ['Episode 2', ['The Quicksand Girlfriend']],
+            'a number that is Sonarr\'s title'    => ['Pilot', ['1984']],
+            'Untitled with more words of Sonarr\'s' => ['Pilot', ['Untitled Draft Ten']],
             'a file of two episodes named for the second' => ['The Second One', ['The First One', 'The Second One']],
             'three dots that cut nothing Sonarr starts with' => ['The Second...', ['The First One']],
         ];
@@ -79,6 +81,37 @@ final class EpisodeTitleAgreementTest extends TestCase
     {
         self::assertFalse(EpisodeTitleAgreement::agrees($fileTitle, $titles));
         self::assertTrue(EpisodeTitleAgreement::differs($fileTitle, $titles));
+    }
+
+    /**
+     * A title of Sonarr's that is only a placeholder never makes a file count as named otherwise,
+     * because Rename in Sonarr would write the placeholder over a real title. It is no Same either, because it says nothing.
+     *
+     * @return array<string, array{string, list<string>}>
+     */
+    public static function sonarrPlaceholders(): array
+    {
+        return [
+            'TBA'                         => ['Pilot', ['TBA']],
+            'TBD in lower case'           => ['Pilot', ['tbd']],
+            'TBC'                         => ['Pilot', ['TBC']],
+            'To Be Announced'             => ['Pilot', ['To Be Announced']],
+            'Untitled alone'              => ['Pilot', ['Untitled']],
+            'the word and the number'     => ['Pilot', ['Episode 1']],
+            'the word with a season'      => ['Pilot', ['Season 2, Episode 8']],
+            'a code'                      => ['Pilot', ['S01E01']],
+            'another language'            => ['Pilot', ['Folge 12']],
+            'both sides placeholders'     => ['TBA', ['Episode 4']],
+            'one of two episodes'         => ['The First One + The Second One', ['The First One', 'TBA']],
+        ];
+    }
+
+    /** @param list<string> $titles */
+    #[DataProvider('sonarrPlaceholders')]
+    public function testAPlaceholderTitleOfSonarrsDoesNotDisagree(string $fileTitle, array $titles): void
+    {
+        self::assertFalse(EpisodeTitleAgreement::differs($fileTitle, $titles));
+        self::assertFalse(EpisodeTitleAgreement::agrees($fileTitle, $titles));
     }
 
     /**

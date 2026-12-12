@@ -1137,7 +1137,13 @@ between the titles of a file of several episodes, and a part number reads alike 
 "Part", or alone. A title cut short agrees with the title it starts, with "..." at its end or none,
 because Tabularr's file name shortener writes "..." and Sonarr's {Episode Title:N} cuts a title. A file
 whose name gives no title, an episode Sonarr gives no title, and a file Sonarr does not manage are
-never counted. `RenameInSonarr` asks Sonarr's rename preview when the dialog opens and lists each
+never counted. Neither is a file whose episode Sonarr gives only a placeholder title, by
+`EpisodeTitleAgreement::placeholder()`: "TBA", "TBD", "TBC", one of them spelled out, "Untitled" alone,
+or the word for an episode with its number, as "Episode 5", "Season 2, Episode 8", "Folge 12", or
+"S01E05", in the languages `PlaceholderEpisodeName` knows, because Rename in Sonarr would write the
+placeholder over a real title and Sonarr's next refresh gives the episode its title. A number alone,
+as "1984", is a title. A file whose own title is a placeholder where Sonarr has a real title is
+counted, because renaming it gives it the real title. `RenameInSonarr` asks Sonarr's rename preview when the dialog opens and lists each
 file with the name Sonarr gives it, or keeps. Rename starts Rename Files in Media Manager on the
 listed files by `media_file_ids`, and nothing on a page load asks Sonarr. When a run of that task
 renamed a file, `KeptOrderRepository::forgetSeriesOf()` forgets every media server's kept read of the
@@ -1288,9 +1294,16 @@ does, see `RebuildEpisodeMatchesSystemTaskTest`.
 
 `EpisodeIdConversions` asks for a Converted ID in the provider's own pass, over the series whose
 episodes that pass wrote: a file the map gives none of the provider's episodes, sure on a provider
-whose IDs the port converts, while the provider lists an episode no file has. The answer stays on
-the map's row and is asked again only when the other provider's ID changes or after
-`METADATA_PROVIDER_REFETCH_AGE_DAYS`.
+whose IDs the port converts, while the provider lists an episode no file has. Every file Sonarr
+manages is asked for too, whatever its match says, because the answer is the provider's link to the
+episode Sonarr has the file on, which wins over a title or a date that names another episode, as "A
+file Sonarr manages" below says. TMDB is the one provider that converts, from TheTVDB's IDs, by `/find`, one
+request for each such episode, at most `EPISODE_ID_CONVERSIONS_PER_TITLE` of a series in one pass. An
+answer that names two episodes of the series is kept as none, because it tells neither. The answer
+stays on the map's row and is asked again only when the other provider's ID changes or after
+`METADATA_PROVIDER_REFETCH_AGE_DAYS`. `EpisodeMapRepository::conversions()` gives the map an answer
+only while it is for the episode the entry's match of the other provider is sure of, so an answer
+for an episode the entry no longer holds, as after Sonarr moved the file, is no proof.
 
 The map also counts the files outside the specials, in `episodes_at_number`, `episodes_at_another`,
 `episodes_to_review`, and `episodes_without_match`, and `episodes_fit` is 1 when all are at their own
@@ -1339,6 +1352,12 @@ disagrees.
 
 - `FileEpisode::$managed` says that Sonarr manages the entry's file: the entry has Sonarr's episode
   row, and a media manager in use lists a live file of the entry, `MediaManagerWinningRow::listsFile()`.
+  The Sonarr sync deletes the `mediamanager_files` rows of a series' live files that Sonarr no longer
+  lists once it has read the series whole, the series, its episodes, and its files, with no request
+  failed and every file record looked up, `ServarrSyncService::dropFilesNoLongerListed()`. A read
+  that failed, or a file record a library exclusion keeps from being looked up, deletes nothing. A
+  file whose record Sonarr dropped while it stays on disk is then one Sonarr does not manage, so its
+  own name is its evidence and Choose Episodes offers it. The file and the identity chain stay.
   Tabularr does not store which Sonarr episode a file is on, so it reads the file's place from the
   entry the file is on, the season and number of its name, which Sonarr's import gave it.
 - On TheTVDB's aired order, `EpisodeMapTitle::$sonarrOrder`, `EpisodeMatchRun::bySonarr()` gives each
@@ -1346,7 +1365,13 @@ disagrees.
   and the match is `sure` with the `Sonarr` proof and whatever else agrees, Sonarr's name and date
   among them, and nothing refutes it. On TheTVDB's randomized aired order it stays sure, because the
   proof says which episode the file is, `EpisodeProof::identifies()`.
-- On any other order, TMDB's or a DVD or absolute order Tabularr is set to, the file finds its episode
+- On a TMDB order, `EpisodeMatchRun::byLink()` gives the file, sure, the TMDB episode TMDB itself
+  links to the TheTVDB episode Sonarr has it on, its converted ID, with the `Converted ID` and `Sonarr`
+  proofs, even where TMDB's title or date of that episode differ from Sonarr's, as TMDB's "Untitled
+  Draft Ten" for Frasier's S11E10 does. Every TMDB order follows from that episode. Only a file whose
+  TheTVDB episode TMDB links to no episode, or to more than one, finds its episode as on another order
+  below, and its match waits for a person where the titles and dates disagree.
+- On any other order, a DVD or absolute order Tabularr is set to, the file finds its episode
   by Sonarr's name and date, as a sure match of TheTVDB's episode does, and its converted ID follows
   from TheTVDB's match. The title in its file name is no evidence, so neither `overrule()`,
   `byTitleElsewhere()`, nor a title beside it moves the file, and no other file's title takes its
