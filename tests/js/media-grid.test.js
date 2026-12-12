@@ -1356,6 +1356,35 @@ describe("MediaGrid cut cells", () => {
         expect(drawnAt(grid, 63)).toBe("ASS | SR\u2026");
         expect(drawnAt(grid, 70)).toBe("ASS | SRT\u2026");
     });
+
+    it("gives a flag the ellipsis falls on its place, as a table cell's ellipsis takes an image's, so a Subtitle Language cell cut at a flag still ends with one", () => {
+        const {grid} = mount(block(1, 1, 1));
+        vi.spyOn(grid.probe, "style").mockReturnValue(/** @type {any} */ ({paddingLeft: 0, paddingRight: 0, font: "14px sans", color: "#000"}));
+        const images = vi.spyOn(grid, "drawImage").mockImplementation(() => {});
+        const flag = (/** @type {number} */ x) => ({t: "img", x, w: 16, h: 12, src: "/flags/us.svg"});
+        const text = (/** @type {string} */ s, /** @type {number} */ x) => ({t: "text", x, w: s.length * 7, s, font: "14px sans", color: "#000"});
+        const ops = [flag(0), text("EN", 22), text(" ", 36), text("|", 43), text(" ", 50), flag(57), text("EN", 79)];
+        const ctx = /** @type {any} */ (grid.ctx);
+        /** @type {{text: string, x: number}[]} */
+        const drawn = [];
+        ctx.fillText = (/** @type {string} */ s, /** @type {number} */ x) => {
+            drawn.push({text: s, x});
+        };
+
+        // The second flag ends at 73 pixels, past the room the ellipsis leaves in 75, so the
+        // ellipsis takes the flag's place.
+        grid.drawLayout({ops, clip: false}, "cell", 0, 0, 75, false, 0);
+        expect(drawn.map((op) => op.text).join("")).toBe("EN | \u2026");
+        expect(drawn.at(-1)?.x).toBe(57);
+        expect(images).toHaveBeenCalledTimes(1);
+
+        // In 80 the flag fits, and the ellipsis stands after it, where the cut language starts.
+        drawn.length = 0;
+        images.mockClear();
+        grid.drawLayout({ops, clip: false}, "cell", 0, 0, 80, false, 0);
+        expect(drawn.map((op) => op.text).join("")).toBe("EN | \u2026");
+        expect(images).toHaveBeenCalledTimes(2);
+    });
 });
 
 describe("MediaGrid style icons", () => {
