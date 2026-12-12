@@ -524,11 +524,11 @@ final class NewSubtitleAlertsTest extends TestCase
     }
 
     /**
-     * The owner's case: the end of the last cue, the comparison with the subtitle already in the
-     * library, and the check against the audio all find the speed 23.976 to 25, so the row shows
-     * one chip that names each check in its tooltip. The chip opens Basic Sync with the
-     * comparison's change, Review still marks Basic Sync and Sync to Audio, and the Alerts filter
-     * still finds the row under Timing and Speech.
+     * A row seen in a real library: the end of the last cue, the comparison with the subtitle
+     * already in the library, and the check against the audio all find the speed 23.976 to 25, so
+     * the row shows one chip that names each check in its tooltip. The chip opens Basic Sync with
+     * the comparison's change, Review still marks Basic Sync and Sync to Audio, and the Alerts
+     * filter still finds the row under Timing and Speech.
      */
     public function testThreeChecksThatFindTheSameSpeedShowOneChipThatNamesEachCheck(): void
     {

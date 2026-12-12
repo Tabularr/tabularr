@@ -29,7 +29,7 @@ use Tests\Support\Subtitles\SubtitleTextLanguages;
  * A New Subtitles row whose checks find the same speed change shows it in one chip, with the
  * Basic Sync and Sync to Audio buttons beside it, and the strip of Edit Subtitles shows the same
  * one chip. Checks that find different changes keep a chip each, and the end of the last cue
- * alone shows its own chip as before. The owner's row of 2026-12-12 showed Speed 23.976 to 25
+ * alone shows its own chip as before. Such a row once showed Speed 23.976 to 25
  * three times.
  */
 final class NewSubtitleSpeedChipsTest extends TestCase

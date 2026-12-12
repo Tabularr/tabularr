@@ -331,9 +331,9 @@ final class SubtitleCleanerTest extends TestCase
     }
 
     /**
-     * The owner's two closing credits name captioning companies that put formal credits in
-     * real subtitles, so Keep Company Credits keeps them at the options Clean Subtitle Files
-     * runs with by default, while the ad beside them goes.
+     * Two closing credits from a real subtitle name captioning companies that put formal credits in
+     * real subtitles, so Keep Company Credits keeps them at the options Clean Subtitle Files runs
+     * with by default, while the ad beside them goes.
      */
     public function testTheCaptioningCompaniesTheKeepListNamesStayWithTheDefaultOptions(): void
     {
