@@ -400,10 +400,13 @@ class SetEpisodeOrderPreview
         $server = $this->servers->through($plain, $timed);
         $shows = $this->planner->shows($server, $target)->log($this->resultHandler, __METHOD__);
         if ($shows->isFailure()) {
-            return $orders->lacked() ? null : Result::successWithObject(new OrderPreview($target->titleId, $target->name, [], null, $this->notReadOf($round, $plain, $shows), null, server: $plain->typeLabel()), '', LogLevel::Debug);
+            $preview = new OrderPreview($target->titleId, $target->name, [], null, $this->notReadOf($round, $plain, $shows), null, server: $plain->typeLabel(), refused: $shows->isInvalidArgumentFailure());
+
+            return $orders->lacked() ? null : Result::successWithObject($preview, '', LogLevel::Debug);
         }
         $orderId = null;
         $problem = '';
+        $refused = false;
         if ($wish !== null) {
             $change = $wish->kind === OrderWishKind::Undo ? $this->change($round, $plain, $shows->getValue()[0]->guid) : Result::successWithArray([null, false], '', LogLevel::Debug);
             if ($change->isFailure()) {
@@ -414,9 +417,10 @@ class SetEpisodeOrderPreview
             $resolved = $this->planner->resolve($target, $shows->getValue(), $wish, $found, $elsewhere, $plain->name())->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
             $orderId = $resolved->isSuccess() ? $resolved->getValue() : null;
             $problem = $resolved->isFailure() ? ReaderMessage::of($resolved) : '';
+            $refused = $resolved->isInvalidArgumentFailure();
         }
         $planned = $this->clock->now();
-        $preview = $this->preview($server, $target, $shows->getValue(), $orderId, $problem, $orders->readAt(), $orders->isKept());
+        $preview = $this->preview($server, $target, $shows->getValue(), $orderId, $problem, $orders->readAt(), $orders->isKept(), $refused);
         $planMs = ($this->clock->now() - $planned) * 1000;
         if ($orders->lacked()) {
             return null;
@@ -514,14 +518,16 @@ class SetEpisodeOrderPreview
      *                   now plans a Jellyfin or Emby series from the provider's order as the provider
      *                   lists it now, see {@see EpisodeOrderPlanner::plan()}, and a kept read from the
      *                   copy that read fetched, so drawing a kept read asks no provider.
+     * @param bool $refused Whether `$problem` is the planner's refusal of the wish, which the plan's own refusal replaces.
      */
-    private function preview(OrderServer $server, OrderTarget $target, array $shows, ?string $orderId, string $problem, int $readAt, bool $kept): OrderPreview
+    private function preview(OrderServer $server, OrderTarget $target, array $shows, ?string $orderId, string $problem, int $readAt, bool $kept, bool $refused = false): OrderPreview
     {
         $plan = null;
         if ($orderId !== null) {
             $planned = $this->planner->plan($server, $target, $shows, $orderId, fresh: !$kept)->log($this->resultHandler, __METHOD__);
             $plan = $planned->isSuccess() ? $planned->getValue() : null;
             $problem = $planned->isFailure() ? ReaderMessage::of($planned) : $problem;
+            $refused = $planned->isFailure() ? $planned->isInvalidArgumentFailure() : $refused;
         }
         $lines = $this->review->linesFor($target->titleId)->log($this->resultHandler, __METHOD__);
         // Jellyfin and Emby list kinds of order rather than TMDB's groups, so the closest order is the one of their list that names it.
@@ -547,6 +553,7 @@ class SetEpisodeOrderPreview
             $kept,
             $server->typeLabel(),
             $target->goesOn(),
+            $refused && $problem !== '',
         );
     }
 

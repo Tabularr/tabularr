@@ -69,6 +69,18 @@ final class OrderPredictionTest extends TestCase
         );
     }
 
+    /**
+     * Review 544: where Set Episode Order read the list and refused the order, because the list is
+     * another show's, the panel says only why, because saying Tabularr could not read the list
+     * would be false.
+     */
+    public function testARefusalSaysOnlyWhyTheOrderIsNotSet(): void
+    {
+        $refusal = 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.';
+
+        self::assertSame($refusal, OrderPrediction::sentences(new OrderPreview(1, 'Star Harbor', [], 'tmdbAiring', $refusal, null, refused: true), 'Plex'));
+    }
+
     /** @param list<PlannedEpisode> $episodes */
     private static function preview(array $episodes): OrderPreview
     {

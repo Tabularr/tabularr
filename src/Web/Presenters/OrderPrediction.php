@@ -30,14 +30,19 @@ final class OrderPrediction
     }
 
     /**
-     * The sentence of the panel, or one that says the server's list could not be read, with the
-     * server's problem after it where Tabularr has one.
+     * The sentence of the panel. Where Set Episode Order refused the order, such as because the
+     * server now matches the series to another show, the panel gives the refusal alone, because it
+     * says why. Where Tabularr could not read the server's list, the panel says so, with the server's
+     * problem after it where Tabularr has one.
      *
      * @param string $server The name of the server, such as Plex or Living Room.
      */
     public static function sentences(OrderPreview $preview, string $server): string
     {
         $plan = $preview->plan;
+        if ($plan === null && $preview->refused && $preview->problem !== '') {
+            return $preview->problem;
+        }
         if ($plan === null) {
             return 'Tabularr could not read what ' . $server . ' lists in this order.' . ($preview->problem !== '' ? ' ' . $preview->problem : '');
         }

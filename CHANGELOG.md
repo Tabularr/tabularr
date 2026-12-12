@@ -2816,7 +2816,11 @@ All notable changes to this project are documented here. The format follows
 - **UI — Set Episode Order counts a file right only where the server shows the episode ID Tabularr
   matched.** Its dialog and the Set in Plex, Set in Jellyfin, and Set in Emby panels counted a file
   right by its episode number or episode title alone. Such a file now counts as not known, as on the
-  server's cell, and the dialog says why Tabularr cannot check it.
+  server's cell, and the dialog says in one sentence why Tabularr cannot check such files.
+- **UI — The Set panel of an Episode Matching card says why Set Episode Order refused an order.**
+  Where Set Episode Order read a server's list of the order and refused it, such as because Plex now
+  matches the series to another show, the panel said that Tabularr could not read the list. It now
+  says only why the order is not set.
 - **UI — Each panel of an Episode Matching card says what Tabularr cannot tell yet.** The .plexmatch
   Files, Files on Disk, and provider panels that held only a Not known badge now say what Tabularr
   cannot tell about the clicked order. The Files on Disk panel asks you to set the order in a media
