@@ -255,6 +255,32 @@ final class BatchFileDiscovererCoverageTest extends TestCase
         yield 'Disk walks a filtered run for a person' => ['disk', true, SearchMode::FILESYSTEM, ['mediainfo:Video.Format=HEVC'], SearchMode::FILESYSTEM, true];
         yield 'Library Database lists a filesystem task for a trigger' => ['database', false, SearchMode::FILESYSTEM, [], SearchMode::DATABASE, false];
         yield 'Library Database runs the task query for a trigger' => ['database', false, SearchMode::QUERY, [], SearchMode::QUERY, false];
+        yield 'Automatic reads a database task from the library for a person' => ['automatic', true, SearchMode::DATABASE, [], SearchMode::DATABASE, false];
+        yield 'Automatic walks a database task for a trigger' => ['automatic', false, SearchMode::DATABASE, [], SearchMode::FILESYSTEM, true];
+        yield 'Disk walks a database task for a person' => ['disk', true, SearchMode::DATABASE, [], SearchMode::FILESYSTEM, true];
+    }
+
+    /**
+     * A database task that a person runs on Automatic over a folder outside every library, such
+     * as a work folder that no scan lists, walks it, because the library database lists none of its
+     * files. The same run over a library folder reads the library.
+     */
+    public function testADatabaseTaskWalksAFolderOutsideEveryLibrary(): void
+    {
+        $runOptions = RunOptionsFactory::with(['include_extensions' => ['mkv', 'mp4'], 'directories' => [$this->root . '/Work Folder']]);
+        $runOptions->setStartedByPersonOrSchedule(true);
+        [$discoverer] = $this->discoverer($runOptions, new ProcessState());
+        $processor = self::createStub(ProcessorInterface::class);
+        $processor->method('getDefaultSearchMode')->willReturn(SearchMode::DATABASE);
+        $mode = SearchMode::resolve($runOptions, SearchMode::DATABASE);
+
+        self::assertSame(SearchMode::FILESYSTEM, $discoverer->source($processor, $mode));
+        self::assertContains($this->root . '/Work Folder/staged.mkv', $discoverer->discover($processor, $mode));
+
+        $library = RunOptionsFactory::with(['include_extensions' => ['mkv', 'mp4'], 'directories' => [$this->root . '/Library']]);
+        $library->setStartedByPersonOrSchedule(true);
+        [$reads] = $this->discoverer($library, new ProcessState());
+        self::assertSame(SearchMode::DATABASE, $reads->source($processor, SearchMode::resolve($library, SearchMode::DATABASE)));
     }
 
     /** @param list<string> $filters */

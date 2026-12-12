@@ -148,6 +148,9 @@ the library is read.
   filter compiles and every named folder is inside a library. A folder outside every library
   holds no listed file, so it is walked. Disk, and Automatic for a trigger's run, always walk.
   See [The run's MediaInfo filter](#the-runs-mediainfo-filter).
+- A `database` run of named folders on Automatic that names a folder outside every library, such
+  as a work folder no scan lists, walks for the same reason, so a task whose default is
+  `database` finds the files of a work folder as a walk does.
 
 `SearchMode::walksTargets()` decides by the mode, and `BatchFileDiscoverer::source()` adds the
 filter and names the source the start banner prints. The banner's `File List Source:` line names
@@ -298,4 +301,10 @@ PHP check runs there. A query-mode task whose `getSearchQuery()` returns null re
 file, so the PHP check runs there too.
 
 A task that declares no search mode runs in `filesystem` mode, the default
-`AbstractBatchProcessor` returns.
+`AbstractBatchProcessor` returns. The subtitle tasks that run on subtitle files or on the
+subtitles of videos declare `database` or `query`, so a person's run of one on Automatic reads the
+library rather than walk the disk before it starts: Clean Subtitle Files, Convert Subtitles,
+Cover Burned-in Subtitles, Embed Subtitles, Extract Subtitles, Fix Subtitle Files, Remove ASS Tags
+from SRT Files, Rename Subtitles, and Sync Subtitle Files declare `database`, and
+`SubtitleTasksReadTheLibraryForAPersonTest` holds them to it. Upload Subtitles installs the files
+of its plan through `ProvidesOwnFilesInterface`, so it neither walks nor reads the library.

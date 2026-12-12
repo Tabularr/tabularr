@@ -27,6 +27,8 @@ A subtitle track inside a video can only be edited by writing the whole video ag
 
 ## How it works
 
+A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library is read from the disk.
+
 <!-- task:summary df956d14 -->
 
 1. It reads the video's subtitle tracks. An MKV is read with mkvmerge, and another video from FFprobe's subtitle streams, with the track names from its media information. It keeps the tracks in a language of *Track Languages to Extract* and a format of *Subtitle Formats to Extract* that the *Tracks* options select, English SRT and ASS by default.

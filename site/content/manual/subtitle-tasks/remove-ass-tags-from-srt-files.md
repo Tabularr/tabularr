@@ -31,6 +31,8 @@ Removing a position moves the line to the bottom of the picture. Cues that showe
 
 ## How it works
 
+A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library is read from the disk.
+
 <!-- task:summary 49f1f2b8 -->
 
 1. It takes each SRT file of the run, or each SRT file beside a video the run names.

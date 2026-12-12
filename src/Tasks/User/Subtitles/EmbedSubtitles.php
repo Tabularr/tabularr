@@ -53,6 +53,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackFactory;
 use App\MediaProcessing\Subtitles\Parsing\SubtitleFileReader;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
+use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -925,5 +926,16 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             return false;
         }
         return true;
+    }
+
+    /**
+     * A run a person starts on Automatic reads its files from the library database, as the other
+     * subtitle tasks do, rather than walk the disk before it starts. A folder outside every
+     * library is still walked, and a run that Bazarr or another trigger starts walks as before.
+     */
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::DATABASE;
     }
 }

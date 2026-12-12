@@ -20,6 +20,7 @@ use App\MediaProcessing\Subtitles\Conversion\AssSrtTextConverter;
 use App\MediaProcessing\Subtitles\Conversion\AssTagsKept;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
 use App\MediaProcessing\Subtitles\SubtitleFileInstall;
+use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -178,5 +179,16 @@ class RemoveAssTagsFromSrtFiles extends AbstractBatchProcessor
             return Result::fileSystemFailure('Could not install the changed subtitle')->withCause($installed);
         }
         return Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate()->report($report)->build());
+    }
+
+    /**
+     * A run a person starts on Automatic reads its files from the library database, as the other
+     * subtitle tasks do, rather than walk the disk before it starts. A folder outside every
+     * library is still walked, and a run that Bazarr or another trigger starts walks as before.
+     */
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::DATABASE;
     }
 }

@@ -27,6 +27,7 @@ use App\MediaProcessing\Subtitles\Cover\CoverOutputName;
 use App\MediaProcessing\Subtitles\Cover\CoverPreview;
 use App\MediaProcessing\Subtitles\Cover\CoverTaskOptions as Cover;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
+use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -385,5 +386,16 @@ final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements Tas
     private function options(): array
     {
         return [...self::DEFAULTS, ...$this->taskOptions->all()];
+    }
+
+    /**
+     * A run a person starts on Automatic reads its files from the library database, as the other
+     * subtitle tasks do, rather than walk the disk before it starts. A folder outside every
+     * library is still walked, and a run that Bazarr or another trigger starts walks as before.
+     */
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::DATABASE;
     }
 }

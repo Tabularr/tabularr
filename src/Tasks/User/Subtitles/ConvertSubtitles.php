@@ -19,6 +19,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Subtitles\Conversion\ConvertPreview;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
+use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ItemResult;
@@ -226,5 +227,16 @@ class ConvertSubtitles extends AbstractBatchProcessor
             'shadow' => $this->taskOptions->get('shadow', self::DEFAULT_SHADOW),
             'bottom_margin' => $this->taskOptions->get('bottom_margin', self::DEFAULT_BOTTOM_MARGIN),
         ];
+    }
+
+    /**
+     * A run a person starts on Automatic reads its files from the library database, as the other
+     * subtitle tasks do, rather than walk the disk before it starts. A folder outside every
+     * library is still walked, and a run that Bazarr or another trigger starts walks as before.
+     */
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::DATABASE;
     }
 }

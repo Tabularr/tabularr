@@ -22,6 +22,8 @@ The other way, an SRT file has no style of its own, so each player draws it in i
 
 ## How it works
 
+A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library is read from the disk.
+
 <!-- task:summary a5f62764 -->
 
 1. It takes each subtitle file of the run, or each file beside a video the run names. A run from Sonarr or Radarr names the imported video, and the task works on the subtitle files beside it.
