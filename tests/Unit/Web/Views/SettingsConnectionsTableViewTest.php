@@ -282,6 +282,24 @@ final class SettingsConnectionsTableViewTest extends TestCase
     }
 
     /**
+     * When the library paths could not be read, the Bound To cell of a media manager and a media
+     * server says so, as a Not checked row on the Status page does, rather than Not bound, which
+     * reads as a finding. A row that binds to no path keeps its dash.
+     */
+    public function testBoundToSaysTheLibraryPathsCouldNotBeReadWhenTheyWereNot(): void
+    {
+        $xpath = $this->xpath($this->renderer->render('pages/settings/connections.php', ['libraries' => [], 'libraries_unread' => true] + $this->payload()));
+
+        foreach (['sonarr_main', 'plex_main', 'radarr_main'] as $id) {
+            $cell = '//tr[@data-connection-id="' . $id . '"]//td[contains(@class, "connections-list-bound")]';
+            self::assertSame('Could not read the library paths', Cast::toString($xpath->evaluate('normalize-space(' . $cell . ')')), $id);
+            self::assertSame(1, $this->nodeCount($xpath, $cell . '//*[starts-with(@data-tooltip, "Tabularr could not read the library paths, so it does not know which paths this connection is bound to. The Settings")][contains(@data-tooltip, "Events page shows why the read failed.")]'), $id);
+        }
+        self::assertSame(0, $this->nodeCount($xpath, '//td[contains(@class, "connections-list-bound")]//*[normalize-space()="Not bound"]'));
+        self::assertSame(1, $this->nodeCount($xpath, '//tr[@data-connection-id="tdarr_main"]//td[contains(@class, "connections-list-bound")]/span[contains(@class, "data-table__none")]'), 'Tdarr binds to no path, so it keeps its dash.');
+    }
+
+    /**
      * The column is named Priority, and the section says what it counts, because the list it
      * counts in holds sources that are not connections and gives several connections one place.
      */

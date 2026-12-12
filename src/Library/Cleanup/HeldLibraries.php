@@ -47,7 +47,7 @@ class HeldLibraries
      */
     public function isHeld(): Result
     {
-        $record = $this->record->assessment();
+        $record = $this->record->record();
         if ($record->isFailure()) {
             return $record;
         }
@@ -72,7 +72,7 @@ class HeldLibraries
      */
     public function current(): Result
     {
-        $record = $this->record->assessment();
+        $record = $this->record->record();
         if ($record->isFailure()) {
             return $record;
         }

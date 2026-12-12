@@ -19,6 +19,7 @@ declare(strict_types=1);
  *     follows?: array<string, string>
  * }> $connections
  * @var array<int, array<string, mixed>> $libraries Every library with its paths, for the Bound To column.
+ * @var bool $libraries_unread Whether the library paths could not be read, so the Bound To column cannot say what is bound.
  * @var list<MetadataSource> $metadata_precedence The effective metadata priority order, so a row can state its rank.
  * @var array<string, ConnectionOutage> $connection_outages Each connection the monitor holds unavailable, by id.
  * @var array{deleting?: list<ConnectionDataClear>, clearing?: array<string, ConnectionDataClear>, server_changed?: list<string>, missing?: list<MissingConnection>} $connection_data_states The connections whose data is being deleted, the ones that answer as another server, and the ones missing from config.json.
@@ -59,6 +60,9 @@ use App\Web\Presenters\ViewEscape;
 
 $connections = is_array($connections ?? null) ? $connections : [];
 $libraries = is_array($libraries ?? null) ? $libraries : [];
+// A library list that did not read leaves every count empty, so the Bound To cell says that it
+// could not read the paths, as a Not checked row on the Status page does, rather than Not bound.
+$librariesUnread = ($libraries_unread ?? false) === true;
 /** @var list<MetadataSource> $metadataPrecedence */
 $metadataPrecedence = is_array($metadata_precedence ?? null) ? $metadata_precedence : [];
 /** @var array<string, int> $metadataCounts */
@@ -335,6 +339,8 @@ $missingActions = ViewEscape::jsonAttribute([
                             <?= ViewEscape::escape('As set in ' . ConnectionTypeCatalog::label($type)) ?>
                         <?php elseif (in_array($type, $roles['processing']['types'], true) || $fixedBaseUrl !== null || $followsKinds !== []): ?>
                             <span class="data-table__none">—</span>
+                        <?php elseif ($librariesUnread): ?>
+                            <span data-tooltip="<?= ViewEscape::escape('Tabularr could not read the library paths, so it does not know which paths this connection is bound to. The ' . SettingsPath::Events->value . ' page shows why the read failed.') ?>"><?= Icon::StatusNotChecked->html() ?> Could not read the library paths</span>
                         <?php else: ?>
                             <span class="data-table__none">Not bound</span>
                         <?php endif; ?>

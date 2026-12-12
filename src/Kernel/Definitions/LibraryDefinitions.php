@@ -393,7 +393,9 @@ final class LibraryDefinitions
                 ->constructorParameter('mediaServerScanCoverage', get(\App\MediaServer\MediaServerScanCoverage::class))
                 ->constructorParameter('embeddedTrackChecks', get(\App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks::class))
                 ->constructorParameter('scanChangeFeedStep', get(\App\Library\Scanner\ScanChangeFeedStep::class))
-                ->constructorParameter('libraryRegistry', get(\App\Config\Registry\LibraryRegistry::class)),
+                ->constructorParameter('libraryRegistry', get(\App\Config\Registry\LibraryRegistry::class))
+                ->constructorParameter('metadataProviderDueTitles', get(\App\MetadataProvider\MetadataProviderDueTitles::class))
+                ->constructorParameter('mediaFileScopeRepository', get(\App\Library\Files\MediaFileScopeRepository::class)),
 
             // The map keeps the scores of a series' other orders.
             \App\MetadataProvider\EpisodeMap\EpisodeMapBuilder::class => autowire()
