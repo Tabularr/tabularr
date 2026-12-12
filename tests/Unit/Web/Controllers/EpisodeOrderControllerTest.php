@@ -924,7 +924,17 @@ final class EpisodeOrderControllerTest extends TestCase
             $logger,
             new \App\Core\Utils\DateFormatterFactory(self::createStub(\App\Config\Config::class), new \App\Config\Automatic\AutomaticSettings()),
             $notifier ?? new ProviderMatchesNotifier(self::createConfiguredStub(MercurePublisher::class, ['publishEvent' => Result::success()]), new ResultHandler($logger)),
+            $this->keptReads(),
         );
+    }
+
+    /** The kept reads of Set Episode Order, which hold nothing here, so each card is drawn from its row alone. */
+    private function keptReads(): \App\Web\Services\SetEpisodeOrderPreview
+    {
+        $kept = self::createStub(\App\Web\Services\SetEpisodeOrderPreview::class);
+        $kept->method('withKeptReads')->willReturnArgument(0);
+
+        return $kept;
     }
 
     /** @param array<string, string> $query */

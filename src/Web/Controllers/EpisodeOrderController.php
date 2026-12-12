@@ -34,6 +34,7 @@ use App\Web\Services\EpisodeOrderChoices;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\NextEpisodeWarning;
 use App\Web\Services\ProviderMatchesNotifier;
+use App\Web\Services\SetEpisodeOrderPreview;
 use App\Web\Services\TitleModalArt;
 use App\Web\Services\WrongEpisodeReview;
 use App\Web\Templating\ViewRenderer;
@@ -57,6 +58,7 @@ final class EpisodeOrderController
         private readonly LoggerInterface $logger,
         private readonly DateFormatterFactory $dates,
         private readonly ProviderMatchesNotifier $matchesChanged,
+        private readonly SetEpisodeOrderPreview $keptReads,
     ) {}
 
     /**
@@ -269,7 +271,7 @@ final class EpisodeOrderController
         $viewGroup = $request->getStringQuery('view_group');
 
         return Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
-            'row' => $row->getValue(),
+            'row' => $this->keptReads->withKeptReads($row->getValue()),
             'cardOrder' => $request->getStringQuery('card_order'),
             'viewGroup' => $viewGroup,
             'serverNow' => $this->serverHalfNow($titleId, $viewGroup),
@@ -301,7 +303,7 @@ final class EpisodeOrderController
         }
 
         return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
-            'row' => $row->getValue(),
+            'row' => $this->keptReads->withKeptReads($row->getValue()),
             'cardOrder' => $cardOrder,
             'viewGroup' => $viewGroup,
             'serverNow' => $this->serverHalfNow($titleId, $viewGroup),

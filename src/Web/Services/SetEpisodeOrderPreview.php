@@ -34,6 +34,8 @@ use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowRefresh;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\OrderPreview;
 
 /**
@@ -196,6 +198,51 @@ class SetEpisodeOrderPreview
         }
 
         return Result::successWithArray($previews, '', LogLevel::Debug);
+    }
+
+    /**
+     * What the server shows of the series by the read the dialog kept, as a card's cell and panel
+     * count it, or null where no read is kept, it holds no episode of the series, or a sync stored a
+     * change to one of the series' episodes there after it, because the newer read is the count.
+     */
+    public function keptShows(Connection $connection, int $titleId): ?EpisodeServerShows
+    {
+        $rowId = $this->connections->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
+        if ($rowId->isFailure()) {
+            return null;
+        }
+        $states = $this->kept->states($rowId->getValue(), [$titleId])->log($this->resultHandler, __METHOD__);
+        $state = $states->isSuccess() ? $states->getValue()[$titleId] ?? null : null;
+        $synced = $state === null ? null : $this->kept->syncedAt($rowId->getValue(), $titleId)->log($this->resultHandler, __METHOD__);
+        if ($state === null || $synced === null || $synced->isFailure() || $synced->getValue() > $state->readAt) {
+            return null;
+        }
+        $plan = $this->keptShownNow($connection, $titleId);
+
+        return $plan === null ? null : EpisodeServerShows::ofKeptRead($plan, $connection->name, OrderServer::labelOf($connection), $rowId->getValue(), $connection->type, $this->review->readsHints($connection->type));
+    }
+
+    /**
+     * The row of a card drawn on its own, with each media server whose newest read of the series is
+     * the one the dialog kept counted from that read, so the season table's cell and the server's
+     * panel under it read one count. A server whose kept read is older than a sync's change, or gives
+     * no count, keeps what the sync stored.
+     */
+    public function withKeptReads(EpisodeOrderReviewRow $row): EpisodeOrderReviewRow
+    {
+        if ($row->keptReads === []) {
+            return $row;
+        }
+        $kept = [];
+        foreach ($row->usedBy as $user) {
+            $connection = in_array($user->connectionId, $row->keptReads, true) && $user->connectionKey !== '' ? $this->keptConnection($user->connectionKey) : null;
+            $shows = $connection === null ? null : $this->keptShows($connection, $row->titleId);
+            if ($shows !== null) {
+                $kept[$user->connectionId] = $shows;
+            }
+        }
+
+        return $row->withKeptShows($kept);
     }
 
     /**

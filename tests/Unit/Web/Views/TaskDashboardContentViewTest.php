@@ -43,7 +43,7 @@ final class TaskDashboardContentViewTest extends TestCase
             'jobs' => [$job], 'activeJobs' => [$job], 'summary' => new TaskHistorySummary(['queued' => 1]),
             'dateFormatter' => new \App\Core\Utils\DateFormatter('iso', 'America/Los_Angeles'),
         ]);
-        self::assertSame(2, substr_count($html, 'Jellyfin &amp; Emby: 12 files in 1 title (Scrubs). Read 2 of 6. Starts 2026-10-16 15:04:00'));
+        self::assertSame(2, substr_count($html, 'Jellyfin &amp; Emby: 12 files in 1 title (Scrubs). Read 2 of 6. Starts 2026-10-16 at 15:04'));
         self::assertStringNotContainsString('Jellyfin & Emby:', $html);
     }
 

@@ -12,11 +12,19 @@ use App\MediaServer\EpisodeOrders\ShownAs;
 
 /**
  * What one media server shows of one series on Metadata Matches' Episode Matching area: how many of the
- * series' files it holds, and how many of them it shows as another episode or as none. The specials
- * are counted apart, because Tabularr counts no special in an episode order, so no order fixes one.
+ * series' files it holds, how many of them it shows as another episode or as none, how many of them
+ * Tabularr cannot tell the episode of, and how many files on disk it holds no episode of. The
+ * specials are counted apart, because Tabularr counts no special in an episode order, so no order
+ * fixes one. A card's season table cell and the server's panel under it both read this one count,
+ * so the two never disagree.
  */
 final readonly class EpisodeServerShows
 {
+    /**
+     * @param int $unknown The files it holds whose episode Tabularr cannot tell, which Set Episode
+     *                     Order in Media Servers says Not known of.
+     * @param int $notHeld The files on disk, specials left out, that the server holds no episode of.
+     */
     public function __construct(
         public int $connectionId,
         public string $name,
@@ -27,46 +35,55 @@ final readonly class EpisodeServerShows
         public bool $readsHints = false,
         public string $typeLabel = '',
         public int $specials = 0,
+        public int $unknown = 0,
+        public int $notHeld = 0,
     ) {}
 
     /**
+     * What a sync stored of the server's episodes of the series, where the season table counts
+     * `$onDisk` files on disk outside the specials, so each file the server holds no episode of is missing.
+     *
      * @param array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials?: int} $row
      * @param bool $readsHints Whether the server reads the .plexmatch files Tabularr writes.
      * @param string $typeLabel The name of the server's type, such as Jellyfin.
      */
-    public static function of(array $row, bool $readsHints, string $typeLabel): self
+    public static function of(array $row, bool $readsHints, string $typeLabel, int $onDisk = 0): self
     {
-        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['specials'] ?? 0);
+        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['specials'] ?? 0, notHeld: max(0, $onDisk - $row['files']));
     }
 
     /**
      * What the server shows of the series by the read Set Episode Order in Media Servers kept, each
      * file once by its path: how many files it shows as another episode or as none, with a file it
-     * shows in season 0 counted apart as a special, as a sync's count leaves the specials out.
+     * shows in season 0 counted apart as a special, as a sync's count leaves the specials out, and
+     * each file on disk the read lists no episode of counted as missing.
      *
      * @param EpisodeOrderPlan $shownNow The server's episodes, each with what it shows of its file now.
      */
-    public static function ofKeptRead(EpisodeOrderPlan $shownNow, string $name, string $typeLabel): self
+    public static function ofKeptRead(EpisodeOrderPlan $shownNow, string $name, string $typeLabel, int $connectionId = 0, string $service = '', bool $readsHints = false): self
     {
         $special = static fn(PlannedEpisode $episode): bool => $episode->now->season === 0;
         $counted = static fn(ShownAs $shown, bool $ofSpecials): int => $shownNow->files(static fn(PlannedEpisode $episode): bool => $episode->shownNow === $shown && $special($episode) === $ofSpecials);
 
         return new self(
-            0,
+            $connectionId,
             $name,
-            '',
+            $service,
             $shownNow->files(static fn(PlannedEpisode $episode): bool => !$special($episode)),
             $counted(ShownAs::Another, false),
             $counted(ShownAs::Unmatched, false),
-            typeLabel: $typeLabel,
-            specials: $counted(ShownAs::Another, true),
+            $readsHints,
+            $typeLabel,
+            $counted(ShownAs::Another, true),
+            $counted(ShownAs::Unknown, false),
+            $shownNow->notHeld,
         );
     }
 
-    /** Whether every file the server shows as the wrong episode is a special. */
+    /** Whether every file the server shows wrong is a special, and it shows every other file right. */
     public function wrongSpecialsAlone(): bool
     {
-        return $this->wrong() === 0 && $this->specials > 0;
+        return $this->allCorrect() && $this->specials > 0;
     }
 
     /**
@@ -90,18 +107,66 @@ final readonly class EpisodeServerShows
         return $this->another + $this->unmatched;
     }
 
+    /** The files the server shows as no episode, with the files on disk it holds no episode of. */
+    public function missing(): int
+    {
+        return $this->unmatched + $this->notHeld;
+    }
+
+    /** The files the server holds and shows as the right episode. */
+    public function right(): int
+    {
+        return max(0, $this->files - $this->wrong() - $this->unknown);
+    }
+
+    /** Whether the server shows every file on disk as the right episode, specials left out. */
+    public function allCorrect(): bool
+    {
+        return $this->another === 0 && $this->missing() === 0 && $this->unknown === 0;
+    }
+
+    /**
+     * What a card's cell and the chip of the server's panel say of the files it does not show
+     * right, each value apart, with a non-breaking space so a number never wraps apart from its
+     * word: "N wrong", "N missing", and "N not known". Empty where it shows every file right.
+     *
+     * @return list<string>
+     */
+    public function problemValues(): array
+    {
+        $nbsp = "\u{a0}";
+
+        return array_values(array_filter([
+            $this->another > 0 ? CountFormatter::format($this->another) . $nbsp . 'wrong' : '',
+            $this->missing() > 0 ? CountFormatter::format($this->missing()) . $nbsp . 'missing' : '',
+            $this->unknown > 0 ? CountFormatter::format($this->unknown) . $nbsp . 'not' . $nbsp . 'known' : '',
+        ], static fn(string $value): bool => $value !== ''));
+    }
+
     /** What the server shows, after its name. */
     public function sentence(): string
     {
-        $another = CountFormatter::withNoun($this->another, 'file', 'files') . ' as the wrong episode';
-        $unmatched = CountFormatter::withNoun($this->unmatched, 'file', 'files') . ' as no episode';
+        $shown = array_values(array_filter([
+            $this->another > 0 ? CountFormatter::withNoun($this->another, 'file', 'files') . ' as the wrong episode' : '',
+            $this->unmatched > 0 ? CountFormatter::withNoun($this->unmatched, 'file', 'files') . ' as no episode' : '',
+        ], static fn(string $part): bool => $part !== ''));
+        $wrong = implode(' and ', array_filter([
+            $shown === [] ? '' : 'shows ' . implode(' and ', $shown),
+            $this->notHeld > 0 ? 'holds no episode of ' . CountFormatter::withNoun($this->notHeld, 'file', 'files') : '',
+        ], static fn(string $part): bool => $part !== ''));
+        $right = $this->right();
+        if ($this->unknown > 0) {
+            return match (true) {
+                $wrong !== '' => $wrong . ', and Tabularr cannot tell which episode it shows for ' . CountFormatter::withNoun($this->unknown, 'other file', 'other files'),
+                $right > 0 => 'shows ' . CountFormatter::withNoun($right, 'file', 'files') . ' as the right episode, and Tabularr cannot tell which episode it shows for the other ' . CountFormatter::format($this->unknown),
+                default => 'holds ' . CountFormatter::withNoun($this->unknown, 'file', 'files') . ' of this series, and Tabularr cannot tell which episode it shows for ' . ($this->unknown === 1 ? 'it' : 'any of them'),
+            };
+        }
 
         return match (true) {
-            $this->wrong() === 0 && $this->files === 0 => 'holds only specials of this series',
-            $this->wrong() === 0 => $this->files === 1 ? 'shows its file as the right episode' : 'shows all ' . CountFormatter::format($this->files) . ' files as the right episode',
-            $this->unmatched === 0 => 'shows ' . $another,
-            $this->another === 0 => 'shows ' . $unmatched,
-            default => 'shows ' . $another . ' and ' . $unmatched,
+            $wrong !== '' => $wrong,
+            $this->files === 0 => 'holds only specials of this series',
+            default => $this->files === 1 ? 'shows its file as the right episode' : 'shows all ' . CountFormatter::format($this->files) . ' files as the right episode',
         };
     }
 }

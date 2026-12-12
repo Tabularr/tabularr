@@ -168,8 +168,9 @@ final class PlexmatchTasksTest extends TestCase
     /** @return iterable<string, array{PlexmatchNoLine, string}> */
     public static function noLines(): iterable
     {
-        yield 'taken' => [PlexmatchNoLine::Taken, 'No .plexmatch file was written. Each number a line would give belongs to another file, which keeps its own number'];
-        yield 'taken by a file Plex shows right' => [PlexmatchNoLine::TakenShownRight, 'No .plexmatch file was written. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself'];
+        // m519j item 4: both causes mean that each line would take a number another file has, so they share one sentence.
+        yield 'taken' => [PlexmatchNoLine::Taken, 'No .plexmatch file was written, because each line would give a file an episode number that another file already has'];
+        yield 'taken by a file Plex shows right' => [PlexmatchNoLine::TakenShownRight, 'No .plexmatch file was written, because each line would give a file an episode number that another file already has'];
         yield 'unsure' => [PlexmatchNoLine::Unsure, 'No .plexmatch file was written. Each file that is not right by its file name has no sure episode in TMDB Aired'];
         yield 'doubles' => [PlexmatchNoLine::Doubles, 'No .plexmatch file was written. Each file that would need a line holds several episodes, and a line names only one'];
         yield 'not listed' => [PlexmatchNoLine::NotListed, 'No .plexmatch file was written. Plex\'s list of TMDB Aired has the episode of each file it shows wrong at no number or at more than one'];

@@ -2633,6 +2633,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Set Episode Order no longer warns about episodes Jellyfin or Emby shows right.** An episode
+  that Jellyfin holds with only an IMDb ID, or that Emby holds with no ID, now counts as the episode
+  the order lists when its ID, its title, or its air date agrees, so the warning 15 minutes after the
+  change names only files the server shows otherwise, and the dialog's *Shows Now* says the same.
+- **UI — A media server's cell on an Episode Matching card says All correct only when it is.** The
+  cell said *All correct* where the server showed files as no episode or Tabularr could not tell
+  which episode it showed. It now counts them, as *N wrong*, *N missing*, or *N not known*, and the
+  server's panel under the table reads the same count, so the cell and the panel never disagree.
+- **UI — Write .plexmatch Files says plainly why it wrote no file.** Where each line would take a
+  number that another file has, the card's tooltip and the task's row say "No .plexmatch file was
+  written, because each line would give a file an episode number that another file already has."
+- **Tasks — A queued run says when it starts in the app's time format.** The card of a queued run,
+  such as Finish Media Server Reads, said "Starts 2026-12-11 21:01:26", and now says "Starts at 9:01
+  PM", as its log line does.
 - **UI — A media server's cell on an Episode Matching card says what Set Episode Order read.** After
   Set Episode Order in Media Servers read a series, the cell of the order the server shows it in
   said *Not read yet* until the next sync. It now counts from that read, as *All correct*, *N wrong*,
