@@ -244,11 +244,13 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                         <div class="pm-reach__state">
                             <?php if ($panel->state === EpisodeOrderReach::DONE): ?>
                                 <?= Badge::html('Done', BadgeTone::Success, icon: Icon::StatusCompleted) ?>
+                            <?php elseif ($panel->state === EpisodeOrderReach::IN_USE): ?>
+                                <?php // The order is set on the server, which does not show every file right or is still applying it, so the chip says Set with no count, and only Done has the check.?>
+                                <?= Badge::html($panel->stateWords(), BadgeTone::Info, icon: Icon::EpisodeOrder) ?>
                             <?php elseif ($panel->state === EpisodeOrderReach::WORKING): ?>
                                 <?= Badge::open(BadgeTone::Neutral, attributes: ['data-order-waiting' => true]) . Spinner::html() . 'Working' . Badge::close() ?>
                             <?php elseif ($panel->state !== EpisodeOrderReach::ACTION): ?>
-                                <?php // A server whose files the season table's cell counts has no chip, because a panel repeats no count the table shows.?>
-                                <?php if ($panel->action !== EpisodeOrderPanelAction::FetchOrders && $panel->state !== EpisodeOrderReach::IN_USE): ?>
+                                <?php if ($panel->action !== EpisodeOrderPanelAction::FetchOrders): ?>
                                     <?= Badge::html($panel->stateWords(), match ($panel->state) { EpisodeOrderReach::NOT_NEEDED, EpisodeOrderReach::NOT_YET, EpisodeOrderReach::NOT_KNOWN, EpisodeOrderReach::NOT_READ => BadgeTone::Neutral, default => BadgeTone::Info }) ?>
                                 <?php endif; ?>
                             <?php endif; ?>

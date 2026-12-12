@@ -2804,6 +2804,10 @@ All notable changes to this project are documented here. The format follows
   spinning icon and Updating, its tooltip, the server's line on the card, and the dialog say when
   Tabularr reads the series again, and the counts then appear by themselves, the cell always
   showing the dialog's own read.
+- **UI — A media server's panel on an Episode Matching card says Set where the order is set but
+  not every file is right.** Such a panel had no chip, only its sentence. It now has a Set chip
+  with an episode order's icon, without a count, on Plex, Jellyfin, and Emby alike and while the
+  server is still updating, and Done still means that every file is right.
 - **UI — An Episode Matching card says only what it checked about Plex and the next episode.** The
   Set in Plex panel no longer warns that Plex would show fewer files right, which it took from
   Tabularr's own count of the order rather than from Plex's list, and the warning of the next

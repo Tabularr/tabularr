@@ -273,7 +273,8 @@ final class EpisodeOrderReaches
             return $warn !== '' ? $reach->withWarn($warn) : $reach;
         };
         if ($server->line === $card && $server->state === '') {
-            if ($shows !== null && $shows->allCorrect()) {
+            // A server still applying the order has no count yet, so it says Set until a read finds every file right.
+            if ($shows !== null && $shows->allCorrect() && !$shows->applying()) {
                 // One of TVDB's orders gets nothing new in Plex, so the panel of the order Plex shows says so too.
                 return $panel(EpisodeOrderReach::DONE, $tvdb ? EpisodeOrderLine::tvdbShownNote($dates) : '');
             }
@@ -359,7 +360,7 @@ final class EpisodeOrderReaches
         $type = $server->typeLabel !== '' ? $server->typeLabel : $server->name;
         $panel = static fn(string $state, string $why = '', ?EpisodeOrderPanelAction $action = null, string $wish = ''): EpisodeOrderReach => new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, $state, $why, $action, $server->logo, $wish, connection: $server->connectionKey, typeLabel: $type);
         if ($server->line === $card && $server->state === '') {
-            return $shows !== null && $shows->allCorrect() ? $panel(EpisodeOrderReach::DONE) : self::inUse($server, $shows, $panel, null);
+            return $shows !== null && $shows->allCorrect() && !$shows->applying() ? $panel(EpisodeOrderReach::DONE) : self::inUse($server, $shows, $panel, null);
         }
         if ($server->state === EpisodeOrderUser::WAITING) {
             return $panel(EpisodeOrderReach::WORKING, $server->line === $card ? 'Tabularr sets this order in ' . $type . '.' : $server->name . ' is being set to another order.');

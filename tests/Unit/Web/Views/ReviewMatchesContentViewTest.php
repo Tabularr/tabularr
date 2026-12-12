@@ -341,6 +341,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $open = $card('themoviedb|alternate:g1');
         self::assertStringNotContainsString('pm-reach__fact', $open, 'No panel repeats the count the table shows (m507a item 4).');
         self::assertStringContainsString('Plex Main shows this series in this order.', $open);
+        self::assertMatchesRegularExpression('~<div class="pm-reach__state">\s*<span class="badge[^"]*"[^>]*><i class="fa-solid fa-list-ol[^"]*" aria-hidden="true"></i>\s*Set</span>~', $open, 'Round 2 item 9: the order is set on Plex, so its panel\'s chip says Set with an episode order\'s icon, and no count.');
         self::assertStringNotContainsString('as the wrong episode.', $open, 'The panel repeats no count the table shows, in its sentence either.');
         self::assertMatchesRegularExpression('~data-season-name="TMDB Seasons">.*?' . preg_quote($plexCell . "\n", '~') . '\s*' . preg_quote($jellyfinCell, '~') . '~s', $open, 'Each server says what it shows in its own column, on the row of the order it uses.');
         $closed = $card('');
