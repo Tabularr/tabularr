@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Housekeeping;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Core\Files\EndedOutputTemps;
 use App\Core\Files\HeldOutputTemps;
 use App\Core\Files\TempFileRegistry;
 use App\Core\Files\WritePolicy;
@@ -195,12 +196,15 @@ final class TempDirectorySweeperTest extends TestCase
         $result = (new TempDirectorySweeper(
             $config,
             new DirectoryTools(self::createStub(LoggerInterface::class)),
-            $registry,
-            $this->held([]),
-            $this->writePolicy(WriteVerdict::allowed()),
-            new ResultHandler(self::createStub(LoggerInterface::class)),
+            new EndedOutputTemps(
+                $registry,
+                $this->held([]),
+                $this->writePolicy(WriteVerdict::allowed()),
+                \Tests\Support\FileTransferFactory::crossDevice(),
+                new ResultHandler(self::createStub(LoggerInterface::class)),
+                self::createStub(LoggerInterface::class),
+            ),
             self::createStub(LoggerInterface::class),
-            \Tests\Support\FileTransferFactory::crossDevice(),
         ))->run();
 
         self::assertTrue($result->isSuccess());
@@ -435,7 +439,7 @@ final class TempDirectorySweeperTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('getTempDir')->willReturn($this->tempDir);
         $logger = self::createStub(LoggerInterface::class);
-        $sweeper = new TempDirectorySweeper($config, new DirectoryTools($logger), $registry, $this->held([]), $this->writePolicy(WriteVerdict::allowed()), new ResultHandler($logger), $logger, \Tests\Support\FileTransferFactory::crossDevice());
+        $sweeper = new TempDirectorySweeper($config, new DirectoryTools($logger), new EndedOutputTemps($registry, $this->held([]), $this->writePolicy(WriteVerdict::allowed()), \Tests\Support\FileTransferFactory::crossDevice(), new ResultHandler($logger), $logger), $logger);
 
         $result = $sweeper->run();
 
@@ -485,12 +489,15 @@ final class TempDirectorySweeperTest extends TestCase
         return new TempDirectorySweeper(
             $config,
             new DirectoryTools(self::createStub(LoggerInterface::class)),
-            $registry,
-            $held ?? $this->held([]),
-            $this->writePolicy($verdict ?? WriteVerdict::allowed()),
-            new ResultHandler(self::createStub(LoggerInterface::class)),
+            new EndedOutputTemps(
+                $registry,
+                $held ?? $this->held([]),
+                $this->writePolicy($verdict ?? WriteVerdict::allowed()),
+                \Tests\Support\FileTransferFactory::crossDevice(),
+                new ResultHandler(self::createStub(LoggerInterface::class)),
+                self::createStub(LoggerInterface::class),
+            ),
             self::createStub(LoggerInterface::class),
-            \Tests\Support\FileTransferFactory::crossDevice(),
         );
     }
 

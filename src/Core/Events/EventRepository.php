@@ -88,26 +88,48 @@ class EventRepository
      * the code that logged the failure reads it afterwards, so the batch's own answer, such as a
      * rollback that found no transaction on a full disk, must not take its place.
      *
+     * An entry that replaces stored rows, which the lines of its cause chain made before an
+     * earlier flush, takes their place: a row that stands for one occurrence becomes this entry,
+     * keeping its id and its time, and a row that counts repeats counts one fewer.
+     *
      * @param list<EventEntry> $entries
      * @param string|null $coalesceCutoff UTC `Y-m-d H:i:s.v`; null disables coalescing.
      * @return Result<int> rows written (inserted + coalesced)
      */
     public function insertBatch(array $entries, ?string $coalesceCutoff = null, ?int $lockWaitMs = null): Result
     {
-        /** @var Result<int> */
+        $landed = $this->land($entries, $coalesceCutoff, $lockWaitMs);
+        if ($landed->isFailure()) {
+            return $landed;
+        }
+
+        return Result::successWithInt(count($landed->getValue()), $landed->getMessage(), LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * {@see insertBatch()}, answering the stored row each entry went to, in the order of the
+     * entries, so the buffer can fold a row a later line of the same cause chain names.
+     *
+     * @param list<EventEntry> $entries
+     * @return Result<list<int>>
+     */
+    public function land(array $entries, ?string $coalesceCutoff = null, ?int $lockWaitMs = null): Result
+    {
+        /** @var Result<list<int>> */
         return $this->db->keepingLastError(fn(): Result => $this->insertBatchInOneTransaction($entries, $coalesceCutoff, $lockWaitMs));
     }
 
     /**
-     * {@see insertBatch()}, which keeps the connection's last error around this.
+     * {@see land()}, which keeps the connection's last error around this.
      *
      * @param list<EventEntry> $entries
-     * @return Result<int>
+     * @return Result<list<int>>
      */
     private function insertBatchInOneTransaction(array $entries, ?string $coalesceCutoff, ?int $lockWaitMs): Result
     {
         if ($entries === []) {
-            return Result::successWithInt(0, 'No events to insert.', LogLevel::Debug)
+            return Result::successWithArray([], 'No events to insert.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -155,20 +177,45 @@ class EventRepository
             $this->db->exec('ROLLBACK');
             return Result::databaseFailure($failure)->withCategory(LogCategory::forClass(self::class));
         }
-        $written = 0;
+        $rowIds = [];
         foreach ($entries as $entry) {
+            // The rows of the cause chain this entry folds, each counting one occurrence fewer,
+            // and those that stood for one occurrence alone, which this entry takes the place of.
+            $alone = $this->releaseReplacedRows($entry);
+            if ($alone->isFailure()) {
+                $stmt->close();
+                $this->db->exec('ROLLBACK');
+                return $alone;
+            }
+            $aloneRows = $alone->getValue();
+
             $coalescedInto = $coalesceCutoff === null
                 ? null
                 : $this->coalescibleRowId($entry, $coalesceCutoff);
             if ($coalescedInto !== null) {
                 $bump = $this->bumpRepeat($coalescedInto, $entry->lastAt, $entry->repeatCount);
-                if ($bump->isFailure()) {
+                $gone = $bump->isFailure() ? $bump : $this->deleteRows($aloneRows);
+                if ($gone->isFailure()) {
                     $stmt->close();
                     $this->db->exec('ROLLBACK');
-                    return $bump;
+                    return $gone;
                 }
-                $written++;
+                $rowIds[] = $coalescedInto;
                 continue;
+            }
+
+            if ($aloneRows !== []) {
+                $turned = $this->turnRowInto(array_shift($aloneRows), $entry);
+                $gone = $turned->isFailure() ? $turned : $this->deleteRows($aloneRows);
+                if ($gone->isFailure()) {
+                    $stmt->close();
+                    $this->db->exec('ROLLBACK');
+                    return $gone;
+                }
+                if ($turned->getValue() > 0) {
+                    $rowIds[] = $turned->getValue();
+                    continue;
+                }
             }
 
             $stmt->bindValue(':created_at', $entry->createdAt, SQLITE3_TEXT);
@@ -201,7 +248,7 @@ class EventRepository
             }
             $write->finalize();
             $stmt->reset();
-            $written++;
+            $rowIds[] = $this->db->lastInsertRowID();
         }
 
         if ($this->db->exec('COMMIT') === false) {
@@ -216,7 +263,100 @@ class EventRepository
             return Result::databaseFailure($failure)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithInt($written, 'Events written. rows=' . $written, LogLevel::Debug)
+        return Result::successWithArray($rowIds, 'Events written. rows=' . count($rowIds), LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Counts one occurrence fewer on each stored row `$entry` replaces that counts repeats, and
+     * answers the rows that stood for one occurrence alone, which `$entry` takes the place of.
+     * A row pruned since is in neither.
+     *
+     * @return Result<list<int>>
+     */
+    private function releaseReplacedRows(EventEntry $entry): Result
+    {
+        $alone = [];
+        foreach ($entry->replacesRows as $rowId) {
+            $fewer = $this->runner->execute(
+                'UPDATE "runtime"."events" SET repeat_count = repeat_count - 1 WHERE id = :id AND repeat_count > 1',
+                [':id' => [$rowId, SQLITE3_INTEGER]],
+                'event fold',
+                LogCategory::forClass(self::class),
+            );
+            if ($fewer->isFailure()) {
+                return $fewer;
+            }
+            if ($fewer->getValue() === 0) {
+                $alone[] = $rowId;
+            }
+        }
+
+        return Result::successWithArray($alone, 'Replaced events released.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Turns the stored row `$rowId` into `$entry`, keeping its id and its time, and answers the
+     * id, or 0 when the row is gone, so the entry is inserted instead.
+     *
+     * @return Result<int>
+     */
+    private function turnRowInto(int $rowId, EventEntry $entry): Result
+    {
+        $turned = $this->runner->execute(
+            'UPDATE "runtime"."events"
+             SET level = :level, kind = :type, message = :message, origin = :origin, source_tag = :source_tag,
+                 pid = :pid, job_id = :job_id, repeat_count = :repeat_count, match_key = :match_key,
+                 last_at = MAX(last_at, :last_at, created_at)
+             WHERE id = :id',
+            [
+                ':level' => [$entry->level, SQLITE3_TEXT],
+                ':type' => [$entry->type, SQLITE3_TEXT],
+                ':message' => [$entry->message, SQLITE3_TEXT],
+                ':origin' => [$entry->origin, $entry->origin === null ? SQLITE3_NULL : SQLITE3_TEXT],
+                ':source_tag' => [$entry->sourceTag, SQLITE3_TEXT],
+                ':pid' => [$entry->pid, SQLITE3_INTEGER],
+                ':job_id' => [$entry->jobId, $entry->jobId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                ':repeat_count' => [$entry->repeatCount, SQLITE3_INTEGER],
+                ':match_key' => [$entry->matchKey(), SQLITE3_TEXT],
+                ':last_at' => [$entry->lastAt, SQLITE3_TEXT],
+                ':id' => [$rowId, SQLITE3_INTEGER],
+            ],
+            'event fold',
+            LogCategory::forClass(self::class),
+        );
+        if ($turned->isFailure()) {
+            return $turned;
+        }
+
+        return Result::successWithInt($turned->getValue() > 0 ? $rowId : 0, 'Replaced event turned.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Deletes the stored rows a folded entry stands for beside the one it took the place of.
+     *
+     * @param list<int> $rowIds
+     * @return Result<int>
+     */
+    private function deleteRows(array $rowIds): Result
+    {
+        $deleted = 0;
+        foreach ($rowIds as $rowId) {
+            $gone = $this->runner->execute(
+                'DELETE FROM "runtime"."events" WHERE id = :id',
+                [':id' => [$rowId, SQLITE3_INTEGER]],
+                'event fold',
+                LogCategory::forClass(self::class),
+            );
+            if ($gone->isFailure()) {
+                return $gone;
+            }
+            $deleted += $gone->getValue();
+        }
+
+        return Result::successWithInt($deleted, 'Folded events deleted.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

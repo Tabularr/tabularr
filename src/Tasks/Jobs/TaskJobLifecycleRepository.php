@@ -12,6 +12,7 @@ use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqliteTransactionRunner;
+use App\Core\Files\EndedOutputTemps;
 use App\Core\Lifecycle\StopRecord;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -138,6 +139,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         private readonly UnfinishedFirstScans $unfinishedFirstScans,
         ?StopRecord         $stopRecord = null,
         ?\Closure $probeTimeOf = null,
+        private readonly ?EndedOutputTemps $endedOutputs = null,
     ) {
         $this->stopRecord = $stopRecord ?? StopRecord::forThisInstall();
         $this->probeTimeOf = $probeTimeOf ?? ProcessProbeTime::forOneCheck(...);
@@ -1496,6 +1498,12 @@ class TaskJobLifecycleRepository implements JobCancelRequests
                     // An open Task Dashboard moves the card to History only on a final update,
                     // and no background runner may be watching the run, as after a restart.
                     $this->closingUpdates->publish($jobId);
+                    // The worker never cleaned up after the file it was writing, so its unfinished
+                    // output, as large as that file, is removed from the hidden .tmp folder.
+                    $removed = $this->endedOutputs?->removeOutputsOf($workerPid) ?? 0;
+                    if ($removed > 0) {
+                        $this->logger->info(sprintf('Removed %s task run #%d left unfinished when its worker stopped.', CountFormatter::withNoun($removed, 'output file', 'output files'), $jobId), LogCategory::forClass(self::class));
+                    }
                 }
                 // A dead worker never reached its own terminal sweep.
                 $swept = $this->finalizeUnresolvedJobFiles($jobId, $finalStatus);

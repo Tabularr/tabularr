@@ -390,6 +390,7 @@ final class SubcleanerScoring
                 ?string      $category = null,
                 ?string      $origin = null,
                 ?string      $subtype = null,
+                ?\App\Core\Logging\EventChain $chain = null,
             ): void {}
 
             #[\Override]

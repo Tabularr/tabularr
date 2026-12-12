@@ -42,6 +42,8 @@ final readonly class LogRecord
         public int $jobId = 0,
         public int $sequence = 0,
         public string $requestId = '',
+        /** Ties this line's Events row to the rows its causes made, or null for a line of its own. */
+        public ?EventChain $eventChain = null,
     ) {}
 
     /** The uppercased level name for the line prefix, such as INFO or WARNING. */

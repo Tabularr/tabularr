@@ -32,6 +32,16 @@ final readonly class EventEntry
         public ?int $jobId,
         public int $repeatCount = 1,
         public ?int $id = null,
+        /**
+         * @var list<string> The keys of the cause chains this entry stands for, which an outer
+         *      line names to fold this entry into its own. They live only in the process.
+         */
+        public array $chainKeys = [],
+        /**
+         * @var list<int> The stored rows this entry takes the place of, which its causes' lines
+         *      made before a flush, so the flush turns them into this entry rather than adding it.
+         */
+        public array $replacesRows = [],
     ) {}
 
     /**
@@ -58,8 +68,11 @@ final readonly class EventEntry
         );
     }
 
-    /** This entry standing for one more occurrence, the latest at `$lastAt`. */
-    public function repeated(string $lastAt): self
+    /**
+     * This entry standing for one more occurrence, the latest at `$lastAt`, which carries the
+     * chain keys and replaced rows of `$repeat`, so an outer line can still fold that occurrence.
+     */
+    public function repeated(string $lastAt, ?self $repeat = null): self
     {
         return new self(
             createdAt: $this->createdAt,
@@ -73,6 +86,71 @@ final readonly class EventEntry
             jobId: $this->jobId,
             repeatCount: $this->repeatCount + 1,
             id: $this->id,
+            chainKeys: array_values(array_unique([...$this->chainKeys, ...($repeat->chainKeys ?? [])])),
+            replacesRows: array_values(array_unique([...$this->replacesRows, ...($repeat->replacesRows ?? [])])),
+        );
+    }
+
+    /**
+     * This entry with one occurrence fewer, the one an outer line folded into its own row, and
+     * without the keys `$folded` names. It is null when this entry stood for that occurrence alone.
+     *
+     * @param list<string> $folded
+     */
+    public function withoutOccurrence(array $folded): ?self
+    {
+        if ($this->repeatCount <= 1) {
+            return null;
+        }
+
+        return new self(
+            createdAt: $this->createdAt,
+            lastAt: $this->lastAt,
+            level: $this->level,
+            type: $this->type,
+            message: $this->message,
+            origin: $this->origin,
+            sourceTag: $this->sourceTag,
+            pid: $this->pid,
+            jobId: $this->jobId,
+            repeatCount: $this->repeatCount - 1,
+            id: $this->id,
+            chainKeys: array_values(array_diff($this->chainKeys, $folded)),
+            replacesRows: $this->replacesRows,
+        );
+    }
+
+    /**
+     * This entry in the place of the entries and stored rows of its cause chain: it keeps the
+     * earliest time among them, and stands for their keys and replaces their rows beside its own.
+     *
+     * @param list<self> $causes
+     * @param list<string> $keys
+     * @param list<int> $rows
+     */
+    public function folding(array $causes, array $keys, array $rows): self
+    {
+        $createdAt = $this->createdAt;
+        foreach ($causes as $cause) {
+            $createdAt = min($createdAt, $cause->createdAt);
+            $keys = [...$keys, ...$cause->chainKeys];
+            $rows = [...$rows, ...$cause->replacesRows];
+        }
+
+        return new self(
+            createdAt: $createdAt,
+            lastAt: max($this->lastAt, $createdAt),
+            level: $this->level,
+            type: $this->type,
+            message: $this->message,
+            origin: $this->origin,
+            sourceTag: $this->sourceTag,
+            pid: $this->pid,
+            jobId: $this->jobId,
+            repeatCount: $this->repeatCount,
+            id: $this->id,
+            chainKeys: array_values(array_unique([...$this->chainKeys, ...$keys])),
+            replacesRows: array_values(array_unique([...$this->replacesRows, ...$rows])),
         );
     }
 

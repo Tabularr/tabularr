@@ -33,7 +33,7 @@ final class EventRecorderTest extends TestCase
         $handed = [];
         $repository = $this->createMock(EventRepository::class);
         $repository->expects(self::once())
-            ->method('insertBatch')
+            ->method('land')
             ->willReturnCallback(function (array $entries) use (&$handed) {
                 foreach ($entries as $entry) {
                     self::assertInstanceOf(EventEntry::class, $entry);
@@ -43,7 +43,7 @@ final class EventRecorderTest extends TestCase
                         'sourceTag' => $entry->sourceTag,
                     ];
                 }
-                return Result::successWithInt(count($entries), 'ok', LogLevel::Debug);
+                return Result::successWithArray(range(1, count($entries)), 'ok', LogLevel::Debug);
             });
 
         $announcer = self::createStub(FlushedEventsAnnouncer::class);

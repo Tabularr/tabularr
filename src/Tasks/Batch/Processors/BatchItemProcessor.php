@@ -1172,7 +1172,7 @@ class BatchItemProcessor
         // run that was allowed to write none of its files reads as a filter that matched
         // nothing without it.
         if ($outcome->isSkippedReadOnly()) {
-            $this->processState->incrementTotalSkippedReadOnly();
+            $this->processState->incrementTotalSkippedReadOnly($outcome->report->summary ?? '');
         }
 
         if ($outcome->isSkipped() && $outcome->protectedBy !== null) {

@@ -153,7 +153,7 @@ class MkvMergeProcessor implements RemuxProcessorInterface
             if ($interrupted) {
                 $this->cleanup();
             }
-            return Result::commandFailure('Remuxing failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Remuxing failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         $toolOutput = $this->execCommand->output();
         $problem = ProducedFile::problem($this->tempFile, 'Temporary file was not created or is empty.');

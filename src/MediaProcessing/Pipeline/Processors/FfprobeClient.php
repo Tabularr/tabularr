@@ -208,11 +208,11 @@ class FfprobeClient
         $this->execCommand->clearOutput();
         if ($requireSuccessfulExit && $execResult->isFailure()) {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe could not verify the stream data of ' . LogText::path($path) . ': ' . $execResult->getMessage());
+            return Result::commandFailure('ffprobe could not verify the stream data of ' . LogText::path($path) . ': ' . $execResult->getMessage())->withCause($execResult);
         }
         if ($execResult->isFailure() && $output === '') {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe produced no stream data for: ' . LogText::path($path));
+            return Result::commandFailure('ffprobe produced no stream data for: ' . LogText::path($path))->withCause($execResult);
         }
 
         /** @var array{streams?: array<int, array<string, mixed>>, format?: array<string, mixed>}|null $decoded */

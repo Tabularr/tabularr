@@ -50,6 +50,15 @@ class ProcessState
     private int $totalSkippedReadOnly = 0;
 
     /**
+     * How many of the read-only refusals gave each reason, by the sentence the refused file
+     * reports, such as the library folder Tabularr cannot write to, so the run's closing
+     * sentence can name the real cause rather than a setting the person never chose.
+     *
+     * @var array<string, int>
+     */
+    private array $readOnlyReasons = [];
+
+    /**
      * The third named subset of `totalSkipped`, holding the files skipped because they are
      * outside every library and so have no identity to record a run against. Every one is also
      * counted in `totalSkipped`, as with the two subsets above.
@@ -126,6 +135,7 @@ class ProcessState
         $this->deferredCauses = [];
         $this->deferredPaths = [];
         $this->totalSkippedReadOnly = 0;
+        $this->readOnlyReasons = [];
         $this->totalSkippedOutsideLibrary = 0;
         $this->protectedBy = [];
         $this->totalSkippedRunTimeLimit = 0;
@@ -219,6 +229,12 @@ class ProcessState
         return $this->totalSkippedReadOnly;
     }
 
+    /** @return array<string, int> How many read-only refusals gave each reason, by the sentence the file reports. */
+    public function getReadOnlyReasons(): array
+    {
+        return $this->readOnlyReasons;
+    }
+
     /** The subset of {@see getTotalSkipped()} that is outside every library. */
     public function getTotalSkippedOutsideLibrary(): int
     {
@@ -309,12 +325,17 @@ class ProcessState
     }
 
     /**
-     * Record that a skip was a read-only refusal. Call it alongside
+     * Record that a skip was a read-only refusal, with the sentence the refused file reports
+     * as its reason, or '' when it reports none. Call it alongside
      * {@see incrementTotalSkipped()}, never instead of it.
      */
-    public function incrementTotalSkippedReadOnly(): void
+    public function incrementTotalSkippedReadOnly(string $reason = ''): void
     {
         $this->totalSkippedReadOnly++;
+        $reason = trim($reason);
+        if ($reason !== '') {
+            $this->readOnlyReasons[$reason] = ($this->readOnlyReasons[$reason] ?? 0) + 1;
+        }
     }
 
     public function getTotalBlockedSkipped(): int

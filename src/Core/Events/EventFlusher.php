@@ -131,7 +131,7 @@ class EventFlusher
         // and the announcement still reach the file logs without re-entering this buffer.
         $this->buffer->suppress(true);
         try {
-            $result = $this->repository->insertBatch($entries, $this->coalesceCutoff(), $lockWaitMs);
+            $result = $this->repository->land($entries, $this->coalesceCutoff(), $lockWaitMs);
             if ($result->isFailure()) {
                 if ($lockWaitMs !== null && SqliteBusyRetry::isBusyOrLockedError(0, $result->getMessage())) {
                     $this->buffer->requeue($entries);
@@ -153,6 +153,7 @@ class EventFlusher
                 return;
             }
             $this->resultHandler->log($result, __METHOD__);
+            $this->buffer->landed($entries, $result->getValue());
 
             $this->resultHandler->log($this->announcer->announceFlushed($entries), __METHOD__);
         } finally {
@@ -190,7 +191,7 @@ class EventFlusher
 
         $this->buffer->suppress(true);
         try {
-            $result = $this->repository->insertBatch($entries, $this->coalesceCutoff(), SettingsRegistry::EVENTS_FLUSH_WAIT_MS);
+            $result = $this->repository->land($entries, $this->coalesceCutoff(), SettingsRegistry::EVENTS_FLUSH_WAIT_MS);
             if ($result->isFailure()) {
                 $this->buffer->requeue($entries);
                 if (SqliteBusyRetry::isBusyOrLockedError(0, $result->getMessage())) {
@@ -200,6 +201,7 @@ class EventFlusher
             }
             $this->faultPending = false;
             $this->resultHandler->log($result, __METHOD__);
+            $this->buffer->landed($entries, $result->getValue());
             $this->resultHandler->log($this->announcer->announceFlushed($entries), __METHOD__);
 
             return true;

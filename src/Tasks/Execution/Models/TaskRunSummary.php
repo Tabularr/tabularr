@@ -96,6 +96,11 @@ final readonly class TaskRunSummary implements TaskOutcome
          * task whose rows are titles counts "961 series and movies" and says "not locked".
          */
         public TaskResultWording $words = new TaskResultWording(),
+        /**
+         * @var array<string, int> How many of the read-only refusals gave each reason, by the
+         *      sentence the refused file reports, such as the library folder Tabularr cannot write to.
+         */
+        public array $readOnlyReasons = [],
     ) {}
 
     /** The same run, counted in the task's own words. */
@@ -177,6 +182,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             scopeFileCount: $state->getScopeFileCount(),
             deferred      : $state->getTotalDeferred(),
             readOnly      : $state->getTotalSkippedReadOnly(),
+            readOnlyReasons: $state->getReadOnlyReasons(),
             outsideLibrary: $state->getTotalSkippedOutsideLibrary(),
             deferredCauses: $state->getDeferredCauses(),
             runTimeLimitReachedSeconds: $state->getRunTimeLimitReachedSeconds(),
@@ -386,10 +392,7 @@ final readonly class TaskRunSummary implements TaskOutcome
         // anything it found. It reads as an empty filter otherwise, and unlike a deferral
         // it will read that way again on every retry.
         if ($this->accomplishedNothingBecauseTheLibraryIsReadOnly()) {
-            return sprintf(
-                'Nothing was processed: library access is read only, so %s skipped.',
-                CountFormatter::withNoun($this->readOnly, 'file was', 'files were'),
-            );
+            return $this->readOnlySentence();
         }
 
         // A file outside every library has no identity to record a run against, so it is
@@ -425,6 +428,34 @@ final readonly class TaskRunSummary implements TaskOutcome
         }
 
         return $this->noted(sprintf('Completed: %s.', $this->describeBreakdown()));
+    }
+
+    /**
+     * Why a run that processed nothing skipped its files, as "Nothing was processed, because
+     * Tabularr may not write to 1 file." followed by the reason the files report.
+     *
+     * The reason is what each refused file reports, which names the real cause: the Library
+     * Access setting, a library a person set to read only, or a library folder Tabularr cannot
+     * write to. When the files report several reasons, the row of each file says which.
+     */
+    private function readOnlySentence(): string
+    {
+        $one = $this->readOnly === 1;
+        $sentence = sprintf(
+            'Nothing was processed, because Tabularr may not write to %s.',
+            CountFormatter::withNoun($this->readOnly, 'file', 'files'),
+        );
+        $reasons = array_keys($this->readOnlyReasons);
+        if (count($reasons) === 1 && $this->readOnlyReasons[$reasons[0]] === $this->readOnly) {
+            $reason = rtrim($reasons[0]);
+
+            return $sentence . ' ' . (preg_match('/[.!?]\z/', $reason) === 1 ? $reason : $reason . '.');
+        }
+        if ($reasons === []) {
+            return $sentence;
+        }
+
+        return $sentence . ($one ? '' : ' The row of each file in this run says why.');
     }
 
     /**

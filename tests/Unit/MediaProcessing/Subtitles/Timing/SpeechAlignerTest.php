@@ -399,6 +399,49 @@ final class SpeechAlignerTest extends TestCase
     }
 
     /**
+     * An ASS subtitle lists its typeset signs after its dialogue, and its last line in the file
+     * can start after the video ends, as a chapter note does. The search takes that line out, and
+     * every sign listed after it went with it, so Keep Every Line placed each sign after the line
+     * before it in the file, minutes from where it was shown (guest 1214, 2026-12-12: a sign of
+     * S03E14 at 2:21 written at 22:43). A sign now takes the part of the spoken line nearest it in
+     * time, so an in-sync subtitle's signs are all covered and stay where they are.
+     */
+    public function testASignListedAfterTheDialogueTakesThePartOfTheSpokenLineNearestItInTime(): void
+    {
+        $lines = self::program();
+        $end = intdiv(strlen(self::profile()), 100) * 1_000;
+        $lines[] = [$end + 5_000, $end + 7_000, 'A chapter note past the end'];
+        $last = $lines[count($lines) - 2][1];
+        for ($at = 15_000, $sign = 1; $at < $last; $at += 30_000, $sign++) {
+            $lines[] = [$at, $at + 4_000, '{\pos(320,40)}Sign ' . $sign];
+        }
+
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($lines), null, true, SpeechAligner::VERDICT_UNCHANGED_MS);
+
+        self::assertCount(1, $alignment->parts);
+        self::assertTrue($alignment->parts[0]->movesNothing());
+        self::assertSame([count(self::program()) + 1], $alignment->removedLines(), 'only the line past the end is taken out');
+    }
+
+    /**
+     * An ASS Comment event is shown by no player, so it is no spoken line: one past the end of the
+     * video, such as the OP, ED, and TS chapter markers of the lab's anime, moves with the spoken line
+     * nearest it rather than being taken out and placed after another line.
+     */
+    public function testAnAssCommentEventIsNoSpokenLine(): void
+    {
+        $lines = self::program();
+        $end = intdiv(strlen(self::profile()), 100) * 1_000;
+        $cues = self::cues($lines)->cues;
+        $cues[] = (new CueFactory(new CueAnalyzer()))->create(count($cues), $end + 1_000, $end + 3_000, 'ED')->asComment();
+
+        $alignment = (new SpeechAligner())->align(self::profile(), new CueList($cues), null, true, SpeechAligner::VERDICT_UNCHANGED_MS);
+
+        self::assertSame(count($lines), $alignment->spokenLines);
+        self::assertSame([], $alignment->removedLines());
+    }
+
+    /**
      * The three films listed second, first, third, with the second 30 seconds late: the answer
      * moves the second film's lines back, so every line of the first film, listed after them,
      * starts before them, which is far more than 1% of the lines. Such an answer is refused,

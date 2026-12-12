@@ -249,7 +249,8 @@ final class TaskRunSummaryTest extends TestCase
      * The read-only twin of the busy-files case, and the reason it needs its own sentence:
      * a run that was allowed to write none of its files also reports `0 checked, N skipped
      * of N`, which reads as a filter that matched nothing. Unlike a deferral it will read
-     * that way again on every retry, so the user has to be told what to change.
+     * that way again on every retry, so the user has to be told what to change, which the
+     * reason each file reports names.
      */
     public function testARunThatWasNotAllowedToWriteAnythingSaysSo(): void
     {
@@ -260,8 +261,7 @@ final class TaskRunSummaryTest extends TestCase
         $message = $summary->terminalMessage();
         self::assertStringNotContainsString('Completed', $message);
         self::assertStringContainsString('Nothing was processed', $message);
-        self::assertStringContainsString('library access is read only', $message);
-        self::assertStringContainsString('12 files were skipped', $message);
+        self::assertStringContainsString('Tabularr may not write to 12 files', $message);
     }
 
     /** A run that did its job is not colored by a few read-only skips. */
@@ -550,7 +550,7 @@ final class TaskRunSummaryTest extends TestCase
             (new TaskRunSummary(1, 0, 0, 1, 0, deferred: 1))->terminalMessage(),
         );
         self::assertSame(
-            'Nothing was processed: library access is read only, so 1 file was skipped.',
+            'Nothing was processed, because Tabularr may not write to 1 file.',
             (new TaskRunSummary(1, 0, 0, 1, 0, readOnly: 1))->terminalMessage(),
         );
         self::assertSame(
@@ -562,6 +562,40 @@ final class TaskRunSummaryTest extends TestCase
         self::assertSame(
             'Completed: 1 checked, 1 skipped (1 deferred: 1 recently modified) of 2.',
             (new TaskRunSummary(2, 1, 0, 1, 0, deferred: 1, deferredCauses: ['recent_modification' => 1]))->terminalMessage(),
+        );
+    }
+
+    /**
+     * A run whose files Tabularr may not write names the reason each file reports, which is a
+     * library folder Tabularr cannot write to as often as the Library Access setting, rather than
+     * blaming the setting for a fault the person has to fix.
+     */
+    public function testARunThatMayNotWriteItsFilesNamesTheReasonTheFilesReport(): void
+    {
+        $notWritable = 'Tabularr cannot write to /srv/lib/Anime: Permission denied. Fix the ownership and permissions, or mark this library read only in Settings → Libraries.';
+        $state = new ProcessState();
+        $state->setTotalItems(2);
+        foreach ([1, 2] as $ignored) {
+            $state->incrementTotalSkipped();
+            $state->incrementTotalSkippedReadOnly($notWritable);
+        }
+        self::assertSame(
+            'Nothing was processed, because Tabularr may not write to 2 files. ' . $notWritable,
+            TaskRunSummary::fromProcessState($state)->terminalMessage(),
+        );
+
+        $global = 'Library Access is read only. Change it in Settings → General to allow file changes.';
+        self::assertSame(
+            'Nothing was processed, because Tabularr may not write to 1 file. ' . $global,
+            (new TaskRunSummary(1, 0, 0, 1, 0, readOnly: 1, readOnlyReasons: [$global => 1]))->terminalMessage(),
+        );
+        self::assertSame(
+            'Nothing was processed, because Tabularr may not write to 3 files. The row of each file in this run says why.',
+            (new TaskRunSummary(3, 0, 0, 3, 0, readOnly: 3, readOnlyReasons: [$global => 1, $notWritable => 2]))->terminalMessage(),
+        );
+        self::assertSame(
+            'Nothing was processed, because Tabularr may not write to 1 file. A reason without its period.',
+            (new TaskRunSummary(1, 0, 0, 1, 0, readOnly: 1, readOnlyReasons: ['A reason without its period' => 1]))->terminalMessage(),
         );
     }
 

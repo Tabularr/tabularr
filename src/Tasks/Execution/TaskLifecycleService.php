@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\EndedOutputTemps;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -75,6 +76,7 @@ class TaskLifecycleService
         private readonly StoppedRunEvent $stoppedRunEvent,
         private readonly ProviderLaneStateRepository $providerLaneStates,
         private readonly ?TrackEditLaunchPlanner $trackEditLaunchPlanner = null,
+        private readonly ?EndedOutputTemps $endedOutputs = null,
     ) {}
 
     /**
@@ -569,6 +571,7 @@ class TaskLifecycleService
             // worker still alive saves its own log when it ends.
             $freedItsWorker = false;
             if (self::endedTheJob($forced) && self::presenceOf($worker) === ProcessPresence::Gone) {
+                $this->removeOutputsOfEndedWorker($jobId, $workerPid);
                 $this->forgetLaneStatesOfEndedScans();
                 $this->stoppedRunLog->keep($jobId);
                 $freedItsWorker = in_array($currentStatus, ['starting', 'running'], true);
@@ -624,6 +627,11 @@ class TaskLifecycleService
             ), LogCategory::forClass(self::class));
         }
         $workerIsAlive = $presence !== ProcessPresence::Gone;
+        // A worker the stop ended, or one already gone, never cleaned up after the file it was
+        // writing, so its unfinished output is removed now, while the run says no file was changed.
+        if (!$workerIsAlive && in_array($currentStatus, ['starting', 'running'], true)) {
+            $this->removeOutputsOfEndedWorker($jobId, $workerPid);
+        }
 
         $cancelStatus = 'cancel_requested';
         $isGhostLikeState = in_array($currentStatus, ['starting', 'running'], true) && !$workerIsAlive;
@@ -666,6 +674,23 @@ class TaskLifecycleService
             'worker_pid'   => $workerPid,
             'worker_alive' => $workerIsAlive,
         ], ($cancelStatus === 'canceled' ? 'Canceled job #' : 'Requested cancellation of job #') . $jobId . '.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Removes the output temp files the ended worker `$workerPid` was handed and never installed
+     * or removed, such as the half-written remux of the file Cancel stopped it on, and says so in
+     * the log when there were any.
+     */
+    private function removeOutputsOfEndedWorker(int $jobId, int $workerPid): void
+    {
+        $removed = $this->endedOutputs?->removeOutputsOf($workerPid) ?? 0;
+        if ($removed > 0) {
+            $this->logger->info(sprintf(
+                'Removed %s the canceled task run #%d left unfinished.',
+                CountFormatter::withNoun($removed, 'output file', 'output files'),
+                $jobId,
+            ), LogCategory::forClass(self::class));
+        }
     }
 
     /**

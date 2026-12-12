@@ -22,7 +22,15 @@ final readonly class Cue
         public bool $italic,
         public bool $soundDescription,
         public bool $lyrics,
+        /** False for an ASS `Comment:` event, an authoring note such as a chapter name that no player shows. */
+        public bool $shown = true,
     ) {}
+
+    /** The same cue as an ASS `Comment:` event, which no player shows. */
+    public function asComment(): self
+    {
+        return new self($this->index, $this->startMs, $this->endMs, $this->text, $this->markup, $this->italic, $this->soundDescription, $this->lyrics, false);
+    }
 
     /** The cue's length in milliseconds, never negative. */
     public function durationMs(): int
