@@ -251,6 +251,17 @@ describe("set-episode-order", () => {
         expect(heard).toEqual(["order-list-read-2-plex-1"], "Series 1 was drawn from its kept read, which the card's panel already counts from.");
     });
 
+    it("tells the card of the one series it read when it opens from the card's Set panel", async () => {
+        const root = one(1);
+        views = {1: true};
+        const heard = vi.fn();
+        document.body.addEventListener("order-list-read-1-plex-1", heard);
+        actions["set-episode-order.opened"](root);
+        await settle();
+
+        expect(heard).toHaveBeenCalledTimes(1);
+    });
+
     it("keeps what was kept when Plex cannot say whether it changed, and says so", async () => {
         const root = several([1, 2]);
         kept = {1: row("order:a", {isKept: true}), 2: row("order:b", {isKept: true})};

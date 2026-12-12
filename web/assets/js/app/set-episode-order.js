@@ -404,6 +404,8 @@ async function readUntilWished(root, part) {
     } while (wish !== part.dataset.setOrderWish && dialog() === root);
     if (unanswered(part)) {
         sayWaiting(part, true);
+    } else if (drawn(part)) {
+        tellCard(root, String(part.dataset.setOrderSeries));
     }
     sync(root);
 }
