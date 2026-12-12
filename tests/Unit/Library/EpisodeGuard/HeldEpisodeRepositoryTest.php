@@ -1,0 +1,183 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Library\EpisodeGuard;
+
+use App\Library\EpisodeGuard\HeldEpisodeRepository;
+use App\Library\EpisodeGuard\ShownEpisode;
+use App\Library\EpisodeGuard\ShownEpisodeKind;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
+use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
+use App\MediaServer\EpisodeOrders\OrderResult;
+use App\MediaServer\EpisodeOrders\OrderTarget;
+use App\MediaServer\EpisodeOrders\PlannedEpisode;
+use App\MediaServer\EpisodeOrders\ServerEpisode;
+use App\MediaServer\EpisodeOrders\ShownAs;
+use App\MediaServer\EpisodeOrders\ShowOrder;
+use App\MetadataProvider\MetadataProviderTitles;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\Web\Presenters\OrderPreview;
+use Tests\Support\EpisodeOrderDatabaseTest;
+
+/**
+ * 523-FIX-ORDER-PREVIEW-STAYS-RIGHT: what Set Episode Order reads a file to hold, and the result it
+ * draws from it, on a series shaped like Happy Endings (2011). Its files carry the Blu-ray order's
+ * numbers, so the file S01E02 is named "Bo Fight" where Sonarr numbers The Quicksand Girlfriend,
+ * and Bo Fight and The Quicksand Girlfriend aired on nights of two episodes. The window reads a
+ * file by the wrong episode guard's rules, so a result never calls a file right where the episode
+ * Plex will show is another one than the file holds, and the files it calls wrong afterward are
+ * the files the guard counts once the order is set.
+ */
+final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
+{
+    private const string BLU_RAY = 'tmdbGroup-5df158d13520e80012193b07';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        foreach ([['T2', 1, 2, 'The Quicksand Girlfriend', '2011-04-13'], ['T10', 1, 10, 'Bo Fight', '2011-05-18'], ['T11', 1, 11, 'Barefoot Pedaler', '2011-05-18']] as [$id, $season, $number, $name, $date]) {
+            $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
+                VALUES (1, 0, 'themoviedb', {$season}, {$number}, '{$id}', '{$name}', '{$date}', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        $this->exec("UPDATE mediamanager_entries SET title = 'The Quicksand Girlfriend', release_date = '2011-04-13' WHERE media_entry_id = 1020");
+        $this->orders->offered = [new ShowOrder('tvdbAiring', 'Deprecated - TheTVDB (Aired)'), new ShowOrder(self::BLU_RAY, 'The Movie Database (Blu-ray Order)')];
+        $this->orders->order = 'tvdbAiring';
+        $this->orders->lists[self::BLU_RAY] = ['S01E01' => 'plex://a', 'S01E02' => 'plex://bo', 'S02E01' => 'plex://c', 'S02E02' => 'plex://e'];
+        $this->orders->titles = ['plex://b' => 'The Quicksand Girlfriend', 'plex://bo' => 'Bo Fight'];
+        $shown = $this->orders->shown['900'];
+        $shown[1] = new ServerEpisode('5102', 1, 2, 'plex://b', 'The Quicksand Girlfriend', '2011-04-13', ['tmdb' => ['T2']], ['/data/Some Show/S01E02.mkv']);
+        $this->orders->shown['900'] = array_values($shown);
+    }
+
+    public function testAFileWhoseOwnNameOverrulesSonarrHoldsTheEpisodeTheMapNames(): void
+    {
+        $this->knows('T10', '["Name","Sonarr Differs"]');
+
+        $held = self::assertSucceeded($this->repository()->atPaths(['/tv/Some Show/S01E02.mkv']))['/tv/Some Show/S01E02.mkv'][0];
+
+        self::assertSame('Bo Fight', $held->name, 'File Holds names the episode the map is sure of, not the one Sonarr numbers.');
+        self::assertSame(['Bo Fight'], $held->names, "Sonarr's name is another episode's, so it is no proof.");
+        self::assertSame(['2011-05-18'], $held->dates);
+        self::assertTrue($held->titleNamed);
+        self::assertTrue($held->isSeriesName('Barefoot Pedaler'));
+        self::assertFalse($held->isSeriesName('Tiefes Wasser'), 'A name of no episode of the series may be one in another language.');
+    }
+
+    /**
+     * Before the fix the window read Sonarr's name beside the map's, so The Quicksand Girlfriend agreed
+     * by name now and Bo Fight by its ID afterward, and the file stayed right while File Holds and Will
+     * Show named different episodes.
+     */
+    public function testTheEpisodeAFileHoldsBecomesRightWhereSonarrNamesAnother(): void
+    {
+        $this->knows('T10', '["Name","Sonarr Differs"]');
+        $this->orders->listed['plex://bo'] = ['date' => '2011-05-18', 'ids' => ['tmdb' => ['T10']]];
+
+        $file = $this->fileTwo($this->plan());
+
+        self::assertSame('Bo Fight', $file->held?->name);
+        self::assertSame('Bo Fight', $file->then?->title);
+        self::assertSame(ShownAs::Another, $file->shownNow, 'Plex shows The Quicksand Girlfriend for a file that holds Bo Fight.');
+        self::assertSame(OrderResult::BecomesRight, $file->result);
+    }
+
+    /**
+     * The listing has Bo Fight at the file's number under an ID the file's own episode has, on the
+     * night the file's episode aired too, so neither the ID nor the date tells them apart: the name of
+     * another episode of the series leaves the file not known rather than right.
+     */
+    public function testAnIdThatAgreesBesideTheNameOfAnotherEpisodeIsNoProof(): void
+    {
+        $this->knows('T2', '["Server ID","Name","Date","Place","Number"]');
+        $this->orders->listed['plex://bo'] = ['date' => '2011-04-13', 'ids' => ['tmdb' => ['T2']]];
+
+        $file = $this->fileTwo($this->plan());
+
+        self::assertSame('The Quicksand Girlfriend', $file->held?->name);
+        self::assertSame('Bo Fight', $file->then?->title);
+        self::assertSame(ShownAs::Right, $file->shownNow);
+        self::assertNotContains($file->result, [OrderResult::StaysRight, OrderResult::BecomesRight], 'Will Show names another episode than File Holds.');
+        self::assertSame(OrderResult::Unknown, $file->result);
+    }
+
+    public function testTheFilesTheWindowCallsWrongAfterwardAreTheFilesTheGuardCountsOnceItIsSet(): void
+    {
+        $this->knows('T2', '["Server ID","Name","Date","Place","Number"]');
+        $this->orders->listed['plex://bo'] = ['date' => '2011-05-18', 'ids' => ['tmdb' => ['T10']]];
+        $plan = $this->plan();
+        self::assertSame(OrderResult::BecomesWrong, $this->fileTwo($plan)->result);
+        $server = $this->orderServers()->create($this->connection());
+        self::assertNotNull($server);
+        self::assertSucceeded($server->orders->setOrder($server->connection, $server->baseUrl, $plan->shows[0], self::BLU_RAY));
+        $shownAfter = $this->orders->shown['900'][1];
+        $this->exec("UPDATE connections SET enabled = 1 WHERE id = 2");
+        $this->exec("UPDATE mediaserver_entries SET title = '" . $shownAfter->title . "', tmdb_id = '" . $shownAfter->ids['tmdb'][0] . "', originally_available_at = '" . $shownAfter->date . "', guid = '" . $shownAfter->guid . "' WHERE media_entry_id = 1020");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, tmdb_id, created_at, updated_at) VALUES (1, 2, 'plex', '901', 'plex://show/1', 1, '" . self::NOW . "', '" . self::NOW . "')");
+
+        $guard = array_filter(
+            self::assertSucceeded($this->guard()->suspects([1], false)),
+            static fn(ShownEpisode $episode): bool => $episode->kind() === ShownEpisodeKind::Another,
+        );
+        $target = new OrderTarget(1, 'Some Show', ['900']);
+        $shownNow = self::assertSucceeded($this->planner()->shownNow($server, $target, self::assertSucceeded($this->planner()->shows($server, $target))));
+
+        self::assertSame(1, $plan->notRight(), 'The window counts one file wrong afterward.');
+        self::assertCount($plan->notRight(), $guard, 'The guard counts the same files once the order is set.');
+        self::assertSame($plan->notRight(), $shownNow->files(OrderPreview::shownWrong(...)), "A server's cell counts the same files from the read after the change.");
+    }
+
+    public function testANameSpelledOtherwiseIsTheSameEpisode(): void
+    {
+        $this->knows('T2', '["Server ID","Name","Date","Place","Number"]');
+        $this->exec("UPDATE metadataprovider_entries SET name = 'Your Couples Friends & Neighbors' WHERE provider_id = 'T2'");
+        $this->exec("UPDATE mediamanager_entries SET title = 'Your Couples Friends & Neighbors' WHERE media_entry_id = 1020");
+        $this->orders->titles['plex://bo'] = 'Your Couples Friends and Neighbours';
+        $this->orders->listed['plex://bo'] = ['date' => '2011-04-20', 'ids' => ['tmdb' => ['T2']]];
+
+        self::assertSame(ShownAs::Right, $this->fileTwo($this->plan())->shownThen, 'Neighbors and Neighbours, & and and, name one episode.');
+    }
+
+    private function knows(string $providerId, string $proofs): void
+    {
+        $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at)
+            VALUES (1020, 'themoviedb', 'sure', '{$providerId}', '[\"{$providerId}\"]', '{$proofs}', 1, '" . self::NOW . "', '" . self::NOW . "')");
+    }
+
+    private function plan(): EpisodeOrderPlan
+    {
+        $server = $this->orderServers()->create($this->connection());
+        self::assertNotNull($server);
+        $target = new OrderTarget(1, 'Some Show', ['900']);
+        $shows = self::assertSucceeded($this->planner()->shows($server, $target));
+
+        return self::assertSucceeded($this->planner()->plan($server, $target, $shows, self::BLU_RAY));
+    }
+
+    private function fileTwo(EpisodeOrderPlan $plan): PlannedEpisode
+    {
+        $file = array_find($plan->of(), static fn(PlannedEpisode $episode): bool => $episode->now->remoteId === '5102');
+        self::assertNotNull($file);
+
+        return $file;
+    }
+
+    private function repository(): HeldEpisodeRepository
+    {
+        return new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles());
+    }
+
+    private function guard(): ShownEpisodeRepository
+    {
+        return new ShownEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles());
+    }
+
+    protected function providerTitles(): MetadataProviderTitlesRegistry
+    {
+        $tmdb = self::createStub(MetadataProviderTitles::class);
+        $tmdb->method('idScheme')->willReturn(ExternalIdScheme::Tmdb);
+
+        return new MetadataProviderTitlesRegistry(['themoviedb' => $tmdb]);
+    }
+}

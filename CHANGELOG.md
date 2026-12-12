@@ -853,6 +853,20 @@ All notable changes to this project are documented here. The format follows
   arrives", because only a person marks a subtitle checked, and its Fix picture is headed "Repaired in
   one step". The list of alerts in that section stands off the sentence above it, where it ran
   straight on.
+- **Docs — The website's pages on matching say what matches instead of what fits.** The Plex after
+  TVDB guide says "If no group numbers the episodes the way your files do, set the order back to
+  Library default.", the Episode orders page leaves out the *Aired* order of "a series whose files are
+  all at the same episode number in it", and the Metadata Matches page says "a name that matches
+  moves the score nine times as far" and that another title "can match the year, the runtime, and the
+  seasons as well". Fetch Other Orders says "whose files were not all at the same episode number in
+  the *Aired* order", "to show which order has them at the same episode numbers", and "whose files
+  are all at the same episode number in it". Matcher Calibration says the title, year, seasons,
+  runtime, and original language "match your files best" and that "your file's runtime matches the
+  accepted title", and the Libraries settings page says "a file that matches nobody, or more than
+  one".
+- **UI — Matcher Calibration names the cause File matches another.** The developer page's cause of a
+  wrong pick whose file's runtime matches the accepted title reads File matches another, where it
+  read File fits another.
 - **Docs — Picture captions on the website show no asterisks.** The captions of the Episode orders
   and Views pages write *Wrong Order*, *Episode: No Match*, and *Tree View* as plain text, where they
   showed the asterisks around them.
@@ -2636,6 +2650,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Set Episode Order never calls a file right when the server will show another episode.** Where
+  a file's own name names its episode and Sonarr numbers another, as in a series whose files carry the
+  Blu-ray order's numbers, the window named Sonarr's episode under *File Holds* and counted both
+  episodes as right, so a change said *Stays right* for files that it showed as other episodes. It now
+  reads what a file holds the way the Episode Matching cards do, so it counts the same files wrong
+  that a card counts after the change. A provider's ID no longer proves a file right when the episode
+  name the server shows is that of another episode of the series. When no watch marks move, the window
+  says that each file keeps its own watch marks, rather than that no file becomes a different episode.
 - **UI — Set Episode Order no longer warns about episodes Jellyfin or Emby shows right.** An episode
   that Jellyfin holds with only an IMDb ID, or that Emby holds with no ID, now counts as the episode
   the order lists when its ID, its title, or its air date agrees, so the warning 15 minutes after the

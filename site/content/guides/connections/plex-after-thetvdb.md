@@ -185,7 +185,7 @@ People at TMDB make other orders for a show and call them episode groups, such a
 
 Only the groups Plex lists can be chosen. Plex lists a group only when it holds nearly all of the show's episodes, so most shows list none, and a group you see on TMDB may be missing. Plex has said that it is working on this, so a group that is missing today may be listed later. Choose *Refresh Metadata* on the show and look again.
 
-A group's own season names are lost. Every season is Season 1, Season 2, and so on, in the order the group lists them. A list that is mostly specials becomes Specials and does not count as a season. If nothing fits, set the order back to Library default.
+A group's own season names are lost. Every season is Season 1, Season 2, and so on, in the order the group lists them. A list that is mostly specials becomes Specials and does not count as a season. If no group numbers the episodes the way your files do, set the order back to Library default.
 
 ## Use a .plexmatch file for one show
 

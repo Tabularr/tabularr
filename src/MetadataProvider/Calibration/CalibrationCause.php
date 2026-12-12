@@ -13,7 +13,7 @@ use App\MetadataProvider\Matching\TitleSimilarity;
  * | Cause | Fits when |
  * |---|---|
  * | Not on the provider | No source names an id the provider holds |
- * | File fits another | The file's runtime fits the top candidate and not the true id, so the library's id may be wrong |
+ * | File matches another | The file's runtime matches the top candidate and not the true id, so the library's id may be wrong |
  * | Year differs | The searched year is more than one off the provider's |
  * | Name differs | The searched name is not close to the provider's title |
  * | Truth ranked low | The true id was found but placed below the three shown |
@@ -36,7 +36,7 @@ enum CalibrationCause: string
     /** The similarity below which a searched name differs from the provider's title. */
     public const float NAME_CLOSE = 0.8;
 
-    /** The runtime signal at or above which the file fits the top candidate. */
+    /** The runtime signal at or above which the file's runtime matches the top candidate. */
     public const float RUNTIME_FITS = 0.5;
 
     /** The similarity at or above which an accepted candidate has the searched name. */
@@ -46,7 +46,7 @@ enum CalibrationCause: string
     {
         return match ($this) {
             self::NotOnProvider  => 'Not on the provider',
-            self::FileFitsAnother => 'File fits another',
+            self::FileFitsAnother => 'File matches another',
             self::YearDiffers    => 'Year differs',
             self::NameDiffers    => 'Name differs',
             self::TruthRankedLow => 'Truth ranked low',

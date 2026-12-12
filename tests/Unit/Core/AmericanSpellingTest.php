@@ -32,6 +32,8 @@ use PHPUnit\Framework\TestCase;
  * - `EndeavourOS`. The name of an Arch derivative, which the os-release tests name.
  * - `cache_embedded_subtitle_analyses`. A table name, where `analyses` is the plural of the noun
  *   `analysis`, which American English spells the same. The British verb stays refused elsewhere.
+ * - `Neighbours`. An episode name as a provider or a media server spells it, which the tests of
+ *   episode names compare with the American spelling, because both name one episode.
  *
  * Add to the list only when an outside authority owns the spelling. Never to quiet a
  * word this repository is free to rename.
@@ -146,6 +148,8 @@ final class AmericanSpellingTest extends TestCase
         'ERROR_CANCELLED', 'UserCancelled',
         // the plural of the noun analysis, in a table name
         'cache_embedded_subtitle_analyses',
+        // an episode name as a provider spells it, which the episode name tests compare with Neighbors
+        'Neighbours',
     ];
 
     /**

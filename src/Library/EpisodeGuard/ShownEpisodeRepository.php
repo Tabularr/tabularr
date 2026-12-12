@@ -42,9 +42,10 @@ class ShownEpisodeRepository
      * The match `m` says which episode the file holds: it is sure and joined, or it waits for review
      * while the file's own name names the episode exactly and nothing refutes it. Two files whose
      * names name the same episode both wait for review, and a server that shows either as another
-     * episode still shows it wrong.
+     * episode still shows it wrong. Set Episode Order reads what a file holds by the same rule, see
+     * {@see HeldEpisodeRepository}, so its window and this guard judge a file alike.
      */
-    private const string KNOWN = "((m.joined = 1 AND m.state IN ('sure', 'person')) OR (m.state = 'review' AND instr(COALESCE(m.proofs_json, ''), :known_name) > 0 AND instr(COALESCE(m.proofs_json, ''), :known_conflict) = 0))";
+    public const string KNOWN = "((m.joined = 1 AND m.state IN ('sure', 'person')) OR (m.state = 'review' AND instr(COALESCE(m.proofs_json, ''), :known_name) > 0 AND instr(COALESCE(m.proofs_json, ''), :known_conflict) = 0))";
 
     /**
      * The match `m` of a special says which special the file holds: it is sure or a person's answer,
@@ -789,7 +790,7 @@ class ShownEpisodeRepository
     }
 
     /** @return array<string, array{string, int}> The bindings of {@see KNOWN}. */
-    private static function knownBindings(): array
+    public static function knownBindings(): array
     {
         return [
             ':known_name'     => ['"' . EpisodeProof::Name->label() . '"', SQLITE3_TEXT],

@@ -21,7 +21,7 @@ Use it when you work on how Tabularr matches a title to TMDB by its name, and wa
 A title with no TMDB ID from its folder, Sonarr, Radarr, or a media server has to be matched by its name and year, and nothing tells you how often such a match is right. Most of your titles do have an ID, so the task searches for them as if they did not, and checks every answer against the ID it hid.
 
 <!-- fold What is "matching by name"? -->
-TMDB is a free online database of movies and series. When a title has no TMDB ID, Tabularr searches TMDB for the title's name and picks the result whose title, year, seasons, runtime, and original language fit your files best. A pick is accepted when its score reaches 0.85, it leads the next result by 0.10, and its title alone scores at least 0.90. Anything closer is left for a person to review.
+TMDB is a free online database of movies and series. When a title has no TMDB ID, Tabularr searches TMDB for the title's name and picks the result whose title, year, seasons, runtime, and original language match your files best. A pick is accepted when its score reaches 0.85, it leads the next result by 0.10, and its title alone scores at least 0.90. Anything closer is left for a person to review.
 <!-- /fold -->
 
 ## How it works
@@ -94,7 +94,7 @@ It has no schedule. It reads the library as it is and writes nothing back.
 
 ### A wrong answer can be a wrong ID in your library
 
-When a folder and Radarr both name the wrong title, the answer key is wrong too, and a correct match is graded as wrong. The cause *File fits another* marks the case where your file's runtime fits the accepted title rather than the ID you hold.
+When a folder and Radarr both name the wrong title, the answer key is wrong too, and a correct match is graded as wrong. The cause *File matches another* marks the case where your file's runtime matches the accepted title rather than the ID you hold.
 
 ### A pick with no key is graded by its links
 
