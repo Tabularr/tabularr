@@ -1298,6 +1298,66 @@ describe("MediaGrid style text", () => {
     });
 });
 
+describe("MediaGrid cut cells", () => {
+    /**
+     * The text ops of a Subtitle Format cell of three values, ASS, SRT, and WEBVTT, as the row
+     * presenter writes them with a divider between each two, every character 7 pixels wide, as
+     * the context stub measures.
+     */
+    const ops = () => {
+        let x = 0;
+        return ["ASS", " ", "|", " ", "SRT", " ", "|", " ", "WEBVTT"].map((s) => {
+            const op = {t: "text", x, w: s.length * 7, s, font: s === "|" ? "11px sans" : "14px sans", color: "#000"};
+            x += op.w;
+            return op;
+        });
+    };
+
+    /**
+     * What the grid draws of the cell at each width, as one string.
+     *
+     * @param {any} grid
+     * @param {number} width
+     */
+    const drawnAt = (grid, width) => {
+        const ctx = /** @type {any} */ (grid.ctx);
+        /** @type {string[]} */
+        const drawn = [];
+        ctx.fillText = (/** @type {string} */ text) => {
+            drawn.push(text);
+        };
+        grid.drawLayout({ops: ops(), clip: false}, "cell", 0, 0, width, false, 0);
+        return drawn.join("");
+    };
+
+    it("ends a cut cell with an ellipsis at every width, whether the edge falls in a value, a space, or a divider, as a table cell's ellipsis does", () => {
+        const {grid} = mount(block(1, 1, 1));
+        vi.spyOn(grid.probe, "style").mockReturnValue(/** @type {any} */ ({paddingLeft: 0, paddingRight: 0, font: "14px sans", color: "#000"}));
+        const whole = ops().map((op) => op.s).join("");
+        /** @type {string[]} */
+        const silent = [];
+        for (let width = 7; width <= whole.length * 7 + 7; width++) {
+            const drawn = drawnAt(grid, width);
+            const cut = width < whole.length * 7;
+            if (cut ? !drawn.endsWith("\u2026") || !whole.startsWith(drawn.slice(0, -1)) : drawn !== whole) {
+                silent.push(`${width}: ${drawn}`);
+            }
+        }
+
+        expect(silent).toEqual([]);
+    });
+
+    it("cuts into the value before a divider rather than draw past the edge, so the ellipsis stays inside the cell", () => {
+        const {grid} = mount(block(1, 1, 1));
+        vi.spyOn(grid.probe, "style").mockReturnValue(/** @type {any} */ ({paddingLeft: 0, paddingRight: 0, font: "14px sans", color: "#000"}));
+
+        // "ASS | SRT" ends at 63 pixels, so at 63 the divider after it has no room, and the
+        // ellipsis takes the place of the last letter of SRT.
+        expect(drawnAt(grid, 63)).toBe("ASS | SR\u2026");
+        expect(drawnAt(grid, 70)).toBe("ASS | SRT\u2026");
+    });
+});
+
 describe("MediaGrid style icons", () => {
     const html = "<span class=\"style-deco\" style=\"--style-deco-icon-color:var(--style-amber)\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-star\" aria-hidden=\"true\"></i></span><span class=\"style-deco-text\">HEVC</span></span>";
 
