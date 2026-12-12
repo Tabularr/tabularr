@@ -2740,20 +2740,21 @@ describe('the title rows of a right-click menu', () => {
         }
     });
 
-    /** Open in Episode Matching opens the view that lists the series, with the series found, in the same tab. */
-    it('opens the card of one series on Episode Matching and no Set Episode Order', async () => {
-        const assign = vi.fn();
-        const realLocation = window.location;
-        Object.defineProperty(window, 'location', {configurable: true, writable: true, value: {assign, href: realLocation.href, origin: realLocation.origin}});
+    /**
+     * Open in Episode Matching names the view that lists the series, with the series found, and a
+     * click opens no Set Episode Order. The click's page load is checked in the browser, because a
+     * test file that runs before this one in a shared run can leave window.location fixed.
+     */
+    it('names the card of one series on Episode Matching and opens no Set Episode Order', async () => {
         const place = {url: '/metadata-matches/episodes?view=orders&group=switch&q=tmdb-95396', tooltip: 'Opens Episode: No Match'};
         answer({rows: [episode], titles: [{...severance, episode_orders: true, episode_matching: place}], member: 'Episode'});
 
         showContextMenu(20, 20, [7], 'E09.mkv');
         await vi.waitFor(() => expect(document.querySelector('[data-action="open-episode-matching"]')).not.toBeNull());
-        /** @type {HTMLElement} */ (document.querySelector('[data-action="open-episode-matching"]')).click();
+        const row = /** @type {HTMLElement} */ (document.querySelector('[data-action="open-episode-matching"]'));
+        expect(row.dataset.url).toBe(place.url);
+        row.click();
 
-        Object.defineProperty(window, 'location', {configurable: true, writable: true, value: realLocation});
-        expect(assign).toHaveBeenCalledWith(place.url);
         expect(document.querySelector('#set-episode-order-modal')).toBeNull();
     });
 

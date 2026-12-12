@@ -57,7 +57,7 @@ final class MetadataChoicesDialogViewTest extends TestCase
         ]);
 
         $html = $render('/metadata-matches/episodes?view=orders&group=fits&q=tmdb-10', '');
-        self::assertMatchesRegularExpression('~<div class="metadata-choices-order">\s*<span><span class="option-name">TMDB &lt;Aired&gt;</span> \(matches Sonarr\)</span>\s*<a class="btn btn--sm" href="/metadata-matches/episodes\?view=orders&amp;group=fits&amp;q=tmdb-10" data-tooltip="Opens &lt;Episode: Matched&gt;"><i [^>]*></i>Open in Episode Matching</a>~', $html);
+        self::assertMatchesRegularExpression('~<div class="metadata-choices-order">\s*<span><span class="option-name"><bdi>TMDB &lt;Aired&gt;</bdi></span> \(matches Sonarr\)</span>\s*<a class="btn btn--sm" href="/metadata-matches/episodes\?view=orders&amp;group=fits&amp;q=tmdb-10" data-tooltip="Opens &lt;Episode: Matched&gt;"><i [^>]*></i>Open in Episode Matching</a>~', $html);
         self::assertStringNotContainsString('name="episode_order"', $html, 'Nothing posts an order for one series.');
         self::assertStringNotContainsString('data-metadata-choice="episode_order"', $html, 'Use Default for All leaves it alone.');
         self::assertStringNotContainsString('metadata-choice-episode_order-line', $html, 'The shown order has no line to draw again.');
