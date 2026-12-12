@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
+use App\Core\Models\Result;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MetadataProvider\MetadataProviderTitles;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
-use App\Core\Models\Result;
 use Tests\Support\EpisodeOrderDatabaseTest;
 
 /**
@@ -110,7 +110,7 @@ final class EpisodeOrderPlannerTest extends EpisodeOrderDatabaseTest
         foreach ($ids as $index => $id) {
             $guid = 'plex://listed/' . $id;
             $this->orders->lists[$orderId]['S01E0' . ($index + 1)] = $guid;
-            $this->orders->listed[$guid] = ['date' => null, 'ids' => ['tmdb' => [$id]]];
+            $this->orders->listed[$guid] = ['date' => '2019-01-01', 'ids' => ['tmdb' => [$id]]];
         }
     }
 
