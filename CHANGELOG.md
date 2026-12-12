@@ -2899,6 +2899,11 @@ All notable changes to this project are documented here. The format follows
   Tools still said the tool was ready and up to date and offered no Install button, and Settings →
   Status listed no problem, until a setting was saved. Both now say the tool is not available as soon
   as its program is gone or empty, and the Install button puts it back.
+- **Tasks — Tabularr no longer runs a media tool program that was emptied after it was checked.** A
+  program on the system path or at a path typed in Settings → Media Tools that an antivirus emptied
+  still counted as the tool until a setting was saved. It is now checked again as soon as its size or
+  date changes. Settings → Status and Settings → Media Tools call a program that is there but empty an
+  empty file, and a copy Tabularr installed that lost a program names the programs missing from it.
 - **Connections — A failed read of the media managers' library paths is never kept.** When the
   library paths linked to Sonarr, Radarr, or Lidarr did not read, Tabularr kept the empty answer until
   something changed, as if no media manager covered a library. The next read now asks again, the
