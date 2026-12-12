@@ -286,13 +286,13 @@ final class SettingsConnectionsTableViewTest extends TestCase
      * server says so, as a Not checked row on the Status page does, rather than Not bound, which
      * reads as a finding. A row that binds to no path keeps its dash.
      */
-    public function testBoundToSaysTheLibraryPathsCouldNotBeReadWhenTheyWereNot(): void
+    public function testBoundToSaysItCouldNotReadTheLibraryPathsWhenTheyWereNot(): void
     {
         $xpath = $this->xpath($this->renderer->render('pages/settings/connections.php', ['libraries' => [], 'libraries_unread' => true] + $this->payload()));
 
         foreach (['sonarr_main', 'plex_main', 'radarr_main'] as $id) {
             $cell = '//tr[@data-connection-id="' . $id . '"]//td[contains(@class, "connections-list-bound")]';
-            self::assertSame('Could not read the library paths', Cast::toString($xpath->evaluate('normalize-space(' . $cell . ')')), $id);
+            self::assertSame('Could not read', Cast::toString($xpath->evaluate('normalize-space(' . $cell . ')')), $id);
             self::assertSame(1, $this->nodeCount($xpath, $cell . '//*[starts-with(@data-tooltip, "Tabularr could not read the library paths, so it does not know which paths this connection is bound to. The Settings")][contains(@data-tooltip, "Events page shows why the read failed.")]'), $id);
         }
         self::assertSame(0, $this->nodeCount($xpath, '//td[contains(@class, "connections-list-bound")]//*[normalize-space()="Not bound"]'));

@@ -340,7 +340,7 @@ $missingActions = ViewEscape::jsonAttribute([
                         <?php elseif (in_array($type, $roles['processing']['types'], true) || $fixedBaseUrl !== null || $followsKinds !== []): ?>
                             <span class="data-table__none">—</span>
                         <?php elseif ($librariesUnread): ?>
-                            <span data-tooltip="<?= ViewEscape::escape('Tabularr could not read the library paths, so it does not know which paths this connection is bound to. The ' . SettingsPath::Events->value . ' page shows why the read failed.') ?>"><?= Icon::StatusNotChecked->html() ?> Could not read the library paths</span>
+                            <span data-tooltip="<?= ViewEscape::escape('Tabularr could not read the library paths, so it does not know which paths this connection is bound to. The ' . SettingsPath::Events->value . ' page shows why the read failed.') ?>"><?= Icon::StatusNotChecked->html() ?> Could not read</span>
                         <?php else: ?>
                             <span class="data-table__none">Not bound</span>
                         <?php endif; ?>

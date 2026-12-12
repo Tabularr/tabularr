@@ -322,6 +322,42 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
         yield 'Remove' => [HeldAnswer::Remove, 'Removed Small library with 2 files.', 0, 'Mine'];
     }
 
+    /**
+     * A record whose removal config.json no longer makes holds nothing, and the held panel says
+     * that the hold ends when Tabularr restarts. A start whose config.json matches the copy it last
+     * synced skips the sync, so that start retires the record itself, whether the record is whole or
+     * holds the count of the files with no live total.
+     */
+    #[DataProvider('recordsConfigJsonNoLongerMakes')]
+    public function testAStartRetiresARecordWhoseRemovalConfigJsonNoLongerMakes(bool $withTotal): void
+    {
+        $this->db->exec("UPDATE libraries SET config_key = 'small'");
+        $this->writeConfig([['id' => 'small', 'name' => 'Small library', 'paths' => [['path' => $this->libraryPath, 'media_type' => 'series', 'media_servers' => []]]]]);
+        self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isSuccess(), 'config.json and the tables agree, and the start records the copy it synced.');
+        $settings = $this->service(AppSettingsRepository::class);
+        self::assertTrue($settings->upsertRaw('config_sync.blocked_affected', '2')->isSuccess());
+        if ($withTotal) {
+            self::assertTrue($settings->upsertRaw('config_sync.blocked_live_total', '2')->isSuccess());
+        }
+        $panel = $this->service(HeldLibrariesAnswers::class)->panel();
+        self::assertNotNull($panel);
+        self::assertStringContainsString('the hold ends when Tabularr restarts', $panel->problem);
+
+        $this->sync()->syncFromConfigIfNeeded();
+
+        self::assertNull($this->held()->record()->getValue(), 'The start retired the record.');
+        self::assertSame([], $this->service(BulkDeletionGuardHealthCheck::class)->issues());
+        self::assertSame(2, $this->liveFiles());
+        self::assertSame(['Small library'], $this->activeLibraries('library'));
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function recordsConfigJsonNoLongerMakes(): iterable
+    {
+        yield 'a whole record' => [true];
+        yield 'a record with no live total' => [false];
+    }
+
     /** Both dialogs name the libraries and the files they are about. */
     public function testTheDialogsNameTheLibrariesAndTheFiles(): void
     {
