@@ -303,7 +303,9 @@ ends a table cell. `drawLayout()` asks `layoutCut()` whether the text is cut, an
 run that the ellipsis falls in so the ellipsis fits after it, even where that run's text would
 fit, and draws nothing after it. Where not one letter of that run fits beside the ellipsis, as
 when the edge falls on the divider between two values of a track column, the ellipsis stands
-alone after the text before it, so a cut cell never reads as whole.
+alone after the text before it, in the cell's own font and color. A flag, an icon, or a mask the
+ellipsis falls on gives it its place, as an image in a table cell does, so a cut cell never reads
+as whole.
 
 A number a style draws as a shape is one element, as
 [PRESET_TEMPLATES.md](PRESET_TEMPLATES.md#number-display) describes. `app/grid-shapes` draws it. Its
