@@ -12,6 +12,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRemovalRepository;
 use App\Library\Health\OutsideLibraryFilesHealthCheck;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /**
  * The Status row for live files recorded in folders that belong to no library.
@@ -21,6 +22,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class OutsideLibraryFilesHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     public function testFilesOutsideEveryLibraryRaiseAWarningLinkingToThePurge(): void
     {
         $issues = $this->check(Result::successWithInt(1041))->issues();
@@ -60,10 +63,10 @@ final class OutsideLibraryFilesHealthCheckTest extends TestCase
         self::assertSame([], $this->check(Result::successWithInt(0))->issues());
     }
 
-    /** A read that fails is not a fault to report. See HealthCheck's contract. */
-    public function testAFailedCountRaisesNothing(): void
+    /** A read that fails gives the muted row that says what could not be checked, so Status never says No problems detected. */
+    public function testAFailedCountSaysTheFilesWereNotChecked(): void
     {
-        self::assertSame([], $this->check(Result::databaseFailure('locked'))->issues());
+        self::assertNotChecked($this->check(Result::databaseFailure('locked'))->issues(), OutsideLibraryFilesHealthCheck::KEY);
     }
 
     /** @param Result<int> $count */

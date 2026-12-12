@@ -19,6 +19,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /**
  * Settings, Status' answer to "is anything wrong?" for a directory the app owns and cannot
@@ -30,6 +31,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class AppDirectoryWritabilityHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     /** The ordinary install says nothing. A status page that always speaks is ignored. */
     public function testAnInstallWithNothingWrongRaisesNothing(): void
     {
@@ -308,13 +311,13 @@ final class AppDirectoryWritabilityHealthCheckTest extends TestCase
         self::assertStringContainsString('Backups cannot be created', $issues[0]->message);
     }
 
-    /** A record that cannot be read is not a fault to report. See the HealthCheck contract. */
-    public function testAnUnreadableRecordRaisesNothing(): void
+    /** A read that fails gives the muted row that says what could not be checked, so Status never says No problems detected. */
+    public function testAnUnreadableRecordSaysTheFoldersWereNotChecked(): void
     {
         $probes = self::createStub(DirectoryWriteProbeRepository::class);
         $probes->method('all')->willReturn(Result::databaseFailure('runtime.db unreadable'));
 
-        self::assertSame([], $this->checkWith($probes)->issues());
+        self::assertNotChecked($this->checkWith($probes)->issues(), AppDirectoryWritabilityHealthCheck::KEY_PREFIX . 'all');
     }
 
     /** The message says to restart, because nothing re-probes between boots. */

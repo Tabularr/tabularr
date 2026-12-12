@@ -617,6 +617,9 @@ enum Icon: string
     /** Neutral information: hints and notes. */
     case StatusInfo = 'status-info';
 
+    /** A check that could not read what it looks at, so nobody knows whether its fault is there. */
+    case StatusNotChecked = 'status-not-checked';
+
     /** The help of one control, a thin ring that {@see \App\Web\Presenters\HelpIcon} draws. */
     case ControlHelp = 'control-help';
 
@@ -1613,6 +1616,7 @@ enum Icon: string
             self::LogsPage          => 'fa-file-lines',
             self::ConfirmPrompt     => 'fa-circle-question',
             self::UnknownType       => 'fa-circle-question',
+            self::StatusNotChecked  => 'fa-circle-question',
 
             self::Health            => 'fa-heart-pulse',
 

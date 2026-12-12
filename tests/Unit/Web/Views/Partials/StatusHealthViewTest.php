@@ -64,6 +64,45 @@ final class StatusHealthViewTest extends TestCase
         self::assertSame(0, $this->queryCount($xpath, '//ul[contains(@class, "status-health-list")]'));
     }
 
+    /**
+     * Claims audit 2026-12-12, finding 6: a check that could not read what it looks at is a muted
+     * row, counted apart from the items that need attention, so the card never says No problems
+     * detected while a check did not answer.
+     */
+    public function testACheckThatCouldNotRunIsAMutedRowAndNoGreenLine(): void
+    {
+        $notChecked = HealthIssue::notChecked('connections.unavailable', 'Could not check the connections', 'the record of which connections stopped answering', 'a connection stopped answering');
+        $description = '//section[@id="health"]/header//p';
+
+        $alone = $this->xpath($this->render([$notChecked]));
+        $row = '//li[contains(@class, "status-health-row--not-checked")][@data-health-key="connections.unavailable.not_checked"]';
+        self::assertSame(1, $this->queryCount($alone, $row . '/span[contains(@class, "status-health-icon")][@data-tooltip="Not checked"]/i[contains(@class, "fa-circle-question")]'));
+        self::assertSame(1, $this->queryCount($alone, $row . '//a[contains(@class, "status-health-action")][@href="/settings/events"]'));
+        self::assertSame(0, $this->queryCount($alone, $row . '//button[contains(@class, "status-health-dismiss")]'));
+        self::assertSame(0, $this->queryCount($alone, '//p[contains(@class, "status-health-ok")]'));
+        self::assertStringContainsString('Tabularr could not read the record of which connections stopped answering, so it does not know whether a connection stopped answering.', $this->text($alone, $row));
+        self::assertStringStartsWith('1 thing could not be checked. A dismissed item', $this->text($alone, $description));
+        self::assertStringStartsWith('1 item needs attention. 1 thing could not be checked.', $this->text($this->xpath($this->render([$this->warning(), $notChecked])), $description));
+    }
+
+    /**
+     * Claims audit 2026-12-12, finding 6: a dismissed item is still there, so an empty list says how
+     * many it hides rather than that no problem was detected, and the header counts them too.
+     */
+    public function testDismissedItemsAreNoAllClear(): void
+    {
+        $description = '//section[@id="health"]/header//p';
+
+        $hidden = $this->xpath($this->render([], ['healthDismissed' => 2]));
+        self::assertSame(0, $this->queryCount($hidden, '//p[contains(@class, "status-health-ok")]/span[normalize-space()="No problems detected."]'));
+        self::assertSame(0, $this->queryCount($hidden, '//p[contains(@class, "status-health-ok")]/i[contains(@class, "fa-circle-check")]'));
+        self::assertSame('No problems are listed.', $this->text($hidden, '//p[contains(@class, "status-health-ok--dismissed")]/span'));
+        self::assertStringStartsWith('Nothing needs attention. 2 items you dismissed are hidden.', $this->text($hidden, $description));
+
+        $beside = $this->xpath($this->render([$this->warning()], ['healthDismissed' => 1]));
+        self::assertStringStartsWith('1 item needs attention. 1 item you dismissed is hidden.', $this->text($beside, $description));
+    }
+
     public function testWarningIssuesRenderAsWarningRows(): void
     {
         $xpath = $this->xpath($this->render([

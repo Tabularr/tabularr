@@ -18,8 +18,8 @@ use Override;
  *
  * {@see TriggerReceiptRepository} decides which refused calls count, so this reads one small
  * query and words it. The fingerprint is the newest time a trigger reached the warning, so a
- * dismissal holds until another one does. A read that fails answers no issue, as
- * {@see HealthCheck} requires. docs/HEALTH.md "Refused triggers" holds the rule.
+ * dismissal holds until another one does. A read that fails answers the muted row that says
+ * the triggers could not be checked, as {@see HealthCheck} requires. docs/HEALTH.md "Refused triggers" holds the rule.
  */
 final readonly class RefusedTriggerHealthCheck implements HealthCheck
 {
@@ -42,7 +42,7 @@ final readonly class RefusedTriggerHealthCheck implements HealthCheck
     {
         $read = $this->receipts->refusedTriggers()->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
-            return [];
+            return [HealthIssue::notChecked(self::KEY, 'Could not check the triggers', 'the record of the calls the triggers refused', 'a trigger refuses the calls of its own app')];
         }
         $refused = $read->getValue();
         $triggers = $refused['triggers'];

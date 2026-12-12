@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaInfo;
 
+use App\MediaInfo\Parsing\MediaInfoFieldNames;
+
 /**
  * A group of stored MediaInfo fields that a fast read can leave empty or read differently from
  * the detailed read, which a task names when it acts on a file by one of them.
@@ -41,6 +43,64 @@ enum DetailedMediaInfoField: string
 
     /** A video track's HDR Format and its compatibility. */
     case VideoHdrFormat = 'video_hdr_format';
+
+    /** @var array<string, self> Each stored column, as `table.column`, that a fast read can get wrong, and its field. */
+    private const array COLUMNS = [
+        'audio.format'                     => self::AudioFormat,
+        'audio.format_commercial_if_any'   => self::AudioFormat,
+        'audio.format_additional_features' => self::AudioFormat,
+        'audio.compression_mode'           => self::AudioFormat,
+        'audio.channel_layout'             => self::AudioChannelLayout,
+        'audio.channel_positions'          => self::AudioChannelLayout,
+        'audio.bit_rate'                   => self::AudioBitRate,
+        'audio.delay'                      => self::AudioDelay,
+        'audio.delay_source'               => self::AudioDelay,
+        'audio.video_delay'                => self::AudioDelay,
+        'audio.service_kind'               => self::AudioServiceKind,
+        'video.frame_rate'                 => self::VideoFrameRate,
+        'video.frame_rate_mode'            => self::VideoFrameRate,
+        'video.frame_rate_num'             => self::VideoFrameRate,
+        'video.frame_rate_den'             => self::VideoFrameRate,
+        'video.frame_count'                => self::VideoFrameCount,
+        'general.frame_rate'               => self::VideoFrameRate,
+        'general.frame_count'              => self::VideoFrameCount,
+        'video.delay'                      => self::VideoDelay,
+        'video.delay_source'               => self::VideoDelay,
+        'video.hdr_format'                 => self::VideoHdrFormat,
+        'video.hdr_format_compatibility'   => self::VideoHdrFormat,
+    ];
+
+    /**
+     * The field of a stored column, named `table.column` as a `{group.field}` filename token
+     * names it, such as `audio.format_commercial_if_any`, or null for a column a fast read stores
+     * as the detailed read does.
+     */
+    public static function forColumn(string $column): ?self
+    {
+        return self::COLUMNS[$column] ?? null;
+    }
+
+    /**
+     * The field a MediaInfo condition of a run's File Filters tests, such as `Format_Commercial_IfAny`
+     * of an Audio track, or null for a key a fast read stores as the detailed read does. The key
+     * matches without regard to case, as the condition does.
+     */
+    public static function forFilterKey(string $trackType, string $key): ?self
+    {
+        $columns = match (strtolower($trackType)) {
+            'general' => MediaInfoFieldNames::GENERAL,
+            'video' => MediaInfoFieldNames::VIDEO,
+            'audio' => MediaInfoFieldNames::AUDIO,
+            default => [],
+        };
+        foreach ($columns as $name => $column) {
+            if (strcasecmp($name, $key) === 0) {
+                return self::forColumn(strtolower($trackType) . '.' . $column);
+            }
+        }
+
+        return null;
+    }
 
     /** Whether the field belongs to an audio track rather than a video track. */
     public function isAudio(): bool

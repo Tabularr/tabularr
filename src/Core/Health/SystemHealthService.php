@@ -49,16 +49,27 @@ final class SystemHealthService
      */
     public function issues(): array
     {
+        return $this->report()->issues;
+    }
+
+    /**
+     * The visible issues with the count of the dismissed ones they leave out, which Settings,
+     * Status needs to say that no problem was detected only when nothing is hidden.
+     */
+    public function report(): HealthReport
+    {
         $stored = $this->fingerprintMap();
         $visible = [];
+        $dismissed = 0;
         foreach ($this->collect() as $issue) {
             if ($this->isDismissed($issue, $stored)) {
+                $dismissed++;
                 continue;
             }
             $visible[] = $issue;
         }
 
-        return $visible;
+        return new HealthReport($visible, $dismissed);
     }
 
     /**

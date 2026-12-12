@@ -90,9 +90,10 @@ The tile shows four values from one call that answers them all. A value in the t
 | `staged.files` | The outputs waiting in {page:Staged} for you to accept or reject |
 | `events.errors` | The errors on {page:Settings.Events} in the last 24 hours |
 | `events.warnings` | The warnings on {page:Settings.Events} in the last 24 hours |
-| `health.status` | `ok`, `warning`, or `error` |
+| `health.status` | `ok`, `not_checked`, `warning`, or `error`, where `not_checked` means a check could not run and no problem was found |
 | `health.issues` | The problems {page:Settings.Status} lists, which the badge in the top bar counts |
 | `health.reminders` | The reminders {page:Settings.Status} lists, such as no password set, which are no problem |
+| `health.notChecked` | The things {page:Settings.Status} lists as not checked, because a check could not run |
 | `update.available` | `true` when a newer release is out |
 | `update.latestVersion` | The newest release the last update check found |
 

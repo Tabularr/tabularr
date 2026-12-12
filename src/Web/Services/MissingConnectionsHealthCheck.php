@@ -36,7 +36,10 @@ final readonly class MissingConnectionsHealthCheck implements HealthCheck
     public function issues(): array
     {
         $listed = $this->missingConnections->list()->log($this->resultHandler, __METHOD__);
-        if ($listed->isFailure() || $listed->getValue() === []) {
+        if ($listed->isFailure()) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check for connections missing from config.json', 'the connections in its database', 'it keeps data of a connection that is missing from config.json')];
+        }
+        if ($listed->getValue() === []) {
             return [];
         }
         $missing = $listed->getValue();

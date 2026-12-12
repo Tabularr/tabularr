@@ -763,8 +763,18 @@ class BatchItemProcessor
         }
 
         if (!$this->taskEvaluatesFilters && !$this->filterEvaluator->passesFilters($taskRunFile)) {
-            $this->logger->verbose('Skipped by --filters condition');
-            return ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_FILTERED));
+            // A filter on a field a fast read can get wrong does not leave a fast-read file out:
+            // the file waits for its Detailed MediaInfo, which the run names, or is read in detail
+            // here by a run nobody watches, and then the filters judge the detailed row.
+            $need = $this->filterEvaluator->detailedMediaInfoNeed();
+            $waits = $need->isEmpty() ? null : $this->detailedMediaInfoCheck?->outcomeForNeed($need, $taskRunFile);
+            if ($waits !== null) {
+                return $waits;
+            }
+            if ($need->isEmpty() || !$this->filterEvaluator->passesFilters($taskRunFile)) {
+                $this->logger->verbose('Skipped by --filters condition');
+                return ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_FILTERED));
+            }
         }
 
         // Last, so a file the run leaves out for another reason never waits for, or pays for, a

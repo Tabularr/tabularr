@@ -24,6 +24,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Files\FakeFilePermissions;
 use Tests\Support\Files\FixedWritePolicy;
+use Tests\Support\Health\AssertsNotChecked;
 
 /**
  * The Status row for a library the app can read and cannot write.
@@ -35,6 +36,8 @@ use Tests\Support\Files\FixedWritePolicy;
  */
 final class LibraryWritabilityHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     private const string LIBRARY = '/data/media';
     private const string SECOND = '/data/music';
     private const string ARCHIVE = '/data/archive';
@@ -303,8 +306,8 @@ final class LibraryWritabilityHealthCheckTest extends TestCase
         self::assertSame([], $issues);
     }
 
-    /** An unreadable record is not a fault to report. See the HealthCheck contract. */
-    public function testAFailedReadRaisesNothing(): void
+    /** A read that fails gives the muted row that says what could not be checked, so Status never says No problems detected. */
+    public function testAFailedReadSaysTheLibrariesWereNotChecked(): void
     {
         $probes = self::createStub(DirectoryWriteProbeRepository::class);
         $probes->method('all')->willReturn(Result::databaseFailure('runtime.db is gone'));
@@ -312,7 +315,7 @@ final class LibraryWritabilityHealthCheckTest extends TestCase
 
         $check = new LibraryWritabilityHealthCheck($probes, $this->registry(), new FolderAccessAdvice(new FakeFilePermissions(), false), new ResultHandler($logger), FixedWritePolicy::readAndWrite());
 
-        self::assertSame([], $check->issues());
+        self::assertNotChecked($check->issues(), LibraryWritabilityHealthCheck::KEY);
     }
 
     /**

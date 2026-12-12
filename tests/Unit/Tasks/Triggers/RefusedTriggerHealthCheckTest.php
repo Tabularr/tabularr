@@ -24,6 +24,7 @@ use App\Tasks\Triggers\TriggerRefusalCause;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\Logging\SpyLogger;
 
 /**
@@ -32,6 +33,8 @@ use Tests\Support\Logging\SpyLogger;
  */
 final class RefusedTriggerHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     use AssertsResults;
 
     private const int HOUR = 3600;
@@ -359,12 +362,12 @@ final class RefusedTriggerHealthCheckTest extends TestCase
         self::assertNotSame($dismissed, $this->issue()->fingerprint);
     }
 
-    /** A failed read is no fault to report. */
-    public function testAReadThatFailsRaisesNothing(): void
+    /** A read that fails gives the muted row that says what could not be checked, so Status never says No problems detected. */
+    public function testAReadThatFailsSaysTheTriggersWereNotChecked(): void
     {
         $receipts = self::createStub(TriggerReceiptRepository::class);
         $receipts->method('refusedTriggers')->willReturn(Result::databaseFailure('locked'));
 
-        self::assertSame([], $this->checkOver($receipts)->issues());
+        self::assertNotChecked($this->checkOver($receipts)->issues(), RefusedTriggerHealthCheck::KEY);
     }
 }

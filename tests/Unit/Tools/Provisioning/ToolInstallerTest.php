@@ -111,6 +111,32 @@ final class ToolInstallerTest extends TestCase
     }
 
     /**
+     * Claims audit 2026-12-12, finding 7: a managed ffmpeg whose program is gone, as an antivirus
+     * that quarantines it leaves it, is not up to date because its marker says so. The install
+     * puts the program back rather than say it is already installed.
+     */
+    public function testAPackageWhoseProgramIsGoneIsNotUpToDate(): void
+    {
+        $download = $this->download('1.0');
+        $installer = new ToolInstaller(
+            $this->downloaderYielding('payload'),
+            $this->extractorPlanting(['bin/tool.exe' => 'binary']),
+            resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
+        );
+        self::assertTrue($installer->install($download)->isSuccess(), 'The control: the first install puts the program in place.');
+        self::assertTrue($installer->isCurrent($download), 'The control: a complete install is current.');
+        $installed = ManagedToolPaths::packageDir(ToolPackage::Ffmpeg) . '/bin/tool.exe';
+        unlink($installed);
+
+        self::assertFalse($installer->isCurrent($download), 'The program the marker names is gone, so nothing says the install is current.');
+        $again = $installer->install($download);
+        self::assertTrue($again->isSuccess());
+        self::assertFalse($again->isNoOp(), 'A second install must put the program back rather than say it is already installed.');
+        self::assertFileExists($installed);
+        self::assertTrue($installer->isCurrent($download));
+    }
+
+    /**
      * A tampered archive is refused, and nothing is unpacked.
      *
      * The assertion that matters is the second one: the package directory must not exist.

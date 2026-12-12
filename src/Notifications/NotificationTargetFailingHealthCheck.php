@@ -20,8 +20,8 @@ use App\Core\Utils\ResultHandler;
  * {@see SettingsRegistry::NOTIFICATIONS_FAILING_AFTER_SECONDS}, or once its newest
  * {@see SettingsRegistry::NOTIFICATIONS_FAILING_STREAK} sent deliveries all failed, so the
  * warning appears within the hour and clears on the target's next success. It is computed on
- * every read and stores nothing. A read that fails answers no issue, as {@see HealthCheck}
- * requires.
+ * every read and stores nothing. A read that fails answers the muted row that says the
+ * notifications could not be checked, as {@see HealthCheck} requires.
  */
 final class NotificationTargetFailingHealthCheck implements HealthCheck
 {
@@ -42,7 +42,10 @@ final class NotificationTargetFailingHealthCheck implements HealthCheck
             SettingsRegistry::NOTIFICATIONS_FAILING_STREAK,
             DbClock::fromTimestamp($now - SettingsRegistry::NOTIFICATIONS_FAILING_AFTER_SECONDS),
         )->log($this->resultHandler, __METHOD__);
-        if ($failing->isFailure() || $failing->getValue() === []) {
+        if ($failing->isFailure()) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check the notifications', 'the record of the notifications it sent', 'a notification keeps failing to send')];
+        }
+        if ($failing->getValue() === []) {
             return [];
         }
 

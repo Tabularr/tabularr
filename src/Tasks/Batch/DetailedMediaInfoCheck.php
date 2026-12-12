@@ -14,6 +14,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\DetailedMediaInfoMode;
+use App\MediaInfo\DetailedMediaInfoNeed;
 use App\MediaInfo\FastReadFacts;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -26,8 +27,10 @@ use App\Tasks\Batch\Results\ProcessOutcome;
  * The check a task makes at the moment it is about to act on a file: whether the file's stored
  * MediaInfo comes from a fast read that can hide a value of a field this run uses.
  *
- * Nothing else checks. Columns, filters, statistics, and pages show what is stored. Here a file
- * waits only when its row is a fast read, the processor names a field for it, and
+ * Columns, the Media Table's filters, statistics, and pages show what is stored. A run's File
+ * Filters ask here too, with the fields they test, when they would leave a file out, so a file
+ * whose fast read alone fails a filter waits rather than reads as excluded. Here a file waits only
+ * when its row is a fast read, the processor or the filters name a field for it, and
  * {@see FastReadFacts} says the detailed read can change that field for one of the file's
  * tracks, so an AAC track never waits for a filename's audio format and a DTS track does.
  *
@@ -67,12 +70,20 @@ class DetailedMediaInfoCheck
         if (!$processor instanceof UsesDetailedMediaInfoInterface) {
             return null;
         }
+
+        return $this->outcomeForNeed($processor->detailedMediaInfoNeed($taskRunFile), $taskRunFile);
+    }
+
+    /**
+     * The outcome that leaves `$taskRunFile` out of this run until its Detailed MediaInfo is read,
+     * or null when the stored row can hide no value of the fields `$need` names, or was read in
+     * detail here. The run's File Filters ask it with the fields they test, so a file a filter
+     * would leave out only by what a fast read stored waits rather than reads as excluded.
+     */
+    public function outcomeForNeed(DetailedMediaInfoNeed $need, TaskRunFile $taskRunFile): ?ProcessOutcome
+    {
         $mediaFileId = $taskRunFile->getMediaFileId() ?? 0;
-        if ($mediaFileId <= 0) {
-            return null;
-        }
-        $need = $processor->detailedMediaInfoNeed($taskRunFile);
-        if ($need->isEmpty()) {
+        if ($mediaFileId <= 0 || $need->isEmpty()) {
             return null;
         }
         $path = $taskRunFile->getRealPath();

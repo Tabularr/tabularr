@@ -107,8 +107,11 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
     #[SkipReason(when: 'No selected SRT track holds a cue time, as an empty track does.')]
     private const string NO_TIMING = 'No cue timing';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and no selected track lines up clearly with the audio, has enough spoken lines, or needs a change. The details list each track with its reason.')]
+    #[SkipReason(when: 'The *Sync Method* is Against the Audio, no selected track changed, and the audio could not line up at least one of them, because it does not line the track up clearly, the track has too few spoken lines, or the read of the audio was stopped. Nobody knows whether that track is in sync. The details list each track with its reason.', blocked: true)]
     private const string NOT_SYNCED_TO_SPEECH = 'No track synced to the audio';
+
+    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and the audio found every selected track that holds cues already in sync. The details list each track.')]
+    private const string IN_SYNC_WITH_SPEECH = 'Every track is already in sync with the audio';
 
     public function __construct(
         Config $config,
@@ -255,6 +258,7 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
         if ($outcome->fixed === []) {
             $skip = match (true) {
                 $outcome->unchanged === [] => TaskSkip::of(self::NO_SRT_TRACK),
+                $speech && self::everyTrackInSync(array_column($outcome->unchanged, 'reason')) => TaskSkip::of(self::IN_SYNC_WITH_SPEECH),
                 $speech => TaskSkip::of(self::NOT_SYNCED_TO_SPEECH),
                 default => TaskSkip::of(self::NO_TIMING),
             };
@@ -277,6 +281,27 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
         // recorded the replacement on the item, so no path is declared.
         return Result::successWithObject(
             (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate()->report($report)->build(),
+        );
+    }
+
+    /**
+     * Whether every track that holds cues needed nothing, because the audio found it already in
+     * sync or its fixed copy came out the same as the track in the video, so the video needed
+     * nothing. An empty track is left out of the question. A track the audio could not line up
+     * keeps the video a file the run could not sync, because nobody knows whether it is in sync.
+     *
+     * @param list<mixed> $reasons The reason each track was left as it was.
+     */
+    private static function everyTrackInSync(array $reasons): bool
+    {
+        $timed = array_values(array_filter(
+            $reasons,
+            static fn(mixed $reason): bool => $reason !== SubtitleRetimer::NO_TIMING && $reason !== SubtitlesWorkflow::TRACK_IS_EMPTY,
+        ));
+
+        return $timed !== [] && array_all(
+            $timed,
+            static fn(mixed $reason): bool => $reason === SpeechSyncedTrack::IN_SYNC || $reason === SubtitlesWorkflow::SAME_AS_VIDEO,
         );
     }
 

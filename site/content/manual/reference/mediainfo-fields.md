@@ -39,7 +39,7 @@ A General *Misc (JSON)* or *Extra (JSON)* cell shows the first 512 characters of
 
 ### Write a task condition
 
-A condition reads `mediainfo:` and then the track, the field, an operator, and a value, such as `mediainfo:Video.HDR_Format~Dolby Vision`. A command-line run passes each one with `--filters`, and a file must pass every condition to be processed.
+A condition reads `mediainfo:` and then the track, the field, an operator, and a value, such as `mediainfo:Video.HDR_Format~Dolby Vision`. A command-line run passes each one with `--filters`, and a file must pass every condition to be processed. A file that fails a condition on a field a fast MediaInfo read can store differently, such as an audio track's commercial name, waits for its *Detailed MediaInfo* rather than being excluded, as [Read Detailed MediaInfo](../system-tasks/read-detailed-mediainfo.md#a-task-says-it-cannot-act-on-a-file-yet) describes.
 
 - The track is `General`, `Video`, `Audio`, or `Text`, which is MediaInfo's name for a subtitle track. `Audio[2]` reads the second audio track, `Audio[*]` passes when any audio track does, and `Audio` alone reads the first. A numbered track the file lacks, such as `Audio[3]` on a file with two, passes no condition.
 - The field is its MediaInfo name, as the tables list it, in any case. A field the track does not hold reads as empty, and so does every field of a kind the file has no track of. So `mediainfo:Video.HDR_Format=` passes a video with no HDR, and a file with no video. A field Tabularr works out from others, such as *Resolution*, has no MediaInfo name, and a condition reads the fields it comes from instead.

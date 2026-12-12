@@ -20,6 +20,7 @@ use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\UnbrokenTimes;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\Logging\SpyLogger;
 
 /**
@@ -28,6 +29,8 @@ use Tests\Support\Logging\SpyLogger;
  */
 final class ConnectionAvailabilityHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     private SqliteConnection $db;
     private ConnectionHealthLedger $ledger;
 
@@ -172,6 +175,31 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
         ]);
 
         self::assertSame([], $check->issues());
+    }
+
+    /**
+     * Claims audit 2026-12-12, finding 6: a lost connection is a row, and once the ledger cannot
+     * be read the check must still say something, because Settings, Status reads an empty list
+     * from every check as "No problems detected."
+     */
+    public function testALedgerThatCannotBeReadIsNotReportedAsNoProblem(): void
+    {
+        $sonarr = self::connection('sonarr_main', 'Lab Sonarr', 'sonarr');
+        $this->lose($sonarr, '2026-10-11 14:32:05');
+        self::assertCount(1, $this->check([$sonarr])->issues(), 'The control: a lost connection is a row.');
+
+        $this->db->exec('DROP TABLE "runtime"."connection_health_states"');
+
+        self::assertNotSame([], $this->check([$sonarr])->issues(), 'The check could not read whether any connection is lost, so Status must not say No problems detected.');
+        self::assertNotChecked($this->check([$sonarr])->issues(), ConnectionAvailabilityHealthCheck::KEY);
+    }
+
+    /** With no connection set up there is nothing to check, so nothing is read and nothing is said. */
+    public function testNoConnectionReadsNothing(): void
+    {
+        $this->db->exec('DROP TABLE "runtime"."connection_health_states"');
+
+        self::assertSame([], $this->check([])->issues());
     }
 
     /** @param list<Connection> $connections */

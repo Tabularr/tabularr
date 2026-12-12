@@ -25,6 +25,7 @@ use App\MediaServer\Health\MediaServerNoMatchHealthCheck;
 use App\MediaServer\Repositories\MediaServerSweepRepository;
 use App\MediaServer\Repositories\MediaServerUnmatchedSyncRepository;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -37,6 +38,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  */
 final class MediaServerNoMatchHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     use CreatesTemporaryDirectories;
 
     private ?MainDatabase $mainDatabase = null;
@@ -125,6 +128,23 @@ final class MediaServerNoMatchHealthCheckTest extends TestCase
         self::assertCount(1, $issues);
         self::assertSame('emby_main', $issues[0]->fingerprint);
         self::assertSame('Emby matched no files', $issues[0]->title);
+    }
+
+    /** A record of the syncs that cannot be read gives the muted row, because a server may have matched nothing. */
+    public function testAnUnreadableRecordSaysTheSyncsWereNotChecked(): void
+    {
+        $this->db()->exec('DROP TABLE "runtime"."mediaserver_unmatched_syncs"');
+
+        self::assertNotChecked($this->check()->issues(), MediaServerNoMatchHealthCheck::KEY);
+    }
+
+    /** A connection whose ID cannot be read is a server nobody checked, so the muted row stands beside nothing else. */
+    public function testAConnectionThatCannotBeReadSaysTheSyncsWereNotChecked(): void
+    {
+        $this->recordMiss('plex_main');
+        $this->db()->exec('DROP TABLE connections');
+
+        self::assertNotChecked($this->check()->issues(), MediaServerNoMatchHealthCheck::KEY);
     }
 
     /** @param list<int> $servedBy the connection row ids the one library path names */

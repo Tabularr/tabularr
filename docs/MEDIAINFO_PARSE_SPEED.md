@@ -169,8 +169,8 @@ the fast read stored Dolby Vision without SMPTE ST 2086.
 
 ## Tasks that need Detailed MediaInfo
 
-Nothing shown waits for a detailed read: columns, filters, statistics, and pages show what is
-stored. A task checks at the moment it is about to act on a file, through
+Nothing shown waits for a detailed read: columns, the Media Table's filters, statistics, and
+pages show what is stored. A task checks at the moment it is about to act on a file, through
 `DetailedMediaInfoCheck`, which `BatchItemProcessor` asks last in its pre-check, so a file the
 run leaves out for another reason is never asked about. A file with no stored row, or one that
 changed since it was read, is read first at the scan's level, as the task would read it, so the
@@ -208,6 +208,18 @@ each for its reason:
   another container is measured by FFprobe and fixed in an MKV of it, which is read in memory
   and so in detail. `FixAudioDelayFastReadTest` holds this.
 - The track list of an extraction and the detail panel only show a value.
+
+A run's File Filters read the stored MediaInfo too, and they run before this check, so a filter
+on a field a fast read can get wrong would leave a fast-read file out as one the filter excluded,
+such as a filter for DTS-HD Master Audio and a track a fast read stored as plain DTS. When a file
+fails the filters, `FilterEvaluator::detailedMediaInfoNeed()` names the fields the filters test,
+with `DetailedMediaInfoField::forFilterKey()`, and `DetailedMediaInfoCheck::outcomeForNeed()`
+judges the file by them as it judges a task's own fields. A file whose fast read can hide a value
+of one of them waits, as below, and the run names it. A run that reads the file in detail itself
+judges the filters again by the detailed row, and only a file that still fails them is excluded.
+A query-mode task's search keeps every file its per-file check could act on, so no search leaves
+a fast-read file out: the start offset searches keep a track with no stored delay, and Rebuild
+Frame Count Metadata finds a file with no stored frame count.
 
 What happens to a file that waits depends on who started the run:
 

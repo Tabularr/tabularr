@@ -13,6 +13,7 @@ use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Audio\RemoveAudioTracks;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
+use App\Tasks\User\Check\CheckSubtitleLanguages;
 use App\Tasks\User\Convert\ConvertToMp4;
 use App\Tasks\User\Fix\RepairDurationMismatch;
 use App\Tasks\User\Manage\AddToMediaManager;
@@ -22,6 +23,8 @@ use App\Tasks\User\Metadata\RemovePlexmatchFiles;
 use App\Tasks\User\Metadata\UnlockMetadataInPlex;
 use App\Tasks\User\Metadata\WritePlexmatchFiles;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
+use App\Tasks\User\Subtitles\SyncEmbeddedSubtitles;
+use App\Tasks\User\Subtitles\SyncSubtitleFiles;
 use PHPUnit\Framework\TestCase;
 
 /** Pins how a stored reason is told to be one the task could not act on. */
@@ -111,6 +114,39 @@ final class BlockedReasonsTest extends TestCase
         self::assertFalse(BlockedReasons::contain(ConvertToMp4::class, 'Already an MP4, and Required Extensions does not list mp4'));
         self::assertFalse(BlockedReasons::contain(ConvertToMp4::class, FileReport::REASON_PROCESSED));
         self::assertFalse(BlockedReasons::contain(ConvertToMp4::class, ''));
+    }
+
+    /**
+     * Claims audit 2026-12-12, finding 8: under Against the Audio, a subtitle the audio could not
+     * line up, one with no video to listen to, and one whose read was stopped are files the sync
+     * could not do its work on, not files that needed nothing, because nobody knows they are in sync.
+     */
+    public function testASubtitleTheAudioCouldNotLineUpIsNotAFileThatNeededNothing(): void
+    {
+        self::assertTrue(BlockedReasons::contain(SyncSubtitleFiles::class, 'Not synced to the audio, because the audio does not line the subtitle up clearly'), 'The sync could not do its work on the file.');
+        self::assertTrue(BlockedReasons::contain(SyncSubtitleFiles::class, 'The read of the audio was stopped'), 'The sync could not do its work on the file.');
+        self::assertFalse(BlockedReasons::contain(SyncSubtitleFiles::class, 'Already in sync with the audio'), 'The control: a subtitle in sync needed nothing.');
+    }
+
+    public function testASubtitleWithNoVideoToListenToIsNotAFileThatNeededNothing(): void
+    {
+        self::assertTrue(BlockedReasons::contain(SyncSubtitleFiles::class, 'No video to listen to'), 'The sync could not do its work on the file.');
+    }
+
+    public function testAVideoWhoseTracksTheAudioCouldNotLineUpIsNotAFileThatNeededNothing(): void
+    {
+        self::assertTrue(BlockedReasons::contain(SyncEmbeddedSubtitles::class, 'No track synced to the audio'), 'The sync could not do its work on the video.');
+    }
+
+    /**
+     * A file of Check Subtitle Languages with subtitles it could not judge, all or some of them, is
+     * no file it found clean, because nobody knows whether those subtitles match their tags.
+     */
+    public function testASubtitleTheLanguageCheckCouldNotJudgeIsNotAFileThatNeededNothing(): void
+    {
+        self::assertTrue(BlockedReasons::contain(CheckSubtitleLanguages::class, 'The check could not judge the language of any subtitle'));
+        self::assertTrue(BlockedReasons::contain(CheckSubtitleLanguages::class, 'The text matches its language tag in every subtitle the check could judge'));
+        self::assertFalse(BlockedReasons::contain(CheckSubtitleLanguages::class, "Every subtitle's text matches its language tag"), 'The control: every subtitle judged and matching needed nothing.');
     }
 
     /** The engine's own reasons hold for every task, and for one the registry no longer has. */

@@ -24,6 +24,9 @@ use App\Tasks\Execution\TaskDeadline;
  */
 final readonly class SpeechSyncedTrack
 {
+    /** The reason of a track the audio found already in sync, which needed nothing. */
+    public const string IN_SYNC = 'Already in sync with the audio';
+
     public function __construct(
         private SpeechSync $speechSync,
         private CueListLoader $cueLoader,
@@ -60,7 +63,7 @@ final readonly class SpeechSyncedTrack
         }
         $check = $checked->getValue();
         if ($check->kind() === SpeechCheckKind::InSync) {
-            return Result::noOp('Already in sync with the audio', LogLevel::Verbose);
+            return Result::noOp(self::IN_SYNC, LogLevel::Verbose);
         }
 
         $change = $check->change();
