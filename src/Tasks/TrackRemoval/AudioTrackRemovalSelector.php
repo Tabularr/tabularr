@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackRemoval;
 
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\TrackEdit\AudioCodecMatcher;
@@ -77,7 +78,7 @@ final class AudioTrackRemovalSelector
         $tagged = !TrackRemovalLanguages::isUntagged($track->rawLanguage);
         $language = 'its language, ' . self::named($this->selector->languageName($track->rawLanguage), $track->rawLanguage) . ', is ';
         $codec = 'its codec, ' . self::named(TrackSelector::audioFormat($track), $track->format) . ', is ';
-        $channels = 'it has ' . $track->channels . ' channels, ';
+        $channels = self::hasChannels($track) . ', ';
         return match (true) {
             $this->languages->matches($track->rawLanguage, $options->languagesToRemove, $original) => ['In Audio Languages to Remove', $language . 'in Audio Languages to Remove'],
             AudioCodecMatcher::matches($track, $options->codecsToRemove) => ['In Audio Codecs to Remove', $codec . 'in Audio Codecs to Remove'],
@@ -109,15 +110,21 @@ final class AudioTrackRemovalSelector
         }
         if ($track->channels !== null) {
             $because[] = match (true) {
-                $options->minChannels > 0 && $options->maxChannels > 0 => 'it has ' . $track->channels . ' channels, within Minimum Channels to Keep and Maximum Channels to Keep, which are ' . $options->minChannels . ' and ' . $options->maxChannels,
-                $options->minChannels > 0 => 'it has ' . $track->channels . ' channels, no fewer than Minimum Channels to Keep, which is ' . $options->minChannels,
-                $options->maxChannels > 0 => 'it has ' . $track->channels . ' channels, no more than Maximum Channels to Keep, which is ' . $options->maxChannels,
+                $options->minChannels > 0 && $options->maxChannels > 0 => self::hasChannels($track) . ', Minimum Channels to Keep is ' . $options->minChannels . ', and Maximum Channels to Keep is ' . $options->maxChannels,
+                $options->minChannels > 0 => self::hasChannels($track) . ', and Minimum Channels to Keep is ' . $options->minChannels,
+                $options->maxChannels > 0 => self::hasChannels($track) . ', and Maximum Channels to Keep is ' . $options->maxChannels,
                 default => null,
             };
         }
         $because = array_values(array_filter($because, static fn(?string $clause): bool => $clause !== null));
 
         return $because === [] ? null : ListWords::joined($because);
+    }
+
+    /** How many channels the track has, as a note says it, as in "it has 6 channels" or "it has 1 channel". */
+    private static function hasChannels(TrackSnapshot $track): string
+    {
+        return 'it has ' . CountFormatter::withNoun($track->channels ?? 0, 'channel', 'channels');
     }
 
     /** A value as a note names it, its tag as written when it has no name, or "none". */
