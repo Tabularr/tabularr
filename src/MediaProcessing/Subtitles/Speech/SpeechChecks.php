@@ -19,7 +19,6 @@ use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextState;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
-use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonStatus;
 use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use Closure;
@@ -34,9 +33,10 @@ use Closure;
  * and nothing is written until a person syncs, a task runs, or the setting for Bazarr allows it.
  *
  * Check New Subtitles Against the Audio decides when New Subtitles asks by itself, which
- * {@see askForNewSubtitle()} follows: For Every New Subtitle asks for each new subtitle whose
- * timing check found no other subtitle to compare with or said Timing unclear, because a timing
- * check that lined the subtitle up with another subtitle of the same video needs no profile.
+ * {@see askForNewSubtitle()} follows: For Every New Subtitle asks for every subtitle New Subtitles
+ * lists, whatever brought it and whatever its timing check found, because a timing check only
+ * compares the subtitle with another subtitle, which can be off too. A check whose video's speech
+ * profile is kept runs from that profile and reads nothing again.
  */
 class SpeechChecks
 {
@@ -150,15 +150,14 @@ class SpeechChecks
 
     /**
      * Asks for a check of a new subtitle when Check New Subtitles Against the Audio is For Every
-     * New Subtitle and its timing check found no other subtitle to compare with or said Timing
-     * unclear. A subtitle checked or waiting already is left as it is.
+     * New Subtitle, whatever its timing check found. A subtitle checked or waiting already is left
+     * as it is.
      *
      * @return Result<bool> Whether it asked.
      */
-    public function askForNewSubtitle(SpeechCheckSubject $subject, SubtitleComparisonStatus $timing): Result
+    public function askForNewSubtitle(SpeechCheckSubject $subject): Result
     {
-        if (!$this->asksByItself() || $this->setting() !== SpeechCheckSetting::EveryNewSubtitle
-            || !in_array($timing, [SubtitleComparisonStatus::NoReference, SubtitleComparisonStatus::Unsure], true)) {
+        if (!$this->asksByItself() || $this->setting() !== SpeechCheckSetting::EveryNewSubtitle) {
             return Result::successWithBool(false, '', LogLevel::Debug);
         }
 

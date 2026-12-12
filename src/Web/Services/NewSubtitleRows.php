@@ -297,13 +297,12 @@ readonly class NewSubtitleRows implements NewSubtitleReads
                 $compared[$request->key()] = $comparison;
             }
         }
-        // A check against the speech is only asked for here. Read Audio for Subtitle Checks reads the
-        // video's speech later, one file at a time and never while a library scan runs.
+        // A check against the speech of every subtitle that has cues is only asked for here,
+        // whatever its timing check found. Read Audio for Subtitle Checks reads the video's speech
+        // later, one file at a time and never while a library scan runs, and a check whose video's
+        // speech is kept already runs from it.
         foreach ($requests as $listingId => $request) {
-            $timing = ($compared[$request->key()] ?? $kept[$request->key()] ?? null)?->status;
-            if ($timing !== null) {
-                $this->speech->askForNewSubtitle(SpeechCheckSubject::ofComparison($request, $listingId), $timing)->log($this->resultHandler, __METHOD__);
-            }
+            $this->speech->askForNewSubtitle(SpeechCheckSubject::ofComparison($request, $listingId))->log($this->resultHandler, __METHOD__);
         }
         $rows = $this->rows($listings, $ignoredAt, $trackReads, $compared);
         $this->keepAlertKinds($rows, $context);
