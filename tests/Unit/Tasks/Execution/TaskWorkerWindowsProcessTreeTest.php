@@ -24,7 +24,7 @@ final class TaskWorkerWindowsProcessTreeTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
-    /** How long the worker's pid file is waited for, which takes about 235 ms through PowerShell. */
+    /** How long the worker's pid file and the starter's spawned.txt are waited for, which take about 235 ms through PowerShell. */
     private const int PID_WAIT_SECONDS = 20;
 
     /** How long worker.log is waited for, which the ended worker and its cmd.exe hold until each has exited. */
@@ -39,9 +39,17 @@ final class TaskWorkerWindowsProcessTreeTest extends TestCase
         $pidFile = $dir . '/worker.pid';
         file_put_contents($dir . '/worker.php', '<?php file_put_contents($argv[1] . ".tmp", (string) getmypid()); rename($argv[1] . ".tmp", $argv[1]); sleep(60);');
         $worker = CommandLine::fromPrefix([PHP_BINARY])->with($dir . '/worker.php', $pidFile)->render();
+        // The starter writes spawned.txt once spawnOnWindows() has returned, which is when the
+        // PowerShell that started the worker's cmd.exe has exited. Until then that PowerShell is
+        // in the starter's tree with the worker below it, as spawnOnWindows() says, so the worker's
+        // pid file alone is not the moment to end the starter: on a busy machine the worker wrote
+        // it while PowerShell was still exiting, and the stop ended the worker with PowerShell.
+        $spawnedFile = $dir . '/spawned.txt';
         file_put_contents($dir . '/starter.php', '<?php require $argv[1];'
             . ' putenv("TABULARR_DATA_DIR=" . $argv[2]);'
-            . ' \App\Tasks\Execution\TaskWorkerLauncher::spawnOnWindows($argv[3], $argv[2] . "/worker.log", []);'
+            . ' $spawn = \App\Tasks\Execution\TaskWorkerLauncher::spawnOnWindows($argv[3], $argv[2] . "/worker.log", []);'
+            . ' file_put_contents($argv[2] . "/spawned.tmp", $spawn->isSuccess() ? "spawned" : $spawn->getMessage());'
+            . ' rename($argv[2] . "/spawned.tmp", $argv[2] . "/spawned.txt");'
             . ' sleep(60);');
         $starter = proc_open(
             [PHP_BINARY, $dir . '/starter.php', dirname(__DIR__, 4) . '/vendor/autoload.php', $dir, $worker],
@@ -56,10 +64,12 @@ final class TaskWorkerWindowsProcessTreeTest extends TestCase
 
         try {
             $deadline = microtime(true) + self::PID_WAIT_SECONDS;
-            while (!is_file($pidFile) && microtime(true) < $deadline) {
+            while ((!is_file($pidFile) || !is_file($spawnedFile)) && microtime(true) < $deadline) {
                 usleep(50_000);
             }
             self::assertFileExists($pidFile, (string) @file_get_contents($dir . '/starter.err'));
+            self::assertFileExists($spawnedFile, (string) @file_get_contents($dir . '/starter.err'));
+            self::assertSame('spawned', file_get_contents($spawnedFile));
             $workerPid = (int) file_get_contents($pidFile);
 
             self::assertTrue(WindowsProcessTree::terminate((int) proc_get_status($starter)['pid']));

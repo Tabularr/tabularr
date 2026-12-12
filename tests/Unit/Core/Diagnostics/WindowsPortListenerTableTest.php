@@ -63,11 +63,17 @@ final class WindowsPortListenerTableTest extends TestCase
     {
         // Every answer here comes from netstat, the reader used where FFI cannot reach iphlpapi.
         IpHelperTcpListenersTest::setBinding(false);
+        // And every name from tasklist. A fixture's pid, such as 28148, can be a real process on
+        // the machine that runs the suite, whose program path kernel32 would answer in place of
+        // the name the fixture gives, and a busy machine runs many processes. A landing failed so
+        // when a php.exe held pid 28148.
+        ProcessImagePathTest::setBinding(false);
     }
 
     protected function tearDown(): void
     {
         IpHelperTcpListenersTest::setBinding(null);
+        ProcessImagePathTest::setBinding(null);
     }
 
     private function table(CommandOutputReader $reader): WindowsPortListenerTable
