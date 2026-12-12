@@ -200,6 +200,20 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         self::assertSame([], array_values(array_filter($types, static fn(string $type): bool => str_contains($type, 'Remov'))));
     }
 
+    /**
+     * A series Sonarr let go keeps a row of what Sonarr's lookup knows of it, without Sonarr's id
+     * for it, so that row names no manager and the series is renamed.
+     */
+    public function testASeriesSonarrOnlyLooksUpIsRenamed(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at) VALUES (1, 4, 'sonarr', NULL, '" . self::NOW . "', '" . self::NOW . "')");
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertNotSame([], $this->moves);
+    }
+
     public function testRenameInPartRenamesTheRest(): void
     {
         $this->twoSeasonsIntoOne();

@@ -195,14 +195,16 @@ class EpisodeRenameRepository
     }
 
     /**
-     * The media managers that hold each of these titles, by type.
+     * The media managers that hold each of these titles, by type. A row without the manager's id
+     * of the title holds only what the manager's lookup knows of a title it does not hold, as after
+     * a person deleted the series in Sonarr, so it names no manager.
      *
      * @param list<int> $titleIds
      * @return Result<array<int, list<string>>> By title, a title no manager holds left out.
      */
     public function managersOf(array $titleIds): Result
     {
-        return $this->servicesOf('mediamanager_titles', $titleIds);
+        return $this->servicesOf('mediamanager_titles', $titleIds, " AND s.remote_id IS NOT NULL AND s.remote_id <> ''");
     }
 
     /**
@@ -316,18 +318,19 @@ class EpisodeRenameRepository
     /**
      * @param 'mediamanager_titles'|'mediaserver_titles' $table
      * @param list<int> $titleIds
+     * @param string $held A literal condition on the row that holds the title, '' for none.
      * @return Result<array<int, list<string>>>
      */
-    private function servicesOf(string $table, array $titleIds): Result
+    private function servicesOf(string $table, array $titleIds, string $held = ''): Result
     {
         $services = [];
         foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
             $in = SqlFragment::inList('s.media_title_id', $chunk, new SqlPlaceholderAllocator());
-            /* sql-identifier: $table is one of the two literals above */
+            /* sql-identifier: $table is one of the two literals above, and $held a literal of managersOf() */
             $rows = $this->runner->fetchAll(
                 'SELECT DISTINCT s.media_title_id, s.service FROM ' . $table . ' s
                    JOIN connections c ON c.id = s.connection_id AND c.deleted_at IS NULL
-                  WHERE ' . $in->sql . ' ORDER BY s.media_title_id, s.service',
+                  WHERE ' . $in->sql . $held . ' ORDER BY s.media_title_id, s.service',
                 $in->bindings,
                 'services that hold a title',
                 LogCategory::forClass(self::class),

@@ -1205,9 +1205,9 @@ class EpisodeOrderReview
             $users[] = $tabularr->withLink(TitlePage::path(RowCast::int($row['id'] ?? null), RowCast::string($row['title'] ?? null)), AppVersion::NAME);
         }
         $manager = $apps['manager'] ?? null;
-        // Sonarr 4 answers no order, because it numbers every series in TVDB's aired order, the only one it knows.
+        // A series manager that answers no order, such as Sonarr 4, numbers every series in TVDB's aired order, the only one it knows.
         $managed = $manager === null ? null : EpisodeOrder::fromMediaManager($manager['order'])
-            ?? (trim($manager['order']) === '' && $manager['service'] === 'sonarr' ? EpisodeOrder::Aired : null);
+            ?? (trim($manager['order']) === '' ? EpisodeOrder::Aired : null);
         if ($manager !== null && $managed !== null) {
             $tvdb = array_find_key($lines, fn(EpisodeOrderLine $line): bool => $line->service === $this->service(ExternalIdScheme::Tvdb)
                 && explode(':', $line->value, 2)[0] === $managed->value

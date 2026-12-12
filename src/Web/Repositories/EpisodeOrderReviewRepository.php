@@ -561,7 +561,9 @@ class EpisodeOrderReviewRepository
                     (SELECT c.name FROM connections c WHERE c.id = st.connection_id) AS connection_name
                FROM media_titles mt
                JOIN mediamanager_titles st ON st.id = ' . MediaManagerWinningRow::titleWinningIdSubquery('mt.id') . '
-              WHERE ' . $in->sql,
+              WHERE ' . $in->sql . "
+                -- A row without the manager's id of the series holds only what its lookup knows of a series it does not hold.
+                AND st.remote_id IS NOT NULL AND st.remote_id <> ''",
             $in->bindings,
             'episode order of the media manager',
             LogCategory::forClass(self::class),

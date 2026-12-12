@@ -566,7 +566,8 @@ All notable changes to this project are documented here. The format follows
 - **UI — Rename Files to Episode Order stays in view on a series Sonarr manages.** The Files on Disk
   panel turns the button off and says to delete the series in Sonarr with Delete Series Folder
   unchecked to keep the files in the order. The task asks Sonarr once before it renames and skips a
-  series Sonarr holds now or that Sonarr does not answer for.
+  series Sonarr holds now or that Sonarr does not answer for. Once the series is deleted in Sonarr,
+  the next Scan & Update turns the button on, where the task used to skip the series for good.
 - **UI — An Episode Matching card warns of files named for other episodes than Sonarr has them
   under.** Compare Episodes beside the warning opens on those files under Sonarr Differs, where each
   file has a Play button and its list starts with the episode its file name names and Sonarr's
