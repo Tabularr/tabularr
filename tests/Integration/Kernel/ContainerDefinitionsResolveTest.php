@@ -369,11 +369,11 @@ final class ContainerDefinitionsResolveTest extends TestCase
             $statement->reset();
         }
         self::assertTrue($db->exec('COMMIT'));
-        $connectionId = (int) $db->querySingle("SELECT id FROM connections WHERE config_key = 'thetvdb_test'");
-        $found = (int) $db->querySingle("SELECT id FROM media_titles WHERE title_path = '/movies/Title 0'");
+        $connectionId = \App\Core\Utils\Cast::toInt($db->querySingle("SELECT id FROM connections WHERE config_key = 'thetvdb_test'"));
+        $found = \App\Core\Utils\Cast::toInt($db->querySingle("SELECT id FROM media_titles WHERE title_path = '/movies/Title 0'"));
         $owed = [];
         foreach ($this->rowsOf($db, "SELECT id FROM media_titles WHERE title_path LIKE '/movies/Title %' AND id <> " . $found) as $row) {
-            $owed[] = (int) $row['id'];
+            $owed[] = \App\Core\Utils\Cast::toInt($row['id']);
         }
         self::assertCount(1_002, $owed);
         $owedFetches = $this->bootstrap->getContainer()->get(\App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository::class);
