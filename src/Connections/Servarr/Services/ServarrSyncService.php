@@ -1543,7 +1543,7 @@ class ServarrSyncService implements MediaManagerScanSync
         $plural = $singular === 'series' ? $singular : $singular . 's';
 
         $this->logger->warning(
-            sprintf('%1$s listed none of the %2$s Tabularr holds for it, so Tabularr kept all of them as managed by %1$s.', $name, CountFormatter::withNoun($held, $singular, $plural))
+            sprintf('%1$s listed none of the %2$s Tabularr holds for it, so Tabularr kept all of them as managed by %1$s.', LogText::name($name), CountFormatter::withNoun($held, $singular, $plural))
                 . ' Check ' . SettingsPath::Connections->then('Path Mappings') . '.',
             LogCategory::forClass(self::class),
         );
