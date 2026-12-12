@@ -2733,6 +2733,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A subtitle or video task reads the disk where the library does not list the files yet.**
+  Convert ASS to SRT and the other tasks that run their own search of the library found nothing in a
+  work folder outside every library, or in a library whose first scan had not finished, when File
+  List Source was Automatic. They now read those folders from the disk, as the other subtitle tasks
+  do, and check each file they find there themselves.
+- **Processing — New Subtitles no longer reads a whole video to compare a subtitle with tracks it cannot use.**
+  A subtitle is compared only with one the audio check found in sync, but the comparison still
+  extracted the subtitles inside the video first, for a picture subtitle no check can hear and a
+  text track whose check had not run. It now extracts them only for a track the audio check found
+  in sync.
+- **Processing — Fix keeps a number after an ellipsis on screen.** With Restyle Text on, a cue such
+  as `{\i1 ...42`, whose formatting tag nothing closes, lost the number, because the restyle removed
+  the space after the tag and the repair then closed the tag around the number. Fix now leaves such
+  a cue's space where it is.
+- **UI — A New Subtitles row drawn again no longer takes the keyboard focus back.** When a live
+  update drew nothing in place of the row that held the focus, the page remembered that row, and
+  the next update of it moved the focus there from wherever you had moved it since.
 - **UI — A subtitle track inside a video shows the green check only once its text is checked.**
   The cleaner, the checks for long lines and text errors, and the language check never ran on a
   track, yet its row showed the green check. The row now shows Not all checked until Tabularr has
@@ -2760,6 +2777,11 @@ All notable changes to this project are documented here. The format follows
   height, and its box looks like the working box it is.
 - **UI — The Width box of the column builder writes every width one way.** A width from its list
   read "90 px" while any other width read "80px", and every width now reads like "80 px".
+- **UI — The media panel opens on an older SQLite.** Clicking a file in the Media Table said
+  "Failed to load media panel." when Tabularr ran on an older SQLite, such as Ubuntu 24.04's 3.45 in a
+  checkout started with the system's PHP, because the read that picks the provider whose cast a title
+  shows named the title inside an `ORDER BY`, which SQLite 3.50 and earlier refuse. The read now
+  picks the provider in a form SQLite 3.45 accepts, and the runtimes Tabularr ships run SQLite 3.54.1.
 - **Processing — Fix keeps the words after a half-written tag on screen.** A cue with an `<i` or a
   `</i` that has no `>` of its own, before a later `>`, lost the words between the two when Restyle
   Punctuation and Capitals removed an underline or a font tag between them, or a repair removed a brace

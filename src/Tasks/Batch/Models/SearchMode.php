@@ -76,12 +76,12 @@ final class SearchMode
 
     /**
      * Whether the run's files come from the task's own query, so its SQL prefilter already
-     * selected them. A query-mode task with no query of its own reads every live file, so
-     * nothing was prefiltered.
+     * selected them. A query-mode task with no query of its own reads every live file, and a run
+     * that walks where the library lacks its files ran no query, so nothing was prefiltered.
      */
     public static function filesComeFromQuery(RunOptions $runOptions, ProcessorInterface $processor): bool
     {
-        if ($processor instanceof ProvidesOwnFilesInterface) {
+        if ($processor instanceof ProvidesOwnFilesInterface || $runOptions->walksWhereTheLibraryLacksFiles()) {
             return false;
         }
         $mode = self::resolve($runOptions, $processor->getDefaultSearchMode());

@@ -263,7 +263,9 @@ class SubtitleComparisonService
             $unsure ??= $comparison;
         }
 
-        $toExtract = [...$unextracted, ...$untimed];
+        // Only a track a check found in sync is extracted for, because the extraction reads the
+        // whole video and a reference no check found in sync is passed over once it is extracted.
+        $toExtract = $this->inSyncReferences($request, [...$unextracted, ...$untimed]);
         if ($toExtract !== []) {
             $lookup = $this->extractions->lookup($request->videoId, $video->path);
             if ($lookup->state === EmbeddedTextState::Pending) {
@@ -271,7 +273,6 @@ class SubtitleComparisonService
             }
             if ($lookup->manifest !== null) {
                 $analysisByTrack = $this->analysisService->analyze($lookup->manifest, $analysisByTrack);
-                $toExtract = $this->inSyncReferences($request, $toExtract);
                 foreach (array_slice($toExtract, 0, self::MAX_REFERENCES) as $source) {
                     $analysis = $analysisByTrack[self::trackKey($source)] ?? null;
                     $reference = $analysis === null ? [] : self::referenceLines($analysis);

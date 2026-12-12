@@ -154,7 +154,7 @@ Most tasks are fast, because they work from what Tabularr already holds in its d
 
 | Choice | The run |
 |---|---|
-| *Automatic* | Lets the task choose when you, a schedule, or the command line start the run. A task whose page says it finds its files in the library database reads them there, and every other task walks the folders. A run started by a {page:Settings.Triggers} trigger or another app always walks the folders. |
+| *Automatic* | Lets the task choose when you, a schedule, or the command line start the run. A task whose page says it finds its files in the library database reads them there, and every other task walks the folders. A work folder outside every library, and a library whose first scan has not finished, are walked whatever the task, because the library database does not hold their files yet. A run started by a {page:Settings.Triggers} trigger or another app always walks the folders. |
 | *Disk* | Walks the folders on the disk, so it finds files no scan has read yet. On a large library it is slower. |
 | *Library Database* | Uses the files a scan has read, which is fast, but misses files copied in since the last scan |
 

@@ -978,16 +978,19 @@ document.addEventListener("htmx:beforeSwap", dropRowsNoLongerShown);
 let rowFocus = null;
 
 /**
- * Notes the focus of a row about to be drawn again on its own, when the focus is in that row.
+ * Notes the focus of a row about to be drawn again on its own, when the focus is in that row, and
+ * forgets any focus noted before otherwise, because an answer that drew no row in its place left
+ * that note behind, and a later redraw of the row would take the focus back from wherever the
+ * person moved it since.
  *
  * @param {Event} event `htmx:oobBeforeSwap`
  */
 export function keepRowFocus(event) {
     const target = /** @type {any} */ (/** @type {CustomEvent} */ (event).detail)?.target;
     const root = page();
-    if (root && target instanceof HTMLElement && target.matches("[data-new-subtitle-row]") && target.contains(document.activeElement)) {
-        rowFocus = focusInList(root);
-    }
+    rowFocus = root && target instanceof HTMLElement && target.matches("[data-new-subtitle-row]") && target.contains(document.activeElement)
+        ? focusInList(root)
+        : null;
 }
 
 /**
