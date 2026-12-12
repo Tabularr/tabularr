@@ -33,7 +33,7 @@ final class EpisodeMatchingPlaceTest extends TestCase
             self::assertSame(['url' => $place->url, 'tooltip' => $place->tooltip], $place->toArray());
         }
         self::assertSame(
-            'Opens Episode: No Match (Wrong Order) on the Metadata Matches page, with this series found by its TMDB ID, where its card changes its episode order',
+            'Opens Episode: No Match (Wrong Order) on the Metadata Matches page, with this series found by its TMDB ID, where you change its episode order on its card',
             EpisodeMatchingPlace::of('switch', 'Severance', 2022, '95396', '')->tooltip,
         );
     }

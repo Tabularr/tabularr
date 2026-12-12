@@ -401,14 +401,17 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame('', $field['line']);
         $shown = $field['shown'] ?? null;
         self::assertNotNull($shown);
-        self::assertMatchesRegularExpression('~^<span class="option-name">TMDB: Aired</span>( \(matches [A-Za-z ]+\))?$~', $shown['text']);
+        self::assertMatchesRegularExpression('~^<span class="option-name">TMDB Aired</span>( \(matches [A-Za-z ]+\))?$~', $shown['text']);
         self::assertSame(['/metadata-matches/episodes?view=orders&group=needs&q=tmdb-10', ''], [$shown['url'], $shown['why']]);
         self::assertStringStartsWith('Opens Episode: No Match (No Perfect Match) on the Metadata Matches page, with this series found by its TMDB ID', $shown['tooltip']);
 
         // OWNER-ORDER-TAG-FROM-SONARR: Sonarr's series type names only the kind of order its files are in.
         $this->exec("UPDATE mediamanager_titles SET episode_order = 'official' WHERE media_title_id = 1");
-        self::assertSame('<span class="option-name">TMDB: Aired</span> (matches Sonarr)', ($this->editor()->dialog([1])->getValue()->fields[1]['shown'] ?? [])['text'] ?? '');
+        self::assertSame('<span class="option-name">TMDB Aired</span> (matches Sonarr)', ($this->editor()->dialog([1])->getValue()->fields[1]['shown'] ?? [])['text'] ?? '');
         self::assertNotContains('episode_order', array_column($this->editor()->dialog([2])->getValue()->fields, 'part'), 'A movie has no episodes.');
+        $lines = $this->editor()->changes([1], new MetadataChoicePatch([MetadataChoicePart::CertificationCountry], null, null, 'MX'))->getValue()->fieldLines;
+        self::assertArrayHasKey('certification_country', $lines);
+        self::assertArrayNotHasKey('episode_order', $lines, 'The shown order has no line to draw again.');
 
         $unlisted = $this->editor(place: EpisodeMatchingPlace::of('uncounted', 'Show', 2020, '10', ''))->dialog([1])->getValue()->fields[1]['shown'] ?? [];
         self::assertSame(['', EpisodeMatchingPlace::NOT_LISTED], [$unlisted['url'] ?? null, $unlisted['why'] ?? null]);
@@ -424,7 +427,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame([['first_source' => 'themoviedb']], $this->rows('SELECT first_source FROM media_title_metadata_choices'));
         self::assertSame([['folders' => ['/lib'], 'gates' => 'fetch-owed-themoviedb']], $this->launched);
         self::assertSame('First Source: TMDB, Episode Order: TMDB Absolute', $this->panel(1, MediaKind::Series)?->chosen);
-        self::assertSame('<span class="option-name">TMDB: Absolute</span> (your choice)', ($this->editor()->dialog([1])->getValue()->fields[1]['shown'] ?? [])['text'] ?? '');
+        self::assertSame('<span class="option-name">TMDB Absolute</span> (your choice)', ($this->editor()->dialog([1])->getValue()->fields[1]['shown'] ?? [])['text'] ?? '');
 
         $this->launched = [];
         $same = new MetadataChoicePatch([MetadataChoicePart::FirstSource, MetadataChoicePart::EpisodeOrder], null, null, null, 'absolute');

@@ -929,8 +929,8 @@ TheTVDB's official order fit 42 of the 43 Filipino series TMDB's did not, and 52
 sample of 1,000, measured 2026-11-14, so TheTVDB ranks ahead of TMDB in the shipped source order
 and no TMDB episode group is picked on its own. The detail panel's Order tab shows the order,
 its source, and where the files stand in it, in the season table of the series' card on Metadata
-Matches, and choosing another order, of TMDB or of TheTVDB, in Metadata Choices or with Set in
-Tabularr on that card, queues the owed pass of each provider whose order moved, which fetches the
+Matches, and choosing another order, of TMDB or of TheTVDB, with Set in Tabularr on that card, or
+for a selection of series in Metadata Choices, queues the owed pass of each provider whose order moved, which fetches the
 series again in its order.
 
 ### The order Tabularr numbers a series by
@@ -1667,6 +1667,18 @@ rules. They are the law of the card, and none is reopened.
   server lists it, whatever its date.
 - A series' order changes on a card in two steps and no other way: a click on the order's name in
   the season table, then an action in a panel under the table.
+- Outside its card nothing sets one series' order. The Edit submenu of the title panel's menu and of
+  the right-click menu of one series' rows, the Metadata Choices dialog of one series, and each
+  card of Compare: Different Seasons offer Open in Episode Matching instead, which opens the view of
+  the group the series is in with the series found by its TMDB ID, else its TheTVDB ID, else its
+  title and year, as `EpisodeMatchingPlace` builds it from the groups `EpisodeMatchingPlaces` reads,
+  the ones the views read. A series in no group a view lists gets the sentence
+  `EpisodeMatchingPlace::NOT_LISTED` in the button's place. The Metadata Choices routes refuse an
+  episode order posted for one title, and the dialog shows that series' order as text, with the
+  chosen order as the field's value, which Set in Tabularr reads to put an order back on Undo. What
+  sets many series at once stays: Set Episode Order… and Undo All… on a group's toolbar, Undo…
+  under Set in Media Servers, the right-click menu of several series, Metadata Choices of a
+  selection, and the tasks.
 - A panel under the season table is about its card's order only. It never names another order,
   never carries a button that sets or writes another order, never repeats what the season table or
   a warning above it already shows, counts included, because the table and the warning say it

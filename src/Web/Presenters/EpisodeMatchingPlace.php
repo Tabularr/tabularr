@@ -45,7 +45,7 @@ final readonly class EpisodeMatchingPlace
 
         return new self(
             (new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: $listed->value, search: $search))->url(),
-            'Opens ' . MatchesViewName::group($listed) . ' on the Metadata Matches page, with this series found by ' . $found . ', where its card changes its episode order',
+            'Opens ' . MatchesViewName::group($listed) . ' on the Metadata Matches page, with this series found by ' . $found . ', where you change its episode order on its card',
             '',
         );
     }

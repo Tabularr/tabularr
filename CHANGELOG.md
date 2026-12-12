@@ -566,6 +566,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — One series' episode order is changed only on its card, and every other place opens the
+  card.** The title panel's menu, the right-click menu of one series' rows, the series' Metadata
+  Choices, and each series under Compare: Different Seasons offer Open in Episode Matching. It
+  opens the series' card on the Metadata Matches page, where you click an order's name and choose
+  an action below the table. Metadata Choices shows the series' order beside the button, a series
+  that Episode Matching does not list yet says why in the button's place, and the actions for
+  several series at once stay as they were.
 - **UI — Compare Episodes opens on no order and changes no order.** It opens with an empty order
   box from every button, the one beside Hide on an Episode Matching card and the one in the Task
   Monitor included, lists each order by its name alone, and shows the files once you choose an
@@ -1422,8 +1429,8 @@ All notable changes to this project are documented here. The format follows
 - **UI — Set in Tabularr sets any order of TMDB or TVDB.** The Tabularr panel of an order on a
   series' card under Episode Matching offers Set in Tabularr for every order the card lists, TVDB
   Aired, DVD, Absolute, and TVDB's alternate orders included, so you can number a series the way
-  Sonarr numbers its files. It saves the order as the series' Episode Order in Metadata Choices,
-  exactly as choosing it there does: it takes back an order chosen for the other provider, makes
+  Sonarr numbers its files. It saves the order as the series' Episode Order in Metadata Choices:
+  it takes back an order chosen for the other provider, makes
   the order's provider the series' first source, and fetches the series' episodes from it again,
   and Undo puts back the order and the first source the series had before. Episode: Set by You
   lists TVDB's orders you set beside TMDB's.
@@ -1551,7 +1558,7 @@ All notable changes to this project are documented here. The format follows
   episode number, In Plex, Closest, and the Used in Tabularr tag, and says in a sentence when no
   order is compared yet or no Plex server shows the series. Its two Automatic choices, In Use, Set
   in Tabularr, Set in Plex…, and Compare are gone from it, because Metadata Matches offers each of
-  them. An episode order of your own for one provider is chosen in Metadata Choices, as before.
+  them.
 - **UI — Fetch Other TMDB Orders and the next episode's warning move to the series' card.** The card
   of a series under Episode Matching offers *Fetch Other TMDB Orders* until TMDB's other orders are
   fetched, and shows the warning that the next episode will have another number with *Hide for This

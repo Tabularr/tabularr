@@ -254,7 +254,7 @@ final class CompareProvidersViewTest extends TestCase
         $place = EpisodeMatchingPlace::of('switch', 'Elena of Avalor', 2016, '64441', '312964');
 
         $body = $this->area(['seasons' => [$row($place)], 'total' => 1], ['view' => 'compare-seasons', 'has' => 'tmdb']);
-        self::assertMatchesRegularExpression('~<div class="pm-row-actions">\s*<a class="btn btn--sm" href="/metadata-matches/episodes\?view=orders&amp;group=switch&amp;q=tmdb-64441" data-tooltip="Opens Episode: No Match \(Wrong Order\) on the Metadata Matches page, with this series found by its TMDB ID, where its card changes its episode order"><i [^>]*></i>Open in Episode Matching</a>\s*<a class="btn btn--sm" href="https://www.themoviedb.org/tv/64441/edit" target="_blank"~', $body);
+        self::assertMatchesRegularExpression('~<div class="pm-row-actions">\s*<a class="btn btn--sm" href="/metadata-matches/episodes\?view=orders&amp;group=switch&amp;q=tmdb-64441" data-tooltip="Opens Episode: No Match \(Wrong Order\) on the Metadata Matches page, with this series found by its TMDB ID, where you change its episode order on its card"><i [^>]*></i>Open in Episode Matching</a>\s*<a class="btn btn--sm" href="https://www.themoviedb.org/tv/64441/edit" target="_blank"~', $body);
         self::assertStringNotContainsString('set-episode-order.open-dialog', $body);
         self::assertStringNotContainsString('data-set-order-', $body);
         self::assertStringNotContainsString('pm-seasons__pick', $body, 'No order\'s name is a button.');

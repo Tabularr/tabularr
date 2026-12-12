@@ -80,7 +80,6 @@ $art = ($art ?? null) instanceof ModalArt ? $art : null;
                                     <?php if ($field['shown']['why'] !== ''): ?>
                                         <p class="field-help"><?= ViewEscape::escape($field['shown']['why']) ?></p>
                                     <?php endif; ?>
-                                    <p class="field-help" id="metadata-choice-<?= ViewEscape::escape($field['part']) ?>-line"><?= $field['line'] ?></p>
                                 </div>
                             </div>
                         <?php else: ?>

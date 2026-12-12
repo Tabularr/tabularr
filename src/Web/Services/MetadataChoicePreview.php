@@ -75,7 +75,10 @@ final readonly class MetadataChoicePreview
         $changed = array_intersect_key($titles, $plan->changed);
         $lines = [];
         foreach ($this->fields->parts($titles, $current, $orders) as $part) {
-            $lines[$part->value] = $this->fields->line($part, $titles, $current, $patch, $orders);
+            // One series shows its order and never sets it here, so that field has no line to draw again.
+            if ($part !== MetadataChoicePart::EpisodeOrder || count($titles) > 1) {
+                $lines[$part->value] = $this->fields->line($part, $titles, $current, $patch, $orders);
+            }
         }
         if ($changed === []) {
             return $this->said([count($titles) > 1
