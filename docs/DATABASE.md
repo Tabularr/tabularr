@@ -58,7 +58,8 @@ another. DATA_DIRECTORY.md covers the layout and the network filesystems the app
 
 `SqliteConnectionFactory` sets `busy_timeout` to `SettingsRegistry::SQLITE_BUSY_TIMEOUT_MS`,
 WAL journal mode, `synchronous = NORMAL`, and a WAL size limit, and `MainDatabase` adds
-foreign-key enforcement and a page cache sized by `library_cache_size_mb`. One factory means one busy timeout, because two processes
+foreign-key enforcement and a page cache sized by `library_cache_size_mb`, which the background
+runner lowers to `SettingsRegistry::BACKGROUND_RUNNER_CACHE_MB` for itself. One factory means one busy timeout, because two processes
 with different timeouts starve each other.
 
 `SqliteBusyRetry` and `SqliteTransactionRunner` try a busy statement, a busy BEGIN, and a busy

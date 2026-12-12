@@ -112,6 +112,35 @@ final class MainDatabasePageCacheSizingTest extends TestCase
         $library->close();
     }
 
+    /**
+     * The background runner lowers its own ceiling after it opens the library, and a restore that
+     * reopens the connection must not hand it the full ceiling back.
+     */
+    public function testAHeldCeilingIsLowerAndSurvivesAReopen(): void
+    {
+        $epoch = new DatabaseEpoch($this->dir . '/database-epoch');
+        $library = $this->buildLibrary(configuredMb: 64, epoch: $epoch);
+
+        self::assertTrue($library->holdPageCacheTo(8));
+        self::assertSame(8, $this->ceilingMb($library));
+
+        $library->close();
+        self::assertTrue($library->reopen());
+
+        self::assertSame(8, $this->ceilingMb($library));
+        $library->close();
+    }
+
+    /** Holding the cache only ever lowers it, so a smaller setting stays as the person set it. */
+    public function testHoldingNeverRaisesASmallerCeiling(): void
+    {
+        $library = $this->buildLibrary(configuredMb: 16);
+
+        self::assertTrue($library->holdPageCacheTo(32));
+
+        self::assertSame(16, $this->ceilingMb($library));
+    }
+
     // helpers
 
     /** The ceiling this connection is actually configured with, read back off the PRAGMA. */

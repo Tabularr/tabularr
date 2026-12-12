@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Performance — The background runner keeps about 55 MB less memory on a large library.** The
+  background runner held as much of the database in memory as the folder view uses, though it never
+  shows the folder view, and kept it once it had stored the episode order groups. It now keeps at
+  most 8 MB of the database in memory, whatever Library Cache Size says, and its work takes no longer.
+
 ## [0.2.0-beta] - 2026-12-12
 
 The second beta. 0.2.0-beta finishes work that didn't make it into 0.1.0 and fixes what came up
