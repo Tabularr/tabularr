@@ -352,7 +352,7 @@ the class in its module's `services()`.
 | Media manager | `MediaManagerDeepLink` | `App\MediaManager` | `MediaManagerDeepLinks` | `MediaRowEnricher::buildMediaManagerLink()` | No |
 | Media manager | `MediaManagerArtworkSource` | `App\MediaManager` | `MediaManagerArtworkSources` | `MediaArtworkController`, the artwork route | No |
 | Media manager | `MediaManagerTitleRescan` | `App\MediaManager` | `MediaManagerTitleRescans` | `MediaManagerTitles` for [Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md) and the rename tasks, `UnlistedFileRescans` | No |
-| Media manager | `MediaManagerTitleListing` | `App\MediaManager` | `MediaManagerTitleListings` | `MovedTitleClaims`, which the library scan runs before a slice's files resolve their titles | No |
+| Media manager | `MediaManagerTitleListing` | `App\MediaManager` | `MediaManagerTitleListings` | `MovedTitleClaims`, which the library scan runs before a slice's files resolve their titles, and Rename Files to Episode Order, which asks `holdsTitle()` before it renames a series | No |
 | Media manager | `MediaManagerLibraryRescan` | `App\MediaManager` | `MediaManagerLibraryRescans` | `ConnectionsController`, the library rescan of the connections table | No |
 | Media manager | `MediaManagerFileRenamer` | `App\MediaManager` | `MediaManagerFileRenamers` | The rename tasks, `MediaManagerRenameLauncher` | No |
 | Media manager | `MediaManagerFolderRenamer` | `App\MediaManager` | `MediaManagerFolderRenamers` | [Rename Title Folders to Match Media Manager](../site/content/manual/rename-tasks/rename-title-folders-to-match-media-manager.md) | No |
