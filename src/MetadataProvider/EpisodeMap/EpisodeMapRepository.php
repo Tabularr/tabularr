@@ -6,6 +6,7 @@ namespace App\MetadataProvider\EpisodeMap;
 
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
@@ -20,7 +21,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
-use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Extensions\FileTypeService;
 use App\MediaManager\MediaManagerWinningRow;
@@ -214,9 +214,12 @@ class EpisodeMapRepository
     }
 
     /**
-     * The files of these series that Rename in Sonarr covers, by title, as {@see FileNamedOtherwise::ofRows()}
-     * reads them from each live file's matches that wait with Sonarr Differs or that a person
-     * answered, beside Sonarr's name of the episode at the file's number.
+     * The files of these series that the card's warning counts and Rename in Sonarr covers, by
+     * title: each live file Sonarr manages whose file name gives another episode title than Sonarr's
+     * title of the episode Sonarr has the file on, as {@see FileNamedOtherwise::ofRows()} compares
+     * them. It reads the names alone, whatever the file's matches say, because Sonarr's placement is
+     * the check and a name that disagrees with it is out of date. A file Sonarr does not manage keeps
+     * its own name as its evidence, so it is none of them.
      *
      * @param list<int> $titleIds
      * @return Result<array<int, list<FileNamedOtherwise>>>
@@ -226,24 +229,18 @@ class EpisodeMapRepository
         $rows = [];
         foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
             $titles = SqlBoundList::in('me.media_title_id', $chunk, new SqlPlaceholderAllocator());
-            /* sql-identifier: the bound list is a placeholder list of this method, and the winning row subquery a literal built from constants */
+            /* sql-identifier: the bound list is a placeholder list of this method, and the winning row subquery and the connection predicate literals built from constants */
             $read = $this->runner->fetchAll(
-                "SELECT me.media_title_id, mf.id AS media_file_id, mf.file_path, mf.filename, m.state, m.proofs_json,
-                        (SELECT pe.name FROM metadataprovider_entries pe
-                          WHERE pe.media_title_id = me.media_title_id AND pe.service = m.service AND pe.provider_id = m.provider_id
-                            AND " . MetadataProviderWinningRow::connectionIsOn('pe.connection_id') . "
-                          ORDER BY pe.connection_id LIMIT 1) AS chosen_name,
-                        mme.title AS sonarr_title
+                'SELECT me.media_title_id, mf.id AS media_file_id, mf.file_path, mf.filename, mme.title AS sonarr_title
                    FROM media_entries me
                    JOIN media_entry_items mei ON mei.media_entry_id = me.id
                    JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
-                   JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id
-                   JOIN mediamanager_entries mme ON mme.id = " . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . "
-                  WHERE " . $titles->sql . "
-                    AND (m.state = 'person' OR (m.state = 'review' AND instr(COALESCE(m.proofs_json, ''), :differs) > 0))
-                  ORDER BY me.media_title_id, mf.file_path, m.service",
-                $titles->bindings + [':differs' => ['"' . EpisodeProof::SonarrDiffers->label() . '"', SQLITE3_TEXT]],
-                'files named for other episodes than Sonarr has them under, to rename',
+                   LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
+                  WHERE ' . $titles->sql . '
+                    AND EXISTS (SELECT 1 FROM mediamanager_files mmf WHERE mmf.media_file_id = mf.id AND ' . ConnectionInUseSql::predicate('mmf.connection_id') . ')
+                  ORDER BY me.media_title_id, mf.file_path, mei.position',
+                $titles->bindings,
+                'files named for other episodes than Sonarr has them on, to rename',
                 LogCategory::forClass(self::class),
             );
             if ($read->isFailure()) {
@@ -253,63 +250,6 @@ class EpisodeMapRepository
         }
 
         return Result::successWithArray(FileNamedOtherwise::ofRows($rows), 'Files to rename in Sonarr read.', LogLevel::Debug);
-    }
-
-    /**
-     * The episode a person decided each of these files holds, by the file's path as given, for the
-     * files whose episode Sonarr has another one under, as {@see namedOtherwiseFiles()} reads them:
-     * a file that is none of those is left out. Rename Files in Media Manager reads it when it runs,
-     * because Sonarr's name for such a file is the wrong episode's until Sonarr has it under the
-     * chosen one.
-     *
-     * @param list<string> $paths
-     * @return Result<array<string, string>>
-     */
-    public function chosenAmong(array $paths): Result
-    {
-        $byKey = [];
-        foreach ($paths as $path) {
-            $byKey[PathNormalizer::normalize($path)][] = $path;
-        }
-        $titleIds = [];
-        foreach (array_chunk(array_keys($byKey), 500) as $chunk) {
-            $bindings = [];
-            foreach ($chunk as $index => $path) {
-                $bindings[':p' . $index] = [(string) $path, SQLITE3_TEXT];
-            }
-            /* sql-identifier: a run of named placeholders, one per bound path */
-            $rows = $this->runner->fetchAll(
-                'SELECT /* bulk-read-allow: one id per series of at most 500 bound file paths, the files of one rename batch */ DISTINCT me.media_title_id
-                   FROM media_files mf
-                   JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id
-                   JOIN media_entries me ON me.id = mei.media_entry_id
-                  WHERE mf.deleted_at IS NULL AND mf.file_path IN (' . implode(', ', array_keys($bindings)) . ')',
-                $bindings,
-                'series of the files to rename',
-                LogCategory::forClass(self::class),
-            );
-            if ($rows->isFailure()) {
-                return $rows;
-            }
-            array_push($titleIds, ...array_map(static fn(array $row): int => RowCast::int($row['media_title_id'] ?? null), $rows->getValue()));
-        }
-        if ($titleIds === []) {
-            return Result::successWithArray([], 'No series of these files.', LogLevel::Debug);
-        }
-        $named = $this->namedOtherwiseFiles(array_values(array_unique($titleIds)));
-        if ($named->isFailure()) {
-            return $named;
-        }
-        $chosen = [];
-        foreach ($named->getValue() as $files) {
-            foreach ($files as $file) {
-                foreach ($file->chosen === '' ? [] : $byKey[PathNormalizer::normalize($file->path)] ?? [] as $path) {
-                    $chosen[$path] = $file->chosen;
-                }
-            }
-        }
-
-        return Result::successWithArray($chosen, 'Episodes a person chose read.', LogLevel::Debug);
     }
 
     /**
@@ -344,45 +284,6 @@ class EpisodeMapRepository
         }
 
         return Result::successWithArray($files, 'Files to play read.', LogLevel::Debug);
-    }
-
-    /**
-     * How many live files of each of these series are named for another episode than the one Sonarr
-     * has them under, with no person's answer yet: a match of the file waits for review with Sonarr
-     * Differs, which {@see EpisodeMatchRun} gives a file whose own name and Sonarr's name name
-     * different episodes. A file counts once, whichever providers' matches say so.
-     *
-     * @param list<int> $titleIds
-     * @return Result<array<int, int>> By title, a title with none left out.
-     */
-    public function namedOtherwise(array $titleIds): Result
-    {
-        $counts = [];
-        foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
-            $titles = SqlBoundList::in('me.media_title_id', $chunk, new SqlPlaceholderAllocator());
-            /* sql-identifier: the bound list is a placeholder list of this method */
-            $rows = $this->runner->fetchAll(
-                "SELECT me.media_title_id, COUNT(DISTINCT mf.id) AS files
-                   FROM media_entries me
-                   JOIN media_entry_items mei ON mei.media_entry_id = me.id
-                   JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
-                  WHERE " . $titles->sql . "
-                    AND EXISTS (SELECT 1 FROM metadataprovider_entry_matches m
-                                 WHERE m.media_entry_id = me.id AND m.state = 'review' AND instr(COALESCE(m.proofs_json, ''), :differs) > 0)
-                  GROUP BY me.media_title_id",
-                $titles->bindings + [':differs' => ['"' . EpisodeProof::SonarrDiffers->label() . '"', SQLITE3_TEXT]],
-                'files named for other episodes than Sonarr has them under',
-                LogCategory::forClass(self::class),
-            );
-            if ($rows->isFailure()) {
-                return $rows;
-            }
-            foreach ($rows->getValue() as $row) {
-                $counts[RowCast::int($row['media_title_id'] ?? null)] = RowCast::int($row['files'] ?? null);
-            }
-        }
-
-        return Result::successWithArray($counts, 'Files named otherwise counted.', LogLevel::Debug);
     }
 
     /**

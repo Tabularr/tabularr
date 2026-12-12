@@ -68,6 +68,8 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
         ];
         foreach ([101 => 'One', 102 => 'Two', 201 => 'Three', 202 => 'Four'] as $id => $name) {
             $this->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, remote_id, title, created_at, updated_at) VALUES ({$id}0, 2, 'sonarr', '{$id}', '{$name}', '" . self::NOW . "', '" . self::NOW . "')");
+            // Sonarr manages the file of each of these episodes, as a sync from Sonarr records it.
+            $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES ({$id}, 2, 'sonarr', 'f{$id}', '" . self::NOW . "', '" . self::NOW . "')");
         }
     }
 

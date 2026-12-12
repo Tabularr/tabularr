@@ -85,6 +85,40 @@ final class KeptOrderRepositoryTest extends LibraryMutationDatabaseTest
         self::assertNotNull($kept->find(2, 9)->getValue());
     }
 
+    /**
+     * The paths of the files each kept read of a connection holds, by series, which a sync compares
+     * with the paths it sees, so a read of the old file names is forgotten after a rename.
+     */
+    public function testThePathsEachKeptReadHolds(): void
+    {
+        $kept = $this->repository();
+        $kept->keep(2, 7, $this->read(1_000))->getValue();
+        $kept->keep(3, 8, $this->read(1_000))->getValue();
+
+        self::assertSame([7 => ['/data/a.mkv']], $kept->keptPaths(2)->getValue());
+        self::assertSame([], $kept->keptPaths(4)->getValue());
+    }
+
+    /**
+     * A rename forgets the kept reads of the series of the files it renamed, on every connection,
+     * and keeps those of other series.
+     */
+    public function testForgettingTheSeriesOfFilesOnEveryConnection(): void
+    {
+        $this->seedTrack(7);
+        $this->seedTrack(8);
+        $kept = $this->repository();
+        $kept->keep(2, 7, $this->read(1_000))->getValue();
+        $kept->keep(3, 7, $this->read(1_000))->getValue();
+        $kept->keep(2, 8, $this->read(1_000))->getValue();
+
+        self::assertSame(2, $kept->forgetSeriesOf([7, 99])->getValue());
+        self::assertNull($kept->find(2, 7)->getValue());
+        self::assertNull($kept->find(3, 7)->getValue());
+        self::assertNotNull($kept->find(2, 8)->getValue());
+        self::assertSame(0, $kept->forgetSeriesOf([])->getValue());
+    }
+
     public function testARowThatDoesNotReadBackIsNoRead(): void
     {
         $kept = $this->repository();

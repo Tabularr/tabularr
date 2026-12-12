@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\EpisodeGuard;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqliteRetryPolicy;
@@ -88,9 +89,10 @@ class HeldEpisodeRepository
      */
     public function ofTitle(int $titleId): Result
     {
-        /* sql-identifier: entryWinningIdSubquery() is literal SQL */
+        /* sql-identifier: entryWinningIdSubquery() and the connection predicate are literal SQL */
         $files = $this->runner->fetchAll(
-            'SELECT mf.file_path, mei.media_entry_id, mme.id AS manager_id, mme.title AS manager_name, mme.release_date, mv.number AS season
+            'SELECT mf.file_path, mei.media_entry_id, mme.id AS manager_id, mme.title AS manager_name, mme.release_date, mv.number AS season,
+                    EXISTS (SELECT 1 FROM mediamanager_files mmf WHERE mmf.media_file_id = mf.id AND ' . ConnectionInUseSql::predicate('mmf.connection_id') . ') AS managed
                FROM media_items mi
                JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
                JOIN media_entry_items mei ON mei.media_item_id = mi.id
@@ -141,7 +143,8 @@ class HeldEpisodeRepository
                 $proved->getValue()[$entryId]['why'] ?? HeldEpisode::TO_CHECK,
                 $proved->getValue()[$entryId]['ids'] ?? [],
                 $proved->getValue()[$entryId]['whyNot'] ?? [],
-                ($row['manager_id'] ?? null) === null ? null : RowCast::string($row['manager_name'] ?? null),
+                // Sonarr's title stands for the file only where Sonarr manages the file, because a file it does not manage keeps its own name as its evidence.
+                ($row['manager_id'] ?? null) === null || RowCast::int($row['managed'] ?? null) === 0 ? null : RowCast::string($row['manager_name'] ?? null),
                 $entryId,
             );
         }

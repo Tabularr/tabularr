@@ -48,7 +48,7 @@ final readonly class HeldEpisode
      *                                where it names another episode than the file's own name, which the
      *                                dialog of the files a media server shows wrong shows beside the file
      *                                name's title, '' where Sonarr gives the episode no title, and null
-     *                                where Sonarr has no record of the file.
+     *                                where Sonarr does not manage the file.
      * @param int $entryId The media entry of the episode, which Choose Episodes opens on.
      */
     public function __construct(

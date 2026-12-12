@@ -92,6 +92,30 @@ final class MediaServerSatelliteWriterTest extends TestCase
     }
 
     /**
+     * Found by 551 on guest 1212: after the files of a series were renamed and Plex and Tabularr
+     * synced, the kept read of Plex still held the old file names, so the dialog of the server's
+     * count matched no file of Tabularr's and the cell said "24 missing 18 not known" for 24 files.
+     * A sync that sees a file of a series at a path the series' kept read does not hold forgets
+     * that read once, and a series whose files are all where its kept read has them keeps it.
+     */
+    public function testASyncThatSeesAFileWhereTheKeptReadDoesNotHaveItForgetsTheKeptRead(): void
+    {
+        $this->seedTitleChain(10, '/media/Show', '/media/Show/Show - S01E01 - The New Title.mkv');
+        $this->seedTitleChain(11, '/media/Other', '/media/Other/other.mkv');
+        $this->keptPaths = [10 => ['/media/Show/Show - S01E01 - The Old Title.mkv'], 11 => ['/media/Other/other.mkv']];
+        $run = $this->syncRun();
+        $writer = $this->writer();
+
+        $writer->writeFiles($run, [
+            ['path' => '/media/Show/Show - S01E01 - The New Title.mkv', 'data' => ['remote_file_id' => '1', 'remote_id' => '100']],
+            ['path' => '/media/Other/other.mkv', 'data' => ['remote_file_id' => '2', 'remote_id' => '101']],
+        ]);
+        $writer->writeFiles($run, [['path' => '/media/Show/Show - S01E01 - The New Title.mkv', 'data' => ['remote_file_id' => '1', 'remote_id' => '100']]]);
+
+        self::assertSame([[$run->connectionId, [10]]], $this->forgottenKept);
+    }
+
+    /**
      * A server library can span a path that names the server and one that does not. Only
      * the named path's files are written, and a file under the other path is counted as
      * outside rather than unmatched, so it never feeds the no-match verdict.
@@ -1929,6 +1953,25 @@ final class MediaServerSatelliteWriterTest extends TestCase
         self::assertSame('2', $this->scalar('SELECT remote_id FROM mediaserver_titles'));
     }
 
+    /** @var array<int, list<string>> The paths of the files each series' kept read of the server holds, by title. */
+    private array $keptPaths = [];
+
+    /** @var list<array{int, list<int>}> The kept reads each sync forgot: the connection and the titles. */
+    private array $forgottenKept = [];
+
+    private function keptOrders(): \App\MediaServer\EpisodeOrders\KeptOrderRepository
+    {
+        $kept = self::createStub(\App\MediaServer\EpisodeOrders\KeptOrderRepository::class);
+        $kept->method('keptPaths')->willReturnCallback(fn(): Result => Result::successWithArray($this->keptPaths));
+        $kept->method('forget')->willReturnCallback(function (int $connectionId, array $titleIds): Result {
+            $this->forgottenKept[] = [$connectionId, $titleIds];
+
+            return Result::successWithInt(count($titleIds));
+        });
+
+        return $kept;
+    }
+
     /** The page transaction and every satellite repository share one database connection. */
     private function writer(?\App\Core\Database\MainDatabase $database = null, ?\App\Core\Utils\MonotonicClock $clock = null, ?LoggerInterface $logger = null): MediaServerSatelliteWriter
     {
@@ -1946,6 +1989,7 @@ final class MediaServerSatelliteWriterTest extends TestCase
             new MediaWriteTransaction($database, $logger, $factory),
             new ResultHandler($logger),
             $logger,
+            $this->keptOrders(),
             $clock ?? new \App\Core\Utils\SystemMonotonicClock(),
             function (int $seconds): void {
                 $this->waits[] = $seconds;

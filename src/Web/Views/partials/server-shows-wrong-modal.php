@@ -157,7 +157,7 @@ $same = Badge::html('Same', BadgeTone::Muted, small: true, attributes: ['data-sa
                     </table>
                 </div>
                 <?php if ($renamed): ?>
-                    <?= Callout::html(ViewEscape::escape('The file names and Sonarr name different episodes for some of these files, so Tabularr cannot tell which episode they hold. Rename them in Sonarr first.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-renamed' => ''], trailing: '<button type="button" class="btn btn--sm" hx-get="/partials/title/' . (int) $preview->titleId . '/rename-in-sonarr" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>') ?>
+                    <?= Callout::html(ViewEscape::escape(ServerShowsWrongRow::OUT_OF_DATE), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-renamed' => ''], trailing: '<button type="button" class="btn btn--sm" hx-get="/partials/title/' . (int) $preview->titleId . '/rename-in-sonarr" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the file names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>') ?>
                 <?php endif; ?>
                 <?php if ($toCheck !== []): ?>
                     <?= Callout::html(ViewEscape::escape('Tabularr is not sure which episode ' . ($renamed ? 'some other files' : 'some of these files') . ' hold, so it cannot check which episode ' . $typeLabel . ' shows for them.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-to-check' => ''], trailing: $chooseButton($toCheck)) ?>
