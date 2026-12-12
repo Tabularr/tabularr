@@ -214,7 +214,9 @@ There are two feeders and no others.
   earlier flush stored is turned into the new one by the next flush, keeping its row ID and its time,
   or counts one fewer when it had repeats. The row keeps the outermost line's words, which name
   every cause, and its origin, while every layer's own line stays in the log files. A cause whose
-  outer Result is logged below warning keeps its row, because nothing takes its place.
+  outer Result is logged below warning keeps its row, because nothing takes its place. A row
+  answers only to its own key and a stored row is folded once, so two faults that carry the same
+  cause, as each file's failure carries the one failure a run kept, keep a row each.
 
 `EventBuffer` holds entries in memory and does no I/O, so recording an event never takes
 down the work being recorded. It caps at `EventBuffer::BUFFER_CAP` entries, and past the cap

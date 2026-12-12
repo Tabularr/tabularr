@@ -2797,6 +2797,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Sync to Audio and New Subtitles check a subtitle whose every line shares time with
+  another.** A subtitle in two languages, one that keeps each original line as a Comment event, or one
+  with a credit on screen over the whole video was refused as having no spoken lines, at any shift. Such
+  a subtitle is now checked and synced by each of its lines once, without the line over them all.
+- **Diagnostics — Two faults with the same cause keep a row each on the Events page.** When the
+  failures of several files carried one cause, such as safety policies a run could not read, each
+  file's row took the place of the one before it, so the Events page kept only the last file's
+  fault. Each fault now keeps its own row, and one fault that several parts of Tabularr log is still
+  one row.
 - **UI — A media server still applying a new episode order shows no count until it is done.** A
   server needs from under a minute to a few minutes to move a series' files after Set Episode Order
   changes its order, and the card counted files on their way as wrong and not known while its dialog

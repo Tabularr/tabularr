@@ -219,14 +219,17 @@ final class EventBuffer implements LogSink, AfterLogCallSink
             $this->reindexCoalescing();
         }
 
+        // A stored row is folded once, by the first fault that names its key, so another fault
+        // that carries the same cause leaves the row that fault turned it into alone.
         $rows = [];
         foreach ($folds as $key) {
             if (isset($this->landedRows[$key])) {
                 $rows[] = $this->landedRows[$key];
+                unset($this->landedRows[$key]);
             }
         }
 
-        return $entry->folding($removed, $keys, $rows);
+        return $entry->folding($removed, $rows);
     }
 
     /** Rebuilds the coalescing map from the buffered entries the coalesce window still holds. */
