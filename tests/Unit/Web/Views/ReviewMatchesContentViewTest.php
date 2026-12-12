@@ -309,7 +309,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|aired:']);
 
         self::assertMatchesRegularExpression(
-            '~<p class="pm-reach__why" hx-get="/partials/title/5/set-episode-order/would-show\?connection=plex_main&amp;wish=[^"&]+&amp;server=Plex%20Main" hx-trigger="load, order-list-read-5-plex_main from:body" hx-swap="outerHTML">Tabularr has not read Plex Main&\#039;s own list of this order yet\.</p>~',
+            '~<p class="pm-reach__why" hx-get="/partials/title/5/set-episode-order/would-show\?connection=plex_main&amp;wish=[^"&]+&amp;server=Plex%20Main" hx-trigger="load, order-list-read-5-plex_main from:body" hx-target="this" hx-swap="outerHTML" data-live-morph>Tabularr has not read Plex Main&\#039;s own list of this order yet\.</p>~',
             $html,
         );
     }
@@ -331,7 +331,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         ]);
 
         self::assertSame(
-            '<p class="pm-reach__why" hx-get="/partials/title/5/set-episode-order/would-show?connection=plex_main&amp;wish=order%3AtmdbAiring&amp;server=Plex%20Main" hx-trigger="order-list-read-5-plex_main from:body" hx-swap="outerHTML">'
+            '<p class="pm-reach__why" hx-get="/partials/title/5/set-episode-order/would-show?connection=plex_main&amp;wish=order%3AtmdbAiring&amp;server=Plex%20Main" hx-trigger="order-list-read-5-plex_main from:body" hx-target="this" hx-swap="outerHTML" data-live-morph>'
             . 'Plex would show each file that matches this order at its own episode number.</p>',
             trim($html),
         );

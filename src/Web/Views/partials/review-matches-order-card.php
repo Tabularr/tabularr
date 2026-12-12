@@ -300,7 +300,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                     <?php if ($panel->warn !== ''): ?><p class="pm-reach__warn"><?= Icon::StatusWarning->html() ?> <?= ViewEscape::escape($panel->warn) ?></p><?php endif; ?>
                     <?php if ($panel->predicts): ?>
                         <?php // A card asks a server nothing, so the count comes from the read the Set dialog kept, until it arrives the panel says no read is kept, and each read of the dialog asks again.?>
-                        <p class="pm-reach__why" hx-get="<?= ViewEscape::escape(OrderPrediction::url($row->titleId, $panel->connection, $panel->wish, $panel->name)) ?>" hx-trigger="<?= ViewEscape::escape('load, ' . OrderPrediction::readEvent($row->titleId, $panel->connection) . ' from:body') ?>" hx-swap="outerHTML"><?= ViewEscape::escape(OrderPrediction::notKept($panel->name)) ?></p>
+                        <p class="pm-reach__why" hx-get="<?= ViewEscape::escape(OrderPrediction::url($row->titleId, $panel->connection, $panel->wish, $panel->name)) ?>" hx-trigger="<?= ViewEscape::escape('load, ' . OrderPrediction::readEvent($row->titleId, $panel->connection) . ' from:body') ?>" hx-target="this" hx-swap="outerHTML" data-live-morph><?= ViewEscape::escape(OrderPrediction::notKept($panel->name)) ?></p>
                     <?php elseif ($panel->why !== ''): ?>
                         <p class="pm-reach__why"><?= ViewEscape::escape($panel->why) ?></p>
                     <?php endif; ?>

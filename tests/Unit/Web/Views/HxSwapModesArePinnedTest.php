@@ -350,7 +350,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             // Plex's panel offers Refresh in Plex, whose answer stands beside its button.
             ['hx-target=next .pm-reach__status', 'innerHTML'],
             // The Set panel's sentence is replaced by what the server's own list of the order gives.
-            ['hx-get=(php)', 'outerHTML'],
+            ['hx-target=this', 'outerHTML'],
         ],
         'partials/review-matches-order-chosen.php' => [
             ['hx-target=closest [data-match-target]', 'outerHTML'],
@@ -374,7 +374,7 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         // The Set panel's sentence asks for itself again each time the Set dialog reads the series.
         'partials/review-matches-would-show.php' => [
-            ['hx-get=(php)', 'outerHTML'],
+            ['hx-target=this', 'outerHTML'],
         ],
         // Hidden Files lists the files a person hid, each with Unhide, which takes its row off.
         'partials/review-matches-wrong.php' => [

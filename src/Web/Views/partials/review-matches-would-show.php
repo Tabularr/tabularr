@@ -18,4 +18,4 @@ use App\Web\Presenters\ViewEscape;
  * @var string $server The name of the server, such as Plex or Living Room.
  */
 ?>
-<p class="pm-reach__why" hx-get="<?= ViewEscape::escape(OrderPrediction::url($titleId, $connection, $wish, $server)) ?>" hx-trigger="<?= ViewEscape::escape(OrderPrediction::readEvent($titleId, $connection) . ' from:body') ?>" hx-swap="outerHTML"><?= ViewEscape::escape($sentence) ?></p>
+<p class="pm-reach__why" hx-get="<?= ViewEscape::escape(OrderPrediction::url($titleId, $connection, $wish, $server)) ?>" hx-trigger="<?= ViewEscape::escape(OrderPrediction::readEvent($titleId, $connection) . ' from:body') ?>" hx-target="this" hx-swap="outerHTML" data-live-morph><?= ViewEscape::escape($sentence) ?></p>
