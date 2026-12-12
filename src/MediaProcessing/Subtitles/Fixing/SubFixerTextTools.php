@@ -112,6 +112,9 @@ class SubFixerTextTools
 
 
     /**
+     * The parts a row was parted into, without those that hold only spaces. Such a part holds no
+     * word, and Wrap Long Lines measures each part by its length after trimming, which is zero.
+     *
      * @param string[] $array
      * @return string[]
      */
@@ -119,7 +122,7 @@ class SubFixerTextTools
     {
         $new = [];
         foreach ($array as $str) {
-            if ($str !== '') {
+            if (trim($str) !== '') {
                 $new[] = $str;
             }
         }

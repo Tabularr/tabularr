@@ -211,13 +211,38 @@ It's all about volume"],
     /** A converted subtitle that is then cleaned keeps the converter's pass. */
     public function testALineIsCorrectedOnce(): void
     {
-        $file = self::file('a.srt', ["Hello\n2\n3"]);
+        $file = self::file('a.srt', ["Hello\n2\n3", "There\n3\n4"]);
 
         $this->corrector->correctFile($file, CueTextCorrection::cases());
         $this->corrector->correctFile($file, CueTextCorrection::cases());
 
         self::assertSame("Hello\n2", $file->getLines()[0]->getText(), 'A second pass would remove the 2 as well.');
         self::assertSame("Hello\n2\n3", $file->getLines()[0]->getCleanerData()->getTextBeforeCorrections());
+    }
+
+    /**
+     * A number below the text of one cue among many is one a player shows, as a count or a score
+     * near the cue's own number is, so Remove Stray Cue Numbers keeps it. It took such a number
+     * away, so cue 4 reading Ça over 4 lost the 4.
+     */
+    public function testANumberBelowOneCueAmongManyStays(): void
+    {
+        $file = self::file('a.srt', ['Hello', 'There', 'The count is', "Ça\n4", 'Now', 'Go']);
+
+        $this->corrector->correctFile($file, [CueTextCorrection::StrayCueNumbers]);
+
+        self::assertSame("Ça\n4", $file->getLines()[3]->getText());
+        self::assertFalse($file->isModified());
+    }
+
+    /** A subtitle that carries its cue numbers below the text of most cues loses every one of them. */
+    public function testTheCueNumbersBelowMostCuesAreRemoved(): void
+    {
+        $file = self::file('a.srt', ["Hello\n1", "There\n2", 'Now', "Go\n4"]);
+
+        $this->corrector->correctFile($file, [CueTextCorrection::StrayCueNumbers]);
+
+        self::assertSame(['Hello', 'There', 'Now', 'Go'], array_map(static fn($line): string => $line->getText(), $file->getLines()));
     }
 
     /** `\h` is the hard space of an ASS file, whose text the corrections never touched. */

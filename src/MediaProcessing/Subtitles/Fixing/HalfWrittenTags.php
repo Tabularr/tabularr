@@ -37,9 +37,12 @@ final class HalfWrittenTags
 
     /**
      * The codes of an override tag that nothing closes, each a backslash and a name with what
-     * follows it up to a space, where the name may start with the number of a color, as in `\4a&H00&`.
+     * follows it up to a space, where the name may start with the number of a color, as in `\4a&H00&`,
+     * and values in parentheses run to their closing parenthesis, across a space or a row break,
+     * as the brace repair reads `\clip(0,0,` and `320,240)` on the next row, or to the end of the
+     * text when they hold only numbers, as in a cut `\pos(320,`.
      */
-    private const string OVERRIDE_CODE = '/\\\\[1-4]?[a-z]+[^\s\\\\{}]*/iu';
+    private const string OVERRIDE_CODE = '/\\\\[1-4]?[a-z]+(?:\((?:[^(){}]|\([^(){}]*\))*\)|\([\d.,\s-]*\z|[^\s\\\\{}()])*/iu';
 
     /** An attribute a font tag holds, as in color="red", whose letters are no text a player shows. */
     private const string FONT_ATTRIBUTE = '/\s+[a-z-]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'<>]+)/iu';

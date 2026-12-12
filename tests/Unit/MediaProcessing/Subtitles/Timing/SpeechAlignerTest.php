@@ -337,6 +337,37 @@ final class SpeechAlignerTest extends TestCase
         self::assertSame($second + 1, $alignment->parts[1]->firstLine());
     }
 
+    /**
+     * The cues that share some time with another cue, which a check whose verdict New Subtitles
+     * shows leaves out, as a sign shown over the dialogue. Cues that only touch end to start share
+     * no time, and a cue held inside a longer one overlaps it.
+     */
+    public function testFindsTheCuesThatShareTimeWithAnother(): void
+    {
+        $cues = self::cues([
+            [0, 1_000, 'Hello'],
+            [500, 1_500, 'SIGN'],
+            [2_000, 3_000, 'There'],
+            [3_000, 4_000, 'Now'],
+            [5_000, 9_000, 'A long line'],
+            [6_000, 7_000, 'Inside it'],
+            [10_000, 11_000, 'Alone'],
+        ]);
+
+        self::assertSame([0 => true, 1 => true, 4 => true, 5 => true], self::sorted(SpeechAligner::overlapping($cues)));
+    }
+
+    /**
+     * @param array<int, true> $positions
+     * @return array<int, true>
+     */
+    private static function sorted(array $positions): array
+    {
+        ksort($positions);
+
+        return $positions;
+    }
+
     public function testLeavesOutTheCuesOfAnAssDrawing(): void
     {
         $lines = self::program();

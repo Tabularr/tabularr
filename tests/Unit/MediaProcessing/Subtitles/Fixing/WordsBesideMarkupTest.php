@@ -40,5 +40,8 @@ final class WordsBesideMarkupTest extends TestCase
         yield 'the space after a period before a block removed' => ['Hello. {\\i1}World', 'Hello.{\\i1}World', false];
         yield 'a row break code beside a block' => ['Hello{\\i1}\\NWorld', 'Hello{\\i1}\\NWorld', true];
         yield 'a hard space before a block, the space after removed' => ['Hello\\h{\\i1} world', 'Hello\\h{\\i1}world', true];
+        yield 'the space before a number with a leading dot after a tag removed' => ['42{\\an8}<i> .5', '42{\\an8}<i>.5', false];
+        yield 'the space before a number after an ellipsis after a tag removed' => ['42<i> ...3:30', '42<i>...3:30', false];
+        yield 'the space before a period after a tag removed' => ['Hello<i> .', 'Hello<i>.', true];
     }
 }
