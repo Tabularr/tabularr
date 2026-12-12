@@ -2822,6 +2822,11 @@ All notable changes to this project are documented here. The format follows
   by them, and a scan that takes up the merge an interrupted scan left sizes the memory of the
   scanning process by the files in the library. Both were built and tested but never turned on in an
   installed Tabularr.
+- **Library — A Library Scan sizes a metadata provider's pass by the owed titles it fetches.** A
+  Library Scan fetches at most a thousand of the titles a metadata provider still owes, besides the
+  titles it found, and leaves the rest for later scans. Its progress bar counted every owed title,
+  so a scan of a library that owed thousands showed the provider's pass as many times longer than it
+  ran.
 - **Settings — Status offers Keep and Remove for a held removal whose record lost its file total.**
   When Tabularr stopped while it wrote down a removal the Bulk Delete Guard holds, Status said it
   could not check whether libraries were on hold and offered only Open Events, so the libraries

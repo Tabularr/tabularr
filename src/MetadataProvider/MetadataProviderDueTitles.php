@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MetadataProvider;
 
 use App\Config\Registry\ProviderAvailability;
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Utils\ResultHandler;
 use App\Library\MetadataChoices\MetadataChoiceResolver;
@@ -20,8 +21,9 @@ use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
  * docs/LIBRARY_SCAN_CONTRACT.md "The progress bar spends time".
  *
  * A title of the pass's scope is due when its row is missing, its last fetch failed, or it was
- * asked in another language or country than the install's, and every title the connection owes
- * is due too. An `Every` pass fetches its whole scope. The count leaves out what only the pass
+ * asked in another language or country than the install's, and the owed titles the pass takes are
+ * due too, which for a pass that does not fetch every title is at most a thousand beyond its scope.
+ * An `Every` pass fetches its whole scope and the whole owed list. The count leaves out what only the pass
  * learns, a moved id or a series wanting its episodes in another order, and a title's own choice
  * of language, so it can fall short, and the pass's own pace sizes the rest once it has run.
  */
@@ -71,7 +73,8 @@ readonly class MetadataProviderDueTitles
                 continue;
             }
             $titles = $due->getValue();
-            $owedIds = array_diff_key($insideSet === null ? $owed->getValue() : array_intersect_key($owed->getValue(), $insideSet), $titles);
+            $owedIds = self::owedThePassTakes($insideSet === null ? $owed->getValue() : array_intersect_key($owed->getValue(), $insideSet), $scope, $kind);
+            $owedIds = array_diff_key($owedIds, $titles);
             if ($owedIds !== []) {
                 $owedKinds = $this->rows->dueTitles($id->getValue(), array_keys($owedIds), '', '', true)->log($this->resultHandler, __METHOD__);
                 $titles += $owedKinds->isSuccess() ? $owedKinds->getValue() : [];
@@ -83,5 +86,26 @@ readonly class MetadataProviderDueTitles
         }
 
         return $best;
+    }
+
+    /**
+     * The owed titles the pass fetches. A pass that does not fetch every title takes the owed
+     * titles of its own scope and at most a thousand others, oldest first, as
+     * {@see \App\MetadataProvider\MetadataProviderTitleSync} takes them, so the count holds no more
+     * of them than the pass fetches. An `Every` pass takes the whole list.
+     *
+     * @param array<int, bool> $owed The owed titles, oldest first.
+     * @param list<int> $scope
+     * @return array<int, bool>
+     */
+    private static function owedThePassTakes(array $owed, array $scope, MetadataProviderPassKind $kind): array
+    {
+        if ($kind === MetadataProviderPassKind::Every) {
+            return $owed;
+        }
+        $inScope = array_fill_keys($scope, true);
+
+        return array_intersect_key($owed, $inScope)
+            + array_slice(array_diff_key($owed, $inScope), 0, SettingsRegistry::METADATA_PROVIDER_OWED_TITLES_PER_PASS, true);
     }
 }

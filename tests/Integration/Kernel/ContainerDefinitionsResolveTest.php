@@ -295,25 +295,8 @@ final class ContainerDefinitionsResolveTest extends TestCase
      */
     public function testTheContainersScanSizesItsProgressByEachMetadataProvidersFetches(): void
     {
-        // One usable TheTVDB connection, so the scan has a metadata provider pass to size. The key
-        // is a made-up test value, and nothing here sends a request.
-        $document = json_decode((string) file_get_contents($this->configPath), true, 512, JSON_THROW_ON_ERROR);
-        self::assertIsArray($document);
-        $document['connections'] = [[
-            'id' => 'thetvdb_test', 'name' => 'TheTVDB', 'type' => 'thetvdb', 'enabled' => true,
-            'address' => '', 'port' => 0, 'ssl' => true, 'base_url' => '', 'api_key' => 'test-key-not-real',
-            'web_url' => '', 'path_mappings' => [],
-        ]];
-        file_put_contents($this->configPath, json_encode($document, JSON_PRETTY_PRINT));
-        unset($this->bootstrap);
-        gc_collect_cycles();
-        $this->bootstrap = new Bootstrap();
-        $this->bootstrap->initialize([], $this->configPath);
-
+        $this->withATheTvdbConnection();
         $db = $this->scanDatabase();
-        if ($db->querySingle("SELECT COUNT(*) FROM connections WHERE config_key = 'thetvdb_test'") === 0) {
-            self::assertTrue($db->exec("INSERT INTO connections (config_key, name, type) VALUES ('thetvdb_test', 'TheTVDB', 'thetvdb')"));
-        }
         foreach ([['/tv/One', 'series'], ['/tv/Two', 'series'], ['/movies/Three (2001)', 'movie']] as [$path, $kind]) {
             $statement = $db->prepare("INSERT INTO media_titles (title, title_path, kind, created_at, updated_at) VALUES (:t, :p, :k, '2026-12-12', '2026-12-12')");
             self::assertNotFalse($statement);
@@ -337,6 +320,93 @@ final class ContainerDefinitionsResolveTest extends TestCase
             (new \ReflectionProperty(\App\Library\Scanner\ScanProgressReporter::class, 'providerDue'))->getValue($progress),
             'The TheTVDB pass is sized by its three fetches, two of them series.',
         );
+    }
+
+    /**
+     * Opens the container again with one usable TheTVDB connection, so a scan has a metadata
+     * provider pass to count. The key is a made-up test value, and nothing here sends a request.
+     */
+    private function withATheTvdbConnection(): void
+    {
+        $document = json_decode((string) file_get_contents($this->configPath), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($document);
+        $document['connections'] = [[
+            'id' => 'thetvdb_test', 'name' => 'TheTVDB', 'type' => 'thetvdb', 'enabled' => true,
+            'address' => '', 'port' => 0, 'ssl' => true, 'base_url' => '', 'api_key' => 'test-key-not-real',
+            'web_url' => '', 'path_mappings' => [],
+        ]];
+        file_put_contents($this->configPath, json_encode($document, JSON_PRETTY_PRINT));
+        unset($this->bootstrap);
+        gc_collect_cycles();
+        $this->bootstrap = new Bootstrap();
+        $this->bootstrap->initialize([], $this->configPath);
+
+        $db = $this->scanDatabase();
+        if ($db->querySingle("SELECT COUNT(*) FROM connections WHERE config_key = 'thetvdb_test'") === 0) {
+            self::assertTrue($db->exec("INSERT INTO connections (config_key, name, type) VALUES ('thetvdb_test', 'TheTVDB', 'thetvdb')"));
+        }
+    }
+
+    /**
+     * A pass that does not fetch every title takes at most a thousand titles of the owed list
+     * beyond its own scope, oldest first, see {@see \App\MetadataProvider\MetadataProviderTitleSync},
+     * so the count that sizes the scan's bar holds no more of them than the pass fetches. A plain
+     * scan of a library whose provider owes 8,303 titles would otherwise size the pass by all of
+     * them while it fetches about a thousand.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('passesThatTakeAShareOfTheOwedList')]
+    public function testACountHoldsOnlyTheOwedTitlesThePassTakes(\App\MetadataProvider\Models\MetadataProviderPassKind $kind, int $titles, int $due): void
+    {
+        $this->withATheTvdbConnection();
+        $db = $this->scanDatabase();
+        self::assertTrue($db->exec('BEGIN'));
+        $statement = $db->prepare("INSERT INTO media_titles (title, title_path, kind, created_at, updated_at) VALUES (:t, :p, 'movie', '2026-12-12', '2026-12-12')");
+        self::assertNotFalse($statement);
+        for ($i = 0; $i <= 1_002; $i++) {
+            $statement->bindValue(':t', 'Title ' . $i);
+            $statement->bindValue(':p', '/movies/Title ' . $i);
+            self::assertNotFalse($statement->execute());
+            $statement->reset();
+        }
+        self::assertTrue($db->exec('COMMIT'));
+        $connectionId = (int) $db->querySingle("SELECT id FROM connections WHERE config_key = 'thetvdb_test'");
+        $found = (int) $db->querySingle("SELECT id FROM media_titles WHERE title_path = '/movies/Title 0'");
+        $owed = [];
+        foreach ($this->rowsOf($db, "SELECT id FROM media_titles WHERE title_path LIKE '/movies/Title %' AND id <> " . $found) as $row) {
+            $owed[] = (int) $row['id'];
+        }
+        self::assertCount(1_002, $owed);
+        $owedFetches = $this->bootstrap->getContainer()->get(\App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository::class);
+        self::assertInstanceOf(\App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository::class, $owedFetches);
+        self::assertTrue($owedFetches->owe([$connectionId], $owed)->isSuccess());
+        $count = $this->bootstrap->getContainer()->get(\App\MetadataProvider\MetadataProviderDueTitles::class);
+        self::assertInstanceOf(\App\MetadataProvider\MetadataProviderDueTitles::class, $count);
+        $fence = \App\Library\Scanner\ScanFence::everyLibrary();
+
+        self::assertSame(
+            ['titles' => $titles, 'due' => $due, 'dueSeries' => 0],
+            $count->count('thetvdb', $kind, \App\Library\Scanner\ScanPaths::inside($fence, ['/movies/Title 0']), $fence),
+        );
+    }
+
+    /** @return iterable<string, array{\App\MetadataProvider\Models\MetadataProviderPassKind, int, int}> */
+    public static function passesThatTakeAShareOfTheOwedList(): iterable
+    {
+        yield 'a plain scan, the title it found and a thousand owed' => [\App\MetadataProvider\Models\MetadataProviderPassKind::Changed, 1, 1_001];
+        yield 'the owed list alone, a thousand of it' => [\App\MetadataProvider\Models\MetadataProviderPassKind::Owed, 0, 1_000];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function rowsOf(\App\Core\Database\SqliteConnection $db, string $sql): array
+    {
+        $result = $db->query($sql);
+        self::assertNotFalse($result);
+        $rows = [];
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[] = $row;
+        }
+
+        return $rows;
     }
 
     /**
