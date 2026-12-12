@@ -2797,6 +2797,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A media server that stops answering after Set Episode Order no longer leaves its card
+  saying Updating.** Tabularr kept reading such a server again every 10 minutes for good, so its
+  Episode Matching card said the server was still applying the order long after the change. The
+  last of the reads 1, 5, and 15 minutes after the change now ends the wait, as it does when the
+  server answers, and the card shows its counts again.
+- **UI — A card whose next read of a media server is late no longer names a time that has
+  passed.** While Finish Media Server Reads waits behind other work, the Updating cell, its
+  dialog, and the card's line said Tabularr reads the series again at a time already gone. They
+  now say Tabularr reads it when Finish Media Server Reads runs.
 - **UI — A media server still applying a new episode order shows no count until it is done.** A
   server needs from under a minute to a few minutes to move a series' files after Set Episode Order
   changes its order, and the card counted files on their way as wrong and not known while its dialog
