@@ -1956,7 +1956,7 @@ class EpisodeOrderReview
             $named = $sonarrDiffers && $state === EpisodeMatchState::Review;
             $sonarrs = EpisodeName::read($file->name);
             // A file Sonarr manages is on the episode Sonarr has it on, so a file name that gives another title is out of date.
-            $outOfDate = $file->managed && $titleInName !== '' && !$sonarrs->generic && EpisodeTitleAgreement::differs($titleInName, [$file->name]);
+            $outOfDate = $file->managed && $titleInName !== '' && EpisodeTitleAgreement::differs($titleInName, [$file->name]);
             $sonarrId = $named && !$sonarrs->generic ? $byName[$sonarrs->key] ?? null : null;
             $rows[] = new EpisodeCompareRow(
                 $file->entryId,
