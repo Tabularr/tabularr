@@ -32,8 +32,10 @@ use App\Core\Utils\ResultHandler;
  * bytes.
  *
  * The warning is as fresh as the last saved measurement, and the message says when the
- * measurement was taken rather than implying it is live. A user who has never run the task
- * sees nothing, because a missing measurement reads as unknown rather than as zero bytes.
+ * measurement was taken rather than implying it is live. A missing measurement reads as unknown
+ * rather than as zero bytes, so once a warning size is set, a Trash folder nobody measured yet
+ * shows a Not checked row that points at Measure Now, and so does a measurement that stopped short
+ * under the warning size, because its figure is only a lower bound.
  */
 final class TrashSizeHealthCheck implements HealthCheck
 {
@@ -44,6 +46,9 @@ final class TrashSizeHealthCheck implements HealthCheck
     private const string REPORT_KEY = 'trash';
 
     private const int BYTES_PER_GB = 1073741824;
+
+    /** The title of the row that says the size of the folder is not known. */
+    private const string NOT_CHECKED_TITLE = 'Could not check the size of the Trash folder';
 
     public function __construct(
         private readonly Config              $config,
@@ -63,19 +68,22 @@ final class TrashSizeHealthCheck implements HealthCheck
         $measurement = $this->report->forKey(self::REPORT_KEY, $problem);
         if ($measurement === null) {
             // A report that is there but does not read is no measurement, so its problem is a
-            // warning, which the Events page lists as the row below says, and one that was never
-            // written is a measurement still to come, which the trash survey writes.
+            // warning, which the Events page lists as the row below says. A Trash folder no report
+            // holds yet was never measured, which is no measurement either, so the row says how to
+            // take one rather than let the page say no problem was detected.
             if ($problem === null) {
-                return [];
+                return [$this->notMeasuredYet()];
             }
             Result::success($problem, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
 
-            return [HealthIssue::notChecked(self::KEY, 'Could not check the size of the Trash folder', 'its last measurement of the Trash folder', 'the Trash folder is larger than your warning size')];
+            return [self::notChecked('its last measurement of the Trash folder')];
         }
 
         $thresholdBytes = $thresholdGb * self::BYTES_PER_GB;
         if ($measurement['bytes'] <= $thresholdBytes) {
-            return [];
+            // A walk that stopped short counted a lower bound, so a figure under the warning size
+            // does not show that the folder is under it. The measurement logged why it stopped.
+            return $measurement['complete'] ? [] : [self::notChecked('all of the Trash folder at its last measurement')];
         }
 
         return [
@@ -88,6 +96,24 @@ final class TrashSizeHealthCheck implements HealthCheck
                 actionLabel: 'Open Trash Settings',
             ),
         ];
+    }
+
+    private static function notChecked(string $source): HealthIssue
+    {
+        return HealthIssue::notChecked(self::KEY, self::NOT_CHECKED_TITLE, $source, 'the Trash folder is larger than your warning size');
+    }
+
+    private function notMeasuredYet(): HealthIssue
+    {
+        return new HealthIssue(
+            key: self::KEY . '.not_checked',
+            severity: HealthSeverity::NotChecked,
+            title: self::NOT_CHECKED_TITLE,
+            message: 'Tabularr has not measured the Trash folder yet, so it does not know whether the Trash folder is larger than your warning size.'
+                . ' The Clean Up Tabularr Data task measures it on its schedule, and Measure Now in the Storage section measures it at once.',
+            actionUrl: '/settings/status#storage',
+            actionLabel: 'Open Storage',
+        );
     }
 
     /**

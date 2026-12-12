@@ -33,6 +33,23 @@ final class HeldLibrariesTest extends TestCase
         self::assertTrue($held->current()->isFailure(), 'Settings, Status says the hold could not be read rather than that nothing is held.');
     }
 
+    /**
+     * The sync writes the record one row at a time, so a start stopped between the two counts
+     * leaves the count of the files the removal takes without the live total. That record does not
+     * read whole, and it holds the libraries rather than read as no hold.
+     */
+    public function testARecordWithoutItsLiveTotalIsAFailureAndNeverNoHold(): void
+    {
+        $settings = self::createStub(AppSettingsRepository::class);
+        $settings->method('getByKey')->willReturnCallback(static fn(string $key): Result => Result::successWithArray(
+            $key === HeldConfigRemoval::KEY_AFFECTED ? ['key' => $key, 'value' => 900] : [],
+        ));
+        $held = $this->held($settings);
+
+        self::assertTrue($held->isHeld()->isFailure());
+        self::assertTrue($held->current()->isFailure());
+    }
+
     public function testNoRecordIsNoHold(): void
     {
         $settings = self::createStub(AppSettingsRepository::class);

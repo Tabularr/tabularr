@@ -1236,6 +1236,15 @@ final class SettingsRegistry
     public const int WINDOWS_MEMORY_CIM_SECONDS = 5;
 
     /**
+     * How long, in seconds, what Tabularr read of a tool program's file, its size, its date, and
+     * whether it may run, stands before Tabularr reads the file again. A page asks whether each
+     * tool can run dozens of times, and on Windows each read costs up to a millisecond, so
+     * reading once in this time rather than once per question keeps 8 to 20 milliseconds off
+     * every page. A program an antivirus empties or deletes is noticed at most this long later.
+     */
+    public const int TOOL_FILES_CHECK_SECONDS = 2;
+
+    /**
      * How long the CIM memory query waits for the Windows management service before it gives
      * up and the memory counts as unknown. The query answers in about 200 ms on a working
      * machine, and the reader waits for PowerShell to exit, so a service that never answers

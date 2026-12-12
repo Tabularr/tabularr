@@ -2924,6 +2924,11 @@ All notable changes to this project are documented here. The format follows
   Tools still said the tool was ready and up to date and offered no Install button, and Settings →
   Status listed no problem, until a setting was saved. Both now say the tool is not available as soon
   as its program is gone or empty, and the Install button puts it back.
+- **Tasks — Tabularr no longer runs a media tool program that was emptied after it was checked.** A
+  program on the system path or at a path typed in Settings → Media Tools that an antivirus emptied
+  still counted as the tool until a setting was saved. It is now checked again as soon as its size or
+  date changes. Settings → Status and Settings → Media Tools call a program that is there but empty an
+  empty file, and a copy Tabularr installed that lost a program names the programs missing from it.
 - **Connections — A failed read of the media managers' library paths is never kept.** When the
   library paths linked to Sonarr, Radarr, or Lidarr did not read, Tabularr kept the empty answer until
   something changed, as if no media manager covered a library. The next read now asks again, the
@@ -2931,8 +2936,9 @@ All notable changes to this project are documented here. The format follows
 - **Connections — Library paths that cannot be read are never taken for no library path.** When the
   library paths did not read, a media server sync went on as if no path named the server, which
   cleared the warning that a server matched no files, and the owed reads ended the files they were
-  waiting on. A sync now fails its run and says why on the Events page, the owed reads and the folder
-  monitoring status stay as they were, and Settings → Status shows the media server check as Not checked.
+  waiting on. A sync now reads nothing from that server and its result says that Tabularr could not
+  read its library paths, the owed reads stay as they were, the folder monitoring status is unknown,
+  and Settings → Status shows the media server check as Not checked.
 - **Diagnostics — The Storage section says when the Trash size could not be read.** A folder size
   measurement that Tabularr could not read showed the Trash as not measured yet. The Trash tile and
   the line under the tiles now say it could not be read, as the Health section's row above them does.
@@ -2940,6 +2946,19 @@ All notable changes to this project are documented here. The format follows
   with a track that carries no duration counted as one whose every track ends with the video. The
   summary now says every track that has a duration does, and the task monitor lists the file under
   Blocked.
+- **Tasks — Edit Tracks never applies a plan made from a fast MediaInfo read.** Edit Tracks plans its
+  edit when the run starts, so a run a trigger started, and Read Detailed MediaInfo and Run Again,
+  read a file in detail and then applied the plan made from its fast read, which could remove a
+  DTS-HD Master Audio track that the fast read stored as DTS. Such a run now reads the file in detail
+  before it plans, and a file whose plan came from a fast read is left unedited with a line that says
+  to run Edit Tracks on it again.
+- **Diagnostics — The Trash size check says when it has no measurement to judge by.** With a warning
+  size set, a Trash folder that was never measured, and a measurement that stopped short under the
+  warning size, showed nothing on Settings → Status. Each now shows a gray Not checked row, which for
+  a folder never measured points at Measure Now.
+- **Library — A Bulk Delete Guard record that was only partly written keeps the libraries on hold.**
+  A record of a held removal that lacked the library's file count read as no hold. The libraries now
+  stay on hold, and Settings → Status shows the guard as Not checked.
 - **Processing — Fix keeps two words apart when it repairs a brace between them.** An override tag
   that nothing closes right after a word, as in `now{\an8 go`, a stray brace beside a tag, and an empty
   pair of brackets between two words, as in `Hello[ ]there`, now leave the space that parted the words,

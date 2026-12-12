@@ -26,6 +26,7 @@ use App\Library\Rename\SidecarFiles;
 use App\Library\Scanner\FileSearch;
 use App\Library\Services\LiveFileRegistrar;
 use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\FastReadFacts;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
 use App\Tasks\Execution\Models\TaskPreset;
@@ -56,6 +57,12 @@ use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
  * no scan has found yet is added to the index first through {@see LiveFileRegistrar}, as the run's
  * own file scan adds it, because Sonarr and Radarr name a file the moment they import it, often at
  * a new path when the quality in its name changes at an upgrade.
+ *
+ * A stored row that is a fast read can hide a value a recipe reads, as a DTS-HD Master Audio track a
+ * fast read stores as plain DTS, which {@see TrackEditMediaInfoNeed} names. A launch whose run would
+ * read such a file's Detailed MediaInfo itself, as a trigger's does, reads it here first, so the
+ * plan is made from it. Any other plan made from such a row carries `fast_read`, and the run never
+ * applies it, because it can name the wrong track.
  *
  * A launch of a schedule or a trigger runs again over the same files, so {@see TrackEditRepeatGuard}
  * looks one run ahead at each file it would change. A later launch of the same presets that finds a
@@ -92,9 +99,12 @@ final class TrackEditLaunchPlanner
      *     the same files, so a file whose presets never settle is changed once and skipped after.
      * @param bool $walksFolders Whether the launch reads its named folders from the disk, as File List
      *     Source decides for a run, so a video in them that no scan has found is added and planned.
+     * @param bool $readsDetailedFirst Whether the run reads a waiting file's Detailed MediaInfo
+     *     itself, as {@see \App\Tasks\Batch\DetailedMediaInfoCheck::readsTheFileItself()} says,
+     *     so the launch reads it before it plans the file.
      * @return Result<TrackEditLaunchCompilation>
      */
-    public function compile(array $presets, array $mediaFileIds, array $targetPaths = [], bool $repeats = false, bool $walksFolders = false): Result
+    public function compile(array $presets, array $mediaFileIds, array $targetPaths = [], bool $repeats = false, bool $walksFolders = false, bool $readsDetailedFirst = false): Result
     {
         $recipes = $this->parseRecipes($presets);
         if ($recipes->isFailure()) {
@@ -115,7 +125,7 @@ final class TrackEditLaunchPlanner
                 $this->skip(sprintf('Media file %d is no longer live.', $mediaFileId));
                 continue;
             }
-            $source = $this->source($file->id, $file->filePath, $file->originalLanguage)
+            $source = $this->source($file->id, $file->filePath, $file->originalLanguage, $readsDetailedFirst)
                 ->log($this->resultHandler, __METHOD__);
             if ($source->isFailure()) {
                 $this->skip($source->getMessage());
@@ -156,7 +166,7 @@ final class TrackEditLaunchPlanner
             if (isset($seen[$normalized])) {
                 continue;
             }
-            $source = $this->source($fileRow['id'], $path, $fileRow['original_language'] ?? null)
+            $source = $this->source($fileRow['id'], $path, $fileRow['original_language'] ?? null, $readsDetailedFirst)
                 ->log($this->resultHandler, __METHOD__);
             if ($source->isFailure()) {
                 $this->skip($source->getMessage());
@@ -182,7 +192,7 @@ final class TrackEditLaunchPlanner
                 }
                 continue;
             }
-            $source = $this->source($file['id'], $file['file_path'], $file['original_language'] ?? null)
+            $source = $this->source($file['id'], $file['file_path'], $file['original_language'] ?? null, $readsDetailedFirst)
                 ->log($this->resultHandler, __METHOD__);
             if ($source->isFailure()) {
                 $this->skip($source->getMessage());
@@ -230,7 +240,7 @@ final class TrackEditLaunchPlanner
                 $skipped[] = ['media_file_id' => $source['media_file_id'], 'path' => $source['path'], 'reason' => $preview->skipReason];
                 $presetSkip = self::presetSkip($preview);
                 if ($presetSkip !== null) {
-                    $entries[] = $this->entryToArray($preview->toEntry()) + ['preset_skip' => $presetSkip->toArray()];
+                    $entries[] = $this->entryToArray($preview->toEntry()) + ['preset_skip' => $presetSkip->toArray()] + self::fastReadMark($source);
                     $presetSkips++;
                 }
                 continue;
@@ -238,7 +248,7 @@ final class TrackEditLaunchPlanner
             $look = $repeats ? $this->repeatGuard->look($presetKey, $recipes->getValue(), $snapshot->getValue(), $preview, time()) : TrackEditRepeatLook::Settles;
             if ($look === TrackEditRepeatLook::Left) {
                 $this->logger->info(sprintf('Skipped file %s: its presets left its tracks as they are and would change them again at every run.', LogText::path($source['path'])), LogCategory::forClass(self::class));
-                $entries[] = $this->entryToArray($preview->toEntry()) + ['unsettled_presets' => $presetNames];
+                $entries[] = $this->entryToArray($preview->toEntry()) + ['unsettled_presets' => $presetNames] + self::fastReadMark($source);
                 continue;
             }
             foreach ($preview->notes as $note) {
@@ -250,7 +260,7 @@ final class TrackEditLaunchPlanner
             $removed = count($preview->tracks) - count($preview->keptTracks());
             $removedTracks += $removed;
             $filesLosingTracks += $removed > 0 ? 1 : 0;
-            $entry = $this->entryToArray($preview->toEntry());
+            $entry = $this->entryToArray($preview->toEntry()) + self::fastReadMark($source);
             if ($look === TrackEditRepeatLook::ChangesOnce) {
                 $entry['repeat_check'] = (new TrackEditRepeatCheck($presetKey, $presetNames, $source['original_language']))->toArray();
             }
@@ -466,7 +476,7 @@ final class TrackEditLaunchPlanner
     }
 
     /** @return Result<array{record:MediaInfoRecord,media_file_id:int,path:string,container:string,original_language:string|null}> */
-    private function source(int $mediaFileId, string $path, ?string $originalLanguage): Result
+    private function source(int $mediaFileId, string $path, ?string $originalLanguage, bool $readsDetailedFirst): Result
     {
         if (!is_file($path) || !is_readable($path)) {
             return Result::fileNotFoundFailure(
@@ -477,6 +487,12 @@ final class TrackEditLaunchPlanner
         // A refresh that fails leaves the stored row, and the worker then fails a file whose tracks
         // are not the ones the plan was made from, as it did before the launch read files again.
         $this->mediainfoService->bringStoredUpToDate($mediaFileId, $path)->log($this->resultHandler, __METHOD__);
+        $fastRead = $this->canHideARecipeValue($mediaFileId);
+        if ($fastRead && $readsDetailedFirst) {
+            // A read that fails or is not stored leaves the fast row, and the plan made from it is marked.
+            $this->mediainfoService->readDetailed($mediaFileId, $path)->log($this->resultHandler, __METHOD__);
+            $fastRead = $this->canHideARecipeValue($mediaFileId);
+        }
         $record = $this->mediainfoRepository->findRecordByMediaFileId($mediaFileId)->log($this->resultHandler, __METHOD__);
         if ($record->isFailure() || !$record->getValue() instanceof MediaInfoRecord) {
             return Result::invalidMetadataFailure('MediaInfo is unavailable for a selected file.')->withCategory(LogCategory::forClass(self::class));
@@ -487,7 +503,34 @@ final class TrackEditLaunchPlanner
             'path' => $path,
             'container' => strtolower((string) pathinfo($path, PATHINFO_EXTENSION)),
             'original_language' => $originalLanguage,
+            'fast_read' => $fastRead,
         ]);
+    }
+
+    /**
+     * Whether the stored row is a fast read that can hide a value a recipe reads. A row whose
+     * read fails counts as one, because the plan is then never applied by a value nobody checked.
+     */
+    private function canHideARecipeValue(int $mediaFileId): bool
+    {
+        $fast = $this->mediainfoRepository->fastReadTracks($mediaFileId)->log($this->resultHandler, __METHOD__);
+        if ($fast->isFailure()) {
+            return true;
+        }
+        $tracks = $fast->getValue();
+
+        return is_array($tracks) && FastReadFacts::canHideAny(TrackEditMediaInfoNeed::fields(), $tracks['audio'], $tracks['video']);
+    }
+
+    /**
+     * The mark of an entry planned from a fast read, or nothing.
+     *
+     * @param array<string, mixed> $source
+     * @return array{fast_read?: true}
+     */
+    private static function fastReadMark(array $source): array
+    {
+        return ($source['fast_read'] ?? false) === true ? ['fast_read' => true] : [];
     }
 
     private function skip(string $reason): void

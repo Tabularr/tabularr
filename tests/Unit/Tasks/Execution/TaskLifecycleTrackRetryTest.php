@@ -8,9 +8,16 @@ use App\Config\Config;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\SessionMembers;
+use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
+use App\Library\Models\MediaFile;
 use App\Library\Services\WorkFolderService;
+use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\Models\MediaInfoAudio;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Models\MediaInfoVideo;
+use App\MediaInfo\Services\MediaInfoService;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Execution\LaunchOptionSanitizer;
@@ -30,24 +37,30 @@ use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\Plans\AcceptStagedOutputPlan;
 use App\Tasks\Plans\TrackEditPlan;
+use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
 use App\Tasks\TrackEdit\TrackSourceMatcher;
 use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Manage\AcceptStagedOutput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Files\FileLookup;
 use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Library\TaskFirstScanGateFactory;
 use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\BuildsStoppedRunLogs;
+use Tests\Support\Tasks\BuildsTrackEditLaunchPlanners;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolAvailabilityFactory;
 
 /** Exercises saved track-edit plans through the real launch validator and job creation. */
 final class TaskLifecycleTrackRetryTest extends TestCase
 {
     use BuildsStoppedRunLogs;
+    use BuildsTrackEditLaunchPlanners;
+    use CreatesTemporaryDirectories;
     use \Tests\Support\AssertsResults;
 
     /** @var array<string, mixed> */
@@ -171,7 +184,7 @@ final class TaskLifecycleTrackRetryTest extends TestCase
      * @param list<int> $selectedIds
      * @param class-string $planClass
      */
-    private function service(TaskJob $job, array $failedPaths = [], array $selectedIds = [], bool $deferred = false, string $planClass = TrackEditPlan::class, ?string $pathsMethod = null): TaskLifecycleService
+    private function service(TaskJob $job, array $failedPaths = [], array $selectedIds = [], bool $deferred = false, string $planClass = TrackEditPlan::class, ?string $pathsMethod = null, ?TrackEditLaunchPlanner $planner = null, string $root = 'D:/Media'): TaskLifecycleService
     {
         $this->logger = new SpyLogger();
         $handler = new ResultHandler($this->logger);
@@ -226,7 +239,7 @@ final class TaskLifecycleTrackRetryTest extends TestCase
             new TaskToolPreflight(ToolAvailabilityFactory::configured()),
             new TaskConnectionPreflight(StubConnectionRegistry::allScanProviders()->providers()),
             TaskFirstScanGateFactory::none(),
-            LibraryPathGuardFactory::withRoots(['D:/Media']),
+            LibraryPathGuardFactory::withRoots([$root]),
             FixedWritePolicy::readAndWrite(),
             new LaunchOptionSanitizer($this->logger),
             self::createStub(WorkFolderService::class),
@@ -239,7 +252,7 @@ final class TaskLifecycleTrackRetryTest extends TestCase
                 return Result::successWithArray($failedPaths);
             },
         );
-        return new TaskLifecycleService($taskHandler, $repo, $lifecycle, $publisher, $handler, $this->logger, $history, new SessionMembers(), new TaskRegistry(), self::stoppedRunLog(), self::createStub(StoppedRunEvent::class), self::noProviderLaneStates());
+        return new TaskLifecycleService($taskHandler, $repo, $lifecycle, $publisher, $handler, $this->logger, $history, new SessionMembers(), new TaskRegistry(), self::stoppedRunLog(), self::createStub(StoppedRunEvent::class), self::noProviderLaneStates(), $planner);
     }
 
     /**
@@ -370,5 +383,110 @@ final class TaskLifecycleTrackRetryTest extends TestCase
         self::assertTrue($deferred->isFailure());
         self::assertSame(array_fill(0, 3, TrackSourceMatcher::NO_SOURCE), [$result->getMessage(), $failed->getMessage(), $deferred->getMessage()]);
         self::assertSame([], $this->queued);
+    }
+
+    /**
+     * A saved entry the launch planned from a fast MediaInfo read is never applied, because it can
+     * name the wrong track, so Read Detailed MediaInfo and Run Again plans the file again from the
+     * job's recipes once it has read the file's Detailed MediaInfo, and the new plan keeps the
+     * DTS-HD Master Audio track a fast read stored as plain DTS.
+     */
+    public function testReadDetailedMediaInfoAndRunAgainPlansAFastReadEntryAgainFromTheDetailedRead(): void
+    {
+        $root = $this->createTemporaryDirectory('retry-fast-read');
+        $path = $root . '/movie.mkv';
+        touch($path);
+        $recipe = ['version' => 2, 'custom_rules' => [[
+            'id' => '0badc0de-0000-4000-8000-000000000012', 'enabled' => true, 'timing' => 'before',
+            'match' => ['kind' => 'group', 'combinator' => 'all', 'negated' => false, 'children' => [
+                ['kind' => 'condition', 'field' => 'stream_kind', 'operator' => 'equals', 'value' => 'audio'],
+                ['kind' => 'condition', 'field' => 'format', 'operator' => 'not_contains', 'value' => 'DTS-HD'],
+            ]],
+            'edits' => ['disposition' => 'remove', 'language' => ['operation' => 'leave'], 'base_title' => ['operation' => 'leave'], 'title_transforms' => [], 'flags' => []],
+        ]]];
+        $entry = [
+            'media_file_id' => 101,
+            'path' => $path,
+            'container' => 'mkv',
+            'tracks' => [
+                ['source_stream_order' => 0, 'uid' => '1000', 'stream_kind' => 'video', 'language_edit' => null, 'title_edit' => ['operation' => 'leave'], 'flags' => []],
+                ['source_stream_order' => 2, 'uid' => '1002', 'stream_kind' => 'audio', 'language_edit' => null, 'title_edit' => ['operation' => 'leave'], 'flags' => []],
+            ],
+            'source' => [
+                ['source_stream_order' => 0, 'uid' => '1000', 'stream_kind' => 'video', 'language' => '', 'title' => ''],
+                ['source_stream_order' => 1, 'uid' => '1001', 'stream_kind' => 'audio', 'language' => 'en', 'title' => ''],
+                ['source_stream_order' => 2, 'uid' => '1002', 'stream_kind' => 'audio', 'language' => 'en', 'title' => ''],
+            ],
+            'fast_read' => true,
+        ];
+        $job = self::assertSucceeded(TaskJob::fromRow([
+            'id' => 29757,
+            'task_key' => TaskKeys::of(EditTracks::class),
+            'status' => 'completed',
+            'target_paths_json' => json_encode([$path]),
+            'options_json' => json_encode(['track_recipes' => [$recipe]]),
+            'plan_json' => json_encode(['version' => 2, 'entries' => [$entry]]),
+        ]));
+        $state = new class {
+            public bool $fastStored = true;
+        };
+        $mediainfo = self::createStub(MediaInfoRepository::class);
+        $mediainfo->method('findRecordByMediaFileId')->willReturnCallback(static function () use ($state): Result {
+            return Result::successWithObject(new MediaInfoRecord(
+                videoTracks: [new MediaInfoVideo(streamOrder: 0, trackId: 0, uniqueId: '1000', format: 'AVC', default: true)],
+                audioTracks: [
+                    new MediaInfoAudio(streamOrder: 1, streamKindOrder: 0, trackId: 1, uniqueId: '1001', format: 'DTS', formatCommercialIfAny: $state->fastStored ? null : 'DTS-HD Master Audio', language: 'en', default: true, forced: false, channels: 8),
+                    new MediaInfoAudio(streamOrder: 2, streamKindOrder: 1, trackId: 2, uniqueId: '1002', format: 'AC-3', formatCommercialIfAny: 'Dolby Digital', language: 'en', default: false, forced: false, channels: 6),
+                ],
+            ));
+        });
+        $mediainfo->method('fastReadTracks')->willReturnCallback(static function () use ($state): Result {
+            return $state->fastStored
+                ? Result::successWithArray(['audio' => [['format' => 'DTS', 'format_commercial_if_any' => '', 'channel_layout' => '', 'service_kind' => '']], 'video' => [], 'unreadable' => false])
+                : Result::success('The file holds no fast read.');
+        });
+        $service = self::createStub(MediaInfoService::class);
+        $service->method('bringStoredUpToDate')->willReturn(Result::successWithBool(false));
+        $service->method('readDetailed')->willReturnCallback(static function () use ($state): Result {
+            $state->fastStored = false;
+
+            return Result::successWithBool(true);
+        });
+        $mediaFiles = self::createStub(MediaFileRepository::class);
+        $mediaFiles->method('findFileById')->willReturnCallback(FileLookup::answering(static fn(int $id): ?MediaFile => $id === 101
+            ? new MediaFile(101, 10, 1, $path, 'movie.mkv', 'mkv', 1, null, 1, null, null, '2026-01-01 00:00:00', 'en')
+            : null));
+        $planner = $this->trackEditLaunchPlanner($mediaFiles, new SpyLogger(), $mediainfo, $service);
+
+        $result = $this->service($job, [$path], pathsMethod: 'getDetailedMediaInfoWaitPathsForJob', planner: $planner, root: $root)->readDetailedMediaInfoAndRetry(29757);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $plan = $this->queued['plan'];
+        self::assertIsArray($plan);
+        $entries = $plan['entries'] ?? null;
+        self::assertIsArray($entries);
+        $planned = $entries[0] ?? null;
+        self::assertIsArray($planned);
+        self::assertArrayNotHasKey('fast_read', $planned);
+        self::assertSame([0, 1], self::sourceStreamOrders($planned));
+    }
+
+    /**
+     * The source stream order of each track a plan entry keeps.
+     *
+     * @param array<array-key, mixed> $entry
+     * @return list<int>
+     */
+    private static function sourceStreamOrders(array $entry): array
+    {
+        $tracks = $entry['tracks'] ?? null;
+        self::assertIsArray($tracks);
+        $orders = [];
+        foreach ($tracks as $track) {
+            self::assertIsArray($track);
+            $orders[] = Cast::toInt($track['source_stream_order'] ?? null);
+        }
+
+        return $orders;
     }
 }

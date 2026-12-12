@@ -81,10 +81,14 @@ final class BulkDeletionGuardHealthCheckTest extends TestCase
         ])->issues());
     }
 
-    /** Half a record cannot be described, so it is not reported as half a fault. */
-    public function testAPartialRecordIsNotReported(): void
+    /**
+     * Half a record, a count without its live total, is what a start stopped between the two writes
+     * leaves. It cannot be described, and it holds the libraries, so it is a check that could not read
+     * its record rather than no hold.
+     */
+    public function testAPartialRecordIsNotChecked(): void
     {
-        self::assertSame([], $this->check(['config_sync.blocked_affected' => 136787])->issues());
+        self::assertNotChecked($this->check(['config_sync.blocked_affected' => 136787])->issues(), BulkDeletionGuardHealthCheck::KEY);
     }
 
     /**
