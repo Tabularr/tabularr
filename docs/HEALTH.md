@@ -75,7 +75,9 @@ A check runs on the request path behind the badge, so it is cheap and never thro
 The aggregate is computed on every call and never cached. A boot error can be written by any
 process at any time, and a cached all-clear would hide it until an unrelated settings save.
 The expensive part of the tool check, a `PATH` walk and one version spawn per tool, is cached
-inside `ToolAvailability`, so the badge pays for it once per cache generation.
+inside `ToolAvailability`, so the badge pays for it once per cache generation, and again when a
+program Tabularr installed changes, because the cache key carries each one's size and time. A
+cached location whose program is gone or empty since counts as no location.
 
 ### An issue
 
