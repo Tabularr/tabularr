@@ -2733,6 +2733,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Retry Deferred edits the files Edit Tracks planned from a fast MediaInfo read.** Once
+  the Detailed MediaInfo of such a file was read, Retry Deferred and Read Detailed MediaInfo and Run
+  Again still refused it and asked for Edit Tracks to be run again. They now plan the file again from
+  its Detailed MediaInfo and edit it.
 - **Processing — Fix keeps the words after a font tag that has no color.** With Restyle Text on,
   a cue such as `<font>Hello</font> there` lost Hello, and one with a half-written `<font` lost every
   word up to the next tag, because the restyle took the words up to a later tag's `>` as part of the
