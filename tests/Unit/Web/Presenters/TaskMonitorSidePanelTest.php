@@ -82,13 +82,39 @@ final class TaskMonitorSidePanelTest extends TestCase
     {
         $formatter = new \App\Core\Utils\DateFormatter('iso', 'America/Los_Angeles');
         $row = ['status' => 'queued', 'not_before' => '2026-10-16 22:04:00'];
-        self::assertSame('Starts 2026-10-16 15:04:00', TaskMonitorSidePanel::targetDescription(self::assertSucceeded(TaskJob::fromRow($row)), $formatter));
+        self::assertSame('Starts 2026-10-16 at 15:04', TaskMonitorSidePanel::targetDescription(self::assertSucceeded(TaskJob::fromRow($row)), $formatter));
         $row['target_summary'] = 'Jellyfin: 12 files in 1 title (Scrubs). Read 2 of 6.';
         foreach (['queued', 'running'] as $status) {
             $row['status'] = $status;
-            self::assertSame($row['target_summary'] . ' Starts 2026-10-16 15:04:00', TaskMonitorSidePanel::targetDescription(self::assertSucceeded(TaskJob::fromRow($row)), $formatter));
+            self::assertSame($row['target_summary'] . ' Starts 2026-10-16 at 15:04', TaskMonitorSidePanel::targetDescription(self::assertSucceeded(TaskJob::fromRow($row)), $formatter));
         }
         self::assertSame('', TaskMonitorSidePanel::targetDescription(self::job([]), $formatter));
+    }
+
+    /**
+     * A queued run's start reads in the app's own date format, as the line its log writes does,
+     * such as "this run looks again at 9:01 PM", and never as a raw timestamp such as
+     * "2026-12-11 21:01:26" (lab guest 1165, 2026-12-11). A start later today names the time alone,
+     * and a start on another day its date too.
+     */
+    public function testAQueuedStartReadsInTheAppsDateFormat(): void
+    {
+        $local = new \App\Core\Utils\DateFormatter('locale', 'UTC', 'en_US');
+        $row = ['status' => 'queued', 'not_before' => '2026-10-16 21:01:26', 'target_summary' => 'Series whose new episode order a media server has not shown yet.'];
+        self::assertSame(
+            "Series whose new episode order a media server has not shown yet. Starts Oct 16, 2026 at 9:01\u{00A0}PM",
+            TaskMonitorSidePanel::targetDescription(self::assertSucceeded(TaskJob::fromRow($row)), $local),
+        );
+
+        $soon = time();
+        $row['not_before'] = gmdate('Y-m-d H:i:s', $soon);
+        $time = $local->dateAndTime($soon)['time'] ?? '';
+        self::assertNotSame('', $time);
+        self::assertSame(
+            'Series whose new episode order a media server has not shown yet. Starts at ' . $time,
+            TaskMonitorSidePanel::targetDescription(self::assertSucceeded(TaskJob::fromRow($row)), $local),
+            'A start later today names its time alone, as the log line does.',
+        );
     }
 
     /** A number shows its unit, in the singular where it is 1, and a unit that is a phrase or an abbreviation has one form. */

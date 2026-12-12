@@ -15,6 +15,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 
 /**
@@ -68,6 +69,31 @@ class KeptOrderRepository
         }
 
         return Result::successWithArray($states, '', LogLevel::Debug);
+    }
+
+    /**
+     * When a sync last stored a change to one of the series' episodes on the server, as a Unix
+     * time, 0 where no sync stored any, so a card counts from the kept read only where it is newer.
+     * It seeks the series' episodes and each one's rows, so it reads one series' rows alone.
+     *
+     * @return Result<int>
+     */
+    public function syncedAt(int $connectionId, int $titleId): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT MAX(s.updated_at) AS synced_at
+               FROM media_entries me
+              CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
+              WHERE me.media_title_id = :media_title_id AND s.connection_id = :connection_id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'last sync of a series on a server',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+
+        return Result::successWithInt(DbClock::parse(RowCast::string($row->getValue()['synced_at'] ?? null)) ?? 0, '', LogLevel::Debug);
     }
 
     /**

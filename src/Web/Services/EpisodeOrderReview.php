@@ -385,10 +385,12 @@ class EpisodeOrderReview
             [$managers, $apps, $wanted] = $this->appsOf($ids, $tmdb);
             $hints = $this->hintsOrders($chunk);
             $plexmatchOff = $this->plexmatchOff($ids);
-            $keptReads = $this->keptReads($apps->isSuccess() ? $apps->getValue() : [], $servers->isSuccess() ? $servers->getValue() : []);
+            $keptReads = $this->keptReads($apps->isSuccess() ? $apps->getValue() : []);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
+                // A server's count leaves the specials out, so the files it holds no episode of are counted beside the others on disk.
+                $diskFiles = array_sum(array_filter($of['files'], static fn(int $season): bool => $season !== 0, ARRAY_FILTER_USE_KEY));
                 $manager = $managers->isSuccess() ? $managers->getValue()[$titleId][0] ?? '' : '';
                 $rows[] = $this->row(
                     $row,
@@ -396,7 +398,7 @@ class EpisodeOrderReview
                     $of['files'],
                     $of['listed'],
                     $failures[$titleId] ?? [],
-                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->plexmatchReaders->forType($server['service']) !== null, ConnectionTypes::find($server['service'])->label ?? ''), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
+                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->readsHints($server['service']), ConnectionTypes::find($server['service'])->label ?? '', $diskFiles), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
                     $manager === '' ? '' : ConnectionTypes::find($manager)->label ?? $manager,
                     $nextEpisodes->isSuccess() ? $nextEpisodes->getValue()[$titleId] ?? null : null,
                     array_map(static fn(array $file): string => $file['path'], $unnumbered[$titleId] ?? []),
@@ -434,25 +436,23 @@ class EpisodeOrderReview
     }
 
     /**
-     * The connections of each series' media servers whose only read of the series is the one Set
-     * Episode Order in Media Servers kept, because no sync stored what the server shows of its
-     * episodes, by title, so the card counts that server's cell from the kept read rather than say
-     * Not read yet. It reads only which reads are kept, one query for each server, and a failed read
-     * is logged and the cells say Not read yet.
+     * The connections of each series' media servers that hold a read of the series Set Episode
+     * Order in Media Servers kept, by title. Each such cell asks for the count of the kept read as
+     * the page is drawn, which takes the place of the sync's count only where the kept read is
+     * newer, see {@see SetEpisodeOrderPreview::keptShows()}, so the list query stays as it is. It
+     * reads only which reads are kept, one query for each server, and a failed read is logged and
+     * the cells count from the sync.
      *
      * @param array<int, array{servers?: list<array{connectionId: int}>}> $apps The orders the apps use, by title, as {@see appsOf()} gives them.
-     * @param array<int, list<array{connectionId: int}>> $counted What the servers a sync read show, by title.
      * @return array<int, list<int>>
      */
-    private function keptReads(array $apps, array $counted): array
+    private function keptReads(array $apps): array
     {
         $waiting = [];
         foreach ($apps as $titleId => $orders) {
-            $done = array_column($counted[$titleId] ?? [], 'connectionId');
             foreach ($orders['servers'] ?? [] as $server) {
-                $connectionId = $server['connectionId'];
-                if ($connectionId > 0 && !in_array($connectionId, $done, true)) {
-                    $waiting[$connectionId][] = $titleId;
+                if ($server['connectionId'] > 0) {
+                    $waiting[$server['connectionId']][] = $titleId;
                 }
             }
         }
@@ -465,6 +465,12 @@ class EpisodeOrderReview
         }
 
         return $kept;
+    }
+
+    /** Whether a media server of this type reads the .plexmatch files Tabularr writes. */
+    public function readsHints(string $service): bool
+    {
+        return $this->plexmatchReaders->forType($service) !== null;
     }
 
     /**

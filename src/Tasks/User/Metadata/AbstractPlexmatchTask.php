@@ -83,11 +83,8 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     #[SkipReason(when: 'No file has a sure episode at another number, so a file would hold no line. The details say why.')]
     private const string NO_LINES = 'No file gets a line';
 
-    #[SkipReason(when: 'Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it. Plex takes two files at one number for two versions of one episode.')]
-    private const string NO_LINES_TAKEN = 'No .plexmatch file was written. Each number a line would give belongs to another file, which keeps its own number';
-
-    #[SkipReason(when: 'Each file Plex shows as the wrong episode would take the episode number of another file, which Plex already shows right or which gets no line itself. Plex takes two files at one number for two versions of one episode.')]
-    private const string NO_LINES_TAKEN_SHOWN_RIGHT = 'No .plexmatch file was written. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself';
+    #[SkipReason(when: 'Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it, because Plex already shows it right, or because it gets no line itself. Plex takes two files at one number for two versions of one episode.')]
+    private const string NO_LINES_TAKEN = 'No .plexmatch file was written, because each line would give a file an episode number that another file already has';
 
     #[SkipReason(when: 'Tabularr is not sure which episode each file holds that is not right by its file name. Compare, on the Order tab of the series, is where you say which it is.')]
     private const string NO_LINES_UNSURE = 'No .plexmatch file was written. Each file that is not right by its file name has no sure episode in {order}';
@@ -283,7 +280,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
 
         return match ($cause) {
             PlexmatchNoLine::Taken           => TaskSkip::of(self::NO_LINES_TAKEN),
-            PlexmatchNoLine::TakenShownRight => TaskSkip::of(self::NO_LINES_TAKEN_SHOWN_RIGHT),
+            PlexmatchNoLine::TakenShownRight => TaskSkip::of(self::NO_LINES_TAKEN),
             PlexmatchNoLine::Unsure          => TaskSkip::of(self::NO_LINES_UNSURE, order: $order),
             PlexmatchNoLine::Doubles         => TaskSkip::of(self::NO_LINES_DOUBLES),
             PlexmatchNoLine::NotListed       => TaskSkip::of(self::NO_LINES_NOT_LISTED, order: $order),

@@ -20,11 +20,14 @@ enum ShownAs: string
 
     /**
      * An agreeing name or id makes it right, and an id is no proof where the name and the date
-     * contradict it. What the guard calls another episode is another one here.
+     * contradict it. What the guard calls another episode is another one here. An episode the server
+     * holds under no GUID of a provider is judged the same way where the server still tells which
+     * episode it shows, by an ID such as IMDb's or by a title, and its title is right where it holds
+     * a known name, as a file name Emby shows does, so the dialog judges it as a follow-up read does.
      */
     public static function of(?HeldEpisode $held, ?ServerEpisode $shown): self
     {
-        if ($shown === null || !$shown->matched()) {
+        if ($shown === null || !$shown->identified()) {
             return self::Unmatched;
         }
         if ($held === null) {
@@ -42,7 +45,7 @@ enum ShownAs: string
 
         return match (true) {
             $episode->kind() === ShownEpisodeKind::Another => self::Another,
-            $episode->nameAgrees()                         => self::Right,
+            $episode->nameAgrees() || (!$shown->matched() && $shown->holdsName($held->names)) => self::Right,
             $agrees && !($episode->nameContradicts() && $episode->dateContradicts()) => self::Right,
             default                                        => self::Unknown,
         };

@@ -83,11 +83,12 @@ class HeldEpisodeRepository
     {
         /* sql-identifier: entryWinningIdSubquery() is literal SQL */
         $files = $this->runner->fetchAll(
-            'SELECT mf.file_path, mei.media_entry_id, mme.title AS manager_name, mme.release_date
+            'SELECT mf.file_path, mei.media_entry_id, mme.title AS manager_name, mme.release_date, mv.number AS season
                FROM media_items mi
                JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
                JOIN media_entry_items mei ON mei.media_item_id = mi.id
                JOIN media_entries me ON me.id = mei.media_entry_id
+               JOIN media_volumes mv ON mv.id = me.media_volume_id
                LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
               WHERE mi.media_title_id = :title_id
               ORDER BY mf.file_path, mei.position',
@@ -112,6 +113,7 @@ class HeldEpisodeRepository
                 $names,
                 self::filled([RowCast::string($row['release_date'] ?? null), ...$of['dates']]),
                 array_map(self::filled(...), $of['ids']),
+                RowCast::nullableInt($row['season'] ?? null),
             );
         }
 

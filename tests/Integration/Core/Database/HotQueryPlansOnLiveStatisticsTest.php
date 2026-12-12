@@ -191,6 +191,20 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
     }
 
     /**
+     * m519j item 2: a card asks when a sync last changed one series' episodes on one server, to tell
+     * whether the read Set Episode Order kept is newer, and reads that series' episodes alone.
+     */
+    public function testTheLastSyncOfACardsSeriesSeeksItsEpisodes(): void
+    {
+        $kept = $this->service(KeptOrderRepository::class);
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $kept->syncedAt(2, 7)->isSuccess());
+
+        self::assertMatchesRegularExpression('/SEARCH me USING (COVERING )?INDEX idx_media_entries_title \(media_title_id=\?\)/', $this->naming($plans, 'media_entries'));
+        self::assertMatchesRegularExpression('/SEARCH s USING INDEX idx_mediaserver_entries_media_entry \(media_entry_id=\?/', $this->naming($plans, 'mediaserver_entries'));
+    }
+
+    /**
      * MATCHES-COUNTS-FOLLOWUP 1: the counts of the files a media server shows as the wrong
      * episode read the index of those files, or one series' episodes, and never every file of a
      * media server, with the large library's statistics and with none. Without statistics SQLite
