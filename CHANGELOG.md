@@ -586,6 +586,11 @@ All notable changes to this project are documented here. The format follows
   used to count a file only while its match waited for you. Letter case, punctuation, colons,
   spacing, and a title cut short do not count, and the dialog of the files a media server shows
   wrong says Same by the same rule.
+- **Connections — Rename in Sonarr never renames a file to a placeholder title.** A file whose
+  episode Sonarr titles only "TBA", "TBD", "Episode 5", or the like is not counted in the warning of
+  files named for other episodes and is left out of Rename in Sonarr, because renaming it would
+  replace a real title. A file whose own name holds such a placeholder is still offered the title
+  Sonarr has.
 - **UI — Rename in Sonarr says only what renaming does.** The sentence under its list says that
   Sonarr gives each file the file name of the episode it has the file on. A file you chose another
   episode for is renamed like any other, and the dialog of the files a media server shows wrong
@@ -670,6 +675,11 @@ All notable changes to this project are documented here. The format follows
   names another episode is out of date and never makes the file wait or count as not known. On TVDB
   Aired the match is Sure, also on an order TVDB marks randomized, and every other order follows
   from that episode. Every series is matched again by this rule.
+- **Library — In every TMDB order, a file Sonarr manages is the episode TMDB links to Sonarr's.**
+  Tabularr asks TMDB which of its episodes is the TVDB episode Sonarr has the file on, and that
+  episode is Sure even where TMDB titles or dates it otherwise, as TMDB's "Untitled Draft Ten" for
+  one of Frasier's episodes. Such a file waits for you only where TMDB links the TVDB episode to no
+  episode or to more than one, and every series is matched again after the update.
 - **Library — A file Sonarr manages takes Sonarr's episode title, air date, and plot.** The merge
   gives the file the details of the episode Sonarr has it on, whatever its file name says.
 - **UI — Media servers are judged by the episode Sonarr has a file on.** A server that shows the
@@ -2787,6 +2797,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — A file Sonarr no longer lists counts as one Sonarr does not manage.** Tabularr kept
+  counting a file Sonarr had dropped while the file stayed on disk as a file Sonarr manages, so it
+  stayed on Sonarr's old episode and Choose Episodes could not offer it. Get Latest from Media
+  Managers now forgets such a file once it has read the whole series from Sonarr, and changes
+  nothing for a series it could not read completely.
 - **UI — The dialog of the files a media server shows wrong reads the server again after a rename.**
   After Rename in Sonarr, or a sync that finds a series' files at new paths, Tabularr kept using what
   it had read of the series before, under the old file names, so the dialog matched no file and the

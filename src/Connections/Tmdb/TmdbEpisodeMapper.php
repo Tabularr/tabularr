@@ -285,21 +285,23 @@ final class TmdbEpisodeMapper
 
     /**
      * The episode of the series a `/find` answer names, or ''. An id TMDB links to another show's
-     * episode names none.
+     * episode names none, and so does an id TMDB links to two episodes of the series, because the
+     * link then tells neither.
      *
      * @param array<array-key, mixed> $answer
      */
     public static function foundEpisodeId(array $answer, string $seriesId): string
     {
+        $found = [];
         foreach (Cast::toList($answer['tv_episode_results'] ?? null) as $result) {
             $row = Cast::toStringKeyedArray($result);
             $id = Cast::toInt($row['id'] ?? null);
             if ($id > 0 && (string) Cast::toInt($row['show_id'] ?? null) === $seriesId) {
-                return (string) $id;
+                $found[$id] = true;
             }
         }
 
-        return '';
+        return count($found) === 1 ? (string) array_key_first($found) : '';
     }
 
     /**

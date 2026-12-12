@@ -424,7 +424,10 @@ class EpisodeMapRepository
     }
 
     /**
-     * What each entry of a series was answered to be on one provider, for another provider's id.
+     * What each entry of a series was answered to be on one provider, for another provider's id: the
+     * episode TMDB links to a TheTVDB episode. An answer counts only while it is for the episode the
+     * entry's match of the other provider is sure of, so an answer for an episode the entry no longer
+     * holds, as after Sonarr moved its file, is no link until it is asked again.
      *
      * @return Result<array<int, string>> Keyed by entry id, an answer of none left out.
      */
@@ -434,7 +437,10 @@ class EpisodeMapRepository
             "SELECT m.media_entry_id, m.converted_id
                FROM media_entries me
                JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service AND m.converted_id <> ''
-              WHERE me.media_title_id = :media_title_id",
+              WHERE me.media_title_id = :media_title_id
+                AND EXISTS (SELECT 1 FROM metadataprovider_entry_matches o
+                             WHERE o.media_entry_id = me.id AND o.service <> m.service AND o.provider_id = m.converted_from
+                               AND o.joined = 1 AND o.state IN ('sure', 'person'))",
             [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':service' => [$service, SQLITE3_TEXT]],
             'episode map conversions',
             LogCategory::forClass(self::class),
@@ -455,6 +461,11 @@ class EpisodeMapRepository
      * lists one no entry has, and that another provider's map is sure of. A title's entries past
      * {@see SettingsRegistry::EPISODE_ID_CONVERSIONS_PER_TITLE} wait for its next fetch.
      *
+     * An entry with a file Sonarr manages is asked too, whenever the provider's match of it is not
+     * sure or an earlier answer made it so, because the provider's link to the TheTVDB episode Sonarr
+     * has the file on is its episode there, see {@see EpisodeMatchRun}. That is one request for each
+     * such episode, asked once and again only when Sonarr's episode changes or the answer ages.
+     *
      * @param non-empty-list<int> $titleIds
      * @param list<string> $from The provider types whose episode ids can be converted.
      * @param string $askedBefore An answer older than this is asked again.
@@ -468,14 +479,18 @@ class EpisodeMapRepository
         $allocator = new SqlPlaceholderAllocator();
         $titles = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
         $types = SqlFragment::inList('o.service', $from, $allocator);
+        /* sql-identifier: the bound lists are placeholder lists of this method, and listsFile() and the winning row subquery are literals built from constants */
         $rows = $this->runner->fetchAll(
-            "SELECT m.id, me.media_title_id, p.provider_id AS series_id, o.provider_id AS episode_id
-               FROM media_entries me
-               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service AND m.joined = 0 AND m.state <> 'person'
+            "SELECT m.id, me.media_title_id, p.provider_id AS series_id, o.provider_id AS episode_id, managed
+               FROM (SELECT me.*, (" . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . " IS NOT NULL
+                            AND EXISTS (SELECT 1 FROM media_entry_items lei JOIN media_files lmf ON lmf.media_item_id = lei.media_item_id AND lmf.deleted_at IS NULL
+                                         WHERE lei.media_entry_id = me.id AND " . MediaManagerWinningRow::listsFile('lmf.id') . ")) AS managed
+                       FROM media_entries me WHERE " . $titles->sql . ") me
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service AND m.state <> 'person'
+                AND (m.joined = 0 OR (me.managed AND (m.state <> 'sure' OR m.converted_from IS NOT NULL)))
                JOIN metadataprovider_entry_matches o ON o.media_entry_id = me.id AND o.joined = 1 AND o.state IN ('sure', 'person') AND " . $types->sql . "
                JOIN metadataprovider_titles p ON p.media_title_id = me.media_title_id AND p.connection_id = :connection_id
-              WHERE " . $titles->sql . "
-                AND (m.converted_from IS NOT o.provider_id OR m.converted_at < :asked_before)
+              WHERE (m.converted_from IS NOT o.provider_id OR m.converted_at < :asked_before)
                 AND EXISTS (SELECT 1 FROM media_entry_items mei CROSS JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                              WHERE mei.media_entry_id = me.id)
               ORDER BY me.media_title_id, me.id",
@@ -495,12 +510,15 @@ class EpisodeMapRepository
         $free = [];
         foreach ($rows->getValue() as $row) {
             $titleId = RowCast::int($row['media_title_id'] ?? null);
-            $free[$titleId] ??= $this->listsAFreeEpisode($titleId, $service, $connectionId);
-            if ($free[$titleId] instanceof Result) {
-                return $free[$titleId];
+            $managed = RowCast::int($row['managed'] ?? null) === 1;
+            if (!$managed) {
+                $free[$titleId] ??= $this->listsAFreeEpisode($titleId, $service, $connectionId);
+                if ($free[$titleId] instanceof Result) {
+                    return $free[$titleId];
+                }
             }
             $perTitle[$titleId] = ($perTitle[$titleId] ?? 0) + 1;
-            if ($free[$titleId] && $perTitle[$titleId] <= SettingsRegistry::EPISODE_ID_CONVERSIONS_PER_TITLE) {
+            if (($managed || $free[$titleId] === true) && $perTitle[$titleId] <= SettingsRegistry::EPISODE_ID_CONVERSIONS_PER_TITLE) {
                 $due[] = [
                     'matchId'   => RowCast::int($row['id'] ?? null),
                     'seriesId'  => RowCast::string($row['series_id'] ?? null),

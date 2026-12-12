@@ -77,7 +77,7 @@ It has no schedule of its own, because {task:dd26fdf5} keeps TMDB's data up to d
 
 ### The first run takes a while
 
-TMDB answers about 20 requests a second: one per movie, and two or more per series, with one for the title and one for each 20 of its seasons. A library of 9,400 movies and series takes about 8 minutes for the titles alone, and the seasons of its 2,200 series add about 2,200 requests. Plots, a movie's collection, and each episode's directors and writers come with those answers at no extra cost, except for one request or more for a series numbered by an episode group. After it, {task:dd26fdf5} fetches only what TMDB changed and a slice of the oldest titles each day, so the next full fetch is spread over 60 days, starting 90 days from now.
+TMDB answers about 20 requests a second: one per movie, and two or more per series, with one for the title and one for each 20 of its seasons. A library of 9,400 movies and series takes about 8 minutes for the titles alone, and the seasons of its 2,200 series add about 2,200 requests. Plots, a movie's collection, and each episode's directors and writers come with those answers at no extra cost, except for one request or more for a series numbered by an episode group. Asking TMDB which of its episodes a TVDB episode is adds one request for each file Sonarr manages whose TMDB match is not sure, at most 200 of a series in one run, asked once and again only when Sonarr moves the file or after 150 days. After it, {task:dd26fdf5} fetches only what TMDB changed and a slice of the oldest titles each day, so the next full fetch is spread over 60 days, starting 90 days from now.
 
 ### Episode orders
 
@@ -97,7 +97,7 @@ When Sonarr's order decides it and TVDB holds the series' episodes, Tabularr num
 
 An episode group is numbered the way Plex numbers it: its lists become seasons 1 and up, and a list that is mostly specials is season 0. When TMDB no longer offers a group, the next step in the list decides the order.
 
-When TMDB does not offer that order for a series, its aired order is fetched instead, and the media panel says so. An episode the order numbers differently still gives your file its name, date, and image. [How episodes are matched](get-latest-from-tvdb.md#how-episodes-are-matched) covers that. For a file it cannot place, the run also asks TMDB which episode TVDB's ID names.
+When TMDB does not offer that order for a series, its aired order is fetched instead, and the media panel says so. An episode the order numbers differently still gives your file its name, date, and image. [How episodes are matched](get-latest-from-tvdb.md#how-episodes-are-matched) covers that. For a file it cannot place, and for each file Sonarr manages whose TMDB match is not sure, the run also asks TMDB which episode TVDB's ID names, and a file Sonarr manages takes that episode, as [How episodes are matched](get-latest-from-tvdb.md#how-episodes-are-matched) says.
 
 When your files do not all sit at their own numbers in TMDB's aired order, every order TMDB offers for the series is fetched too, so you can see which one has your files at the same episode numbers. [Episode orders](../media-table/episode-orders.md) shows them.
 

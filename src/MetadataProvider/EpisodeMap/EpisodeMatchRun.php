@@ -180,7 +180,10 @@ final class EpisodeMatchRun
     /** @var array{array<int, list<int>>, array<int, int>}|null See {@see fileOrder()}. */
     private ?array $fileOrder = null;
 
-    /** @var array<int, true> Entries that hold the episode Sonarr lists their file on, see {@see bySonarr()}. */
+    /**
+     * @var array<int, true> Entries that hold the episode Sonarr lists their file on, see {@see bySonarr()},
+     *                       or the episode the provider links to that episode, see {@see byLink()}.
+     */
     private array $placed = [];
 
     /**
@@ -264,6 +267,7 @@ final class EpisodeMatchRun
             return $matches;
         }
         $this->bySonarr();
+        $this->byLink();
         $this->byAnswer();
         $comparable = $this->comparable();
         if ($comparable) {
@@ -326,6 +330,34 @@ final class EpisodeMatchRun
             $t = $file->managed && $file->seasonNumber !== null ? $aired[$file->seasonNumber . ':' . $file->number] ?? null : null;
             if ($t !== null) {
                 $this->choose($e, [$t], EpisodeProof::Sonarr->value, true, true);
+                $this->placed[$e] = true;
+            }
+        }
+    }
+
+    /**
+     * On another provider's order, a file Sonarr manages takes, sure, the episode that provider itself
+     * links to the TheTVDB episode Sonarr has the file on, which is the file's converted ID, see
+     * {@see FileEpisode::$convertedId}. The provider's link is its own answer for Sonarr's episode, so
+     * it stands where the provider's title or date of the episode differ from Sonarr's, as TMDB's
+     * "Untitled Draft Ten" does. A file with no link, which includes a TheTVDB episode the provider
+     * links to more than one episode, finds its episode by Sonarr's name and date as before.
+     */
+    private function byLink(): void
+    {
+        if ($this->sonarrOrder) {
+            return;
+        }
+        $byId = [];
+        foreach ($this->targets as $t => $target) {
+            if ($target->providerId !== '') {
+                $byId[$target->providerId] ??= $t;
+            }
+        }
+        foreach ($this->files as $e => $file) {
+            $t = $file->managed && $file->convertedId !== '' ? $byId[$file->convertedId] ?? null : null;
+            if ($t !== null) {
+                $this->choose($e, [$t], EpisodeProof::ConvertedId->value | EpisodeProof::Sonarr->value, true, true);
                 $this->placed[$e] = true;
             }
         }
@@ -1741,7 +1773,8 @@ final class EpisodeMatchRun
     }
 
     /**
-     * The match of a file Sonarr lists on the episode, which is sure whatever else says, with the
+     * The match of a file Sonarr lists on the episode, or on the episode the provider links to it,
+     * which is sure whatever else says, with the
      * proofs that agree beside Sonarr's: its name and date as Sonarr gives them, the place, the
      * runtime, a server's ID, and the number. Nothing refutes it, because the import in Sonarr is
      * the check of which episode a file holds.

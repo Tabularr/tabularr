@@ -108,6 +108,46 @@ final class EpisodeIdConversionsTest extends LibraryMutationDatabaseTest
         self::assertSame([], $this->asked);
     }
 
+    /**
+     * A file Sonarr manages is asked for whenever TMDB's match of it is not sure, though TMDB lists
+     * no episode no entry holds, because TMDB's link to the TheTVDB episode Sonarr has the file on is
+     * its episode on TMDB, sure (owner, 2026-12-12, OPEN_PICKS 559 2).
+     */
+    public function testAFileSonarrManagesIsAskedWhereTmdbsMatchIsNotSure(): void
+    {
+        // Another entry holds both of TMDB's episodes, so TMDB lists none that no entry holds.
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (202, 12, 1, 2, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, joined, created_at, updated_at)
+            VALUES (202, 'themoviedb', 'person', '41', '[\"41\",\"42\"]', 1, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->ask();
+        self::assertSame([], $this->asked, 'Sonarr does not manage the file, and TMDB lists no free episode.');
+
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (201, 1, 'sonarr', '7', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->ask();
+        self::assertSame([['seriesId' => '1399', 'episodeId' => '9']], $this->asked);
+
+        self::assertTrue($this->builder()->rebuild([1])->isSuccess());
+        $row = $this->rows("SELECT state, provider_id, proofs_json FROM metadataprovider_entry_matches WHERE service = 'themoviedb' AND media_entry_id = 201")[0];
+        self::assertSame(['sure', '41'], [$row['state'], $row['provider_id']]);
+        self::assertStringContainsString('"Converted ID"', (string) $row['proofs_json']);
+        self::assertStringContainsString('"Sonarr"', (string) $row['proofs_json']);
+    }
+
+    /**
+     * An answer for a TheTVDB episode that is no longer the one the entry's TheTVDB match is sure of,
+     * as after Sonarr moved the file, is no link until it is asked again.
+     */
+    public function testAnAnswerForAnotherTheTvdbEpisodeIsNoLink(): void
+    {
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (201, 1, 'sonarr', '7', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->ask();
+        $repository = new EpisodeMapRepository($this->main, $this->logger, $this->factory);
+        self::assertSame([201 => '41'], $repository->conversions(1, 'themoviedb')->getValue());
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET converted_from = '8' WHERE service = 'themoviedb'");
+        self::assertSame([], $repository->conversions(1, 'themoviedb')->getValue());
+    }
+
     private function ask(): void
     {
         $port = self::createStub(MetadataProviderEpisodeIds::class);
