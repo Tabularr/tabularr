@@ -62,6 +62,9 @@ final class RenameFilesInMediaManagerTest extends TestCase
     /** @var array<string, string> The files Shorten Long Paths for Windows shortened, by path, with the names they had. */
     private array $shortened = [];
 
+    /** @var array<string, string> The episode a person decided each file holds, where Sonarr has it under another, by path. */
+    private array $chosen = [];
+
     private string $titlePath = '';
     private ServarrContext $context;
     private ServarrProcessor&Stub $servarrProcessor;
@@ -230,6 +233,44 @@ final class RenameFilesInMediaManagerTest extends TestCase
         self::assertSame('Shorten Long Paths for Windows gave the file its name, which is kept', self::summary($outcome));
         self::assertStringContainsString('Its name was Show - S01E01 - A Very Long Title That Goes On [x265].mkv before', $outcome->report?->toLogLine() ?? '');
         self::assertFileExists($file->getRealPath());
+    }
+
+    /**
+     * Review 542, F10: Rename in Sonarr asks Sonarr again before it queues the rename, but the run
+     * can wait in the queue, and a person can decide meanwhile that a file holds another episode
+     * than the one Sonarr has it under. When it runs, the task leaves such a file with its name
+     * while Sonarr's new name names another episode than the person's, because that name would be
+     * the wrong episode's, and renames it once Sonarr has it under the chosen episode.
+     */
+    public function testAFileAPersonDecidedHoldsAnotherEpisodeKeepsItsNameUntilSonarrHasItThere(): void
+    {
+        $file = $this->episode('Show - S01E02 - Bo Fight.mkv');
+        $this->chosen = [$file->getRealPath() => 'Bo Fight'];
+        $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(9, $file->getRealPath(), $this->titlePath . '/Season 01/Show - S01E02 - The Quicksand Girlfriend.mkv')]);
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+
+        $outcome = self::outcome($this->runBatch([$file]), $file);
+
+        self::assertFalse($outcome->changed);
+        self::assertSame('A person chose another episode for the file than the one Sonarr has it under, so it keeps its name', self::summary($outcome));
+        self::assertStringContainsString('The file holds Bo Fight, and Sonarr would name it Show - S01E02 - The Quicksand Girlfriend.mkv.', $outcome->report?->toLogLine() ?? '');
+        self::assertFileExists($file->getRealPath());
+    }
+
+    /** Once a person moved the file to its episode in Sonarr, the name Sonarr gives it names that episode, and it is renamed. */
+    public function testAFileAPersonDecidedIsRenamedOnceSonarrHasItUnderThatEpisode(): void
+    {
+        $file = $this->episode('Show - S01E02 - Bo Fight.mkv');
+        $this->chosen = [$file->getRealPath() => 'Bo Fight'];
+        $newPath = $this->titlePath . '/Season 01/Show - S01E10 - Bo Fight.mkv';
+        $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(9, $file->getRealPath(), $newPath)]);
+        $this->commands->expects(self::once())->method('renameFilesAndWait')
+            ->willReturnCallback(static function () use ($file, $newPath): Result {
+                rename($file->getRealPath(), $newPath);
+                return Result::successWithObject(ServarrCommandStatus::Completed);
+            });
+
+        self::assertTrue(self::outcome($this->runBatch([$file]), $file)->changed);
     }
 
     /** With Rename Shortened Files on, a shortened file is renamed to the name Sonarr suggests like any other. */
@@ -723,7 +764,18 @@ final class RenameFilesInMediaManagerTest extends TestCase
             $taskRunOptions,
             $this->libraryRows ?? self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
             $this->shortenedNames(),
+            $this->episodeMap(),
         );
+    }
+
+    private function episodeMap(): \App\MetadataProvider\EpisodeMap\EpisodeMapRepository
+    {
+        $map = self::createStub(\App\MetadataProvider\EpisodeMap\EpisodeMapRepository::class);
+        $map->method('chosenAmong')->willReturnCallback(
+            fn(array $paths): Result => Result::successWithArray(array_filter($this->chosen, static fn(string $path): bool => in_array($path, $paths, true), ARRAY_FILTER_USE_KEY)),
+        );
+
+        return $map;
     }
 
     private function shortenedNames(): \App\Library\Rename\ShortenedFileNameRepository

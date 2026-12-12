@@ -367,7 +367,7 @@ final class OrderPreviewTest extends TestCase
 
         return new PlannedEpisode(
             new ServerEpisode($id, $season, $number, 'plex://' . $now, $names[$now], '2019-01-0' . (ord($now) % 9 + 1), ['tmdb' => [$now]]),
-            new HeldEpisode($names[$holds], [$names[$holds]], ['2021-06-01'], ['tmdb' => [$holds]]),
+            new HeldEpisode($names[$holds], [$names[$holds]], ['2021-06-01'], ['tmdb' => [$holds]], provedIds: ['tmdb' => [$holds]]),
             $then === null ? null : new ServerEpisode('', $season, $number, 'plex://' . $then, $names[$then], null, ['tmdb' => [$then]]),
             $origins ?? [$id],
         );

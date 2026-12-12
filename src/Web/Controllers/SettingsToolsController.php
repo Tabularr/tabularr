@@ -443,13 +443,16 @@ final class SettingsToolsController
         $rows = [];
         foreach ($statuses as $status) {
             $state = $status->state();
+            // A copy at the pinned version whose program an antivirus emptied or removed is not
+            // up to date in any sense a person means, so its row offers to install it again.
+            $reinstall = !$state->isActionable() && !$status->isRunnable();
 
             $rows[] = [
                 'package'          => $status->package->value,
                 'label'            => $status->package->label(),
                 'state'            => $state->value,
-                'actionLabel'      => $state->actionLabel(),
-                'actionable'       => $state->isActionable(),
+                'actionLabel'      => $reinstall ? ToolInstallState::NotInstalled->actionLabel() : $state->actionLabel(),
+                'actionable'       => $state->isActionable() || $reinstall,
                 'installedVersion' => $status->installedVersion ?? '',
                 'availableVersion' => $status->availableVersion,
                 'size'             => $this->byteFormatter->format($status->downloadBytes),

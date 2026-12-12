@@ -618,7 +618,8 @@ class ShownEpisodeRepository
 
     /**
      * Each media server that is judged now and holds a series, by name, with the episodes of
-     * series it shows and the files it shows wrong, hidden ones left out.
+     * series it shows and the files it shows wrong of the kinds given, a file a person hid counted
+     * too, because Hide chooses only what the lists name, and the count says what the server shows.
      *
      * The episodes are the servers' own counts of each series' episodes, `leaf_count`, which a
      * sync keeps, because counting the rows of `mediaserver_entries` that belong to a series takes
@@ -648,7 +649,7 @@ class ShownEpisodeRepository
             /* sql-identifier: JUDGED is a literal constant of this class, and the kinds are a bound list */
             'SELECT s.connection_id, COUNT(*) AS files FROM mediaserver_entries s INDEXED BY idx_mediaserver_entries_shown_episode
                JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
-              WHERE s.shown_episode IS NOT NULL AND ' . $in->sql . ' AND s.shown_episode_hidden_at IS NULL GROUP BY s.connection_id LIMIT 100',
+              WHERE s.shown_episode IS NOT NULL AND ' . $in->sql . ' GROUP BY s.connection_id LIMIT 100',
             $in->bindings,
             'wrong episodes by media server',
             LogCategory::forClass(self::class),

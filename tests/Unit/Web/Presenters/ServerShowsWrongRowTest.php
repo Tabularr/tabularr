@@ -82,6 +82,24 @@ final class ServerShowsWrongRowTest extends TestCase
         self::assertStringNotContainsString('wait for a person', $html);
     }
 
+    /**
+     * Emby shows each file by its file name with no episode ID, so the dialog lists
+     * every file as Not known, and says in one sentence why, which it did not.
+     */
+    public function testTheDialogSaysWhyAServerThatShowsNoEpisodeIdsCannotBeChecked(): void
+    {
+        $preview = self::preview(new ServerEpisode('e1', 1, 1, '', 'The Amber Gate', paths: ['/tv/S01E01.mkv'], byFile: true));
+
+        self::assertSame([['Not known', '']], array_map(static fn(ServerShowsWrongRow $row): array => [$row->shownAs, $row->why], ServerShowsWrongRow::listOf($preview)));
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/server-shows-wrong-modal.php', [
+            'preview' => $preview, 'serverName' => 'Lab Emby', 'typeLabel' => 'Emby', 'art' => null, 'rightText' => '',
+        ]);
+
+        self::assertStringContainsString('Files Tabularr Cannot Check in Emby', $html);
+        self::assertStringContainsString('data-server-shows-no-ids', $html);
+        self::assertStringContainsString('Emby shows no episode ID for these files, so Tabularr cannot check which episode it shows for them.', $html);
+    }
+
     private static function preview(ServerEpisode $now): OrderPreview
     {
         $held = new HeldEpisode('The Amber Gate', ['The Amber Gate'], ['2024-01-01'], ['tmdb' => ['1']], 1, provedIds: ['tmdb' => ['1']], whyNot: ['tvdb' => HeldEpisode::TO_CHECK]);

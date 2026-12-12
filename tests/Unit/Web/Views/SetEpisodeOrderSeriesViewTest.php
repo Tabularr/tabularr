@@ -149,7 +149,7 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
     {
         $show = new ServerShow('j1', 'j1', '19-2', 2014, 'lib', 'Series', '', [new ShowOrder('', 'Aired', 'aired', tvdb: 'aired'), new ShowOrder('dvd', 'DVD', tvdb: 'dvd')], '', null, 2, numbersByFile: true);
         $listed = self::episode('1', 'Partners', 'Partners');
-        $unlisted = new PlannedEpisode(new ServerEpisode('2', 1, 2, 'tvdb://2', 'Swimming', null, ['tvdb' => ['2']]), new HeldEpisode('Swimming', ['Swimming'], ['2014-01-22'], ['tvdb' => ['2']]), null, ['2'], true);
+        $unlisted = new PlannedEpisode(new ServerEpisode('2', 1, 2, 'tvdb://2', 'Swimming', null, ['tvdb' => ['2']]), new HeldEpisode('Swimming', ['Swimming'], ['2014-01-22'], ['tvdb' => ['2']], provedIds: ['tvdb' => ['2']]), null, ['2'], true);
         $plan = new EpisodeOrderPlan(7, [$show], 'dvd', ['j1' => [$listed, $unlisted]], 'TVDB');
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
@@ -257,7 +257,7 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
         $show = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', 'tmdbAiring', [new ShowOrder('tvdbDvd', 'TheTVDB (DVD)')], 'tmdbAiring', null, 4);
         $nameless = new PlannedEpisode(
             new ServerEpisode('2', 1, 2, 'plex://Bushwhacked', 'Bushwhacked', '2002-09-20', ['tmdb' => ['Bushwhacked']]),
-            new HeldEpisode('The Train Job', ['The Train Job'], ['2002-09-20'], ['tmdb' => ['The Train Job']]),
+            new HeldEpisode('The Train Job', ['The Train Job'], ['2002-09-20'], ['tmdb' => ['The Train Job']], provedIds: ['tmdb' => ['The Train Job']]),
             new ServerEpisode('', 1, 3, 'tvdb://555', '', '2002-12-20', ['tvdb' => ['555']]),
             ['2'],
         );
@@ -283,7 +283,7 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
         $show = new ServerShow('j1', 'j1', 'Firefly', 2002, 'lib', 'Series', '', [new ShowOrder('', 'Aired'), new ShowOrder('dvd', 'DVD')], '', null, 1, numbersByFile: true);
         $unlisted = new PlannedEpisode(
             new ServerEpisode('j2', 1, 2, 'tmdb://2', 'Bushwhacked', '2002-09-20', ['tmdb' => ['2']]),
-            new HeldEpisode('Bushwhacked', ['Bushwhacked'], ['2002-09-20'], ['tmdb' => ['2']]),
+            new HeldEpisode('Bushwhacked', ['Bushwhacked'], ['2002-09-20'], ['tmdb' => ['2']], provedIds: ['tmdb' => ['2']]),
             null,
             ['j2'],
             byFile: true,
@@ -326,7 +326,7 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
         $number = (int) $id % 10;
         $server = new ServerEpisode($id, 1, $number, $shows === null ? '' : 'plex://' . $shows, $shows ?? '', $shows === $holds ? '2002-09-20' : '2002-12-20', $shows === null ? [] : ['tmdb' => [$shows]]);
 
-        return new PlannedEpisode($server, new HeldEpisode($holds, [$holds], ['2002-09-20'], ['tmdb' => [$holds]]), $server, [$id]);
+        return new PlannedEpisode($server, new HeldEpisode($holds, [$holds], ['2002-09-20'], ['tmdb' => [$holds]], provedIds: ['tmdb' => [$holds]]), $server, [$id]);
     }
 
     /** A file at its number now, which the new order shows as another episode, aired on another day, where the two names differ. */
@@ -336,7 +336,7 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
 
         return new PlannedEpisode(
             new ServerEpisode($id, 1, $number, 'plex://' . $now, $now, '2002-09-20', ['tmdb' => [$now]]),
-            new HeldEpisode($now, [$now], ['2002-09-20'], ['tmdb' => [$now]]),
+            new HeldEpisode($now, [$now], ['2002-09-20'], ['tmdb' => [$now]], provedIds: ['tmdb' => [$now]]),
             new ServerEpisode('', 1, $number, 'plex://' . $then, $then, $then === $now ? '2002-09-20' : '2002-12-20', ['tmdb' => [$then]]),
             [$id],
         );

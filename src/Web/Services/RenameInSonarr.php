@@ -98,9 +98,12 @@ final readonly class RenameInSonarr
      * would list now, never on another file of it. It asks Sonarr again, because the list the
      * person saw can be older than a decision made since in another tab, and a file decided to hold
      * another episode than the one Sonarr has it under would take the name of the wrong episode.
+     * The task checks each file again when it runs, because it may wait in the queue, see
+     * {@see RenameFilesInMediaManager}. The answer holds the files queued and how many of the
+     * files asked for were left out, so the dialog can say so, because it no longer shows its list.
      *
      * @param list<int> $fileIds
-     * @return Result<mixed>
+     * @return Result<array{queued: list<int>, left: int}>
      */
     public function start(int $titleId, array $fileIds): Result
     {
@@ -113,12 +116,15 @@ final readonly class RenameInSonarr
         if ($ids === []) {
             return Result::invalidArgumentFailure($now->emptyText() !== '' ? $now->emptyText() : 'No file of this series is left to rename in Sonarr.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
-
-        return $this->taskHandler->launch([
+        $launched = $this->taskHandler->launch([
             'task_key'       => $this->taskRegistry->keyFor(RenameFilesInMediaManager::class),
             'media_file_ids' => $ids,
             'trigger_source' => 'manual',
         ]);
+
+        return $launched->isFailure()
+            ? $launched
+            : Result::successWithArray(['queued' => $ids, 'left' => count(array_unique($fileIds)) - count($ids)], 'Rename in Sonarr queued.', LogLevel::Debug);
     }
 
     /** @return Result<list<FileNamedOtherwise>> */

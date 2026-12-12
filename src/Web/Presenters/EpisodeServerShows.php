@@ -86,16 +86,12 @@ final readonly class EpisodeServerShows
     /**
      * Whether a file the server does not show wrong is not known, as {@see ShownEpisodeRepository::seriesOnServers()}
      * counts it: the server tells too little, or it does not show the file by the ID a proved match
-     * of that provider names, so a file shown at the number its file name gives is not counted
-     * right on that alone.
+     * of that provider names, which {@see PlannedEpisode::$uncheckedNow} says, so a file shown at the
+     * number its file name gives is not counted right on that alone.
      */
     private static function notKnown(PlannedEpisode $episode): bool
     {
-        return match ($episode->shownNow) {
-            ShownAs::Another, ShownAs::Unmatched => false,
-            ShownAs::Unknown => true,
-            ShownAs::Right => $episode->held === null || $episode->held->whyNotKnown($episode->now->ids) !== null,
-        };
+        return $episode->shownNow === ShownAs::Unknown;
     }
 
     /** Whether every file the server shows wrong is a special, and it shows every other file right. */

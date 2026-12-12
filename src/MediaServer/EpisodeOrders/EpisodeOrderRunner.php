@@ -103,7 +103,7 @@ final class EpisodeOrderRunner
         $held = array_map(static fn(OrderTarget $target): int => $target->titleId, $targets->getValue());
         $moved = $this->targets->movedAway($connection, array_values(array_diff(array_keys($request->wishes), $held)))->log($this->resultHandler, __METHOD__);
         foreach ($moved->isSuccess() ? $moved->getValue() : [] as $name) {
-            $this->leaveNamed($report, $name, EpisodeOrderPlanner::movedAway($server->name()), $say, 0);
+            $this->leaveNamed($report, $name, EpisodeOrderPlanner::movedAway($server->name(), $connection->type), $say, 0);
         }
         $count = count($targets->getValue());
         foreach ($targets->getValue() as $done => $target) {

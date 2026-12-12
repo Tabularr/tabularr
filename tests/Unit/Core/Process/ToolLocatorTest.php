@@ -59,7 +59,8 @@ final class ToolLocatorTest extends TestCase
     {
         $path = $this->binDir . DIRECTORY_SEPARATOR . $name
             . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');
-        file_put_contents($path, '');
+        // A program holds something, because Tabularr does not run a copy it installed that is empty.
+        file_put_contents($path, "stand-in\n");
         // A real tool is executable; on POSIX the locator checks the bit.
         chmod($path, 0o755);
 
@@ -192,7 +193,8 @@ final class ToolLocatorTest extends TestCase
         }
 
         $path = $this->binDir . DIRECTORY_SEPARATOR . 'not-executable';
-        file_put_contents($path, '');
+        // A program holds something, because Tabularr does not run a copy it installed that is empty.
+        file_put_contents($path, "stand-in\n");
         chmod($path, 0o644);
 
         self::assertNull((new ToolLocator(ToolPaths::settings([]), ManagedTools::none(), []))
@@ -455,7 +457,8 @@ final class ToolLocatorTest extends TestCase
     {
         $path = $directory . DIRECTORY_SEPARATOR . $name
             . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');
-        file_put_contents($path, '');
+        // A program holds something, because Tabularr does not run a copy it installed that is empty.
+        file_put_contents($path, "stand-in\n");
         chmod($path, 0o755);
 
         return (string) realpath($path);

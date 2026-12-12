@@ -2817,6 +2817,27 @@ All notable changes to this project are documented here. The format follows
   item matched to a show Plex has not read yet keeps the show it held until Plex reads the new one, also
   when the new show has the same title and only another year, so Set Episode Order sees that the item
   moved.
+- **UI — Set Episode Order counts a file right only where the server shows the episode ID Tabularr
+  matched.** Its dialog and the Set in Plex, Set in Jellyfin, and Set in Emby panels counted a file
+  right by its episode number or episode title alone. Such a file now counts as not known, as on the
+  server's cell, and the dialog says why Tabularr cannot check it.
+- **UI — Each panel of an Episode Matching card says what Tabularr cannot tell yet.** The .plexmatch
+  Files, Files on Disk, and provider panels that held only a Not known badge now say what Tabularr
+  cannot tell about the clicked order. The Files on Disk panel asks you to set the order in a media
+  server too only where that server's own panel offers it.
+- **UI — The dialog of the files Emby shows wrong says why it cannot check them.** Where Emby shows no
+  episode ID for a file, as with its metadata downloaders off, the dialog says so above the list.
+- **Processing — Rename Files in Media Manager leaves a file whose episode you chose since.** Rename
+  in Sonarr says how many files it left out because they changed since its list was drawn, and the
+  task checks each file again when it runs, so a file you gave another episode in Compare Episodes
+  keeps its name.
+- **Processing — Set Episode Order stops when Plex matches a series to another show.** Where Plex's
+  list of the order holds none of the episodes of the series' files, Set Episode Order now stops and
+  says that Plex matches the series to another show, with the step in Plex if that show is wrong.
+  Before, a rematch to a show with the same title and year kept the old show's IDs and the order was
+  set on the wrong show.
+- **UI — The overview counts every episode your media servers show wrong.** The Media Server Matching
+  card now counts the files you hid and the files a server shows as no episode, and says so.
 - **UI — An Episode Matching card is drawn again after Rename in Sonarr.** The card kept its
   warning of files named for other episodes after the rename ran. The Sonarr panel now says the
   rename is queued, and the card is drawn again by itself when the task ends.
@@ -2877,6 +2898,11 @@ All notable changes to this project are documented here. The format follows
   now makes the file wait for its Detailed MediaInfo too, and so does a scheduled run's first pass
   over the library. Remove Audio Tracks and Extract Audio wait for it as well when they choose a
   track by its codec or by a role such as commentary.
+- **Tasks — Settings says a media tool an antivirus removed is not available.** After an
+  antivirus emptied or deleted a program that Install External Tools had installed, Settings → Media
+  Tools still said the tool was ready and up to date and offered no Install button, and Settings →
+  Status listed no problem, until a setting was saved. Both now say the tool is not available as soon
+  as its program is gone or empty, and the Install button puts it back.
 - **Connections — A failed read of the media managers' library paths is never kept.** When the
   library paths linked to Sonarr, Radarr, or Lidarr did not read, Tabularr kept the empty answer until
   something changed, as if no media manager covered a library. The next read now asks again, the

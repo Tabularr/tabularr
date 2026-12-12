@@ -220,7 +220,8 @@ final class ToolPathResolverTest extends TestCase
             mkdir($folder);
         }
         $path = $folder . DIRECTORY_SEPARATOR . $name . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');
-        file_put_contents($path, '');
+        // A program holds something, because Tabularr does not run a copy it installed that is empty.
+        file_put_contents($path, "stand-in\n");
         chmod($path, 0o755);
 
         return (string) realpath($path);
@@ -259,7 +260,8 @@ final class ToolPathResolverTest extends TestCase
     {
         $dir = $subdirectory === '' ? $this->binDir : $this->binDir . DIRECTORY_SEPARATOR . $subdirectory;
         $path = $dir . DIRECTORY_SEPARATOR . $name . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');
-        file_put_contents($path, '');
+        // A program holds something, because Tabularr does not run a copy it installed that is empty.
+        file_put_contents($path, "stand-in\n");
         chmod($path, 0o755);
 
         return (string) realpath($path);

@@ -1696,12 +1696,17 @@ rules. They are the law of the card, and none is reopened.
 - A server's cell says All correct only when the server shows every file on disk as the right
   episode and a match proves the episode of each, and what Tabularr cannot tell is Not known,
   never right and never wrong. The panel of the order the server shows says Done only where the
-  cell says All correct.
+  cell says All correct. Set Episode Order counts a file right by the same rule, in the order now
+  and in the order chosen (`PlannedEpisode::$uncheckedNow` and `$uncheckedThen`), and its sentence
+  over the list says why each file it cannot check is Not known. A Set panel says before that read
+  only where the order puts the files, never that the server shows them right, because the order's
+  counts take a match that rests on a file's number alone for one at its own number.
 - A panel says Not needed only where every file of its order is at its own number and none waits
   for a person, as `EpisodeOrderLine::fitsEvery()` and `EpisodeOrderScore::fits()` say. The
   counts a merge stores do not keep a review at its own number apart, so the card passes each
   line the series' files to review of its provider, `EpisodeOrderReviewRepository::filesToReview()`.
   While files wait, the Files on Disk, `.plexmatch` Files, and provider panels say Not known and
+  what each cannot tell yet about its order, such as whether the files need a rename to it, and
   why, with no count, and leave the why out where the card's note above already says that files of
   the order wait for a person (`EpisodeOrderReviewRow::noteSaysFilesWait()`), and `fitsOnceChecked()` keeps the old question for the card's note that
   names the order matching every file once the files are checked.

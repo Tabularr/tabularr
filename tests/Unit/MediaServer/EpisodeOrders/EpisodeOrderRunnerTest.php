@@ -124,7 +124,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         $report = $this->setOrder('order:tvdbDvd');
 
         self::assertSame([], $this->orders->asked);
-        self::assertSame(['Some Show' => 'Plex now matches this series to another show.'], $report->left);
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'], $report->left);
         self::assertNull($this->changes()->find(2, 'server-a', $this->orders->guid)->getValue());
     }
 
@@ -138,7 +138,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         $this->exec("UPDATE mediaserver_titles SET tmdb_id = 10, tvdb_id = 20 WHERE remote_id = '900'");
         $this->orders->ids = ['tmdb' => '11', 'tvdb' => '21'];
 
-        self::assertSame(['Some Show' => 'Plex now matches this series to another show.'], $this->setOrder('order:tvdbDvd')->left);
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'], $this->setOrder('order:tvdbDvd')->left);
         self::assertSame([], $this->orders->asked);
 
         $this->orders->ids = ['tmdb' => '11', 'tvdb' => '20'];
@@ -157,7 +157,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         $this->orders->ids = ['tmdb' => '10', 'tvdb' => '20'];
         $this->orders->guid = 'plex://show/bbbb0874705e7a001e6ddd99';
 
-        self::assertSame(['Some Show' => 'Plex now matches this series to another show.'], $this->setOrder('order:tvdbDvd')->left);
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'], $this->setOrder('order:tvdbDvd')->left);
         self::assertSame([], $this->orders->asked);
     }
 
@@ -174,7 +174,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         $report = $this->setOrder('order:tvdbDvd');
 
         self::assertSame([], $this->orders->asked);
-        self::assertSame(['Some Show' => 'Plex now matches this series to another show.'], $report->left);
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'], $report->left);
     }
 
     /**
@@ -190,13 +190,13 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         $report = $this->setOrder('order:tvdbDvd');
 
         self::assertSame([], $this->orders->asked);
-        self::assertSame(['Some Show' => 'Plex now matches this series to another show.'], $report->left);
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'], $report->left);
 
         $review = self::createStub(\App\Web\Services\EpisodeOrderReview::class);
         $dialog = $this->preview($review);
         $plex = $dialog->connection('plex-1');
         self::assertNotNull($plex);
-        self::assertSame('Plex now matches this series to another show.', $dialog->read($plex, 1, self::wish('order:tvdbDvd'))->getMessage(), 'The dialog says it too.');
+        self::assertSame('Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.', $dialog->read($plex, 1, self::wish('order:tvdbDvd'))->getMessage(), 'The dialog says it too.');
     }
 
     /**
@@ -208,7 +208,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         $this->connectionName = 'Lab Plex';
         $this->orders->guid = 'plex://show/aaaa0874705e7a001e6ddd99';
 
-        self::assertSame(['Some Show' => 'Lab Plex now matches this series to another show.'], $this->setOrder('order:tvdbDvd')->left);
+        self::assertSame(['Some Show' => 'Lab Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Lab Plex.'], $this->setOrder('order:tvdbDvd')->left);
 
         $this->orders->guid = 'plex://show/5d9c0874705e7a001e6ddd35';
         self::assertSame(['Some Show' => 'Lab Plex no longer lists this order.'], $this->setOrder('order:nonsense')->left);
