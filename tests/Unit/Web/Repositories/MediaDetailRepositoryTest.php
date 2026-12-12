@@ -69,6 +69,39 @@ final class MediaDetailRepositoryTest extends TestCase
         self::assertSame(1, $this->successArray($this->repository->fetchDetailByMediaFileId(100))['cast_count']);
     }
 
+    /**
+     * The media panel counts the cast of the title's main provider: the source a person chose to
+     * go first for the title, then the provider Metadata Priority ranks first, then the lower
+     * connection of that provider. Each step changes which connection's cast is counted, so a
+     * read that picked another connection counts another number of actors. SQLite 3.50 and
+     * earlier refused the read that picked the connection, and the panel said "Failed to load media panel."
+     */
+    public function testTheMediaPanelCountsTheCastOfTheTitlesMainProvider(): void
+    {
+        $now = '2026-12-12 00:00:00';
+        $this->seedTitle(1, 'Movie', '/movies/Movie');
+        $this->seedFile(100, 1, '/movies/Movie/movie.mkv');
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type, enabled) VALUES (2, 'tvdb', 'TheTVDB', 'thetvdb', 1), (5, 'tmdb-a', 'TMDB A', 'themoviedb', 1), (9, 'tmdb-b', 'TMDB B', 'themoviedb', 1)"));
+        self::assertTrue($this->db->exec("DELETE FROM app_settings WHERE setting_key = 'metadata.source_precedence'"));
+        self::assertTrue($this->db->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('metadata.source_precedence', '[\"themoviedb\",\"thetvdb\"]')"));
+        $person = 0;
+        foreach ([2 => 2, 5 => 1, 9 => 3] as $connection => $actors) {
+            for ($n = 0; $n < $actors; $n++) {
+                $person++;
+                self::assertTrue($this->db->exec("INSERT INTO people (id, name, created_at, updated_at) VALUES ({$person}, 'Person {$person}', '{$now}', '{$now}')"));
+                self::assertTrue($this->db->exec("INSERT INTO media_title_people (media_title_id, person_id, role_kind, created_at, updated_at, provider_connection_id) VALUES (1, {$person}, 'actor', '{$now}', '{$now}', {$connection})"));
+            }
+        }
+        $castCount = fn(): mixed => $this->successArray($this->repository->fetchDetailByMediaFileId(100))['cast_count'];
+
+        self::assertSame(1, $castCount(), 'Metadata Priority ranks TMDB first, and the lower TMDB connection, 5, is the main provider.');
+        self::assertTrue($this->db->exec("INSERT INTO media_title_metadata_choices (media_title_id, first_source, chosen_at) VALUES (1, 'thetvdb', '{$now}')"));
+        self::assertSame(2, $castCount(), 'The source chosen to go first for the title outranks Metadata Priority.');
+        self::assertTrue($this->db->exec('DELETE FROM media_title_metadata_choices'));
+        self::assertTrue($this->db->exec('UPDATE connections SET enabled = 0 WHERE id = 5'));
+        self::assertSame(3, $castCount(), 'With TMDB connection 5 off, TMDB connection 9 is the main provider.');
+    }
+
     // fetchDetailByMediaFileId
 
     public function testTheDetailPanelReportsAMissingFileRatherThanAnEmptyRow(): void
