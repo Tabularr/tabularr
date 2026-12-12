@@ -1505,8 +1505,9 @@ final class RuntimeSchema
      * `runtime.mediaserver_order_follow_ups` holds one row for each series whose order Set Episode
      * Order set while the server still showed some of its files as before: the server's own id, the
      * show's GUID, the files that wait, each with the episode the server's list of the order gives it,
-     * as JSON, and the rest of the series' outcome, which Finish Media Server Reads keeps when it
-     * reads the series again at the times of {@see \App\Config\SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS}.
+     * and whether two reads in a row found the same files waiting, as one JSON object, and the rest of
+     * the series' outcome, which Finish Media Server Reads keeps when it reads the series again at the
+     * times of {@see \App\Config\SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS}.
      * Losing a row loses only that last check, because the series' other reads still follow it.
      *
      * @return list<string>

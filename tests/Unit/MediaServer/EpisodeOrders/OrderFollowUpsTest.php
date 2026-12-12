@@ -9,6 +9,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderWish;
+use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncRequest;
 use App\Realtime\Mercure\Events\ProviderMatchesChangedEvent;
@@ -20,8 +21,9 @@ use Tests\Support\Realtime\RecordingMercurePublisher;
 /**
  * OWNER-SET-ORDER-NO-WAIT: a series whose new order the server had not shown yet when the run read it
  * right after the change is read again by Finish Media Server Reads at the owed reads' times. A file
- * the server shows as its list of the order gives it leaves the wait, and only a file the server
- * still shows otherwise after the last read is reported, as a warning.
+ * the server shows as its list of the order gives it leaves the wait, and a file the server still
+ * shows otherwise is reported as a warning, at the first owed read that finds the same files waiting
+ * as the read before, or else at the last read.
  */
 final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
 {
@@ -66,13 +68,19 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         self::assertSame([], $this->publisher->events);
     }
 
+    /**
+     * A server still moving files when each read is made keeps the series' card Updating until the
+     * last read, and a file it still shows otherwise then is named in the series' outcome as a warning.
+     */
     public function testAFileTheServerStillShowsOtherwiseAfterTheLastReadIsAWarningThatNamesIt(): void
     {
         $this->setLagging();
 
-        foreach ([1, 2] as $read) {
+        foreach (['5102', '5201'] as $read => $moved) {
+            $this->moveFiles([$moved]);
             self::assertSame(1, $this->service()->run());
-            self::assertSame(1, $this->owed(), 'The files still wait after read ' . $read . '.');
+            self::assertSame(1, $this->owed(), 'The files still wait after read ' . ($read + 1) . '.');
+            self::assertSame([1], array_keys($this->applying()), 'The server moved a file since the read before, so the card says Updating.');
             self::assertSame(
                 'Plex is still applying the new order, so Tabularr reads the series again within a minute, and 5 and 15 minutes after the change',
                 $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue()?->outcome,
@@ -84,30 +92,130 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         self::assertSame(0, $this->owed());
         $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
         self::assertNotNull($change);
-        self::assertSame('Plex still shows 3 files elsewhere than its list of this order puts them: S01E02 Two, S02E01 Three, and S02E02 Four', $change->outcome);
+        self::assertSame('Plex still shows 1 file elsewhere than its list of this order puts it: S02E02 Four', $change->outcome);
         self::assertSame('warning', $change->outcomeKind);
     }
 
     /**
      * The warning a person reads on the Events page names the series by its title and year, as
      * every other line about it does, and not by the GUID the server keeps it under (lab guest 1159,
-     * 2026-12-11: "the series with the GUID 7031").
+     * 2026-12-11: "the series with the GUID 7031"). It is written once, at the read that finds the
+     * server showing the same files otherwise as the read before, and the later reads that find the
+     * same files add no row of their own to the Events page.
      */
-    public function testTheWarningAfterTheLastReadNamesTheSeriesByItsTitle(): void
+    public function testTheWarningNamesTheSeriesByItsTitleOnceForTheSameFiles(): void
     {
+        $this->logger = $spy = new SpyLogger();
         $this->setLagging();
-        foreach ([1, 2] as $read) {
-            $this->service()->run();
+        foreach ([1, 2, 3] as $read) {
+            self::assertSame(1, $this->service()->run(), 'Read ' . $read . ' is made.');
             $this->due();
         }
-        $this->logger = $spy = new SpyLogger();
 
-        self::assertSame(1, $this->service()->run());
-
+        self::assertSame(0, $this->owed());
         self::assertSame(
             ['Plex still shows 3 files of Some Show otherwise than its list of the order Tabularr set: S01E02 Two, S02E01 Three, S02E02 Four.'],
             $spy->messagesAt(LogLevel::Warning),
         );
+    }
+
+    /**
+     * A file the server never moves, such as one renamed on disk that the server has not scanned yet,
+     * ends the Updating of its series' card at the read a minute after the change, because the server
+     * showed the same files otherwise at the read before it. The card counts the files again, the
+     * series' outcome names them as a warning, and the reads 5 and 15 minutes after the change still
+     * look for them.
+     */
+    public function testFilesTheServerDidNotMoveBetweenTwoReadsEndTheUpdatingAfterAMinute(): void
+    {
+        $this->setLagging(due: false);
+        $clock = $this->soonClock();
+        $this->logger = $spy = new SpyLogger();
+        $warning = ['Plex still shows 3 files elsewhere than its list of this order puts them: S01E02 Two, S02E01 Three, and S02E02 Four', 'warning'];
+
+        $done = $this->service()->readSoon($this->connection(), [1], static function (): void {}, static fn(): bool => false, $clock['now'], $clock['wait']);
+
+        self::assertSame([], $done);
+        self::assertSame([], $this->applying(), 'The card counts the files again.');
+        self::assertSame(1, $this->owed(), 'The reads 5 and 15 minutes after the change are still owed.');
+        $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
+        self::assertSame($warning, [$change?->outcome, $change?->outcomeKind]);
+        self::assertSame(
+            ['Plex still shows 3 files of Some Show otherwise than its list of the order Tabularr set: S01E02 Two, S02E01 Three, S02E02 Four.'],
+            $spy->messagesAt(LogLevel::Warning),
+        );
+
+        foreach ([1, 0] as $owed) {
+            $this->due();
+            self::assertSame(1, $this->service()->run());
+            self::assertSame($owed, $this->owed());
+            self::assertSame([], $this->applying());
+            $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
+            self::assertSame($warning, [$change?->outcome, $change?->outcomeKind]);
+        }
+        self::assertCount(1, $spy->messagesAt(LogLevel::Warning), 'The Events page gets one row for the files, not one at each read.');
+    }
+
+    /**
+     * A later read that finds every file the card stopped waiting for shown in the new order ends the
+     * wait with what the run said of the series, and every open page draws its card again.
+     */
+    public function testALaterReadThatFindsTheStoppedFilesShownEndsTheWaitWithTheRunsOutcome(): void
+    {
+        $this->setLagging();
+        self::assertSame(1, $this->service()->run());
+        self::assertSame([], $this->applying(), 'The server showed the same files otherwise as the run read them.');
+        self::assertSame('warning', $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue()?->outcomeKind);
+        $this->due();
+        $this->orders->catchUp();
+
+        self::assertSame(1, $this->service()->run());
+
+        self::assertSame(0, $this->owed());
+        $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
+        self::assertSame(['', ''], [$change?->outcome, $change?->outcomeKind]);
+        self::assertSame([['topic' => MercureTopics::tasks(), 'event' => (new ProviderMatchesChangedEvent([1], redraw: true))->toArray()]], $this->publisher->events);
+    }
+
+    /** A server that moves files again after the card stopped waiting for them has the card say Updating again. */
+    public function testFilesTheServerMovesAfterTheCardStoppedWaitingShowUpdatingAgain(): void
+    {
+        $this->setLagging();
+        $this->service()->run();
+        self::assertSame([], $this->applying());
+        $this->due();
+        $this->moveFiles(['5102']);
+
+        self::assertSame(1, $this->service()->run());
+
+        self::assertSame([1], array_keys($this->applying()));
+        $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
+        self::assertSame(
+            ['Plex is still applying the new order, so Tabularr reads the series again within a minute, and 5 and 15 minutes after the change', ''],
+            [$change?->outcome, $change?->outcomeKind],
+        );
+    }
+
+    /**
+     * A server whose list of waiting files shrinks between the reads Set Episode Order makes soon
+     * after its change is still applying the order, so the card says Updating after the read a
+     * minute after the change.
+     */
+    public function testASeriesWhoseWaitingFilesShrinkBetweenTheSoonReadsStaysUpdating(): void
+    {
+        $this->setLagging(due: false);
+        $clock = $this->soonClock();
+        $wait = function (float $seconds) use ($clock): void {
+            $clock['wait']($seconds);
+            if ($clock['waited']() >= 45.0) {
+                $this->moveFiles(['5102']);
+            }
+        };
+
+        $done = $this->service()->readSoon($this->connection(), [1], static function (): void {}, static fn(): bool => false, $clock['now'], $wait);
+
+        self::assertSame([], $done);
+        self::assertSame([1], array_keys($this->applying()));
     }
 
     /**
@@ -253,6 +361,37 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         if ($due) {
             $this->due();
         }
+    }
+
+    /**
+     * The series' next reads by connection while the card says Updating, as the Episode Matching card
+     * reads them.
+     *
+     * @return array<int, array<int, int>>
+     */
+    private function applying(): array
+    {
+        $next = $this->followUps()->nextReads([1]);
+        self::assertTrue($next->isSuccess(), $next->getMessage());
+
+        return $next->getValue();
+    }
+
+    /**
+     * Has the lagging server show these files in the order it took, and every other file as it
+     * shows it now.
+     *
+     * @param list<string> $remoteIds
+     */
+    private function moveFiles(array $remoteIds): void
+    {
+        $before = $this->orders->shown['900'];
+        $this->orders->catchUp();
+        $this->orders->shown['900'] = array_map(
+            static fn(ServerEpisode $now, ServerEpisode $moved): ServerEpisode => in_array($now->remoteId, $remoteIds, true) ? $moved : $now,
+            $before,
+            $this->orders->shown['900'],
+        );
     }
 
     private function due(): void

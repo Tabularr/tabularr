@@ -231,7 +231,7 @@ final class SetEpisodeOrderController
      */
     private function rightSentence(OrderPreview $preview, ?EpisodeOrderReviewRow $row, string $connection, DateFormatter $dates): string
     {
-        $files = $preview->problem === '' ? ServerShowsWrongRow::shownWrongFiles(ServerShowsWrongRow::listOf($preview)) : '';
+        $files = $preview->problem === '' ? ServerShowsWrongRow::shownWrongFiles(ServerShowsWrongRow::listOf($preview), $preview->server) : '';
 
         return $row === null || $files === '' ? '' : ServerShowsRightSentence::of($row, $connection, $dates, $files);
     }

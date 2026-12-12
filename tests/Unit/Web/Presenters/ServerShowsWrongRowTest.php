@@ -239,10 +239,94 @@ final class ServerShowsWrongRowTest extends TestCase
         self::assertStringNotContainsString('fa-triangle-exclamation', self::dialog($right), 'No warning icon stands beside a title that says nothing is wrong.');
         self::assertNotNull($right->plan);
         $show = $right->plan->show();
-        $missing = new OrderPreview(1, 'Some Show', [$show], 'tmdbAiring', '', new EpisodeOrderPlan(1, [$show], 'tmdbAiring', $right->plan->episodes, notHeld: 2));
+        $held = [new HeldEpisode('The Long Road', ['The Long Road'], [], ['tmdb' => ['5']], 1)];
+        $missing = new OrderPreview(1, 'Some Show', [$show], 'tmdbAiring', '', new EpisodeOrderPlan(1, [$show], 'tmdbAiring', $right->plan->episodes, notHeldFiles: ['/tv/S01E02.mkv' => $held, '/tv/S01E03.mkv' => $held]));
         self::assertSame('Files Missing in Jellyfin', $title($missing, 'Jellyfin'));
+        $gone = new ServerEpisode('e2', 1, 2, 'plex://episode/2', 'The Long Road', ids: ['tmdb' => ['5']], paths: ['/tv/Old S01E02.mkv']);
+        $notOnDisk = new OrderPreview(1, 'Some Show', [$show], 'tmdbAiring', '', new EpisodeOrderPlan(1, [$show], 'tmdbAiring', ['70' => [...$right->plan->of(), new PlannedEpisode($gone, null, $gone, [], onDisk: false)]]));
+        self::assertSame('Jellyfin Lists Files That Are Not on Disk', $title($notOnDisk, 'Jellyfin'));
         self::assertSame('What Emby Shows', $title(new OrderPreview(1, '', [], null, 'Emby did not answer.', null), 'Emby'));
         self::assertSame('Files Tabularr Cannot Check in Plex', $title(self::preview(new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'Episode 1', ids: ['tmdb' => ['77']], paths: ['/tv/S01E01.mkv'])), 'Plex'), 'A list of problem files keeps the title that names them.');
+    }
+
+    /**
+     * Found on Lab Jellyfin with Foster's Home, 2026-12-12: after Rename in Sonarr, and before
+     * Jellyfin scanned its library, Jellyfin still listed the renamed file under its old file name.
+     * The cell counted the file twice, as missing at its new path and as not known at its old one,
+     * and the dialog listed only the old path, as Not in Sonarr and Not known, under the sentence
+     * that Tabularr is not sure which episode the file holds, though Sonarr manages it. The old path
+     * is now marked Not on disk and counted nowhere, the renamed file is listed as Missing as the cell
+     * counts it, and the sentence under the list says to scan the library in the server.
+     */
+    public function testAFileTheServerListsAtAPathNoLongerOnDiskIsCountedOnceAsMissing(): void
+    {
+        $show = new ServerShow('70', 'plex://show/1', 'Some Show', 2024, '7', 'TV', '', [], '', null, 1, numbersByFile: true);
+        $old = new ServerEpisode('e1', 1, 1, '', 'The Amber Gate', ids: ['tmdb' => ['1']], paths: ['/tv/Some Show - S01E01 - Amber Gate.mkv'], byFile: true);
+        $right = new ServerEpisode('e2', 1, 2, '', 'The Long Road', ids: ['tmdb' => ['5']], paths: ['/tv/Some Show - S01E02 - The Long Road.mkv'], byFile: true);
+        $known = new HeldEpisode('The Long Road', ['The Long Road'], [], ['tmdb' => ['5']], 1, provedIds: ['tmdb' => ['5']], sonarrName: 'The Long Road', entryId: 1020, managed: true);
+        $renamed = new HeldEpisode('The Amber Gate', ['The Amber Gate'], [], ['tmdb' => ['1']], 1, provedIds: ['tmdb' => ['1']], sonarrName: 'The Amber Gate', entryId: 1010, managed: true);
+        $plan = new EpisodeOrderPlan(1, [$show], '', ['70' => [
+            new PlannedEpisode($old, null, $old, [], true, onDisk: false),
+            new PlannedEpisode($right, $known, $right, [], true),
+        ]], notHeldFiles: ['/tv/Some Show - S01E01 - The Amber Gate.mkv' => [$renamed]]);
+        $preview = new OrderPreview(1, 'Some Show', [$show], '', '', $plan);
+
+        $cell = EpisodeServerShows::ofKeptRead($plan, 'Lab Jellyfin', 'Jellyfin');
+        self::assertSame([1, 0, 0, 1], [$cell->files, $cell->unknown, $cell->another, $cell->missing()], 'The renamed file is missing once, and its old path is no file.');
+        self::assertSame(["1\u{a0}missing"], $cell->problemValues());
+        $rows = ServerShowsWrongRow::allOf($preview);
+        self::assertSame([
+            ['S01E01', 'Amber Gate', null, ServerShowsWrongRow::NOT_ON_DISK, true, ''],
+            ['S01E01', 'The Amber Gate', 'The Amber Gate', ServerShowsWrongRow::MISSING, true, ''],
+            ['S01E02', 'The Long Road', 'The Long Road', ServerShowsWrongRow::RIGHT, false, ''],
+        ], array_map(static fn(ServerShowsWrongRow $row): array => [$row->code, $row->fileTitle, $row->sonarr, $row->shownAs, $row->problem, $row->why], $rows));
+        self::assertSame([true, false, 'No episode', 1010], [$rows[0]->onServer, $rows[1]->onServer, $rows[1]->shows, $rows[1]->entryId]);
+        self::assertSame('', ServerShowsWrongRow::shownWrongFiles(ServerShowsWrongRow::listOf($preview)), 'No order puts a file right that the server does not hold.');
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/server-shows-wrong-modal.php', [
+            'preview' => $preview, 'serverName' => 'Lab Jellyfin', 'typeLabel' => 'Jellyfin', 'art' => null, 'rightText' => '',
+        ]);
+        self::assertStringContainsString('Files Missing in Jellyfin', $html);
+        self::assertStringContainsString('Lab Jellyfin lists 1 file at a path that is no longer on disk, and holds no episode of 1 file on disk. Scan the library in Lab Jellyfin.', str_replace('&nbsp;', ' ', $html));
+        self::assertStringContainsString('data-server-shows-not-on-disk', $html);
+        self::assertStringContainsString('<td class="data-table__muted">No file</td>', $html, 'Sonarr has no file at a path that is not on disk, which the Sonarr column says without naming Sonarr wrong.');
+        self::assertStringNotContainsString('Not in Sonarr', $html);
+        self::assertStringNotContainsString('<th>Library</th>', $html, 'A file the server holds no episode of is in none of its libraries, which adds no Library column.');
+        foreach (['data-server-shows-to-check', 'data-server-shows-no-ids', 'data-server-shows-by-number', 'rename-in-sonarr', 'Choose Episodes', 'not sure'] as $absent) {
+            self::assertStringNotContainsString($absent, $html);
+        }
+    }
+
+    /**
+     * Where the server shows a file as no episode beside a file it holds no episode of, both are
+     * marked Missing, so the sentence that names what puts the files right names the files the
+     * server shows as no episode as the ones it has not matched, which the server's column says of
+     * them, and never a file it holds no episode of, which no order puts right.
+     */
+    public function testTheRightSentenceNamesTheFilesTheServerHasNotMatchedApartFromTheFilesItDoesNotHold(): void
+    {
+        $rows = [
+            new ServerShowsWrongRow('S01E01', 'One', 'One', 'Two', 'Wrong episode', 'TV'),
+            new ServerShowsWrongRow('S01E02', 'Two', 'Two', 'Not matched', ServerShowsWrongRow::MISSING, 'TV', identified: false),
+            new ServerShowsWrongRow('S01E03', 'Three', 'Three', 'No episode', ServerShowsWrongRow::MISSING, '', identified: false, onServer: false),
+        ];
+
+        self::assertSame('the files marked Wrong episode and the files Plex has not matched', ServerShowsWrongRow::shownWrongFiles($rows, 'Plex'));
+        self::assertSame('these files', ServerShowsWrongRow::shownWrongFiles(array_slice($rows, 0, 2), 'Plex'));
+        self::assertSame('the files Plex has not matched', ServerShowsWrongRow::shownWrongFiles(array_slice($rows, 1), 'Plex'));
+        self::assertSame('', ServerShowsWrongRow::shownWrongFiles(array_slice($rows, 2), 'Plex'));
+    }
+
+    /** The sentence that says to scan the library in the server counts the files of each kind it names, and stands only where there are some. */
+    public function testTheScanSentenceCountsTheFilesOfEachKind(): void
+    {
+        $gone = new ServerShowsWrongRow('S01E01', 'One', null, 'One', ServerShowsWrongRow::NOT_ON_DISK, 'TV');
+        $absent = new ServerShowsWrongRow('S01E01', 'One', 'One', 'No episode', ServerShowsWrongRow::MISSING, '', identified: false, onServer: false);
+        $text = static fn(ServerShowsWrongRow ...$rows): string => str_replace("\u{a0}", ' ', ServerShowsWrongRow::scanText(array_values($rows), 'Lab Jellyfin'));
+
+        self::assertSame('Lab Jellyfin lists 9 files at paths that are no longer on disk. Scan the library in Lab Jellyfin.', $text(...array_fill(0, 9, $gone)));
+        self::assertSame('Lab Jellyfin holds no episode of 2 files on disk. Scan the library in Lab Jellyfin.', $text($absent, $absent));
+        self::assertSame('', $text(new ServerShowsWrongRow('S01E01', 'One', 'One', 'Two', 'Wrong episode', 'TV')));
     }
 
     private static function dialog(OrderPreview $preview, string $shownOrder = '', string $type = 'Plex'): string

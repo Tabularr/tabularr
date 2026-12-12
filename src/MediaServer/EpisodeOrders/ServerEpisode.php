@@ -203,11 +203,20 @@ final readonly class ServerEpisode
             return $this->code();
         }
         foreach ($this->paths as $path) {
-            if (preg_match('/(?<![a-z\d])s(\d{1,4})e(\d{1,4})(?!\d)/i', basename(str_replace('\\', '/', $path)), $match) === 1) {
-                return sprintf('S%02dE%02d', (int) $match[1], (int) $match[2]);
+            $code = self::codeInFileName($path);
+            if ($code !== '') {
+                return $code;
             }
         }
 
         return '';
+    }
+
+    /** The season and episode a file name gives, such as "S01E09", or '' where it gives none. */
+    public static function codeInFileName(string $path): string
+    {
+        return preg_match('/(?<![a-z\d])s(\d{1,4})e(\d{1,4})(?!\d)/i', basename(str_replace('\\', '/', $path)), $match) === 1
+            ? sprintf('S%02dE%02d', (int) $match[1], (int) $match[2])
+            : '';
     }
 }

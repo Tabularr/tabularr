@@ -39,6 +39,7 @@ use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Jobs\TaskQueueRepository;
 use Override;
 
 /**
@@ -46,6 +47,9 @@ use Override;
  * before and put back after. Where the server did not show a series in its new order yet when the run read it
  * right after the change, the run keeps going and reads the series again 5, 15, 30, and 60 seconds after its
  * change, ending as soon as the server shows every series it set, see {@see OrderFollowUps::readSoon()}.
+ * The task runs one at a time, so those reads stop as soon as another run of it waits in the queue, and that
+ * run's change starts at once. A series the server still does not show then keeps its first owed read, which
+ * Finish Media Server Reads makes, so its card's Updating still clears at that read.
  *
  * What it logs is titles, orders, counts, and account names. Who watched what is in the save alone.
  *
@@ -91,6 +95,7 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
         private MercurePublisher $publisher,
         private ConnectionReach $reach,
         private OrderFollowUps $followUps,
+        private TaskQueueRepository $queue,
     ) {}
 
     /** @return Result<null> */
@@ -149,11 +154,14 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
         if (!$request->dryRun && $report->setIds !== []) {
             // The run keeps going while a server is still applying the new order, and reads those series again
             // soon after their change, so a card's Updating clears at the read that finds the server done.
+            $queueUnread = false;
             $shownAtLast = $this->followUps->readSoon(
                 $connection,
                 $report->setIds,
                 static fn(string $message) => $reporter->emit('running', 99, $message, null, 'info'),
-                fn(): bool => $reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null,
+                function () use ($reporter, $context, &$queueUnread): bool {
+                    return $reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null || $this->anotherRunWaits($context, $queueUnread);
+                },
                 static fn(): float => microtime(true),
                 static function (float $seconds): void {
                     usleep((int) ($seconds * 1_000_000));
@@ -169,6 +177,32 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
 
         return Result::successWithObject(new SystemTaskOutcome($message, $report->set !== [] || !$request->dryRun, $withdrawn !== '' || $report->hasWarnings()), $message)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether another run of this task waits in the queue, which ends the reads soon after the change,
+     * because the task runs one at a time and that run's change would otherwise wait up to a minute for
+     * them. A queue that cannot be read is logged once and asked nothing more in the run, through
+     * `$unread`, so the reads go on as though no run waited.
+     */
+    private function anotherRunWaits(TaskExecutionContext $context, bool &$unread): bool
+    {
+        if ($unread) {
+            return false;
+        }
+        $waiting = $this->queue->listQueuedJobsByTaskKeys([$context->getTaskKey()], 1)->log($this->resultHandler, __METHOD__);
+        if ($waiting->isFailure()) {
+            $unread = true;
+
+            return false;
+        }
+        if ($waiting->getValue() === []) {
+            return false;
+        }
+        Result::success('Another run of Set Episode Order waits, so this run stops reading the series it set again, and Finish Media Server Reads reads those the server does not show in the new order yet.', LogLevel::Info)
+            ->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
+
+        return true;
     }
 
     /**
