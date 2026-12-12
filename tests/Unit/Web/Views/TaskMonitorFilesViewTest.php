@@ -407,7 +407,7 @@ final class TaskMonitorFilesViewTest extends TestCase
             extra: [
                 'seriesGroups' => [
                     new SeriesRenameGroup('/tv/Andor', 'Andor', '24 files to TMDB Aired', 'changed'),
-                    new SeriesRenameGroup('/tv/Firefly <b>', 'Firefly <b>', 'Skipped', 'skipped', '3 files have no match yet.', 7, 'themoviedb'),
+                    new SeriesRenameGroup('/tv/Firefly <b>', 'Firefly <b>', 'Skipped', 'skipped', '3 files have no match yet.', 7),
                 ],
                 'renumbered' => RenumberedNote::fromGroup('Plex', ['episodes' => 3, 'dry_run' => true, 'asked' => true]),
                 'undoCount' => 2,
@@ -418,7 +418,7 @@ final class TaskMonitorFilesViewTest extends TestCase
         self::assertSame(2, substr_count($html, 'tmr-series '));
         self::assertLessThan(strpos($html, 'S01E01.mkv'), strpos($html, '24 files to TMDB Aired'));
         self::assertGreaterThan(strpos($html, 'S01E02.mkv'), strpos($html, '3 files have no match yet.'));
-        self::assertStringContainsString('hx-get="/partials/title/7/episode-compare?service=themoviedb"', $html);
+        self::assertStringContainsString('hx-get="/partials/title/7/episode-compare"', $html);
         self::assertStringNotContainsString('Firefly <b>', $html);
         self::assertMatchesRegularExpression('~id="tm-side-renumbered" hx-swap-oob="true">\s*<h3[^>]*>In Plex</h3>~', $html);
         self::assertStringContainsString('data-confirm-detail="Files return to their previous season folders."', $html);

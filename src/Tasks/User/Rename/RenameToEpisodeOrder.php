@@ -270,7 +270,6 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         private readonly TaskRunOptions $taskRunOptions,
         private readonly EpisodeRenamePlanner $planner,
         private readonly EpisodeRenameRepository $repository,
-        private readonly EpisodeRenameOrders $orders,
         private readonly EpisodeRenameRunFactory $runs,
         private readonly FileTransfer $fileTransfer,
         private readonly SidecarFiles $sidecarFiles,
@@ -930,7 +929,6 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
                 'skipped',
                 in_array($plan->stop->state, [EpisodeRenameState::NotHeld, EpisodeRenameState::Review], true) ? $this->unheld($plan) : '',
                 $compare ? $plan->titleId : 0,
-                $compare ? ($plan->service !== '' ? $plan->service : $this->orders->service()) : '',
             );
         }
         $live = !$this->runOptions->isDryRun() && $this->done !== [];

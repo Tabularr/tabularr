@@ -25,9 +25,10 @@ use App\Web\Presenters\RenameInSonarrPreview;
 use App\Web\Presenters\RenameInSonarrRow;
 
 /**
- * Rename in Sonarr, the action of an Episode Matching card's Sonarr panel: the names Sonarr would
- * give the files of a series named for other episodes than the ones it has them under, read from
- * Sonarr's own rename preview, and Rename Files in Media Manager started on those files alone.
+ * Rename in Sonarr, which the button beside an Episode Matching card's warning of the files named
+ * for other episodes opens: the names Sonarr would give the files of a series named for other
+ * episodes than the ones it has them under, read from Sonarr's own rename preview, and Rename Files
+ * in Media Manager started on those files alone.
  *
  * A file a person decided holds another episode than Sonarr's is listed only once Sonarr has it
  * under that episode, which the name Sonarr gives it tells, because a person moves it there in

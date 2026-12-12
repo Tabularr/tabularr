@@ -296,10 +296,13 @@ shot("episode-orders", {viewport: {width: 1440, height: 1100}}, async (page) => 
 // The side by side list of Batman: The Brave and the Bold, whose files TMDB Aired holds at the same episode
 // numbers but for three, which the State column marks, so the picture shows at a glance what Compare Episodes
 // finds. The series waits under either half of Episode: No Match, whichever its other TMDB orders put it in.
+// The dialog opens on no order, so the shot chooses TMDB Aired in its order box.
 shot("compare-episodes", {viewport: {width: 1600, height: 1400}}, async (page) => {
     const series = await batmanCard(page);
     await series.getByRole("button", {name: "Compare Episodes"}).click();
     const modal = dialog(page);
+    await modal.locator("#eo-order-pick .combobox-toggle").click();
+    await modal.locator("#eo-order-pick .combobox-option").filter({hasText: /^TMDB Aired$/}).click();
     await modal.locator("tbody tr").first().waitFor();
     // The list scrolls to the first file at another number, so the three sit among the files around them.
     const other = modal.locator('tbody tr[data-fit]:not([data-fit="same"])').first();

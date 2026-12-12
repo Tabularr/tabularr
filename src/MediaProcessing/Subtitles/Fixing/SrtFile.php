@@ -827,9 +827,11 @@ class SrtFile
         }
         // No rule leaves a bracket or a parenthesis open that the source closed, as removing the
         // smiley of (laughs :) would, and none joins a half-written tag into one that hides letters,
-        // as removing the underline tag of </i <u>> Hello would. The rule is judged whole, because
-        // Italics to SDH writes the opening bracket with one pattern and the closing bracket with the next.
-        $text = HalfWrittenTags::keep($origText, BracketBalance::keep($origText, $text));
+        // as removing the underline tag of </i <u>> Hello would, and none joins two words that only
+        // markup and a space stood between, as removing the space of Hello{\an8} [laughs] would. The
+        // rule is judged whole, because Italics to SDH writes the opening bracket with one pattern
+        // and the closing bracket with the next.
+        $text = WordsBesideMarkup::keep($origText, HalfWrittenTags::keep($origText, BracketBalance::keep($origText, $text)));
         if ($text !== $origText) {
             $line->addFixRule($rule, FixStep::aspectsOfText($origText, $text));
         }
