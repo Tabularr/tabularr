@@ -552,6 +552,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The toast of a failed Bazarr request names its subtitle.** When Delete and Blacklist or Ask
+  Bazarr to Sync did not end as asked, the toast said why but not which subtitle it was about, so two
+  failures at once raised two toasts with the same sentence. Each toast now names the subtitle by its
+  language, the end of its file name, and its episode or movie, such as "the English subtitle file
+  ending in .en.hi.srt of Copper Valley (2019), Season 2, Episode 3".
 - **UI — Sync to Audio says whether its check waits for its turn or reads the audio.** While the
   check against the audio waited behind another video or a library scan, the Sync to Audio step said
   that Tabularr was checking the subtitle and reading the whole video file. It now says that the
