@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
 /** The cause a wrong accept or a missing truth is listed under. */
 final class CalibrationCauseTest extends TestCase
 {
-    public function testAFileWhoseRuntimeFitsTheAcceptedTitleAndNotTheKeyFitsAnother(): void
+    public function testAFileWhoseRuntimeMatchesTheAcceptedTitleAndNotTheKeyMatchesAnother(): void
     {
         $result = self::graded('Blue Room', 2022, 'Blue Room', 2022, [
             self::candidate('985392', 'Blue Room', 1.0),
@@ -23,6 +23,7 @@ final class CalibrationCauseTest extends TestCase
         ]);
 
         self::assertSame(CalibrationCause::FileFitsAnother, CalibrationCause::of($result));
+        self::assertSame('File matches another', CalibrationCause::FileFitsAnother->label());
     }
 
     public function testANamesakeWithoutRuntimeEvidenceIsTheSameName(): void

@@ -15,12 +15,12 @@ help:
 
 ## When to use it
 
-You rarely need to start it yourself. A version of Tabularr before this one, 0.1.0-beta included, fetched the other orders only for a series whose files did not fit the *Aired* order, so a library it scanned holds, for most series, only *Aired*, and a series' card under *Episode Matching* on {page:ReviewMatches} has no row for *DVD*, *Absolute*, or an alternate order, even when Plex, Jellyfin, or Emby shows the series in one of them. After you update from such a version, Tabularr runs the task once by itself in the background, and the run shows in {page:Tasks} as any system task's does. A library Tabularr scans from the start needs no run, because a scan fetches every order of each series it finds, so a new install never runs it by itself.
+You rarely need to start it yourself. A version of Tabularr before this one, 0.1.0-beta included, fetched the other orders only for a series whose files were not all at the same episode number in the *Aired* order, so a library it scanned holds, for most series, only *Aired*, and a series' card under *Episode Matching* on {page:ReviewMatches} has no row for *DVD*, *Absolute*, or an alternate order, even when Plex, Jellyfin, or Emby shows the series in one of them. After you update from such a version, Tabularr runs the task once by itself in the background, and the run shows in {page:Tasks} as any system task's does. A library Tabularr scans from the start needs no run, because a scan fetches every order of each series it finds, so a new install never runs it by itself.
 
 Start it from *Run Task* when you want the orders of every series fetched now, such as after you turn on a TMDB or TVDB connection that was off.
 
 <!-- fold What is an episode order? -->
-A metadata provider such as TMDB or TVDB can number the episodes of a series in more than one way. *Aired* is the order the episodes were first broadcast in, *DVD* is the order of the discs, and *Absolute* numbers every episode from 1 without seasons, as many anime are numbered. Your files are named in one of these orders, and your media server shows the series in one of them, so Tabularr counts your files in each to show which order fits them.
+A metadata provider such as TMDB or TVDB can number the episodes of a series in more than one way. *Aired* is the order the episodes were first broadcast in, *DVD* is the order of the discs, and *Absolute* numbers every episode from 1 without seasons, as many anime are numbered. Your files are named in one of these orders, and your media server shows the series in one of them, so Tabularr counts your files in each to show which order has them at the same episode numbers.
 <!-- /fold -->
 
 ## What it does
@@ -33,7 +33,7 @@ For every series whose orders Tabularr does not hold yet, it asks TMDB and TVDB 
 
 1. It goes through the series of TMDB and then of TVDB, each provider only when one of its connections is turned on, 50 series at a time.
 2. For each 50 it asks the provider for the series' records in one go and then for the orders Tabularr does not hold in another, so the requests run side by side as a scan's do.
-3. It leaves out the *Aired* order of a series whose files fit it, because the episodes of *Aired* are the provider's episodes Tabularr holds already.
+3. It leaves out the *Aired* order of a series whose files are all at the same episode number in it, because the episodes of *Aired* are the provider's episodes Tabularr holds already.
 4. When it ends, its closing line says how many series it fetched the orders of, from which providers, and in how many requests.
 
 After it, a series' orders are fetched again only on a day the provider's own list of changes names the series, so an airing show's orders follow its new episodes and an ended show's orders are fetched once.
