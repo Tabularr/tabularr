@@ -20,7 +20,7 @@ For each file of a series, Tabularr works out which episode of TMDB and which ep
 
 ## What it does
 
-It matches the files of each series again with the version of Tabularr you run now, so a series' card, its counts, its media server cells, its warnings, and the episodes the Bulk Delete Guard holds show what this version answers, and not what the version before it answered. No file on your disks changes, no order is set anywhere, and no provider or media server is asked anything.
+It matches the files of each series again with the version of Tabularr you run now, so a series' card, its counts, its media server cells, its warnings, and the episodes the *Bulk Delete Guard* holds show what this version answers, and not what the version before it answered. No file on your disks changes, no order is set anywhere, and no provider or media server is asked anything.
 
 ### When Tabularr matches a series again
 
