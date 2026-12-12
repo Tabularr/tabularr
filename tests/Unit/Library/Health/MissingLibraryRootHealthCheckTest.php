@@ -22,10 +22,13 @@ use App\Library\Access\LibraryRootWriteVerifier;
 use App\Library\Health\MissingLibraryRootHealthCheck;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\Health\AssertsNotChecked;
 
 /** The Status item for a configured library root that does not exist, read from its Missing row. */
 final class MissingLibraryRootHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     private const string LIBRARY = '/data/media';
     private const string ARCHIVE = '/data/archive';
     private const string WORK_FOLDER = '/downloads';
@@ -204,12 +207,13 @@ final class MissingLibraryRootHealthCheckTest extends TestCase
         self::assertStringContainsString('Security tab', $issues[0]->message);
     }
 
-    public function testAnUnreadableRecordIsNotAFault(): void
+    /** A record of the write tests that did not read keeps Settings, Status from saying that no folder is missing. */
+    public function testAnUnreadableRecordIsNotChecked(): void
     {
         $probes = self::createStub(DirectoryWriteProbeRepository::class);
         $probes->method('all')->willReturn(Result::databaseFailure('runtime.db is locked'));
 
-        self::assertSame([], new MissingLibraryRootHealthCheck($probes, $this->registry(), new ResultHandler(self::createStub(LoggerInterface::class)))->issues());
+        self::assertNotChecked(new MissingLibraryRootHealthCheck($probes, $this->registry(), new ResultHandler(self::createStub(LoggerInterface::class)))->issues(), MissingLibraryRootHealthCheck::KEY);
     }
 
     /** @param list<DirectoryWriteProbeRecord> $records */

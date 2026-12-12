@@ -14,6 +14,7 @@ use App\Web\Setup\SetupWebhookPortHealthCheck;
 use App\Web\Setup\SetupWebhookPortMove;
 use DateTimeImmutable;
 use Tests\Support\AssertsResults;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\SettingsControllerFixture;
 
@@ -24,6 +25,7 @@ use Tests\Support\Web\SettingsControllerFixture;
  */
 final class SetupWebhookPortHealthCheckTest extends SettingsControllerFixture
 {
+    use AssertsNotChecked;
     use AssertsResults;
 
     private PortChangeNotice $notice;
@@ -169,6 +171,26 @@ final class SetupWebhookPortHealthCheckTest extends SettingsControllerFixture
     private function setupTrigger(string $name, ?string $connectionKey): void
     {
         self::assertSucceeded($this->service(TriggerRepository::class)->create($name, 'sonarr', TaskKeys::of(CleanSubtitleFiles::class), [], null, true, '', $connectionKey));
+    }
+
+    /**
+     * A list of triggers that does not read while the port changed keeps Settings, Status from
+     * saying that no problem was detected, because nobody knows then whether a webhook still calls
+     * the old port.
+     */
+    public function testATriggerListThatDoesNotReadIsNotChecked(): void
+    {
+        self::assertSucceeded($this->notice->record(7676, 7677, new DateTimeImmutable('2026-12-01T12:00:00Z')));
+        $triggers = self::createStub(TriggerRepository::class);
+        $triggers->method('listAll')->willReturn(\App\Core\Models\Result::databaseFailure('The database is locked.'));
+
+        self::assertNotChecked(new SetupWebhookPortHealthCheck(
+            $this->notice,
+            $triggers,
+            $this->service(ConnectionRegistry::class),
+            $this->service(ResultHandler::class),
+            new SetupWebhookJobs($this->root . '/runtime'),
+        )->issues(), SetupWebhookPortHealthCheck::KEY);
     }
 
     private function check(): SetupWebhookPortHealthCheck

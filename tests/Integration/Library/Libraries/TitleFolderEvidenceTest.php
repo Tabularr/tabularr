@@ -161,7 +161,7 @@ final class TitleFolderEvidenceTest extends TestCase
     {
         self::assertTrue($this->repository()->recordRootRead('sonarr', 'Sonarr', 'series', 1, ['/media/TV/Kids', '/media/TV'], self::NOW)->isSuccess());
 
-        $findings = $this->evidence()->findings();
+        $findings = $this->evidence()->findings() ?? [];
 
         self::assertEquals([new TitleFolderFinding('/media/TV', 'Kids', 1, TitleFolderSignal::RootFolder, 'Sonarr', 'series')], $findings);
         self::assertSame('Sonarr keeps series in it', $findings[0]->reason());
@@ -197,7 +197,7 @@ final class TitleFolderEvidenceTest extends TestCase
         $this->connections = [StubConnectionRegistry::connection('lidarr')];
         self::assertTrue($this->repository()->recordRootRead('lidarr', 'Lidarr', 'artists', 2, ['/media/Music/Lossless'], self::NOW)->isSuccess());
 
-        $findings = $this->evidence()->findings();
+        $findings = $this->evidence()->findings() ?? [];
 
         self::assertCount(1, $findings);
         self::assertSame(['Lossless', 2, 1], [$findings[0]->folder, $findings[0]->titleDepth, $findings[0]->readDepth]);
@@ -213,7 +213,7 @@ final class TitleFolderEvidenceTest extends TestCase
 
         $placed = array_map(
             static fn(TitleFolderFinding $finding): string => $finding->libraryPath . '/' . $finding->folder,
-            $this->evidence()->findings(),
+            $this->evidence()->findings() ?? [],
         );
 
         self::assertSame(['/media/TV/Anime', '/media/TV/Kids', '/media/Movies/Kids'], $placed);
@@ -236,7 +236,7 @@ final class TitleFolderEvidenceTest extends TestCase
         $this->seedFile('/media/TV/Show {tvdb-9}/Show {tvdb-9} Extras/e01.mkv');
         self::assertTrue($this->repository()->noteTaggedSubfolders(['/media/TV/Kids/Bluey {tvdb-1}', '/media/TV/Show {tvdb-9}/Show {tvdb-9} Extras'], self::NOW)->isSuccess());
 
-        $findings = $this->evidence()->findings();
+        $findings = $this->evidence()->findings() ?? [];
 
         self::assertEquals([new TitleFolderFinding('/media/TV', 'Kids', 1, TitleFolderSignal::FolderIds, 'Bluey {tvdb-1}')], $findings);
         self::assertSame('its subfolders carry IDs, such as Bluey {tvdb-1}', $findings[0]->reason());
@@ -294,6 +294,27 @@ final class TitleFolderEvidenceTest extends TestCase
     private static function path(string $path, string $mediaType, int $titleDepth, array $exceptions = []): LibraryPath
     {
         return new LibraryPath($path, $mediaType, $titleDepth, null, false, titleFolderExceptions: $exceptions);
+    }
+
+    /**
+     * Findings drawn from reads that failed are not known, so they are null rather than none, and
+     * the health checks that ask say what Tabularr could not check.
+     */
+    public function testFindingsFromAReadThatFailedAreNotKnown(): void
+    {
+        foreach (['rootReads', 'liveTaggedSubfolders'] as $failing) {
+            $repository = self::createStub(TitleFolderEvidenceRepository::class);
+            $repository->method('rootReads')->willReturn($failing === 'rootReads' ? Result::databaseFailure('locked') : Result::successWithArray([]));
+            $repository->method('liveTaggedSubfolders')->willReturn($failing === 'liveTaggedSubfolders' ? Result::databaseFailure('locked') : Result::successWithArray([]));
+            $libraries = self::createStub(LibraryRegistry::class);
+            $libraries->method('getLibraries')->willReturn([new Library('lib', 'Library', '', $this->paths)]);
+            $evidence = new TitleFolderEvidence($repository, $libraries, StubConnectionRegistry::of($this->connections), new ResultHandler(self::createStub(LoggerInterface::class)));
+
+            self::assertNull($evidence->findings(), $failing . ' failed, so the folders are not known.');
+            if ($failing === 'rootReads') {
+                self::assertNull($evidence->pathFindings(), 'The root folder reads failed, so the paths are not known.');
+            }
+        }
     }
 
     private function evidence(): TitleFolderEvidence

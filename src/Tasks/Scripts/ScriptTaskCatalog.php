@@ -158,12 +158,23 @@ class ScriptTaskCatalog
      */
     public function rows(): array
     {
+        return $this->rowsIfRead() ?? [];
+    }
+
+    /**
+     * Every `script_tasks` row, through the cache, or null when the table could not be read,
+     * which the health check tells from none. A read that fails is not kept, so the next asks again.
+     *
+     * @return list<ScriptTask>|null
+     */
+    public function rowsIfRead(): ?array
+    {
         return $this->cache->get(
             CacheNamespace::SCRIPT_TASKS,
             self::ROWS,
             fn(): ?array => $this->readRows(),
             static fn(?array $rows): bool => $rows !== null,
-        ) ?? [];
+        );
     }
 
     /** @return list<ScriptTask>|null Null when the table could not be read. */

@@ -55,14 +55,28 @@ class NfoOtherWriterStatus implements ServiceVersionObserver
     }
 
     /**
-     * What was last read, without asking.
+     * What was last read, without asking, and none when it does not read.
      *
      * @return list<NfoConnectionWriting> the enabled services that wrote NFO files then, where Tabularr wrote some
      */
     public function known(): array
     {
+        return $this->knownIfRead() ?? [];
+    }
+
+    /**
+     * What was last read, without asking, or null when the record or Tabularr's own NFO files do
+     * not read, which the health check tells from none.
+     *
+     * @return list<NfoConnectionWriting>|null the enabled services that wrote NFO files then, where Tabularr wrote some
+     */
+    public function knownIfRead(): ?array
+    {
         $stored = $this->connections->propertyByConfigKey(ConnectionProperty::WritesNfo)->log($this->resultHandler, __METHOD__);
-        if ($stored->isFailure() || $stored->getValue() === []) {
+        if ($stored->isFailure()) {
+            return null;
+        }
+        if ($stored->getValue() === []) {
             return [];
         }
         $writing = [];
@@ -72,7 +86,11 @@ class NfoOtherWriterStatus implements ServiceVersionObserver
                 continue;
             }
             $known = new NfoConnectionWriting($connection, $writings);
-            if ($this->scope->tabularrWrote($known)) {
+            $wrote = $this->scope->tabularrWroteIfRead($known);
+            if ($wrote === null) {
+                return null;
+            }
+            if ($wrote) {
                 $writing[] = $known;
             }
         }

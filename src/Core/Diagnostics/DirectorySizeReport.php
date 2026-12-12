@@ -86,7 +86,12 @@ final class DirectorySizeReport
         }
 
         $raw = @file_get_contents($path);
-        if ($raw === false || $raw === '') {
+        if ($raw === false) {
+            $problem = 'Folder size report at ' . $path . ' could not be read; read as no measurement.';
+
+            return null;
+        }
+        if ($raw === '') {
             return null;
         }
 

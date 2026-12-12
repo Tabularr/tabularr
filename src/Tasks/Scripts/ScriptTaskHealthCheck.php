@@ -41,7 +41,11 @@ final class ScriptTaskHealthCheck implements HealthCheck
 
         $changed = [];
         $failed = [];
-        foreach ($this->catalog->rows() as $row) {
+        $rows = $this->catalog->rowsIfRead();
+        if ($rows === null) {
+            return [HealthIssue::notChecked(self::KEY_FAILED, 'Could not check the script tasks', 'its list of the script tasks', 'a script task failed or changed on disk')];
+        }
+        foreach ($rows as $row) {
             if ($row->state === ScriptTaskState::Changed) {
                 $changed[] = $row->fileName;
             } elseif ($row->state === ScriptTaskState::Failed) {

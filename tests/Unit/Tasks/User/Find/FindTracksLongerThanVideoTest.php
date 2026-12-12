@@ -136,7 +136,7 @@ final class FindTracksLongerThanVideoTest extends TestCase
 
         self::assertFalse($outcome->matched);
         self::assertSame('Every track that has a duration ends within 10.0 s of the video', $outcome->report?->summary);
-        self::assertTrue(BlockedReasons::contain(FindTracksLongerThanVideo::class, (string) $outcome->report?->summary), 'A track that was not compared keeps the file from reading as one that needed nothing.');
+        self::assertTrue(BlockedReasons::contain(FindTracksLongerThanVideo::class, (string) $outcome->report->summary), 'A track that was not compared keeps the file from reading as one that needed nothing.');
         self::assertFalse(BlockedReasons::contain(FindTracksLongerThanVideo::class, 'Every audio and subtitle track ends within 10.0 s of the video'), 'The control: a file whose every track was compared needed nothing.');
         self::assertSame([['No duration to check', FileReportTagTone::Fact, ['Audio 1', 'Subtitle 1']]], self::tags($outcome));
     }
