@@ -19,7 +19,7 @@ final readonly class OrderShown
     private const int NAMED = 5;
 
     /**
-     * @param string $label The name of the server's type, such as Plex.
+     * @param string $label The connection's own name, such as Living Room Plex.
      * @param list<string> $listedWrong Each file the server's list gives another episode or none, such as "S01E11 Secrets and Lies".
      * @param list<OrderWaitingFile> $waiting The files the server does not show as its list gives them yet.
      * @param string $unlisted The sentence that counts the files whose place in the order Tabularr

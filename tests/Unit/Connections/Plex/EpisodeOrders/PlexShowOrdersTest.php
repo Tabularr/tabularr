@@ -72,6 +72,19 @@ final class PlexShowOrdersTest extends TestCase
      * TMDB order it is, so the list Tabularr keeps says what the Episode Matching area of Metadata Matches
      * compares with TMDB's orders.
      */
+    /**
+     * m527a: Plex merges an item a person matched to a show the library holds already into that
+     * show's item, and answers 404 for the key Tabularr read, which says Plex no longer holds the
+     * series there, and never that Plex failed.
+     */
+    public function testAKeyPlexNoLongerHoldsIsNoShowAndNoFailure(): void
+    {
+        $shows = $this->service()->shows($this->connection(), 'http://plex:32400', ['5649']);
+
+        self::assertTrue($shows->isSuccess(), $shows->getMessage());
+        self::assertSame([], $shows->getValue());
+    }
+
     public function testEachOrderNamesTheTmdbOrderItIs(): void
     {
         $this->orders = ':Library default|tmdbAiring:The Movie Database (Aired)|tvdbAiring:TheTVDB (Aired)|tvdbDvd:TheTVDB (DVD)|tvdbAbsolute:TheTVDB (Absolute)|tmdbGroup-638e16530e64af00deabedd4:The Movie Database (Netflix Parts)';
@@ -303,6 +316,7 @@ final class PlexShowOrdersTest extends TestCase
             str_contains($url, '/metadata/6546,7001,9999?') => self::container(['Metadata' => [$show('6546', 1, 'Anime', $this->orders), $show('7001', 2, 'Anime 4K', $this->orders)]]),
             str_contains($url, '/metadata/6546?')     => self::container(['Metadata' => [$show('6546', 1, 'Anime', $this->orders)]]),
             str_contains($url, '/metadata/7001?')     => self::container(['Metadata' => [$show('7001', 2, 'Anime 4K', $this->orders)]]),
+            str_contains($url, '/metadata/5649?')     => self::response('<html><head><title>Not Found</title></head><body><h1>404 Not Found</h1></body></html>', 404),
             default                                   => self::container(['totalSize' => 2, 'Metadata' => [
                 ['ratingKey' => '77', 'type' => 'episode', 'guid' => 'plex://episode/a', 'title' => 'One', 'parentIndex' => 1, 'index' => 2, 'originallyAvailableAt' => '2001-08-10', 'Guid' => [['id' => 'tvdb://1']], 'Media' => [['Part' => [['file' => '/data/a.mkv']]]]],
                 ['ratingKey' => '78', 'type' => 'episode', 'guid' => 'local://5', 'title' => 'Episode 3', 'parentIndex' => 1, 'index' => 3, 'Media' => [['Part' => [['file' => '/data/b.mkv']]]]],

@@ -168,6 +168,8 @@ class SetEpisodeOrderPreview
         foreach ($targets->getValue() as $target) {
             $byTitle[$target->titleId] = $target;
         }
+        $moved = $this->targets->movedAway($connection, array_values(array_diff(array_keys($wishes), array_keys($byTitle))))->log($this->resultHandler, __METHOD__);
+        $movedAway = $moved->isSuccess() ? $moved->getValue() : [];
         $round = new SetEpisodeOrderRound($rowId->getValue(), time());
         // A server the connection monitor holds unavailable is asked nothing, and each series says
         // so, since when, and why.
@@ -179,7 +181,8 @@ class SetEpisodeOrderPreview
         foreach ($wishes as $titleId => $wish) {
             $target = $byTitle[$titleId] ?? null;
             if ($server === null || $target === null) {
-                $previews[$titleId] = Result::invalidArgumentFailure(LogText::name($connection->name) . ' does not hold this series.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+                $why = isset($movedAway[$titleId]) ? EpisodeOrderPlanner::movedAway(LogText::name($connection->name)) : LogText::name($connection->name) . ' does not hold this series.';
+                $previews[$titleId] = Result::invalidArgumentFailure($why, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
                 continue;
             }
             $kept = $fresh ? null : $this->kept->find($round->rowId, $titleId)->log($this->resultHandler, __METHOD__);
@@ -408,7 +411,7 @@ class SetEpisodeOrderPreview
             }
             // A refusal is what the row says, and a group may hold a hundred of them.
             [$found, $elsewhere] = $change->getValue();
-            $resolved = $this->planner->resolve($target, $shows->getValue(), $wish, $found, $elsewhere, $plain->typeLabel())->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
+            $resolved = $this->planner->resolve($target, $shows->getValue(), $wish, $found, $elsewhere, $plain->name())->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
             $orderId = $resolved->isSuccess() ? $resolved->getValue() : null;
             $problem = $resolved->isFailure() ? ReaderMessage::of($resolved) : '';
         }

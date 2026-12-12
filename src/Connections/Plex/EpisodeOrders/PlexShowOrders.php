@@ -59,7 +59,15 @@ final class PlexShowOrders implements MediaServerShowOrders
     public function shows(Connection $connection, string $baseUrl, array $remoteIds): Result
     {
         $keys = array_values(array_unique(array_filter(array_map(Cast::toInt(...), $remoteIds), static fn(int $key): bool => $key > 0)));
-        $named = $this->plex->getMetadataBatch($baseUrl, $connection->apiKey, $keys, includePreferences: true);
+        $named = $this->plex->getMetadataBatch($baseUrl, $connection->apiKey, $keys, includePreferences: true, classifyNotFound: true);
+        // Plex answers 404 when it holds none of the keys, as for an item it merged into another
+        // show's item, which says it no longer holds the series there once the server answers as
+        // Plex, and a 404 from something else at the address is that failure.
+        if ($named->isFileNotFoundFailure()) {
+            $identity = $this->plex->getIdentity($baseUrl, $connection->apiKey);
+
+            return $identity->isFailure() ? self::translate($connection, $identity) : Result::successWithArray([], '', LogLevel::Debug);
+        }
         if ($named->isFailure()) {
             return self::translate($connection, $named);
         }

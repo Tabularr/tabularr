@@ -625,7 +625,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->sharedReader = new FakePlexmatchReader($folder, $folder);
 
         $warning = 'Setting this order empties the .plexmatch file Tabularr wrote for this series. Attic Plex reads the same folder, so it then shows 2 files as the wrong episode.';
-        self::assertStringContainsString($warning, str_replace("\u{a0}", ' ', html_entity_decode($this->series(['wish' => 'order:tvdbDvd']), ENT_QUOTES | ENT_HTML5)));
+        $html = $this->series(['wish' => 'order:tvdbDvd']);
+        self::assertStringContainsString($warning, str_replace("\u{a0}", ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5)));
+        self::assertStringContainsString('<span class="option-name"><bdi>Attic Plex</bdi></span> reads the same folder', str_replace('&nbsp;', ' ', $html), 'The server is a connected app\'s name, so it is set as one.');
 
         $this->exec("UPDATE mediaserver_titles SET remote_episode_order = 'tvdbDvd' WHERE connection_id = 3");
         self::assertStringNotContainsString('data-set-order-hints-elsewhere', $this->series(['wish' => 'order:tvdbDvd']), 'Attic Plex shows another order, so the hints do not help it now.');

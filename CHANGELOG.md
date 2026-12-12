@@ -2674,6 +2674,11 @@ All notable changes to this project are documented here. The format follows
   Tabularr last read the server, the task set the order on that other show and kept the change, and its
   Undo, under the series. It now sets nothing on such an item and says in the task's result that the
   server now matches the series to another show.
+- **Connections — Set Episode Order in Media Servers also leaves a series matched to another show
+  before the last sync.** A Plex server that cannot read the show a person matched the series to keeps
+  the IDs of the show before, so a sync stored the other show and the dialog planned the order on it.
+  The sync now keeps the show it last read until Plex reads the new one, the task sets nothing, and its
+  reasons name the connection by its own name.
 - **Tasks — A media server is read again one minute after Set Episode Order, as promised.** When a set
   added a read while a run of Finish Media Server Reads waited in the queue, the read waited for that
   run, up to about 10 minutes. The waiting run now starts when the new read falls due.

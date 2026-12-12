@@ -48,6 +48,45 @@ class OrderTargetRepository
     }
 
     /**
+     * The names of the titles among these that the connection's server holds only as items that
+     * matched another work, by title id. A sync judges an item so when the server gives it another
+     * show's IDs, as Plex does once it reads a show a person matched the item to, and Jellyfin and
+     * Emby do at once, so such a series is one a person matched to another show, which
+     * {@see targets()} leaves out and Set Episode Order says it sets nothing on.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, string>>
+     */
+    public function movedAway(Connection $connection, array $titleIds): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithArray([], '', LogLevel::Debug);
+        }
+        $in = SqlFragment::inList('s.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $rows = $this->runner->fetchAll(
+            'SELECT mt.id, mt.title, mt.release_year
+               FROM mediaserver_titles s
+               JOIN connections c ON c.id = s.connection_id AND c.deleted_at IS NULL
+               JOIN media_titles mt ON mt.id = s.media_title_id AND mt.kind = :kind
+              WHERE ' . $in->sql . ' AND c.config_key = :config_key
+              GROUP BY mt.id
+             HAVING MIN(s.matched_another_work) = 1',
+            $in->bindings + [':config_key' => [$connection->id, SQLITE3_TEXT], ':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],
+            'series a media server matched to another show',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $names = [];
+        foreach ($rows->getValue() as $row) {
+            $names[RowCast::int($row['id'] ?? null)] = TitleYear::name(RowCast::string($row['title'] ?? null), RowCast::int($row['release_year'] ?? null));
+        }
+
+        return Result::successWithArray($names, '', LogLevel::Debug);
+    }
+
+    /**
      * The series among these titles that the connection's server holds, by name.
      *
      * @param list<int> $titleIds
