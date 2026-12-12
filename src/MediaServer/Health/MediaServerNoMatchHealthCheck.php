@@ -57,7 +57,12 @@ final readonly class MediaServerNoMatchHealthCheck implements HealthCheck
             return [];
         }
         $misses = $missesResult->getValue();
-        $policy = MediaServerPathPolicy::fromLibraryPathRows($this->libraryPathCache->getAll());
+        // Library paths that cannot be read are not paths that name no server, so the miss is
+        // not checked rather than quiet.
+        $policy = $this->libraryPathPolicy(__METHOD__);
+        if ($policy === null) {
+            return [self::notChecked('its library paths')];
+        }
 
         /** @var array<string, string> $affected config key to display name */
         $affected = [];
@@ -100,10 +105,10 @@ final readonly class MediaServerNoMatchHealthCheck implements HealthCheck
         ];
     }
 
-    /** The row that says the syncs' results could not be read. */
-    private static function notChecked(): HealthIssue
+    /** The row that says the syncs' results, or the library paths they are judged by, could not be read. */
+    private static function notChecked(string $source = 'the results of the last media server syncs'): HealthIssue
     {
-        return HealthIssue::notChecked(self::KEY, 'Could not check the media server syncs', 'the results of the last media server syncs', 'a media server matched none of its files');
+        return HealthIssue::notChecked(self::KEY, 'Could not check the media server syncs', $source, 'a media server matched none of its files');
     }
 
     /**
@@ -126,5 +131,16 @@ final readonly class MediaServerNoMatchHealthCheck implements HealthCheck
             $one ? 'its' : 'their',
             $one ? 'its' : 'their',
         );
+    }
+
+    /**
+     * The media servers each library path names, or null when the library paths cannot be
+     * read, which is logged.
+     */
+    private function libraryPathPolicy(string $origin): ?MediaServerPathPolicy
+    {
+        $read = $this->libraryPathCache->getAll()->log($this->resultHandler, $origin);
+
+        return $read->isFailure() ? null : MediaServerPathPolicy::fromLibraryPathRows($read->getValue());
     }
 }

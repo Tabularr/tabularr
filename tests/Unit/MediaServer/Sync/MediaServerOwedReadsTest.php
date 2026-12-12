@@ -115,6 +115,9 @@ final class MediaServerOwedReadsTest extends TestCase
     /** @var list<int> the connection row ids the library path `/m` names */
     private array $servedBy = [1, 2];
 
+    /** Whether the library paths read, which a test turns off to see what an unread list does. */
+    private bool $pathsRead = true;
+
     protected function setUp(): void
     {
         $this->setUpSatelliteDatabase();
@@ -763,6 +766,40 @@ final class MediaServerOwedReadsTest extends TestCase
         $service->settle($service->due(), self::READ);
 
         self::assertSame([[2, 'Ten.mkv']], $this->pendingRows());
+    }
+
+    /**
+     * Library paths that cannot be read are not paths that stopped naming the connection, so a
+     * settle leaves every row as it was rather than ending rows nothing has read.
+     */
+    public function testASettleWhoseLibraryPathsCannotBeReadEndsNothing(): void
+    {
+        $this->seedTitleChain(10, '/m/Movies/Ten (2020)', '/m/Movies/Ten (2020)/Ten.mkv');
+        self::assertSame(2, $this->service()->recordMisses([$this->fileId('Ten.mkv')], [MediaServerService::from('plex'), MediaServerService::from('jellyfin')], false));
+        $this->makeEveryRowDue();
+        $before = $this->connection->querySingle('SELECT group_concat(reads || next_read_at) FROM runtime.mediaserver_owed_reads');
+
+        $this->pathsRead = false;
+        $service = $this->service();
+        $service->settle($service->due(), self::READ);
+
+        self::assertSame([[1, 'Ten.mkv'], [2, 'Ten.mkv']], $this->pendingRows());
+        self::assertSame($before, $this->connection->querySingle('SELECT group_concat(reads || next_read_at) FROM runtime.mediaserver_owed_reads'));
+    }
+
+    /** A row that waits on its library's scans is not ended while the library paths cannot be read. */
+    public function testALibraryWaitIsNotEndedWhileTheLibraryPathsCannotBeRead(): void
+    {
+        $this->seedTitleChain(10, '/m/Movies/Ten', '/m/Movies/Ten/Ten.mkv');
+        $this->watchStatus = FolderWatchStatus::No;
+        $this->libraryMarks = ['plex_main' => 'scan-1'];
+        self::assertSame(1, $this->service()->recordMisses([$this->fileId('Ten.mkv')], [MediaServerService::from('plex')], false));
+        $this->libraryMarks = ['plex_main' => 'scan-2'];
+
+        $this->pathsRead = false;
+        $this->service()->due(libraryScans: true);
+
+        self::assertSame([[1, 'Ten.mkv']], $this->pendingRows());
     }
 
     /** The titles one scan recorded fall due together, so one follow-up scan reads them all. */
@@ -2726,7 +2763,9 @@ final class MediaServerOwedReadsTest extends TestCase
                 : ['ok' => true, 'status' => 200, 'body' => (string) json_encode($roots), 'error' => null, 'errno' => 0, 'content_type' => 'application/json'];
         });
         $paths = self::createStub(LibraryPathCache::class);
-        $paths->method('getAll')->willReturn([['id' => 1, 'path' => '/m', 'media_type' => 'movie', 'title_depth' => 2, 'media_server_connection_ids' => $this->plexMusic ? [...$this->servedBy, 3] : $this->servedBy]]);
+        $paths->method('getAll')->willReturn($this->pathsRead
+            ? Result::successWithArray([['id' => 1, 'path' => '/m', 'media_type' => 'movie', 'title_depth' => 2, 'media_server_connection_ids' => $this->plexMusic ? [...$this->servedBy, 3] : $this->servedBy]])
+            : Result::databaseFailure('no such table: library_path_media_servers'));
 
         $watch = self::createStub(\App\MediaServer\FolderWatchStatusStore::class);
         $watch->method('statuses')->willReturn(['plex_main' => $this->watchStatus, 'plex_music' => $this->watchStatus, 'jf_main' => $this->watchStatus]);

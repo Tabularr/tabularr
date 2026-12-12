@@ -126,9 +126,9 @@ final class MediaServerFillEstimateTest extends TestCase
         $registry = self::createStub(ConnectionRegistry::class);
         $registry->method('getEnabledConnections')->willReturn([new Connection('plex_main', 'Plex', 'plex', true, 'plex.local', 32400, false, '', 'tok', '')]);
         $libraryPathCache = self::createStub(LibraryPathCache::class);
-        $libraryPathCache->method('getAll')->willReturn([
+        $libraryPathCache->method('getAll')->willReturn(\App\Core\Models\Result::successWithArray([
             ['id' => 1, 'path' => '/media', 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => [1]],
-        ]);
+        ]));
 
         return new MediaServerSyncPipeline(
             $registry,
