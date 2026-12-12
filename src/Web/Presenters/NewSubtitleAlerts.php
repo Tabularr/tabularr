@@ -12,6 +12,7 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTimingKind;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\Web\Services\SubtitleManager\SubtitleAction;
@@ -41,6 +42,10 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * tooltip. A check that waits shows no alert, because the row says that it waits, but it takes
  * the green check away, because it may still find a change. A check that found no change shows
  * none beside May be forced, which already says that the subtitle has too few lines.
+ *
+ * A row that no check against the audio has checked shows Audio not checked, a label in the
+ * muted color whose tooltip says why, in place of the green check, because the green check says
+ * that every check ran and found nothing, the check against the audio included.
  *
  * Where two or three of the checks of the timing, the end of the last cue, the comparison with
  * another subtitle, and the check against the audio, find the same speed change, the row shows
@@ -75,7 +80,14 @@ final readonly class NewSubtitleAlerts
         public bool $speechWaits = false,
     ) {}
 
-    public static function of(NewSubtitleReason $reason, SubtitleRowFacts $facts, ?SpeechCheck $speech = null): self
+    /** The label of a row that no check against the audio has checked yet. */
+    public const string AUDIO_NOT_CHECKED = 'Audio not checked';
+
+    /**
+     * @param SpeechCheckSetting $setting Check New Subtitles Against the Audio, which says why a row has no check against the audio
+     * @param bool $checkable Whether Tabularr can check the subtitle against the audio, which it cannot for a subtitle whose line times it cannot read
+     */
+    public static function of(NewSubtitleReason $reason, SubtitleRowFacts $facts, ?SpeechCheck $speech = null, SpeechCheckSetting $setting = SpeechCheckSetting::EveryNewSubtitle, bool $checkable = true): self
     {
         $alerts = [];
         $reasonSentence = NewSubtitleRowText::reasonSentence($reason);
@@ -129,12 +141,23 @@ final readonly class NewSubtitleAlerts
             $foundBy[count($alerts)] = self::BY_SPEECH;
             $alerts[] = $speechAlert;
         }
+        // A row that the audio has not checked says so in place of the green check, which says
+        // that every check ran and found nothing. A row not read yet says that already, and a
+        // check that waits shows that it waits.
+        $notChecked = $speech === null && $facts->read
+            ? new NewSubtitleAlert(self::AUDIO_NOT_CHECKED, self::notCheckedSentence($setting, $checkable), BadgeTone::Muted, speech: true)
+            : null;
         $alerts = self::withSameSpeedShared($alerts, $foundBy, $facts, $speech);
         if ($speech !== null && $kind !== null && $kind !== SpeechCheckKind::Waiting) {
             $sentences[] = SpeechCheckWords::sentence($speech);
         }
 
-        return new self(self::withLinedUp($alerts, $linedUp, $reasonSentence !== ''), implode(' ', $sentences), $facts->read, $reasonSentence, NewSubtitleAlertKind::maskOf($reason, $facts, $speech), $kind === SpeechCheckKind::Waiting);
+        if ($notChecked !== null) {
+            $alerts[] = $notChecked;
+        }
+        $alerts = self::withLinedUp($alerts, $linedUp, $reasonSentence !== '');
+
+        return new self($alerts, implode(' ', $sentences), $facts->read, $reasonSentence, NewSubtitleAlertKind::maskOf($reason, $facts, $speech), $kind === SpeechCheckKind::Waiting);
     }
 
     /**
@@ -209,6 +232,24 @@ final readonly class NewSubtitleAlerts
         }
 
         return null;
+    }
+
+    /**
+     * Why no check against the audio has checked the subtitle, in one sentence: it cannot be
+     * checked, or Check New Subtitles Against the Audio is Off or When Asked, or Tabularr has not
+     * come to it yet.
+     */
+    private static function notCheckedSentence(SpeechCheckSetting $setting, bool $checkable): string
+    {
+        if (!$checkable) {
+            return 'Tabularr cannot check this subtitle against the audio, because it cannot read when the lines of this subtitle show.';
+        }
+
+        return match ($setting) {
+            SpeechCheckSetting::Off => 'Tabularr does not check new subtitles against the audio, because Check New Subtitles Against the Audio is Off.',
+            SpeechCheckSetting::WhenAsked => 'Tabularr checks a subtitle against the audio when you ask, because Check New Subtitles Against the Audio is When Asked.',
+            SpeechCheckSetting::EveryNewSubtitle => 'Tabularr has not checked this subtitle against the audio yet, and checks it in the background.',
+        };
     }
 
     /** Whether a fact of the kind is about the timing: the timing against the video, or a comparison with another subtitle. */

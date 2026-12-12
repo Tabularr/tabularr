@@ -855,6 +855,10 @@ alerts are known when `runtime.cache_new_subtitle_alerts`, runtime step R104, ke
 `SubtitleRowFacts` the row draws. A row listed again, such as a checked subtitle that waits again,
 changes its `listed_at`, and a subtitle rewritten in place changes its hash, so its kept kinds no
 longer count, and an update that changes the rules key reads every row again.
+`R113NewSubtitlesReadAgainForTheirAudioCheck` takes every kept row away once, so every row is
+read again under the rule that a row the audio has not checked is Audio Not Checked, with a
+comparison that uses only a reference the audio found in sync, and while Check New Subtitles
+Against the Audio is For Every New Subtitle the read asks for the row's own check.
 
 `ReadNewSubtitlesDuty`, a duty of the background runner, starts the task, whatever listed the
 subtitle: a scan, the folder watcher, a subtitle manager, a task, or List Existing Subtitles. Every
@@ -919,7 +923,9 @@ alone, because counts of 0 would say no row holds a kind when nobody knows.
 | `no_language_tag` | The `language` fact as a note |
 | `video_changed` | A `reason_kind` that is not `new` |
 | `not_read` | A pending fact, `not_read`, `no_cues`, `unreadable`, or `no_video_length`, and a row whose kinds are not kept |
-| `no_alerts` | A row of `NewSubtitleAlerts::isQuiet()`, the green check, which a row whose check against the audio waits is not, because the check may still find a change |
+| `audio_not_checked` | A row with no check against the audio, which draws Audio not checked in the muted color with why in its tooltip and offers Check Against Audio, or whose check waits |
+| `not_all_checked` | A `not_all_checked` fact of `SubtitleRowFacts`: the cleaner did not run, as on a track whose text is not read yet, an image subtitle, or a WebVTT file, or the language verdict is Undetermined or Unchecked, drawn muted as Not all checked, Language unclear, or Language not checked |
+| `no_alerts` | A row of `NewSubtitleAlerts::isQuiet()`, the green check, which says that every check ran and found nothing, so a row the audio has not checked, or whose check waits, is not, and neither is one of `not_all_checked` |
 
 ### Mark as Checked of a large selection
 
@@ -1117,8 +1123,15 @@ because the timing fact already says why.
 A track inside a video is measured from what MediaInfo read of it, which
 `NewSubtitleDetailsRepository::trackReadings()` reads for the page's videos: its cue count, the
 `element_count` or the `frame_count`, and its length, which MediaInfo counts from the first cue
-to the end of the last. A track MediaInfo counted no cue in says "No cues", and the cleaner is
-never run on a track. MediaInfo reads no time for the first cue, so a length that is short can
+to the end of the last. A track MediaInfo counted no cue in says "No cues". A text track
+measured this way has had neither the cleaner, nor the checks of `SubtitleFixChecks`, nor the
+language check, so its row shows the muted Not all checked of `NewSubtitleRows::TRACK_NOT_CLEANED`
+in place of the green check until its text is read. `readMissing()` reads the text of every text
+track from a video the cache has extracted already, with `EmbeddedTrackCueFacts::read()` and
+`$startsExtraction` off, so it never starts a read of the video for this, and the check against
+the audio of the track extracts it: `SpeechCheckFollowUp` reads the row again when the check
+ends, which then finds the text. An image track holds no text, so its row says why with
+`IMAGE_NOT_CHECKED` and never shows the green check. MediaInfo reads no time for the first cue, so a length that is short can
 mean a first cue that comes late as well as cues that stop early. A track whose length is under
 half the video's, or that has no length, therefore has its own cues read before its row says
 where they stop, as `NewSubtitleRows::readsTrackCues()` decides:
@@ -1126,7 +1139,9 @@ where they stop, as `NewSubtitleRows::readsTrackCues()` decides:
 - The page draws such a track as "Not read yet" until its cues are kept, and the request that
   follows the page, `NewSubtitleRows::readMissing()`, reads them through
   `EmbeddedTrackCueFacts`, which reads the embedded text cache that Edit Subtitles' preview
-  reads, and keeps them with `keep()` under the row's subtitle hash.
+  reads, and keeps them with `keep()` under the row's subtitle hash. A text track's file goes
+  through `SubtitleContentFactsReader::read()`, as a subtitle file's bytes do, so the cleaner,
+  the text checks, and the language check run on it in the same read.
 - The cache answers at once for a video it extracted before. Otherwise it starts one extraction
   of the video in a detached worker and answers pending, and the row names the subscribe
   address of `MercureTopics::embeddedText()` in `data-facts-wait`, so the page asks for the row
@@ -1248,7 +1263,14 @@ subtitle key and the video, with the video's size and modification time, so a re
 compared again. The reference is, in order, a text track of the video whose analysis is kept, a
 subtitle file beside the video that `CueListLoader` can read, a PGS track whose analysis holds
 its timing, and then a track not extracted yet, text before PGS, whose
-`EmbeddedTextCache::lookup()` starts the worker and answers `Waiting`. Within each tier a
+`EmbeddedTextCache::lookup()` starts the worker and answers `Waiting`. Each of them is a reference
+only once a check against the speech found it in sync, `SpeechCheckKind::InSync`, because two
+subtitles off by the same amount line up with each other: `inSyncReferences()` reads the kept
+checks, a file by its path and stamp, and while the setting is For Every New Subtitle asks for the
+check of a text reference that has none, which is passed over meanwhile. A PGS track has no text
+whose times a check reads, so it is never one. Without a checked reference the answer is
+`NoReference`, and the subtitle's own check decides. `RULES_KEY` 6 made every answer of an
+unchecked reference again. Within each tier a
 subtitle in the row's language comes first, then one neither forced nor for the hearing impaired,
 then the one with the most cues, and a commentary is never used. A text reference with so few
 lines beside the row that `SubtitleLineCoverage::mayBeForced()` holds counts only when the row lines

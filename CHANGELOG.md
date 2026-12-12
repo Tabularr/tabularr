@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **Processing — For Every New Subtitle now checks every new subtitle against the audio.** Check New
+  Subtitles Against the Audio is For Every New Subtitle unless you changed it, and it used to check
+  only a subtitle whose timing check had nothing to compare with or could not say. After the update,
+  Tabularr reads the audio of more videos in the background, one video at a time and never during a
+  library scan, the videos of the subtitles already on the New Subtitles page included. To check
+  only the subtitles you ask for, set it to When Asked on the Scanning settings page.
 - **UI — Folder rows no longer show their values unless you turn them on.** Show Folder Values is
   off by default now, so if you never changed it, Folder View shows each folder row's name alone
   after the update. Turn on Show Folder Values in the Folder View group of the media table's
@@ -564,6 +570,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Processing — For Every New Subtitle checks every new subtitle against the audio.** A subtitle
+  that the timing check lined up with another subtitle of its video is checked too, whether Bazarr,
+  another app, a task, or you brought it, because the other subtitle can be off as well. A video
+  whose audio Tabularr has read for another of its subtitles is not read again.
+- **Tasks — The subtitle tasks you start read their files from the library.** Clean Subtitle Files,
+  Convert Subtitle Files, Cover Burned-in Subtitles, Embed Subtitles, Extract Subtitles, Fix
+  Subtitle Files, Remove ASS Tags from SRT Files, Rename Subtitle Files, and Retime Subtitle Files
+  no longer walk the disk before they start when File List Source is Automatic, so a run on a large
+  library starts in under a second instead of half a minute. A run that Bazarr or another trigger
+  starts, and one with File List Source set to Disk, still walks the folders.
+- **UI — The green check on New Subtitles means that a subtitle has no problems.** A subtitle shows
+  it only once every check ran and found nothing, the check against the audio included. A subtitle
+  the audio has not checked shows Audio not checked in its place, with why in its tooltip and Check
+  Against Audio beside it, and the Alerts filter finds it under Audio Not Checked.
+- **UI — Every rating column of the column templates says it is a rating.** People and Ratings
+  names its columns IMDb Rating, TMDB Rating, Metacritic Rating, Rotten Tomatoes Critics Rating, and
+  Rotten Tomatoes Audience Rating, and Plex Details, Jellyfin Details, and Emby Details name theirs
+  Content Rating and Audience Rating. A copy of one of these templates that you never changed takes
+  the new names.
 - **Processing — Write .plexmatch Files plans from what the last sync of Plex stored.** Each sync of a
   Plex server keeps the episode number Plex lists for each file, and Write .plexmatch Files now plans
   from those numbers instead of reading each series from Plex again. A series that Plex shows in
@@ -2691,6 +2716,33 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A subtitle track inside a video shows the green check only once its text is checked.**
+  The cleaner, the checks for long lines and text errors, and the language check never ran on a
+  track, yet its row showed the green check. The row now shows Not all checked until Tabularr has
+  read the track's text, which it does when it checks the track against the audio, so the video is
+  read only once.
+- **UI — A subtitle whose language Tabularr could not tell no longer shows the green check.** A
+  subtitle whose text was too short or mixed to tell its language, or whose tag names a language
+  Tabularr cannot recognize, now shows Language unclear or Language not checked, and the Alerts
+  filter finds it under Not All Checked.
+- **UI — A New Subtitles row shows a speed change that its checks agree on once.** A row whose
+  video length, timing comparison, and check against the audio all found Speed 23.976 to 25 showed
+  that label three times. It now shows one label, whose tooltip names each check that found the
+  change, with Basic Sync and Sync to Audio beside it, and the strip of Edit Subtitles shows the same.
+- **Processing — New Subtitles compares a subtitle only with one that the audio found in sync.** Two
+  subtitles off by the same amount lined up with each other, so the timing comparison called the new
+  one right or offered a Basic Sync that copied the other one's error. Another subtitle file or a
+  text track inside the video is now used for the comparison only once the check against the audio
+  found it in sync, and an image subtitle, which that check cannot read, is no longer used.
+- **Processing — Keep Company Credits keeps the credits of Scripps Networks and Closed Captioning
+  Services, Inc.** Clean Subtitle Files with its default options removed "Closed Captions provided by
+  Scripps Networks, LLC." and "Captioned by Closed Captioning Services, Inc." as ads.
+- **UI — The heading row of Run Task's folder step looks like a heading.** In Clean Subtitle Files and
+  the other tasks that run on library folders, the row that names Folder and Library was as tall as a
+  folder row, and its select-all box looked turned off although it worked. The row is now a heading's
+  height, and its box looks like the working box it is.
+- **UI — The Width box of the column builder writes every width one way.** A width from its list
+  read "90 px" while any other width read "80px", and every width now reads like "80 px".
 - **Connections — Set Episode Order in Media Servers leaves a series whose server item now belongs to
   another show.** When a person matched a series in Plex, Jellyfin, or Emby to another show after
   Tabularr last read the server, the task set the order on that other show and kept the change, and its

@@ -115,7 +115,7 @@ The heading of each group names the movie, or the show and its season, so each r
 | Already in the library | Was listed by *List Existing Subtitles* |
 | Checked in *Edit Subtitles* | Was added to the page as checked by a timing change you saved in *Edit Subtitles*. A timing change leaves a subtitle waiting now, so only a subtitle the page listed that way earlier shows it |
 
-*Alerts* says what Tabularr measured that asks for a look, each as a short label of at most three words whose tooltip holds the whole sentence, with its counts and an example. A row with many alerts wraps them onto more lines inside the column. A green check means nothing asks for a look, and its tooltip says what was measured.
+*Alerts* says what Tabularr measured that asks for a look, each as a short label of at most three words whose tooltip holds the whole sentence, with its counts and an example. A row with many alerts wraps them onto more lines inside the column. A green check means the subtitle has no problems: every check ran and found nothing, the [check against the audio](#checking-against-the-audio) included, and its tooltip says what was measured. A subtitle the audio has not checked shows *Audio not checked* in its place.
 
 Pressing an alert opens *Edit Subtitles* on the subtitle, already on the step that fixes what the alert found, and the alert's tooltip ends with the name of that step:
 
@@ -137,13 +137,16 @@ An alert you can press is a button, with the corners of the buttons beside it an
 | Lines missing 4 min | The subtitle has no lines for a minute or more in a part of the video where another subtitle of the same video in its language has many, so it may be missing the dialogue of that part. The label adds up those parts, and the tooltip names the longest of them with their times and the other subtitle. The part after the last line never counts, because the credits run there |
 | Starts after video | The first line shows up after the video has ended |
 | Runs 1.4 s late | Another subtitle of the same video starts its lines 1.4 seconds before this one does, and the tooltip names that subtitle, as [Comparing the timing with another subtitle](#comparing-the-timing-with-another-subtitle) describes. Pressing it opens *Edit Subtitles* on *Basic Sync* with that offset filled in |
-| Speed 25 to 23.976 | The lines drift steadily, as a subtitle made for a video of another frame rate does. Tabularr reads that from the video's length, or from another subtitle of the same video, which the tooltip then names. Pressing it opens *Edit Subtitles* on *Basic Sync* with that speed, and any offset, filled in |
+| Speed 25 to 23.976 | The lines drift steadily, as a subtitle made for a video of another frame rate does. Tabularr reads that from the video's length, or from another subtitle of the same video, which the tooltip then names. Pressing it opens *Edit Subtitles* on *Basic Sync* with that speed, and any offset, filled in. When the video's length, the other subtitle, and the audio find the same speed, the row shows it once, and its tooltip names each check that found it |
 | Ends 4 min 4 s late | The last line ends that long after the video does |
 | French, no tag | The subtitle's name gives no language, and its text reads as French. It is a note in a plain color beside the green check, which says what language to give the subtitle and asks for no look, because a missing language is not a wrong one. A language whose name is too long for a label shows *No language tag*, and the tooltip names the language. A subtitle too short to tell and an image subtitle never show it |
 | Reads as French | The subtitle's name says it is English, but its text reads as French. Tabularr reads the text with the same language detection, and the same certainty, as {task:1a61c5be}, so the page and the task always agree. A language whose name is too long for a label shows *Wrong language*, and the tooltip names the language. A subtitle too short to tell and an image subtitle never show it |
 | Ads found | The subtitle holds advertisements, such as a subtitle site's address or a request to rate the subtitle, which *Clean* in *Edit Subtitles* removes and *Fix* removes too. The tooltip says how many, with one of them as an example. A credit for the people or the company that made the subtitle, such as a captioning company's line, is not an advertisement, so it raises no alert. The green check's tooltip, or this alert's, counts the credits apart, because *Clean* removes them and *Fix* keeps them unless *Remove Subtitle Credits* is on |
 | Long lines | The subtitle holds cues with a line longer than the wrap length, which *Fix* in *Edit Subtitles* wraps when *Wrap Long Lines* is on. *Fix* leaves brackets, quotation marks, and music notes out of a line's length, so a line of 82 characters with two brackets is not long. The tooltip says how many, with one of them as an example. Tabularr checks this once when a subtitle file arrives, for SRT files |
 | Text errors | The subtitle holds cues with a mistake that no correct subtitle holds, such as a character that a wrong encoding broke, an escape code such as `&amp;`, an italic tag that is never closed, or the number and timing line of another cue left inside a cue's text, such as `299 00:15: 00:15:14,145`. *Fix* in *Edit Subtitles* repairs them when *Repair Text Errors* and *Subtitle Cleaning* are on, and it removes such a timing line before it measures the line, so the cue is never wrapped or counted as a long line. The tooltip says how many, with one of them as an example. A subtitle from a disc or a streaming service raises it only when it holds such a mistake. A letter that a scan of English text misread, such as a lone lowercase i that stands for I, counts only in a subtitle whose text reads as English or is too short to tell, and so does a music note that a wrong encoding turned into a question mark, such as `?if it told that i love`, which counts only when at least three lines of the subtitle start that way and it holds no music note. Tabularr checks this once when a subtitle file arrives, for SRT files |
+| Not all checked | The cleaner and the checks for long lines and text errors have not run on the subtitle, and the tooltip says why: a track inside a video whose text Tabularr has not read yet, which it reads when it checks the track against the audio, a subtitle made of pictures, whose text none of them can read, or a WebVTT file, which the cleaner does not work on. It is muted and takes the place of the green check |
+| Language unclear | Tabularr could not tell what language the text is in, because the text is too short, mixed, or close to another language, so it could not confirm the subtitle's tag. It is muted and takes the place of the green check |
+| Language not checked | The subtitle's tag names a language whose text Tabularr cannot recognize, so it could not check the language. It is muted and takes the place of the green check |
 | No cues | The subtitle holds no lines at all |
 | Not read yet | Tabularr has not read the subtitle's lines yet, which it does in the background as [When the alerts are worked out](#when-the-alerts-are-worked-out) describes |
 | Cues unreadable | Tabularr could not read the subtitle's lines, and the tooltip says why |
@@ -174,12 +177,14 @@ The *Alerts* filter groups the subtitles by the kind of alert they show, so you 
 | *Long Lines* | *Long lines* |
 | *Timing* | Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, or Speed 25 to 23.976 |
 | *Audio Sync* | Lines 2.7 s late, Lines in 3 parts, *No sync found*, or another alert of the [check against the audio](#checking-against-the-audio) |
+| *Audio Not Checked* | *Audio not checked*, and every subtitle whose check against the audio is still running |
+| *Not All Checked* | *Not all checked*, *Language unclear*, and *Language not checked* |
 | *May Be Forced* | *May be forced* |
 | *Lines Missing* | Lines missing 4 min, or any other length |
 | *No Language Tag* | French, no tag, or another language, the note that gives a language to a subtitle whose name has none |
 | *Video Changed* | *Video changed*, *Video cut*, *File replaced*, or *Timing changed* |
 | *Not Read* | *Not read yet*, *No cues*, *Cues unreadable*, or *Video not measured*, and every subtitle Tabularr has not read yet |
-| *No Alerts* | The green check |
+| *No Alerts* | The green check, which only a subtitle that every check found right shows |
 
 The menu always lists every kind with the number of subtitles under it, and a kind with no subtitle shows 0 in a muted color, so a check such as *Reads as Another Language* is still there while no subtitle reads as another language. A subtitle with several alerts is under each of their kinds. The counts beside *Status*, the pages under the list, and *Select All Shown* follow the kind you chose, as they follow *Language*, and so does the list when a subtitle arrives or the background task reads one.
 
@@ -189,8 +194,9 @@ Tabularr compares the timing of each subtitle on the page with another subtitle 
 
 1. A text subtitle track inside the video whose lines Tabularr has already read, such as for *Edit Tracks* or for an earlier row.
 2. Another subtitle file beside the video.
-3. An image subtitle track inside the video, such as the PGS subtitles of a Blu-ray, whose timing Tabularr has already read. An image subtitle has no text Tabularr can read, so it is compared by when each of its images appears and disappears.
-4. A subtitle track inside the video that Tabularr has not read yet, a text track before an image subtitle. Reading it means reading the whole video once, so the row says *Timing check running* while Tabularr reads it in the background, and it changes by itself when the reading is done.
+3. A text subtitle track inside the video that Tabularr has not read yet. Reading it means reading the whole video once, so the row says *Timing check running* while Tabularr reads it in the background, and it changes by itself when the reading is done.
+
+Tabularr uses another subtitle only once the [check against the audio](#checking-against-the-audio) found it in sync, whatever kind it is, because two subtitles that are off by the same amount line up with each other, and the comparison would then call this one right. While {setting:speech_sync.new_subtitles} is *For Every New Subtitle*, Tabularr asks for the check of another subtitle it has not checked yet and passes that subtitle over until the check is done, and a subtitle the check found off is never used. An image subtitle, such as the PGS subtitles of a Blu-ray, has no text whose times the check reads, so it is never used. When no checked subtitle is left, the row says nothing about this comparison, and the check of this subtitle against the audio decides.
 
 Within each of these, Tabularr prefers, in this order:
 
@@ -198,7 +204,7 @@ Within each of these, Tabularr prefers, in this order:
 2. A subtitle that is neither forced nor for the hearing impaired.
 3. The subtitle with the most lines.
 
-A commentary is never used. A text subtitle with so few lines beside this one that it may be a forced subtitle counts only when this subtitle lines up with it, because it holds only signs and the dialogue in another language, so finding too few lines in common with it says nothing about this subtitle's timing. An image subtitle comes after the text subtitles because text agrees line by line, while images agree only by their timing, and an image subtitle that shows only the signs of a video has too few images to tell, so the row then says nothing about the timing rather than guess.
+A commentary is never used. A text subtitle with so few lines beside this one that it may be a forced subtitle counts only when this subtitle lines up with it, because it holds only signs and the dialogue in another language, so finding too few lines in common with it says nothing about this subtitle's timing.
 
 Two subtitles in the same language are compared line by line: a line of this subtitle agrees when the same words start and end within half a second of the same words in the other one. Subtitles in different languages are compared by when their lines start and stop, which still lines up, because both follow the same speech. Either way, Tabularr tries every offset up to ten minutes in each direction, and every speed that *Basic Sync* offers, and keeps the one that lines up the most lines. A subtitle that is more than ten minutes off gets no answer, so its row says nothing about the timing rather than name an offset or a speed that Tabularr can't be sure of. Lines that one subtitle has and the other lacks, such as the credits or the hearing impaired descriptions, change nothing.
 
@@ -234,7 +240,7 @@ Tabularr also listens to the video, because the subtitle the timing check compar
 
 *No sync found*, *Too few lines*, *Only a dub*, and *Audio not read* are drawn in lighter text, because they leave nothing to do, so they do not look like the *Sync to Audio* button beside a subtitle whose check found a change. Each still opens *Sync to Audio* when you click it.
 
-A subtitle whose lines already start with the speech gets no alert, and the green check's tooltip says so. Any of the alerts above takes the green check away, because a check that found nothing it could be sure of confirmed nothing either, so you still look at the subtitle yourself. The alert of this check stands after the timing alerts, such as Stops at 79%, and before the others, such as *Lines missing*, and beside *May be forced* only an alert of a change shows, because *May be forced* already says that the subtitle has few lines.
+A subtitle whose lines already start with the speech gets no alert, and the green check's tooltip says so. A subtitle the audio has not checked shows *Audio not checked* in a muted color in place of the green check, and its tooltip says why, such as that the setting is *When Asked*. *Check Against Audio* beside it asks for the check. Any of the alerts above takes the green check away, because a check that found nothing it could be sure of confirmed nothing either, so you still look at the subtitle yourself. The alert of this check stands after the timing alerts, such as Stops at 79%, and before the others, such as *Lines missing*, and beside *May be forced* only an alert of a change shows, because *May be forced* already says that the subtitle has few lines.
 
 - *Check Against Audio* on a row asks for a check of that subtitle, and the row says *Checking against the audio* until the check ends. While it waits, the row shows no green check and is not under *No Alerts*, because the check may still find that the lines need a sync.
 - *Sync to Audio* on a row with an alert of this check opens the [Sync to Audio](edit-subtitles.md#sync-to-audio) step, which shows what the check found and writes it when you click *Sync*.
@@ -242,7 +248,7 @@ A subtitle whose lines already start with the speech gets no alert, and the gree
 
 A check reads the whole video file once, so Tabularr checks one video at a time, never during a library scan, and keeps what it read, the video's audio reading, for the number of days that {setting:speech_profiles.keep_days} sets. It changes no file by itself, except a subtitle from Bazarr while {setting:speech_sync.bazarr_write} is on, and only while its row still waits.
 
-While the setting is *For Every New Subtitle*, a text track inside the video is used for the timing check only after the check against the audio found it in sync, so a track that is off itself never makes a new subtitle look wrong.
+Another subtitle of the video is used for the timing check only after the check against the audio found it in sync, as [Comparing the timing with another subtitle](#comparing-the-timing-with-another-subtitle) says, so a subtitle that is off itself never makes a new subtitle look right or wrong.
 
 ## Checking a subtitle
 

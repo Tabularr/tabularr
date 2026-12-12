@@ -23,6 +23,7 @@ use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Speech\SpeechCheckExamples;
+use Tests\Support\Subtitles\SubtitleTextLanguages;
 
 /**
  * A New Subtitles row whose checks find the same speed change shows it in one chip, with the
@@ -55,7 +56,7 @@ final class NewSubtitleSpeedChipsTest extends TestCase
 
     public function testTheLengthCheckAloneShowsItsOwnChip(): void
     {
-        self::assertSame(['Speed 23.976 to 25', 'Basic Sync', 'Check Against Audio'], self::alertCells(self::row(false, null)));
+        self::assertSame(['Speed 23.976 to 25', 'Basic Sync', 'Audio not checked', 'Check Against Audio'], self::alertCells(self::row(false, null)));
     }
 
     /** The alerts and buttons of the row's Alerts column, in their order, as their text reads. */
@@ -77,7 +78,7 @@ final class NewSubtitleSpeedChipsTest extends TestCase
         $comparison = $compared
             ? SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, 0, SubtitleSpeed::FilmToPal, 412, 450, 430, 0.85), 'the English subtitle already in the library', 'file:41', 5)
             : null;
-        $facts = SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, (int) (self::VIDEO_MS * 25 / 23.976), 0, '', ''), self::VIDEO_MS, 25.0, comparison: $comparison);
+        $facts = SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, (int) (self::VIDEO_MS * 25 / 23.976), 0, '', ''), self::VIDEO_MS, 25.0, comparison: $comparison, language: SubtitleTextLanguages::english());
 
         return NewSubtitleAlerts::of(NewSubtitleReason::New, $facts, $speech);
     }

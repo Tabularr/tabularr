@@ -53,16 +53,17 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
             ]);
         }
         $this->db->exec('UPDATE media_files SET library_id = 1');
-        // No check against the audio is asked for by itself, because a check that waits keeps a
-        // row from the green check, and these rows are about what the read of the text finds.
+        // No check against the audio is asked for by itself, because these rows are about what
+        // the read of the text finds, so each row the audio has not checked is Audio Not Checked.
         $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en', SpeechCheckSetting::KEY => SpeechCheckSetting::WhenAsked->value]);
         $this->replaceService(SubtitleComparisonService::class, new FixedSubtitleComparisons(SubtitleComparison::noReference(time())));
     }
 
     /**
      * Before the run, the page draws both rows as not read yet and asks for them after it draws.
-     * After it, the page draws the English row's green check and the Spanish row's language alert
-     * with nothing left to ask for, so no request follows the drawing.
+     * After it, the page draws the English row's Audio not checked, because When Asked has checked
+     * nothing against the audio, and the Spanish row's language alert with nothing left to ask
+     * for, so no request follows the drawing.
      */
     public function testThePageDrawsEachRowsAlertsWithNoReadAfterItOnceTheJobHasRun(): void
     {
@@ -74,10 +75,11 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
         self::assertSame('Read 2 new subtitles. Their alerts show on the New Subtitles page.', $message);
         $after = $this->page();
         self::assertStringNotContainsString('data-unread', $after, 'No row asks for a read after the page draws.');
-        self::assertStringContainsString('class="ns-ok"', $this->rowOf(self::ENGLISH, $after));
+        self::assertStringNotContainsString('class="ns-ok"', $this->rowOf(self::ENGLISH, $after));
+        self::assertStringContainsString('Audio not checked', $this->rowOf(self::ENGLISH, $after));
         self::assertStringContainsString('Reads as Spanish', $this->rowOf(self::MISLABELED, $after));
         self::assertSame(
-            [self::ENGLISH => [NewSubtitleAlertKind::NoAlerts], self::MISLABELED => [NewSubtitleAlertKind::ReadsAsAnotherLanguage]],
+            [self::ENGLISH => [NewSubtitleAlertKind::AudioNotChecked], self::MISLABELED => [NewSubtitleAlertKind::ReadsAsAnotherLanguage, NewSubtitleAlertKind::AudioNotChecked]],
             $this->keptKinds(),
         );
     }
@@ -91,7 +93,7 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
 
         $this->db->exec("UPDATE media_new_subtitles SET listed_at = '2026-12-07 11:00:00', reason_kind = 'video_changed' WHERE id = " . self::ENGLISH);
         self::assertSame('Read 1 new subtitle. Its alerts show on the New Subtitles page.', $this->runTheTask());
-        self::assertSame([NewSubtitleAlertKind::VideoChanged], $this->keptKinds()[self::ENGLISH]);
+        self::assertSame([NewSubtitleAlertKind::AudioNotChecked, NewSubtitleAlertKind::VideoChanged], $this->keptKinds()[self::ENGLISH]);
     }
 
     /** A library scan that runs or waits keeps the run from reading, and the rows wait for the next run. */
@@ -110,14 +112,15 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
     {
         $this->service(NewSubtitlesController::class)->facts(new Request('POST', '/ui/new-subtitles/facts', body: ['ids' => [(string) self::ENGLISH]]));
 
-        self::assertSame([self::ENGLISH => [NewSubtitleAlertKind::NoAlerts]], $this->keptKinds());
+        self::assertSame([self::ENGLISH => [NewSubtitleAlertKind::AudioNotChecked]], $this->keptKinds());
         self::assertSame('Read 1 new subtitle. Its alerts show on the New Subtitles page.', $this->runTheTask());
     }
 
     /**
      * While For Every New Subtitle asks for a check against the audio by itself, the English row's
      * check waits after the run, so the row says that it waits, shows no green check, and is not
-     * under No Alerts until the check ends, because the check may still find a change.
+     * under No Alerts until the check ends, because the check may still find a change. The Alerts
+     * filter finds it under Audio Not Checked.
      */
     public function testARowWhoseCheckAgainstTheAudioWaitsShowsNoGreenCheck(): void
     {
@@ -128,7 +131,7 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
         $row = $this->rowOf(self::ENGLISH, $this->page());
         self::assertStringContainsString('Checking against the audio', $row);
         self::assertStringNotContainsString('class="ns-ok"', $row);
-        self::assertSame([], $this->keptKinds()[self::ENGLISH]);
+        self::assertSame([NewSubtitleAlertKind::AudioNotChecked], $this->keptKinds()[self::ENGLISH]);
     }
 
     /** The run's closing sentence. */

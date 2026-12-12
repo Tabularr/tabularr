@@ -15,6 +15,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Subtitles\SubtitleTextLanguages;
 
 /**
  * Every waiting row of New Subtitles shows the same buttons in the same places: Delete and
@@ -98,7 +99,7 @@ final class NewSubtitleRowButtonsKeepTheirPlacesTest extends TestCase
     private static function row(NewSubtitleSource $source, bool $asksManager, bool $managerConnected, ?int $track = null): string
     {
         $listing = new NewSubtitleListing(8, 108, $track, 'Show - S01E08.en.srt', '/media/tv/Show/Show - S01E08.en.srt', $source, NewSubtitleReason::New, '2026-11-28 10:00:00', null, 1, 'Show', 2020, 'series', 1, 8);
-        $pageRow = new NewSubtitlePageRow($listing, NewSubtitlesView::Waiting, '', 'en', 'English', false, false, false, '', '', NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(null, null, null)), asksManager: $asksManager, managerConnected: $managerConnected);
+        $pageRow = new NewSubtitlePageRow($listing, NewSubtitlesView::Waiting, '', 'en', 'English', false, false, false, '', '', NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(null, null, null, language: SubtitleTextLanguages::english())), asksManager: $asksManager, managerConnected: $managerConnected);
         $dateFormatter = null;
         ob_start();
         include self::ROW;
