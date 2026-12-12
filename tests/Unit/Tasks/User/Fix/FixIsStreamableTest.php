@@ -13,7 +13,6 @@ use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Contracts\RemuxProcessorInterface;
-use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Utils\RemuxProcessorResolver;
 use App\Tasks\Batch\Models\FileSource;
@@ -41,7 +40,7 @@ use PHPUnit\Framework\TestCase;
 #[AllowMockObjectsWithoutExpectations]
 final class FixIsStreamableTest extends TestCase
 {
-    /** @var MediaInfoService&Stub */
+    /** @var MediaInfoService&Stub|MediaInfoService&MockObject */
     private MediaInfoService $mediainfoService;
     /** @var RemuxProcessorResolver&MockObject */
     private RemuxProcessorResolver $remuxResolver;
@@ -58,11 +57,8 @@ final class FixIsStreamableTest extends TestCase
     }
 
     /** @return Result<mixed> */
-    private function process(bool $dryRun = false, ?TaskRunFileFactory $factory = null, string $path = '/library/Show/S01E01.mkv'): Result
+    private function process(bool $dryRun = false, string $path = '/library/Show/S01E01.mkv'): Result
     {
-        $taskRunFileFactory = self::createStub(TaskRunFileFactory::class);
-        $taskRunFileFactory->method('createTaskRunFile')->willReturn(new TaskRunFile('/tmp/out.tmp.mkv'));
-
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
         $config->method('runOptions')->willReturn($runOptions);
@@ -79,7 +75,6 @@ final class FixIsStreamableTest extends TestCase
             self::createStub(ResultHandler::class),
             $this->mediainfoService,
             $this->remuxResolver,
-            $factory ?? $taskRunFileFactory,
             \Tests\Support\Tasks\LiveFileQueryFactory::create(),
         );
 
@@ -108,7 +103,6 @@ final class FixIsStreamableTest extends TestCase
             self::createStub(ResultHandler::class),
             $mediainfo,
             $this->remuxResolver,
-            self::createStub(TaskRunFileFactory::class),
             \Tests\Support\Tasks\LiveFileQueryFactory::create(),
         );
 
@@ -137,10 +131,8 @@ final class FixIsStreamableTest extends TestCase
     public function testASuccessfulRemuxEmitsChangedAndNeedsUpdate(): void
     {
         // Original: not streamable. Temp after remux: streamable.
-        $this->mediainfoService->method('getMediaInfo')->willReturnOnConsecutiveCalls(
-            Result::successWithObject($this->record(false), 'ok'),
-            Result::successWithObject($this->record(true), 'ok'),
-        );
+        $this->mediainfoService->method('getMediaInfo')->willReturn(Result::successWithObject($this->record(false), 'ok'));
+        $this->mediainfoService->method('getMediaInfoForPathInMemory')->willReturn(Result::successWithObject($this->record(true), 'ok'));
 
         $processor = $this->createMock(RemuxProcessorInterface::class);
         $processor->method('remux')->willReturn(Result::success());
@@ -160,6 +152,34 @@ final class FixIsStreamableTest extends TestCase
     }
 
     /**
+     * The rebuilt file is a temporary output that no library lists, so the task reads it from the
+     * disk. Asking for its stored MediaInfo first found no row, which wrote an error line to the
+     * task log and the Events page for every file the task made streamable.
+     */
+    public function testTheRebuiltFileIsReadFromTheDiskRatherThanAskedForItsStoredMediaInfo(): void
+    {
+        $mediainfo = $this->createMock(MediaInfoService::class);
+        $mediainfo->expects($this->once())->method('getMediaInfo')
+            ->with(self::callback(static fn(TaskRunFile $file): bool => basename($file->getRealPath()) === 'S01E01.mkv'))
+            ->willReturn(Result::successWithObject($this->record(false)));
+        $mediainfo->expects($this->once())->method('getMediaInfoForPathInMemory')
+            ->with('/tmp/out.tmp.mkv')
+            ->willReturn(Result::successWithObject($this->record(true)));
+        $this->mediainfoService = $mediainfo;
+        $processor = self::createStub(RemuxProcessorInterface::class);
+        $processor->method('remux')->willReturn(Result::success());
+        $processor->method('finalize')->willReturn(Result::success());
+        $this->remuxResolver->method('resolvePrimaryProcessor')->willReturn($processor);
+        $this->remuxResolver->method('resolveTempFile')->willReturn('/tmp/out.tmp.mkv');
+
+        $result = $this->process();
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertInstanceOf(ProcessOutcome::class, $result->getValue());
+        self::assertTrue($result->getValue()->changed);
+    }
+
+    /**
  * A dry-run test proves the task stops EARLY; it can never prove the opposite
  * direction. That a real run hands the resolved processor this run's options. The
  * remux processors are container singletons one worker reuses for every job it
@@ -172,10 +192,8 @@ final class FixIsStreamableTest extends TestCase
  */
     public function testTheRunOptionsAndTheStagingDecisionReachTheResolvedProcessor(): void
     {
-        $this->mediainfoService->method('getMediaInfo')->willReturnOnConsecutiveCalls(
-            Result::successWithObject($this->record(false), 'ok'),
-            Result::successWithObject($this->record(true), 'ok'),
-        );
+        $this->mediainfoService->method('getMediaInfo')->willReturn(Result::successWithObject($this->record(false), 'ok'));
+        $this->mediainfoService->method('getMediaInfoForPathInMemory')->willReturn(Result::successWithObject($this->record(true), 'ok'));
 
         $processor = $this->createMock(RemuxProcessorInterface::class);
         $processor->method('remux')->willReturn(Result::success());
@@ -186,9 +204,6 @@ final class FixIsStreamableTest extends TestCase
 
         $this->remuxResolver->method('resolvePrimaryProcessor')->willReturn($processor);
         $this->remuxResolver->method('resolveTempFile')->willReturn('/tmp/out.tmp.mkv');
-
-        $taskRunFileFactory = self::createStub(TaskRunFileFactory::class);
-        $taskRunFileFactory->method('createTaskRunFile')->willReturn(new TaskRunFile('/tmp/out.tmp.mkv'));
 
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
@@ -204,7 +219,6 @@ final class FixIsStreamableTest extends TestCase
             self::createStub(ResultHandler::class),
             $this->mediainfoService,
             $this->remuxResolver,
-            $taskRunFileFactory,
             \Tests\Support\Tasks\LiveFileQueryFactory::create(),
         );
 
@@ -218,6 +232,8 @@ final class FixIsStreamableTest extends TestCase
     public function testARemuxThatDoesNotMakeItStreamableIsFailure(): void
     {
         $this->mediainfoService->method('getMediaInfo')
+            ->willReturn(Result::successWithObject($this->record(false), 'ok'));
+        $this->mediainfoService->method('getMediaInfoForPathInMemory')
             ->willReturn(Result::successWithObject($this->record(false), 'ok'));
 
         $processor = $this->createMock(RemuxProcessorInterface::class);
@@ -242,10 +258,8 @@ final class FixIsStreamableTest extends TestCase
 
     public function testMissingGeneralMetadataStillRequiresAStreamableRebuild(): void
     {
-        $this->mediainfoService->method('getMediaInfo')->willReturnOnConsecutiveCalls(
-            Result::successWithObject(new MediaInfoRecord()),
-            Result::successWithObject($this->record(true)),
-        );
+        $this->mediainfoService->method('getMediaInfo')->willReturn(Result::successWithObject(new MediaInfoRecord()));
+        $this->mediainfoService->method('getMediaInfoForPathInMemory')->willReturn(Result::successWithObject($this->record(true)));
         $processor = $this->createMock(RemuxProcessorInterface::class);
         $processor->expects(self::once())->method('remux')->willReturn(Result::success());
         $processor->expects(self::once())->method('finalize')->willReturn(Result::success());
@@ -312,7 +326,6 @@ final class FixIsStreamableTest extends TestCase
         yield 'changed' => ['changed', 'Moved the track list to the start of the file', false, true, false, false];
         yield 'source' => ['source', 'Could not read the MediaInfo', true, false, false, false];
         yield 'remux' => ['remux', 'Could not remux the file', true, false, false, false];
-        yield 'dependency' => ['dependency', 'Could not read the output file', true, false, false, false];
         yield 'output' => ['output', 'Could not read the output file', true, false, false, false];
         yield 'validation' => ['validation', 'The output is still not streamable', true, false, false, false];
         yield 'install' => ['install', 'Could not install the fixed file', true, false, false, false];
@@ -324,23 +337,14 @@ final class FixIsStreamableTest extends TestCase
     {
         $tool = Result::commandFailure('tool said /library/broken.mkv');
         self::assertTrue($tool->isFailure());
-        $this->mediainfoService->method('getMediaInfo')->willReturnOnConsecutiveCalls(
-            $stage === 'source' ? $tool : Result::successWithObject($this->record($stage === 'unchanged')),
-            $stage === 'output' ? $tool : Result::successWithObject($this->record($stage !== 'validation')),
-        );
-        $this->mediainfoService->method('getMediaInfoForPathInMemory')->willReturn($tool);
+        $this->mediainfoService->method('getMediaInfo')->willReturn($stage === 'source' ? $tool : Result::successWithObject($this->record($stage === 'unchanged')));
+        $this->mediainfoService->method('getMediaInfoForPathInMemory')->willReturn($stage === 'output' ? $tool : Result::successWithObject($this->record($stage !== 'validation')));
         $processor = self::createStub(RemuxProcessorInterface::class);
         $processor->method('remux')->willReturn($stage === 'remux' ? $tool : Result::success());
         $processor->method('finalize')->willReturn($stage === 'install' ? $tool : Result::success());
         $this->remuxResolver->expects(in_array($stage, ['unchanged', 'dry run', 'source'], true) ? self::never() : self::once())->method('resolvePrimaryProcessor')->willReturn($processor);
         $this->remuxResolver->method('resolveTempFile')->willReturn('/tmp/output.mkv');
-        $factory = self::createStub(TaskRunFileFactory::class);
-        if ($stage === 'dependency') {
-            $factory->method('createTaskRunFile')->willThrowException(new \DI\DependencyException('tool said /library/broken.mkv'));
-        } else {
-            $factory->method('createTaskRunFile')->willReturn(new TaskRunFile('/tmp/output.mkv'));
-        }
-        $result = $this->process(dryRun: $wouldChange, factory: $factory);
+        $result = $this->process(dryRun: $wouldChange);
 
         if ($failed) {
             self::assertTrue($result->isFailure());
