@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
-use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\Migration\Steps\V320MediaServerLibraryOrdersCounted;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\Schema\TableChangeCounts;
@@ -26,7 +25,7 @@ final class V320MediaServerLibraryOrdersCountedTest extends LibraryMutationDatab
         $tables = (new \ReflectionClassConstant(V320MediaServerLibraryOrdersCounted::class, 'TABLES'))->getValue();
         self::assertIsArray($tables);
         self::assertSame(TableChangeCounts::MAIN['mediaserver_libraries'], $tables['mediaserver_libraries'] ?? null);
-        self::assertSame(SchemaMigrator::SCHEMA_VERSION, (new V320MediaServerLibraryOrdersCounted())->targetVersion(), 'The step is the newest, so the schema version is its own.');
+        self::assertSame(320, (new V320MediaServerLibraryOrdersCounted())->targetVersion());
     }
 
     public function testAChangeToALibrarysEpisodeOrderMovesTheCount(): void
