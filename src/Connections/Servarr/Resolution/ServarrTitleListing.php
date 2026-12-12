@@ -19,7 +19,9 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 
 /**
  * Whether Sonarr, Radarr or Lidarr lists a title's item at a folder, read by the id the title's
- * `mediamanager_titles` row stores for the connection serving that folder.
+ * `mediamanager_titles` row stores for the connection serving that folder, and whether Sonarr or
+ * Radarr holds a title at its own folder now, read through {@see ServarrTitleResolver} without
+ * sending the folder a moved title owes.
  *
  * Sonarr and Radarr answer with the series' or movie's own path. Lidarr keeps no album path, so
  * an album is listed at the folder that holds one of its track files, or holds the disc folder
@@ -33,6 +35,7 @@ final readonly class ServarrTitleListing implements MediaManagerTitleListing
         private ServarrItemClient               $items,
         private LidarrTrackFileClient           $trackFiles,
         private ResultHandler                   $resultHandler,
+        private ServarrTitleResolver            $resolver,
     ) {}
 
     public function types(): array
@@ -81,6 +84,24 @@ final readonly class ServarrTitleListing implements MediaManagerTitleListing
             LogText::name($context->getConnectionName()) . ' lists ' . LogText::name($context->getEntityLabel()) . ' ' . $remoteId . ' at "' . LogText::path($servicePath) . '".',
             LogLevel::Debug,
         );
+    }
+
+    public function holdsTitle(string $titlePath): Result
+    {
+        $context = $this->contexts->create($titlePath);
+        if ($context === null || $context->isLidarr()) {
+            return Result::successWithBool(false, 'No Sonarr or Radarr connection serves "' . LogText::path($titlePath) . '".', LogLevel::Debug);
+        }
+        $found = $this->resolver->resolve($context, $titlePath, sendOwedFolder: false);
+        if ($found->isSuccess()) {
+            return Result::successWithBool(true, LogText::name($context->getConnectionName()) . ' holds "' . LogText::path($titlePath) . '".', LogLevel::Debug);
+        }
+        // A title the service has not matched, holds at another folder, or cannot find by the folder's name is not its own here.
+        if ($found->isNoOp() || $found->isInvalidArgumentFailure()) {
+            return Result::successWithBool(false, $found->getMessage(), LogLevel::Debug)->withCause($found);
+        }
+
+        return Result::dependencyFailure(LogText::name($context->getConnectionName()) . ' did not answer whether it holds "' . LogText::path($titlePath) . '".', LogLevel::Warning)->withCause($found);
     }
 
     private function listsAlbumAt(ServarrContext $context, int $albumId, int $artistId, ServarrTitlePath $paths, string $folder): bool

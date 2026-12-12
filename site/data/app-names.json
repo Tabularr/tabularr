@@ -2617,6 +2617,9 @@
         "rename": {
             "label": "Rename"
         },
+        "rename-in-sonarr": {
+            "label": "Rename in Sonarr"
+        },
         "restore-report": {
             "label": "Restore Complete"
         },
@@ -3491,6 +3494,7 @@
         "Open Task #{}",
         "Open Task Monitor",
         "Open Viewer",
+        "Open in Sonarr",
         "Open in the Table",
         "Open in {}",
         "Open on TMDB",
@@ -3552,7 +3556,8 @@
         "Remove mapping",
         "Remove the Stored Headers",
         "Remove the Stored Token",
-        "Rename Files",
+        "Rename Files to Episode Order",
+        "Rename in Sonarr",
         "Replace Address",
         "Rescan",
         "Rescore",

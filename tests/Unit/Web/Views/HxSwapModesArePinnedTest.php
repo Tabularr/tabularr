@@ -296,6 +296,10 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/provider-match-rematch.php' => [
             ['hx-target=next .pm-rematch-results', 'innerHTML'],
         ],
+        // Rename in Sonarr's Rename draws the dialog again, saying that the task is queued.
+        'partials/rename-in-sonarr-modal.php' => [
+            ['hx-target=#rename-in-sonarr-modal', 'outerHTML'],
+        ],
         'partials/restore-report-modal.php' => [
             ['hx-target=#restore-report-slot', 'innerHTML'],
         ],
@@ -346,6 +350,8 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             // Plex's panel offers Refresh in Plex, whose answer stands beside its button.
             ['hx-target=next .pm-reach__status', 'innerHTML'],
+            // The Sonarr panel's Rename in Sonarr opens its dialog.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             // The Set panel's sentence is replaced by what the server's own list of the order gives.
             ['hx-get=(php)', 'outerHTML'],
         ],

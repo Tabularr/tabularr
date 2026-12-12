@@ -1033,7 +1033,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->order(1, 'g1', same: 2);
         $this->order(1, '', same: 1, other: 1);
         $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"}]');
-        $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, title, slug, episode_order, episode_order_name, created_at, updated_at) VALUES (1, 1, 'sonarr', 'Series 1', 'series-1', 'official', 'Aired Order', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, title, slug, episode_order, episode_order_name, created_at, updated_at) VALUES (1, 1, 'sonarr', '7', 'Series 1', 'series-1', 'official', 'Aired Order', '{$now}', '{$now}')");
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Living Room', 'jellyfin')");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1, 5, 'jellyfin', 'j', 'none', '{$now}', '{$now}')");
         $links = fn(): array => array_map(static fn(EpisodeOrderUser $user): array => [$user->logo, $user->url, $user->opens], $this->card(1)->usedBy);
@@ -1070,7 +1070,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->order(1, '', same: 1, other: 1);
         $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"},{"id":"tmdbGroup-g1","name":"The Movie Database (g1)","tmdb":"g1"}]');
         $this->exec("UPDATE metadataprovider_titles SET episode_order_source = 'media_manager' WHERE service = 'themoviedb'");
-        $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, title, episode_order, episode_order_name, created_at, updated_at) VALUES (1, 1, 'sonarr', 'Series 1', 'official', 'Aired Order', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, title, episode_order, episode_order_name, created_at, updated_at) VALUES (1, 1, 'sonarr', '7', 'Series 1', 'official', 'Aired Order', '{$now}', '{$now}')");
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Jellyfin', 'jellyfin')");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1, 5, 'jellyfin', 'j', 'j1', '{$now}', '{$now}')");
         $users = fn(): array => array_map(static fn(EpisodeOrderUser $user): array => [$user->logo, $user->line, $user->why], $this->card(1)->usedBy);
@@ -1104,6 +1104,14 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             [null, 'Sonarr numbers the files of this series in TVDB DVD Order, the episode order the series has in Sonarr, which this table has no row for.'],
             [null, 'Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.'],
         ], [array_slice($users()[1], 1), array_slice($users()[2], 1)]);
+
+        // Sonarr 4 answers no order, because it numbers every series in TVDB's aired order, the only one it knows.
+        $this->exec("UPDATE mediamanager_titles SET episode_order = NULL, episode_order_name = NULL");
+        self::assertSame([2, 'Sonarr numbers the files of this series in TVDB Aired, the episode order the series has in Sonarr.'], array_slice($users()[1], 1));
+
+        // A series Sonarr let go keeps only what Sonarr's lookup knows of it, without Sonarr's id for it, and Sonarr uses no order of it.
+        $this->exec("UPDATE mediamanager_titles SET remote_id = NULL");
+        self::assertSame([EpisodeOrderUser::TABULARR, 'jellyfin', 'plex'], array_column($users(), 0));
     }
 
     /**

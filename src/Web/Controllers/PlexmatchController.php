@@ -25,9 +25,11 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\RenameInSonarrPreview;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\NfoScheduleOffer;
+use App\Web\Services\RenameInSonarr;
 use App\Web\Services\TaskLiveNotices;
 use App\Web\Templating\ViewRenderer;
 
@@ -48,6 +50,7 @@ final class PlexmatchController
         private readonly ViewRenderer $viewRenderer,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
+        private readonly RenameInSonarr $renameInSonarr,
     ) {}
 
     /** GET /partials/title/{id}/plexmatch, nothing where the app wrote no file. */
@@ -104,6 +107,49 @@ final class PlexmatchController
         }
 
         return Response::html(InlineStatus::html($queued, StatusTone::Success, small: true, attributes: ['role' => 'status', 'data-order-waiting' => '']));
+    }
+
+    /**
+     * GET /partials/title/{id}/rename-in-sonarr, the dialog the Sonarr panel's Rename in Sonarr
+     * opens, with the names Sonarr would give the files named for other episodes.
+     */
+    public function renameInSonarr(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(InlineStatus::error('Invalid title ID.', small: true), 400);
+        }
+        $preview = $this->renameInSonarr->preview($titleId)->log($this->resultHandler, __METHOD__);
+        if ($preview->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($preview), small: true), 500);
+        }
+
+        return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', ['titleId' => $titleId, 'preview' => $preview->getValue()]));
+    }
+
+    /**
+     * POST /ui/title/{id}/rename-in-sonarr, Rename in Sonarr's Rename: starts Rename Files in Media
+     * Manager on the files the dialog listed for a new name, and draws the dialog again saying so.
+     */
+    public function startRenameInSonarr(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(InlineStatus::error('Invalid title ID.', small: true), 400);
+        }
+        $ids = array_values(array_filter(array_map(intval(...), explode(',', $request->getStringInput('file_ids'))), static fn(int $id): bool => $id > 0));
+        $started = $this->renameInSonarr->start($titleId, $ids)->log($this->resultHandler, __METHOD__);
+        $preview = $this->renameInSonarr->preview($titleId)->log($this->resultHandler, __METHOD__);
+        if ($started->isFailure()) {
+            $this->logger->notice('Rename in Sonarr was not queued title=' . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));
+        }
+
+        return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', [
+            'titleId' => $titleId,
+            'preview' => $preview->isSuccess() ? $preview->getValue() : RenameInSonarrPreview::noAnswer(),
+            'queued'  => $started->isSuccess() ? 'Rename Files in Media Manager is queued for these files.' : '',
+            'error'   => $started->isFailure() ? ReaderMessage::of($started) : '',
+        ]));
     }
 
     /** GET /partials/tasks/live-notices?task_key=, what a connected app does to the task's work now. */

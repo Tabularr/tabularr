@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Services;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Library\Paths\TitlePathResolver;
+use App\MediaManager\MediaManagerFileRenamer;
+use App\MediaManager\MediaManagerFileRenamers;
+use App\MediaManager\MediaManagerTitles;
+use App\MediaManager\Models\MediaManagerRenameAdjustments;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
+use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
+use App\MetadataProvider\EpisodeMap\FileNamedOtherwise;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\User\Rename\RenameFilesInMediaManager;
+use App\Web\Presenters\RenameInSonarrPreview;
+use App\Web\Presenters\RenameInSonarrRow;
+
+/**
+ * Rename in Sonarr, the action of an Episode Matching card's Sonarr panel: the names Sonarr would
+ * give the files of a series named for other episodes than the ones it has them under, read from
+ * Sonarr's own rename preview, and Rename Files in Media Manager started on those files alone.
+ *
+ * A file a person decided holds another episode than Sonarr's is listed only once Sonarr has it
+ * under that episode, which the name Sonarr gives it tells, because a person moves it there in
+ * Sonarr's Manage Episodes, and renaming it before would give it the name of the wrong episode.
+ * Opening the dialog asks Sonarr once, and a page asks it nothing.
+ */
+final readonly class RenameInSonarr
+{
+    public function __construct(
+        private EpisodeMapRepository $map,
+        private TitlePathResolver $titlePaths,
+        private MediaManagerTitles $titles,
+        private MediaManagerFileRenamers $renamers,
+        private TaskHandler $taskHandler,
+        private TaskRegistry $taskRegistry,
+        private ResultHandler $resultHandler,
+    ) {}
+
+    /**
+     * What the dialog lists for the series, from Sonarr's rename preview.
+     *
+     * @return Result<RenameInSonarrPreview>
+     */
+    public function preview(int $titleId): Result
+    {
+        $files = $this->files($titleId);
+        if ($files->isFailure()) {
+            return $files;
+        }
+        if ($files->getValue() === []) {
+            return Result::successWithObject(RenameInSonarrPreview::none(), 'No file to rename in Sonarr.', LogLevel::Debug);
+        }
+        $first = $files->getValue()[0];
+        $resolved = $this->titles->resolveTitle($this->titlePaths->getTitlePath($first->path))->log($this->resultHandler, __METHOD__);
+        $renamer = $resolved->isSuccess() ? $this->renamers->forType($resolved->getValue()->type()) : null;
+        if (!$renamer instanceof MediaManagerFileRenamer) {
+            return Result::successWithObject(RenameInSonarrPreview::noAnswer(), 'Sonarr gave no title to rename in.', LogLevel::Notice);
+        }
+        $plan = $renamer->planRenames(
+            $resolved->getValue(),
+            array_map(static fn(FileNamedOtherwise $file): TaskRunFile => new TaskRunFile($file->path), $files->getValue()),
+            new MediaManagerRenameAdjustments(),
+            false,
+        )->log($this->resultHandler, __METHOD__);
+        if ($plan->isFailure()) {
+            return Result::successWithObject(RenameInSonarrPreview::noAnswer(), 'Sonarr gave no rename preview.', LogLevel::Notice);
+        }
+        $rows = [];
+        foreach ($files->getValue() as $file) {
+            $rename = $plan->getValue()[$file->path] ?? null;
+            $newName = $rename === null ? '' : ($rename->skipReason === null ? basename(str_replace('\\', '/', $rename->newPath)) : '');
+            // A file a person decided holds another episode waits until Sonarr has it there, which the name Sonarr gives it says.
+            if ($file->chosen !== '' && !EpisodeMatchRun::sameEpisodeName($file->chosen, EpisodeMatchRun::titleText($newName !== '' ? $newName : $file->fileName))) {
+                continue;
+            }
+            $rows[] = new RenameInSonarrRow($file->fileId, $file->fileName, $newName, $rename !== null ? $rename->skipReason ?? '' : '');
+        }
+
+        return Result::successWithObject(new RenameInSonarrPreview($rows), 'Rename in Sonarr previewed.', LogLevel::Debug);
+    }
+
+    /**
+     * Starts Rename Files in Media Manager on these files of the series, among those Rename in
+     * Sonarr covers, never on another file of it.
+     *
+     * @param list<int> $fileIds
+     * @return Result<mixed>
+     */
+    public function start(int $titleId, array $fileIds): Result
+    {
+        $files = $this->files($titleId);
+        if ($files->isFailure()) {
+            return $files;
+        }
+        $covered = array_map(static fn(FileNamedOtherwise $file): int => $file->fileId, $files->getValue());
+        $ids = array_values(array_intersect($covered, $fileIds));
+        if ($ids === []) {
+            return Result::invalidArgumentFailure('No file of this series is left to rename in Sonarr.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->taskHandler->launch([
+            'task_key'       => $this->taskRegistry->keyFor(RenameFilesInMediaManager::class),
+            'media_file_ids' => $ids,
+            'trigger_source' => 'manual',
+        ]);
+    }
+
+    /** @return Result<list<FileNamedOtherwise>> */
+    private function files(int $titleId): Result
+    {
+        $files = $this->map->namedOtherwiseFiles([$titleId]);
+
+        return $files->isFailure()
+            ? Result::databaseFailure('The files of the series could not be read.')->withCategory(LogCategory::forClass(self::class))
+            : Result::successWithArray($files->getValue()[$titleId] ?? [], 'Files to rename in Sonarr read.', LogLevel::Debug);
+    }
+}

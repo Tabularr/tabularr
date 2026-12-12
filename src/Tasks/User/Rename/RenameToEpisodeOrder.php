@@ -23,6 +23,8 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarMove;
+use App\MediaManager\MediaManagerPathContexts;
+use App\MediaManager\MediaManagerTitleListings;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Plexmatch\PlexmatchNumbers;
 use App\MediaServer\SeriesWriters\SeriesWriters;
@@ -33,6 +35,7 @@ use App\MetadataProvider\EpisodeRename\EpisodeRenamePlanner;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameState;
 use App\MetadataProvider\EpisodeRename\SeriesRenamePlan;
+use App\MetadataProvider\EpisodeRename\SeriesRenameStop;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
@@ -147,6 +150,9 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     #[SkipReason(when: 'Sonarr manages the series and names its files by TVDB\'s episode numbers, so it would rename them back to those numbers.', blocked: true)]
     private const string NAMED_BY = '{manager} manages this series and would rename its files back';
 
+    #[SkipReason(when: 'Sonarr serves the series\' folder and did not answer when the task asked whether it still manages the series, so the task cannot know whether Sonarr would rename the files back.', blocked: true)]
+    private const string UNANSWERED = '{manager} did not answer, so Tabularr cannot tell whether it still manages this series';
+
     #[SkipReason(when: 'The series has no match on the provider Tabularr numbers it by, or the order was not fetched for it. What is missing follows the reason.', blocked: true)]
     private const string NO_ORDER = 'The series has no such order';
 
@@ -245,6 +251,9 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     /** @var list<string> The series whose `.plexmatch` is not the app's, by name. */
     private array $foreign = [];
 
+    /** @var array<int, Result<bool>> Whether the media manager serving each series' folder holds it now, by title, asked once a run. */
+    private array $held = [];
+
     /** The NFO files that moved with their videos, or would. */
     private int $nfoFiles = 0;
 
@@ -261,6 +270,8 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         private readonly SidecarFiles $sidecarFiles,
         private readonly FollowingSidecars $followingSidecars,
         private readonly PlexmatchNumbers $plexmatchNumbers,
+        private readonly MediaManagerPathContexts $managers,
+        private readonly MediaManagerTitleListings $listings,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -278,6 +289,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     public function beforeRun(array $files): void
     {
         $this->run = null;
+        $this->held = [];
         $this->notReady = null;
         $this->renumbered = 0;
         $this->nfoFiles = 0;
@@ -409,9 +421,11 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
             return ItemResult::skipped(TaskSkip::of(self::NOT_READ));
         }
         if ($plan->stop !== null && $plan->stop->state === null) {
-            return ItemResult::skipped($plan->stop->who !== ''
-                ? TaskSkip::of(self::NAMED_BY, manager: $plan->stop->who)
-                : TaskSkip::of(self::NO_ORDER)->withDetail(FileReportDetail::text($plan->stop->reason)));
+            return ItemResult::skipped(match (true) {
+                $plan->stop->unanswered => TaskSkip::of(self::UNANSWERED, manager: $plan->stop->who),
+                $plan->stop->who !== '' => TaskSkip::of(self::NAMED_BY, manager: $plan->stop->who),
+                default                 => TaskSkip::of(self::NO_ORDER)->withDetail(FileReportDetail::text($plan->stop->reason)),
+            });
         }
         $file = $plan->file($path);
         if ($file === null) {
@@ -737,7 +751,34 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
             LongNamesTaskOption::override($this->taskRunOptions),
         )->log($this->resultHandler, __METHOD__);
 
-        return $planned->isSuccess() ? $planned->getValue() : null;
+        return $planned->isSuccess() ? $this->stillFree($planned->getValue()) : null;
+    }
+
+    /**
+     * The plan, stopped where the media manager that serves the series' folder holds the series now,
+     * or does not answer whether it does. The stored records say a media manager let a series go
+     * only after its next read, and a person may have added the series again since, so the task asks
+     * once per series and run before it renames, and asks nothing about a series it leaves as it is.
+     */
+    private function stillFree(SeriesRenamePlan $plan): SeriesRenamePlan
+    {
+        if ($plan->stop !== null || $plan->moves === []) {
+            return $plan;
+        }
+        $manager = $this->managers->contextFor($plan->titlePath);
+        $listing = $manager === null ? null : $this->listings->forType($manager->type);
+        if ($manager === null || $listing === null) {
+            return $plan;
+        }
+        $this->held[$plan->titleId] ??= $listing->holdsTitle($plan->titlePath)->log($this->resultHandler, __METHOD__);
+        $held = $this->held[$plan->titleId];
+        $who = ConnectionTypes::find($manager->type)->label ?? $manager->type;
+
+        return match (true) {
+            $held->isFailure()  => $plan->withStop(SeriesRenameStop::unansweredBy($who)),
+            $held->getValue()   => $plan->withStop(SeriesRenameStop::namedBy($who)),
+            default             => $plan,
+        };
     }
 
     /** Why the series keeps its names, said of each of its files. */
@@ -909,7 +950,11 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     private function stopSentence(SeriesRenamePlan $plan): string
     {
         if ($plan->stop !== null && $plan->stop->state === null) {
-            return ($plan->stop->who !== '' ? $plan->stop->who . ' manages this series and would rename its files back' : $plan->stop->reason) . '.';
+            return match (true) {
+                $plan->stop->unanswered => $plan->stop->who . ' did not answer, so Tabularr cannot tell whether it still manages this series',
+                $plan->stop->who !== '' => $plan->stop->who . ' manages this series and would rename its files back',
+                default                 => $plan->stop->reason,
+            } . '.';
         }
 
         return $this->stopped($plan)->report()->summary . '.';

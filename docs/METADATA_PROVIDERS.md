@@ -1123,6 +1123,15 @@ names both episodes, so neither a card nor Set Episode Order judges the file by 
 checked. `EpisodeMapRepository::namedOtherwise()` counts those files for the warning on a series'
 card, and `playable()` gives Compare Episodes the file its Play button opens.
 
+`EpisodeMapRepository::namedOtherwiseFiles()` gives Rename in Sonarr, the dialog of the card's Sonarr
+panel, the files whose names it may change, as `FileNamedOtherwise`: a file no person decided, a file
+a person said holds Sonarr's episode, and a file a person said holds another episode, which carries
+that episode's name. Tabularr does not store which file Sonarr holds under each episode, so
+`RenameInSonarr` asks Sonarr's rename preview when the dialog opens and lists a file of another
+episode only where the name Sonarr gives it, or the name it keeps, names that episode, because Sonarr
+has it there only once a person moved it in Manage Episodes. Rename starts Rename Files in Media
+Manager on the listed files by `media_file_ids`, and nothing on a page load asks Sonarr.
+
 A file's own episode title, the words after its number with the release's tags taken off, decides
 its match where it names exactly one of the provider's episodes, by the same name or one at least
 0.85 alike, such as "The End" for "The End?", but a title that is a name and a Roman numeral, such
@@ -1508,6 +1517,11 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   button stands only where the task would write a file. The files panel is Not possible while a
   media manager manages the series, because the manager would rename the files back, and until the
   order is set in Tabularr, because a rename gives the files the numbers of the order Tabularr uses.
+  A manager manages a series while its `mediamanager_titles` row holds the manager's ID of it. A row
+  without that ID holds only what the manager's lookup by the folder's TVDB ID knows of a series it
+  does not hold, as a library scan writes after a person deleted the series in Sonarr, so the card
+  and the task read the series as free. A series manager whose row gives no episode order, such as
+  Sonarr 4, numbers the series in TVDB's aired order, the only one it knows.
 - Set in Tabularr in the Tabularr panel, offered on an order of TMDB and of TheTVDB alike, saves
   the order as the series' Episode Order through `MetadataChoiceEditor::save()`, the Metadata Choices
   dialog's own save, which `EpisodeOrderChoices` calls, and draws the card again open on its order
@@ -1717,7 +1731,7 @@ decides what each file is called and changes nothing, and the task renames in it
 
 | Rule | Why |
 |---|---|
-| A series a media manager holds is left | It would name the files back |
+| A series a media manager holds is left, and so is one whose manager holds it now or does not answer when the run asks once before it renames | It would name the files back, and the stored records say it let a series go only after its next read |
 | The order is one a pass stored, and none is fetched | A run over a library sends no request |
 | A series is renamed whole or not at all, unless it is renamed in part | Two numberings in one series show two episodes for one number |
 | In part, a file left in place keeps every other from its number, until none changes | Two files of one number play as two versions of one episode |

@@ -25,6 +25,9 @@ enum EpisodeOrderWayAction: string
     /** Fetch and count every other order of TMDB and TVDB for the series, as the card's Fetch Other Orders does. */
     case FetchOrders = 'fetch-orders';
 
+    /** Open Rename in Sonarr, which lists the names Sonarr would give the files named for other episodes. */
+    case RenameInManager = 'rename-in-manager';
+
     /** Ask the panel's Plex server to refresh the series, as Set Episode Order's Refresh in Plex does. */
     case RefreshInPlex = 'refresh-in-plex';
 }

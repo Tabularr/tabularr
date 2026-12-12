@@ -4,8 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Controllers;
 
+use App\Connections\Servarr\Models\ServarrContext;
+use App\Connections\Servarr\Models\ServarrTitleRef;
+use App\Connections\Servarr\Models\ServarrTypeMeta;
+use App\Connections\Servarr\Updates\ServarrCommandProcessor;
+use App\Connections\Servarr\Updates\ServarrFileRenameProcessor;
+use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Library\Paths\TitlePathResolver;
+use App\MediaManager\Models\MediaManagerFileRename;
 use App\MediaManager\PlexmatchWarnings;
 use App\MediaServer\Plexmatch\PlexmatchDecider;
 use App\MediaServer\Plexmatch\PlexmatchLine;
@@ -13,18 +21,25 @@ use App\MediaServer\Plexmatch\PlexmatchRecord;
 use App\MediaServer\Plexmatch\PlexmatchSeries;
 use App\MediaServer\Plexmatch\PlexmatchState;
 use App\MediaServer\Plexmatch\PlexmatchStatus;
+use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
+use App\MetadataProvider\EpisodeMap\FileNamedOtherwise;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Metadata\RemovePlexmatchFiles;
 use App\Tasks\User\Metadata\WriteNfoFiles;
 use App\Tasks\User\Metadata\WritePlexmatchFiles;
+use App\Tasks\User\Rename\RenameFilesInMediaManager;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Web\Controllers\PlexmatchController;
 use App\Web\Http\Request;
+use App\Web\Presenters\RenameInSonarrPreview;
+use App\Web\Presenters\ViewEscape;
 use App\Web\Services\NfoScheduleOffer;
+use App\Web\Services\RenameInSonarr;
 use App\Web\Services\TaskLiveNotices;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Order tab's block and its two commands, over the real views. */
@@ -40,6 +55,59 @@ final class PlexmatchControllerTest extends TestCase
     private array $launched = [];
 
     private bool $refuses = false;
+
+    /** @var list<FileNamedOtherwise> The files Rename in Sonarr covers. */
+    private array $named = [];
+
+    /** @var array<string, MediaManagerFileRename> Sonarr's rename preview. */
+    private array $sonarrNames = [];
+
+    /**
+     * Rename in Sonarr lists each file's name now beside the one Sonarr would give it, or says that
+     * Sonarr keeps it, with the sentence under the list, and its Rename button names how many files
+     * Sonarr renames and sends only those.
+     */
+    public function testRenameInSonarrListsTheNamesSonarrWouldGive(): void
+    {
+        $folder = '/tv/Some Show/Season 01/';
+        $this->named = [new FileNamedOtherwise(1, 102, $folder . 'S01E02 - Bo Fight.mkv', 'S01E02 - Bo Fight.mkv', ''), new FileNamedOtherwise(1, 103, $folder . 'S01E03 - Kept.mkv', 'S01E03 - Kept.mkv', '')];
+        $this->sonarrNames = [$folder . 'S01E02 - Bo Fight.mkv' => MediaManagerFileRename::rename(9, $folder . 'S01E02 - Bo Fight.mkv', $folder . 'S01E02 - The Quicksand Girlfriend.mkv')];
+
+        $body = $this->controller(null)->renameInSonarr(new Request('GET', '/partials/title/1/rename-in-sonarr', [], [], [], ['id' => '1']))->getBody();
+
+        self::assertStringContainsString('Rename in Sonarr', $body);
+        self::assertStringContainsString('<th>Name Now</th><th>New Name</th>', $body);
+        self::assertStringContainsString('S01E02 - The Quicksand Girlfriend.mkv', $body);
+        self::assertStringContainsString('Sonarr keeps this name', $body);
+        self::assertStringContainsString(ViewEscape::escape(RenameInSonarrPreview::WATCH_FIRST), $body);
+        self::assertStringContainsString('>Rename 1 File</button>', $body);
+        self::assertStringContainsString('&quot;file_ids&quot;:&quot;102&quot;', $body);
+        self::assertStringContainsString('>Cancel</button>', $body);
+    }
+
+    public function testRenameInSonarrWithNothingToRenameSaysWhyAndOffersOnlyClose(): void
+    {
+        $old = '/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv';
+        $this->named = [new FileNamedOtherwise(1, 102, $old, 'S01E02 - Bo Fight.mkv', 'Bo Fight')];
+        $this->sonarrNames = [$old => MediaManagerFileRename::rename(9, $old, '/tv/Some Show/Season 01/S01E02 - The Quicksand Girlfriend.mkv')];
+
+        $body = $this->controller(null)->renameInSonarr(new Request('GET', '/partials/title/1/rename-in-sonarr', [], [], [], ['id' => '1']))->getBody();
+
+        self::assertStringContainsString(ViewEscape::escape(RenameInSonarrPreview::MOVE_FIRST), $body);
+        self::assertStringNotContainsString('data-row-action="rename-in-sonarr"', $body, 'No Rename button.');
+        self::assertStringNotContainsString('>Cancel</button>', $body);
+    }
+
+    public function testRenameInSonarrsRenameQueuesTheTaskOnTheListedFiles(): void
+    {
+        $this->named = [new FileNamedOtherwise(1, 102, '/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv', 'S01E02 - Bo Fight.mkv', '')];
+
+        $body = $this->controller(null)->startRenameInSonarr(new Request('POST', '/ui/title/1/rename-in-sonarr', [], [], ['file_ids' => '102,999'], ['id' => '1']))->getBody();
+
+        self::assertStringContainsString('Rename Files in Media Manager is queued for these files.', $body);
+        self::assertStringNotContainsString('<table', $body);
+        self::assertSame([['task_key' => (new TaskRegistry())->keyFor(RenameFilesInMediaManager::class), 'media_file_ids' => [102], 'trigger_source' => 'manual']], $this->launched);
+    }
 
     public function testNothingShowsWhereTheAppWroteNoFile(): void
     {
@@ -190,7 +258,25 @@ final class PlexmatchControllerTest extends TestCase
             new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new ResultHandler($logger),
             $logger,
+            $this->renameInSonarr($handler, $logger),
         );
+    }
+
+    private function renameInSonarr(TaskHandler $handler, SpyLogger $logger): RenameInSonarr
+    {
+        $map = self::createStub(EpisodeMapRepository::class);
+        $map->method('namedOtherwiseFiles')->willReturnCallback(fn(): Result => Result::successWithArray($this->named === [] ? [] : [1 => $this->named]));
+        $paths = self::createStub(TitlePathResolver::class);
+        $paths->method('getTitlePath')->willReturn('/tv/Some Show');
+        $meta = ServarrTypeMeta::forType('sonarr');
+        self::assertNotNull($meta);
+        $processor = self::createStub(ServarrProcessor::class);
+        $processor->method('resolveTitle')->willReturn(Result::successWithObject(new ServarrTitleRef(new ServarrContext($meta, '/tv/Some Show', 'http://host', 'key', 1, 'Sonarr'), 34)));
+        $planner = self::createStub(ServarrFileRenameProcessor::class);
+        $planner->method('plan')->willReturnCallback(fn(): Result => Result::successWithArray($this->sonarrNames));
+        $commands = MediaManagerPorts::servarrCommands($processor, self::createStub(ServarrCommandProcessor::class), $planner);
+
+        return new RenameInSonarr($map, $paths, MediaManagerPorts::servarrTitles($commands, $logger), MediaManagerPorts::servarrRenamers($commands), $handler, new TaskRegistry(), new ResultHandler($logger));
     }
 
     private static function record(): PlexmatchRecord

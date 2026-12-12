@@ -977,7 +977,7 @@ final class EpisodeMatchRun
             }
             if (self::ownName($file->fileName)->similarity($this->names[$manager[0]]) < self::SIMILAR_LEAST) {
                 $differing[$e] = $named;
-                if (!$managerNames[$e]->generic && self::ownName($file->fileName)->similarity($managerNames[$e]) < self::SIMILAR_LEAST) {
+                if (self::unlike($file->fileName, $managerNames[$e])) {
                     $unlikeSonarr[$e] = true;
                 }
                 $sonarrs[$e] = $manager[0];
@@ -1025,6 +1025,31 @@ final class EpisodeMatchRun
             array_values(array_filter($file->serverIds, static fn(string $id): bool => $id !== $providerId)),
             $file->convertedId === $providerId ? '' : $file->convertedId,
         );
+    }
+
+    /**
+     * Whether a file's own name names another episode than the one Sonarr names `$sonarrName`, where
+     * Sonarr's name is not a generic one such as "Episode 5". Such a file is one that only watching it
+     * settles, see {@see overrule()}, and Rename in Sonarr offers it a new name.
+     */
+    public static function namedUnlike(string $fileName, string $sonarrName): bool
+    {
+        return self::unlike($fileName, EpisodeName::read($sonarrName));
+    }
+
+    /** Whether the file's own name is unlike Sonarr's name of its episode, which is not generic. */
+    private static function unlike(string $fileName, EpisodeName $sonarrs): bool
+    {
+        return !$sonarrs->generic && self::ownName($fileName)->similarity($sonarrs) < self::SIMILAR_LEAST;
+    }
+
+    /**
+     * Whether two episode names are alike enough to name one episode, as the run asks of a file's
+     * name and Sonarr's, so a person's choice can be told to be Sonarr's episode or another.
+     */
+    public static function sameEpisodeName(string $one, string $other): bool
+    {
+        return EpisodeName::read($one)->similarity(EpisodeName::read($other)) >= self::SIMILAR_LEAST;
     }
 
     /** The name a file's own name gives its episode: the words after its number, without the release and the extension. */

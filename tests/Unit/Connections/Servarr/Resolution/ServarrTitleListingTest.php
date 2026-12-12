@@ -10,11 +10,13 @@ use App\Connections\Servarr\Clients\ServarrItemClient;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrTypeMeta;
 use App\Connections\Servarr\Resolution\ServarrTitleListing;
+use App\Connections\Servarr\Resolution\ServarrTitleResolver;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MediaManager\MediaManagerNoItemReason;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -126,7 +128,37 @@ final class ServarrTitleListingTest extends TestCase
             new ServarrItemClient($logger, $http, $failures),
             new LidarrTrackFileClient($logger, $http, $failures),
             new ResultHandler($logger),
+            self::createStub(ServarrTitleResolver::class),
         );
+    }
+
+    /**
+     * Whether Sonarr holds a series now is read through the resolver, which finds a series it took
+     * up again by the folder's name, and never sends the folder a moved title owes. A series it has
+     * not matched is not held, and a request it did not answer is a failure.
+     */
+    public function testWhetherSonarrHoldsASeriesIsAskedWithoutSendingItAnything(): void
+    {
+        $answer = fn(Result $found): Result => $this->holding($found)->holdsTitle(self::NEW);
+
+        self::assertTrue($answer(Result::successWithArray(['id' => 7, 'path' => '/remote/Show']))->getValue());
+        self::assertFalse($answer(Result::noOp('Main has not matched "Show" yet.')->withFailureReason(MediaManagerNoItemReason::NotMatched))->getValue());
+        self::assertFalse($answer(Result::invalidArgumentFailure('No id in the folder name.'))->getValue());
+        self::assertTrue($answer(Result::commandFailure('Main did not answer.'))->isFailure());
+    }
+
+    /** @param Result<array<string, mixed>> $found */
+    private function holding(Result $found): ServarrTitleListing
+    {
+        $contexts = self::createStub(ServarrContextProcessor::class);
+        $contexts->method('create')->willReturn(self::context('sonarr'));
+        $resolver = $this->createMock(ServarrTitleResolver::class);
+        $resolver->expects(self::once())->method('resolve')->with(self::anything(), self::NEW, false)->willReturn($found);
+        $logger = self::createStub(LoggerInterface::class);
+        $http = self::createStub(HttpClient::class);
+        $failures = new ServarrFetchFailureTracker();
+
+        return new ServarrTitleListing($contexts, self::createStub(MediaManagerSatelliteRepository::class), new ServarrItemClient($logger, $http, $failures), new LidarrTrackFileClient($logger, $http, $failures), new ResultHandler($logger), $resolver);
     }
 
     private static function context(string $type): ServarrContext
