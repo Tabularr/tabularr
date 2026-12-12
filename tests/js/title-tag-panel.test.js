@@ -221,6 +221,24 @@ describe("media detail title tags", () => {
         expect([row.dataset.url, row.dataset.tooltip]).toEqual([PLACE.url, PLACE.tooltip]);
     });
 
+    /**
+     * A button that opens a series' card never depends on a media server holding the series, so a
+     * series no media server holds, whose band says so with `data-title-episode-orders="0"`, gets
+     * Open in Episode Matching, and a series no view lists gets the note in its place.
+     */
+    it.each([
+        ["the button", PLACE, "Open in Episode Matching"],
+        ["the note", {why: "Episode Matching does not list this series yet, because Tabularr has not compared its files with the episode orders of TMDB and TVDB."}, "Episode Matching does not list this series yet, because Tabularr has not compared its files with the episode orders of TMDB and TVDB."],
+    ])("gives a series that no media server holds %s of Episode Matching", (_name, place, shown) => {
+        document.body.innerHTML = titleButton({"data-title-episode-orders": "0", "data-title-episode-matching": JSON.stringify(place), "data-title-edit-connections": "[]"});
+
+        const menu = openMenu();
+
+        const rows = [...submenuLabels(menu, "Edit"), ...Array.from(menu.querySelectorAll(".ctx-submenu .menu-note")).map((note) => note.textContent)];
+        expect(rows).toContain(shown);
+        expect(rows).not.toContain("Set Episode Order in Media Servers…");
+    });
+
     it("says why a series that Episode Matching does not list has no Open in Episode Matching", () => {
         const why = "Episode Matching does not list this series yet, because Tabularr has not compared its files with the episode orders of TMDB and TVDB.";
         document.body.innerHTML = titleButton({"data-title-episode-orders": "1", "data-title-episode-matching": JSON.stringify({why}), "data-title-edit-connections": "[]"});
