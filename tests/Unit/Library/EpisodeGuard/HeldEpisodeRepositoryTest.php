@@ -143,7 +143,7 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
         $file = $this->fileTwo($this->plan());
 
         self::assertSame('The Quicksand Girlfriend or Bo Fight', $file->held?->name, "File Holds names Sonarr's episode and the one the file's name gives.");
-        self::assertSame(['Bo Fight'], $file->held?->disputed);
+        self::assertSame(['Bo Fight'], $file->held->disputed);
         self::assertSame(ShownAs::Unknown, $file->shownNow);
         self::assertSame(ShownAs::Unknown, $file->shownThen);
         self::assertSame(OrderResult::Unknown, $file->result);
@@ -170,7 +170,7 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
         $kinds = array_map(static fn(ShownEpisode $episode): ?ShownEpisodeKind => $episode->kind(), self::assertSucceeded($this->guard()->suspects([1], false)));
 
         self::assertSame('Bo Fight', $file->held?->name);
-        self::assertSame([], $file->held?->disputed);
+        self::assertSame([], $file->held->disputed);
         self::assertSame(OrderResult::BecomesRight, $file->result);
         self::assertContains(ShownEpisodeKind::Another, $kinds);
     }
