@@ -39,7 +39,7 @@ final class HeldLibraryWritesTest extends HeldLibrariesTestCase
         self::assertSame(2, $this->liveFiles(), 'The held library keeps its files.');
         self::assertSame(['Small library'], $this->libraryNames());
         self::assertSame($config, (string) file_get_contents($this->root . '/config.json'));
-        self::assertNotNull($this->held()->assessment(), 'The removal stays held.');
+        self::assertNotNull($this->held()->assessment()->getValue(), 'The removal stays held.');
     }
 
     /** A move stamps config.json as synced, so a removal no start has met is held by the move itself. */
@@ -47,13 +47,13 @@ final class HeldLibraryWritesTest extends HeldLibrariesTestCase
     {
         $this->db->exec("UPDATE libraries SET config_key = 'small'");
         $this->writeConfig($this->mine());
-        self::assertNull($this->held()->assessment());
+        self::assertNull($this->held()->assessment()->getValue());
 
         $moved = $this->write('a location move');
 
         self::assertTrue($moved->isFailure());
         self::assertStringContainsString(SettingsPath::Status->value, $moved->getMessage());
-        self::assertNotNull($this->held()->assessment());
+        self::assertNotNull($this->held()->assessment()->getValue());
         self::assertSame(2, $this->liveFiles());
         self::assertSame(['mine', 'mine-work'], $this->configIds());
     }

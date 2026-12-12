@@ -12,6 +12,7 @@ use App\Core\Health\TrashSizeHealthCheck;
 use App\Core\Utils\ByteFormatter;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -24,6 +25,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  */
 final class TrashSizeHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
     use AssertsResults;
     use CreatesTemporaryDirectories;
 
@@ -119,6 +121,18 @@ final class TrashSizeHealthCheckTest extends TestCase
         // ...and specifically not because it read a zero.
         $this->writeReport(bytes: 0);
         self::assertSame([], $this->check(thresholdGb: 1)->issues());
+    }
+
+    /**
+     * A report that is there but does not read is no measurement, so the size is not known, and
+     * Settings, Status says it could not check it rather than that no problem was detected.
+     */
+    public function testAReportThatDoesNotReadIsNotChecked(): void
+    {
+        $this->writeReport(bytes: 0);
+        file_put_contents(DirectorySizeReport::path(), '{"directories": [');
+
+        self::assertNotChecked($this->check(thresholdGb: 1)->issues(), 'trash.oversized');
     }
 
     /**

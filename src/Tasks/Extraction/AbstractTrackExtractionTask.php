@@ -60,7 +60,7 @@ abstract class AbstractTrackExtractionTask extends AbstractBatchProcessor
         Config $config,
         LoggerInterface $logger,
         ResultHandler $resultHandler,
-        private readonly TaskRunOptions $taskOptions,
+        protected readonly TaskRunOptions $taskOptions,
         private readonly ExtractionPlacementService $placement,
         private readonly TrackExtractionProcessor $processor,
     ) {

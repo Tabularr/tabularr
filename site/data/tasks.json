@@ -2469,6 +2469,11 @@
                     "text": "Adds files",
                     "tone": "neutral",
                     "title": "Writes new files and leaves the files it reads as they are."
+                },
+                {
+                    "text": "Detailed MediaInfo",
+                    "tone": "muted",
+                    "title": "Waits for a file's Detailed MediaInfo before it picks the tracks to extract by their codec or their role, such as commentary, because a fast read can get those wrong."
                 }
             ],
             "scope": "user",
@@ -9321,6 +9326,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Detailed MediaInfo",
+                    "tone": "muted",
+                    "title": "Waits for a file's Detailed MediaInfo before it removes a track by its codec or its role, such as commentary, because a fast read can get those wrong."
                 }
             ],
             "scope": "user",
@@ -16279,15 +16289,19 @@
                 },
                 {
                     "reason": "Every audio and subtitle track ends within {tolerance} of the video",
-                    "when": "*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                    "when": "*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track carries a duration and ends within *Track Overrun Tolerance* of the longest video track."
                 },
                 {
                     "reason": "Every audio track ends within {tolerance} of the video",
-                    "when": "*Tracks to Compare* is Audio, and every audio track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                    "when": "*Tracks to Compare* is Audio, and every audio track carries a duration and ends within *Track Overrun Tolerance* of the longest video track."
                 },
                 {
                     "reason": "Every subtitle track ends within {tolerance} of the video",
-                    "when": "*Tracks to Compare* is Subtitles, and every subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                    "when": "*Tracks to Compare* is Subtitles, and every subtitle track carries a duration and ends within *Track Overrun Tolerance* of the longest video track."
+                },
+                {
+                    "reason": "Every track that has a duration ends within {tolerance} of the video",
+                    "when": "No compared track runs past the video, but at least one of them carries no duration, so nobody knows where it ends. The details name those tracks."
                 }
             ]
         },

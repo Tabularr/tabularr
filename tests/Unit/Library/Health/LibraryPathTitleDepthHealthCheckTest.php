@@ -10,10 +10,13 @@ use App\Library\Health\LibraryPathTitleDepthHealthCheck;
 use App\Library\Libraries\LibraryPathDepthFinding;
 use App\Library\Libraries\TitleFolderEvidence;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /** The path depth health item names each path with its fix, links to it, and stays quiet without one. */
 final class LibraryPathTitleDepthHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     /** A music path read directly under a Lidarr root folder names the option and the field it is in. */
     public function testOneMusicPathIsNamedWithItsFix(): void
     {
@@ -72,8 +75,14 @@ final class LibraryPathTitleDepthHealthCheckTest extends TestCase
         self::assertSame([], self::check([])->issues());
     }
 
-    /** @param list<LibraryPathDepthFinding> $findings */
-    private static function check(array $findings): LibraryPathTitleDepthHealthCheck
+    /** Evidence that did not read keeps Settings, Status from saying that no problem was detected. */
+    public function testEvidenceThatDidNotReadIsNotChecked(): void
+    {
+        self::assertNotChecked(self::check(null)->issues(), LibraryPathTitleDepthHealthCheck::KEY);
+    }
+
+    /** @param list<LibraryPathDepthFinding>|null $findings */
+    private static function check(?array $findings): LibraryPathTitleDepthHealthCheck
     {
         $evidence = self::createStub(TitleFolderEvidence::class);
         $evidence->method('pathFindings')->willReturn($findings);

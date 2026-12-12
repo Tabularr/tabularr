@@ -221,7 +221,8 @@ row's task is in the registry.
 - A New row says that it waits for its switch and does not fade, and a Missing row says that the
   file is gone.
 - `script_tasks.changed` and `script_tasks.failed` raise a warning on Status that names each
-  file, and each clears when no row is in its state.
+  file, and each clears when no row is in its state. A list of the scripts that does not read
+  gives the Not checked row `script_tasks.failed.not_checked` instead.
 
 ## Running a script
 

@@ -29,7 +29,10 @@ final readonly class NfoOtherWriterHealthCheck implements HealthCheck
     #[Override]
     public function issues(): array
     {
-        $writing = $this->status->known();
+        $writing = $this->status->knownIfRead();
+        if ($writing === null) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check which services write NFO files', 'its record of the services that write NFO files', 'another service writes NFO files where Tabularr does')];
+        }
         if ($writing === []) {
             return [];
         }

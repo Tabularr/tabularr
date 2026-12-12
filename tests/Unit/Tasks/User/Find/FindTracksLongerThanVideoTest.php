@@ -16,6 +16,7 @@ use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -88,7 +89,7 @@ final class FindTracksLongerThanVideoTest extends TestCase
         $outcome = $this->decide(self::record([3600.0], [3600.0, null], [3700.0, null]), ['tracks_to_compare' => 'audio']);
 
         self::assertFalse($outcome->matched);
-        self::assertSame('Every audio track ends within 10.0 s of the video', $outcome->report?->summary);
+        self::assertSame('Every track that has a duration ends within 10.0 s of the video', $outcome->report?->summary);
         self::assertSame([['No duration to check', FileReportTagTone::Fact, ['Audio 2']]], self::tags($outcome));
     }
 
@@ -97,7 +98,7 @@ final class FindTracksLongerThanVideoTest extends TestCase
         $outcome = $this->decide(self::record([3600.0], [3700.0, null], [3600.0, null]), ['tracks_to_compare' => 'subtitles']);
 
         self::assertFalse($outcome->matched);
-        self::assertSame('Every subtitle track ends within 10.0 s of the video', $outcome->report?->summary);
+        self::assertSame('Every track that has a duration ends within 10.0 s of the video', $outcome->report?->summary);
         self::assertSame([['No duration to check', FileReportTagTone::Fact, ['Subtitle 2']]], self::tags($outcome));
     }
 
@@ -124,12 +125,19 @@ final class FindTracksLongerThanVideoTest extends TestCase
         self::assertFalse($this->decide(self::record([3600.0], [3655.0], []), ['tolerance_seconds' => 60])->matched);
     }
 
+    /**
+     * A track with no duration was not compared, so the file is no file whose every track ends within
+     * the video: the reason says every track that has a duration does, names the others, and is one the
+     * task monitor lists under Blocked, because nobody knows where those tracks end.
+     */
     public function testATrackWithNoDurationIsNamedAndNeverMatches(): void
     {
         $outcome = $this->decide(self::record([3600.0], [null, 3605.0], [0.0]));
 
         self::assertFalse($outcome->matched);
-        self::assertSame('Every audio and subtitle track ends within 10.0 s of the video', $outcome->report?->summary);
+        self::assertSame('Every track that has a duration ends within 10.0 s of the video', $outcome->report?->summary);
+        self::assertTrue(BlockedReasons::contain(FindTracksLongerThanVideo::class, (string) $outcome->report->summary), 'A track that was not compared keeps the file from reading as one that needed nothing.');
+        self::assertFalse(BlockedReasons::contain(FindTracksLongerThanVideo::class, 'Every audio and subtitle track ends within 10.0 s of the video'), 'The control: a file whose every track was compared needed nothing.');
         self::assertSame([['No duration to check', FileReportTagTone::Fact, ['Audio 1', 'Subtitle 1']]], self::tags($outcome));
     }
 

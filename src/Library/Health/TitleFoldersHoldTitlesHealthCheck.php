@@ -41,6 +41,9 @@ final readonly class TitleFoldersHoldTitlesHealthCheck implements HealthCheck
     public function issues(): array
     {
         $findings = $this->evidence->findings();
+        if ($findings === null) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check the title folders under the library paths', 'the root folders of the media managers and the folders that carry an ID', 'a folder reads its titles at the wrong depth')];
+        }
         if ($findings === []) {
             return [];
         }

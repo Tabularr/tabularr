@@ -405,17 +405,17 @@ final class LibraryConfigCoverageTest extends TestCase
         $held = new HeldConfigRemoval($this->settings, new ResultHandler($this->logger));
 
         self::assertTrue($this->sync->syncFromConfigIfNeeded()->isNoOp());
-        self::assertNotNull($held->assessment());
+        self::assertNotNull($held->assessment()->getValue());
         self::assertSame(['Old'], array_values($this->libraries->loadNameMap()));
 
         self::assertTrue($this->sync->saveLibraries($this->entries('new', 'New', $new))->isFailure());
         self::assertSame(['Old'], array_values($this->libraries->loadNameMap()));
-        self::assertNotNull($held->assessment());
+        self::assertNotNull($held->assessment()->getValue());
 
         self::assertSucceeded($this->sync->saveLibraries($this->entries('new', 'New', $new), origin: LibraryWriteOrigin::Settled));
 
         self::assertSame(['New'], array_values($this->libraries->loadNameMap()));
-        self::assertNull($held->assessment());
+        self::assertNull($held->assessment()->getValue());
     }
 
     /**
