@@ -767,13 +767,22 @@ final class RenameFilesInMediaManagerTest extends TestCase
     private function keptOrders(): \App\MediaServer\EpisodeOrders\KeptOrderRepository
     {
         $kept = self::createStub(\App\MediaServer\EpisodeOrders\KeptOrderRepository::class);
-        $kept->method('forgetSeriesOf')->willReturnCallback(function (array $fileIds): Result {
-            $this->forgotten[] = $fileIds;
-
-            return Result::successWithInt(1);
-        });
+        $kept->method('forgetSeriesOf')->willReturnCallback($this->forgetSeriesOf(...));
 
         return $kept;
+    }
+
+    /**
+     * Records the files whose series' kept reads a run forgot.
+     *
+     * @param list<int> $fileIds
+     * @return Result<int>
+     */
+    private function forgetSeriesOf(array $fileIds): Result
+    {
+        $this->forgotten[] = $fileIds;
+
+        return Result::successWithInt(1);
     }
 
     private function shortenedNames(): \App\Library\Rename\ShortenedFileNameRepository

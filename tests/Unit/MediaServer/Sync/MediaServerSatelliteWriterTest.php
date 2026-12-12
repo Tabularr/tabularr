@@ -1963,13 +1963,22 @@ final class MediaServerSatelliteWriterTest extends TestCase
     {
         $kept = self::createStub(\App\MediaServer\EpisodeOrders\KeptOrderRepository::class);
         $kept->method('keptPaths')->willReturnCallback(fn(): Result => Result::successWithArray($this->keptPaths));
-        $kept->method('forget')->willReturnCallback(function (int $connectionId, array $titleIds): Result {
-            $this->forgottenKept[] = [$connectionId, $titleIds];
-
-            return Result::successWithInt(count($titleIds));
-        });
+        $kept->method('forget')->willReturnCallback($this->forgetKept(...));
 
         return $kept;
+    }
+
+    /**
+     * Records which kept reads a sync forgot.
+     *
+     * @param list<int> $titleIds
+     * @return Result<int>
+     */
+    private function forgetKept(int $connectionId, array $titleIds): Result
+    {
+        $this->forgottenKept[] = [$connectionId, $titleIds];
+
+        return Result::successWithInt(count($titleIds));
     }
 
     /** The page transaction and every satellite repository share one database connection. */
