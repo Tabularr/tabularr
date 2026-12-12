@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Fixing;
 
+use App\MediaProcessing\Subtitles\Cleaning\StrayCueNumbers;
 use App\MediaProcessing\Subtitles\CueTime;
 use App\MediaProcessing\Subtitles\LegacyEncoding;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
@@ -19,6 +20,9 @@ class SrtFile
      * cue number, or at the end of the file, where the whitespace is optional. A blank line
      * after the timing line is therefore a cue with no text.
      */
+    /** How far from a cue's index a number below its text may be and still be the cue's own. */
+    private const int STRAY_NUMBER_VARIANCE = 5;
+
     public const string CUE_PATTERN = '/' . CueTime::TIMES . CueTime::REST_OF_LINE
         . '(?:\r\n?|\n)(' . CueTime::TEXT . '/su';
 
@@ -382,6 +386,10 @@ class SrtFile
     {
         $lines = $this->lines;
         $this->markQuotesAcrossCues($lines);
+        $numbersAreStray = StrayCueNumbers::inMostCues(
+            array_map(static fn(SrtLine $line): array => [$line->getIndex(), $line->getText()], array_values($lines)),
+            self::STRAY_NUMBER_VARIANCE,
+        );
 
         /** @var SrtLine[] $lines */
         foreach ($lines as $key => $line) {
@@ -506,10 +514,13 @@ class SrtFile
                     '/<\/i>/im' => ']'], FixRule::ItalicsToBrackets);
             }
 
-            // The cue's own number, left on a row of its own below its text.
-            $range = $this->generateRegexNumberRange($line->getIndex(), 5);
-            $this->applyInitReplacements($line, $text, [
-                '/\\n' . $range . '\Z/m' => ''], FixRule::StrayCueNumber);
+            // The cue's own number, left on a row of its own below its text by a writer that does so
+            // in most cues of the subtitle. A number below one cue's text is one a player shows.
+            if ($numbersAreStray) {
+                $range = $this->generateRegexNumberRange($line->getIndex(), self::STRAY_NUMBER_VARIANCE);
+                $this->applyInitReplacements($line, $text, [
+                    '/\\n' . $range . '\Z/m' => ''], FixRule::StrayCueNumber);
+            }
 
             // remove line breaks if there are 3 lines
             if (substr_count($text, "\n") >= 2) {

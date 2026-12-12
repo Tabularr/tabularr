@@ -93,6 +93,10 @@ final readonly class CueTextCorrector
     public function correctFile(SubtitleFile $file, array $corrections): void
     {
         $corrections = in_array($file->getExtension(), ['ass', 'ssa'], true) ? [] : $corrections;
+        $numbersAreStray = StrayCueNumbers::inMostCues(
+            array_map(static fn($line): array => [$line->getIndex(), $line->getText()], $file->getLines()),
+            self::STRAY_NUMBER_VARIANCE,
+        );
         $changed = 0;
         foreach ($file->getLines() as $line) {
             $data = $line->getCleanerData();
@@ -101,7 +105,7 @@ final readonly class CueTextCorrector
             }
 
             $before = $line->getText();
-            $corrected = $this->correctText($before, $line->getIndex(), $corrections);
+            $corrected = $this->correctText($before, $line->getIndex(), $corrections, $numbersAreStray);
             $data->recordCorrections($before, $corrected['applied']);
             if ($corrected['applied'] === []) {
                 continue;
@@ -124,16 +128,19 @@ final readonly class CueTextCorrector
      * is not valid UTF-8, and an empty result would delete the cue's dialogue.
      *
      * @param list<CueTextCorrection> $corrections
+     * @param bool $numbersAreStray Whether the subtitle carries its cue numbers below the text of most cues, as {@see StrayCueNumbers} tells, so a cue's own number is taken away.
      * @return array{text: string, applied: list<CueTextCorrection>}
      */
-    public function correctText(string $text, int $cueNumber, array $corrections): array
+    public function correctText(string $text, int $cueNumber, array $corrections, bool $numbersAreStray = true): array
     {
         if ($text === '' || $corrections === []) {
             return ['text' => $text, 'applied' => []];
         }
 
         $rules = self::RULES;
-        $rules[] = ['/\n' . self::numbersNear($cueNumber) . '\Z/m', '', CueTextCorrection::StrayCueNumbers];
+        if ($numbersAreStray) {
+            $rules[] = ['/\n' . self::numbersNear($cueNumber) . '\Z/m', '', CueTextCorrection::StrayCueNumbers];
+        }
 
         $applied = [];
         if (in_array(CueTextCorrection::MalformedTimingLines, $corrections, true)) {

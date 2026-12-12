@@ -458,6 +458,31 @@ final class FixKeepsEveryWordTest extends TestCase
         self::assertStringStartsNotWith(' ', $fixed);
     }
 
+    /**
+     * A number below one cue's text among many is one a player shows. Repair Text Errors took
+     * away a last row holding only a number within 5 of the cue's own, so cue 42 reading `Ça`
+     * over `42`, a cue the fuzz of hostile cues wrote, lost the 42.
+     */
+    public function testANumberBelowOneCueAmongManyStays(): void
+    {
+        $cues = array_map(static fn(int $n): string => 'Line ' . $n, range(1, 50));
+        $cues[41] = "Ça\n42";
+
+        $fixed = $this->fixedCues($cues, [...self::textOptions(restyle: false), 'clean_first' => false]);
+
+        self::assertSame("Ça\n42", $fixed[41]);
+    }
+
+    /** A subtitle that carries its cue numbers below the text of every cue loses each of them. */
+    public function testTheCueNumbersBelowEveryCueAreRemoved(): void
+    {
+        $cues = array_map(static fn(int $n): string => "Line\n" . $n, range(1, 10));
+
+        $fixed = $this->fixedCues($cues, [...self::textOptions(restyle: false), 'clean_first' => false]);
+
+        self::assertSame(array_fill(0, 10, 'Line'), $fixed);
+    }
+
     public function testRestyleKeepsEveryRowOfARepeatedLine(): void
     {
         self::assertSame(['No! No! No!'], $this->fixedCues(["No!\nNo!\nNo!"], self::textOptions(restyle: true)));
