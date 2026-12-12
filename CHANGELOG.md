@@ -2747,6 +2747,9 @@ All notable changes to this project are documented here. The format follows
   as `{\i1 ...42`, whose formatting tag nothing closes, lost the number, because the restyle removed
   the space after the tag and the repair then closed the tag around the number. Fix now leaves such
   a cue's space where it is.
+- **UI — A New Subtitles row drawn again no longer takes the keyboard focus back.** When a live
+  update drew nothing in place of the row that held the focus, the page remembered that row, and
+  the next update of it moved the focus there from wherever you had moved it since.
 - **UI — A subtitle track inside a video shows the green check only once its text is checked.**
   The cleaner, the checks for long lines and text errors, and the language check never ran on a
   track, yet its row showed the green check. The row now shows Not all checked until Tabularr has
