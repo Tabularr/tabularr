@@ -219,6 +219,78 @@ final class ContainerDefinitionsResolveTest extends TestCase
     }
 
     /**
+     * PHP-DI never fills an optional constructor parameter, so a service that takes a collaborator
+     * as `?Type $name = null` gets null in production unless its definition names the parameter,
+     * and the feature that collaborator powers is then absent while every test that builds the
+     * service by hand passes. This resolves every registered service and fails for each such
+     * parameter that came out null while the container holds its type, unless
+     * {@see nullByDesign()} gives the reason it may stay null.
+     */
+    public function testNoOptionalCollaboratorIsLeftNullWhileTheContainerHoldsIt(): void
+    {
+        $container = $this->bootstrap->getContainer();
+        $allowed = $this->nullByDesign();
+        $left = $this->leftForTheirOwners();
+        $missing = [];
+        foreach ($this->bootstrap->definitionKeys() as $key) {
+            try {
+                $service = $container->get($key);
+                // @phpstan-ignore catch.swallowedException
+            } catch (Throwable) {
+                continue;
+            }
+            if (!is_object($service)) {
+                continue;
+            }
+            $reflection = new ReflectionClass($service);
+            foreach ($reflection->getConstructor()?->getParameters() ?? [] as $parameter) {
+                $type = $parameter->getType();
+                if (!$parameter->isPromoted() || !$parameter->isDefaultValueAvailable() || $parameter->getDefaultValue() !== null
+                    || !$type instanceof \ReflectionNamedType || $type->isBuiltin()) {
+                    continue;
+                }
+                $name = $reflection->getName() . '::$' . $parameter->getName();
+                $property = $reflection->getProperty($parameter->getName());
+                if ($property->getValue($service) === null && $container->has($type->getName()) && !isset($allowed[$name]) && !isset($left[$name])) {
+                    $missing[] = $name . ' (' . $type->getName() . ')';
+                }
+            }
+        }
+
+        self::assertSame([], $missing, 'These optional collaborators resolved to null although the container holds them, so name each in its definition.');
+    }
+
+    /**
+     * Optional collaborators that stay null in production on purpose, each with its reason.
+     *
+     * @return array<string, string>
+     */
+    private function nullByDesign(): array
+    {
+        return [
+            'App\Library\Access\LibraryPathGuard::$rootGuard' => 'A task asks the disk itself and waits for a share to wake, and a request asks through bounded(), which passes the guard.',
+            'App\Tools\Provisioning\HostPackageManager::$repository' => 'forThisHost() passes the repository, and null is a host that never has it.',
+            'App\Web\Services\WebRuntimeBootstrapper::$launches' => 'Null makes the latch under the data root that production uses; a test passes its own.',
+        ];
+    }
+
+    /**
+     * Optional collaborators found null in production by the test above that belong to other
+     * work, each with what wiring it would change. Wiring one turns on a step that has never run in
+     * production, so it is measured before it is wired. An entry here is removed when its
+     * definition names the parameter.
+     *
+     * @return array<string, string>
+     */
+    private function leftForTheirOwners(): array
+    {
+        return [
+            'App\Library\Scanner\ScanEnrichmentRunner::$metadataProviderDueTitles' => 'A scan would size its progress bar by each metadata provider\'s fetches before that pass, which no install has done yet.',
+            'App\Library\Scanner\ScanEnrichmentRunner::$mediaFileScopeRepository' => 'A scan that takes up an interrupted scan\'s merge would count the library\'s files when it sizes the memory of the scanning process, which no install has done yet.',
+        ];
+    }
+
+    /**
      * The reconcile stack is autowired rather than registered, so the definition sweep above
      * never touches it, and it is only ever constructed inside a scan. I.e. in a worker,
      * where a wiring break surfaces as a job that dies on pickup rather than as a failed

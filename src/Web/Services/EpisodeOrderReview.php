@@ -391,6 +391,8 @@ class EpisodeOrderReview
             $toRename = $this->map->namedOtherwiseFiles($ids)->log($this->resultHandler, __METHOD__);
             // The files to review keep a panel from saying Not needed, so a failed read is logged and every order is counted as one with files to review.
             $toReview = $this->review->filesToReview($ids)->log($this->resultHandler, __METHOD__);
+            // The files known by their number alone only decide whether the card says that TVDB's order is randomized, so a failed read is logged and the card says it.
+            $byNumber = $this->review->filesKnownByNumberAlone($ids)->log($this->resultHandler, __METHOD__);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
@@ -415,6 +417,7 @@ class EpisodeOrderReview
                     $namedOtherwise->isSuccess() ? $namedOtherwise->getValue()[$titleId] ?? 0 : 0,
                     $toRename->isSuccess() ? count($toRename->getValue()[$titleId] ?? []) : 0,
                     $toReview->isSuccess() ? $toReview->getValue()[$titleId] ?? [] : null,
+                    $byNumber->isSuccess() ? $byNumber->getValue()[$titleId] ?? [] : null,
                 );
             }
         }
@@ -1096,8 +1099,11 @@ class EpisodeOrderReview
      * @param int $toRename The series' files Rename in Sonarr covers, {@see FileNamedOtherwise}.
      * @param array<string, int>|null $toReview The series' files to review by provider type, or null
      *                                         where they could not be read, which counts one for each.
+     * @param array<string, int>|null $byNumber The series' files to review that only their episode number
+     *                                          speaks for, by provider type, or null where they could not be
+     *                                          read, which counts one for each.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = [], int $namedOtherwise = 0, int $toRename = 0, ?array $toReview = []): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = [], int $namedOtherwise = 0, int $toRename = 0, ?array $toReview = [], ?array $byNumber = []): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
@@ -1151,6 +1157,7 @@ class EpisodeOrderReview
             $keptReads,
             $namedOtherwise,
             $toRename,
+            tvdbByNumberAlone: $byNumber === null ? 1 : $byNumber[$this->service(ExternalIdScheme::Tvdb)] ?? 0,
         );
     }
 

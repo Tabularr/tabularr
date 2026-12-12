@@ -91,6 +91,22 @@ final class EpisodeOrderReachesTest extends TestCase
         );
     }
 
+    /**
+     * The mark alone makes no file wait, because a file whose name or date proves it is sure on a
+     * randomized order too, so while no file is known by its number alone the note says nothing of
+     * the mark and the panels say why their files wait themselves.
+     */
+    public function testTheReasonSaysNothingOfTheRandomOrderWhileNoFileIsKnownByItsNumberAlone(): void
+    {
+        $line = self::tvdb(new EpisodeOrderScore(10, 0, 0, 0, null, 2))->withSeriesToReview(2);
+        $row = self::row([$line], randomized: true, byNumberAlone: 0);
+
+        self::assertSame(['', false, ''], [$row->orderDoubt(), $row->randomOrderWaits(), (string) self::row([self::tvdb()], randomized: true, byNumberAlone: 0)->reason()]);
+        self::assertStringNotContainsString('random order', (string) $row->reason());
+        self::assertSame('2 files are to review in TVDB Aired, which has every other file at its number.', (string) $row->reason(), 'The count stays while files wait for another reason.');
+        self::assertTrue($row->noteSaysFilesWait($line), 'The note counts the files to review.');
+    }
+
     public function testThePanelsStandInTheOrderOfThePlacesTheOrderHasToReach(): void
     {
         $row = self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(1), self::sonarr(2), self::plex(1, [0, 1]), self::jellyfin(1)]);
@@ -1021,7 +1037,7 @@ final class EpisodeOrderReachesTest extends TestCase
      * @param list<EpisodeServerShows> $servers
      * @param array<int, int> $onDisk
      */
-    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10], bool $randomized = false, string $hintsOrder = '', string $status = 'ended', string $plexmatchOff = '', int $toRename = 0, string $renameStop = '', ?int $renameFiles = null): EpisodeOrderReviewRow
+    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10], bool $randomized = false, string $hintsOrder = '', string $status = 'ended', string $plexmatchOff = '', int $toRename = 0, string $renameStop = '', ?int $renameFiles = null, int $byNumberAlone = 10): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(
             1,
@@ -1049,6 +1065,7 @@ final class EpisodeOrderReachesTest extends TestCase
             toRename: $toRename,
             renameStop: $renameStop,
             renameFiles: $renameFiles,
+            tvdbByNumberAlone: $randomized ? $byNumberAlone : 0,
         );
     }
 }

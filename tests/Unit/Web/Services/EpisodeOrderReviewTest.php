@@ -1817,18 +1817,22 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * TheTVDB's mark sends every match of its aired order to review, and the row says so, while an
-     * order other than the aired one keeps its matches and the row says nothing of the mark.
+     * TheTVDB's mark sends each match of its aired order that only the file's episode number proves
+     * to review, and the row says so while such a file waits, while an order other than the aired one
+     * keeps its matches and the row says nothing of the mark.
      */
     public function testARowSaysThatTheTvdbMarksTheOrderAsRandomized(): void
     {
         $this->series(1, fits: 0);
         $this->plex(1);
         $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1, episodes_at_number = 0, episodes_to_review = 2, episodes_fit = 0 WHERE connection_id = 4');
+        $this->tvdbMatch(1101, 'review', '["Number"]');
+        $this->tvdbMatch(1201, 'review', '["Server ID","Number"]');
         $line = 'TVDB marks the episode order of this series as randomized, so Tabularr asks you to check each episode before it trusts the order.';
 
         $row = $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0];
-        self::assertSame($line, $row->orderDoubt());
+        self::assertSame([$line, 2], [$row->orderDoubt(), $row->tvdbByNumberAlone]);
+        self::assertStringStartsWith('TVDB lists this series in a random order', (string) $row->reason());
 
         $this->exec("UPDATE metadataprovider_titles SET episode_order = 'dvd' WHERE connection_id = 4");
         self::assertSame('', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->orderDoubt());
@@ -1836,6 +1840,35 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame('', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->orderDoubt());
         $this->exec("UPDATE metadataprovider_titles SET order_randomized = 1 WHERE connection_id = 4");
         self::assertSame($line, $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->orderDoubt(), 'An order that is not set is the aired order.');
+    }
+
+    /**
+     * A file whose TheTVDB match a name or a date proves is sure on a randomized order too, and so is
+     * a review that one of them backs, so with no file known by its number alone the card says
+     * nothing of the mark, above the table or below it.
+     */
+    public function testARowSaysNothingOfTheMarkWhileNoFileIsKnownByItsNumberAlone(): void
+    {
+        $this->series(1, fits: 0);
+        $this->plex(1);
+        $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1 WHERE connection_id = 4');
+        $this->tvdbMatch(1101, 'sure', '["Server ID","Name","Date","Place","Number"]');
+        $this->tvdbMatch(1201, 'review', '["Similar Name","Number"]');
+
+        $row = $this->review()->rowFor(1)->getValue();
+        self::assertNotNull($row);
+        self::assertSame(['', 0], [$row->orderDoubt(), $row->tvdbByNumberAlone]);
+        self::assertStringNotContainsString('random order', (string) $row->reason());
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Number\",\"Conflict\"]' WHERE media_entry_id = 1201");
+        self::assertSame(0, $this->review()->rowFor(1)->getValue()?->tvdbByNumberAlone, 'A number something contradicts is no number that speaks for the file.');
+    }
+
+    private function tvdbMatch(int $entry, string $state, string $proofs): void
+    {
+        $now = self::NOW;
+        $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at)
+            VALUES ({$entry}, 'thetvdb', '{$state}', '{$entry}', '[\"{$entry}\"]', '{$proofs}', 1, '{$now}', '{$now}')");
     }
 
     /**

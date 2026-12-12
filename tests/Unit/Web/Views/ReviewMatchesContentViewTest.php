@@ -453,7 +453,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertMatchesRegularExpression('~data-season-name="TVDB Aired">.*?pm-users__logo--tabularr~s', $html, 'Tabularr\'s icon stands on the row of the order it uses.');
 
         $random = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null, 10), true, best: true);
-        $randomized = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 10], [$random], '', '', '', true, null, orderRandomized: true, tmdbService: 'themoviedb');
+        $randomized = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 10], [$random], '', '', '', true, null, orderRandomized: true, tmdbService: 'themoviedb', tvdbByNumberAlone: 10);
         $html = $render($randomized);
         self::assertStringContainsString('TVDB lists this series in a random order, so Tabularr asks a person to check each file. All 10 files are to review in <span class="order-name">TVDB Aired</span>.', $html);
         self::assertStringNotContainsString('TVDB marks the episode order of this series as randomized', $html, 'The card says it once.');
@@ -1143,17 +1143,22 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /** The Export Table View as CSV button of Episode Orders takes the page's search, so the file holds the series on screen. */
-    /** A series whose matches TheTVDB's randomized mark sent to review says so on its row, and another says nothing of it. */
+    /**
+     * A series whose matches TheTVDB's randomized mark sent to review says so on its row while a file
+     * is known by its number alone, and a series without the mark, or whose files a name or a date
+     * proves, says nothing of it.
+     */
     public function testARowSaysWhenTheTvdbMarksTheOrderAsRandomized(): void
     {
         $line = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(0, 0, 2, 0, null), true);
-        $render = static fn(bool $randomized): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-orders.php', [
-            'review' => ['orders' => [new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [$line], '', '', '', true, orderRandomized: $randomized)], 'changes' => [], 'groups' => ['needs' => 1]],
+        $render = static fn(bool $randomized, int $byNumberAlone = 2): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-orders.php', [
+            'review' => ['orders' => [new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [$line], '', '', '', true, orderRandomized: $randomized, tvdbByNumberAlone: $byNumberAlone)], 'changes' => [], 'groups' => ['needs' => 1]],
             'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS),
         ]);
 
         self::assertStringContainsString('TVDB lists this series in a random order, so Tabularr asks a person to check each file.', str_replace('&nbsp;', ' ', $render(true)));
         self::assertStringNotContainsString('random order', str_replace('&nbsp;', ' ', $render(false)));
+        self::assertStringNotContainsString('random order', str_replace('&nbsp;', ' ', $render(true, 0)), 'No file waits because of the mark.');
     }
 
     /**

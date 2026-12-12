@@ -243,7 +243,7 @@ A choice belongs to the episode number, such as S02E05, and not to the file, as 
 
 When the series is matched to a different TMDB or TVDB series, its choices are cleared by themselves, because they name episodes of the series it was matched to before.
 
-TVDB marks a few series whose episode order it does not trust as randomized. Every match of such a series on TVDB's aired order needs a review, and its row under *Episode Matching* in {page:ReviewMatches} says that TVDB marks the order as randomized, so you know why its episodes wait for you.
+TVDB marks a few series whose episode order it does not trust as randomized. On such a series, TVDB's episode numbers prove nothing, so a file that matches an episode of TVDB's aired order only by its episode number needs a review. A file whose episode title or air date matches the episode is still matched for sure. While a file waits for a review because of the mark, the series' card under *Episode Matching* in {page:ReviewMatches} says that TVDB lists the series in a random order, so you know why its episodes wait for you.
 
 ## Media Server Matching
 

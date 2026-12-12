@@ -134,7 +134,11 @@ final class TasksDefinitions
                 ->constructorParameter('titleTagPolicyService', get(\App\Library\TitleTags\TitleTagPolicyService::class)),
             TrackEditLaunchPlanner::class                     => autowire(),
             TrackSnapshotService::class                       => autowire(),
-            \App\Tasks\Execution\TaskLifecycleService::class  => autowire(),
+            // The planner is optional for the same reason as TaskHandler's: Retry Deferred and Read
+            // Detailed MediaInfo and Run Again plan an Edit Tracks entry made from a fast read again
+            // with it, and without it they refuse every such retry.
+            \App\Tasks\Execution\TaskLifecycleService::class  => autowire()
+                ->constructorParameter('trackEditLaunchPlanner', get(TrackEditLaunchPlanner::class)),
             TaskClassScanner::class                           => autowire(),
             CliTaskCatalog::class                             => autowire(),
             BatchProcessorFactory::class                      => autowire(),
