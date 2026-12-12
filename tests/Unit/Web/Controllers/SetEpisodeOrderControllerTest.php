@@ -392,7 +392,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
         $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
         $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', true, tmdbService: 'themoviedb', usedBy: [$plex]);
-        $this->applying = '5:45 PM';
+        $this->applying = 'at 5:45 PM';
 
         $applying = $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']));
         $html = $applying->getBody();

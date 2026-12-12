@@ -998,10 +998,10 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertFalse($plex($row())?->applying() ?? true, 'Plex shows the series in its order.');
 
         $this->exec("INSERT INTO runtime.mediaserver_order_follow_ups (connection_id, media_title_id, server_id, guid, set_at, reads, next_read_at, waiting_json, outcome_rest, outcome_kind)
-            VALUES (2, 1, 's', 'plex://show/1', '" . self::NOW . "', 0, '2026-12-12 17:45:10', '[]', '', '')");
+            VALUES (2, 1, 's', 'plex://show/1', '" . self::NOW . "', 0, '2999-12-12 17:45:10', '[]', '', '')");
         $shows = $plex($row()) ?? self::fail('no Plex count');
         self::assertTrue($shows->applying());
-        self::assertSame('5:45 PM', $shows->applyingAt, 'The time of the next read, in the zone of the app\'s dates.');
+        self::assertSame('at 5:45 PM', $shows->applyingAt, 'The time of the next read, in the zone of the app\'s dates.');
         $cell = EpisodeOrderReviewRow::shownCell($shows, 'plex-2', 'Plex');
         self::assertSame(['Updating'], $cell['values'], 'The busy icon and Updating stand in place of any count (owner, m561c).');
         self::assertSame('Plex is still applying the new order. Tabularr reads this series again at 5:45 PM.', $cell['tip'] ?? '');
@@ -1013,6 +1013,24 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $done = $plex($row());
         self::assertNotNull($done);
         self::assertFalse($done->applying(), 'A read found Plex done, so the count is the read\'s own.');
+    }
+
+    /**
+     * A follow-up read whose time has passed, because Finish Media Server Reads waits behind other work
+     * or its queue is paused, says the read comes when the task runs, and never a time of day that is
+     * already over, which would say a read that did not happen.
+     */
+    public function testAFollowUpReadWhoseTimeHasPassedNamesNoTime(): void
+    {
+        $this->series(1, fits: 0);
+        $this->order(1, '', same: 1, other: 1);
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1, 2, 'plex', '7', 'r1', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, shown_episode, created_at, updated_at) VALUES (1101, 2, 'plex', '7', 'e1', 'another', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO runtime.mediaserver_order_follow_ups (connection_id, media_title_id, server_id, guid, set_at, reads, next_read_at, waiting_json, outcome_rest, outcome_kind)
+            VALUES (2, 1, 's', 'plex://show/1', '" . self::NOW . "', 0, '2026-01-01 17:45:10', '[]', '', '')");
+        $shows = array_find($this->review()->rowFor(1)->getValue()->servers ?? [], static fn(EpisodeServerShows $shows): bool => $shows->connectionId === 2) ?? self::fail('no Plex count');
+
+        self::assertSame('Plex is still applying the new order. Tabularr reads this series again when Finish Media Server Reads runs.', EpisodeOrderReviewRow::shownCell($shows, 'plex-2', 'Plex')['tip'] ?? '');
     }
 
     public function testARowSaysWhichOrderPlexShowsAndWhichTabularrUses(): void
