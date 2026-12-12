@@ -8,7 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A file's name now over its new name is drawn in one place, the name change of name-change.css,
+ * A file's name now over its new name is drawn in one place, the name change of change-list.css,
  * so Bulk Rename and Rename in Sonarr show the set alike and neither keeps a copy of its look.
  */
 final class NameChangeTest extends TestCase
@@ -52,7 +52,7 @@ final class NameChangeTest extends TestCase
 
     public function testTheNameChangeDrawsTheNameNowMutedOverTheNewNameAndNeverWrapsOne(): void
     {
-        $css = self::read('web/assets/css/app/name-change.css');
+        $css = self::read('web/assets/css/app/change-list.css');
 
         self::assertMatchesRegularExpression('~\.name-change > :first-child \{\s*color: var\(--text-muted\);~', $css);
         self::assertMatchesRegularExpression('~\.name-change > :nth-child\(2\) \{\s*color: var\(--text-emphasis\);~', $css);

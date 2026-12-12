@@ -202,7 +202,7 @@
     line-height: 1.5;
 }
 
-/* A row's names hold its name change, the name now over the new name from name-change.css, and
+/* A row's names hold its name change, the name now over the new name from change-list.css, and
    the sidecars under it. */
 .br-names {
     min-width: 0;

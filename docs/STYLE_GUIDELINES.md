@@ -4617,8 +4617,8 @@ as the summary of the MediaInfo compare.
 
 ### Name change
 
-Stylesheet `name-change.css`. A file's name now over the name it gets, as one set, which Bulk
-Rename and Rename in Sonarr draw a row of their file lists with.
+Stylesheet `change-list.css`, beside the change list. A file's name now over the name it gets,
+as one set, which Bulk Rename and Rename in Sonarr draw a row of their file lists with.
 
 - The set is a `name-change` element. Its first child is the name now, muted, and its second
   child the new name, emphasized. A name never wraps and every space in it shows, so the list
