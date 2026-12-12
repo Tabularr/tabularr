@@ -59,7 +59,7 @@ final readonly class EpisodeOrderMembers
      * The members as stored, with the names and the dates where `$named`, and else with those of a
      * member whose id is not among `$titled`, the episodes Tabularr holds a title of elsewhere.
      *
-     * @param array<string, true>|null $titled Null to keep no name.
+     * @param array<array-key, true>|null $titled By episode id, which PHP keys as an int where it is numeric. Null to keep no name.
      */
     public function toJson(bool $named, ?array $titled = null): string
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services;
 
+use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
@@ -18,7 +19,6 @@ use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Services\EpisodeRenameOnCard;
 use PHPUnit\Framework\TestCase;
-use App\Core\Logging\LoggerInterface;
 
 /**
  * 523 3 FILES-ON-DISK-OFFERS-A-RENAME-THE-TASK-STOPS: the card plans the rename of its series as the

@@ -21,7 +21,7 @@ final class EpisodeRenameStopWordsTest extends TestCase
     public function testEachStopIsASentenceWithTheCauseTheRunGives(): void
     {
         $file = static fn(string $path, EpisodeRenameState $state): EpisodeRenameFile => new EpisodeRenameFile(1, $path, 1, [17], [1], $state, 1, [9]);
-        $plan = static fn(?SeriesRenameStop $stop, array $files = []): SeriesRenamePlan => new SeriesRenamePlan(1, 'Jellystone!', '/tv/Jellystone!', 'Aired', $stop, $files);
+        $plan = self::plan(...);
 
         self::assertSame('', EpisodeRenameStopWords::of($plan(null)));
         self::assertSame(
@@ -36,5 +36,11 @@ final class EpisodeRenameStopWordsTest extends TestCase
             $words = EpisodeRenameStopWords::of($plan(SeriesRenameStop::files($state)));
             self::assertMatchesRegularExpression('~^[A-Z][^0-9]*\.$~', $words, $state->name . ' says its cause in a sentence with no count.');
         }
+    }
+
+    /** @param array<string, EpisodeRenameFile> $files */
+    private static function plan(?SeriesRenameStop $stop, array $files = []): SeriesRenamePlan
+    {
+        return new SeriesRenamePlan(1, 'Jellystone!', '/tv/Jellystone!', 'Aired', $stop, $files);
     }
 }

@@ -495,9 +495,10 @@ class EpisodeOrderRepository
     }
 
     /**
-     * The ids of the series' episodes of this connection that Tabularr holds with a title.
+     * The ids of the series' episodes of this connection that Tabularr holds with a title, as keys,
+     * which PHP makes ints where an id is numeric.
      *
-     * @return Result<array<string, true>>
+     * @return Result<array<array-key, true>>
      */
     private function titledEpisodes(int $titleId, int $connectionId): Result
     {
