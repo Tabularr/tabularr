@@ -6,6 +6,7 @@ namespace App\MediaServer\EpisodeOrders;
 
 use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
+use App\Library\EpisodeGuard\HeldEpisode;
 
 /** What a change of a series' order does on a media server, in every library that holds it. */
 final readonly class EpisodeOrderPlan
@@ -160,7 +161,26 @@ final readonly class EpisodeOrderPlan
             return 0;
         }
 
-        return $this->files(static fn(PlannedEpisode $episode): bool => !$episode->unlisted && $episode->result === OrderResult::Unknown);
+        return $this->files(static fn(PlannedEpisode $episode): bool => !$episode->unlisted && $episode->result === OrderResult::Unknown && $episode->uncheckedThen === null);
+    }
+
+    /**
+     * How many files the order would show as the episode Tabularr knows they hold, but under no ID
+     * a proved match names, for each reason of {@see HeldEpisode::whyNotKnown()}, each file once.
+     *
+     * @return array<string, int>
+     */
+    private function unchecked(): array
+    {
+        $counts = [];
+        foreach ([HeldEpisode::TO_CHECK, HeldEpisode::BY_NUMBER, HeldEpisode::UNCOMPARED, ''] as $why) {
+            $count = $this->files(static fn(PlannedEpisode $episode): bool => $episode->uncheckedThen === $why);
+            if ($count > 0) {
+                $counts[$why] = $count;
+            }
+        }
+
+        return $counts;
     }
 
     /**
@@ -180,7 +200,8 @@ final readonly class EpisodeOrderPlan
     {
         $count = $this->unlisted();
         $unmatchable = $this->unmatchable();
-        if ($count === 0 && $unmatchable === 0) {
+        $unchecked = $this->unchecked();
+        if ($count === 0 && $unmatchable === 0 && $unchecked === []) {
             return '';
         }
         $provider = $this->listedBy !== '' ? $this->listedBy : 'the provider';
@@ -199,6 +220,15 @@ final readonly class EpisodeOrderPlan
             $sentences[] = 'Tabularr cannot tell whether ' . CountFormatter::withNoun($unmatchable, 'file shows', 'files show') . ' the right episode in ' . $order
                 . ', because Tabularr cannot match the episode at ' . ($unmatchable === 1 ? 'its number' : 'their numbers') . ' in that order to the episode '
                 . ($unmatchable === 1 ? 'the file holds.' : 'each file holds.');
+        }
+        foreach ($unchecked as $why => $files) {
+            $one = $files === 1;
+            $sentences[] = 'Tabularr cannot check whether ' . CountFormatter::withNoun($files, 'file shows', 'files show') . ' the right episode in ' . $order . ', because ' . match ($why) {
+                HeldEpisode::TO_CHECK  => ($one ? 'its match waits' : 'their matches wait') . ' for a person in Compare Episodes.',
+                HeldEpisode::BY_NUMBER => 'Tabularr knows ' . ($one ? 'it only by the episode number in its file name.' : 'them only by the episode numbers in their file names.'),
+                HeldEpisode::UNCOMPARED => 'no match of Tabularr names the episode ' . ($one ? 'ID the order gives it.' : 'IDs the order gives them.'),
+                default => 'the order gives ' . ($one ? 'it' : 'them') . ' no episode ID.',
+            };
         }
 
         return implode(' ', $sentences);

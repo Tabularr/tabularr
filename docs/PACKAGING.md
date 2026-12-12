@@ -2024,7 +2024,11 @@ Settings → Media Tools queue the [Install External Tools](../site/content/manu
 - `7za.exe` extracts both `.7z` and `.zip`. The build fetches it from two pinned downloads. Its
   `License.txt` ships beside it. Both are pinned too, and the build checks them on cache hits.
 - The install bumps `CacheNamespace::CONFIG_GLOBAL`, because `ToolAvailability` caches every
-  location there.
+  location there. The cached locations are also keyed to the size and modification time of each
+  program Tabularr installed, and a location read from the cache is used only while its program
+  is still there, so a copy an antivirus empties or deletes stops reading as ready at once, and
+  Settings, Media Tools offers to install it again. A copy Tabularr installed that holds 0 bytes
+  is never one that runs.
 - Installing all three skips a package the system already provides, because a managed copy
   would shadow it. A named package installs regardless.
 

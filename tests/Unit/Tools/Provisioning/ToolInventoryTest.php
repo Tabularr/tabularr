@@ -145,7 +145,7 @@ final class ToolInventoryTest extends TestCase
     {
         $this->writeMarker(ToolPackage::MediaInfo, '26.05');
         $own = ManagedToolPaths::packageDir(ToolPackage::MediaInfo) . DIRECTORY_SEPARATOR . 'mediainfo.exe';
-        file_put_contents($own, 'program');
+        file_put_contents($own, "stand-in\n");
         chmod($own, 0o755);
         $this->plant('mediainfo');
         $custom = $this->binDir . DIRECTORY_SEPARATOR . 'mediainfo' . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');
@@ -219,7 +219,8 @@ final class ToolInventoryTest extends TestCase
     {
         $path = $this->binDir . DIRECTORY_SEPARATOR . $name
             . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');
-        file_put_contents($path, '');
+        // A program holds something, because Tabularr does not run a copy it installed that is empty.
+        file_put_contents($path, "stand-in\n");
         chmod($path, 0o755);
     }
 

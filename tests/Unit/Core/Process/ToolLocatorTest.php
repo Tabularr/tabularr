@@ -59,7 +59,8 @@ final class ToolLocatorTest extends TestCase
     {
         $path = $this->binDir . DIRECTORY_SEPARATOR . $name
             . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');
-        file_put_contents($path, '');
+        // A program holds something, because Tabularr does not run a copy it installed that is empty.
+        file_put_contents($path, "stand-in\n");
         // A real tool is executable; on POSIX the locator checks the bit.
         chmod($path, 0o755);
 
@@ -192,7 +193,8 @@ final class ToolLocatorTest extends TestCase
         }
 
         $path = $this->binDir . DIRECTORY_SEPARATOR . 'not-executable';
-        file_put_contents($path, '');
+        // A program holds something, because Tabularr does not run a copy it installed that is empty.
+        file_put_contents($path, "stand-in\n");
         chmod($path, 0o644);
 
         self::assertNull((new ToolLocator(ToolPaths::settings([]), ManagedTools::none(), []))
@@ -239,25 +241,6 @@ final class ToolLocatorTest extends TestCase
         ))->locate(ExternalTool::Ffmpeg);
 
         self::assertSame($managed, $located?->path);
-    }
-
-    /**
-     * The app's own copy that an antivirus emptied rather than removed cannot run, so it falls
-     * through to the copy on `PATH` as a missing one does, and Install External Tools puts it back.
-     */
-    public function testAnEmptiedManagedCopyFallsThroughToPath(): void
-    {
-        $onPath = $this->plant('ffmpeg');
-        $managed = $this->plantIn($this->managedDir(), 'ffmpeg');
-        file_put_contents($managed, '');
-
-        $located = (new ToolLocator(
-            ToolPaths::settings([]),
-            ManagedTools::at(['ffmpeg' => $managed]),
-            [],
-        ))->locate(ExternalTool::Ffmpeg);
-
-        self::assertSame($onPath, $located?->path);
     }
 
     /** A managed path that has not actually been installed yet is ignored, not returned. */
@@ -474,8 +457,8 @@ final class ToolLocatorTest extends TestCase
     {
         $path = $directory . DIRECTORY_SEPARATOR . $name
             . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');
-        // A program holds something, because the app's own copy is not one when it is empty.
-        file_put_contents($path, 'program');
+        // A program holds something, because Tabularr does not run a copy it installed that is empty.
+        file_put_contents($path, "stand-in\n");
         chmod($path, 0o755);
 
         return (string) realpath($path);

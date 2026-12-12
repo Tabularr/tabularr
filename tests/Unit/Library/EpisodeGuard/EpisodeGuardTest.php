@@ -323,7 +323,8 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
     /**
      * The overview of Metadata Matches names each media server that is judged with the episodes of
      * series it shows, from its own count of each series' episodes, and the files it shows wrong
-     * of the kinds given, a hidden file and a movie library left out.
+     * of the kinds given, a hidden file counted, because Hide chooses only what the lists name, and
+     * a movie library left out.
      */
     public function testEachServerCountsTheEpisodesItShowsAndTheFilesItShowsWrong(): void
     {
@@ -345,7 +346,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame(1, $repository->servers([ShownEpisodeKind::Another])->getValue()[1]['wrong']);
 
         self::assertSame(1, $repository->hide([ShownEpisodeKind::Unmatched], null, 1)->getValue());
-        self::assertSame(1, $repository->servers(ShownEpisodeKind::cases())->getValue()[1]['wrong'], 'A hidden file is left out.');
+        self::assertSame(2, $repository->servers(ShownEpisodeKind::cases())->getValue()[1]['wrong'], 'A file a person hid is still one the server shows wrong (review 542, F8).');
     }
 
     /**

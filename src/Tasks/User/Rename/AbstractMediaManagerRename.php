@@ -138,11 +138,12 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
     }
 
     /**
-     * Why the file keeps the name it has although the media manager suggests another, or null when
-     * the task renames it. Rename Files in Media Manager keeps a name Shorten Long Paths for
-     * Windows gave the file.
+     * Why the file keeps the name it has although the media manager suggests `$rename`, or null
+     * when the task renames it. Rename Files in Media Manager keeps a name Shorten Long Paths for
+     * Windows gave the file, and the name of a file a person decided holds another episode than
+     * the one Sonarr has it under.
      */
-    protected function keepsItsName(TaskRunFile $taskRunFile): ?TaskSkip
+    protected function keepsItsName(TaskRunFile $taskRunFile, MediaManagerFileRename $rename): ?TaskSkip
     {
         return null;
     }
@@ -230,7 +231,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         if ($rename === null) {
             return ItemResult::unchanged(TaskSkip::of(self::ALREADY_NAMED, manager: $this->source()));
         }
-        $kept = $this->keepsItsName($taskRunFile);
+        $kept = $this->keepsItsName($taskRunFile, $rename);
         if ($kept !== null) {
             return ItemResult::unchanged($kept);
         }

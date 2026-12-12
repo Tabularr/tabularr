@@ -220,7 +220,8 @@ final class ToolPathResolverTest extends TestCase
             mkdir($folder);
         }
         $path = $folder . DIRECTORY_SEPARATOR . $name . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');
-        file_put_contents($path, '');
+        // A program holds something, because Tabularr does not run a copy it installed that is empty.
+        file_put_contents($path, "stand-in\n");
         chmod($path, 0o755);
 
         return (string) realpath($path);
@@ -254,12 +255,13 @@ final class ToolPathResolverTest extends TestCase
         }
     }
 
-    /** A runnable file named as the platform requires, on PATH or in the managed dir, which holds something as a program does. */
+    /** A runnable file named as the platform requires, on PATH or in the managed dir. */
     private function plant(string $name, string $subdirectory = ''): string
     {
         $dir = $subdirectory === '' ? $this->binDir : $this->binDir . DIRECTORY_SEPARATOR . $subdirectory;
         $path = $dir . DIRECTORY_SEPARATOR . $name . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');
-        file_put_contents($path, 'program');
+        // A program holds something, because Tabularr does not run a copy it installed that is empty.
+        file_put_contents($path, "stand-in\n");
         chmod($path, 0o755);
 
         return (string) realpath($path);

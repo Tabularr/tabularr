@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaServer\EpisodeOrders;
 
 use App\Config\Model\PathMapper;
+use App\Connections\Registry\ConnectionTypes;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -60,7 +61,7 @@ final class EpisodeOrderPlanner
         // An item a person matched to another show since the last read would take that show's
         // order, and the change would be kept under that show, where no Undo of this series finds it.
         if (array_any($shows, static fn(ServerShow $show): bool => !$target->stillHolds($show))) {
-            return self::refused(self::movedAway($label));
+            return self::refused(self::movedAway($label, $server->connection->type));
         }
         // A list that is not kept only leaves Metadata Matches as it was, so reading goes on.
         $this->targets->storeOffered($server->connection, $shows)->log($this->resultHandler, __METHOD__);
@@ -146,6 +147,10 @@ final class EpisodeOrderPlanner
                 return $read;
             }
             $planned[$show->remoteId] = $read->getValue();
+            // A show the server matched again to another of the same title and year keeps its IDs, so only the list of its order tells it.
+            if (!$show->numbersByFile && self::listsAnotherShow([$planned[$show->remoteId]], $lists[$effective] ?? [])) {
+                return self::refused(self::movedAway($server->name(), $server->connection->type));
+            }
         }
         $listedBy = $byFile ? self::listedBy($lists, $target) : '';
 
@@ -446,10 +451,59 @@ final class EpisodeOrderPlanner
         }, $episodes);
     }
 
-    /** Why an order is not set on a series the server named `$server` now matches to another show. */
-    public static function movedAway(string $server): string
+    /**
+     * Whether an order's list, which a server that lists its own orders reads for the show it holds
+     * now, is the list of another show than the one whose files Tabularr knows: of a provider whose
+     * episode IDs Tabularr knows for at least three files, it lists episodes, and not one of them is
+     * an episode of those files. The same show lists the files' episodes in every order of that
+     * provider, at other numbers where the orders differ, so only another show lists none of them.
+     * Plex keeps the IDs of the show before when a person matches the item to another show of the
+     * same title and year, so a sync cannot tell the two apart, but the list of an order is the new
+     * show's.
+     *
+     * @param array<array-key, list<PlannedEpisode>> $planned The files of each library of the series.
+     * @param array<array-key, ServerEpisode> $list The episodes the order lists.
+     */
+    public static function listsAnotherShow(array $planned, array $list): bool
     {
-        return $server . ' now matches this series to another show.';
+        $known = [];
+        foreach ($planned as $episodes) {
+            foreach ($episodes as $episode) {
+                foreach ($episode->held->ids ?? [] as $scheme => $ids) {
+                    if ($ids !== []) {
+                        $known[$scheme] ??= ['files' => [], 'ids' => []];
+                        $known[$scheme]['files'][$episode->now->remoteId] = true;
+                        array_push($known[$scheme]['ids'], ...$ids);
+                    }
+                }
+            }
+        }
+        $compared = false;
+        foreach ($known as $scheme => $of) {
+            $listed = array_merge(...array_values(array_map(static fn(ServerEpisode $episode): array => $episode->ids[$scheme] ?? [], $list)));
+            if (count($of['files']) < 3 || $listed === []) {
+                continue;
+            }
+            if (array_intersect($listed, $of['ids']) !== []) {
+                return false;
+            }
+            $compared = true;
+        }
+
+        return $compared;
+    }
+
+    /**
+     * Why an order is not set on a series the server named `$server`, of the type `$type`, such as
+     * plex, now matches to another show, and what a person does where that show is wrong: the
+     * server's own control that matches the series again, such as Fix Match in Plex and Identify
+     * in Jellyfin and Emby.
+     */
+    public static function movedAway(string $server, string $type): string
+    {
+        $control = ConnectionTypes::find($type)->rematchControl ?? 'Identify';
+
+        return $server . ' now matches this series to another show. If that show is wrong, choose ' . $control . ' on the series in ' . $server . '.';
     }
 
     /** @return Result<never> */

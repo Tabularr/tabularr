@@ -161,7 +161,7 @@ final class MatchesOverviewModelTest extends TestCase
         ], self::lines($model->step(MatchesArea::Servers)));
         self::assertSame('Emby shows 656 files wrong, Jellyfin shows 4,703, and Plex Main shows 2,872.', $model->step(MatchesArea::Servers)->servers);
         // Tabularr checks only which episodes a server shows wrong, and cannot tell whether it shows each other one right, so the line claims no right one and no bar fills for them.
-        self::assertSame('Your media servers show 8,231 of their 780,815 episodes as the wrong episode.', $model->step(MatchesArea::Servers)->progressText);
+        self::assertSame('Your media servers show 8,231 of their 780,815 episodes as the wrong episode or as no episode.', $model->step(MatchesArea::Servers)->progressText);
         self::assertSame([], $model->step(MatchesArea::Servers)->progress);
         self::assertSame([], [...$model->step(MatchesArea::Titles)->notes, ...$model->step(MatchesArea::Episodes)->notes, ...$model->step(MatchesArea::Servers)->notes]);
     }
