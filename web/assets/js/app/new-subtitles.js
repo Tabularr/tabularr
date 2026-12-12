@@ -983,6 +983,11 @@ let rowFocus = null;
  * that note behind, and a later redraw of the row would take the focus back from wherever the
  * person moved it since.
  *
+ * A row the answer removes, as `hx-swap-oob="delete"` does when its subtitle left the list, raises
+ * no `htmx:oobAfterSwap`, so once the answer is swapped the focus goes to the row that took the
+ * row's place, as a drawing of the whole list puts it, rather than fall to the page, unless
+ * {@see restoreRowFocus} put it back on the row drawn again meanwhile.
+ *
  * @param {Event} event `htmx:oobBeforeSwap`
  */
 export function keepRowFocus(event) {
@@ -991,6 +996,17 @@ export function keepRowFocus(event) {
     rowFocus = root && target instanceof HTMLElement && target.matches("[data-new-subtitle-row]") && target.contains(document.activeElement)
         ? focusInList(root)
         : null;
+    const noted = rowFocus;
+    if (noted !== null) {
+        queueMicrotask(() => {
+            const now = page();
+            if (rowFocus !== noted || !now) {
+                return;
+            }
+            rowFocus = null;
+            restoreFocus(now, noted, {preventScroll: true});
+        });
+    }
 }
 
 /**

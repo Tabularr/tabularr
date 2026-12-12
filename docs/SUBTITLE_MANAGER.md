@@ -256,6 +256,11 @@ refuses is listed under "Can't be processed" with the gate's reason.
   `{\i1 ...42` would, makes the number one of the codes, so the cue keeps its space.
   The restyle adds no bracket or parenthesis that such a stray brace pairs, as in `{Heyman]`,
   because `CueTextTransformer::strayBracePairs()` finds the brace and leaves it to that repair.
+  The restyle's spacing writes no space inside an override block or the codes of an override tag
+  nothing closes, because a space changes a code such as `{\pos(320,50)}` into text a player no
+  longer reads, so each spacing pattern passes through `OverrideCodes::skipping()`. The font tag
+  rule removes a tag that ends at its own `>`, so a bare `<font>` or a `<font` that no `>` of its
+  own closes never takes the words up to a later tag's `>` with it.
   `FixKeepsEveryWordTest` runs Fix over the subtitle fixtures and counts the words a player shows
   before and after each repair. Only Subtitle Cleaning, Remove Translator Notes, Remove Chinese
   Characters, and the options whose names say they remove text may remove words.
