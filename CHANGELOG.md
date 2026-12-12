@@ -2868,6 +2868,11 @@ All notable changes to this project are documented here. The format follows
   now makes the file wait for its Detailed MediaInfo too, and so does a scheduled run's first pass
   over the library. Remove Audio Tracks and Extract Audio wait for it as well when they choose a
   track by its codec or by a role such as commentary.
+- **Tasks — Settings says a media tool an antivirus removed is not available.** After an
+  antivirus emptied or deleted a program that Install External Tools had installed, Settings → Media
+  Tools still said the tool was ready and up to date and offered no Install button, and Settings →
+  Status listed no problem, until a setting was saved. Both now say the tool is not available as soon
+  as its program is gone or empty, and the Install button puts it back.
 - **Connections — A failed read of the media managers' library paths is never kept.** When the
   library paths linked to Sonarr, Radarr, or Lidarr did not read, Tabularr kept the empty answer until
   something changed, as if no media manager covered a library. The next read now asks again, the

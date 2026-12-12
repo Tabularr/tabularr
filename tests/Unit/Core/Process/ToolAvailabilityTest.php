@@ -10,9 +10,11 @@ use App\Core\Process\ToolIdentityCheck;
 use App\Core\Process\VersionBannerCheck;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\ManagedTools;
 use Tests\Support\PortableExecutable;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolAvailabilityFactory;
+use Tests\Support\ToolPaths;
 
 final class ToolAvailabilityTest extends TestCase
 {
@@ -86,6 +88,29 @@ final class ToolAvailabilityTest extends TestCase
         self::assertSame($ffmpeg, $availability->locate(ExternalTool::Ffmpeg));
 
         self::assertSame(['ffmpeg'], $identity->asked);
+    }
+
+    /**
+     * A copy Tabularr installed that an antivirus empties or deletes after the tools were found is
+     * no longer the copy that runs, so Settings, Media Tools and Status stop saying that it is ready
+     * and offer to install it again, and a copy put back is found again.
+     */
+    public function testAnInstalledProgramThatIsEmptiedOrDeletedIsNoLongerTheOneThatRuns(): void
+    {
+        $path = $this->programPrinting('mediainfo', 'MediaInfo Command line, MediaInfoLib - v26.10');
+        $content = (string) file_get_contents($path);
+        $availability = ToolAvailabilityFactory::over(ToolPaths::settings([]), ManagedTools::at(['mediainfo' => $path]));
+
+        self::assertSame($path, $availability->locate(ExternalTool::MediaInfo), 'The installed copy runs.');
+
+        self::assertNotFalse(file_put_contents($path, ''));
+        self::assertNotSame($path, $availability->locate(ExternalTool::MediaInfo), 'An emptied copy does not run.');
+
+        self::assertNotFalse(file_put_contents($path, $content));
+        self::assertSame($path, $availability->locate(ExternalTool::MediaInfo), 'A copy put back runs again.');
+
+        self::assertTrue(unlink($path));
+        self::assertNotSame($path, $availability->locate(ExternalTool::MediaInfo), 'A deleted copy does not run.');
     }
 
     /** A script standing in for a tool, printing one line whatever it is asked. */
