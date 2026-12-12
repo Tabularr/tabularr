@@ -386,6 +386,8 @@ class EpisodeOrderReview
             $hints = $this->hintsOrders($chunk);
             $plexmatchOff = $this->plexmatchOff($ids);
             $keptReads = $this->keptReads($apps->isSuccess() ? $apps->getValue() : []);
+            // The files named for other episodes than Sonarr's only add a warning to a card, so a failed read draws the cards without it.
+            $namedOtherwise = $this->map->namedOtherwise($ids)->log($this->resultHandler, __METHOD__);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
@@ -407,6 +409,7 @@ class EpisodeOrderReview
                     $hints[$titleId] ?? '',
                     $plexmatchOff[$titleId] ?? '',
                     $keptReads[$titleId] ?? [],
+                    $namedOtherwise->isSuccess() ? $namedOtherwise->getValue()[$titleId] ?? 0 : 0,
                 );
             }
         }
@@ -1115,8 +1118,9 @@ class EpisodeOrderReview
      * @param string $hintsOrder The Plex order of the hints of the `.plexmatch` Tabularr wrote for the series, '' for none.
      * @param string $plexmatchOff Why the last run of Write .plexmatch Files found no line for the series, '' for none.
      * @param list<int> $keptReads The connections whose only read of the series is the one Set Episode Order kept.
+     * @param int $namedOtherwise The series' files named for other episodes than the ones Sonarr has them under, which no person decided.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = []): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = [], int $namedOtherwise = 0): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
@@ -1165,6 +1169,7 @@ class EpisodeOrderReview
             $hintsOrder,
             $plexmatchOff,
             $keptReads,
+            $namedOtherwise,
         );
     }
 

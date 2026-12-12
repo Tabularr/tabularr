@@ -213,6 +213,45 @@ class EpisodeMapRepository
     }
 
     /**
+     * How many live files of each of these series are named for another episode than the one Sonarr
+     * has them under, with no person's answer yet: a match of the file waits for review with Sonarr
+     * Differs, which {@see EpisodeMatchRun} gives a file whose own name and Sonarr's name name
+     * different episodes. A file counts once, whichever providers' matches say so.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, int>> By title, a title with none left out.
+     */
+    public function namedOtherwise(array $titleIds): Result
+    {
+        $counts = [];
+        foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $titles = SqlBoundList::in('me.media_title_id', $chunk, new SqlPlaceholderAllocator());
+            /* sql-identifier: the bound list is a placeholder list of this method */
+            $rows = $this->runner->fetchAll(
+                "SELECT me.media_title_id, COUNT(DISTINCT mf.id) AS files
+                   FROM media_entries me
+                   JOIN media_entry_items mei ON mei.media_entry_id = me.id
+                   JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+                  WHERE " . $titles->sql . "
+                    AND EXISTS (SELECT 1 FROM metadataprovider_entry_matches m
+                                 WHERE m.media_entry_id = me.id AND m.state = 'review' AND instr(COALESCE(m.proofs_json, ''), :differs) > 0)
+                  GROUP BY me.media_title_id",
+                $titles->bindings + [':differs' => ['"' . EpisodeProof::SonarrDiffers->label() . '"', SQLITE3_TEXT]],
+                'files named for other episodes than Sonarr has them under',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $counts[RowCast::int($row['media_title_id'] ?? null)] = RowCast::int($row['files'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($counts, 'Files named otherwise counted.', LogLevel::Debug);
+    }
+
+    /**
      * The stored matches of a series for one provider, keyed by entry id.
      *
      * @return Result<array<int, EpisodeMatch>>

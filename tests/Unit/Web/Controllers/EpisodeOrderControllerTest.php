@@ -211,6 +211,21 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
+     * SONARR_NAME_DISAGREES_PLAN part 2: a card whose files are named for other episodes than the ones
+     * Sonarr has them under warns of that above its table, with the reason in the warning's tooltip
+     * and Compare Episodes beside it, which opens on those files. A card with none has no warning.
+     */
+    public function testTheCardWarnsOfFilesNamedForOtherEpisodesThanSonarrsWithCompareEpisodesBesideIt(): void
+    {
+        $card = $this->render('partials/review-matches-order-card.php', ['row' => self::card(namedOtherwise: 12)]);
+        $one = $this->render('partials/review-matches-order-card.php', ['row' => self::card(namedOtherwise: 1)]);
+
+        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-otherwise>\s*<div class="inline-status inline-status--sm inline-status--warning" data-tooltip="Sonarr names a file when it imports it and never renames it on its own, so a name can be out of date after TVDB renames or reorders its episodes, or Sonarr can have the file under the wrong episode\."[^>]*>.*?12 files are named for other episodes than the ones Sonarr has them under\.</span></div>\s*<button[^>]*hx-get="/partials/title/1/episode-compare\?service=themoviedb&amp;order=alternate%3Ag1&amp;fit=named"[^>]*>.*?Compare Episodes</button>~s', $card);
+        self::assertStringContainsString('1 file is named for another episode than the one Sonarr has it under.', $one);
+        self::assertStringNotContainsString('data-named-otherwise', $this->render('partials/review-matches-order-card.php', ['row' => self::card()]));
+    }
+
+    /**
      * A series' card lists each file whose name holds no episode number with its path inside the
      * series' folder, the whole path in its tooltip, and the sentence that says to rename it, and a
      * card with none lists nothing.
@@ -875,7 +890,7 @@ final class EpisodeOrderControllerTest extends TestCase
      * @param list<string> $failures
      * @param list<string> $withoutEpisodeNumber
      */
-    private static function card(EpisodeOrderGroup $group = EpisodeOrderGroup::Switch, string $tmdbId = '7', string $tvdbId = '', ?array $lines = null, string $serverOrder = 'Plex: the library\'s default order', array $failures = [], bool $canFetchOrders = false, ?NextEpisode $nextEpisode = null, array $withoutEpisodeNumber = []): EpisodeOrderReviewRow
+    private static function card(EpisodeOrderGroup $group = EpisodeOrderGroup::Switch, string $tmdbId = '7', string $tvdbId = '', ?array $lines = null, string $serverOrder = 'Plex: the library\'s default order', array $failures = [], bool $canFetchOrders = false, ?NextEpisode $nextEpisode = null, array $withoutEpisodeNumber = [], int $namedOtherwise = 0): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', $group, [1 => 2], $lines ?? [
             (new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons <i>', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true))->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT),
@@ -886,7 +901,7 @@ final class EpisodeOrderControllerTest extends TestCase
             new EpisodeOrderUser('sonarr', 'Sonarr', 'Sonarr numbers the files of this series in TVDB Aired, the episode order the series has in Sonarr.', 2),
             (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.', null))->withLink('http://jellyfin.lab.invalid:8096/web/#/details?id=a1&serverId=b2', 'Jellyfin'),
             new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series in TMDB Seasons <i>, the order the series is set to.', 0),
-        ]);
+        ], namedOtherwise: $namedOtherwise);
     }
 
     /** @param array<string, mixed> $vars */
