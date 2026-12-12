@@ -1228,8 +1228,9 @@ class ServarrSyncService implements MediaManagerScanSync
                 $this->syncEpisodes($context, $mediaTitleId, (int) $apiItem['id'], $stats);
                 $this->syncSeasons($context, $mediaTitleId, $apiItem, $stats);
             }
-            if (isset($apiItem['id'])) {
-                $this->syncFiles($context, (int) $apiItem['id'], $stats, mediaTitleId: $mediaTitleId);
+            $listedFileIds = isset($apiItem['id']) ? $this->syncFiles($context, (int) $apiItem['id'], $stats, mediaTitleId: $mediaTitleId) : null;
+            if ($context->isSonarr() && $listedFileIds !== null && $this->fetchFailures->count() === $fetchFailuresBefore) {
+                $this->dropFilesNoLongerListed($mediaTitleId, $resolvedConnectionId, $listedFileIds, $stats, basename($titlePath));
             }
             $this->withdrawStampIfFetchFailed($mediaTitleId, $resolvedConnectionId, $fetchFailuresBefore, $titlePath);
             if ($this->fetchFailures->count() !== $fetchFailuresBefore) {
@@ -2425,6 +2426,9 @@ class ServarrSyncService implements MediaManagerScanSync
      * @param array<int, int> $titleIdByRemoteFileId remote file id to media_title_id, for Lidarr's artist-wide files.
      * @param list<int> $spellingTitleIds the titles a letter-case lookup searches, the artist's for Lidarr, else the record's own.
      * @param array<string, TitleFileSpellings> $spellings title files the caller already read for that lookup.
+     * @return list<int>|null The media file ids of the files the service listed, or null when the read
+     *         or the write failed, or a file record was not looked up, as an excluded one is not, so the
+     *         list may lack a file.
      */
     private function syncFiles(
         ServarrContext   $context,
@@ -2435,12 +2439,16 @@ class ServarrSyncService implements MediaManagerScanSync
         array            $titleIdByRemoteFileId = [],
         array            $spellingTitleIds = [],
         array            $spellings = [],
-    ): void {
+    ): ?array {
+        $failuresBefore = $this->fetchFailures->count();
         $files = $filePayload === null
             ? $this->servarrFilesClient->getFiles($context, $servarrItemId)
             : $this->servarrFilesClient->hydrateFiles($context, $filePayload);
+        if ($this->fetchFailures->count() !== $failuresBefore) {
+            return null;
+        }
         if ($files === []) {
-            return;
+            return [];
         }
 
         // Collect and bulk-upsert the custom format definitions.
@@ -2460,6 +2468,7 @@ class ServarrSyncService implements MediaManagerScanSync
         $now = DbClock::now();
         /** @var list<array{id: int, title_id: int, data: array<string, mixed>}> $fileWrites */
         $fileWrites = [];
+        $whole = true;
         foreach ($files as $file) {
             $filePath = $file->path;
             if ($filePath === '') {
@@ -2473,6 +2482,7 @@ class ServarrSyncService implements MediaManagerScanSync
             // the user wrote.
             $mapped = $pathMapper->localCandidatesOf($filePath)->log($this->resultHandler, __METHOD__);
             if ($mapped->isFailure()) {
+                $whole = false;
                 continue;
             }
             $localCandidates = $mapped->getValue();
@@ -2489,11 +2499,14 @@ class ServarrSyncService implements MediaManagerScanSync
             }
             if ($suppressedPath !== null) {
                 $this->logger->debug('Enrichment suppressed by library exclusion rule: ' . LogText::path($suppressedPath), LogCategory::forClass(self::class));
+                // The file is never looked up, so the list of listed files may lack a file that has a row.
+                $whole = false;
                 continue;
             }
 
             $stats->incrementFilesFetched();
             $result = $this->mediaManagerSatelliteRepository->findMediaFileIdAmongPaths($localCandidates);
+            $whole = $whole && $result->isSuccess();
             $mediaFileId = $result->isSuccess() ? $result->getValue() : 0;
             // Before the retired-file test, because a retired row at the old spelling would
             // otherwise mark the live file under the new spelling as stale.
@@ -2554,13 +2567,14 @@ class ServarrSyncService implements MediaManagerScanSync
             ]];
         }
 
+        $listed = $whole ? array_values(array_unique(array_column($fileWrites, 'id'))) : null;
         if ($customFormatsToUpsert === [] && $fileWrites === []) {
-            return;
+            return $listed;
         }
 
         $connectionId = $context->getDbId() ?? 0;
         if ($connectionId < 1) {
-            return;
+            return null;
         }
 
         // One transaction for this title's custom-format definitions and all its
@@ -2588,7 +2602,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 LogCategory::forClass(self::class),
             );
             $stats->incrementFailed();
-            return;
+            return null;
         }
 
         // Stats are recorded after the commit, so a retry on a locked database cannot
@@ -2603,6 +2617,41 @@ class ServarrSyncService implements MediaManagerScanSync
             if ($stats->carriesRenamedCustomFormat($connectionId, Cast::toPositiveIntList($fileWrite['data']['custom_formats'] ?? null))) {
                 $stats->changedRows()->file($fileWrite['id']);
             }
+        }
+
+        return $listed;
+    }
+
+    /**
+     * Deletes the file rows of a series that Sonarr no longer lists, after a read of the series
+     * whole, so a file whose record Sonarr dropped while the file stays on disk is one Sonarr does
+     * not manage again: its own file name is its evidence, and Choose Episodes offers it. Each file
+     * counts as changed, so the merge after the sync matches the series again. Only the
+     * `mediamanager_files` rows go.
+     *
+     * @param list<int> $listedFileIds The media file ids of the files Sonarr listed.
+     * @param string $folderName The series folder's name, for the log.
+     */
+    private function dropFilesNoLongerListed(int $mediaTitleId, int $connectionId, array $listedFileIds, MediaManagerSyncStats $stats, string $folderName): void
+    {
+        $dropped = null;
+        $written = $this->mediaWriteTransaction->run(function () use ($mediaTitleId, $connectionId, $listedFileIds, &$dropped): bool {
+            $dropped = $this->mediaManagerSatelliteRepository->deleteFileRowsOfTitleExcept($mediaTitleId, $connectionId, $listedFileIds)->log($this->resultHandler, __METHOD__);
+
+            return $dropped->isSuccess();
+        });
+        if ($written !== true || $dropped === null || $dropped->isFailure()) {
+            return;
+        }
+        foreach ($dropped->getValue() as $fileId) {
+            $stats->recordChangedFile($fileId, $mediaTitleId);
+        }
+        if ($dropped->getValue() !== []) {
+            $this->logger->info(sprintf(
+                'Sonarr no longer lists %s in %s, so Tabularr no longer counts them as files Sonarr manages.',
+                CountFormatter::withNoun(count($dropped->getValue()), 'file', 'files'),
+                LogText::name($folderName),
+            ), LogCategory::forClass(self::class));
         }
     }
 
