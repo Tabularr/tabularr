@@ -446,7 +446,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * OPEN_PICKS 566 item 2: while Plex is still applying the TVDB order it shows the series in, the
+     * While Plex is still applying the TVDB order it shows the series in, the
      * In Plex cell of that order says Updating alone, because Not updated under the busy icon read as
      * though the change had stalled. Another TVDB order's cell keeps Not updated and its tooltip.
      */

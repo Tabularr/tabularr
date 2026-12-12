@@ -260,7 +260,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
     }
 
     /**
-     * OPEN_PICKS 566 item 6: the task runs one at a time, so another Set Episode Order that waits in
+     * The task runs one at a time, so another Set Episode Order that waits in
      * the queue ends this run's reads soon after its change at once, rather than up to a minute later,
      * and its change starts at once. The series Plex is still applying keeps its first owed read, held
      * for Finish Media Server Reads, so its card's Updating still clears at that read, and the closing
