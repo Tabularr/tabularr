@@ -137,6 +137,28 @@ final class ToolAvailability
     }
 
     /**
+     * The sentence that names a program of this tool that is there and empty, which Status and
+     * the Media Tools page both show, so the two say the same of one file.
+     */
+    public static function emptyProgramSentence(ExternalTool $tool, string $path): string
+    {
+        return sprintf('The %s program at %s is an empty file, so it cannot run.', $tool->label(), $path);
+    }
+
+    /**
+     * The sentence that names the programs of one package that are there and empty, in the
+     * singular for one program, so a single emptied MediaInfo is not called "these programs".
+     *
+     * @param non-empty-list<string> $labels
+     */
+    public static function emptyProgramsSentence(array $labels): string
+    {
+        return count($labels) === 1
+            ? sprintf('This program is an empty file, so it cannot run: %s.', $labels[0])
+            : sprintf('These programs are empty files, so they cannot run: %s.', implode(', ', $labels));
+    }
+
+    /**
      * Whether the tool cannot run because the copy Tabularr installed is there and empty, so
      * installing it again fixes it.
      */
@@ -170,7 +192,7 @@ final class ToolAvailability
 
         $empty = $this->emptyProgram($tool);
         if ($empty !== null) {
-            return sprintf('The %s program at %s is an empty file, so it cannot run.', $tool->label(), $empty);
+            return self::emptyProgramSentence($tool, $empty);
         }
 
         $found = $this->found($tool);

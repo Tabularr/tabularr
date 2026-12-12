@@ -38,7 +38,8 @@ final readonly class EpisodeOrderReviewRow
      * @param bool $declined Whether a person marked the series as not on TMDB.
      * @param list<string|OrderNamedText> $orderFailures Why orders of the series could not be fetched.
      * @param bool $orderRandomized Whether TheTVDB marks the aired order the series uses as randomized,
-     *     which sends every match of that order to review, as `EpisodeMapTitle::$orderDoubted` does.
+     *     which sends each match of that order that only its episode number proves to review, as
+     *     `EpisodeMapTitle::$orderDoubted` does.
      * @param string $tmdbService The service of TMDB's lines, which parts them from TheTVDB's.
      * @param string $tmdbId The series' TMDB ID, '' when it has none.
      * @param bool $serverReadsHints Whether the media server that offers episode orders for the series reads .plexmatch files.
@@ -72,6 +73,9 @@ final readonly class EpisodeOrderReviewRow
      *                           as it is, in the panel's words, '' where it would rename or was not planned.
      * @param int|null $renameFiles How many files Rename Files to Episode Order would rename, or null
      *                              where the card did not plan the rename.
+     * @param int $tvdbByNumberAlone The series' files whose TheTVDB match waits for a person while only
+     *                               the file's episode number speaks for it, which the card's line about
+     *                               TVDB's random order needs, {@see randomOrderWaits()}.
      */
     public function __construct(
         public int $titleId,
@@ -111,6 +115,7 @@ final readonly class EpisodeOrderReviewRow
         public int $toRename = 0,
         public string $renameStop = '',
         public ?int $renameFiles = null,
+        public int $tvdbByNumberAlone = 0,
     ) {}
 
     /**
@@ -170,6 +175,16 @@ final readonly class EpisodeOrderReviewRow
     }
 
     /**
+     * Whether files of TVDB's order wait for a person because TVDB marks that order as randomized:
+     * the mark is set and some file's TheTVDB match rests on its episode number alone. A file that a
+     * name or a date proves is sure on that order too, so the mark alone makes nobody wait.
+     */
+    public function randomOrderWaits(): bool
+    {
+        return $this->orderRandomized && $this->tvdbByNumberAlone > 0;
+    }
+
+    /**
      * Where a card sends a person to choose the episodes of the files Tabularr is not sure of: a
      * media server's not known count on the card, whose dialog has the button that opens Choose
      * Episodes on those files. A series no media server counts a file of as not known has no such
@@ -181,13 +196,13 @@ final readonly class EpisodeOrderReviewRow
     public const string WHERE_TO_CHOOSE_ON_THE_CARD = 'A media server\'s not known count on the series\' card under Episode Matching lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.';
 
     /**
-     * The line of the Order tab that says why Tabularr is not sure of TVDB's episodes of the series'
-     * files, and where a person chooses them, or ''.
+     * The line of the Order tab that says why Tabularr is not sure of TVDB's episodes of some of the
+     * series' files, and where a person chooses them, or ''.
      */
     public function orderDoubt(): string
     {
-        return $this->orderRandomized
-            ? self::joinedSentences('TVDB marks the episode order of this series as randomized, so Tabularr is not sure which episode any file holds in TVDB\'s orders.', $this->notKnownOnAServer() ? self::WHERE_TO_CHOOSE_ON_THE_CARD : '')
+        return $this->randomOrderWaits()
+            ? self::joinedSentences('TVDB marks the episode order of this series as randomized, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches.', $this->notKnownOnAServer() ? self::WHERE_TO_CHOOSE_ON_THE_CARD : '')
             : '';
     }
 
@@ -840,16 +855,16 @@ final readonly class EpisodeOrderReviewRow
 
     /**
      * What the card's info callout says of the series that its season table cannot show: that TVDB
-     * lists the series in a random order where it does, then what keeps the closest order from
-     * fitting, each kind of file counted apart, or the files to review in the order that has every
-     * other file at its number. An order that has every file at its number gets no sentence, because
-     * the table shows its count, its Closest tag, and the icon of each app that uses it, and what each
-     * media server shows is in that server's column, through {@see seasonTable()}. '' when nothing is
-     * left to say.
+     * lists the series in a random order while files of that order wait for it, then what keeps the
+     * closest order from fitting, each kind of file counted apart, or the files to review in the
+     * order that has every other file at its number. An order that has every file at its number
+     * gets no sentence, because the table shows its count, its Closest tag, and the icon of each
+     * app that uses it, and what each media server shows is in that server's column, through {@see
+     * seasonTable()}. '' when nothing is left to say.
      */
     public function reason(): OrderNamedText
     {
-        $random = $this->orderRandomized ? self::joinedSentences('TVDB lists this series in a random order, so Tabularr is not sure which episode any file holds in TVDB\'s orders.', $this->whereToChoose()) : '';
+        $random = $this->randomOrderWaits() ? self::joinedSentences('TVDB lists this series in a random order, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches.', $this->whereToChoose()) : '';
         $best = $this->counted();
         if ($best?->score === null || $best->total() === 0) {
             return OrderNamedText::of($random);
@@ -860,13 +875,14 @@ final readonly class EpisodeOrderReviewRow
 
     /**
      * Whether the card's note, {@see reason()}, already says that files of this order wait for a
-     * person: TVDB lists the series in a random order and the order is TVDB's, or the note counts
-     * the files to review in this order. The panels under the table then say Not known and
-     * nothing more, because a panel never repeats what the note above the table says.
+     * person: the note says that TVDB lists the series in a random order, {@see randomOrderWaits()},
+     * and the order is TVDB's, or the note counts the files to review in this order. The panels
+     * under the table then say Not known and nothing more, because a panel never repeats what the
+     * note above the table says.
      */
     public function noteSaysFilesWait(EpisodeOrderLine $line): bool
     {
-        if ($this->orderRandomized && $this->isTvdb($line)) {
+        if ($this->randomOrderWaits() && $this->isTvdb($line)) {
             return true;
         }
         $best = $this->counted();

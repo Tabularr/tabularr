@@ -1143,8 +1143,8 @@ files whose titles name the same episode with no part are its two halves where t
 as "Pilot (1)" and "Pilot (2)" are, through `halfTarget()`. Such a title takes the episode from a file
 that holds it only by its number or by a server, and that file is matched again. A title that names
 another episode by chance does not decide, as the next paragraph says, a generic title such as
-"Episode 5" names nothing, and on an order TheTVDB marks randomized the title's matches stay reviews
-as every other match does.
+"Episode 5" names nothing, and on an order TheTVDB marks randomized a match the title proves stays
+sure, because the mark doubts the order's numbers and not a name.
 
 A title that names several episodes of the provider letter for letter, and none of them in the
 file's own season, takes the one that stands beside the episode its nearest neighbor's title took,
@@ -1210,15 +1210,22 @@ the title decides.
   episode by its number.
 - An episode an order lists twice is one episode.
 - TheTVDB sets `isOrderRandomized`, kept as `order_randomized`, on a series whose own order it does
-  not trust, such as one a streaming service shows in another order to each viewer. On such a
-  series every sure match on TheTVDB's aired order becomes a review, through
-  `EpisodeMapTitle::$orderDoubted`, because the numbers of that order prove nothing. The map then
-  counts those files in `episodes_to_review` even where they stand at their own number, so the aired
-  order does not fit, the Episode Matching area never counts it as matching every file, and no
+  not trust, such as one a streaming service shows in another order to each viewer. The mark says
+  that the numbers of TheTVDB's aired order prove nothing, and says nothing against an episode's
+  name or air date. On such a series a sure match on that order stays sure when a name, a similar
+  name, a date, or a converted ID proves it, `EpisodeProof::identifies()`, and becomes a review when
+  nothing but numbers proves it: the episode number, a server's ID, which the server took from the
+  same file name, its place, or its runtime. `EpisodeMapBuilder::doubted()` holds that rule for
+  every title whose `EpisodeMapTitle::$orderDoubted` is set. The map then counts those reviews in
+  `episodes_to_review` even where they stand at their own number, so the aired order does not fit
+  while one waits, the Episode Matching area does not count it as matching every file, and no
   `.plexmatch` file pins it to TheTVDB's order, while a review whose number agrees still gives its
-  text. The mark never makes the chain pick another order, a DVD or an absolute
-  order of the same series is matched as before, and a person's answer stands. The mark is part of
-  the map's key only where it is set, so the map of every other series keeps its key.
+  text. A card of Metadata Matches says that TVDB lists the series in a random order only while such
+  a file waits, which `EpisodeOrderReviewRepository::filesKnownByNumberAlone()` counts. The mark
+  never makes the chain pick another order, a DVD or an absolute order of the same series is matched
+  as before, and a person's answer stands. The mark is part of the map's key only where it is set,
+  so the map of every other series keeps its key, and its words in the key name the rule, so a
+  series built by an earlier rule is matched again at its next merge.
 
 On a library of 11,000 series, measured 2026-11-23 on titles whose answer is known, with the
 provider's numbers scrambled first, 64 of 214,000 sure matches on TMDB were not the episode at the
@@ -1321,8 +1328,8 @@ because a Jellyfin or Emby server that shows that order names the episode by it.
   those are specials, and ends with how many of them are still to review, such as
   "20 of 22 at the same episode number, 2 at another number, 1 of them a special, 1 to review".
   Tabularr's panel on a card says the same of the order it opens. The filters of Compare Episodes show them as
-  Needs Review. On an aired order TheTVDB marks randomized the stored counts
-  leave them out, which [The episode map](#the-episode-map) describes.
+  Needs Review. On an aired order TheTVDB marks randomized the stored counts leave out the reviews
+  that only their numbers prove, which [The episode map](#the-episode-map) describes.
 - Set Episode Order in Media Servers counts another thing: how Plex shows each file in the order, judged by
   the IDs and names of the episode the media manager says the file holds against the episode Plex
   shows there. Compare Episodes judges by the episode Tabularr matched to the file, so a file

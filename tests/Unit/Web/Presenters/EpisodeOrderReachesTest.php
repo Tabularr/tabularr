@@ -86,15 +86,31 @@ final class EpisodeOrderReachesTest extends TestCase
         $row = self::row([self::tvdb(new EpisodeOrderScore(10, 0, 0, 0, null, 10))], randomized: true);
 
         self::assertSame(
-            'TVDB lists this series in a random order, so Tabularr is not sure which episode any file holds in TVDB\'s orders. All 10 files are to review in TVDB Aired.',
+            'TVDB lists this series in a random order, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches. All 10 files are to review in TVDB Aired.',
             (string) $row->reason(),
         );
         $counted = self::row([self::tvdb(new EpisodeOrderScore(10, 0, 0, 0, null, 10))], servers: [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex', unknown: 10)], randomized: true);
         self::assertStringStartsWith(
-            'TVDB lists this series in a random order, so Tabularr is not sure which episode any file holds in TVDB\'s orders. A media server\'s not known count on this card lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.',
+            'TVDB lists this series in a random order, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches. A media server\'s not known count on this card lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.',
             (string) $counted->reason(),
             'A server that counts the files as not known is where the card sends a person to choose them.',
         );
+    }
+
+    /**
+     * The mark alone makes no file wait, because a file whose name or date proves it is sure on a
+     * randomized order too, so while no file is known by its number alone the note says nothing of
+     * the mark and the panels say why their files wait themselves.
+     */
+    public function testTheReasonSaysNothingOfTheRandomOrderWhileNoFileIsKnownByItsNumberAlone(): void
+    {
+        $line = self::tvdb(new EpisodeOrderScore(10, 0, 0, 0, null, 2))->withSeriesToReview(2);
+        $row = self::row([$line], randomized: true, byNumberAlone: 0);
+
+        self::assertSame(['', false, ''], [$row->orderDoubt(), $row->randomOrderWaits(), (string) self::row([self::tvdb()], randomized: true, byNumberAlone: 0)->reason()]);
+        self::assertStringNotContainsString('random order', (string) $row->reason());
+        self::assertSame('2 files are to review in TVDB Aired, which has every other file at its number.', (string) $row->reason(), 'The count stays while files wait for another reason.');
+        self::assertTrue($row->noteSaysFilesWait($line), 'The note counts the files to review.');
     }
 
     public function testThePanelsStandInTheOrderOfThePlacesTheOrderHasToReach(): void
@@ -1037,7 +1053,7 @@ final class EpisodeOrderReachesTest extends TestCase
      * @param list<EpisodeServerShows> $servers
      * @param array<int, int> $onDisk
      */
-    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10], bool $randomized = false, string $hintsOrder = '', string $status = 'ended', string $plexmatchOff = '', int $toRename = 0, string $renameStop = '', ?int $renameFiles = null): EpisodeOrderReviewRow
+    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10], bool $randomized = false, string $hintsOrder = '', string $status = 'ended', string $plexmatchOff = '', int $toRename = 0, string $renameStop = '', ?int $renameFiles = null, int $byNumberAlone = 10): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(
             1,
@@ -1065,6 +1081,7 @@ final class EpisodeOrderReachesTest extends TestCase
             toRename: $toRename,
             renameStop: $renameStop,
             renameFiles: $renameFiles,
+            tvdbByNumberAlone: $randomized ? $byNumberAlone : 0,
         );
     }
 }
