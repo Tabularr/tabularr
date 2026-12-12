@@ -542,36 +542,37 @@ final class EpisodeOrderReachesTest extends TestCase
      * OWNER-ORDER-FOUND-PLEX-DONE-WITH-WRONG-FILES 1: a server that shows the series in the card's
      * order but shows some of its files as the wrong episode is not done. m519j item 3: its panel
      * said In use beside a cell that counted 37 wrong files on Slam Dunk, and 20 wrong and 1 missing
-     * on 2 Broke Girls. The panel reads the same count as the cell, so its chip says what the cell
-     * says, its sentence says what the server shows, and its button opens the server's Set Episode
-     * Order on the order it shows now, as the cell does, on Plex, Jellyfin, and Emby alike. The
-     * panel of a TVDB order Plex uses keeps what Plex gets from TVDB.
+     * on 2 Broke Girls. The panel repeats no count the season table's cell shows, so it has no chip
+     * and no sentence with a count, and never says Done or In use beside the cell's count. It keeps
+     * its sentence about the order and its button, which opens the server's Set Episode Order on the
+     * order it shows now, as the cell does, on Plex, Jellyfin, and Emby alike. The panel of a TVDB
+     * order Plex uses keeps what Plex gets from TVDB.
      */
     public function testAServerThatShowsFilesWrongInTheCardsOrderSaysWhatTheCellCounts(): void
     {
         $lines = [self::line('Aired', 'aired:', new EpisodeOrderScore(10, 0, 0, 0, null)), self::tvdb()];
         $wrong = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 2, 0, true, 'Plex')];
-        $inPlex = 'Plex Main shows this series in this order. It shows 2 files as the wrong episode.';
+        $inPlex = 'Plex Main shows this series in this order.';
         $dates = new DateFormatter();
 
         $plex = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1], connectionKey: 'plex_main')], $wrong)->reaches(1, $dates), 'Plex Main');
         $fromTvdb = EpisodeOrderLine::tvdbNoNewData($dates);
-        self::assertSame([EpisodeOrderReach::IN_USE, EpisodeOrderWayAction::SetInPlex, 'now', 'plex_main', "2\u{a0}wrong", $inPlex . ' ' . $fromTvdb, ''], [$plex->state, $plex->action, $plex->wish, $plex->connection, $plex->stateWords(), $plex->why, $plex->warn]);
+        self::assertSame([EpisodeOrderReach::IN_USE, EpisodeOrderWayAction::SetInPlex, 'now', 'plex_main', '', $inPlex . ' ' . $fromTvdb, ''], [$plex->state, $plex->action, $plex->wish, $plex->connection, $plex->stateWords(), $plex->why, $plex->warn]);
 
         $tmdb = self::named(self::row($lines, [self::tabularr(0), self::plex(0, [0, 1], connectionKey: 'plex_main')], [new EpisodeServerShows(2, 'Plex Main', 'plex', 21, 20, 1, true, 'Plex')])->reaches(0, $dates), 'Plex Main');
-        self::assertSame([EpisodeOrderReach::IN_USE, EpisodeOrderWayAction::SetInPlex, "20\u{a0}wrong, 1\u{a0}missing", 'Plex Main shows this series in this order. It shows 20 files as the wrong episode and 1 file as no episode.'], [$tmdb->state, $tmdb->action, $tmdb->stateWords(), $tmdb->why], 'The panel of a TMDB order Plex uses says nothing of TVDB.');
+        self::assertSame([EpisodeOrderReach::IN_USE, EpisodeOrderWayAction::SetInPlex, '', 'Plex Main shows this series in this order.'], [$tmdb->state, $tmdb->action, $tmdb->stateWords(), $tmdb->why], 'The panel of a TMDB order Plex uses says nothing of TVDB.');
 
         $none = self::named(self::row([self::tvdb()], [self::tabularr(0), self::plex(0, [])], $wrong)->reaches(0, $dates), 'Plex Main');
-        self::assertSame([EpisodeOrderReach::IN_USE, null, "2\u{a0}wrong", $inPlex . ' ' . $fromTvdb], [$none->state, $none->action, $none->stateWords(), $none->why], 'Without a connection to open Set Episode Order on, the panel offers no button, as the cell opens nothing.');
+        self::assertSame([EpisodeOrderReach::IN_USE, null, '', $inPlex . ' ' . $fromTvdb], [$none->state, $none->action, $none->stateWords(), $none->why], 'Without a connection to open Set Episode Order on, the panel offers no button, as the cell opens nothing.');
         self::assertStringContainsString('Plex has gotten no new data from TVDB since December 3, 2026', $none->why);
 
         $jellyfinWrong = [new EpisodeServerShows(7, 'Jellyfin', 'jellyfin', 38, 0, 0, false, 'Jellyfin', unknown: 30)];
         $jellyfin = self::named(self::row([self::dvd(), self::aired()], [self::jellyfin(0, lists: [0], wishes: [0 => 'order:dvd'])], $jellyfinWrong)->reaches(0, $dates), 'Jellyfin');
-        self::assertSame([EpisodeOrderReach::IN_USE, EpisodeOrderWayAction::SetInPlex, 'now', 'Set in Jellyfin…', "30\u{a0}not\u{a0}known", 'Jellyfin shows this series in this order. It shows 8 files as the right episode, and Tabularr cannot tell which episode it shows for the other 30.'], [$jellyfin->state, $jellyfin->action, $jellyfin->wish, $jellyfin->setLabel(), $jellyfin->stateWords(), $jellyfin->why]);
+        self::assertSame([EpisodeOrderReach::IN_USE, EpisodeOrderWayAction::SetInPlex, 'now', 'Set in Jellyfin…', '', 'Jellyfin shows this series in this order.'], [$jellyfin->state, $jellyfin->action, $jellyfin->wish, $jellyfin->setLabel(), $jellyfin->stateWords(), $jellyfin->why]);
 
         $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [0, 1], true, wishes: [0 => 'order:aired', 1 => 'order:dvd'], connectionKey: 'emby_1');
         $attic = self::named(self::row([self::aired(), self::dvd()], [$emby], [new EpisodeServerShows(8, 'Attic', 'emby', 7, 3, 0, false, 'Emby', notHeld: 3)])->reaches(0, $dates), 'Attic');
-        self::assertSame([EpisodeOrderReach::IN_USE, EpisodeOrderWayAction::SetInPlex, 'Set in Emby…', "3\u{a0}wrong, 3\u{a0}missing", 'Attic shows this series in this order. It shows 3 files as the wrong episode and holds no episode of 3 files.'], [$attic->state, $attic->action, $attic->setLabel(), $attic->stateWords(), $attic->why]);
+        self::assertSame([EpisodeOrderReach::IN_USE, EpisodeOrderWayAction::SetInPlex, 'Set in Emby…', '', 'Attic shows this series in this order.'], [$attic->state, $attic->action, $attic->setLabel(), $attic->stateWords(), $attic->why]);
 
         $right = self::named(self::row($lines, [self::tabularr(0), self::plex(0, [0, 1], connectionKey: 'plex_main')], [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex')])->reaches(0, $dates), 'Plex Main');
         self::assertSame([EpisodeOrderReach::DONE, null], [$right->state, $right->action], 'Done only where the cell says All correct.');

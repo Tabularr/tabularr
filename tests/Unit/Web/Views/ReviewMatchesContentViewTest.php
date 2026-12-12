@@ -322,7 +322,8 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $open = $card('themoviedb|alternate:g1');
         self::assertStringNotContainsString('pm-reach__fact', $open, 'No panel repeats the count the table shows (m507a item 4).');
-        self::assertStringContainsString('Plex Main shows this series in this order. It shows 1 file as the wrong episode.', $open, 'm519j item 3: the panel says what the cell counts, from the same count.');
+        self::assertStringContainsString('Plex Main shows this series in this order.', $open);
+        self::assertStringNotContainsString('as the wrong episode.', $open, 'The panel repeats no count the table shows, in its sentence either.');
         self::assertMatchesRegularExpression('~data-season-name="TMDB Seasons">.*?' . preg_quote($plexCell . "\n", '~') . '\s*' . preg_quote($jellyfinCell, '~') . '~s', $open, 'Each server says what it shows in its own column, on the row of the order it uses.');
         $closed = $card('');
         self::assertStringNotContainsString('pm-reach__fact', $closed, 'A closed card has no panels.');
@@ -484,8 +485,10 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|alternate:g1']);
 
-        self::assertMatchesRegularExpression("~<span class=\"badge badge--warning\"[^>]*>3\u{a0}wrong</span>~", $html, 'm519j item 3: the chip says what the cell says, orange as the cell\'s count is.');
-        self::assertStringContainsString('Plex Main shows this series in this order. It shows 3 files as the wrong episode.', $html);
+        self::assertDoesNotMatchRegularExpression("~<span class=\"badge[^\"]*\"[^>]*>3\u{a0}wrong</span>~", $html, 'The panel shows no badge with the count the cell shows.');
+        self::assertStringNotContainsString('>In use<', $html, 'Nor does it say In use beside the count.');
+        self::assertStringContainsString('Plex Main shows this series in this order.', $html);
+        self::assertStringNotContainsString('It shows 3 files', $html);
         self::assertStringNotContainsString('Check in Plex', $html);
         self::assertStringNotContainsString('Refresh Metadata', $html);
         self::assertStringNotContainsString('>Done<', $html);
