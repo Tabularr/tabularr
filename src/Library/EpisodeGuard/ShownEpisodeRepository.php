@@ -24,7 +24,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MetadataProvider\EpisodeMap\EpisodeProof;
-use App\MetadataProvider\EpisodeMap\SonarrTitleAgreement;
+use App\MetadataProvider\EpisodeMap\EpisodeTitleAgreement;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
 
@@ -698,7 +698,7 @@ class ShownEpisodeRepository
      * episode of it, as Emby does whose metadata fetchers are off and which shows each file by its
      * file name, or one no proved match ({@see PROVED}) of that provider names. A file Sonarr manages
      * that the server shows under IDs no proved match names counts as right where the server's episode
-     * title agrees with Sonarr's, by {@see SonarrTitleAgreement::agrees()}, because Sonarr has the
+     * title agrees with Sonarr's, by {@see EpisodeTitleAgreement::agrees()}, because Sonarr has the
      * file on that episode, as the dialog of the cell judges it, see `HeldEpisode::whyNotKnown()`.
      *
      * @param list<int> $titleIds
@@ -802,7 +802,7 @@ class ShownEpisodeRepository
             $key = RowCast::int($row['media_title_id'] ?? null) . ':' . RowCast::int($row['connection_id'] ?? null);
             $entryId = RowCast::int($row['entry_id'] ?? null);
             $sonarr = RowCast::nullableString($row['sonarr_title'] ?? null);
-            $right = RowCast::int($row['placed'] ?? null) === 1 && $sonarr !== null && SonarrTitleAgreement::agrees(RowCast::string($row['title'] ?? null), $sonarr);
+            $right = RowCast::int($row['placed'] ?? null) === 1 && $sonarr !== null && EpisodeTitleAgreement::agrees(RowCast::string($row['title'] ?? null), [$sonarr]);
             $agrees[$key][$entryId] = ($agrees[$key][$entryId] ?? true) && $right;
         }
         $counts = [];

@@ -64,8 +64,8 @@ final readonly class EpisodeOrderReviewRow
      * @param list<int> $keptReads The connections of the media servers that hold a read of the series Set Episode
      *                             Order in Media Servers kept, whose cells ask for its count, which takes the place
      *                             of the sync's where the kept read is newer.
-     * @param int $namedOtherwise The series' files named for another episode than the one Sonarr has them under,
-     *                            which no person decided yet, so the card warns of them.
+     * @param int $namedOtherwise The series' files Sonarr manages whose file names give other episode titles than
+     *                            Sonarr's titles of the episodes it has them on, so the card warns of them.
      * @param int $toRename The series' files Rename in Sonarr covers, whose names it may change, so
      *                      the card's Sonarr panel, with Open in Sonarr, stands under the order Sonarr uses while any is left.
      * @param string $renameStop Why Rename Files to Episode Order would leave every file of the series
@@ -154,12 +154,12 @@ final readonly class EpisodeOrderReviewRow
         };
     }
 
-    /** Why a file can be named for another episode than the one Sonarr has it under, the warning's tooltip. */
+    /** Why a file is named for another episode than the one Sonarr has it under, and what fixes it, the warning's tooltip. */
     public function namedOtherwiseReason(): string
     {
         $manager = $this->managedBy !== '' ? $this->managedBy : 'Sonarr';
 
-        return $manager . ' names a file when it imports it and never renames it on its own, so a name can be out of date after TVDB renames or reorders its episodes, or ' . $manager . ' can have the file under the wrong episode.';
+        return $manager . ' names a file when it imports it and never renames it on its own, so a file name is out of date after TVDB renames or reorders its episodes. Rename in ' . $manager . ' gives each file the file name ' . $manager . ' gives its episode now.';
     }
 
     /** The sentence under each file whose file name holds no episode number, which says what to do. */

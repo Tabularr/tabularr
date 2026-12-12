@@ -56,7 +56,9 @@ final readonly class MetadataChoiceFields
      * The fields of the dialog. The Episode Order of one series is no field a person sets, because a
      * series' order is changed only on its card on Episode Matching: it shows the order Tabularr
      * numbers the series by as text, with the place of the card, which the dialog opens in place of a
-     * list of orders. A selection of several titles keeps the field, which sets one order for all.
+     * list of orders. One series that a view of Episode Matching lists shows it although no provider
+     * Tabularr can use offers an order of it, because the button depends on Episode Matching alone.
+     * A selection of several titles keeps the field, which sets one order for all.
      *
      * @param array<int, MetadataChoiceTitle> $titles
      * @param array<int, MetadataChoices> $current
@@ -67,8 +69,12 @@ final readonly class MetadataChoiceFields
     public function of(array $titles, array $current, array $orders, ?EpisodeMatchingPlace $place = null): array
     {
         $selection = count($titles) > 1;
+        $parts = $this->parts($titles, $current, $orders);
+        if (!$selection && $place?->listed() === true && !in_array(MetadataChoicePart::EpisodeOrder, $parts, true)) {
+            array_splice($parts, 1, 0, [MetadataChoicePart::EpisodeOrder]);
+        }
         $fields = [];
-        foreach ($this->parts($titles, $current, $orders) as $part) {
+        foreach ($parts as $part) {
             $first = (int) array_key_first($titles);
             if (!$selection && $part === MetadataChoicePart::EpisodeOrder) {
                 $fields[] = $this->orderShown($titles[$first], $orders[$first] ?? null, $current[$first] ?? new MetadataChoices(), $place);

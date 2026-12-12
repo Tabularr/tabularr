@@ -43,6 +43,8 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
                 VALUES (1, 0, 'themoviedb', {$season}, {$number}, '{$id}', '{$name}', '{$date}', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
         }
         $this->exec("UPDATE mediamanager_entries SET title = 'The Quicksand Girlfriend', release_date = '2011-04-13' WHERE media_entry_id = 1020");
+        // Each test says whether Sonarr manages its file, because that decides which episode the file holds.
+        $this->exec('DELETE FROM mediamanager_files');
         $this->orders->offered = [new ShowOrder('tvdbAiring', 'Deprecated - TheTVDB (Aired)'), new ShowOrder(self::BLU_RAY, 'The Movie Database (Blu-ray Order)')];
         $this->orders->order = 'tvdbAiring';
         $this->orders->lists[self::BLU_RAY] = ['S01E01' => 'plex://a', 'S01E02' => 'plex://bo', 'S02E01' => 'plex://c', 'S02E02' => 'plex://e'];

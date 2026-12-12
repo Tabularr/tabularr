@@ -378,7 +378,9 @@ reads the titles, says what a change does, and saves it, and `MetadataChoicesCon
 - The episode order is kept per provider, and the dialog shows one field, so `MetadataChoiceOrders` takes back
   another provider's order with the one it saves. One series' order is changed only on its card on Episode
   Matching, so the dialog of one series shows the order Tabularr numbers it by as text beside Open in Episode
-  Matching, and `MetadataChoicesController` refuses an episode order posted for one title. The field's value
+  Matching, and `MetadataChoicesController` refuses an episode order posted for one title. A series that a view
+  of Episode Matching lists shows that row although no provider Tabularr can use offers an order of it, because
+  the button depends on Episode Matching alone. The field's value
   stays the chosen order, which `EpisodeOrderChoices` reads for its Undo. A selection offers Aired, DVD, and
   Absolute, and each series takes the first provider in its source order that offers the order, with a first
   source saved beside it ahead. A series none offers it for keeps its own.

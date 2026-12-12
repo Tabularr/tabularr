@@ -9,74 +9,103 @@ use App\MetadataProvider\EpisodeMap\FileNamedOtherwise;
 use Tests\Support\EpisodeOrderDatabaseTest;
 
 /**
- * The count an Episode Matching card warns of, the live files of
- * a series named for another episode than the one Sonarr has them under, whose match waits for a
- * person with Sonarr Differs. A file counts once however many providers' matches say so, and a
- * file a person decided, or one whose name agrees with Sonarr's while only Sonarr's date is off,
- * which is sure, is not counted.
+ * The files an Episode Matching card warns of and Rename in Sonarr covers: the live files Sonarr
+ * manages whose file name gives another episode title than Sonarr's title of the episode Sonarr
+ * has the file on, by {@see \App\MetadataProvider\EpisodeMap\EpisodeTitleAgreement}. They are read
+ * from the names alone, whatever the file's matches say, because Sonarr's placement is the check
+ * and a name that disagrees with it is out of date.
  */
 final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
 {
-    public function testAFileNamedForAnotherEpisodeThanSonarrsCountsOnceUntilAPersonDecides(): void
+    /**
+     * Found on 2026-12-12: a file whose title differs from Sonarr's counted only while one of its
+     * matches waited for a person with Sonarr Differs, so a file with a sure match, a person's
+     * answer, or no match at all was never offered Rename in Sonarr.
+     */
+    public function testAFileSonarrManagesCountsWhenItsTitleDiffersWhateverItsMatchesSay(): void
     {
-        $this->matched(1020, 'themoviedb', 'review', '["Name","Sonarr Differs"]');
-        $this->matched(1020, 'thetvdb', 'review', '["Name","Sonarr Differs"]');
+        $this->named(102, 'Some Show - S01E02 - Bo Fight.mkv');
 
-        self::assertSame([1 => 1], self::assertSucceeded($this->repository()->namedOtherwise([1])));
-    }
-
-    public function testADecidedOrSureFileIsNotCounted(): void
-    {
-        $this->matched(1020, 'themoviedb', 'person', '["Name","Sonarr Differs"]');
-        $this->matched(1020, 'thetvdb', 'sure', '["Name","Date","Sonarr Differs"]');
-
-        self::assertSame([], self::assertSucceeded($this->repository()->namedOtherwise([1])));
-    }
-
-    public function testAFileNoLongerOnDiskIsNotCounted(): void
-    {
-        $this->matched(1020, 'themoviedb', 'review', '["Name","Sonarr Differs"]');
-        $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "'");
-
-        self::assertSame([], self::assertSucceeded($this->repository()->namedOtherwise([1])));
+        self::assertSame([102], $this->files(), 'No match of the file was made yet.');
+        foreach (['sure' => '["Name","Date"]', 'review' => '["Name","Sonarr Differs"]', 'person' => '[]'] as $state => $proofs) {
+            $this->exec('DELETE FROM metadataprovider_entry_matches');
+            $this->matched(1020, $state, $proofs);
+            self::assertSame([102], $this->files(), 'The match is ' . $state . '.');
+        }
+        $this->exec("UPDATE metadataprovider_entry_matches SET provider_id = NULL, provider_ids_json = '[]'");
+        self::assertSame([102], $this->files(), 'A person said the file holds no episode.');
+        self::assertSame([['Some Show - S01E02 - Bo Fight.mkv', '/tv/Some Show/Some Show - S01E02 - Bo Fight.mkv']], array_map(
+            static fn(FileNamedOtherwise $file): array => [$file->fileName, $file->path],
+            self::assertSucceeded($this->repository()->namedOtherwiseFiles([1]))[1] ?? [],
+        ));
     }
 
     /**
-     * Rename in Sonarr covers a file no person decided, one a person decided holds Sonarr's episode,
-     * and one a person decided holds another episode, which carries that episode's name, so the
-     * dialog renames it only once Sonarr has it there. A file whose name is Sonarr's, and one a
-     * person decided holds no episode, are none of them.
+     * Letter case, punctuation, and spacing do not count, and neither does a title cut short, but
+     * a word does, Sonarr's generic titles included.
      */
-    public function testRenameInSonarrCoversTheFilesNamedOtherwiseWhateverAPersonDecided(): void
+    public function testOnlyTheWordsOfTheTitlesCount(): void
     {
-        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E02 - Bo Fight.mkv' WHERE id = 102");
-        $this->exec("INSERT OR IGNORE INTO connections (id, config_key, name, type) VALUES (3, 'themoviedb-1', 'TMDB', 'themoviedb')");
-        $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, fetched_at, created_at, updated_at)
-            VALUES (1, 3, 'themoviedb', 1, 2, 'T2', 'Two', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "'),
-                   (1, 3, 'themoviedb', 1, 10, 'T10', 'Bo Fight', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
-        $files = fn(): array => array_map(static fn(FileNamedOtherwise $file): array => [$file->fileId, $file->fileName, $file->chosen], self::assertSucceeded($this->repository()->namedOtherwiseFiles([1]))[1] ?? []);
-
-        $this->matched(1020, 'themoviedb', 'review', '["Name","Sonarr Differs"]');
-        self::assertSame([[102, 'Some Show - S01E02 - Bo Fight.mkv', '']], $files(), 'No person decided it.');
-
-        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'person', provider_id = 'T2', provider_ids_json = '[\"T2\"]', proofs_json = NULL");
-        self::assertSame([[102, 'Some Show - S01E02 - Bo Fight.mkv', '']], $files(), "A person decided it holds Sonarr's episode.");
-
-        $this->exec("UPDATE metadataprovider_entry_matches SET provider_id = 'T10', provider_ids_json = '[\"T10\"]'");
-        self::assertSame([[102, 'Some Show - S01E02 - Bo Fight.mkv', 'Bo Fight']], $files(), 'A person decided it holds the episode its name gives.');
-
-        $this->exec("UPDATE metadataprovider_entry_matches SET provider_id = NULL, provider_ids_json = '[]'");
-        self::assertSame([], $files(), 'A person decided it holds no episode.');
-
-        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review', provider_id = 'T10', provider_ids_json = '[\"T10\"]', proofs_json = '[\"Name\",\"Sonarr Differs\"]'");
-        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E02 - Two.mkv' WHERE id = 102");
-        self::assertSame([], $files(), "The file's name is Sonarr's.");
+        foreach ([
+            'Some Show - S01E02 - TWO!.mkv'                => [],
+            'Some Show - S01E02 - T.W.O.mkv'               => [],
+            'Some Show - S01E02 - Tw....mkv'               => [],
+            'Some Show - S01E02 - Tw.mkv'                  => [],
+            'Some Show - S01E02.mkv'                       => [],
+            'Some Show - S01E02 - Two Too.mkv'             => [102],
+            'Some Show - S01E02 - [Bluray-1080p] - Bo.mkv' => [102],
+        ] as $name => $expected) {
+            $this->named(102, $name);
+            self::assertSame($expected, $this->files(), $name);
+        }
+        $this->exec("UPDATE mediamanager_entries SET title = 'Episode 2' WHERE media_entry_id = 1020");
+        $this->named(102, 'Some Show - S01E02 - Two.mkv');
+        self::assertSame([102], $this->files(), "Sonarr's generic title disagrees with the file's.");
+        $this->exec("UPDATE mediamanager_entries SET title = '' WHERE media_entry_id = 1020");
+        self::assertSame([], $this->files(), 'Sonarr gives the episode no title to compare with.');
     }
 
-    private function matched(int $entryId, string $service, string $state, string $proofs): void
+    /** A file Sonarr does not manage keeps its own name as its evidence, and a file no longer on disk is none. */
+    public function testAFileSonarrDoesNotManageOrThatIsGoneIsNotCounted(): void
+    {
+        $this->named(102, 'Some Show - S01E02 - Bo Fight.mkv');
+        $this->exec('DELETE FROM mediamanager_files');
+        self::assertSame([], $this->files(), 'Sonarr has the episode, but not this file.');
+
+        $this->named(102, 'Some Show - S01E02 - Bo Fight.mkv');
+        $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "'");
+        self::assertSame([], $this->files(), 'The file is gone.');
+    }
+
+    /** A file of two episodes is compared with Sonarr's titles of both, joined as Sonarr joins them. */
+    public function testAFileOfTwoEpisodesIsComparedWithBothOfSonarrsTitles(): void
+    {
+        foreach ([3010 => 'Gold', 3011 => 'Silver'] as $entryId => $title) {
+            $this->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, remote_id, title, created_at, updated_at) VALUES ({$entryId}, 2, 'sonarr', '{$entryId}', '{$title}', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        $this->named(301, 'Some Show - S03E01-E02 - Gold + Silver.mkv');
+        self::assertSame([], $this->files());
+        $this->named(301, 'Some Show - S03E01-E02 - Silver + Gold.mkv');
+        self::assertSame([301], $this->files());
+    }
+
+    /** Names the file as given and has Sonarr manage it, as a sync from Sonarr records it. */
+    private function named(int $fileId, string $name): void
+    {
+        $this->exec("UPDATE media_files SET filename = '{$name}', file_path = '/tv/Some Show/{$name}' WHERE id = {$fileId}");
+        $this->exec("INSERT OR IGNORE INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES ({$fileId}, 2, 'sonarr', 'f{$fileId}', '" . self::NOW . "', '" . self::NOW . "')");
+    }
+
+    /** @return list<int> The files of the series the card counts. */
+    private function files(): array
+    {
+        return array_map(static fn(FileNamedOtherwise $file): int => $file->fileId, self::assertSucceeded($this->repository()->namedOtherwiseFiles([1]))[1] ?? []);
+    }
+
+    private function matched(int $entryId, string $state, string $proofs): void
     {
         $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at)
-            VALUES ({$entryId}, '{$service}', '{$state}', 'T10', '[\"T10\"]', '{$proofs}', 1, '" . self::NOW . "', '" . self::NOW . "')");
+            VALUES ({$entryId}, 'themoviedb', '{$state}', 'T10', '[\"T10\"]', '{$proofs}', 1, '" . self::NOW . "', '" . self::NOW . "')");
     }
 
     private function repository(): EpisodeMapRepository

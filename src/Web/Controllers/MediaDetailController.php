@@ -124,7 +124,7 @@ class MediaDetailController
             'titleTagLaneHtml'   => $this->titleTagLaneHtml($payload),
             'titleEditConnections' => $this->titleEditConnections($payload),
             'titleEpisodeOrders' => $orders,
-            'titleEpisodeMatching' => $orders ? $this->episodeMatchingPlace($payload) : null,
+            'titleEpisodeMatching' => $this->episodeMatchingPlace($payload),
             'titleFolderCounts'  => $this->titleFolderCounts($payload),
             'libraryFolders'     => $this->libraryFolders($payload),
             'albumArtists'       => $this->albumArtists(self::mediaTitleId($payload), Cast::toString($payload['kind'] ?? '')),
@@ -236,7 +236,7 @@ class MediaDetailController
             'titleTagLaneHtml'   => $this->titleTagLaneHtml($detail),
             'titleEditConnections' => $this->titleEditConnections($detail),
             'titleEpisodeOrders' => $orders,
-            'titleEpisodeMatching' => $orders ? $this->episodeMatchingPlace($detail) : null,
+            'titleEpisodeMatching' => $this->episodeMatchingPlace($detail),
             'titleFolderCounts'  => $this->titleFolderCounts($detail),
             'libraryFolders'     => $this->libraryFolders($detail),
             'albumArtists'       => $this->albumArtists(self::mediaTitleId($detail), Cast::toString($detail['kind'] ?? '')),
@@ -443,9 +443,11 @@ class MediaDetailController
         }
         $connections = count($titleIds) === 1 ? [$titleIds[0] => $this->editConnections($titleIds[0])] : [];
         $withOrders = $this->orderPreview->titlesWithOrders($titleIds);
-        // The one series of a menu opens its card on Episode Matching, where its order is changed, so
-        // only then is its place read. A failed read leaves the row out.
-        $places = count($withOrders) === 1 ? $this->episodeMatching->of($withOrders)->log($this->resultHandler, __METHOD__) : null;
+        // The one series of a menu opens its card on Episode Matching, where its order is changed,
+        // whether or not a media server holds it, so only then is its place read. A failed read
+        // leaves the row out.
+        $series = array_values(array_filter($titleIds, static fn(int $titleId): bool => MediaKind::fromTitleKind(($titles->getValue()[$titleId] ?? null)->kind ?? '') === MediaKind::Series));
+        $places = count($series) === 1 ? $this->episodeMatching->of($series)->log($this->resultHandler, __METHOD__) : null;
 
         return Response::json(['ok' => true, 'data' => MediaCopyValues::payload($rows, $titles->getValue(), $connections, $withOrders, $places?->isSuccess() === true ? $places->getValue() : [])]);
     }
@@ -767,7 +769,8 @@ class MediaDetailController
 
     /**
      * Where the card of the series stands on Episode Matching, which the title panel's menu opens
-     * in place of setting its order, or null for a title whose place could not be read.
+     * in place of setting its order whether or not a media server holds the series, or null for a
+     * title that is no series and for one whose place could not be read.
      *
      * @param array<string, mixed> $detail
      * @return array{url: string, tooltip: string}|array{why: string}|null
@@ -775,6 +778,9 @@ class MediaDetailController
     private function episodeMatchingPlace(array $detail): ?array
     {
         $titleId = self::mediaTitleId($detail);
+        if ($titleId < 1 || Cast::toString($detail['kind'] ?? '') !== MediaKind::Series->titleKind()) {
+            return null;
+        }
         $places = $this->episodeMatching->of([$titleId])->log($this->resultHandler, __METHOD__);
 
         return $places->isSuccess() ? ($places->getValue()[$titleId] ?? null)?->toArray() : null;

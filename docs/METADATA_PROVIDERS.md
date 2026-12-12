@@ -1123,14 +1123,27 @@ name gives, so neither a card nor Set Episode Order judges the file by a name no
 `EpisodeMapRepository::playable()` gives Compare Episodes and Choose Episodes the file their Play
 button opens.
 
-`EpisodeMapRepository::namedOtherwiseFiles()` gives Rename in Sonarr, the dialog that the button beside the
-card's warning of files named for other episodes opens, the files whose names it may change, as `FileNamedOtherwise`: a file no person decided, a file
-a person said holds Sonarr's episode, and a file a person said holds another episode, which carries
-that episode's name. Tabularr does not store which file Sonarr holds under each episode, so
-`RenameInSonarr` asks Sonarr's rename preview when the dialog opens and lists a file of another
-episode only where the name Sonarr gives it, or the name it keeps, names that episode, because Sonarr
-has it there only once a person moved it in Manage Episodes. Rename starts Rename Files in Media
-Manager on the listed files by `media_file_ids`, and nothing on a page load asks Sonarr.
+`EpisodeMapRepository::namedOtherwiseFiles()` gives the card's warning of files named for other
+episodes its count, and Rename in Sonarr, the dialog the button beside that warning opens, its files,
+as `FileNamedOtherwise`. It reads the names alone, whatever the file's matches say, because the
+episode Sonarr has a file on is the check: each live file Sonarr manages, which a `mediamanager_files`
+row of a connection in use says, whose file name's episode title, by `EpisodeMatchRun::titleText()`,
+disagrees with Sonarr's titles of the episodes the file holds, by `EpisodeTitleAgreement`. That one
+comparison also gives the Same chips and the rename sentence of the dialog of the files a media server
+shows wrong, so a cell that reads Same never stands beside an offer to rename. Two titles disagree
+when their words differ. Letter case, punctuation, colons, spacing, and accents do not count, because
+Sonarr's naming writes a colon as a spaced dash or a dash between dots, "&", "+", and "and" read alike
+between the titles of a file of several episodes, and a part number reads alike in parentheses, after
+"Part", or alone. A title cut short agrees with the title it starts, with "..." at its end or none,
+because Tabularr's file name shortener writes "..." and Sonarr's {Episode Title:N} cuts a title. A file
+whose name gives no title, an episode Sonarr gives no title, and a file Sonarr does not manage are
+never counted. `RenameInSonarr` asks Sonarr's rename preview when the dialog opens and lists each
+file with the name Sonarr gives it, or keeps. Rename starts Rename Files in Media Manager on the
+listed files by `media_file_ids`, and nothing on a page load asks Sonarr. When a run of that task
+renamed a file, `KeptOrderRepository::forgetSeriesOf()` forgets every media server's kept read of the
+file's series, because the read names the files by their old names, and a media server sync forgets a
+kept read through `MediaServerKeptReadWatch` when it sees a file of the series at a path the read does
+not hold, as after Sonarr renamed the file on its own.
 
 A file's own episode title, the words after its number with the release's tags taken off, decides
 its match where it names exactly one of the provider's episodes, by the same name or one at least
@@ -1742,11 +1755,12 @@ rules. They are the law of the card, and none is reopened.
   the season table, then an action in a panel under the table.
 - Outside its card nothing sets one series' order. The Edit submenu of the title panel's menu and of
   the right-click menu of one series' rows, the Metadata Choices dialog of one series, and each
-  card of Compare: Different Seasons offer Open in Episode Matching instead, which opens the view of
-  the group the series is in with the series found by its TMDB ID, else its TheTVDB ID, else its
-  title and year, as `EpisodeMatchingPlace` builds it from the groups `EpisodeMatchingPlaces` reads,
-  the ones the views read. A series in no group a view lists gets the sentence
-  `EpisodeMatchingPlace::NOT_LISTED` in the button's place. The Metadata Choices routes refuse an
+  card of Compare: Different Seasons offer Open in Episode Matching instead, for every series and
+  whether or not a media server holds it, because the button depends on Episode Matching alone. It
+  opens the view of the group the series is in with the series found by its TMDB ID, else its
+  TheTVDB ID, else its title and year, as `EpisodeMatchingPlace` builds it from the groups
+  `EpisodeMatchingPlaces` reads, the ones the views read. A series in no group a view lists gets the
+  sentence `EpisodeMatchingPlace::NOT_LISTED` in the button's place. The Metadata Choices routes refuse an
   episode order posted for one title, and the dialog shows that series' order as text, with the
   chosen order as the field's value, which Set in Tabularr reads to put an order back on Undo. What
   sets many series at once stays: Set Episode Order… and Undo All… on a group's toolbar, Undo…

@@ -149,7 +149,7 @@ final class PlexmatchController
                 'titleId' => $titleId,
                 'preview' => RenameInSonarrPreview::none(),
                 'queued'  => 'Rename Files in Media Manager is queued for ' . CountFormatter::withNoun($queued, 'file', 'files') . '.'
-                    . ($left > 0 ? ' Tabularr left out ' . CountFormatter::withNoun($left, 'file', 'files') . ' of the list, because ' . ($left === 1 ? 'it' : 'they') . ' changed in Sonarr or in Choose Episodes since the list was drawn.' : ''),
+                    . ($left > 0 ? ' Tabularr left out ' . CountFormatter::withNoun($left, 'file', 'files') . ' of the list, because ' . ($left === 1 ? 'it' : 'they') . ' changed in Sonarr since the list was drawn.' : ''),
             ]));
         }
         $this->logger->notice('Rename in Sonarr was not queued title=' . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));

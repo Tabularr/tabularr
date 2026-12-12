@@ -225,10 +225,11 @@ final class EpisodeOrderControllerTest extends TestCase
         $card = $this->render('partials/review-matches-order-card.php', ['row' => self::card(namedOtherwise: 12)]);
         $one = $this->render('partials/review-matches-order-card.php', ['row' => self::card(namedOtherwise: 1)]);
 
-        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-otherwise>\s*<div class="inline-status inline-status--sm inline-status--warning" data-tooltip="Sonarr names a file when it imports it and never renames it on its own, so a name can be out of date after TVDB renames or reorders its episodes, or Sonarr can have the file under the wrong episode\."[^>]*>.*?12 files are named for other episodes than the ones Sonarr has them under\.</span></div>\s*<button type="button" class="btn btn--sm" data-row-action="rename-in-manager" hx-get="/partials/title/1/rename-in-sonarr"\s+hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>\s*<span class="pm-reach__status" data-reach-status></span>~s', $card);
+        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-otherwise>\s*<div class="inline-status inline-status--sm inline-status--warning" data-tooltip="Sonarr names a file when it imports it and never renames it on its own, so a file name is out of date after TVDB renames or reorders its episodes\. Rename in Sonarr gives each file the file name Sonarr gives its episode now\."[^>]*>.*?12 files are named for other episodes than the ones Sonarr has them under\.</span></div>\s*<button type="button" class="btn btn--sm" data-row-action="rename-in-manager" hx-get="/partials/title/1/rename-in-sonarr"\s+hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the file names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>\s*<span class="pm-reach__status" data-reach-status></span>~s', $card);
         self::assertStringNotContainsString('compare-named', $card, 'The warning has no Compare Episodes beside it.');
         self::assertStringNotContainsString('fit=named', $card);
         self::assertSame(1, substr_count($card, 'Compare Episodes</button>'), 'The card has one Compare Episodes, next to Hide.');
+        self::assertStringNotContainsString('wrong episode', $card, 'Nothing on the card says Sonarr may have a file under the wrong episode.');
         self::assertStringContainsString('1 file is named for another episode than the one Sonarr has it under.', $one);
         self::assertStringNotContainsString('data-named-otherwise', $this->render('partials/review-matches-order-card.php', ['row' => self::card()]));
     }
@@ -241,7 +242,7 @@ final class EpisodeOrderControllerTest extends TestCase
     {
         $card = $this->render('partials/review-matches-order-card.php', ['row' => self::card(namedOtherwise: 12, sonarrUrl: 'http://sonarr.local/series/star-harbor'), 'cardOrder' => 'thetvdb|aired:']);
 
-        self::assertMatchesRegularExpression('~<li class="pm-reach__panel is-action" data-reach="manager">.*?<a class="btn btn--sm" href="http://sonarr\.local/series/star-harbor" target="_blank" rel="noreferrer noopener" data-tooltip="Opens this series in Sonarr, where Manage Episodes moves a file to the episode it holds"><i[^>]*></i> Open in Sonarr</a>\s*</div>\s*</div>\s*</li>~s', $card);
+        self::assertMatchesRegularExpression('~<li class="pm-reach__panel is-action" data-reach="manager">.*?<a class="btn btn--sm" href="http://sonarr\.local/series/star-harbor" target="_blank" rel="noreferrer noopener" data-tooltip="Opens this series in Sonarr"><i[^>]*></i> Open in Sonarr</a>\s*</div>\s*</div>\s*</li>~s', $card);
         self::assertSame(1, substr_count($card, 'Rename in Sonarr…'), 'Only the warning above the table opens Rename in Sonarr.');
         self::assertDoesNotMatchRegularExpression('~data-reach="manager".*?rename-in-sonarr~s', $card);
     }

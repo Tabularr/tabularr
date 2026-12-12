@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Library\EpisodeGuard;
 
 use App\MetadataProvider\EpisodeMap\EpisodeName;
-use App\MetadataProvider\EpisodeMap\SonarrTitleAgreement;
+use App\MetadataProvider\EpisodeMap\EpisodeTitleAgreement;
 
 /** One episode a file holds, as the sources beside the media servers know it. */
 final readonly class HeldEpisode
@@ -51,7 +51,7 @@ final readonly class HeldEpisode
      *                                where it names another episode than the file's own name, which the
      *                                dialog of the files a media server shows wrong shows beside the file
      *                                name's title, '' where Sonarr gives the episode no title, and null
-     *                                where Sonarr has no record of the file.
+     *                                where Sonarr does not manage the file.
      * @param int $entryId The media entry of the episode, which Choose Episodes opens on.
      * @param bool $managed Whether Sonarr manages the file, so it is on the episode Sonarr has it on.
      */
@@ -103,11 +103,11 @@ final readonly class HeldEpisode
 
     /**
      * Whether the episode title a server shows for the file agrees with the one Sonarr gives the
-     * episode it has the file on, by {@see SonarrTitleAgreement::agrees()}, for a file Sonarr manages.
+     * episode it has the file on, by {@see EpisodeTitleAgreement::agrees()}, for a file Sonarr manages.
      */
     public function sonarrTitleAgrees(string $shownTitle): bool
     {
-        return $this->managed && $this->sonarrName !== null && SonarrTitleAgreement::agrees($shownTitle, $this->sonarrName);
+        return $this->managed && $this->sonarrName !== null && EpisodeTitleAgreement::agrees($shownTitle, [$this->sonarrName]);
     }
 
     /**

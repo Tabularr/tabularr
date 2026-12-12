@@ -242,7 +242,7 @@
     overflow: auto;
 }
 
-.eo-rename__body > .eo-rename__watch {
+.eo-rename__body > .eo-rename__does {
     flex: none;
 }
 
@@ -258,13 +258,13 @@
 
 /* The sentence under the list, and the one that stands in its place when the list is empty.
    The one under the list wraps at the list's width rather than widening the dialog. */
-.eo-rename__watch,
+.eo-rename__does,
 .eo-rename__empty {
     margin: var(--space-5) 0 0;
     color: var(--text-muted);
 }
 
-.eo-rename__watch {
+.eo-rename__does {
     width: 0;
     min-width: 100%;
 }

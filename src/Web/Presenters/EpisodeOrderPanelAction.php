@@ -26,8 +26,8 @@ enum EpisodeOrderPanelAction: string
     case FetchOrders = 'fetch-orders';
 
     /**
-     * Open the series in Sonarr, where Manage Episodes moves a file to the episode it holds. Rename in
-     * Sonarr stands beside the card's warning of the files named for other episodes, above the table.
+     * Open the series in Sonarr. Rename in Sonarr stands beside the card's warning of the files named
+     * for other episodes, above the table.
      */
     case OpenInManager = 'open-in-manager';
 
