@@ -341,19 +341,22 @@ final class SpeechChecksTest extends TestCase
     }
 
     /**
-     * Sync to Audio writes the change of the check a person's task asks for, which still leaves
-     * an answer within {@see SpeechAligner::UNCHANGED_MS} of no change as no change, so the
-     * narrower window of New Subtitles' verdict moves no subtitle by itself.
+     * Sync to Audio writes the change of the check a person's task asks for, which is the check
+     * New Subtitles shows, so a subtitle the row shows half a second early or late is moved by the
+     * sync. The task's check left an answer within 500 ms of no change as no change, so the row
+     * said Lines 0.5 s early and the sync moved no line.
      */
-    public function testATaskAPersonStartedKeepsTheWindowOfNoChangeOfSyncToAudio(): void
+    #[DataProvider('shiftsOfHalfASecond')]
+    public function testATaskAPersonStartedChecksAsNewSubtitlesDoes(int $shiftMs, SpeechCheckKind $kind): void
     {
         $this->keepProgram();
-        $cues = CueListLoaderFactory::real()->fromText(SpeechProgram::srt(-500), 'srt', 'program.en.srt')->getValue();
+        $cues = CueListLoaderFactory::real()->fromText(SpeechProgram::srt($shiftMs), 'srt', 'program.en.srt')->getValue();
 
         $check = $this->checks->checkCues(7, $cues, null)->getValue();
 
         self::assertNotNull($check);
-        self::assertSame(SpeechCheckKind::InSync, $check->kind());
+        self::assertSame($kind, $check->kind());
+        self::assertEqualsWithDelta(-$shiftMs, $check->offsetMs(), 250);
     }
 
     public function testAVideoWithOnlyADubIsSettledWithTheReason(): void

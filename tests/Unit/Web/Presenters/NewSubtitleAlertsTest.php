@@ -388,21 +388,21 @@ final class NewSubtitleAlertsTest extends TestCase
     }
 
     /**
-     * New Subtitles names a shift from a quarter of a second on, but Sync to Audio leaves lines
-     * half a second or less off as they are, so a row that reads Lines 0.3 s late says so before
-     * the person opens Sync to Audio, and a row whose lines are further off does not.
+     * Sync to Audio lines a subtitle up as the check New Subtitles shows does, so it moves every
+     * subtitle the row shows early or late, and leaves lines less than a quarter of a second early
+     * as they are, which the green check of a subtitle in sync says before the person opens Sync
+     * to Audio. A row whose lines are early or late does not say it.
      */
-    public function testARowWhoseLinesAreHalfASecondOrLessOffSaysSyncToAudioDoesNotMoveThem(): void
+    public function testTheGreenCheckSaysSyncToAudioLeavesLinesLessThanAQuarterOfASecondEarly(): void
     {
-        $leaves = 'Sync to Audio does not move lines that are half a second or less off, so move them with Basic Sync.';
-        foreach ([300, -300, 500, -500] as $offset) {
+        $leaves = 'Sync to Audio leaves lines less than a quarter of a second early as they are.';
+        $inSync = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(self::EPISODE_MS, 0), self::inSync());
+        self::assertTrue($inSync->isQuiet());
+        self::assertStringEndsWith($leaves, $inSync->measured);
+        foreach ([300, -300, 2_300] as $offset) {
             $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(self::EPISODE_MS, 0), SpeechCheckExamples::late($offset));
-            self::assertStringEndsWith($leaves, $alerts->alerts[0]->sentence, (string) $offset);
-            self::assertStringEndsWith($leaves, $alerts->measured, (string) $offset);
-        }
-        foreach ([501, -501, 2_300] as $offset) {
-            $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(self::EPISODE_MS, 0), SpeechCheckExamples::late($offset));
-            self::assertStringNotContainsString('Sync to Audio', $alerts->alerts[0]->sentence, (string) $offset);
+            self::assertStringNotContainsString('Sync to Audio leaves', $alerts->alerts[0]->sentence, (string) $offset);
+            self::assertStringNotContainsString('Sync to Audio leaves', $alerts->measured, (string) $offset);
         }
     }
 

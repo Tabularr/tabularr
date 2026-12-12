@@ -162,8 +162,9 @@ final readonly class NewSubtitleAlerts
     }
 
     /**
-     * What the check against the audio found, and, for lines half a second or less off, that Sync
-     * to Audio would not move them, which the person reads before opening it.
+     * What the check against the audio found, and, for a subtitle it found in sync, that Sync to
+     * Audio leaves lines less than a quarter of a second early as they are, which the person reads
+     * before opening it.
      */
     private static function speechSentence(SpeechCheck $speech): string
     {

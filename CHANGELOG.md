@@ -2748,11 +2748,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Processing — New Subtitles says when Sync to Audio would leave the lines as they are.** The check on
-  New Subtitles names lines early or late from a quarter of a second on, but Sync to Audio moves only
-  lines more than half a second off, so a row that read Lines 0.3 s early led to a sync that moved no
-  line. The row now says that Sync to Audio does not move lines half a second or less off, and to move
-  them with Basic Sync.
+- **Processing — Sync to Audio moves every subtitle New Subtitles shows early or late, and keeps the
+  signs with their lines.** Sync to Audio checked a subtitle with every spoken line and half a second
+  of room, so a row that read Lines 0.3 s early led to a sync that moved no line, and a subtitle with
+  signs could be moved by minutes or given a wrong speed. It now checks as New Subtitles does, moves a
+  sign or a song with the line nearest it in time, and leaves lines less than a quarter of a second
+  early as they are, which the green check's tooltip says.
 - **Tasks — A canceled or stopped run no longer leaves its unfinished output beside the file.** A
   run that was canceled, or whose worker was stopped, while it remuxed a file left the half-written
   copy, as large as the file, in the hidden `.tmp` folder beside it until the daily cleanup a day

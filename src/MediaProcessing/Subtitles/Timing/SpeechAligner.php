@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Timing;
 
+use App\MediaProcessing\Subtitles\Cues\Cue;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 
 /**
@@ -309,8 +310,9 @@ final class SpeechAligner
         foreach ($cues->cues as $position => $cue) {
             // A sign, a karaoke line, or a drawing is no speech, and a subtitle with effects can
             // hold thousands of them. The commands of a drawing are left as a cue's text when its
-            // tags are taken out, so they are told by their shape too.
-            if (DialogueCues::textKey($cue) === '' || preg_match(self::EFFECT_TAG, $cue->markup) === 1 || preg_match(self::DRAWING, $cue->text) === 1 || isset($overlapping[$position])) {
+            // tags are taken out, so they are told by their shape too. An ASS Comment event is
+            // shown by no player, so it moves with the spoken line nearest it in time.
+            if (!$cue->shown || DialogueCues::textKey($cue) === '' || preg_match(self::EFFECT_TAG, $cue->markup) === 1 || preg_match(self::DRAWING, $cue->text) === 1 || isset($overlapping[$position])) {
                 continue;
             }
             $starts[] = $cue->startMs;
@@ -358,7 +360,10 @@ final class SpeechAligner
             return SpeechAlignment::refused($lineCount, SpeechRefusal::CoversTooLittle, $spoken, $coverage, 0.0, self::ONE_PIECE_RATIO, $speeds, 0.0, 0.0, 0, 1.0);
         }
 
-        $search = new SpeechSearch(SpeechSignals::fromProfile($profile), $starts, $ends, $positions, $unchangedMs);
+        // On one disc, a line that is no spoken line takes the part of the spoken line nearest it in
+        // time, so a sign an ASS subtitle lists after its dialogue moves with the lines it is shown with.
+        $lineStartsMs = $breaks === [] ? array_map(static fn(Cue $cue): int => $cue->startMs, $cues->cues) : [];
+        $search = new SpeechSearch(SpeechSignals::fromProfile($profile), $starts, $ends, $positions, $unchangedMs, array_values($lineStartsMs));
         $alignment = $search->answer($lineCount, $breaks, $coverage, $speeds);
         if ($alignment->isRefused() || count($alignment->parts) < 2) {
             return $alignment;

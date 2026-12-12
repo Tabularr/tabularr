@@ -60,18 +60,16 @@ final class SpeechCheckWords
     }
 
     /**
-     * What New Subtitles says beside a check that found the lines early or late by half a second
-     * or less, before a person opens Sync to Audio, or '' for any other check. Sync to Audio leaves
-     * an answer within {@see SpeechAligner::UNCHANGED_MS} of no change as it is, so it would move
-     * none of these lines, while the check New Subtitles shows names a shift from
-     * {@see SpeechAligner::VERDICT_UNCHANGED_MS} on.
+     * What New Subtitles adds to the green check of a subtitle the audio found in sync, or '' for
+     * any other check. Sync to Audio leaves an answer within {@see SpeechAligner::VERDICT_UNCHANGED_MS}
+     * of no change as it is, the window that calls a subtitle in sync, and a subtitle in sync
+     * measures up to about 200 ms early, so lines less than a quarter of a second early stay where
+     * they are, which a person who means to move them reads before opening it.
      */
     public static function syncLeavesIt(SpeechCheck $check): string
     {
-        $kind = $check->kind();
-
-        return ($kind === SpeechCheckKind::Early || $kind === SpeechCheckKind::Late) && abs($check->offsetMs()) <= SpeechAligner::UNCHANGED_MS
-            ? 'Sync to Audio does not move lines that are half a second or less off, so move them with Basic Sync.'
+        return $check->kind() === SpeechCheckKind::InSync
+            ? 'Sync to Audio leaves lines less than a quarter of a second early as they are.'
             : '';
     }
 

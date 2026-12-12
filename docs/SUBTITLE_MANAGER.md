@@ -584,20 +584,25 @@ another part's line comes after, and the offset and factor ranges above.
 - `SpeechAligner` hands its answer over as such parts, one for each piece of the subtitle that
   moves alike, through `SpeechAlignment::change()`, which Sync to Audio and the method Against the
   Audio of both sync tasks write.
-- The check whose verdict New Subtitles shows, `SpeechChecks::settle()`, lines up only the cues that
-  overlap no other cue in time, which `SpeechAligner::overlapping()` finds, because a plain subtitle
-  shows a sign or a song beside the dialogue in a cue that overlaps it, and leaves an answer as no
-  change only within `SpeechAligner::VERDICT_UNCHANGED_MS`, 250 ms. A subtitle in sync measures up
-  to about 200 ms early, because the fine step puts a line on the onset of the speech, and one moved
-  by half a second either way at least about 300 ms, so the check shows the first in sync and the
-  second late or early. The check a person's task asks for through `SpeechChecks::checkCues()`,
-  whose change Sync to Audio writes, keeps every spoken line and `SpeechAligner::UNCHANGED_MS`,
-  500 ms, so a verdict of late or early by half a second or less comes with a sync that moves no
-  line. `SpeechCheckWords::syncLeavesIt()` says so on the New Subtitles row, after the check's own
-  sentence, before the person opens Sync to Audio. Lining up only the speech lines within 250 ms in
-  Sync to Audio too was measured on real episodes and did not pass every case, because a subtitle a
-  quarter of a second early measures inside the window and is never moved (private
-  `verify/session-555-after-0-2-0-task-fixes-2026-12-12` "Item 1").
+- Every check against the audio, the one whose verdict New Subtitles shows (`SpeechChecks::settle()`)
+  and the one a person's task asks for through `SpeechChecks::checkCues()`, whose change Sync to Audio
+  writes, lines up only the cues that overlap no other cue in time, which
+  `SpeechAligner::overlapping()` finds, because a plain subtitle shows a sign or a song beside the
+  dialogue in a cue that overlaps it, and leaves an answer as no change only within
+  `SpeechAligner::VERDICT_UNCHANGED_MS`, 250 ms. A subtitle in sync measures up to about 200 ms
+  early, because the fine step puts a line on the onset of the speech, and one moved by a quarter of
+  a second late or by half a second either way at least about 270 ms, so the check shows the first
+  in sync and the second late or early, and Sync to Audio moves every subtitle the row shows early or
+  late. A subtitle less than a quarter of a second early measures inside the window, so it reads in
+  sync and the sync leaves it as it is, which `SpeechCheckWords::syncLeavesIt()` adds to the green
+  check's tooltip. An ASS `Comment:` event, which no player shows (`Cue::$shown`), is no spoken line
+  either. The proof on real episodes is in the private
+  `verify/session-555-after-0-2-0-task-fixes-2026-12-12` "Item 1".
+- A line that is no spoken line, such as a sign, a song, or a Comment event, takes the part of the
+  spoken line nearest it in time (`SpeechSearch::ownersByTime()`), and is taken out only when the
+  spoken lines on both sides of it in time are, because an ASS subtitle lists its typeset signs
+  apart from its dialogue, and the next spoken line in the file can be minutes away from the sign.
+  A subtitle of two discs keeps the order of the file for this, because its times start again.
 
 - A line that no part covers is taken out, unless Keep Every Line placed it as a line of its own
   after the line before it (`SubtitleSyncChange::keeping()`, `isPlaced()`). It starts where the
