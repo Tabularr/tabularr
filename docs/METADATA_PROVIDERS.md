@@ -1096,32 +1096,32 @@ the provider's type, because a person's answer cannot be made again and outlives
 date are the media manager's, and the file name is read for a name where the manager gives none. A
 media server's name and date are never the file's, because the server may have matched the number.
 
-Sonarr puts a file on the episode of its number in its own order, so a show whose files follow another
-order, as a DVD order, carries Sonarr's name and date of another episode on most of them, and a media
-server that numbers the file as Sonarr does shows that episode too, with its ID. Where the file's own
-name names one of the provider's episodes, Sonarr's name, else its date, names a third, and no media
-server names another than those two, the run sets Sonarr's name and date aside, and also every media
-server's ID of Sonarr's episode, and reads the file's name, and the match carries `Sonarr Differs`.
+A file Sonarr manages is on the episode Sonarr has it on, whatever its own name says, as "A file Sonarr
+manages" below says, so none of what follows here reads its file name.
+
+Sonarr has an episode at each number in its own order, so a file Sonarr does not manage, in a show whose
+files follow another order, as a DVD order, carries Sonarr's name and date of another episode, and a
+media server that numbers the file as Sonarr does shows that episode too, with its ID. Where such a
+file's own name names one of the provider's episodes, Sonarr's name, else its date, names a third, and
+no media server names another than those two, the run sets Sonarr's name and date aside, and also every
+media server's ID of Sonarr's episode, and reads the file's name, and the match carries `Sonarr Differs`.
 Those all follow the file's number, so none of them is a proof of it, while the runtime, which does
 not follow the number, still counts. The merge then takes no name, date, or plot of Sonarr for that
 episode, and takes the provider's ahead of every media server's, because a server that follows
-Sonarr's number shows Sonarr's episode. Baywatch's season 1 file named "Panic at Malibu Pier" took
-"In Deep" so, which Sonarr gave through the merge's order and Plex gave again after Sonarr was set
-aside. A file whose name names nothing, and a media server alone, never overrule Sonarr, because Plex
-numbers a file without a name in the order of its library, which is TMDB's after December 3, 2026,
-and may be another than the file's.
+Sonarr's number shows Sonarr's episode. A file whose name names nothing, and a media server alone,
+never overrule Sonarr, because Plex numbers a file without a name in the order of its library, which
+is TMDB's after December 3, 2026, and may be another than the file's.
 
-Such a match is never Sure where the file's own name is unlike the name Sonarr gives its episode,
-because Sonarr names a file when it imports it and never renames it on its own. The name is then out
-of date after TVDB renamed or reordered its episodes, or Sonarr filed the file under the wrong
-episode, and only watching the file tells which. `EpisodeMatchRun::overrule()` returns those entries
-as `$disputed`, and their match is a review until a person answers it in Choose Episodes. Mojo
-Swoptops keeps its Sure matches, because each file's name is Sonarr's own name of its episode and only
-Sonarr's date of it differs. An undecided match counts as Not known everywhere: the guard's
-`ShownEpisodeRepository::KNOWN` leaves out a review with `Sonarr Differs`, and `HeldEpisodeRepository`
-names both episodes, so neither a card nor Set Episode Order judges the file by a name no one has
-checked. `EpisodeMapRepository::namedOtherwise()` counts those files for the warning on a series'
-card, and `playable()` gives Compare Episodes and Choose Episodes the file their Play button opens.
+Such a match is never Sure where the file's own name is unlike the name Sonarr gives the episode at
+its number, because nothing but the file's name speaks for either episode.
+`EpisodeMatchRun::overrule()` returns those entries as `$disputed`, and their match is a review until
+a person chooses the file's episode in Choose Episodes. Mojo Swoptops keeps its Sure matches, because
+each file's name is Sonarr's own name of its episode and only Sonarr's date of it differs. An
+undecided match counts as Not known everywhere: the guard's `ShownEpisodeRepository::KNOWN` leaves out
+a review with `Sonarr Differs`, and `HeldEpisodeRepository` names the file by the episode its own
+name gives, so neither a card nor Set Episode Order judges the file by a name no one has checked.
+`EpisodeMapRepository::playable()` gives Compare Episodes and Choose Episodes the file their Play
+button opens.
 
 `EpisodeMapRepository::namedOtherwiseFiles()` gives Rename in Sonarr, the dialog that the button beside the
 card's warning of files named for other episodes opens, the files whose names it may change, as `FileNamedOtherwise`: a file no person decided, a file
@@ -1180,6 +1180,7 @@ the title decides.
 | Date | The dates are the same. A date alone matches where one episode holds it on each side, or as many on each side pair in order |
 | Runtime | The file runs as long as the episode, and few others do |
 | Place | The episode stands as far from its matched neighbors as the file does |
+| Sonarr | Sonarr lists the file on this episode of TheTVDB's aired order, which makes the match sure alone |
 
 - `Number`, `Conflict`, and `Sonarr Differs` are kept beside the proofs and are none of them. The
   number breaks a tie, and decides alone only an entry with no name and no date to compare, where no evidence of the
@@ -1205,7 +1206,8 @@ the title decides.
 - Names of one language that are unlike never match by a date alone. Where most episodes that a
   date alone tells have unlike names, the two sides are of two languages and the names say nothing.
 - A server's ID that contradicts the file's name and date changes nothing, since it may be the
-  server's mistake. That name is Sonarr's, unless the file's own name overrules it as said above.
+  server's mistake. That name is Sonarr's, unless the file's own name overrules it as said above for
+  a file Sonarr does not manage.
   One that nothing else of the file supports is a candidate only where no other file takes the
   episode by its number.
 - An episode an order lists twice is one episode.
@@ -1213,7 +1215,8 @@ the title decides.
   not trust, such as one a streaming service shows in another order to each viewer. The mark says
   that the numbers of TheTVDB's aired order prove nothing, and says nothing against an episode's
   name or air date. On such a series a sure match on that order stays sure when a name, a similar
-  name, a date, or a converted ID proves it, `EpisodeProof::identifies()`, and becomes a review when
+  name, a date, a converted ID, or Sonarr's placement of a file Sonarr manages proves it,
+  `EpisodeProof::identifies()`, because Sonarr's import is where a person checked that file, and becomes a review when
   nothing but numbers proves it: the episode number, a server's ID, which the server took from the
   same file name, its place, or its runtime. `EpisodeMapBuilder::doubted()` holds that rule for
   every title whose `EpisodeMapTitle::$orderDoubted` is set. The map then counts those reviews in
@@ -1275,7 +1278,8 @@ reach it.
 
 A person's answer, given on the side by side list, is the `person` state. It takes its episodes before
 anything else is matched and stands through every rebuild until the person clears it. A file that held
-one of them is matched again, and two files with the same answer are both that episode.
+one of them is matched again, and two files with the same answer are both that episode. A file Sonarr
+manages takes no answer, as "A file Sonarr manages" below says.
 
 - An answer names one episode or several, because a file such as `S01E01-E02` holds two. The list
   of the file names the first, Add an Episode gives it a list for each further one, and every list
@@ -1294,6 +1298,43 @@ one of them is matched again, and two files with the same answer are both that e
   transaction as the row. Each named an episode of the record before, or said a file is none of its
   episodes. An earlier connection of the provider that holds the series' episodes is the one the
   answers were given against, so they stay when a later one moves.
+
+### A file Sonarr manages
+
+A file Sonarr manages is on the episode Sonarr has it on. Sonarr numbers its episodes by TheTVDB's
+aired order and by no other, and a person checks which episode a file holds when Sonarr imports it, so
+the episode Sonarr lists the file on is the file's episode, and a file name that names another episode
+is out of date, which Rename in Sonarr puts right. Tabularr never says that Sonarr may have such a file
+under the wrong episode, and never makes it wait for a person or calls it Not known because its name
+disagrees.
+
+- `FileEpisode::$managed` says that Sonarr manages the entry's file: the entry has Sonarr's episode
+  row, and a media manager in use lists a live file of the entry, `MediaManagerWinningRow::listsFile()`.
+  Tabularr does not store which Sonarr episode a file is on, so it reads the file's place from the
+  entry the file is on, the season and number of its name, which Sonarr's import gave it.
+- On TheTVDB's aired order, `EpisodeMapTitle::$sonarrOrder`, `EpisodeMatchRun::bySonarr()` gives each
+  such file the episode of its season and number before anything else, a person's answer included,
+  and the match is `sure` with the `Sonarr` proof and whatever else agrees, Sonarr's name and date
+  among them, and nothing refutes it. On TheTVDB's randomized aired order it stays sure, because the
+  proof says which episode the file is, `EpisodeProof::identifies()`.
+- On any other order, TMDB's or a DVD or absolute order Tabularr is set to, the file finds its episode
+  by Sonarr's name and date, as a sure match of TheTVDB's episode does, and its converted ID follows
+  from TheTVDB's match. The title in its file name is no evidence, so neither `overrule()`,
+  `byTitleElsewhere()`, nor a title beside it moves the file, and no other file's title takes its
+  episode away.
+- The merge takes Sonarr's name, date, and plot for the file, as for any file Sonarr numbers alike.
+- A person's answer for such a file counts for nothing. The builder sets it aside in
+  `metadataprovider_entry_matches.set_aside_answer_json` as the match takes its place, and makes it
+  the file's answer again once Sonarr no longer lists the file. Clear My Choices clears it with the
+  rest, a title fold carries it, and a purge counts it as a person's work. Choose Episodes never lists
+  such a file, and `EpisodeOrderReview::answer()` refuses one.
+- A media server's cell, the dialog of what a server shows, and Set Episode Order judge the file
+  against Sonarr's episode, so a server that shows the episode an out-of-date name gives shows the
+  wrong episode. Where the server shows the file under IDs no match of Tabularr names, the file is
+  shown right when the server's episode title agrees with Sonarr's, case, punctuation, colons, and
+  spacing aside, or cut from it, `HeldEpisode::whyNotKnown()` and
+  `ShownEpisodeRepository::agreeingWithSonarr()`, and otherwise it is not known because of those IDs,
+  never because Tabularr is not sure of its episode.
 
 ## How the files fit an order
 
@@ -1433,8 +1474,12 @@ because a Jellyfin or Emby server that shows that order names the episode by it.
   series' card, by clicking the order's name and choosing an action in a panel below the table.
   Choosing the episode a file holds is Choose Episodes' work, a dialog of its own that the buttons
   under the list of the files a media server shows wrong open on the files Tabularr is not sure of,
-  in the order that server shows. It keeps a person's answer as Compare Episodes kept it before,
-  through `EpisodeOrderReview::answer()`, and changes no order either.
+  in the order that server shows, and that the card's Choose Episodes button beside Compare Episodes
+  opens on no order on the files Sonarr does not manage that wait for a person,
+  `EpisodeMapRepository::waitingUnmanaged()`, shown only while one waits. It never lists a file
+  Sonarr manages. It keeps a person's answer as Compare Episodes kept it before, through
+  `EpisodeOrderReview::answer()`, and changes no order either. Compare Episodes' Named Otherwise
+  filter lists the files whose own names give another episode title than Sonarr does.
 - The 180 days reach the orders of both providers, because TVDB's rows take the rules TMDB's terms
   set, as [How long provider data is kept](#how-long-provider-data-is-kept) says.
 
@@ -1559,10 +1604,11 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   any episode of the series, as Emby does for a series it shows by its file names alone, or where
   the server shows no ID that a proving match of the file names, `ShownEpisodeRepository::shownKnown()`.
   An episode the server shows by the same name under another ID is not known there, because only
-  the ID says which episode the server holds.
+  the ID says which episode the server holds, except for a file Sonarr manages, which is right where
+  the server's episode title agrees with Sonarr's, as "A file Sonarr manages" says.
 - A match proves the episode a file holds for a server's cell by `ShownEpisodeRepository::PROVED`:
-  it is a person's answer, or it is Sure and joined with a Name, Similar Name, Date, or Converted
-  ID proof. A match that waits for a person proves nothing, and neither does a Sure match whose
+  it is a person's answer, or it is Sure and joined with a Name, Similar Name, Date, Converted ID,
+  or Sonarr proof. A match that waits for a person proves nothing, and neither does a Sure match whose
   proofs are only the file's number, or that and a server's ID, because the server read the same
   number from the same file name, so comparing the two checks nothing. Such a match still numbers
   the file everywhere else: in Compare Episodes, in an order's columns, in a panel's Not needed,
@@ -1715,7 +1761,8 @@ rules. They are the law of the card, and none is reopened.
   the order its server already shows, repeats a count the card shows, or when a panel, a cell, or a
   line of the warning opens Set Episode Order on the order a server already shows.
 - A server's cell says All correct only when the server shows every file on disk as the right
-  episode and a match proves the episode of each, and what Tabularr cannot tell is Not known,
+  episode and a match proves the episode of each, or Sonarr's title agrees for a file Sonarr manages
+  that the server shows under IDs Tabularr cannot link, and what Tabularr cannot tell is Not known,
   never right and never wrong. A match that is sure because Sonarr's episode title or air date
   agrees with the provider's proves the episode, although Sonarr took that episode from the number
   in the file name, because a title or a date that agrees is evidence beyond the number, so
@@ -1732,7 +1779,7 @@ rules. They are the law of the card, and none is reopened.
   line the series' files to review of its provider, `EpisodeOrderReviewRepository::filesToReview()`.
   While files wait, the Files on Disk, `.plexmatch` Files, and provider panels say Not known and
   what each cannot tell yet about its order, such as whether the files need a rename to it, and
-  why, with no count, and leave the why out where the card's note above already says that files of
+  why, with no count and no pointer to the card above them, and leave the why out where the card's note above already says that files of
   the order wait for a person (`EpisodeOrderReviewRow::noteSaysFilesWait()`), and `fitsOnceChecked()` keeps the old question for the card's note that
   names the order matching every file once the files are checked.
 - A task fails rather than give a result the person would not want, so a correct result matters
@@ -1938,12 +1985,15 @@ files a media server shows wrong. It asks no server.
   `Conflict`, because the file's own name names that episode exactly. Two copies of one episode both
   wait for review, as Pokémon's Season 21 copies of Season 18 do, and a server that shows a copy as
   the episode before it still shows it wrong.
-- An episode's names and dates are those of its known match and Sonarr's, except where the match
-  carries `Sonarr Differs`, because Sonarr's are then of the episode at the file's number, so a server
-  that shows a file as Sonarr's episode while the file's own name names another shows it wrong. Such
-  a file is `another` where the server's ID and name disagree, whatever its date, because the file's
-  own name is the proof, and two episodes of a double episode night share a date, as Happy Endings'
-  "Of Mice & Jazz-Kwon-Do" and "Dave of the Dead" do.
+- An episode's names and dates are those of its known match and Sonarr's. A file Sonarr manages is
+  on the episode Sonarr has it on, so a server that shows the episode its out-of-date file name gives
+  shows it wrong, as Plex set to TMDB's Blu-ray order shows Happy Endings' S01E02 as "Bo Fight" where
+  Sonarr has The Quicksand Girlfriend. Where a match of a file Sonarr does not manage carries `Sonarr
+  Differs`, Sonarr's are of the episode at the file's number, so a server that shows that file as
+  Sonarr's episode while its own name names another shows it wrong. Such a file is `another` where
+  the server's ID and name disagree, whatever its date, because the file's own name is the proof, and
+  two episodes of a double episode night share a date, as Happy Endings' "Of Mice & Jazz-Kwon-Do" and
+  "Dave of the Dead" do.
 - All three parts have to disagree for `another`. A server's ID alone may be the server's, and an ID
   that agrees is no proof. On the lab's 12,465 files under TMDB's order, whose answer is known, it
   marked 1,217 of 1,587 wrong episodes, 3,643 of 3,993 unmatched ones, and none of 6,273 right

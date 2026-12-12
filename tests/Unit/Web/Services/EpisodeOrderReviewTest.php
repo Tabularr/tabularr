@@ -1442,6 +1442,28 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertFalse($review->compare(1, self::TMDB, 'aired:')->getValue()['answered']);
     }
 
+    /**
+     * A file Sonarr manages is on the episode Sonarr has it on, so Choose Episodes takes no answer for
+     * it and its match stays, while the card's Choose Episodes button opens only the files Sonarr does
+     * not manage that wait for a person.
+     */
+    public function testAFileSonarrManagesTakesNoAnswerAndTheCardOffersToChooseOnlyTheOthers(): void
+    {
+        $this->mapped();
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (1201, 1, 'sonarr', '1201', '" . self::NOW . "', '" . self::NOW . "')");
+        $review = $this->review();
+        $before = $this->rows("SELECT state, provider_id FROM metadataprovider_entry_matches WHERE media_entry_id = 1201 AND service = '" . self::TMDB . "'");
+
+        $refused = $review->answer(1, 1201, self::TMDB, ['43']);
+
+        self::assertTrue($refused->isInvalidArgumentFailure());
+        self::assertSame('Sonarr manages this file, so it holds the episode Sonarr has it on, and nothing was changed.', $refused->getMessage());
+        self::assertSame($before, $this->rows("SELECT state, provider_id FROM metadataprovider_entry_matches WHERE media_entry_id = 1201 AND service = '" . self::TMDB . "'"));
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review' WHERE media_entry_id IN (1201, 1202) AND service = '" . self::TMDB . "'");
+        self::assertSame([1202], self::assertSucceeded($this->review()->rowFor(1))->toChoose, 'The card opens Choose Episodes on the file Sonarr does not manage.');
+        self::assertTrue($review->answer(1, 1202, self::TMDB, ['43'])->isSuccess(), 'Sonarr does not manage S02E02.');
+    }
+
     public function testASureMatchIsChangedAndTheFileThatHeldTheEpisodeIsMatchedAgain(): void
     {
         $this->mapped();

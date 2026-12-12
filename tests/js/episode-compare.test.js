@@ -82,12 +82,12 @@ describe("episode compare", () => {
         expect(hidden()).toEqual([false, true]);
     });
 
-    it("shows under Sonarr Differs only the files named otherwise than Sonarr has them under", () => {
+    it("shows under Named Otherwise only the files whose names give another title than Sonarr", () => {
         document.body.innerHTML = `
             <div class="modal-body">
                 <div>
                     <button data-fit="" aria-pressed="true">All</button>
-                    <button data-fit="named" aria-pressed="false">Sonarr Differs</button>
+                    <button data-fit="named" aria-pressed="false">Named Otherwise</button>
                 </div>
                 <table><tbody><tr data-fit="same"></tr><tr data-fit="review" data-named></tr><tr data-fit="review"></tr></tbody></table>
             </div>`;
@@ -101,7 +101,7 @@ describe("episode compare", () => {
     it("sends the filter pressed with an answer, so the list drawn again stays on it", () => {
         document.body.innerHTML = `
             <div id="episode-compare-body">
-                <button data-action="episode-compare.filter" data-fit="named" aria-pressed="true">Sonarr Differs</button>
+                <button data-action="episode-compare.filter" data-fit="named" aria-pressed="true">Named Otherwise</button>
                 <div class="eo-choice"></div>
             </div>`;
         const parameters = /** @type {Record<string, string>} */ ({entry_id: "7"});
