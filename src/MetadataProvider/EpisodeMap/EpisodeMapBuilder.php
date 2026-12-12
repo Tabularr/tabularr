@@ -26,7 +26,7 @@ use App\MetadataProvider\Models\MetadataProviderEpisode;
 class EpisodeMapBuilder
 {
     /** Raised with any change to what the matcher answers, so every map is built again as its title merges. */
-    public const int VERSION = 8;
+    public const int VERSION = 9;
 
     /** How often a title another merge wrote meanwhile is read and compared again. */
     private const int ATTEMPTS = 5;

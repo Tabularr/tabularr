@@ -583,30 +583,36 @@ final class EpisodeMatchRunTest extends TestCase
     /**
      * A show whose DVD order differs from its aired order, with the files named in DVD order and Plex
      * set to it. Sonarr puts each file on the aired episode of its number and names it so, while the
-     * file's own name and Plex's match both name the DVD episode, which wins, and Sonarr's text gives
-     * way, which the mark says.
+     * file's own name and Plex's match both name the DVD episode. The match names the DVD episode and
+     * says Sonarr differs, but only a person who watched the file knows which is right, because Sonarr
+     * never renames a file after TVDB renames or reorders its episodes, so a file named for another
+     * episode is either named out of date or filed under the wrong episode. A server set to the DVD
+     * order shows what the numbers give and proves nothing more, so every such match waits for a
+     * person, and a file whose name agrees with Sonarr stays sure.
      */
-    public function testTheEpisodeTheFileNameAndTheServerAgreeOnWinsOverSonarrs(): void
+    public function testTheEpisodeTheFileNameAndTheServerAgreeOnWaitsForAPersonWhereSonarrNamesAnother(): void
     {
         [$files, $targets, $dvd, $aired] = self::dvdShow(withServer: true);
 
         $matches = self::match($files, $targets);
 
         foreach ($dvd as $n => $name) {
-            self::assertSame(['dvd-' . $name], $matches[100 + $n]->providerIds, 'S01E' . $n . ' holds ' . $name . ', not Sonarr\'s ' . $aired[$n] . '.');
-            self::assertSame(EpisodeMatchState::Sure, $matches[100 + $n]->state);
+            self::assertSame(['dvd-' . $name], $matches[100 + $n]->providerIds, 'S01E' . $n . ' is named ' . $name . ', not Sonarr\'s ' . $aired[$n] . '.');
+            self::assertSame($name !== $aired[$n] ? EpisodeMatchState::Review : EpisodeMatchState::Sure, $matches[100 + $n]->state, 'S01E' . $n);
             self::assertSame($name !== $aired[$n], EpisodeProof::SonarrDiffers->in($matches[100 + $n]->proofs), 'S01E' . $n);
         }
     }
 
-    public function testTheFileNameAloneWinsOverSonarrsEpisode(): void
+    /** The file's name alone, with no server, never makes a match sure where Sonarr names another episode. */
+    public function testTheFileNameAloneNamesTheEpisodeForAPersonToCheckWhereSonarrNamesAnother(): void
     {
-        [$files, $targets, $dvd] = self::dvdShow(withServer: false);
+        [$files, $targets, $dvd, $aired] = self::dvdShow(withServer: false);
 
         $matches = self::match($files, $targets);
 
         foreach ($dvd as $n => $name) {
             self::assertSame(['dvd-' . $name], $matches[100 + $n]->providerIds, 'S01E' . $n);
+            self::assertSame($name !== $aired[$n] ? EpisodeMatchState::Review : EpisodeMatchState::Sure, $matches[100 + $n]->state, 'S01E' . $n);
         }
         self::assertTrue(EpisodeProof::SonarrDiffers->in($matches[102]->proofs));
     }

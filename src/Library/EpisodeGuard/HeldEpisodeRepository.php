@@ -81,7 +81,8 @@ class HeldEpisodeRepository
     /**
      * The episodes of each live file of a series, in the file's order. Where the file's own name
      * names its episode and Sonarr's names another, Sonarr's name and date are of that other
-     * episode, so they are left out, as the guard leaves them out.
+     * episode, so they are left out, as the guard leaves them out. Where no person decided yet which
+     * of the two the file holds, it holds Sonarr's episode or the one its name gives, and is not known.
      *
      * @return Result<array<string, list<HeldEpisode>>> by path
      */
@@ -113,20 +114,26 @@ class HeldEpisodeRepository
         if ($seriesKeys->isFailure()) {
             return $seriesKeys;
         }
+        $disputed = $this->disputed($titleId);
+        if ($disputed->isFailure()) {
+            return $disputed;
+        }
         $held = [];
         foreach ($files->getValue() as $row) {
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
             $of = $known->getValue()[$entryId] ?? ['names' => [], 'dates' => [], 'ids' => [], 'sonarrDiffers' => false];
             $manager = $of['sonarrDiffers'] ? ['name' => '', 'date' => ''] : ['name' => RowCast::string($row['manager_name'] ?? null), 'date' => RowCast::string($row['release_date'] ?? null)];
             $names = self::filled([$manager['name'], ...$of['names']]);
+            $other = array_values(array_diff($disputed->getValue()[$entryId] ?? [], $names));
             $held[RowCast::string($row['file_path'] ?? null)][] = new HeldEpisode(
-                $names[0] ?? '',
+                implode(' or ', self::filled([$names[0] ?? '', ...$other])),
                 $names,
                 self::filled([$manager['date'], ...$of['dates']]),
                 array_map(self::filled(...), $of['ids']),
                 RowCast::nullableInt($row['season'] ?? null),
                 $of['sonarrDiffers'],
                 $seriesKeys->getValue(),
+                $other,
             );
         }
 
@@ -174,6 +181,36 @@ class HeldEpisodeRepository
         }
 
         return Result::successWithArray($known, '', LogLevel::Debug);
+    }
+
+    /**
+     * The names of the episodes each file's own name gives where Sonarr has it under another episode
+     * and no person decided which it holds: its match waits for review with Sonarr Differs.
+     *
+     * @return Result<array<int, list<string>>> by entry
+     */
+    private function disputed(int $titleId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            "SELECT m.media_entry_id, e.name
+               FROM media_entries me
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.state = 'review' AND instr(COALESCE(m.proofs_json, ''), :differs) > 0
+               JOIN metadataprovider_entries e ON e.media_title_id = me.media_title_id AND e.service = m.service
+                    AND e.provider_id IN (SELECT ids.value FROM json_each(COALESCE(m.provider_ids_json, json_array(m.provider_id))) ids)
+              WHERE me.media_title_id = :title_id AND e.name IS NOT NULL AND e.name <> ''",
+            [':title_id' => [$titleId, SQLITE3_INTEGER], ':differs' => ['"' . EpisodeProof::SonarrDiffers->label() . '"', SQLITE3_TEXT]],
+            'episodes the files of a series are named for where Sonarr has them under others',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $disputed = [];
+        foreach ($rows->getValue() as $row) {
+            $disputed[RowCast::int($row['media_entry_id'] ?? null)][] = RowCast::string($row['name'] ?? null);
+        }
+
+        return Result::successWithArray(array_map(self::filled(...), $disputed), '', LogLevel::Debug);
     }
 
     /**

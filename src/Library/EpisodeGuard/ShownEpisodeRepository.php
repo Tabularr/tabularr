@@ -45,10 +45,13 @@ class ShownEpisodeRepository
      * The match `m` says which episode the file holds: it is sure and joined, or it waits for review
      * while the file's own name names the episode exactly and nothing refutes it. Two files whose
      * names name the same episode both wait for review, and a server that shows either as another
-     * episode still shows it wrong. Set Episode Order reads what a file holds by the same rule, see
-     * {@see HeldEpisodeRepository}, so its window and this guard judge a file alike.
+     * episode still shows it wrong. A file whose own name names another episode than Sonarr's, and
+     * which waits for review with Sonarr Differs, is not known until a person decides, because only
+     * watching it tells which of the two it holds, so no server shows it wrong meanwhile. Set Episode
+     * Order reads what a file holds by the same rule, see {@see HeldEpisodeRepository}, so its window
+     * and this guard judge a file alike.
      */
-    public const string KNOWN = "((m.joined = 1 AND m.state IN ('sure', 'person')) OR (m.state = 'review' AND instr(COALESCE(m.proofs_json, ''), :known_name) > 0 AND instr(COALESCE(m.proofs_json, ''), :known_conflict) = 0))";
+    public const string KNOWN = "((m.joined = 1 AND m.state IN ('sure', 'person')) OR (m.state = 'review' AND instr(COALESCE(m.proofs_json, ''), :known_name) > 0 AND instr(COALESCE(m.proofs_json, ''), :known_conflict) = 0 AND instr(COALESCE(m.proofs_json, ''), :known_differs) = 0))";
 
     /**
      * The match `m` of a special says which special the file holds: it is sure or a person's answer,
@@ -810,6 +813,7 @@ class ShownEpisodeRepository
         return [
             ':known_name'     => ['"' . EpisodeProof::Name->label() . '"', SQLITE3_TEXT],
             ':known_conflict' => ['"' . EpisodeProof::Conflict->label() . '"', SQLITE3_TEXT],
+            ':known_differs'  => ['"' . EpisodeProof::SonarrDiffers->label() . '"', SQLITE3_TEXT],
         ];
     }
 

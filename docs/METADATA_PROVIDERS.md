@@ -1111,6 +1111,18 @@ aside. A file whose name names nothing, and a media server alone, never overrule
 numbers a file without a name in the order of its library, which is TMDB's after December 3, 2026,
 and may be another than the file's.
 
+Such a match is never Sure where the file's own name is unlike the name Sonarr gives its episode,
+because Sonarr names a file when it imports it and never renames it on its own. The name is then out
+of date after TVDB renamed or reordered its episodes, or Sonarr filed the file under the wrong
+episode, and only watching the file tells which. `EpisodeMatchRun::overrule()` returns those entries
+as `$disputed`, and their match is a review until a person answers it in Compare Episodes. Mojo
+Swoptops keeps its Sure matches, because each file's name is Sonarr's own name of its episode and only
+Sonarr's date of it differs. An undecided match counts as Not known everywhere: the guard's
+`ShownEpisodeRepository::KNOWN` leaves out a review with `Sonarr Differs`, and `HeldEpisodeRepository`
+names both episodes, so neither a card nor Set Episode Order judges the file by a name no one has
+checked. `EpisodeMapRepository::namedOtherwise()` counts those files for the warning on a series'
+card, and `playable()` gives Compare Episodes the file its Play button opens.
+
 A file's own episode title, the words after its number with the release's tags taken off, decides
 its match where it names exactly one of the provider's episodes, by the same name or one at least
 0.85 alike, such as "The End" for "The End?", but a title that is a name and a Roman numeral, such

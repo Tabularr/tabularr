@@ -40,6 +40,7 @@ use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeMap\EpisodeMatch;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
+use App\MetadataProvider\EpisodeMap\EpisodeName;
 use App\MetadataProvider\EpisodeMap\EpisodeProof;
 use App\MetadataProvider\EpisodeMap\FileEpisode;
 use App\MetadataProvider\EpisodeOrderChain;
@@ -386,6 +387,8 @@ class EpisodeOrderReview
             $hints = $this->hintsOrders($chunk);
             $plexmatchOff = $this->plexmatchOff($ids);
             $keptReads = $this->keptReads($apps->isSuccess() ? $apps->getValue() : []);
+            // The files named for other episodes than Sonarr's only add a warning to a card, so a failed read draws the cards without it.
+            $namedOtherwise = $this->map->namedOtherwise($ids)->log($this->resultHandler, __METHOD__);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
@@ -407,6 +410,7 @@ class EpisodeOrderReview
                     $hints[$titleId] ?? '',
                     $plexmatchOff[$titleId] ?? '',
                     $keptReads[$titleId] ?? [],
+                    $namedOtherwise->isSuccess() ? $namedOtherwise->getValue()[$titleId] ?? 0 : 0,
                 );
             }
         }
@@ -857,7 +861,9 @@ class EpisodeOrderReview
         if ($members->isFailure() || $files->isFailure() || $matches->isFailure()) {
             return Result::databaseFailure('The episodes could not be read.')->withCategory(LogCategory::forClass(self::class));
         }
-        [$rows, $free, $held] = $this->compareRows($files->getValue(), $matches->getValue(), $members->getValue());
+        // A file to play only adds a button, so a failed read draws the list without them.
+        $playable = $this->map->playable($titleId)->log($this->resultHandler, __METHOD__);
+        [$rows, $free, $held] = $this->compareRows($files->getValue(), $matches->getValue(), $members->getValue(), $playable->isSuccess() ? $playable->getValue() : []);
         $card = $this->rowsOf([$row], $this->service(ExternalIdScheme::Tmdb));
         if ($card->isFailure()) {
             return $card;
@@ -1115,8 +1121,9 @@ class EpisodeOrderReview
      * @param string $hintsOrder The Plex order of the hints of the `.plexmatch` Tabularr wrote for the series, '' for none.
      * @param string $plexmatchOff Why the last run of Write .plexmatch Files found no line for the series, '' for none.
      * @param list<int> $keptReads The connections whose only read of the series is the one Set Episode Order kept.
+     * @param int $namedOtherwise The series' files named for other episodes than the ones Sonarr has them under, which no person decided.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = []): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = [], int $namedOtherwise = 0): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
@@ -1165,6 +1172,7 @@ class EpisodeOrderReview
             $hintsOrder,
             $plexmatchOff,
             $keptReads,
+            $namedOtherwise,
         );
     }
 
@@ -1895,17 +1903,26 @@ class EpisodeOrderReview
      * The rows, and the order's episodes any file's list offers: those no file is sure to be, and
      * those one is, with the file that holds each.
      *
+     * A file named for another episode than the one Sonarr has it under, which no person decided yet,
+     * offers first the two episodes it can be, the one its name gives and Sonarr's, and its file to play.
+     *
      * @param list<FileEpisode> $files
      * @param array<int, EpisodeMatch> $matches
+     * @param array<int, array{fileId: int, extension: string, fileName: string}> $playable The file of each entry to play.
      * @return array{0: list<EpisodeCompareRow>, 1: list<array{value: string, label: string}>, 2: list<array{value: string, label: string}>}
      */
-    private function compareRows(array $files, array $matches, EpisodeOrderMembers $members): array
+    private function compareRows(array $files, array $matches, EpisodeOrderMembers $members, array $playable = []): array
     {
         $places = $members->places();
         $byId = [];
+        $byName = [];
         foreach ($members->members as $member) {
             if ($member['id'] !== '') {
                 $byId[$member['id']] ??= $member;
+                $name = EpisodeName::read($member['name']);
+                if (!$name->generic && $name->key !== '') {
+                    $byName[$name->key] ??= $member['id'];
+                }
             }
         }
         $holders = [];
@@ -1937,6 +1954,9 @@ class EpisodeOrderReview
             // Sonarr's name and date are of the episode at the file's number where the file's own name names another, so the file goes by the title its name holds, as a file Sonarr has no record of does.
             $sonarrDiffers = $match !== null && EpisodeProof::SonarrDiffers->in($match->proofs);
             $titleInName = EpisodeMatchRun::titleText($file->fileName);
+            $named = $sonarrDiffers && $state === EpisodeMatchState::Review;
+            $sonarrs = EpisodeName::read($file->name);
+            $sonarrId = $named && !$sonarrs->generic ? $byName[$sonarrs->key] ?? null : null;
             $rows[] = new EpisodeCompareRow(
                 $file->entryId,
                 self::numberOf($file),
@@ -1952,17 +1972,42 @@ class EpisodeOrderReview
                 $state,
                 $match === null ? [] : EpisodeProof::labelsOf($match->proofs),
                 $file->seasonNumber < 1 ? null : EpisodeOrderScore::fit($file, $match, $members, $places),
-                self::choices($match, $members, $byId),
+                $named ? self::namedChoices($match, $members, $byId, $sonarrId) : self::choices($match, $members, $byId),
                 match (true) {
                     $state !== EpisodeMatchState::Person => 'auto',
                     $match === null || $match->providerIds === [] => 'none',
                     default => $match->providerIds[0],
                 },
                 $state === EpisodeMatchState::Person ? array_map(static fn(string $id): array => self::choice($id, $members, $byId), array_slice($match->providerIds ?? [], 1)) : [],
+                $named,
+                $named ? $playable[$file->entryId] ?? null : null,
             );
         }
 
         return [$rows, $free, $held];
+    }
+
+    /**
+     * What the first list of a file named for another episode than Sonarr's offers: Automatic, No
+     * Episode, the episode the file's name gives, and the episode Sonarr has it under, each of the
+     * two under its heading, so a person who watched the file chooses between them first.
+     *
+     * @param array<string, array{season: int, number: int, absolute: int|null, id: string, name: string, date: string|null}> $byId
+     * @return list<array{value: string, label: string, group?: string}>
+     */
+    private static function namedChoices(?EpisodeMatch $match, EpisodeOrderMembers $members, array $byId, ?string $sonarrId): array
+    {
+        $choices = [['value' => 'auto', 'label' => 'Automatic'], ['value' => 'none', 'label' => 'No Episode']];
+        foreach ($match->providerIds ?? [] as $id) {
+            if (isset($byId[$id])) {
+                $choices[] = [...self::choice($id, $members, $byId), 'group' => "By the File's Name"];
+            }
+        }
+        if ($sonarrId !== null && !in_array($sonarrId, $match->providerIds ?? [], true)) {
+            $choices[] = [...self::choice($sonarrId, $members, $byId), 'group' => "By Sonarr's Episode"];
+        }
+
+        return $choices;
     }
 
     /**

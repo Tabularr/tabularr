@@ -74,9 +74,9 @@ The second step lists the series to set, each with its new order, its libraries,
 | *Stays right*, *Becomes right* | Plex shows the episode the file holds |
 | *Becomes wrong*, *Becomes unmatched* | Plex shows the right episode now, and a different one, or none, afterwards. These are red |
 | *Stays wrong*, *Stays unmatched* | The order does not help this file |
-| *Not known* | Neither the name nor an ID tells whether it is the right one, an ID agrees while the name Plex shows is that of another episode of the series, or on Jellyfin and Emby, the provider's order lists no episode at the file's number |
+| *Not known* | Neither the name nor an ID tells whether it is the right one, an ID agrees while the name Plex shows is that of another episode of the series, the file name names another episode than the one Sonarr has the file under and you have not chosen which one it holds, or on Jellyfin and Emby, the provider's order lists no episode at the file's number |
 
-*Not Right* lists every file that is shown wrong, or as no episode, afterwards. What a file holds comes from Sonarr and from the matches Tabularr is sure of, so a series Tabularr knows little about has many *Not known* files. You can still set the order. Where a file's own name names another episode than Sonarr numbers it as, *File Holds* names the episode of the file's name and Sonarr's episode counts for nothing, as on the series' card under *Episode Matching*, so the files the dialog calls wrong afterwards are the files the card counts wrong once the order is set.
+*Not Right* lists every file that is shown wrong, or as no episode, afterwards. What a file holds comes from Sonarr and from the matches Tabularr is sure of, so a series Tabularr knows little about has many *Not known* files. You can still set the order. Where a file's own name names another episode than the one Sonarr has it under, *File Holds* names both episodes, such as "The Quicksand Girlfriend or Bo Fight", and the file is *Not known* until you choose its episode in *Compare Episodes*, because only watching the file tells which one it holds. The series' card under *Episode Matching* counts such a file the same way, so the files the dialog calls wrong afterwards are the files the card counts wrong once the order is set.
 
 ### Why do I need to save watch history?
 

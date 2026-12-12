@@ -1008,8 +1008,12 @@
     gap: var(--space-4);
 }
 
-/* The warning of the next episode, with Hide for This Series after its sentence. */
-.pm-next-episode {
+/*
+ * The warning of the next episode, with Hide for This Series after its sentence, and the warning of
+ * the files named for other episodes than Sonarr's, with Compare Episodes after it.
+ */
+.pm-next-episode,
+.pm-named-otherwise {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;

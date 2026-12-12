@@ -13,6 +13,12 @@ use PHPUnit\Framework\TestCase;
  */
 final class ProcessImagePathTest extends TestCase
 {
+    /** Sets the cached kernel32 binding: false stands for a Windows process whose FFI cannot reach kernel32, null binds again. */
+    public static function setBinding(?bool $binding): void
+    {
+        (new \ReflectionProperty(ProcessImagePath::class, 'kernel32'))->setValue(null, $binding);
+    }
+
     public function testThisProcessIsThePhpThatRunsTheTests(): void
     {
         if (PHP_OS_FAMILY === 'Darwin') {

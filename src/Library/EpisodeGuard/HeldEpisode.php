@@ -20,6 +20,8 @@ final readonly class HeldEpisode
      * @param array<string, true> $seriesKeys The keys of the names of every episode of its series,
      *                                        {@see EpisodeName::$key}, which tell a name of another episode
      *                                        from a name of this one in another language.
+     * @param list<string> $disputed The episodes the file's own name gives where Sonarr has the file under
+     *                               another and no person decided which it holds, so it is not known.
      */
     public function __construct(
         public string $name,
@@ -29,6 +31,7 @@ final readonly class HeldEpisode
         public ?int $season = null,
         public bool $titleNamed = false,
         public array $seriesKeys = [],
+        public array $disputed = [],
     ) {}
 
     /**

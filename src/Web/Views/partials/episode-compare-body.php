@@ -16,6 +16,7 @@ use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\LineParts;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\PreviewableMedia;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
@@ -30,6 +31,12 @@ use App\Web\Presenters\ViewEscape;
  * each stay on one line that ends in an ellipsis, with the whole text in the cell's tooltip,
  * because a person needs to see that a file has proofs, and reads them only when they ask.
  *
+ * A file named for another episode than the one Sonarr has it under, which no person decided yet,
+ * is under Sonarr Differs, the proof its Proofs column shows, beside the filters by fit. The
+ * card's warning opens the list on it through `$fit`. Its list offers first the episode its name
+ * gives and Sonarr's, each under its heading, and a Play button before its number opens the
+ * file in the player, so a person can watch it and decide here. The filter pressed stays when the list is drawn again after an answer.
+ *
  * The order's box is Tabularr's own combo box, because a browser's list cannot show a picture: every
  * order in its open list carries at the end of its row the marks of the apps that use it, as the
  * card's Used By column shows them, and the box shows the chosen order's before its chevron, so the
@@ -39,14 +46,22 @@ use App\Web\Presenters\ViewEscape;
  *
  * @var int $titleId
  * @var bool $bodyOnly Whether the body is drawn again inside the open dialog.
+ * @var string|null $fit The filter the list opens on, a fit's value or `named`, or null or '' for All.
  * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, usedInTabularr: bool, servers: list<EpisodeCompareServer>, usedBy?: array<string, list<EpisodeOrderUser>>} $compared
  */
 
 $counts = array_count_values(array_map(static fn(EpisodeCompareRow $row): string => $row->filter()->value ?? '', $compared['rows']));
 $filters = [['', 'All', count($compared['rows'])]];
-foreach ([EpisodeOrderFit::Other, EpisodeOrderFit::Review, EpisodeOrderFit::Missing] as $fit) {
-    $filters[] = [$fit->value, $fit->label(), $counts[$fit->value] ?? 0];
+foreach ([EpisodeOrderFit::Other, EpisodeOrderFit::Review, EpisodeOrderFit::Missing] as $filterFit) {
+    $filters[] = [$filterFit->value, $filterFit->label(), $counts[$filterFit->value] ?? 0];
 }
+$namedCount = count(array_filter($compared['rows'], static fn(EpisodeCompareRow $row): bool => $row->named));
+if ($namedCount > 0) {
+    $filters[] = ['named', 'Sonarr Differs', $namedCount];
+}
+$fitNow = isset($fit) && is_string($fit) && in_array($fit, array_column($filters, 0), true) ? $fit : '';
+// Whether a row is under the filter pressed: its fit, or Sonarr Differs for a file named otherwise than Sonarr.
+$inFilter = static fn(EpisodeCompareRow $row): bool => $fitNow === '' || ($fitNow === 'named' ? $row->named : ($row->filter()->value ?? '') === $fitNow);
 // A column no row fills gives its room to the rest.
 $shown = [
     'date'      => array_any($compared['rows'], static fn(EpisodeCompareRow $row): bool => $row->date !== ''),
@@ -104,7 +119,7 @@ $freeEpisodes = [
          hx-get="/partials/title/<?= (int) $titleId ?>/episode-compare?body=1" hx-trigger="change" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-include="#eo-order-pick input[name='pick']"></div>
     <div class="segmented-control segmented-control--sm" role="group" aria-label="Episodes">
         <?php foreach ($filters as $index => [$value, $label, $count]): ?>
-            <button type="button" class="segmented-control__item" aria-pressed="<?= $index === 0 ? 'true' : 'false' ?>" data-action="episode-compare.filter" data-fit="<?= ViewEscape::escape($value) ?>"><?= ViewEscape::escape($label) ?><span class="segmented-control__count"><?= ViewEscape::escape(CountFormatter::format($count)) ?></span></button>
+            <button type="button" class="segmented-control__item" aria-pressed="<?= $value === $fitNow ? 'true' : 'false' ?>" data-action="episode-compare.filter" data-fit="<?= ViewEscape::escape($value) ?>"><?= ViewEscape::escape($label) ?><span class="segmented-control__count"><?= ViewEscape::escape(CountFormatter::format($count)) ?></span></button>
         <?php endforeach; ?>
     </div>
     <div class="list-toolbar__end">
@@ -124,8 +139,14 @@ $freeEpisodes = [
     </tr></thead>
     <tbody>
     <?php foreach ($compared['rows'] as $row): ?>
-        <tr data-fit="<?= ViewEscape::escape($row->filter()->value ?? '') ?>"<?= $row->note() !== '' ? ' class="is-warning"' : '' ?>>
-            <td class="data-table__main eo-name"<?= ValueTitle::attribute(trim($row->number . ' ' . LogText::name($row->name))) ?>><span class="eo-clip"><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></td>
+        <tr data-fit="<?= ViewEscape::escape($row->filter()->value ?? '') ?>"<?= $row->named ? ' data-named' : '' ?><?= $row->note() !== '' ? ' class="is-warning"' : '' ?><?= $inFilter($row) ? '' : ' hidden' ?>>
+            <?php $fileTitle = ValueTitle::attribute(trim($row->number . ' ' . LogText::name($row->name))); ?>
+            <?php if ($row->play !== null && PreviewableMedia::isPreviewable($row->play['extension'])): ?>
+                <?php // The Play button has a tooltip of its own, so the whole name's tooltip moves from the cell to the name beside it.?>
+                <td class="data-table__main eo-name"><span class="eo-playable"><button type="button" class="btn btn--xs btn--icon btn--ghost eo-play" data-action="preview.open" data-file-id="<?= (int) $row->play['fileId'] ?>" data-ext="<?= ViewEscape::escape($row->play['extension']) ?>" data-label="<?= ViewEscape::escape($row->play['fileName']) ?>" data-tooltip="<?= ViewEscape::escape('Play ' . $row->number) ?>" aria-label="<?= ViewEscape::escape('Play ' . $row->number) ?>"><?= Icon::StagedPlay->html() ?></button><span class="eo-clip"<?= $fileTitle ?>><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></span></td>
+            <?php else: ?>
+                <td class="data-table__main eo-name"<?= $fileTitle ?>><span class="eo-clip"><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></td>
+            <?php endif; ?>
             <?php if ($shown['date']): ?><td class="data-table__muted data-table__end eo-date<?= $row->date === '' ? ' data-table__blank' : '' ?>" data-label="Aired"><?= ViewEscape::escape($row->date) ?></td><?php endif; ?>
             <td class="eo-episode<?= $row->state === EpisodeMatchState::Sure ? '' : ' eo-episode--choice' ?>" data-label="<?= ViewEscape::escape($compared['provider']) ?>">
                 <?php if ($row->state === EpisodeMatchState::Sure): ?>
@@ -136,7 +157,7 @@ $freeEpisodes = [
                     <template>
                 <?php endif; ?>
                     <div class="eo-answer">
-                        <?php $firstOptions = array_map(static fn(array $option): array => ['value' => $option['value'], 'label' => $option['value'] === 'auto' && $row->state !== EpisodeMatchState::Person && $row->orderNumber !== '' ? 'Automatic: ' . trim($row->orderNumber . ' ' . LogText::name($row->orderName)) : $option['label']], $row->options); ?>
+                        <?php $firstOptions = array_map(static fn(array $option): array => ['value' => $option['value'], 'label' => $option['value'] === 'auto' && $row->state !== EpisodeMatchState::Person && $row->orderNumber !== '' ? 'Automatic: ' . trim($row->orderNumber . ' ' . LogText::name($row->orderName)) : $option['label']] + (isset($option['group']) ? ['group' => $option['group']] : []), $row->options); ?>
                         <div class="eo-choice" data-combo="<?= ViewEscape::jsonAttribute($choice('What ' . $row->number . ' is', $firstOptions, $row->chosen)) ?>"
                              hx-post="/ui/title/<?= (int) $titleId ?>/episode-match" hx-trigger="change" hx-include="closest .eo-answer" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-vals="<?= ViewEscape::escape($entryVals($row->entryId)) ?>"></div>
                         <?php foreach ($row->further as $index => $option): ?>

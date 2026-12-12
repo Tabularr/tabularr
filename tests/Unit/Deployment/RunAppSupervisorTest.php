@@ -42,6 +42,12 @@ final class RunAppSupervisorTest extends TestCase
      */
     private const int WAIT_SECONDS = 120;
 
+    /**
+     * How long the supervisor waits in the cases whose launcher ends during the wait. One that
+     * missed its launcher's end is still waiting when this has passed, or has started again.
+     */
+    private const int LAUNCHERS_WAIT_SECONDS = 60;
+
     private const string FAKE_FRANKENPHP = <<<'BASH'
         #!/bin/bash
         idle() {
@@ -1273,12 +1279,12 @@ Content-Type: application/json
             'FAKE_RUN_EXIT'                    => '1',
             'FAKE_RUN_EXIT_RUNS'               => '1',
             'FAKE_PORT_HELD_CHECKS'            => '1000',
-            'APP_LIFECYCLE_PORT_CHECK_SECONDS' => '60',
+            'APP_LIFECYCLE_PORT_CHECK_SECONDS' => (string) self::LAUNCHERS_WAIT_SECONDS,
         ]];
         // The server stopped at once with the port free, so the supervisor waits before it tries again.
         yield 'the wait after a failed start' => [[
             'FAKE_RUN_EXIT'                    => '1',
-            'APP_LIFECYCLE_FAILED_START_WAIT'  => '60',
+            'APP_LIFECYCLE_FAILED_START_WAIT'  => (string) self::LAUNCHERS_WAIT_SECONDS,
         ]];
     }
 
@@ -1296,11 +1302,12 @@ Content-Type: application/json
         $process->setTimeout(self::WAIT_SECONDS);
         $process->start();
         $deadline = microtime(true) + self::WAIT_SECONDS;
-        while (!str_contains($process->getOutput() . $process->getErrorOutput(), 'starting it again in 60s')
+        while (!str_contains($process->getOutput() . $process->getErrorOutput(), 'starting it again in ' . self::LAUNCHERS_WAIT_SECONDS . 's')
             && !str_contains($process->getOutput() . $process->getErrorOutput(), 'another program is using the port')
             && $process->isRunning() && microtime(true) < $deadline) {
             usleep(100_000);
         }
+        $waitBegan = microtime(true);
         usleep(1_000_000);
         $supervisor = trim((string) @file_get_contents($this->dataDir . '/fake-parent'));
         self::assertMatchesRegularExpression('~^\d+$~', $supervisor, 'The supervisor never reached its wait. ' . $process->getOutput() . $process->getErrorOutput());
@@ -1309,7 +1316,11 @@ Content-Type: application/json
         $kill->run();
         self::assertSame(0, $kill->getExitCode(), $kill->getErrorOutput());
         $killed = microtime(true);
-        while ($this->isAlive($supervisor) && microtime(true) < $killed + 15) {
+        // The supervisor is given until its own wait would have ended, and never less than 15 s,
+        // because the stop after the launcher's end runs a dozen small processes, which outlasted
+        // 15 s on a busy machine. One that missed the launcher's end is still waiting then.
+        $stopBy = max($killed + 15, $waitBegan + self::LAUNCHERS_WAIT_SECONDS);
+        while ($this->isAlive($supervisor) && microtime(true) < $stopBy) {
             $this->reap($process);
             usleep(200_000);
         }
@@ -2590,7 +2601,7 @@ Content-Type: application/json
     private function runAppUnderLaunchd(array $env, bool $asChild = false): array
     {
         $process = $this->launchdProcess($env, $asChild);
-        $process->setTimeout(60);
+        $process->setTimeout(self::WAIT_SECONDS);
         $process->run();
 
         return [(int) $process->getExitCode(), $process->getOutput() . $process->getErrorOutput()];
