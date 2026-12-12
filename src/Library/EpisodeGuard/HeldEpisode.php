@@ -16,6 +16,13 @@ final readonly class HeldEpisode
     public const string BY_NUMBER = 'number';
 
     /**
+     * A match proves the file's episode, but the server shows it under an ID no proving match names,
+     * another episode of that provider or only a provider Tabularr holds no match of, so nothing
+     * compares what the server shows with what Tabularr knows.
+     */
+    public const string UNCOMPARED = 'uncompared';
+
+    /**
      * @param string $name The name a person knows it by, '' when nothing names it.
      * @param list<string> $names Its known names, the media manager's first.
      * @param list<string> $dates Its known dates.
@@ -34,8 +41,9 @@ final readonly class HeldEpisode
      *                         such a file as it is, and only the cell and its dialog count it as not known.
      * @param array<string, list<string>> $provedIds The provider ids of the matches that prove the
      *                                               episode, by scheme, which {@see whyNotKnown()} compares.
-     * @param array<string, string> $whyNot Why the match of each other scheme proves nothing, {@see TO_CHECK}
-     *                                      or {@see BY_NUMBER}, by scheme.
+     * @param array<string, string> $whyNot Why the match of each scheme that proves nothing does not,
+     *                                      {@see TO_CHECK} or {@see BY_NUMBER}, by scheme, a scheme the
+     *                                      file has no match of left out.
      */
     public function __construct(
         public string $name,
@@ -55,10 +63,12 @@ final readonly class HeldEpisode
      * Why Tabularr cannot tell whether a media server that shows these provider ids for the file
      * shows it as the right episode, or null where it can, by the rule of a server's cell,
      * {@see ShownEpisodeRepository::shownKnown()}: the server shows the id a proved match of that
-     * provider names. Where it shows only ids of providers whose matches prove nothing, the reason
-     * is theirs, {@see TO_CHECK} before {@see BY_NUMBER}. Where it shows another episode of a proved
-     * provider, or no provider's id, the reason is the file's own, which is '' where a match proves
-     * the episode, so the server tells too little.
+     * provider names. Each provider the server shows an id of gives a reason: {@see UNCOMPARED} where
+     * a match of it proves another episode, its own match's reason where that match proves nothing,
+     * and where the file has no match of it, {@see UNCOMPARED} for a file a match proves and the
+     * file's own reason otherwise. {@see TO_CHECK} comes first, then {@see BY_NUMBER}, then
+     * {@see UNCOMPARED}. Where the server shows no provider's id, the reason is the file's own, which
+     * is '' where a match proves the episode, so the server tells too little.
      *
      * @param array<string, list<string>> $shownIds The ids the server shows, by scheme.
      */
@@ -71,15 +81,19 @@ final readonly class HeldEpisode
         }
         $whys = [];
         foreach ($shownIds as $scheme => $ids) {
-            if ($ids !== [] && isset($this->whyNot[$scheme])) {
-                $whys[] = $this->whyNot[$scheme];
+            if ($ids === []) {
+                continue;
             }
+            $whys[] = isset($this->provedIds[$scheme])
+                ? self::UNCOMPARED
+                : ($this->whyNot[$scheme] ?? ($this->provedIds === [] ? $this->unproved : self::UNCOMPARED));
         }
 
         return match (true) {
-            in_array(self::TO_CHECK, $whys, true)  => self::TO_CHECK,
-            in_array(self::BY_NUMBER, $whys, true) => self::BY_NUMBER,
-            default                                => $this->unproved,
+            in_array(self::TO_CHECK, $whys, true)   => self::TO_CHECK,
+            in_array(self::BY_NUMBER, $whys, true)  => self::BY_NUMBER,
+            in_array(self::UNCOMPARED, $whys, true) => self::UNCOMPARED,
+            default                                 => $this->unproved,
         };
     }
 

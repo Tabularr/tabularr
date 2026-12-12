@@ -45,6 +45,7 @@ $title = ServerShowsWrongRow::title($rows, $typeLabel);
 $unknown = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->shownAs === ServerShowsWrongRow::NOT_KNOWN && $row->why === '');
 $toCheck = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::TO_CHECK);
 $byNumber = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::BY_NUMBER);
+$uncompared = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::UNCOMPARED);
 $notHeld = $preview->plan->notHeld ?? 0;
 ?>
 <div class="modal-backdrop" id="server-shows-wrong-modal" data-modal-dismiss="removeModal" data-on-mount="modal.escape">
@@ -93,6 +94,9 @@ $notHeld = $preview->plan->notHeld ?? 0;
                 <?php endif; ?>
                 <?php if ($byNumber): ?>
                     <?= Callout::html(ViewEscape::escape('Tabularr knows some of these files only by the episode number in their file names, which ' . $typeLabel . ' read too. To confirm one, press Change beside it in Compare Episodes, which a button on the series\' card opens, and choose its episode.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-by-number' => '']) ?>
+                <?php endif; ?>
+                <?php if ($uncompared): ?>
+                    <?= Callout::html(ViewEscape::escape('Tabularr knows which episode some of these files hold, but ' . $typeLabel . ' shows them under episode IDs that no match of Tabularr names, so Tabularr cannot check them.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-uncompared' => '']) ?>
                 <?php endif; ?>
                 <?php if ($unknown && ($unlisted = $preview->unlistedText()) !== ''): ?>
                     <?= Callout::html(ViewEscape::escape($unlisted), CalloutTone::Info, Icon::StatusInfo, small: true) ?>

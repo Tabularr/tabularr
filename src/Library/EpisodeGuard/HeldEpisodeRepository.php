@@ -140,7 +140,7 @@ class HeldEpisodeRepository
                 $other,
                 $proved->getValue()[$entryId]['why'] ?? HeldEpisode::TO_CHECK,
                 $proved->getValue()[$entryId]['ids'] ?? [],
-                ($proved->getValue()[$entryId]['whyNot'] ?? []) + $this->toCheckEverywhere(),
+                $proved->getValue()[$entryId]['whyNot'] ?? [],
             );
         }
 
@@ -195,7 +195,8 @@ class HeldEpisodeRepository
      * {@see ShownEpisodeRepository::PROVED}: '' where one does, {@see HeldEpisode::BY_NUMBER} where
      * a sure match rests on the file's number alone or on that and a server's ID, and none for a
      * file no match is sure of. Beside it, the ids of the matches that prove the episode and why
-     * each provider's match that proves nothing does not, by scheme, which
+     * each provider's match that proves nothing does not, {@see HeldEpisode::TO_CHECK} for one that
+     * waits for a person before {@see HeldEpisode::BY_NUMBER}, by scheme, which
      * {@see HeldEpisode::whyNotKnown()} compares with what a server shows.
      *
      * @return Result<array<int, array{why: string, ids: array<string, list<string>>, whyNot: array<string, string>}>> by entry
@@ -229,7 +230,9 @@ class HeldEpisodeRepository
                 $more = Json::decodeArrayOrEmpty(RowCast::string($row['provider_ids_json'] ?? null));
                 $of['ids'][$scheme] = [...$of['ids'][$scheme] ?? [], RowCast::string($row['provider_id'] ?? null), ...array_values(array_map(strval(...), array_filter($more, is_scalar(...))))];
             } elseif ($isSure) {
-                $of['whyNot'][$scheme] = HeldEpisode::BY_NUMBER;
+                $of['whyNot'][$scheme] ??= HeldEpisode::BY_NUMBER;
+            } else {
+                $of['whyNot'][$scheme] = HeldEpisode::TO_CHECK;
             }
             $proved[$entryId] = $of;
         }
@@ -239,25 +242,6 @@ class HeldEpisodeRepository
             'ids'    => $of['ids'],
             'whyNot' => array_diff_key($of['whyNot'], $of['ids']),
         ], $proved), '', LogLevel::Debug);
-    }
-
-    /**
-     * {@see HeldEpisode::TO_CHECK} for each provider's scheme, which a file takes for a provider it
-     * has no proving or sure match of, because its match there waits for a person or it has none.
-     *
-     * @return array<string, string>
-     */
-    private function toCheckEverywhere(): array
-    {
-        $schemes = [];
-        foreach ($this->titles->types() as $type) {
-            $scheme = $this->titles->forType($type)?->idScheme()->value ?? '';
-            if ($scheme !== '') {
-                $schemes[$scheme] = HeldEpisode::TO_CHECK;
-            }
-        }
-
-        return $schemes;
     }
 
     /**

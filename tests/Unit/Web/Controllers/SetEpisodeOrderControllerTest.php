@@ -408,6 +408,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $dialog();
         self::assertStringNotContainsString('data-server-shows-by-number', $html, 'A name proves the episode.');
         self::assertStringNotContainsString('data-server-shows-to-check', $html);
+        self::assertStringNotContainsString('data-server-shows-uncompared', $html);
     }
 
     /**

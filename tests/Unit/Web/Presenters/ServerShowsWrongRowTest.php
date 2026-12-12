@@ -12,6 +12,7 @@ use App\MediaServer\EpisodeOrders\ServerShow;
 use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ServerShowsWrongRow;
+use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -49,8 +50,36 @@ final class ServerShowsWrongRowTest extends TestCase
     {
         $preview = self::preview(new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'Episode 1', ids: ['tmdb' => ['77']], paths: ['/tv/S01E01.mkv']));
 
-        self::assertSame([['Not known', '']], array_map(static fn(ServerShowsWrongRow $row): array => [$row->shownAs, $row->why], ServerShowsWrongRow::listOf($preview)));
+        self::assertSame([['Not known', HeldEpisode::UNCOMPARED]], array_map(static fn(ServerShowsWrongRow $row): array => [$row->shownAs, $row->why], ServerShowsWrongRow::listOf($preview)));
         self::assertSame(1, self::kept($preview)->unknown);
+    }
+
+    /** Plex shows only an IMDb episode, which no match of Tabularr names, so nothing compares the two. */
+    public function testAFileShownOnlyByAProviderTabularrHoldsNoMatchOfIsNotCompared(): void
+    {
+        $preview = self::preview(new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'The Amber Gate', ids: ['imdb' => ['tt9']], paths: ['/tv/S01E01.mkv']));
+
+        self::assertSame([['Not known', HeldEpisode::UNCOMPARED]], array_map(static fn(ServerShowsWrongRow $row): array => [$row->shownAs, $row->why], ServerShowsWrongRow::listOf($preview)));
+        self::assertSame(1, self::kept($preview)->unknown);
+    }
+
+    /**
+     * The dialog gives the reason of a file Tabularr knows that Plex shows under another episode ID:
+     * nothing compares the two. It never says that the file's match waits for a person, which it does not.
+     */
+    public function testTheDialogSaysNothingComparesAKnownFileShownUnderAnotherId(): void
+    {
+        $preview = self::preview(new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'Episode 1', ids: ['tmdb' => ['77']], paths: ['/tv/S01E01.mkv']));
+
+        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/server-shows-wrong-modal.php', [
+            'preview' => $preview, 'serverName' => 'Plex', 'typeLabel' => 'Plex', 'art' => null, 'rightText' => '',
+        ]);
+
+        self::assertStringContainsString('Files Tabularr Cannot Check in Plex', $html);
+        self::assertStringContainsString('data-server-shows-uncompared', $html);
+        self::assertStringContainsString('Tabularr knows which episode some of these files hold, but Plex shows them under episode IDs that no match of Tabularr names, so Tabularr cannot check them.', $html);
+        self::assertStringNotContainsString('data-server-shows-to-check', $html);
+        self::assertStringNotContainsString('wait for a person', $html);
     }
 
     private static function preview(ServerEpisode $now): OrderPreview

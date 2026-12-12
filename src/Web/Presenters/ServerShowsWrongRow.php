@@ -28,8 +28,9 @@ final readonly class ServerShowsWrongRow
      * @param string $shows What the server shows for the file.
      * @param string $shownAs Wrong episode, Missing, or Not known.
      * @param string $library The server's library that lists the file.
-     * @param string $why Why Tabularr cannot tell a Not known file, {@see HeldEpisode::TO_CHECK} or
-     *                    {@see HeldEpisode::BY_NUMBER}, or '' where the server tells too little.
+     * @param string $why Why Tabularr cannot tell a Not known file, {@see HeldEpisode::TO_CHECK},
+     *                    {@see HeldEpisode::BY_NUMBER}, or {@see HeldEpisode::UNCOMPARED}, or ''
+     *                    where the server tells too little.
      */
     public function __construct(
         public string $code,
