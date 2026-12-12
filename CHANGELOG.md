@@ -2787,6 +2787,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Sync to Audio and New Subtitles check a subtitle whose every line shares time with
+  another.** A subtitle in two languages, one that keeps each original line as a Comment event, or one
+  with a credit on screen over the whole video was refused as having no spoken lines, at any shift. Such
+  a subtitle is now checked and synced by each of its lines once, without the line over them all.
 - **Performance — An Episode Matching card of a long series opens at once.** The card of a long
   series that Set Episode Order had read from a media server took seconds to open, and longer for
   each library and each media server that showed the series, because Tabularr read every episode the
