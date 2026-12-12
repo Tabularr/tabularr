@@ -64,6 +64,8 @@ An order is one way to number a series' episodes. *Aired* is the order they were
 
 *Episode Matching* on {page:ReviewMatches} shows how many files of each of your series every order of TMDB and TVDB has at the same episode number, and which order comes closest for each series.
 
+Tabularr matches a series' files to its episodes again whenever something they are matched by changes, such as a scan that finds a new or renamed file, the episodes of a provider fetched again, or a media server read again. After an update that changes how Tabularr matches, it matches every series again by itself in the background with [Rebuild Episode Matches](/manual/system-tasks/rebuild-episode-matches), so a series' card can change in the minutes after the update.
+
 ## The Episode Matching area
 
 Each series with files is in one group, and each group shows how many series it has. The groups are listed down the left side of the page in the order to work through them.
@@ -88,7 +90,7 @@ Each series with files is in one group, and each group shows how many series it 
 
 The search field above the list keeps the series of the group you are on whose name, year, or folder name holds the text you type, as the [search in Metadata Matches](metadata-matches.md#the-title-matching-views) does. *Export Table as CSV* saves the series of the group that the search keeps, so the file holds what the page shows.
 
-A series' episode order is changed only on its card here. *Open in Episode Matching* in the ⋯ menu of a series' panel and in the right-click menu of its rows in the media table, beside its order in [*Metadata Choices*](metadata-choices.md), and on its card under [Compare: Different Seasons](compare-providers.md) opens this page on the group that lists the series, with the series found by its *TMDB ID*, else its *TVDB ID*, else its title and year. A series that no group lists yet, because Tabularr has not compared its files with the episode orders of TMDB and TVDB, gets a sentence that says so in place of the button. *Set Episode Order…* on a group's toolbar, the right-click menu of several series, and *Metadata Choices* of a selection still set the order of many series at once.
+A series' episode order is changed only on its card here. *Open in Episode Matching* in the ⋯ menu of a series' panel and in the right-click menu of its rows in the media table, beside its order in [*Metadata Choices*](metadata-choices.md), and on its card under [Compare: Different Seasons](compare-providers.md) opens this page on the group that lists the series, whether or not a media server has the series, with the series found by its *TMDB ID*, else its *TVDB ID*, else its title and year. A series that no group lists yet, because Tabularr has not compared its files with the episode orders of TMDB and TVDB, gets a sentence that says so in place of the button. *Set Episode Order…* on a group's toolbar, the right-click menu of several series, and *Metadata Choices* of a selection still set the order of many series at once.
 
 ### The season table
 

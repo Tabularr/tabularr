@@ -49,6 +49,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Library — Every series is matched to its episodes again after an update that changes how
+  Tabularr matches.** Rebuild Episode Matches starts by itself in the background, matches a few
+  series at a time from what Tabularr already stores, and asks no provider or server anything, so
+  each Episode Matching card, its media server cells, and its warnings show what the new version
+  answers without waiting for a scan of the series. It pauses for a library scan and goes on where
+  it stopped, also after a restart.
 - **UI — Choose Episodes is where you choose the episode a file holds.** It lists the files Tabularr
   is not sure of in the order a media server shows the series in, each with the list Compare
   Episodes used to have, Change, Add an Episode, and Clear My Choices. The buttons under the list of
@@ -572,9 +578,9 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — One series' episode order is changed only on its card, and every other place opens the
   card.** The title panel's menu, the right-click menu of one series' rows, the series' Metadata
-  Choices, and each series under Compare: Different Seasons offer Open in Episode Matching. It
-  opens the series' card on the Metadata Matches page, where you click an order's name and choose
-  an action below the table. Metadata Choices shows the series' order beside the button, a series
+  Choices, and each series under Compare: Different Seasons offer Open in Episode Matching for every
+  series, whether or not a media server has it. It opens the series' card on the Metadata Matches
+  page, where you click an order's name and choose an action below the table. Metadata Choices shows the series' order beside the button, a series
   that Episode Matching does not list yet says why in the button's place, and the actions for
   several series at once stay as they were.
 - **UI — The files a media server shows wrong are compared with their file names.** The dialog that

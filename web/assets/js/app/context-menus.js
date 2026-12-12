@@ -2175,21 +2175,22 @@ function editTitleRowsHtml(data, afterRows) {
 export const EPISODE_MATCHING_ACTION = "open-episode-matching";
 
 /**
- * The episode order rows of an Edit submenu, offered when a media server holds one of the series
- * behind its rows. Several series get Set Episode Order in Media Servers and Pin to TVDB, which set
- * them all at once. One series gets Open in Episode Matching instead, because its order is changed
- * only on its card there, or, when no view of Episode Matching lists it, a note that says why.
+ * The episode order rows of an Edit submenu. Several series that media servers hold get Set Episode
+ * Order in Media Servers and Pin to TVDB, which set them all at once. The one series of a menu gets
+ * Open in Episode Matching instead, whether or not a media server holds it, because its order is
+ * changed only on its card there, or, when no view of Episode Matching lists it, a note that says
+ * why. The server names the place only for a menu whose rows hold one series.
  *
  * @param {Pick<RowTitles, "titles">} data
  * @returns {string}
  */
 function orderRowsHtml(data) {
-    const series = orderTitleIds(data);
-    if (series.length > 1) {
+    if (orderTitleIds(data).length > 1) {
         return ctxItem("set-episode-order", `${iconHtml("episode-order")} Set Episode Order in Media Servers\u2026`)
             + ctxItem("pin-episode-order", `${iconHtml("pin")} Pin to TVDB\u2026`);
     }
-    const place = series.length === 1 ? data.titles.find((title) => Number(title.id) === series[0])?.episode_matching : undefined;
+    const placed = (Array.isArray(data.titles) ? data.titles : []).filter((title) => title.episode_matching !== undefined);
+    const place = placed.length === 1 ? placed[0].episode_matching : undefined;
     if (place && "url" in place && place.url.startsWith("/")) {
         return ctxItem(EPISODE_MATCHING_ACTION, `${iconHtml("episode-order")} Open in Episode Matching`, "", ` data-url="${escapeHtml(place.url)}" data-tooltip="${escapeHtml(place.tooltip)}"`);
     }
