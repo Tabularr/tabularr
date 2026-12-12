@@ -386,9 +386,12 @@ one of those features. Its probe makes a trigram FTS5 table through `SQLite3` an
 the Windows library's probe does, and refuses a binary where either fails, so a runtime without the
 tokenizer stops the build rather than the first start of the schema step that makes the index.
 
-Both architectures' runtimes carry this SQLite, and so does the macOS one built here. FrankenPHP's
-macOS release carries SQLite 3.45.2, and the Mac app ships it while the pin names it, so a query that plans worse before 3.53 keeps a form that holds there too, as the
-task monitor's files page and the orphan sweep do.
+Both architectures' runtimes carry this SQLite, and so does the macOS one built here, which the Mac
+app and the Homebrew formula ship, so every runtime Tabularr ships runs SQLite 3.54.1. FrankenPHP's
+own macOS release carries SQLite 3.45.2, and Tabularr ships none of its releases. A checkout
+started with another PHP runs that PHP's SQLite, which can be older, as Ubuntu 24.04's 3.45 is, so
+a query that plans worse before 3.53 keeps a form that holds there too, as the task monitor's files
+page and the orphan sweep do.
 
 Two builds of one recipe give the same bytes. The build sets `SOURCE_DATE_EPOCH` to the
 FrankenPHP commit's time, `PHP_UNAME` to `Linux`, Go's `-trimpath`, and the FrankenPHP module's
