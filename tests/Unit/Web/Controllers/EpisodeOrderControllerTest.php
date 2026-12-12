@@ -200,7 +200,7 @@ final class EpisodeOrderControllerTest extends TestCase
 
         $tab = $controller->tab($this->get())->getBody();
         self::assertStringContainsString('The next episode airs', $tab);
-        self::assertStringContainsString('as S02E13 &lt;b&gt;. TMDB Aired has it at S03E01, so Plex will not match it by that number.', $tab);
+        self::assertStringContainsString('as S02E13 &lt;b&gt;. TMDB Aired has it at S03E01.', $tab, 'Plex shows the series in TMDB Seasons, so it numbers the episode by that order and the sentence does not name it (round 2 item 7).');
         self::assertStringNotContainsString('next-episode/hide', $tab);
 
         $card = $this->render('partials/review-matches-order-card.php', ['row' => $warned]);

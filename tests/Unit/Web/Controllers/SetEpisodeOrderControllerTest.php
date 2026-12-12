@@ -77,6 +77,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     /** The series' Episode Matching row, which the dialog of the files a server shows wrong reads its sentence from. */
     private ?EpisodeOrderReviewRow $row = null;
 
+    /** When Tabularr reads series 1 again while every server is still applying a new order, '' while none is. */
+    private string $applying = '';
+
     /** @var list<EpisodeOrderLine> The series' orders as its card's season table lists them. */
     private array $lines = [];
 
@@ -379,6 +382,36 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     }
 
     /**
+     * Round 2 item 6 (owner, 2026-12-12): while the server is still applying a new order, the dialog
+     * reads nothing, says so and when Tabularr reads the series again, and lists no file and no count,
+     * as the card's cell says. Once it reads the server, it tells the page, so the cell of that series
+     * and server shows the count of the same read.
+     */
+    public function testTheDialogOfAServerStillApplyingANewOrderSaysSoAndTheCellFollowsItsRead(): void
+    {
+        $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
+        $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', true, tmdbService: 'themoviedb', usedBy: [$plex]);
+        $this->applying = '5:45 PM';
+
+        $applying = $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']));
+        $html = $applying->getBody();
+
+        self::assertStringContainsString('is still applying the new order. Tabularr reads this series again at 5:45 PM.', $html);
+        self::assertStringContainsString('data-server-shows-applying', $html);
+        self::assertStringNotContainsString('<th>File</th>', $html, 'No file is listed, because the server is still moving them.');
+        self::assertStringNotContainsString('Not known', $html);
+        self::assertStringNotContainsString('Missing', $html);
+        self::assertSame([], $this->server->reads, 'Plex is asked nothing.');
+        self::assertArrayNotHasKey('HX-Trigger', $applying->getHeaders(), 'Nothing was read, so the cell keeps what it says.');
+
+        $this->applying = '';
+        $read = $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']));
+        self::assertStringContainsString('<th>File</th>', $read->getBody());
+        self::assertSame('server-shows-read-1-plex-1', $read->getHeaders()['HX-Trigger'] ?? '', 'The cell of this series and server asks for the count of the read the dialog kept.');
+    }
+
+    /**
      * Claims audit 2026-12-12, findings 1 and 10: a file whose episode no match proves is Not known
      * in the dialog, as the server's cell counts it, and a sentence under the list says why, in plain
      * words, and ends in Choose Episodes, which opens on those files: Tabularr is not sure which
@@ -630,7 +663,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         $cell = $this->controller()->showsNow(self::routed('GET', $query))->getBody();
         self::assertStringContainsString("2\u{a0}missing<br>3\u{a0}not\u{a0}known", $cell, 'The kept read is newer than the sync, so the cell counts from it.');
-        self::assertSame([["2\u{a0}missing", "3\u{a0}not\u{a0}known"], ''], $words($preview->withKeptReads($synced)), 'The panel reads the same count as the cell, so it says no Done beside it, and repeats no count the table shows.');
+        self::assertSame([["2\u{a0}missing", "3\u{a0}not\u{a0}known"], 'Set'], $words($preview->withKeptReads($synced)), 'The panel reads the same count as the cell, so it says Set and not Done beside it, and repeats no count the table shows.');
 
         $this->exec("UPDATE mediaserver_entries SET updated_at = '2099-01-01 00:00:00' WHERE connection_id = 2");
         self::assertSame(204, $this->controller()->showsNow(self::routed('GET', $query))->getStatusCode(), 'A sync stored rows after the kept read, so the cell keeps the sync\'s count.');
@@ -987,6 +1020,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $review->method('linesFor')->willReturnCallback(fn(): Result => Result::successWithArray($this->lines));
         $review->method('rowFor')->willReturnCallback(fn(): Result => Result::successWithNullableObject($this->row, EpisodeOrderReviewRow::class));
         $review->method('available')->willReturn(true);
+        $review->method('applyingOrders')->willReturnCallback(fn(): array => $this->applying === '' ? [] : [1 => array_fill(0, 50, $this->applying)]);
         $review->method('fetchOrders')->willReturnCallback(function (int $titleId): Result {
             $this->fetched[] = $titleId;
 

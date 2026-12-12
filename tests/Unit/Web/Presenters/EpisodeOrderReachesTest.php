@@ -229,18 +229,25 @@ final class EpisodeOrderReachesTest extends TestCase
 
     /**
      * OWNER-ORDER-CARD-ONE-ORDER 5: Set in Plex says what Plex would show in the card's order,
-     * without the count the table shows, and says before the button when that is fewer files than
-     * Plex shows right now. Where Plex shows TheTVDB's order, what Plex gets of that order is said
-     * only on the card of that order, so the card of another order says nothing of it (508 item 3).
+     * without the count the table shows. Where Plex shows TheTVDB's order, what Plex gets of that
+     * order is said only on the card of that order, so the card of another order says nothing of it
+     * (508 item 3).
+     *
+     * Round 2 item 7 (owner, 2026-12-12): the panel no longer warns that Plex would show fewer files
+     * right, because Plex numbers a TMDB order by its own list of it, which only the Set dialog's
+     * read counts. Black Clover's TMDB Aired panel warned so beside "Tabularr has not read Plex's own
+     * list of this order yet", while the set's preview read that list, said 180 stay right, and the
+     * set ended All correct. The panel's line from the kept read says what Plex would show.
      */
-    public function testSetInPlexSaysWhatPlexWouldShowAndWarnsWhenItIsFewer(): void
+    public function testSetInPlexSaysWhatPlexWouldShowAndNoCountOfTabularrsOwn(): void
     {
         $lines = [self::dvd(), self::aired(), self::tvdb()];
         $right = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex')];
 
-        $fewer = self::named(self::row($lines, [self::tabularr(1), self::plex(0, [0, 1])], $right)->reaches(1, new DateFormatter()), 'Plex Main');
+        $fewer = self::named(self::row($lines, [self::tabularr(1), self::plex(0, [0, 1], connectionKey: 'plex-2')], $right)->reaches(1, new DateFormatter()), 'Plex Main');
         self::assertSame([EpisodeOrderReach::ACTION, 'Plex Main would show each file that matches this order at its own episode number.'], [$fewer->state, $fewer->why]);
-        self::assertSame('Plex Main would show fewer files as the right episode in this order than it shows now.', $fewer->warn);
+        self::assertSame('', $fewer->warn, 'Nothing read Plex\'s list of this order, so nothing says it would show fewer files right.');
+        self::assertTrue($fewer->predicts, 'The line from the Set dialog\'s read of Plex\'s list says what Plex would show.');
 
         $switch = self::named(self::row($lines, [self::tabularr(1), self::plex(2, [0, 1, 2])], $right)->reaches(0, new DateFormatter()), 'Plex Main');
         self::assertSame(['Plex Main would show every file at its own episode number.', ''], [$switch->why, $switch->warn], 'What Plex gets of the TVDB order it uses now stays on that order\'s card.');
@@ -248,6 +255,21 @@ final class EpisodeOrderReachesTest extends TestCase
         $wrongNow = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 4, 0, true, 'Plex')];
         $better = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1])], $wrongNow)->reaches(0, new DateFormatter()), 'Plex Main');
         self::assertSame(['Plex Main would show every file at its own episode number.', ''], [$better->why, $better->warn]);
+    }
+
+    /**
+     * Round 2 item 7 (owner, 2026-12-12): the warning of the next episode named Emby, Jellyfin, and
+     * Plex as servers that would not match it by its number in TMDB Arcs, Tabularr's own order, while
+     * none of them showed Black Clover in that order. It names only the servers that show the series
+     * in the order the sentence speaks of.
+     */
+    public function testTheNextEpisodeWarningNamesOnlyTheServersInTabularrsOrder(): void
+    {
+        $next = new \App\MetadataProvider\NextEpisode\NextEpisode('S02E11', '2026-12-12', \App\MetadataProvider\NextEpisode\NextEpisodeFit::Missing, '', 'TMDB Arcs');
+        $dates = new DateFormatter('iso');
+
+        self::assertStringEndsWith('TMDB Arcs does not list it.', self::nextEpisodeRow($next, [self::tabularr(0), self::plex(1, [0, 1])])->nextEpisodeWarning($dates), 'Plex shows the series in another order.');
+        self::assertStringEndsWith('TMDB Arcs does not list it, so Plex will not match it by that number.', self::nextEpisodeRow($next, [self::tabularr(0), self::plex(0, [0, 1])])->nextEpisodeWarning($dates));
     }
 
     /**
@@ -621,8 +643,10 @@ final class EpisodeOrderReachesTest extends TestCase
      * OWNER-ORDER-FOUND-PLEX-DONE-WITH-WRONG-FILES 1: a server that shows the series in the card's
      * order but shows some of its files as the wrong episode is not done. m519j item 3: its panel
      * said In use beside a cell that counted 37 wrong files on Slam Dunk, and 20 wrong and 1 missing
-     * on 2 Broke Girls. The panel repeats no count the season table's cell shows, so it has no chip
-     * and no sentence with a count, and never says Done or In use beside the cell's count. It keeps
+     * on 2 Broke Girls. The panel repeats no count the season table's cell shows, so it has no
+     * sentence with a count, and never says Done or In use beside the cell's count. Round 2 item 9
+     * (owner, 2026-12-12): its chip says Set, with the icon of an episode order and not Done's check,
+     * because the order is set on the server, and so does a server still applying the order. It keeps
      * its sentence about the order and offers no button, because the order is set on the server, on
      * Plex, Jellyfin, and Emby alike. The panel of a TVDB
      * order Plex uses keeps what Plex gets from TVDB.
@@ -636,25 +660,28 @@ final class EpisodeOrderReachesTest extends TestCase
 
         $plex = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1], connectionKey: 'plex_main')], $wrong)->reaches(1, $dates), 'Plex Main');
         $fromTvdb = EpisodeOrderLine::tvdbNoNewData($dates);
-        self::assertSame([EpisodeOrderReach::IN_USE, null, '', '', $inPlex . ' ' . $fromTvdb, ''], [$plex->state, $plex->action, $plex->wish, $plex->stateWords(), $plex->why, $plex->warn]);
+        self::assertSame([EpisodeOrderReach::IN_USE, null, '', 'Set', $inPlex . ' ' . $fromTvdb, ''], [$plex->state, $plex->action, $plex->wish, $plex->stateWords(), $plex->why, $plex->warn]);
 
         $tmdb = self::named(self::row($lines, [self::tabularr(0), self::plex(0, [0, 1], connectionKey: 'plex_main')], [new EpisodeServerShows(2, 'Plex Main', 'plex', 21, 20, 1, true, 'Plex')])->reaches(0, $dates), 'Plex Main');
-        self::assertSame([EpisodeOrderReach::IN_USE, null, '', 'Plex Main shows this series in this order.'], [$tmdb->state, $tmdb->action, $tmdb->stateWords(), $tmdb->why], 'The panel of a TMDB order Plex uses says nothing of TVDB.');
+        self::assertSame([EpisodeOrderReach::IN_USE, null, 'Set', 'Plex Main shows this series in this order.'], [$tmdb->state, $tmdb->action, $tmdb->stateWords(), $tmdb->why], 'The panel of a TMDB order Plex uses says nothing of TVDB.');
 
         $none = self::named(self::row([self::tvdb()], [self::tabularr(0), self::plex(0, [])], $wrong)->reaches(0, $dates), 'Plex Main');
-        self::assertSame([EpisodeOrderReach::IN_USE, null, '', $inPlex . ' ' . $fromTvdb], [$none->state, $none->action, $none->stateWords(), $none->why], 'Without a connection, the panel says the same.');
+        self::assertSame([EpisodeOrderReach::IN_USE, null, 'Set', $inPlex . ' ' . $fromTvdb], [$none->state, $none->action, $none->stateWords(), $none->why], 'Without a connection, the panel says the same.');
         self::assertStringContainsString('Plex has gotten no new data from TVDB since December 3, 2026', $none->why);
 
         $jellyfinWrong = [new EpisodeServerShows(7, 'Jellyfin', 'jellyfin', 38, 0, 0, false, 'Jellyfin', unknown: 30)];
         $jellyfin = self::named(self::row([self::dvd(), self::aired()], [self::jellyfin(0, lists: [0], wishes: [0 => 'order:dvd'])], $jellyfinWrong)->reaches(0, $dates), 'Jellyfin');
-        self::assertSame([EpisodeOrderReach::IN_USE, null, '', '', 'Jellyfin shows this series in this order.'], [$jellyfin->state, $jellyfin->action, $jellyfin->wish, $jellyfin->stateWords(), $jellyfin->why]);
+        self::assertSame([EpisodeOrderReach::IN_USE, null, '', 'Set', 'Jellyfin shows this series in this order.'], [$jellyfin->state, $jellyfin->action, $jellyfin->wish, $jellyfin->stateWords(), $jellyfin->why]);
 
         $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [0, 1], true, wishes: [0 => 'order:aired', 1 => 'order:dvd'], connectionKey: 'emby_1');
         $attic = self::named(self::row([self::aired(), self::dvd()], [$emby], [new EpisodeServerShows(8, 'Attic', 'emby', 7, 3, 0, false, 'Emby', notHeld: 3)])->reaches(0, $dates), 'Attic');
-        self::assertSame([EpisodeOrderReach::IN_USE, null, '', 'Attic shows this series in this order.'], [$attic->state, $attic->action, $attic->stateWords(), $attic->why]);
+        self::assertSame([EpisodeOrderReach::IN_USE, null, 'Set', 'Attic shows this series in this order.'], [$attic->state, $attic->action, $attic->stateWords(), $attic->why]);
 
         $right = self::named(self::row($lines, [self::tabularr(0), self::plex(0, [0, 1], connectionKey: 'plex_main')], [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex')])->reaches(0, $dates), 'Plex Main');
         self::assertSame([EpisodeOrderReach::DONE, null], [$right->state, $right->action], 'Done only where the cell says All correct.');
+
+        $updating = self::named(self::row($lines, [self::tabularr(0), self::plex(0, [0, 1], connectionKey: 'plex_main')], [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex', applyingAt: '10:58 AM')])->reaches(0, $dates), 'Plex Main');
+        self::assertSame([EpisodeOrderReach::IN_USE, 'Set'], [$updating->state, $updating->stateWords()], 'While Plex is still applying the order its count says nothing, so the order is Set and not Done.');
 
         $unread = self::named(self::row($lines, [self::tabularr(0), self::plex(0, [0, 1], connectionKey: 'plex_main')])->reaches(0, $dates), 'Plex Main');
         self::assertSame([EpisodeOrderReach::NOT_READ, null, 'Not read yet', 'Plex Main shows this series in this order. Tabularr has not read which episode it shows for each file yet.'], [$unread->state, $unread->action, $unread->stateWords(), $unread->why], 'Where the cell says Not read yet, so does the panel.');
@@ -835,7 +862,7 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame('Plex Main may show fewer files as the right episode after the rename, because Tabularr cannot tell which episode it shows for some files. Set this order in it too.', $files->warn);
 
         $plex = self::named(self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(1), self::plex(0, [0, 1])], $notKnown)->reaches(1, new DateFormatter()), 'Plex Main');
-        self::assertSame('Plex Main may show fewer files as the right episode in this order than it shows now, because Tabularr cannot tell which episode it shows for some files.', $plex->warn);
+        self::assertSame('', $plex->warn, 'Round 2 item 7: Plex numbers the order by its own list of it, which only the Set dialog\'s read counts, so the panel holds no count of Tabularr\'s own against it.');
     }
 
     /**
@@ -1086,4 +1113,27 @@ final class EpisodeOrderReachesTest extends TestCase
             tvdbByNumberAlone: $randomized ? $byNumberAlone : 0,
         );
     }
+
+    /** @param list<EpisodeOrderUser> $usedBy */
+    private static function nextEpisodeRow(\App\MetadataProvider\NextEpisode\NextEpisode $next, array $usedBy): EpisodeOrderReviewRow
+    {
+        return new EpisodeOrderReviewRow(
+            1,
+            'Black Clover',
+            2017,
+            '/tv/Black Clover',
+            'continuing',
+            EpisodeOrderGroup::Needs,
+            [1 => 10],
+            [self::dvd(), self::aired()],
+            '',
+            '',
+            '',
+            true,
+            nextEpisode: $next,
+            nextEpisodeServers: ['Plex'],
+            usedBy: $usedBy,
+        );
+    }
+
 }

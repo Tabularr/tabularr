@@ -98,10 +98,12 @@ $movedLine = match (true) {
 $group = $row->group;
 // A media server's line in the callout that says it shows files as the wrong episode opens the dialog of the files that server shows wrong, which changes nothing.
 $wrongTip = static fn(string $type): string => sprintf('Shows the files %s shows wrong, and what puts them right.', $type !== '' ? $type : 'the media server');
-$wrongButton = static fn(string $text, string $connection, string $type): string => $connection === ''
+$applyingTip = static fn(string $type): string => sprintf('Shows what %s shows of this series.', $type !== '' ? $type : 'the media server');
+// A server still applying a new order says so with no count, in plain text, and opens the same dialog, which says the same.
+$wrongButton = static fn(string $text, string $connection, string $type, bool $applying = false): string => $connection === ''
     ? ViewEscape::escape($text)
     : '<button type="button" class="btn btn--link btn--inline" hx-get="' . ViewEscape::escape('/partials/title/' . (int) $row->titleId . '/server-shows-wrong?' . http_build_query(['connection' => $connection], '', '&', PHP_QUERY_RFC3986)) . '" hx-target="#task-log-modal-anchor" hx-swap="innerHTML"'
-        . ' data-tooltip="' . ViewEscape::escape($wrongTip($type)) . '"><span class="pm-reach__wrong">' . ViewEscape::escape($text) . '</span></button>';
+        . ' data-tooltip="' . ViewEscape::escape($applying ? $applyingTip($type) : $wrongTip($type)) . '">' . ($applying ? ViewEscape::escape($text) : '<span class="pm-reach__wrong">' . ViewEscape::escape($text) . '</span>') . '</button>';
 $cardDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 $card = $row->lineOf(isset($cardOrder) && is_string($cardOrder) ? $cardOrder : '');
 $cardLine = $card === null ? null : $row->lines[$card];
@@ -167,7 +169,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
     </header>
     <?php if ((string) $reason !== '' || $wrongOnServers !== []): ?>
         <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-card-reason' => true]) ?>
-            <span><?= $reason->namedHtml() ?><?php foreach ($wrongOnServers as $serverWrong): ?><?= (string) $reason !== '' || $serverWrong !== $wrongOnServers[0] ? ' ' : '' ?><span data-card-wrong><?= $wrongButton($serverWrong['text'], $serverWrong['connection'], $serverWrong['type']) ?></span>.<?php endforeach; ?></span>
+            <span><?= $reason->namedHtml() ?><?php foreach ($wrongOnServers as $serverWrong): ?><?= (string) $reason !== '' || $serverWrong !== $wrongOnServers[0] ? ' ' : '' ?><span data-card-wrong><?= $wrongButton($serverWrong['text'], $serverWrong['connection'], $serverWrong['type'], $serverWrong['applying'] ?? false) ?></span>.<?php endforeach; ?></span>
         <?= Callout::close() ?>
     <?php endif; ?>
     <?php if ($movedLine !== ''): ?>
@@ -243,11 +245,13 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                         <div class="pm-reach__state">
                             <?php if ($panel->state === EpisodeOrderReach::DONE): ?>
                                 <?= Badge::html('Done', BadgeTone::Success, icon: Icon::StatusCompleted) ?>
+                            <?php elseif ($panel->state === EpisodeOrderReach::IN_USE): ?>
+                                <?php // The order is set on the server, which does not show every file right or is still applying it, so the chip says Set with no count, and only Done has the check.?>
+                                <?= Badge::html($panel->stateWords(), BadgeTone::Info, icon: Icon::EpisodeOrder) ?>
                             <?php elseif ($panel->state === EpisodeOrderReach::WORKING): ?>
                                 <?= Badge::open(BadgeTone::Neutral, attributes: ['data-order-waiting' => true]) . Spinner::html() . 'Working' . Badge::close() ?>
                             <?php elseif ($panel->state !== EpisodeOrderReach::ACTION): ?>
-                                <?php // A server whose files the season table's cell counts has no chip, because a panel repeats no count the table shows.?>
-                                <?php if ($panel->action !== EpisodeOrderPanelAction::FetchOrders && $panel->state !== EpisodeOrderReach::IN_USE): ?>
+                                <?php if ($panel->action !== EpisodeOrderPanelAction::FetchOrders): ?>
                                     <?= Badge::html($panel->stateWords(), match ($panel->state) { EpisodeOrderReach::NOT_NEEDED, EpisodeOrderReach::NOT_YET, EpisodeOrderReach::NOT_KNOWN, EpisodeOrderReach::NOT_READ => BadgeTone::Neutral, default => BadgeTone::Info }) ?>
                                 <?php endif; ?>
                             <?php endif; ?>

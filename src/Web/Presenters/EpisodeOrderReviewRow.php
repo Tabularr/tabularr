@@ -24,6 +24,9 @@ final readonly class EpisodeOrderReviewRow
     public const string ALL_CORRECT = 'All correct';
 
     /** What a media server's cell in the season table says while Tabularr holds no read of the episodes it shows. */
+    /** What a server's cell says, beside the busy icon, while the server is still applying a new order. */
+    public const string UPDATING = 'Updating';
+
     public const string NOT_READ = 'Not read yet';
 
     public const string CLOSEST_TOOLTIP = 'The order of TMDB or TVDB with the most files at the same episode number. Of orders with as many, Closest is the one Tabularr or the media manager already uses, and then one that every media server holding the series can show.';
@@ -170,11 +173,24 @@ final readonly class EpisodeOrderReviewRow
 
     /**
      * The sentence that warns of the next episode, where a media server will not match it by the
-     * number it airs as, or ''.
+     * number it airs as, or ''. It names only the servers that show the series in the order
+     * Tabularr uses, the order the sentence speaks of, because a server that shows the series in
+     * another order numbers the episode by that order and not by this one.
      */
     public function nextEpisodeWarning(DateFormatter $dates): string
     {
-        return $this->nextEpisode === null ? '' : NextEpisodeText::sentence($this->nextEpisode, $dates, $this->nextEpisodeServers);
+        if ($this->nextEpisode === null) {
+            return '';
+        }
+        $tabularr = array_find($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->logo === EpisodeOrderUser::TABULARR);
+        $inThisOrder = [];
+        foreach ($this->usedBy as $user) {
+            if ($user->kind !== '' && $tabularr?->line !== null && $user->line === $tabularr->line) {
+                $inThisOrder[$user->typeLabel] = true;
+            }
+        }
+
+        return NextEpisodeText::sentence($this->nextEpisode, $dates, array_values(array_filter($this->nextEpisodeServers, static fn(string $type): bool => isset($inThisOrder[$type]))));
     }
 
     /**
@@ -409,7 +425,10 @@ final readonly class EpisodeOrderReviewRow
      * sentence of its own, which opens nothing either, because no order puts a special right, and Fix Match
      * or Identify, which that sentence names, has no place in the table.
      *
-     * @return list<array{text: string, connection: string, type: string}>
+     * A server still applying the order Set Episode Order set says so and when Tabularr reads the
+     * series again, with no count, and its line opens the dialog, which says the same.
+     *
+     * @return list<array{text: string, connection: string, type: string, applying?: bool}>
      */
     public function wrongOnServers(): array
     {
@@ -417,10 +436,17 @@ final readonly class EpisodeOrderReviewRow
         $lines = [];
         foreach ($this->servers as $shows) {
             $specials = $shows->wrongSpecialsAlone();
+            $server = array_find($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== '' && $user->connectionId === $shows->connectionId);
+            if ($shows->applying()) {
+                // A server still applying a new order has no count to give, and a cell of its own says so.
+                if (!isset($celled[$shows->connectionId])) {
+                    $lines[] = ['text' => $shows->name . ' ' . $shows->applyingSentence(), 'connection' => $server->connectionKey ?? '', 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : ($server->typeLabel ?? ''), 'applying' => true];
+                }
+                continue;
+            }
             if (($shows->allCorrect() || isset($celled[$shows->connectionId])) && !$specials) {
                 continue;
             }
-            $server = array_find($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== '' && $user->connectionId === $shows->connectionId);
             $lines[] = [
                 'text'       => $shows->name . ' ' . ($specials ? $shows->specialsSentence() : $shows->sentence()),
                 'connection' => $specials ? '' : $server->connectionKey ?? '',
@@ -687,15 +713,22 @@ final readonly class EpisodeOrderReviewRow
      * of the series' files: how many it shows as the wrong episode, how many are missing because it
      * shows them as no episode or holds no episode of them, and how many it shows as an episode
      * Tabularr cannot tell, each on a line of its own. All correct stands only where it shows every
-     * file right, and Not read yet where Tabularr holds no read of the series there.
+     * file right, and Not read yet where Tabularr holds no read of the series there. While the
+     * server is still applying the order Set Episode Order set, the cell shows the busy icon and
+     * Updating in place of any count, its tooltip says that the server is still applying the order and
+     * when Tabularr reads the series again, and it opens the dialog, which says the same.
      *
-     * @return array{values: list<string>, connection: string, type: string, wrong: bool}
+     * @return array{values: list<string>, connection: string, type: string, wrong: bool, applying?: bool, tip?: string}
      */
     public static function shownCell(?EpisodeServerShows $shows, string $connectionKey, string $typeLabel): array
     {
         $plain = static fn(string $value): array => ['values' => [str_replace(' ', self::NBSP, $value)], 'connection' => '', 'type' => '', 'wrong' => false];
         if ($shows === null) {
             return $plain(self::NOT_READ);
+        }
+        if ($shows->applying()) {
+            // The server is still moving its files to the new order, so the cell shows the busy icon and Updating in place of a count, its tooltip says why and until when, and it opens the dialog, which says the same.
+            return ['values' => [self::UPDATING], 'connection' => $connectionKey, 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : $typeLabel, 'wrong' => false, 'applying' => true, 'tip' => $shows->name . ' ' . $shows->applyingSentence() . '.'];
         }
         if ($shows->wrongSpecialsAlone()) {
             // The column is narrow, so "wrong" goes to a line of its own rather than break a word.
@@ -803,6 +836,12 @@ final readonly class EpisodeOrderReviewRow
      */
     public function withKeptShows(array $kept): self
     {
+        // A server still applying a new order stays so whichever read counts it.
+        foreach ($this->servers as $shows) {
+            if ($shows->applying() && isset($kept[$shows->connectionId])) {
+                $kept[$shows->connectionId] = $kept[$shows->connectionId]->withApplying($shows->applyingAt);
+            }
+        }
         $servers = array_values(array_filter($this->servers, static fn(EpisodeServerShows $shows): bool => !isset($kept[$shows->connectionId])));
 
         return clone($this, ['servers' => [...$servers, ...array_values($kept)], 'keptReads' => []]);

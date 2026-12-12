@@ -123,6 +123,12 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
   `media_titles` uses.
 - A file has one manager row. Two managers holding one file would need a winning-row rule for
   files.
+- A Sonarr sync that read a series whole, the series, its episodes, and every file record, deletes
+  the `mediamanager_files` rows of the series' live files that Sonarr no longer lists, because such
+  a row makes the file one Sonarr manages, on the episode Sonarr last had it on. A read with a
+  failed request, or with a file record a library exclusion keeps from being looked up, deletes
+  nothing, and the identity chain and the file stay. Radarr's and Lidarr's rows are not pruned so.
+  [METADATA_PROVIDERS.md](METADATA_PROVIDERS.md) "A file Sonarr manages" says what follows.
 - The merge, the Media Table, a rename, the statistics, and matching read a title's, a season's,
   and an episode's manager row through `MediaManagerWinningRow`, which reads only a connection in
   use, so the row of a connection that is off or deleted gives the title nothing while it stays

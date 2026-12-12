@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Web\Config\Icon;
+use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -14,15 +16,25 @@ use App\Web\Presenters\ViewEscape;
  * its cell from that read as the table is drawn, which asks the server nothing, and the answer
  * takes the place of the cell, which shows what a sync stored until then. Where the kept read is
  * older than the sync's last change or gives no count, the answer is empty and the cell stays.
+ * While the server is still applying the order Set Episode Order set, the cell shows the app's busy
+ * icon and Updating in place of any count, with a tooltip that says why and when Tabularr reads the
+ * series again, and opens the same dialog, which says the same. When that dialog reads the server, it tells
+ * the page, and the cell of that series and server asks for its count again, so the cell always
+ * shows the read the dialog showed.
  *
- * @var array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool} $serverShows
+ * @var array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, tip?: string} $serverShows
  * @var bool $serverOpens Whether the cell may open Set Episode Order, which only a card's may.
  * @var int $seasonTitleId The series the cell's Set Episode Order opens for.
  */
 $kept = $serverShows['kept'] ?? false;
 $keptUrl = '/partials/title/' . $seasonTitleId . '/set-episode-order/shows-now?' . http_build_query(['connection' => $serverShows['connection'], 'opens' => $serverOpens ? '1' : '0'], '', '&', PHP_QUERY_RFC3986);
-$opens = $serverShows['wrong'] && $serverOpens && $serverShows['connection'] !== '';
-$tip = 'Shows the files ' . ($serverShows['type'] === '' ? 'the media server' : $serverShows['type']) . ' shows wrong, and what puts them right.';
+$applying = $serverShows['applying'] ?? false;
+$opens = ($serverShows['wrong'] || $applying) && $serverOpens && $serverShows['connection'] !== '';
+$server = $serverShows['type'] === '' ? 'the media server' : $serverShows['type'];
+$tip = $applying ? ($serverShows['tip'] ?? '') : 'Shows the files ' . $server . ' shows wrong, and what puts them right.';
+// The dialog of this cell tells the page when it read the server, and the cell then asks for the count of that read.
+$follows = $serverShows['connection'] !== '' && $serverOpens && $seasonTitleId > 0;
+$trigger = ($kept ? 'load' : '') . ($follows ? ($kept ? ', ' : '') . EpisodeServerShows::readEvent($seasonTitleId, $serverShows['connection']) . ' from:body' : '');
 $wrongUrl = '/partials/title/' . $seasonTitleId . '/server-shows-wrong?' . http_build_query(['connection' => $serverShows['connection']], '', '&', PHP_QUERY_RFC3986);
 ?>
-<?php if ($kept): ?><span hx-get="<?= ViewEscape::escape($keptUrl) ?>" hx-trigger="load" hx-swap="outerHTML"><?php endif; ?><?php if ($opens): ?><button type="button" class="btn btn--link btn--inline" hx-get="<?= ViewEscape::escape($wrongUrl) ?>" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="<?= ViewEscape::escape($tip) ?>" data-server-shows><?php endif; ?><?php if ($serverShows['wrong']): ?><span class="pm-reach__wrong"><?php endif; ?><?php foreach ($serverShows['values'] as $index => $value): ?><?php if ($index > 0): ?><br><?php endif; ?><?= ViewEscape::escape($value) ?><?php endforeach; ?><?php if ($serverShows['wrong']): ?></span><?php endif; ?><?php if ($opens): ?></button><?php endif; ?><?php if ($kept): ?></span><?php endif; ?>
+<?php if ($trigger !== ''): ?><span hx-get="<?= ViewEscape::escape($keptUrl) ?>" hx-trigger="<?= ViewEscape::escape($trigger) ?>" hx-target="this" hx-swap="outerHTML" data-live-morph><?php endif; ?><?php if ($opens): ?><button type="button" class="btn btn--link btn--inline" hx-get="<?= ViewEscape::escape($wrongUrl) ?>" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="<?= ViewEscape::escape($tip) ?>" data-server-shows><?php endif; ?><?php if ($applying): ?><?= Icon::BusySpinner->html('fa-spin') ?> <?php endif; ?><?php if ($serverShows['wrong']): ?><span class="pm-reach__wrong"><?php endif; ?><?php foreach ($serverShows['values'] as $index => $value): ?><?php if ($index > 0): ?><br><?php endif; ?><?= ViewEscape::escape($value) ?><?php endforeach; ?><?php if ($serverShows['wrong']): ?></span><?php endif; ?><?php if ($opens): ?></button><?php endif; ?><?php if ($trigger !== ''): ?></span><?php endif; ?>
