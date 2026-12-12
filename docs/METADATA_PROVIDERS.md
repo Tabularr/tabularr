@@ -1250,12 +1250,28 @@ count of what a run reads.
 `EpisodeMapBuilder` runs inside the merge, over the titles the merge covers, so every scan and sync
 step that changes a title's files, names, or provider list rebuilds its map, and a scan that merges
 nothing builds nothing. It sends no request. `metadataprovider_titles.episode_map_key` is a hash of
-everything the map of the title compared, so a title whose inputs are the same is left as it is, and
-`EpisodeMapBuilder::VERSION` is part of it. A migration that raises the version owes the merges that
-build the maps again, of the whole library through `scan_owed_merges`, which the next scan repays, or
-of each series whose episodes a provider listed through `media_title_owed_merges`, which the daily
-Prune History and Logs task and the last merge of every scan repay, as `V311EpisodeTitleMatches`
-does for the matches a file's own title decides.
+everything the map of the title compared, so a title whose inputs are the same is left as it is. The
+key starts with `EpisodeMapBuilder::keyMark()`, such as `v9:`, which names `EpisodeMapBuilder::VERSION`,
+the version of the matcher that built the map, so a map an earlier matcher built is found by its key
+alone. A key with no mark is older than the marks and counts as built by an earlier matcher too.
+
+Raising `VERSION` needs no migration. After the update, `RebuildEpisodeMatchesDuty` in the background
+runner finds the series whose map an earlier matcher built, through
+`EpisodeMapRepository::seriesMatchedBefore()`, and starts Rebuild Episode Matches, a system task that
+runs beside every other task. The task takes `REBUILD_EPISODE_MATCHES_SERIES_PER_STEP` series at a
+time, builds each one's map again, which counts the matches that changed, and merges them as a scan
+merges a series, so the guard, the next episode, the episodes' details, and open pages follow. It
+works from what Tabularr stores and sends no request, a series whose map the current matcher built
+is not in the list, and it ends before its next step when a library scan runs or waits, when a person
+stops it, or at its time limit. The duty starts no run while a scan runs or waits, while a run is
+unfinished, or for ten minutes after one ended, and the next run goes on with the series left, because
+the list is read from the keys. Once no series is left, the duty looks again only once an hour, which
+finds the maps an older backup copy brings back. On a copy of a library of 10,888 series whose maps
+were older than version 9, measured 2026-12-12, the pass matched every series again in about three
+minutes and changed 3,035 matches of 85 series, the same matches a whole Rebuild Title Metadata makes.
+
+A test stands for an update by building `EpisodeMapBuilder` with a later version, which the code never
+does, see `RebuildEpisodeMatchesSystemTaskTest`.
 
 `EpisodeIdConversions` asks for a Converted ID in the provider's own pass, over the series whose
 episodes that pass wrote: a file the map gives none of the provider's episodes, sure on a provider

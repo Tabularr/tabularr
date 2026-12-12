@@ -22,19 +22,37 @@ use App\MetadataProvider\Models\MetadataProviderEpisode;
  * It runs inside the merge, so every scan and sync step that changes a title's files, names, or
  * provider list rebuilds that title's map with it. It makes no request. A series whose inputs are
  * those its map was built from is left as it is, through a key over all of them.
+ *
+ * The key starts with {@see keyMark()}, which names the version of the matcher that built the map,
+ * so a map an older matcher built is found by its key alone and Rebuild Episode Matches builds it
+ * again after an update, see {@see \App\Tasks\System\RebuildEpisodeMatchesSystemTask}.
  */
 class EpisodeMapBuilder
 {
-    /** Raised with any change to what the matcher answers, so every map is built again as its title merges. */
+    /**
+     * Raised with any change to what the matcher answers, so every map is built again: as its title
+     * merges, and by Rebuild Episode Matches in the background after the update.
+     */
     public const int VERSION = 10;
 
     /** How often a title another merge wrote meanwhile is read and compared again. */
     private const int ATTEMPTS = 5;
 
+    /**
+     * @param int $version The matcher's version, {@see VERSION} but in a test that stands for an
+     *        update to a later one.
+     */
     public function __construct(
         private readonly EpisodeMapRepository $repository,
         private readonly ?EpisodeOrderUpkeep $orders = null,
+        private readonly int $version = self::VERSION,
     ) {}
+
+    /** The start of every map key this matcher writes, which names its version, such as "v10:". */
+    public function keyMark(): string
+    {
+        return 'v' . $this->version . ':';
+    }
 
     /**
      * Rebuilds the map of the series among these titles.
@@ -172,7 +190,7 @@ class EpisodeMapBuilder
         ), $files);
         // The doubted order is added only where it is set, so every other title keeps the key it has.
         // Its words name the rule that doubts it, so a series built by an earlier rule is matched again.
-        $key = hash('xxh128', serialize([self::VERSION, $title->absolute, $title->sonarrOrder, $title->names, $files, $episodes, $answers, $setAside, ...($title->orderDoubted ? ['order doubted, numbers only'] : [])]));
+        $key = $this->keyMark() . hash('xxh128', serialize([$this->version, $title->absolute, $title->sonarrOrder, $title->names, $files, $episodes, $answers, $setAside, ...($title->orderDoubted ? ['order doubted, numbers only'] : [])]));
         if ($key === $title->mapKey && $title->counted && count($stored->getValue()) === count($files)) {
             return null;
         }
