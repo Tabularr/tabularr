@@ -2733,6 +2733,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Settings — Media Tools names a media tool program that is an empty file, as Status does.** When
+  an antivirus left a program as an empty file, the Media Tools page said it was found, or not on the
+  PATH, and the install command it gave does nothing for a package already installed. The program's
+  field now names the empty file, and the page gives the command that installs it again, such as
+  `sudo apt install --reinstall mediainfo`.
 - **Tasks — Retry Deferred edits the files Edit Tracks planned from a fast MediaInfo read.** Once
   the Detailed MediaInfo of such a file was read, Retry Deferred and Read Detailed MediaInfo and Run
   Again still refused it and asked for Edit Tracks to be run again. They now plan the file again from

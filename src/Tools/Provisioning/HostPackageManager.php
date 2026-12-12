@@ -321,6 +321,43 @@ final readonly class HostPackageManager
         );
     }
 
+    /**
+     * What a user reads to install these packages again, for packages that are installed but
+     * whose program is an empty file, as an antivirus leaves one it removed. The command that
+     * installs a package does nothing for one that is installed, so each package manager's own
+     * command that writes an installed package's files again is named, with sudo as in
+     * {@see instruction()}.
+     *
+     * @param list<HostPackage> $packages
+     */
+    public function reinstallInstruction(array $packages): InstallInstruction
+    {
+        $packages = HostPackage::ordered($packages);
+        $pronoun = count($packages) === 1 ? 'it' : 'them';
+        $distribution = $this->distribution;
+        $names = implode(' ', array_map(static fn(HostPackage $package): string => $package->nameOn($distribution), $packages));
+        $list = ListWords::joined(array_map(static fn(HostPackage $package): string => $package->value, $packages));
+        $command = match (true) {
+            $packages === []                                     => null,
+            $distribution === HostDistribution::Debian           => 'apt install --reinstall ' . $names,
+            $distribution === HostDistribution::Homebrew         => 'brew reinstall ' . $names,
+            $distribution === HostDistribution::Arch             => 'pacman -S ' . $names,
+            $distribution === HostDistribution::Fedora,
+            $distribution->isEnterpriseLinux()                   => 'dnf reinstall ' . $names,
+            $distribution->usesZypper()                          => 'zypper install --force ' . $names,
+            default                                              => null,
+        };
+
+        return new InstallInstruction(
+            'Install ' . $pronoun . ' again with',
+            $command === null ? [] : [$distribution === HostDistribution::Homebrew ? $command : 'sudo ' . $command],
+            match ($distribution) {
+                HostDistribution::Container => 'The published image includes ' . $list . ', so pull it again or add ' . $pronoun . ' to your own image again',
+                default                     => 'Install ' . $list . " again with your system's package manager",
+            },
+        );
+    }
+
     /** The file of a release that updates this host, or null where no file does. */
     public function releaseFile(): ?ReleaseFile
     {
