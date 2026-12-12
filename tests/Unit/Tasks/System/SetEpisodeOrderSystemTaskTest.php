@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Cache\VersionedCache;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderRunReport;
@@ -228,6 +229,31 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         self::assertEquals([new ProviderMatchesChangedEvent([1], redraw: true)], $this->published);
     }
 
+    /**
+     * The owner, 2026-12-12: the run keeps going while the server is still applying the new order and
+     * reads the series again soon after the change, so the closing line and the toast say no more that
+     * Tabularr reads the series again once a read found the server showing every file. A dry run reads nothing.
+     */
+    public function testARunReadsTheSeriesAgainSoonAndItsClosingLineNamesNoWaitOnceTheServerShowsIt(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->orders->lags = true;
+        $waits = 'Plex is still applying the new order, so Tabularr reads the series again';
+
+        self::assertTrue($this->runWith(['series' => ['1=order:tvdbDvd'], 'dry_run' => true])->isSuccess());
+        self::assertSame([], $this->soonAsked, 'A dry run sets nothing, so it reads nothing again.');
+
+        self::assertStringContainsString($waits, $this->runWith(['series' => ['1=order:tvdbDvd']])->getMessage(), 'No read found Plex done.');
+        self::assertSame([[1]], $this->soonAsked, 'The run read the series it set again.');
+
+        $this->soonShown = [1];
+        $this->exec('DELETE FROM mediaserver_order_changes');
+        $this->orders->order = '';
+        $message = $this->runWith(['series' => ['1=order:tvdbDvd']])->getMessage();
+        self::assertStringNotContainsString($waits, $message, 'A read soon after the change found Plex done.');
+        self::assertStringStartsWith('The order of 1 series is set.', $message);
+    }
+
     public function testAnOptionThatDoesNotReadIsRefused(): void
     {
         $this->allowed = [ConnectionChange::EpisodeOrders];
@@ -291,13 +317,31 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         return $publisher;
     }
 
+    /** @var list<list<int>> the series each run asked to read again soon after its change */
+    private array $soonAsked = [];
+
+    /** @var list<int> the series a read soon after the change finds the server showing */
+    private array $soonShown = [];
+
+    private function soonReads(): OrderFollowUps
+    {
+        $soon = self::createStub(OrderFollowUps::class);
+        $soon->method('readSoon')->willReturnCallback(function (mixed $connection, array $titleIds): array {
+            $this->soonAsked[] = array_values(array_map(intval(...), $titleIds));
+
+            return $this->soonShown;
+        });
+
+        return $soon;
+    }
+
     /**
      * @param array<string, mixed> $options
      * @return Result<mixed>
      */
     private function runWith(array $options, ?ConnectionRegistry $registry = null): Result
     {
-        $task = new SetEpisodeOrderSystemTask($this->orderServers(), $registry ?? StubConnectionRegistry::of([$this->connection()]), $this->connectionRows(), $this->runner(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->publisher(), $this->reach());
+        $task = new SetEpisodeOrderSystemTask($this->orderServers(), $registry ?? StubConnectionRegistry::of([$this->connection()]), $this->connectionRows(), $this->runner(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->publisher(), $this->reach(), $this->soonReads());
         $context = new TaskExecutionContext(9, TaskKeys::of(SetEpisodeOrderSystemTask::class), $options + ['connection_ids' => [2]], [], null);
 
         return $task->execute($context, self::createStub(TaskProgressReporter::class));

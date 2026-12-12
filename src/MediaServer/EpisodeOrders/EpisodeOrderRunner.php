@@ -322,6 +322,7 @@ final class EpisodeOrderRunner
         $report->set[] = $target->name;
         $report->setIds[] = $target->titleId;
         $report->outcomes[$target->name] = $outcome;
+        $report->namesById[$target->titleId] = $target->name;
         $this->tell(SentenceEnd::of(SentenceEnd::joined([LogText::name($target->name) . ' is set.', $outcome->logText()])), $say, $percent);
     }
 

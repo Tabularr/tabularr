@@ -22,6 +22,7 @@ use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SentenceEnd;
 use App\MediaServer\EpisodeOrders\EpisodeOrderRunner;
+use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderRunReport;
@@ -42,7 +43,9 @@ use Override;
 
 /**
  * Set Episode Order in Media Servers: sets the order series follow on a media server, with the watch marks saved
- * before and put back after.
+ * before and put back after. Where the server did not show a series in its new order yet when the run read it
+ * right after the change, the run keeps going and reads the series again 5, 15, 30, and 60 seconds after its
+ * change, ending as soon as the server shows every series it set, see {@see OrderFollowUps::readSoon()}.
  *
  * What it logs is titles, orders, counts, and account names. Who watched what is in the save alone.
  *
@@ -87,6 +90,7 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
         private MediaServerPause $pause,
         private MercurePublisher $publisher,
         private ConnectionReach $reach,
+        private OrderFollowUps $followUps,
     ) {}
 
     /** @return Result<null> */
@@ -141,6 +145,21 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
             // so its card leaves a view it no longer belongs to, in this tab and every other.
             $this->publisher->publishEvent(MercureTopics::tasks(), new ProviderMatchesChangedEvent($report->setIds, redraw: true))
                 ->log($this->resultHandler, __METHOD__);
+        }
+        if (!$request->dryRun && $report->setIds !== []) {
+            // The run keeps going while a server is still applying the new order, and reads those series again
+            // soon after their change, so a card's Updating clears at the read that finds the server done.
+            $shownAtLast = $this->followUps->readSoon(
+                $connection,
+                $report->setIds,
+                static fn(string $message) => $reporter->emit('running', 99, $message, null, 'info'),
+                fn(): bool => $reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null,
+                static fn(): float => microtime(true),
+                static function (float $seconds): void {
+                    usleep((int) ($seconds * 1_000_000));
+                },
+            );
+            $report = $report->shownAtLast($shownAtLast);
         }
         $stopped = $this->deadline->runLimitFailure();
         if ($stopped !== null) {

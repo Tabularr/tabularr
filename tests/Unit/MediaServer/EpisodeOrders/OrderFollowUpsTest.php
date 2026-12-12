@@ -159,6 +159,80 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         self::assertSame('warning', $change->outcomeKind);
     }
 
+    /**
+     * The owner, 2026-12-12: the Updating spinner clears as soon as the server is done, not at the first
+     * owed read a minute later. Set Episode Order reads the series again 5 seconds after its change, and a
+     * server done by then ends the wait at that read, which has every open page draw the card again.
+     */
+    public function testASeriesTheServerShowsBy5SecondsEndsItsWaitAtTheReadThen(): void
+    {
+        $this->setLagging(due: false);
+        $this->orders->catchUp();
+        $clock = $this->soonClock();
+
+        $done = $this->service()->readSoon($this->connection(), [1], static function (): void {}, static fn(): bool => false, $clock['now'], $clock['wait']);
+
+        self::assertSame([1], $done);
+        self::assertSame(0, $this->owed(), 'Nothing waits any more.');
+        self::assertEqualsWithDelta(5.0, $clock['waited'](), 1.0, 'The run read the series 5 seconds after its change.');
+        self::assertSame([['topic' => MercureTopics::tasks(), 'event' => (new ProviderMatchesChangedEvent([1], redraw: true))->toArray()]], $this->publisher->events);
+        $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
+        self::assertSame('', $change?->outcome, 'The kept outcome names no wait.');
+    }
+
+    /**
+     * A server that does not show the new order by the read a minute after the change keeps the reads 5
+     * and 15 minutes after it, which Finish Media Server Reads makes, and the run reads it no more.
+     */
+    public function testASeriesStillUpdatingAfterAMinuteKeepsTheOwedReads(): void
+    {
+        $this->setLagging(due: false);
+        $clock = $this->soonClock();
+
+        $done = $this->service()->readSoon($this->connection(), [1], static function (): void {}, static fn(): bool => false, $clock['now'], $clock['wait']);
+
+        self::assertSame([], $done);
+        self::assertEqualsWithDelta(60.0, $clock['waited'](), 1.0, 'The last read is a minute after the change.');
+        self::assertSame([1, 1], [$this->owed(), (int) $this->db->querySingle('SELECT reads FROM runtime.mediaserver_order_follow_ups')], 'The read a minute after the change is the first owed read.');
+        self::assertSame(0, $this->service()->run(), 'Finish Media Server Reads reads it next 5 minutes after the change, not now.');
+    }
+
+    /** A run asked to stop leaves the series to Finish Media Server Reads, which reads it once the hold ends. */
+    public function testARunThatStopsLeavesTheSeriesToFinishMediaServerReads(): void
+    {
+        $this->setLagging(due: false);
+        $clock = $this->soonClock();
+
+        $done = $this->service()->readSoon($this->connection(), [1], static function (): void {}, static fn(): bool => true, $clock['now'], $clock['wait']);
+
+        self::assertSame([], $done);
+        self::assertSame(1, $this->owed());
+        self::assertSame(0, (int) $this->db->querySingle('SELECT reads FROM runtime.mediaserver_order_follow_ups'), 'No read was made.');
+    }
+
+    /**
+     * A clock that starts now and moves only when the run waits.
+     *
+     * @return array{now: \Closure(): float, wait: \Closure(float): void, waited: \Closure(): float}
+     */
+    private function soonClock(): array
+    {
+        $start = (float) time();
+        $at = $start;
+
+        return [
+            'now'    => static function () use (&$at): float {
+                return $at;
+            },
+            'wait'   => static function (float $seconds) use (&$at): void {
+                $at += $seconds;
+            },
+            'waited' => static function () use (&$at, $start): float {
+                return $at - $start;
+            },
+        ];
+    }
+
     public function testNothingIsReadBeforeItsTime(): void
     {
         $this->setLagging(due: false);

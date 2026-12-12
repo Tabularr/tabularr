@@ -73,7 +73,7 @@ class OrderFollowUpRepository
     public function due(int $connectionId): Result
     {
         $rows = $this->runner->fetchAll(
-            'SELECT connection_id, media_title_id, server_id, guid, reads, waiting_json, outcome_rest, outcome_kind
+            'SELECT connection_id, media_title_id, server_id, guid, set_at, reads, waiting_json, outcome_rest, outcome_kind
                FROM "runtime"."mediaserver_order_follow_ups"
               WHERE connection_id = :connection_id AND next_read_at <= :now
               ORDER BY next_read_at, media_title_id
@@ -85,23 +85,77 @@ class OrderFollowUpRepository
         if ($rows->isFailure()) {
             return $rows;
         }
-        $due = [];
-        foreach ($rows->getValue() as $row) {
-            $titleId = RowCast::int($row['media_title_id'] ?? null);
-            $waiting = self::waitingOf(RowCast::string($row['waiting_json'] ?? null)) ?? [];
-            $due[] = new OrderFollowUp(
-                $connectionId,
-                $titleId,
-                RowCast::string($row['server_id'] ?? null),
-                RowCast::string($row['guid'] ?? null),
-                RowCast::int($row['reads'] ?? null),
-                $waiting,
-                RowCast::string($row['outcome_rest'] ?? null),
-                RowCast::string($row['outcome_kind'] ?? null),
-            );
+
+        return Result::successWithArray(array_map(fn(array $row): OrderFollowUp => $this->followUpOf($connectionId, $row), $rows->getValue()), '', LogLevel::Debug);
+    }
+
+    /** @param array<string, mixed> $row */
+    private function followUpOf(int $connectionId, array $row): OrderFollowUp
+    {
+        return new OrderFollowUp(
+            $connectionId,
+            RowCast::int($row['media_title_id'] ?? null),
+            RowCast::string($row['server_id'] ?? null),
+            RowCast::string($row['guid'] ?? null),
+            RowCast::int($row['reads'] ?? null),
+            self::waitingOf(RowCast::string($row['waiting_json'] ?? null)) ?? [],
+            RowCast::string($row['outcome_rest'] ?? null),
+            RowCast::string($row['outcome_kind'] ?? null),
+            DbClock::parse(RowCast::string($row['set_at'] ?? null)) ?? 0,
+        );
+    }
+
+    /**
+     * The follow-ups of these series on a connection whatever their next read, with when each order was
+     * set, which Set Episode Order reads soon after its change, see {@see OrderFollowUps::readSoon()}.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<OrderFollowUp>>
+     */
+    public function owedOf(int $connectionId, array $titleIds): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithArray([], '', LogLevel::Debug);
+        }
+        $titles = SqlBoundList::in('media_title_id', array_values(array_unique($titleIds)), new SqlPlaceholderAllocator());
+        /* sql-identifier: the bound list is a placeholder list of this method */
+        $rows = $this->runner->fetchAll(
+            'SELECT connection_id, media_title_id, server_id, guid, set_at, reads, waiting_json, outcome_rest, outcome_kind
+               FROM "runtime"."mediaserver_order_follow_ups"
+              WHERE connection_id = :connection_id AND ' . $titles->sql . '
+              ORDER BY set_at, media_title_id',
+            $titles->bindings + [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'episode order follow-ups of a run',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
         }
 
-        return Result::successWithArray($due, '', LogLevel::Debug);
+        return Result::successWithArray(array_map(fn(array $row): OrderFollowUp => $this->followUpOf($connectionId, $row), $rows->getValue()), '', LogLevel::Debug);
+    }
+
+    /**
+     * Holds the first read of these series, which no read made yet, until `$until`, a Unix time, so
+     * Finish Media Server Reads leaves them to the run that set their order while it reads them soon
+     * after the change, and reads them itself if that run stops first.
+     *
+     * @param list<int> $titleIds
+     * @return Result<int>
+     */
+    public function holdFirstRead(int $connectionId, array $titleIds, int $until): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithInt(0, '', LogLevel::Debug);
+        }
+        $titles = SqlBoundList::in('media_title_id', array_values(array_unique($titleIds)), new SqlPlaceholderAllocator());
+        /* sql-identifier: the bound list is a placeholder list of this method */
+        return $this->runner->execute(
+            'UPDATE "runtime"."mediaserver_order_follow_ups" SET next_read_at = :until WHERE connection_id = :connection_id AND reads = 0 AND ' . $titles->sql,
+            $titles->bindings + [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':until' => [DbClock::fromTimestamp($until), SQLITE3_TEXT]],
+            'hold the first read of episode order follow-ups',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**
