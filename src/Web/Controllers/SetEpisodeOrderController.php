@@ -346,13 +346,14 @@ final class SetEpisodeOrderController
     {
         $titleId = $request->getRouteId() ?? 0;
         $connection = $this->preview->connection($request->getStringQuery('connection'));
-        $server = $request->getStringQuery('server');
+        $asked = $request->getStringQuery('server');
         if ($connection === null) {
             return Response::html('');
         }
         $type = OrderServer::labelOf($connection);
-        $server = $server !== '' ? $server : $type;
-        $read = $this->preview->readMany($connection, [$titleId => OrderWish::of($request->getStringQuery('wish'))], keptOnly: true)->log($this->resultHandler, __METHOD__);
+        $server = $asked !== '' ? $asked : $type;
+        $wish = $request->getStringQuery('wish');
+        $read = $this->preview->readMany($connection, [$titleId => OrderWish::of($wish)], keptOnly: true)->log($this->resultHandler, __METHOD__);
         $one = $read->isSuccess() ? $read->getValue()[$titleId] ?? null : null;
         $failed = $read->isFailure() ? ReaderMessage::of($read) : ($one !== null && $one->isFailure() ? ReaderMessage::of($one) : '');
         $sentence = match (true) {
@@ -361,7 +362,13 @@ final class SetEpisodeOrderController
             default        => OrderPrediction::sentences($one->getValue(), $server),
         };
 
-        return Response::html($this->viewRenderer->render('partials/review-matches-would-show.php', ['sentence' => $sentence]));
+        return Response::html($this->viewRenderer->render('partials/review-matches-would-show.php', [
+            'sentence'   => $sentence,
+            'titleId'    => $titleId,
+            'connection' => $request->getStringQuery('connection'),
+            'wish'       => $wish,
+            'server'     => $asked,
+        ]));
     }
 
     /**

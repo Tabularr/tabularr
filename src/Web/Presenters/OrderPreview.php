@@ -44,6 +44,9 @@ final readonly class OrderPreview
      * @param string $server The type of the media server the series is read from, such as Plex or Jellyfin, which the dialog names.
      * @param bool $goesOn Whether a provider says the series goes on, so new episodes still come, which says whether an order
      *                     Plex gets no new data for costs the series anything.
+     * @param bool $refused Whether `$problem` is Set Episode Order's refusal of the order, a whole sentence of why it is not set,
+     *                      such as that the server now matches the series to another show, rather than why Tabularr could not
+     *                      read the server's list.
      */
     public function __construct(
         public int $titleId,
@@ -58,6 +61,7 @@ final readonly class OrderPreview
         public bool $kept = false,
         public string $server = 'Plex',
         public bool $goesOn = false,
+        public bool $refused = false,
     ) {}
 
     /**

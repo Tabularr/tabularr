@@ -1355,7 +1355,9 @@ disagrees.
   The Sonarr sync deletes the `mediamanager_files` rows of a series' live files that Sonarr no longer
   lists once it has read the series whole, the series, its episodes, and its files, with no request
   failed and every file record looked up, `ServarrSyncService::dropFilesNoLongerListed()`. A read
-  that failed, or a file record a library exclusion keeps from being looked up, deletes nothing. A
+  that failed, or a file record a library exclusion keeps from being looked up, deletes nothing, and
+  a row whose file record Sonarr still lists stays, whatever path Sonarr gives the file, because
+  Sonarr keeps a record's ID when it renames or moves the file and the scan sees the new path later. A
   file whose record Sonarr dropped while it stays on disk is then one Sonarr does not manage, so its
   own name is its evidence and Choose Episodes offers it. The file and the identity chain stay.
   Tabularr does not store which Sonarr episode a file is on, so it reads the file's place from the
@@ -1385,10 +1387,12 @@ disagrees.
 - A media server's cell, the dialog of what a server shows, and Set Episode Order judge the file
   against Sonarr's episode, so a server that shows the episode an out-of-date name gives shows the
   wrong episode. Where the server shows the file under IDs no match of Tabularr names, the file is
-  shown right when the server's episode title agrees with Sonarr's, case, punctuation, colons, and
-  spacing aside, or cut from it, `HeldEpisode::whyNotKnown()` and
+  shown right when the server's episode title is Sonarr's whole title, case, punctuation, colons, and
+  spacing aside, `EpisodeTitleAgreement::shownAgrees()`, `HeldEpisode::whyNotKnown()`, and
   `ShownEpisodeRepository::agreeingWithSonarr()`, and otherwise it is not known because of those IDs,
-  never because Tabularr is not sure of its episode.
+  never because Tabularr is not sure of its episode. A server shows whole titles, so a title that is
+  only the start of Sonarr's names another episode, and a placeholder such as "Episode 3" on either
+  side says only a number, so neither shows the file right.
 
 ## How the files fit an order
 

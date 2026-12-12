@@ -2836,6 +2836,15 @@ All notable changes to this project are documented here. The format follows
   Set in Plex panel no longer warns that Plex would show fewer files right, which it took from
   Tabularr's own count of the order rather than from Plex's list, and the warning of the next
   episode names only the media servers that show the series in Tabularr's order.
+- **Connections — A file Sonarr renamed or moved stays a file Sonarr manages.** Get Latest from
+  Media Managers counted a file that Sonarr renamed or moved since the last library scan as one
+  Sonarr no longer lists, because Sonarr gave it a path Tabularr had not seen yet. Until the next
+  scan, such a file was matched by its old file name instead of by the episode Sonarr has it on,
+  and a whole series Sonarr moved to another folder lost every file this way.
+- **Library — A media server cell says All correct only where the server shows Sonarr's whole episode
+  title.** A file Sonarr manages that a server shows under an ID Tabularr cannot link counted as
+  right when the server's title was only the start of Sonarr's, such as "Day 1" for "Day 10", or
+  when both titles were placeholders such as "Episode 3". Such a file now counts as not known.
 - **Connections — A file Sonarr no longer lists counts as one Sonarr does not manage.** Tabularr kept
   counting a file Sonarr had dropped while the file stayed on disk as a file Sonarr manages, so it
   stayed on Sonarr's old episode and Choose Episodes could not offer it. Get Latest from Media
@@ -3069,7 +3078,15 @@ All notable changes to this project are documented here. The format follows
 - **UI — Set Episode Order counts a file right only where the server shows the episode ID Tabularr
   matched.** Its dialog and the Set in Plex, Set in Jellyfin, and Set in Emby panels counted a file
   right by its episode number or episode title alone. Such a file now counts as not known, as on the
-  server's cell, and the dialog says why Tabularr cannot check it.
+  server's cell, and the dialog says in one sentence why Tabularr cannot check such files.
+- **UI — The Set panel of an Episode Matching card says why Set Episode Order refused an order.**
+  Where Set Episode Order read a server's list of the order and refused it, such as because Plex now
+  matches the series to another show, the panel said that Tabularr could not read the list. It now
+  says only why the order is not set.
+- **UI — The Set panel of an Episode Matching card counts from the Set dialog's read at once.** After
+  Set in Plex, Set in Jellyfin, or Set in Emby read the server's list of the order, the panel kept
+  saying that Tabularr had not read the list until the card was drawn again. It now counts from that
+  read as soon as the dialog has it.
 - **UI — Each panel of an Episode Matching card says what Tabularr cannot tell yet.** The .plexmatch
   Files, Files on Disk, and provider panels that held only a Not known badge now say what Tabularr
   cannot tell about the clicked order. The Files on Disk panel asks you to set the order in a media
@@ -3081,15 +3098,15 @@ All notable changes to this project are documented here. The format follows
   task checks each file again when it runs, so a file you gave another episode in Compare Episodes
   keeps its name.
 - **Processing — Set Episode Order stops when Plex matches a series to another show.** Where Plex's
-  list of the order holds none of the episodes of the series' files, Set Episode Order now stops and
-  says that Plex matches the series to another show, with the step in Plex if that show is wrong.
-  Before, a rematch to a show with the same title and year kept the old show's IDs and the order was
-  set on the wrong show.
+  list of the order holds none of the series' episodes, Set Episode Order now stops and says that
+  Plex matches the series to another show, with the step in Plex if that show is wrong. A list of the
+  series' own show that holds only some seasons, as a DVD order can, is still set. Before, a rematch
+  to a show with the same title and year kept the old show's IDs and the order was set on the wrong show.
 - **Processing — Set Episode Order works again on a series Plex gives a new ID of the same show.**
   When Plex gave a series a new ID with another year, Tabularr kept the old ID and refused the
   series as matched to another show. A sync of Plex now reads the list of the series' order for the
-  new ID, and where it holds the episodes of the files Tabularr knows, Tabularr takes the new ID,
-  title, and year, so the order can be set and undone again.
+  new ID, and where it holds episodes of the series, Tabularr takes the new ID, title, and year, so
+  the order can be set and undone again.
 - **Docs — The manual says that a match Sonarr's episode title or air date confirms counts as
   known.** The help for a media server's All correct cell and the Set Episode Order in Media Servers
   page now say that Tabularr knows a file's episode when Sonarr's episode title or air date for it
