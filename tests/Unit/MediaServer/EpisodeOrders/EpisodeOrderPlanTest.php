@@ -205,20 +205,24 @@ final class EpisodeOrderPlanTest extends TestCase
     }
 
     /**
-     * A sync writes a new GUID Plex gives a series only where the list of its
-     * order holds the episodes of the files Tabularr knows, so the check says three things: the
-     * list holds them, it holds none of them, or it cannot tell, and only the first lets the GUID in.
+     * A sync writes a new GUID Plex gives a series only where the list of its order holds episodes of
+     * the series, by the same test that refuses a list of another show, so the two never disagree.
+     * The test says three things: the list holds some, it holds none, or it cannot tell, and only the
+     * first lets the GUID in. A short list of the same show holds some of the series' episodes even
+     * where it holds none that a file holds.
      */
-    public function testAListHoldsTheKnownEpisodesHoldsNoneOfThemOrCannotTell(): void
+    public function testAListHoldsEpisodesOfTheSeriesHoldsNoneOfThemOrCannotTell(): void
     {
-        $held = static fn(string $id): HeldEpisode => new HeldEpisode('Episode', ['Episode'], [], ['tvdb' => [$id]], 1);
-        $files = ['/tv/S01E01.mkv' => [$held('101')], '/tv/S01E02.mkv' => [$held('102')], '/tv/S01E03.mkv' => [$held('103')]];
+        $series = ['tvdb' => ['101', '102', '103', '104', '105']];
 
-        self::assertTrue(EpisodeOrderPlanner::listsKnownEpisodes($files, self::listed(['103', '101', '102', '104'])), 'The same show in another order.');
-        self::assertFalse(EpisodeOrderPlanner::listsKnownEpisodes($files, self::listed(['901', '902', '903'])), 'Another show.');
-        self::assertNull(EpisodeOrderPlanner::listsKnownEpisodes(array_slice($files, 0, 2, true), self::listed(['101', '102'])), 'Two known files are too few to tell.');
-        self::assertNull(EpisodeOrderPlanner::listsKnownEpisodes($files, [new ServerEpisode('', 1, 1, 'plex://x', 'Listed', null, ['tmdb' => ['55']])]), 'A list of another provider\'s IDs compares nothing.');
-        self::assertNull(EpisodeOrderPlanner::listsKnownEpisodes([], self::listed(['101'])), 'No known file tells nothing.');
+        self::assertTrue(EpisodeOrderPlanner::listsSeriesEpisodes($series, self::listed(['103', '101', '102', '104'])), 'The same show in another order.');
+        self::assertTrue(EpisodeOrderPlanner::listsSeriesEpisodes($series, self::listed(['105'])), 'A short list of the same show.');
+        self::assertFalse(EpisodeOrderPlanner::listsSeriesEpisodes($series, self::listed(['901', '902', '903'])), 'Another show.');
+        self::assertNull(EpisodeOrderPlanner::listsSeriesEpisodes(['tvdb' => ['101', '102']], self::listed(['101', '102'])), 'Two episodes of the series are too few to tell.');
+        self::assertNull(EpisodeOrderPlanner::listsSeriesEpisodes($series, [new ServerEpisode('', 1, 1, 'plex://x', 'Listed', null, ['tmdb' => ['55']])]), 'A list of another provider\'s IDs compares nothing.');
+        self::assertNull(EpisodeOrderPlanner::listsSeriesEpisodes([], self::listed(['101'])), 'A series of which Tabularr keeps no episode tells nothing.');
+        self::assertTrue(EpisodeOrderPlanner::tellsAShow($series), 'Five episodes of a provider can tell a show.');
+        self::assertFalse(EpisodeOrderPlanner::tellsAShow(['tvdb' => ['101', '102', '102']]), 'Two episodes cannot.');
     }
 
     /**

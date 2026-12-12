@@ -1823,7 +1823,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
             return;
         }
         // A new GUID the write held back is written where Plex's list of the show's order holds
-        // the episodes of the files Tabularr knows. The walk's title pass and the targeted path
+        // episodes of the series. The walk's title pass and the targeted path
         // hold no transaction here, so the read of that list keeps no other writer waiting.
         if ($this->sameShow->settle($run->connection, $run->connectionId, $run->baseUrl, $mediaTitleId, $data, $run->runNow)) {
             $run->stats->changedRows()->title($mediaTitleId);

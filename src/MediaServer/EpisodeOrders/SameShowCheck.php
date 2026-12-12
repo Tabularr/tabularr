@@ -24,16 +24,18 @@ use App\MediaServer\Repositories\MediaServerTitleRepository;
  * {@see MediaServerTitleRepository::identityKeeps()}. Plex also gives the same show a new GUID, and
  * where the year changes with it, the write looks the same, so the series stays refused although it
  * did not move. The list of an order that Plex's metadata service gives for the new GUID tells the
- * two apart: the same show's list holds the episode IDs of the files Tabularr knows, as
- * {@see EpisodeOrderPlanner::listsKnownEpisodes()} says. Where it does, the row takes the new GUID,
+ * two apart: the same show's list holds episode IDs of the series, as
+ * {@see EpisodeOrderPlanner::listsSeriesEpisodes()} says, the test by which Set Episode Order refuses
+ * a list of another show. Where it does, the row takes the new GUID,
  * title, and year, and the changes Tabularr made and the follow-ups it owes under the old GUID move
  * with them, so Set Episode Order, its runs and follow-up reads, Refresh in Plex, and the .plexmatch
- * tasks all read the series by the new GUID. Where the list holds none of them, fewer than three
- * files are known, or Plex cannot give the list, the row keeps what it held and the series stays
- * refused.
+ * tasks all read the series by the new GUID. Where the list holds none of them, Tabularr keeps
+ * fewer than three episodes of the series of every provider, or Plex cannot give the list, the row
+ * keeps what it held and the series stays refused.
  *
- * Only a sync asks, and only for an item whose GUID the sync held back, because the list is a read
- * of Plex's metadata service for one series, which a page load or a preview never makes.
+ * Only a sync asks, and only for an item whose GUID the sync held back and whose episode IDs can
+ * tell a show, because the list is a read of Plex's metadata service for one series, which a page
+ * load or a preview never makes.
  *
  * @phpstan-import-type MediaServerTitleData from MediaServerTitleRepository
  */
@@ -67,7 +69,7 @@ class SameShowCheck
         }
         $server = $connection->name !== '' ? $connection->name : $connection->id;
         $series = '"' . LogText::name((string) ($data['title'] ?? '')) . '"';
-        $same = $this->listsKnownEpisodes($orders, $connection, $baseUrl, $titleId, $data['remote_id'], $guid);
+        $same = $this->listsSeriesEpisodes($orders, $connection, $baseUrl, $titleId, $data['remote_id'], $guid);
         if ($same->isFailure()) {
             // The sync goes on and the next one asks again, so this is no failure of the sync.
             Result::success('Tabularr could not tell whether ' . LogText::name($server) . ' gave ' . $series . ' a new GUID of the same show, so it keeps the GUID it held: ' . ReaderMessage::of($same), LogLevel::Info)
@@ -90,20 +92,28 @@ class SameShowCheck
         if ($taken->isFailure() || $taken->getValue() === 0) {
             return false;
         }
-        Result::success(LogText::name($server) . ' gave ' . $series . ' a new GUID of the same show, because the list of its order holds the episodes of its files Tabularr knows, so Tabularr took the new GUID, title, and year.', LogLevel::Info)
+        Result::success(LogText::name($server) . ' gave ' . $series . ' a new GUID of the same show, because the list of its order holds episodes of the series, so Tabularr took the new GUID, title, and year.', LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
 
         return true;
     }
 
     /**
-     * Whether the list of the order the server's show follows now holds the episodes of the files
-     * Tabularr knows, read for the item whose GUID is `$guid`. A list that cannot tell answers no.
+     * Whether the list of the order the server's show follows now holds episodes of the series, read
+     * for the item whose GUID is `$guid`. A list that cannot tell answers no.
      *
      * @return Result<bool>
      */
-    private function listsKnownEpisodes(MediaServerShowOrders $orders, Connection $connection, string $baseUrl, int $titleId, string $remoteId, string $guid): Result
+    private function listsSeriesEpisodes(MediaServerShowOrders $orders, Connection $connection, string $baseUrl, int $titleId, string $remoteId, string $guid): Result
     {
+        // The series' own IDs are read first, so a series they cannot tell asks Plex nothing.
+        $seriesIds = $this->held->seriesIds($titleId);
+        if ($seriesIds->isFailure()) {
+            return $seriesIds;
+        }
+        if (!EpisodeOrderPlanner::tellsAShow($seriesIds->getValue())) {
+            return Result::successWithBool(false, '', LogLevel::Debug);
+        }
         $shows = $orders->shows($connection, $baseUrl, [$remoteId]);
         if ($shows->isFailure()) {
             return $shows;
@@ -117,11 +127,7 @@ class SameShowCheck
         if ($list->isFailure()) {
             return $list;
         }
-        $held = $this->held->ofTitle($titleId);
-        if ($held->isFailure()) {
-            return $held;
-        }
 
-        return Result::successWithBool(EpisodeOrderPlanner::listsKnownEpisodes($held->getValue(), $list->getValue()) === true, '', LogLevel::Debug);
+        return Result::successWithBool(EpisodeOrderPlanner::listsSeriesEpisodes($seriesIds->getValue(), $list->getValue()) === true, '', LogLevel::Debug);
     }
 }

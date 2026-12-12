@@ -24,7 +24,7 @@ use Tests\Support\Logging\SpyLogger;
  * too, a sync keeps the GUID, title, and year it held, because a move to another show of the same
  * title looks the same, so Set Episode Order refuses the series. A sync now reads Plex's list of the
  * order the item follows and writes the new GUID, title, and year where that list holds the episode
- * IDs of the files Tabularr knows, as `EpisodeOrderPlanner::listsKnownEpisodes()` tells it, and every
+ * IDs of the series, as `EpisodeOrderPlanner::listsSeriesEpisodes()` tells it, and every
  * reader of the stored GUID then agrees that the item is still the series'.
  */
 final class SameShowCheckTest extends EpisodeOrderDatabaseTest
@@ -40,7 +40,12 @@ final class SameShowCheckTest extends EpisodeOrderDatabaseTest
         $this->exec("UPDATE mediaserver_titles SET guid = '" . self::OLD . "', title = 'Some Show', year = 2018, tmdb_id = 4545 WHERE remote_id = '900'");
         $this->orders->guid = self::NEW;
         $this->orders->ids = ['tmdb' => '4545'];
-        // Tabularr knows the TMDB episode of each of the four single-episode files.
+        // The series has six episodes at TMDB, T1 to T6, and Tabularr knows the TMDB episode of
+        // each of the four single-episode files, T1 to T4.
+        foreach (range(1, 6) as $number) {
+            $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
+                VALUES (1, 0, 'themoviedb', 1, {$number}, 'T{$number}', 'Episode T{$number}', '2019-01-0{$number}', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        }
         foreach ([1010 => 'T1', 1020 => 'T2', 2010 => 'T3', 2020 => 'T4'] as $entry => $id) {
             $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, joined, proofs_json, created_at, updated_at)
                 VALUES ({$entry}, 'themoviedb', 'sure', '{$id}', '[\"{$id}\"]', 1, '[\"Name\"]', '" . self::NOW . "', '" . self::NOW . "')");
@@ -78,14 +83,26 @@ final class SameShowCheckTest extends EpisodeOrderDatabaseTest
         $this->assertRefused();
     }
 
-    public function testFewerThanThreeKnownFilesTellNothingSoTheSeriesStaysRefused(): void
+    public function testAShortListOfTheSameShowIsTheSameShowThoughNoFileHoldsItsEpisodes(): void
     {
-        $this->exec('DELETE FROM metadataprovider_entry_matches WHERE media_entry_id IN (2010, 2020)');
+        // An order that lists only some seasons, as a DVD order can, lists none of the files' episodes.
+        $this->listsTmdb(['T5', 'T6']);
+        $this->syncWrite();
+
+        self::assertTrue($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW), 'The list holds episodes of the series, so it is the same show.');
+
+        self::assertSame([self::NEW, 'Some Show (US)', 2019], $this->stored());
+    }
+
+    public function testFewerThanThreeEpisodesOfTheSeriesTellNothingSoPlexIsAskedNothing(): void
+    {
+        $this->exec("DELETE FROM metadataprovider_entries WHERE media_title_id = 1 AND provider_id NOT IN ('T1', 'T2')");
         $this->listsTmdb(['T1', 'T2', 'T3', 'T4']);
         $this->syncWrite();
 
-        self::assertFalse($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW), 'Two known files are too few to tell.');
+        self::assertFalse($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW), 'Two episodes of the series are too few to tell.');
 
+        self::assertSame([], $this->orders->reads, 'A list that could tell nothing is not read.');
         self::assertSame([self::OLD, 'Some Show', 2018], $this->stored());
         $this->assertRefused();
     }

@@ -249,7 +249,7 @@ class MediaServerTitleRepository
      * Plex gives the same show a new GUID and another year, this keeps the old ones too, and the sync
      * then writes the new ones through {@see takeShow()} once
      * {@see \App\MediaServer\EpisodeOrders\SameShowCheck} found the list of the show's order
-     * holds the episodes of its files.
+     * holds episodes of the series.
      *
      * @return array<string, string>
      */

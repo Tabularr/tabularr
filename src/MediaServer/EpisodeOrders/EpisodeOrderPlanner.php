@@ -461,76 +461,61 @@ final class EpisodeOrderPlanner
 
     /**
      * Whether an order's list, which a server that lists its own orders reads for the show it holds
-     * now, is the list of another show than the series': of a provider of which Tabularr keeps at
-     * least three episode IDs of the series, `$seriesIds`, it lists episodes, and not one of them is
-     * an episode of the series. The series' own show lists some of its episodes in every order, even
-     * an order that lists only a few seasons, such as a DVD order of the seasons that came out on DVD,
-     * so only another show lists none of them, and it does whatever files the person holds. Plex keeps
-     * the IDs of the show before when a person matches the item to another show of the same title and
-     * year, so a sync cannot tell the two apart, but the list of an order is the new show's. Of fewer
-     * than three episodes a list of the series' own show may hold none, so such a provider tells
-     * nothing, and the check of the item's GUID in {@see shows()} is the only guard of such a series.
+     * now, is the list of another show than the series', as {@see listsSeriesEpisodes()} tells it.
+     * Plex keeps the IDs of the show before when a person matches the item to another show of the same
+     * title and year, so a sync cannot tell the two apart, but the list of an order is the new show's.
+     * Where the series' IDs cannot tell, the check of the item's GUID in {@see shows()} is the only
+     * guard of the series.
      *
      * @param array<string, list<string>> $seriesIds The IDs of every episode of the series the providers list, by scheme.
      * @param array<array-key, ServerEpisode> $list The episodes the order lists.
      */
     public static function listsAnotherShow(array $seriesIds, array $list): bool
     {
-        $compared = false;
-        foreach ($seriesIds as $scheme => $ids) {
-            $listed = array_merge(...array_values(array_map(static fn(ServerEpisode $episode): array => $episode->ids[$scheme] ?? [], $list)));
-            if (count(array_unique($ids)) < 3 || $listed === []) {
-                continue;
-            }
-            if (array_intersect($listed, $ids) !== []) {
-                return false;
-            }
-            $compared = true;
-        }
-
-        return $compared;
+        return self::listsSeriesEpisodes($seriesIds, $list) === false;
     }
 
     /**
-     * Whether an order's list holds the episodes of the files Tabularr knows, which tells the show
-     * the list is of. Of a provider whose episode IDs Tabularr knows for at least three files, a list
-     * that holds one of them is the same show's, because the same show lists the files' episodes in
-     * every order of that provider, at other numbers where the orders differ, and a list that holds
-     * none of them is another show's. It is null where no provider can tell, because fewer than three
-     * files have its IDs or the list holds none of its IDs, so a list of one or two odd files decides
-     * nothing.
+     * Whether an order's list holds episodes of the series, which tells the show the list is of. Of a
+     * provider of which Tabularr keeps at least three episode IDs of the series, `$seriesIds`, a list
+     * that holds one of them is the same show's, because the same show lists some of its episodes in
+     * every order, even an order that lists only a few seasons, such as a DVD order of the seasons that
+     * came out on DVD, whatever files the person holds. A list that holds none of them is another
+     * show's. It is null where no provider can tell, because Tabularr keeps fewer than three episodes
+     * of the series of it, of which a list of the series' own show may hold none, or the list holds
+     * none of its IDs. Set Episode Order refuses a list of another show by this test, and a sync takes
+     * a new GUID Plex gives the same show by it, so the two never disagree.
      *
-     * @param array<array-key, list<HeldEpisode>> $held The episodes each file holds, by the file.
+     * @param array<string, list<string>> $seriesIds The IDs of every episode of the series the providers list, by scheme.
      * @param array<array-key, ServerEpisode> $list The episodes the order lists.
      * @return bool|null true for the same show, false for another, null where it cannot tell
      */
-    public static function listsKnownEpisodes(array $held, array $list): ?bool
+    public static function listsSeriesEpisodes(array $seriesIds, array $list): ?bool
     {
-        $known = [];
-        foreach ($held as $file => $episodes) {
-            foreach ($episodes as $episode) {
-                foreach ($episode->ids as $scheme => $ids) {
-                    if ($ids !== []) {
-                        $known[$scheme] ??= ['files' => [], 'ids' => []];
-                        $known[$scheme]['files'][$file] = true;
-                        array_push($known[$scheme]['ids'], ...$ids);
-                    }
-                }
-            }
-        }
         $compared = false;
-        foreach ($known as $scheme => $of) {
+        foreach ($seriesIds as $scheme => $ids) {
             $listed = array_merge(...array_values(array_map(static fn(ServerEpisode $episode): array => $episode->ids[$scheme] ?? [], $list)));
-            if (count($of['files']) < 3 || $listed === []) {
+            if (!self::tellsAShow([$scheme => $ids]) || $listed === []) {
                 continue;
             }
-            if (array_intersect($listed, $of['ids']) !== []) {
+            if (array_intersect($listed, $ids) !== []) {
                 return true;
             }
             $compared = true;
         }
 
         return $compared ? false : null;
+    }
+
+    /**
+     * Whether the episode IDs Tabularr keeps of a series can tell the show of a list, because of one
+     * provider they are at least three, so a caller reads no list where they cannot.
+     *
+     * @param array<string, list<string>> $seriesIds The IDs of every episode of the series the providers list, by scheme.
+     */
+    public static function tellsAShow(array $seriesIds): bool
+    {
+        return array_any($seriesIds, static fn(array $ids): bool => count(array_unique($ids)) >= 3);
     }
 
     /**
