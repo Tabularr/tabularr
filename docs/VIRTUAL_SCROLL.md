@@ -237,7 +237,9 @@ row arrives present and unchanged, so no block waits on a share. Check Files on 
 ## Column widths
 
 The grid draws each column where its header cell stands, and the header's `col` widths are what
-`app/table-layout` sets. A fit measures cells through `MediaGrid.fitWidth()`: `fitColumnsAtOpen()`
+`app/table-layout` sets. The fits below run only while Auto-expand Columns
+(`ui.table_auto_expand_columns`, on by default) is on, and while it is off every column keeps the
+width its column preset sets. A fit measures cells through `MediaGrid.fitWidth()`: `fitColumnsAtOpen()`
 measures the rows the grid is built with, `growColumns()` each block of 200 rows a Flat or Folder
 view grid loads after that, folder rows included, and each row a live update puts in place through
 `MediaGrid.replaceRow()`, which hands it to `onReplace()` before the grid holds it, and

@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **UI — Auto-expand Columns is on unless you turned it off.** If you never changed it, the media
+  table's Auto and Fit Content columns fit their rows after the update, and the table opens a
+  little more slowly. If you turned it off, it stays off. The switch is under Display in the media
+  table's options menu.
 - **UI — Folder rows no longer show their values unless you turn them on.** Show Folder Values is
   off by default now, so if you never changed it, Folder View shows each folder row's name alone
   after the update. Turn on Show Folder Values in the Folder View group of the media table's
@@ -35,8 +39,9 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — Rename in Sonarr renames the files named for other episodes than Sonarr has them under.**
   The Sonarr panel under the order Sonarr uses on an Episode Matching card opens it, beside Open in
-  Sonarr. It lists the name Sonarr would give each file, and Rename starts Rename Files in Media
-  Manager on those files alone. A file you said holds another episode waits until it is moved to
+  Sonarr. It lists each file with its name now over the name Sonarr would give it, as Bulk Rename
+  does, in a dialog as wide as the names, and Rename starts Rename Files in Media Manager on those
+  files alone. A file you said holds another episode waits until it is moved to
   that episode in Sonarr's Manage Episodes. On Sonarr 4, the card's Used By now puts Sonarr on TVDB
   Aired, the only order Sonarr 4 knows.
 - **UI — The Set Episode Order dialog names another Plex server that reads the same .plexmatch file.**
@@ -563,6 +568,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Auto-expand Columns is on by default.** On a new install, and wherever nobody changed the
+  setting, the media table's Auto and Fit Content columns fit their rows as the table opens and as
+  rows load, an Auto column up to its maximum, so their values show whole. Where someone turned it
+  off, it stays off until someone turns it on under Display in the media table's options menu or
+  in Settings, Media Table, Appearance.
 - **Processing — Write .plexmatch Files plans from what the last sync of Plex stored.** Each sync of a
   Plex server keeps the episode number Plex lists for each file, and Write .plexmatch Files now plans
   from those numbers instead of reading each series from Plex again. A series that Plex shows in
