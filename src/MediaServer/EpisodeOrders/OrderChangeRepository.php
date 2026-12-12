@@ -263,4 +263,25 @@ class OrderChangeRepository
             LogCategory::forClass(self::class),
         );
     }
+
+    /**
+     * Keeps the connection's changes of a show under the new GUID the server gave the same show,
+     * so Undo finds them, see {@see SameShowCheck}. A change kept under the new GUID already on the
+     * same server stays, and the one under the old GUID with it.
+     *
+     * @return Result<int> how many changes moved
+     */
+    public function moveGuid(int $connectionId, string $from, string $to): Result
+    {
+        return $this->runner->execute(
+            'UPDATE mediaserver_order_changes SET guid = :to
+              WHERE connection_id = :connection_id AND guid = :from
+                AND NOT EXISTS (SELECT 1 FROM mediaserver_order_changes o
+                                 WHERE o.connection_id = mediaserver_order_changes.connection_id
+                                   AND o.server_id = mediaserver_order_changes.server_id AND o.guid = :to)',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':from' => [$from, SQLITE3_TEXT], ':to' => [$to, SQLITE3_TEXT]],
+            'episode order changes moved to a new guid',
+            LogCategory::forClass(self::class),
+        );
+    }
 }

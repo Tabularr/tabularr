@@ -2848,6 +2848,15 @@ All notable changes to this project are documented here. The format follows
   says that Plex matches the series to another show, with the step in Plex if that show is wrong.
   Before, a rematch to a show with the same title and year kept the old show's IDs and the order was
   set on the wrong show.
+- **Processing — Set Episode Order works again on a series Plex gives a new ID of the same show.**
+  When Plex gave a series a new ID with another year, Tabularr kept the old ID and refused the
+  series as matched to another show. A sync of Plex now reads the list of the series' order for the
+  new ID, and where it holds the episodes of the files Tabularr knows, Tabularr takes the new ID,
+  title, and year, so the order can be set and undone again.
+- **Docs — The manual says that a match Sonarr's episode title or air date confirms counts as
+  known.** The help for a media server's All correct cell and the Set Episode Order in Media Servers
+  page now say that Tabularr knows a file's episode when Sonarr's episode title or air date for it
+  agrees with TMDB's or TVDB's, although Sonarr took the episode from the number in the file name.
 - **UI — The overview counts every episode your media servers show wrong.** The Media Server Matching
   card now counts the files you hid and the files a server shows as no episode, and says so.
 - **UI — An Episode Matching card is drawn again after Rename in Sonarr.** The card kept its

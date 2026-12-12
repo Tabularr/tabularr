@@ -155,6 +155,23 @@ class OrderFollowUpRepository
         );
     }
 
+    /**
+     * Keeps the connection's follow-up of a series under the new GUID the server gave the same
+     * show, because a follow-up finds the series' folders by its GUID, see {@see SameShowCheck}.
+     *
+     * @return Result<int> how many follow-ups moved
+     */
+    public function moveGuid(int $connectionId, int $titleId, string $from, string $to): Result
+    {
+        return $this->runner->execute(
+            'UPDATE "runtime"."mediaserver_order_follow_ups" SET guid = :to
+              WHERE connection_id = :connection_id AND media_title_id = :media_title_id AND guid = :from',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':media_title_id' => [$titleId, SQLITE3_INTEGER], ':from' => [$from, SQLITE3_TEXT], ':to' => [$to, SQLITE3_TEXT]],
+            'episode order follow-up moved to a new guid',
+            LogCategory::forClass(self::class),
+        );
+    }
+
     /** How many reads a follow-up makes, the count of {@see SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS}. */
     public static function readsOwed(): int
     {
