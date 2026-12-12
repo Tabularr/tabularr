@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\MetadataProvider\EpisodeMap;
 
 /**
- * Whether an episode title agrees with the title Sonarr gives the episode, by the owner's rename
+ * Whether an episode title agrees with the title Sonarr gives the episode, by Rename in Sonarr's
  * comparison: letter case, punctuation, colons, and spacing aside, because Sonarr's own naming writes
  * a colon as a spaced dash or a dash between dots, and a title that is the start of Sonarr's agrees,
  * with a "..." at its end or none, because Sonarr and Tabularr both cut a long title.

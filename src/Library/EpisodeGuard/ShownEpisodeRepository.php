@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\EpisodeGuard;
 
 use App\Config\Model\MediaKind;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
@@ -776,7 +777,7 @@ class ShownEpisodeRepository
         $in = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
         $known = $this->shownKnown($allocator);
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: JUDGED is a literal constant of this class, shownKnown() and listsFile() are literal SQL over bound lists, and the series are bound lists */
+            /* sql-identifier: JUDGED is a literal constant of this class, shownKnown(), listsFile(), and the in-use predicate are literal SQL over bound lists, and the series are bound lists */
             /* bulk-read-allow: the rows a page of series' servers count as not known */
             'SELECT me.media_title_id, c.id AS connection_id, me.id AS entry_id, s.title, mme.title AS sonarr_title,
                     (s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL)
@@ -788,7 +789,7 @@ class ShownEpisodeRepository
                JOIN media_volumes mv ON mv.id = me.media_volume_id
                LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
               WHERE ' . $in->sql . ' AND mv.number <> 0 AND s.shown_episode IS NULL AND NOT ' . $known->sql . '
-                AND EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = c.id AND t.matched_another_work = 0)',
+                AND EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = c.id AND ' . ConnectionInUseSql::predicate('t.connection_id') . ' AND t.matched_another_work = 0)',
             $in->bindings + $known->bindings,
             'files a media server shows under IDs Tabularr cannot link',
             LogCategory::forClass(self::class),
