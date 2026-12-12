@@ -125,12 +125,14 @@ final class EpisodeOrderPlanner
     {
         $byFile = array_any($shows, static fn(ServerShow $show): bool => $show->numbersByFile);
         $notFetched = '';
+        $failedFrom = '';
+        $readsFromKnown = true;
         if ($fresh && $byFile) {
             $fetched = $this->fetchOrders($server, $target);
             if ($fetched->isFailure()) {
                 return $fetched;
             }
-            $notFetched = $fetched->getValue();
+            [$failedFrom, $notFetched, $readsFromKnown] = $fetched->getValue();
         }
         $lists = [];
         $planned = [];
@@ -147,7 +149,7 @@ final class EpisodeOrderPlanner
         }
         $listedBy = $byFile ? self::listedBy($lists, $target) : '';
 
-        return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, $orderId, $planned, $listedBy, $notFetched), '', LogLevel::Debug);
+        return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, $orderId, $planned, $listedBy, $notFetched, notFetchedFrom: $failedFrom, readsFromKnown: $readsFromKnown), '', LogLevel::Debug);
     }
 
     /**
@@ -195,11 +197,14 @@ final class EpisodeOrderPlanner
     /**
      * Fetches every order of the provider the server reads the series from, through the fetch
      * Fetch Other Orders makes for one series, and keeps them, so the provider's order the plan
-     * reads next is the one the provider lists now. Where no provider can be asked, because none is
-     * on or none holds an ID of the series, the plan reads what Tabularr stores, which says what is
-     * missing.
+     * reads next is the one the provider lists now. Where no episode of the server says which
+     * provider that is, each provider is asked on its own, so the plan can name the one whose order
+     * did not come. Where no provider can be asked, because none is on or none holds an ID of the
+     * series, the plan reads what Tabularr stores, which says what is missing.
      *
-     * @return Result<string> why the provider gave no order, '' when it did or could not be asked
+     * @return Result<array{string, string, bool}> the providers that gave no order, such as TVDB, and
+     *         why, '' and '' when each did or could not be asked, and whether Tabularr knows which
+     *         provider the server reads the series from
      */
     private function fetchOrders(OrderServer $server, OrderTarget $target): Result
     {
@@ -207,13 +212,22 @@ final class EpisodeOrderPlanner
         if ($from->isFailure()) {
             return $from;
         }
-        $fetched = $this->providerOrders->fetch($target->titleId, only: $from->getValue());
-        if ($fetched->isDatabaseFailure()) {
-            return Result::databaseFailure($fetched->getMessage())->withCategory(LogCategory::forClass(self::class))->withCause($fetched);
+        $known = $from->getValue();
+        $failed = [];
+        $why = [];
+        foreach ($known !== null ? [$known] : [ExternalIdScheme::Tmdb, ExternalIdScheme::Tvdb] as $scheme) {
+            $fetched = $this->providerOrders->fetch($target->titleId, only: $scheme);
+            if ($fetched->isDatabaseFailure()) {
+                return Result::databaseFailure($fetched->getMessage())->withCategory(LogCategory::forClass(self::class))->withCause($fetched);
+            }
+            $fetched->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
+            if ($fetched->isFailure() && !$fetched->isInvalidArgumentFailure()) {
+                $failed[] = $scheme->label();
+                $why[] = SentenceEnd::of(ReaderMessage::of($fetched));
+            }
         }
-        $fetched->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
 
-        return Result::successWithString($fetched->isFailure() && !$fetched->isInvalidArgumentFailure() ? SentenceEnd::of(ReaderMessage::of($fetched)) : '', '', LogLevel::Debug);
+        return Result::successWithArray([implode(' and ', $failed), implode(' ', $why), $known !== null], '', LogLevel::Debug);
     }
 
     /**

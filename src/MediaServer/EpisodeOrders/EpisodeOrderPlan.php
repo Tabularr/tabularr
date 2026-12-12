@@ -20,6 +20,11 @@ final readonly class EpisodeOrderPlan
      *                           so it tells no file's place in it, '' when it could.
      * @param int $notHeld The files of the series on disk, specials left out, that no episode of the
      *                     server holds, which only a plan of what the server shows now counts.
+     * @param string $notFetchedFrom The providers whose order did not come, such as TVDB, '' for the
+     *                               one `$listedBy` names.
+     * @param bool $readsFromKnown Whether Tabularr knows which provider the server reads the series
+     *                             from, which is false where no episode of the server names one, so
+     *                             the order was asked of each.
      */
     public function __construct(
         public int $titleId,
@@ -29,6 +34,8 @@ final readonly class EpisodeOrderPlan
         public string $listedBy = '',
         public string $notFetched = '',
         public int $notHeld = 0,
+        public string $notFetchedFrom = '',
+        public bool $readsFromKnown = true,
     ) {}
 
     public function show(): ServerShow
@@ -165,6 +172,9 @@ final readonly class EpisodeOrderPlan
      * the provider's order lists none, the server may show no episode or one it reads elsewhere, and
      * Tabularr says neither. The second names the files whose episode at their number Tabularr cannot
      * match to the one the file holds, because neither its title nor an ID agrees or contradicts.
+     * Where an order did not come, the first says from which provider, and where Tabularr does not
+     * know which provider the server reads the series from, it says that too, so the provider it
+     * names is always the one whose error follows.
      */
     public function unlistedText(): string
     {
@@ -177,9 +187,12 @@ final readonly class EpisodeOrderPlan
         $order = ($this->listedBy !== '' ? $this->listedBy . '\'s ' : 'the ') . LogText::name($this->show()->orderName($this->orderId)) . ' order';
         $sentences = [];
         if ($count > 0) {
-            $why = $this->notFetched !== ''
-                ? 'Tabularr could not fetch that order from ' . $provider . '. ' . $this->notFetched
-                : $provider . ' lists no episode for ' . ($count === 1 ? 'it' : 'them') . ' in that order.';
+            $failedFrom = $this->notFetchedFrom !== '' ? $this->notFetchedFrom : $provider;
+            $why = match (true) {
+                $this->notFetched === ''  => $provider . ' lists no episode for ' . ($count === 1 ? 'it' : 'them') . ' in that order.',
+                $this->readsFromKnown     => 'Tabularr could not fetch that order from ' . $failedFrom . '. ' . $this->notFetched,
+                default                   => 'Tabularr does not know whether the server reads this series from TMDB or TVDB, and could not fetch the orders from ' . $failedFrom . '. ' . $this->notFetched,
+            };
             $sentences[] = 'Tabularr cannot tell where ' . CountFormatter::withNoun($count, 'file goes', 'files go') . ' in ' . $order . ', because ' . $why;
         }
         if ($unmatchable > 0) {
