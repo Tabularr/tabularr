@@ -87,7 +87,7 @@ The filters and the search box stay pinned under the top bar while you scroll do
 
 The list follows what changes while it is open, whatever *Status* shows. When you check or ignore a subtitle in *Edit Subtitles* or in another window, its row on the page changes at once, in its place, even while you have checked boxes: a checked row is crossed out with the *Checked* label, and an ignored row is crossed out with the *Ignored* label and says "Ignored just now". Such a row leaves the list the next time the list is drawn again, as it would after a reload.
 
-When a subtitle arrives, or a task marks or ignores one, the list is drawn again on the page you are reading, and the keyboard stays on the same row, or on the row that took its place when that row left the list.
+When a subtitle arrives, or a task marks or ignores one, the list is drawn again on the page you are reading, and the keyboard stays on the same row, or on the row that took its place when that row left the list. When one row changes, such as when Tabularr finishes reading its subtitle, the keyboard stays on the same button of that row, and so it does in the strip at the top of *Edit Subtitles*.
 
 While you have checked a box, or just checked or ignored a row, the list waits, so your selection and the page stay as they are, and only the counts under *Status* follow. A line above the list then says how many subtitles arrived since the list was drawn, such as "3 more subtitles arrived after this list was drawn, and they wait for a check.", and its *Show Them* button draws the list again on the page you are reading and keeps the boxes you checked.
 

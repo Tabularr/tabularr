@@ -163,6 +163,61 @@ export function drawStrip(root = managerRoot()) {
     return htmx.ajax("GET", "/partials/new-subtitles/strip/" + id + (walk === "" ? "" : "?" + walk), {source: strip, target: "#new-subtitles-strip", swap: "outerHTML"});
 }
 
+/**
+ * The place, among the strip's controls, of the one that held the keyboard focus when the strip
+ * was drawn again, or -1. A live update of the strip's row and the strip's own buttons draw the
+ * whole strip again, and HTMX puts the focus back only on a control with an id, which the strip's
+ * buttons have none of. The strip keeps its buttons in their places whatever its row's state, so
+ * the control in the same place is the one the person was on.
+ */
+let stripFocus = -1;
+
+/**
+ * @param {Element} strip
+ * @returns {HTMLElement[]} the strip's controls that take the keyboard focus, in their order
+ */
+function stripControls(strip) {
+    return /** @type {HTMLElement[]} */ (Array.from(strip.querySelectorAll("button, a[href], input, [tabindex]:not([tabindex='-1'])")))
+        .filter((element) => !(element instanceof HTMLButtonElement) || !element.disabled);
+}
+
+/**
+ * Notes the place of the focused control of a strip about to be drawn again.
+ *
+ * @param {Event} event `htmx:beforeSwap`
+ */
+export function keepStripFocus(event) {
+    const target = /** @type {any} */ (/** @type {CustomEvent} */ (event).detail)?.target;
+    const active = document.activeElement;
+    if (target instanceof HTMLElement && target.id === "new-subtitles-strip" && active instanceof HTMLElement && target.contains(active)) {
+        stripFocus = stripControls(target).indexOf(active);
+    }
+}
+
+/**
+ * Puts the focus on the control in the same place of the strip drawn again, unless the focus
+ * found a place of its own meanwhile, without scrolling, so the dialog stays where it was.
+ *
+ * @param {Event} event `htmx:afterSwap`
+ */
+export function restoreStripFocus(event) {
+    const place = stripFocus;
+    const strip = document.getElementById("new-subtitles-strip");
+    const active = document.activeElement;
+    if (place < 0 || !strip || !(event.target instanceof Node) || !strip.contains(event.target)) {
+        return;
+    }
+    stripFocus = -1;
+    if (active instanceof HTMLElement && active !== document.body && document.body.contains(active)) {
+        return;
+    }
+    const controls = stripControls(strip);
+    controls[Math.min(place, controls.length - 1)]?.focus({preventScroll: true});
+}
+
+document.addEventListener("htmx:beforeSwap", keepStripFocus);
+document.addEventListener("htmx:afterSwap", restoreStripFocus);
+
 /** The class that marks a step of the dialog's bar that fixes one of the subtitle's alerts. */
 export const ALERT_STEP_CLASS = "is-alert-step";
 

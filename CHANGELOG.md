@@ -2700,6 +2700,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Fix keeps two words apart when it repairs a brace between them.** An override tag
+  that nothing closes right after a word, as in `now{\an8 go`, a stray brace beside a tag, and an empty
+  pair of brackets between two words, as in `Hello[ ]there`, now leave the space that parted the words,
+  where Repair Text Errors joined them into one, such as "nowgo".
+- **UI — A cut Media Table cell always ends with an ellipsis.** Where the edge of a column fell on the
+  divider between two values, or on a space, the cell showed no ellipsis and read as whole, such as
+  "ASS | SRT" for a file with eight subtitle tracks. The cell now ends with an ellipsis wherever it is
+  cut.
+- **UI — The keyboard focus stays on its button when a New Subtitles row is drawn again.** When a live
+  update or a row's own button drew the row, or the strip of Edit Subtitles, again, the focus fell to
+  the page, and the next Tab started from its top. It now stays on the same button, or on the button in
+  the same place.
 - **Connections — Set Episode Order in Media Servers leaves a series whose server item now belongs to
   another show.** When a person matched a series in Plex, Jellyfin, or Emby to another show after
   Tabularr last read the server, the task set the order on that other show and kept the change, and its

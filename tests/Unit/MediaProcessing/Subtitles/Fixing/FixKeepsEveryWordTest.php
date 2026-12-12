@@ -112,6 +112,32 @@ final class FixKeepsEveryWordTest extends TestCase
         self::assertSame([$fixed], $this->fixedCues([$cue], self::textOptions(restyle: false)));
     }
 
+    /**
+     * A brace repaired between two words, whose override block or tag a player draws with no
+     * width, and the cue Repair Text Errors makes of it, which keeps the words apart.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function bracesBetweenWords(): iterable
+    {
+        yield 'an override tag closed right after a word keeps the space after its codes' => ['now{\\an8 go home', 'now{\\an8} go home'];
+        yield 'an override tag closed right after a comma keeps the space after its codes' => ['Wait,{\\an8 there you are', 'Wait,{\\an8} there you are'];
+        yield 'an override tag closed after a word and a space needs no second space' => ['Go {\\an8 now please', 'Go {\\an8}now please'];
+        yield 'a closing brace before an override block between two words leaves a space' => ['Hello}{\\i1}world', 'Hello {\\i1}world'];
+        yield 'a closing brace after a tag between two words leaves a space' => ['Hello<i>}world</i>', 'Hello<i> world</i>'];
+        yield 'an opening brace before a tag between two words leaves a space' => ['Hello{<i>world</i>', 'Hello <i>world</i>'];
+        yield 'an opening right-to-left brace between two words leaves a space' => ['שלום}{\\i1}עולם', 'שלום {\\i1}עולם'];
+        yield 'an empty pair of brackets between two words leaves a space' => ['Hello[ ]there', 'Hello there'];
+        yield 'an empty pair of right-to-left parentheses between two words leaves a space' => ['שלום( )עולם', 'שלום עולם'];
+        yield 'a brace that closes an empty parenthesis between two words leaves a space' => ['Hello( }there', 'Hello there'];
+    }
+
+    #[DataProvider('bracesBetweenWords')]
+    public function testRepairTextErrorsKeepsTwoWordsApartAroundARepairedBrace(string $cue, string $fixed): void
+    {
+        self::assertSame([$fixed], $this->fixedCues([$cue], self::textOptions(restyle: false)));
+    }
+
     public function testRestyleKeepsEveryRowOfARepeatedLine(): void
     {
         self::assertSame(['No! No! No!'], $this->fixedCues(["No!\nNo!\nNo!"], self::textOptions(restyle: true)));
@@ -175,13 +201,13 @@ final class FixKeepsEveryWordTest extends TestCase
 
     /**
      * The words a player shows of a cue's markup. An escape code reads as its character, an
-     * override block or a tag shows nothing, and the codes of an override tag that nothing closes
-     * are no words.
+     * override block or a tag shows nothing and takes no width, so two words it stands between
+     * read as one, and the codes of an override tag that nothing closes are no words.
      */
     private static function wordsOnScreen(string $markup): int
     {
         $text = html_entity_decode($markup, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $text = (string) preg_replace(['/\{[^}]*\}|<[^>]*>/u', '/\\\\[a-z]+[^\s\\\\{}]*/iu'], ' ', $text);
+        $text = (string) preg_replace(['/\{[^}]*\}|<[^>]*>/u', '/\\\\[a-z]+[^\s\\\\{}]*/iu'], ['', ' '], $text);
 
         return (int) preg_match_all('/[\p{L}\p{N}]+/u', $text);
     }
