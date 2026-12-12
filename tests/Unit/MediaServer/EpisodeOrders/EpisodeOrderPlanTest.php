@@ -165,10 +165,25 @@ final class EpisodeOrderPlanTest extends TestCase
         $plan = new EpisodeOrderPlan(1, [self::show('900', '1')], 'tvdbDvd', ['900' => [new PlannedEpisode($now, $proved, $tvdbOnly, ['1']), $known]]);
         self::assertSame('2 are not known.', EpisodeOrderRunner::countsText($plan));
         self::assertSame(
-            'Tabularr cannot check whether 1 file shows the right episode in the TheTVDB (DVD) order, because Tabularr knows it only by the episode number in its file name.'
-            . ' Tabularr cannot check whether 1 file shows the right episode in the TheTVDB (DVD) order, because no match of Tabularr names the episode ID the order gives it.',
+            'Tabularr cannot check whether 2 files show the right episode in TheTVDB (DVD): Tabularr knows 1 file only by the episode number in its file name,'
+            . ' and 1 file is shown under an episode ID that no match of Tabularr names.',
             $plan->unlistedText(),
         );
+    }
+
+    /**
+     * Review 544: Plex names its orders itself, such as "The Movie Database (Aired)", so the sentence
+     * names the order as Plex does, and never "the The Movie Database (Aired) order", and one reason
+     * stays one sentence with "because".
+     */
+    public function testTheSentenceNamesAPlexOrderAsPlexDoesWithOneReason(): void
+    {
+        $now = new ServerEpisode('1', 1, 1, 'plex://1', 'Deep Water', '2019-01-02', ['tmdb' => ['1']], ['/tv/Show/S01E01.mkv']);
+        $toCheck = new HeldEpisode('Deep Water', ['Deep Water'], ['2019-01-02'], ['tmdb' => ['1']], 1, whyNot: ['tmdb' => HeldEpisode::TO_CHECK]);
+        $show = new ServerShow('900', 'plex://show/5d9c', 'Some Show', 2019, '1', 'Library 1', '', [new ShowOrder('tmdbAiring', 'The Movie Database (Aired)')], 'tvdbAiring', null, 3);
+        $plan = new EpisodeOrderPlan(1, [$show], 'tmdbAiring', ['900' => [new PlannedEpisode($now, $toCheck, $now, ['1'])]]);
+
+        self::assertSame('Tabularr cannot check whether 1 file shows the right episode in The Movie Database (Aired), because its match waits for a person in Compare Episodes.', $plan->unlistedText());
     }
 
     /**
