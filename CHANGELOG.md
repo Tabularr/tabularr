@@ -2725,6 +2725,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A canceled or stopped run no longer leaves its unfinished output beside the file.** A
+  run that was canceled, or whose worker was stopped, while it remuxed a file left the half-written
+  copy, as large as the file, in the hidden `.tmp` folder beside it until the daily cleanup a day
+  later. Tabularr now removes it when the run is canceled, when it finds a run whose worker is gone,
+  and when it starts, and it removes only the files it wrote there.
+- **Diagnostics — One fault is one row on the Events page.** A fault that several parts of
+  Tabularr report in turn, each adding what it was doing, such as Fix IsStreamable on a file with no
+  readable index, showed one Error row for each part. The Events page now shows one row that says
+  all of it, and the log files keep every line.
 - **Tasks — A run that may not write its files says why.** A run that skipped every file because
   Tabularr could not write to the library folder ended with "library access is read only", and its
   row on the Events page said only that 0 files were checked. Both now say that Tabularr may not write
