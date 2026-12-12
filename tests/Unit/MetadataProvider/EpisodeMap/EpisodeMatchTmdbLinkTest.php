@@ -59,7 +59,7 @@ final class EpisodeMatchTmdbLinkTest extends TestCase
         $files[1] = self::file(9, 'tmdb-10', true);
         $files[2] = self::file(10, 'tmdb-9', true);
 
-        $matches = self::match($files);
+        $matches = self::match(array_values($files));
 
         self::assertSame(['tmdb-10'], $matches[109]->providerIds);
         self::assertSame(EpisodeMatchState::Sure, $matches[109]->state);
@@ -118,7 +118,7 @@ final class EpisodeMatchTmdbLinkTest extends TestCase
 
     private static function date(int $n): string
     {
-        return date('Y-m-d', strtotime('2003-11-25 +' . (7 * ($n - 8)) . ' days UTC'));
+        return (new \DateTimeImmutable('2003-11-25 UTC'))->modify('+' . (7 * ($n - 8)) . ' days')->format('Y-m-d');
     }
 
     /**

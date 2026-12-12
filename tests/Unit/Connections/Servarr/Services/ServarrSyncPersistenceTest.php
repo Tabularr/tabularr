@@ -751,7 +751,10 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         $this->execute("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (3, 1, :service, '99', '2000-01-01', '2000-01-01')", [':service' => $service]);
     }
 
-    /** @return list<int> The media file ids that have a file row, in order. */
+    /**
+     * @return list<int> The media file ids that have a file row, in order.
+     * @phpstan-impure
+     */
     private function fileRowIds(): array
     {
         $ids = [];

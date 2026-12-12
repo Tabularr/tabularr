@@ -129,8 +129,9 @@ final class EpisodeIdConversionsTest extends LibraryMutationDatabaseTest
         self::assertTrue($this->builder()->rebuild([1])->isSuccess());
         $row = $this->rows("SELECT state, provider_id, proofs_json FROM metadataprovider_entry_matches WHERE service = 'themoviedb' AND media_entry_id = 201")[0];
         self::assertSame(['sure', '41'], [$row['state'], $row['provider_id']]);
-        self::assertStringContainsString('"Converted ID"', (string) $row['proofs_json']);
-        self::assertStringContainsString('"Sonarr"', (string) $row['proofs_json']);
+        self::assertIsString($row['proofs_json']);
+        self::assertStringContainsString('"Converted ID"', $row['proofs_json']);
+        self::assertStringContainsString('"Sonarr"', $row['proofs_json']);
     }
 
     /**
