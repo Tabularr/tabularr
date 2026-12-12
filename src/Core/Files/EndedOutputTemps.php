@@ -1,0 +1,169 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Files;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ProcessUtils;
+use App\Core\Utils\ResultHandler;
+
+/**
+ * Removes the output temp files whose process ended before it installed or removed them, which
+ * {@see TempFileRegistry} recorded before the file was written.
+ *
+ * A canceled run is ended by a signal before it cleans up, and a worker that a signal or a crash
+ * ends never cleans up, so the run's unfinished output, as large as the file it was to replace,
+ * stays in the hidden `.tmp` folder beside that file. This removes it at three points: when Cancel
+ * has ended the worker, when the background runner ends a run whose worker is gone, and when the
+ * background runner starts, for every process that ended while no runner watched. The daily sweep
+ * of {@see \App\Tasks\Housekeeping\TempDirectorySweeper} reaches the rest.
+ *
+ * Only a file the ledger records is removed, so a file in a `.tmp` folder that Tabularr did not
+ * write stays. A file whose process is alive is that process's work, so it stays, and a recorded
+ * process that cannot be signaled counts as alive. A staged output waits for a person, so it
+ * stays, and a list of staged outputs that cannot be read removes nothing. A file in a library
+ * set to read only stays with its row. The source a finished move set aside is a whole copy of a
+ * person's file, so {@see FileTransfer::settleSetAsideSource()} decides about it.
+ */
+class EndedOutputTemps
+{
+    public function __construct(
+        private readonly TempFileRegistry $tempFiles,
+        private readonly HeldOutputTemps  $heldOutputTemps,
+        private readonly WritePolicy      $writePolicy,
+        private readonly FileTransfer     $fileTransfer,
+        private readonly ResultHandler    $resultHandler,
+        private readonly LoggerInterface  $logger,
+    ) {}
+
+    /**
+     * Removes the outputs the ended process `$pid` was handed, such as the worker Cancel just
+     * ended, and answers how many were removed.
+     */
+    public function removeOutputsOf(int $pid): int
+    {
+        if ($pid <= 0) {
+            return 0;
+        }
+        $rows = $this->tempFiles->recordedBy($pid)->log($this->resultHandler, __METHOD__);
+
+        return $rows->isFailure() ? 0 : $this->remove($rows->getValue());
+    }
+
+    /**
+     * Removes the outputs of every recorded process that has ended, as the background runner does
+     * when it starts, and answers how many were removed. A row that names no process is left to
+     * {@see removeRecordedBefore()}, because nothing says whether its process ended.
+     */
+    public function removeOutputsOfEndedProcesses(): int
+    {
+        // Every row, the one recorded this second among them, because whether its process ended
+        // decides, and its age does not.
+        $rows = $this->tempFiles->abandonedBefore(DbClock::fromTimestamp(time() + 1))->log($this->resultHandler, __METHOD__);
+        if ($rows->isFailure()) {
+            return 0;
+        }
+
+        return $this->remove(array_filter($rows->getValue(), static fn(int $pid): bool => $pid > 0));
+    }
+
+    /**
+     * Removes the outputs recorded before `$cutoff` whose process has ended, and answers how many
+     * were removed. The daily sweep asks for those a day old, because an unrelated process can
+     * take an ended process's number, and an old row is the sweep's sign that its own process is gone.
+     */
+    public function removeRecordedBefore(string $cutoff): int
+    {
+        $rows = $this->tempFiles->abandonedBefore($cutoff)->log($this->resultHandler, __METHOD__);
+
+        return $rows->isFailure() ? 0 : $this->remove($rows->getValue());
+    }
+
+    /**
+     * @param array<string, int> $rows The recorded files, as `path => pid`.
+     */
+    private function remove(array $rows): int
+    {
+        if ($rows === []) {
+            return 0;
+        }
+        $heldResult = $this->heldOutputTemps->heldPathKeys()->log($this->resultHandler, __METHOD__);
+        if ($heldResult->isFailure()) {
+            return 0;
+        }
+        $held = $heldResult->getValue();
+
+        $removed = 0;
+        foreach ($rows as $path => $pid) {
+            if ($pid > 0 && ProcessUtils::isAlive($pid)) {
+                continue;
+            }
+
+            if (isset($held[PathNormalizer::onDiskKey($path)])) {
+                continue;
+            }
+
+            // Windows opens a share path past MAX_PATH only in the spelling forPhp() gives it, so
+            // every question about the file takes that spelling, and the row keeps its own.
+            $phpPath = WindowsLongPath::forPhp($path);
+
+            // A library set to read only keeps the file and its row for a later sweep.
+            $verdict = is_file($phpPath) ? $this->writePolicy->verdictFor($path) : null;
+            if ($verdict !== null && $verdict->isRefused()) {
+                $this->logger->notice('Left ' . LogText::path($path) . ' alone: ' . $verdict->message, LogCategory::forClass(self::class));
+                continue;
+            }
+
+            if (TempDirectoryNames::isMoveFinishingName(basename($path))) {
+                $removed += $this->settleSetAsideSource($path);
+                continue;
+            }
+
+            if (is_file($phpPath) && !@unlink($phpPath)) {
+                $this->logger->warning('Could not remove an abandoned temp file: ' . LogText::path($path), LogCategory::forClass(self::class));
+                continue;
+            }
+
+            $this->tempFiles->forget($path)->log($this->resultHandler, __METHOD__);
+            $directory = dirname($path);
+            if (TempDirectoryNames::isOutputTempDirectory($directory)) {
+                @rmdir(WindowsLongPath::forPhp($directory));
+            }
+            $removed++;
+            $this->logger->debug('Removed abandoned output temp file: ' . LogText::path($path), LogCategory::forClass(self::class));
+        }
+
+        return $removed;
+    }
+
+    /**
+     * Settles the source that a finished move set aside and its process never removed, and
+     * returns 1 when the file was removed.
+     *
+     * The row was recorded for the copy at the destination. {@see FileTransfer::settleSetAsideSource()}
+     * removes the file only when that copy is whole, and otherwise gives the file its old name
+     * back. A file that can do neither stays with its row, and the failure is logged at each
+     * sweep, so that the Events page names it until a person settles it.
+     */
+    private function settleSetAsideSource(string $path): int
+    {
+        $copy = $this->tempFiles->sourceOf($path)->log($this->resultHandler, __METHOD__);
+        if ($copy->isFailure()) {
+            return 0;
+        }
+        $settled = $this->fileTransfer->settleSetAsideSource($path, $copy->getValue(), TransferOptions::labeled('file-cleanup'))
+            ->log($this->resultHandler, __METHOD__);
+        if ($settled->isFailure()) {
+            return 0;
+        }
+        $this->tempFiles->forget($path)->log($this->resultHandler, __METHOD__);
+
+        return $settled->getValue() === true ? 1 : 0;
+    }
+}

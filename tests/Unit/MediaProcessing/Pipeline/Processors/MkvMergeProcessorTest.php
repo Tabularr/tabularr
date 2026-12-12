@@ -337,7 +337,8 @@ final class MkvMergeProcessorTest extends TestCase
      */
     public function testAFailedRemuxNeverReachesTheInstaller(): void
     {
-        $this->commandRunner->method('run')->willReturn(Result::commandFailure('mkvmerge exploded'));
+        $exploded = Result::commandFailure('mkvmerge exploded');
+        $this->commandRunner->method('run')->willReturn($exploded);
         $this->commandRunner->method('returnCode')->willReturn(2);
         $this->commandRunner->method('output')->willReturn('mkvmerge: error');
         $this->fileInstaller->expects($this->never())->method('installNewVersion');
@@ -346,6 +347,8 @@ final class MkvMergeProcessorTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertSame('Remuxing failed: mkvmerge exploded', $result->getMessage());
+        // The cause rides along, so the Events page shows the failure and its cause as one row.
+        self::assertSame($exploded, $result->getCause());
     }
 
     /**

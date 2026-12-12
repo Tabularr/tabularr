@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 use App\Backup\StoppedBackups;
 use App\Core\Background\BackgroundRunner;
+use App\Core\Files\EndedOutputTemps;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\Scanner\FileNameIndexPause;
 use App\Tasks\Execution\TaskPresetBuiltInSync;
@@ -39,6 +43,18 @@ if ($scanning->isSuccess() && $scanning->getValue() === false) {
     /** @var FileNameIndexPause $fileNameIndex */
     $fileNameIndex = $container->get(FileNameIndexPause::class);
     $fileNameIndex->rebuildIfSetAside()->log($resultHandler, 'background-runner');
+}
+
+// A worker that a signal, a crash, or a stop of Tabularr ended left the output it was writing in
+// the hidden .tmp folder beside the file, as large as the file. This start removes every such
+// output the ledger recorded for a process that has ended. See EndedOutputTemps.
+/** @var EndedOutputTemps $endedOutputs */
+$endedOutputs = $container->get(EndedOutputTemps::class);
+$removedOutputs = $endedOutputs->removeOutputsOfEndedProcesses();
+if ($removedOutputs > 0) {
+    /** @var LoggerInterface $logger */
+    $logger = $container->get(LoggerInterface::class);
+    $logger->info(sprintf('Removed %s that stopped task runs left unfinished.', CountFormatter::withNoun($removedOutputs, 'output file', 'output files')), LogCategory::forClass(EndedOutputTemps::class));
 }
 
 /** @var BackgroundRunner $runner */

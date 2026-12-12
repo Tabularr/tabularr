@@ -284,6 +284,25 @@ final class FfprobeClientTest extends TestCase
     }
 
     /**
+     * The failure built from ffprobe's own carries it as its cause, so the Events page folds the
+     * two into one row, as it folds each layer above that adds what it was doing.
+     */
+    public function testAFailureBuiltFromFfprobesOwnCarriesItAsItsCause(): void
+    {
+        $exit = Result::commandFailure('exit 1');
+        $this->runReturns($exit, '{"streams":[{"index":0}]}');
+        self::assertSame($exit, $this->client->streamData(self::PATH, true)->getCause());
+    }
+
+    /** A probe that printed nothing carries ffprobe's own failure as its cause too. */
+    public function testAProbeThatPrintedNothingCarriesFfprobesFailureAsItsCause(): void
+    {
+        $none = Result::commandFailure('not found');
+        $this->runReturns($none, '');
+        self::assertSame($none, $this->client->streamData(self::PATH)->getCause());
+    }
+
+    /**
      * ffprobe exits 0 with valid JSON and still prints decoder warnings to stderr. Job
      * 37532 failed 48 files this way when the merged output was decoded.
      */

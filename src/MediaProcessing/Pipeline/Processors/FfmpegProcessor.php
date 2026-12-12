@@ -133,7 +133,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
 
         $buildCommandResult = $this->buildRemuxCommand($taskRunFile, $targetContainer)->log($this->resultHandler, __METHOD__);
         if ($buildCommandResult->isFailure()) {
-            return Result::commandFailure('Failed to build remux command: ' . $buildCommandResult->getMessage());
+            return Result::commandFailure('Failed to build remux command: ' . $buildCommandResult->getMessage())->withCause($buildCommandResult);
         }
 
         $command = $buildCommandResult->getValue();
@@ -145,7 +145,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             if ($interrupted) {
                 $this->cleanup();
             }
-            return Result::commandFailure('Remuxing failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Remuxing failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         $unread = $this->unreadSource();
         if ($unread !== null && !$isRepair) {

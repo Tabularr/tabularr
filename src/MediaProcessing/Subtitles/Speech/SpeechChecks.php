@@ -325,7 +325,7 @@ class SpeechChecks
             return null;
         }
 
-        return $this->align($kept, $cues, $row->speeds, forVerdict: true);
+        return $this->align($kept, $cues, $row->speeds);
     }
 
     /**
@@ -340,19 +340,17 @@ class SpeechChecks
     }
 
     /**
-     * The check of cues against a profile. A check whose verdict New Subtitles shows lines up only
-     * the cues that overlap no other cue and leaves a change as no change only within
-     * {@see SpeechAligner::VERDICT_UNCHANGED_MS}, so a subtitle half a second early or late is
-     * never shown in sync. A check for a task a person started, which Sync to Audio writes the
-     * change of, keeps every spoken line and {@see SpeechAligner::UNCHANGED_MS}.
+     * The check of cues against a profile, the same for the verdict New Subtitles shows and for a
+     * task a person started, whose change Sync to Audio writes. It lines up only the cues that
+     * overlap no other cue and leaves a change as no change only within
+     * {@see SpeechAligner::VERDICT_UNCHANGED_MS}, so a subtitle half a second early or late is never
+     * shown in sync, and a sync moves every subtitle the check shows early or late.
      *
      * @param list<SubtitleSpeed>|null $speeds
      */
-    private function align(SpeechProfile $profile, CueList $cues, ?array $speeds = null, bool $forVerdict = false): SpeechCheck
+    private function align(SpeechProfile $profile, CueList $cues, ?array $speeds = null): SpeechCheck
     {
-        $alignment = $forVerdict
-            ? $this->aligner->align($profile->forAligner(), $cues, $speeds, speechLinesOnly: true, unchangedMs: SpeechAligner::VERDICT_UNCHANGED_MS)
-            : $this->aligner->align($profile->forAligner(), $cues, $speeds);
+        $alignment = $this->aligner->align($profile->forAligner(), $cues, $speeds, speechLinesOnly: true, unchangedMs: SpeechAligner::VERDICT_UNCHANGED_MS);
         $last = 0;
         foreach ($cues->cues as $cue) {
             $last = max($last, $cue->startMs);

@@ -16,6 +16,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\Library\EpisodeGuard\HeldEpisodesRead;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
 use App\MediaServer\EpisodeOrders\KeptOrderRead;
@@ -207,8 +208,9 @@ class SetEpisodeOrderPreview
      * What the server shows of the series by the read the dialog kept, as a card's cell and panel
      * count it, or null where no read is kept, it holds no episode of the series, or a sync stored a
      * change to one of the series' episodes there after it, because the newer read is the count.
+     * With `$read` the episodes the series' files hold are read once for the request that made it.
      */
-    public function keptShows(Connection $connection, int $titleId): ?EpisodeServerShows
+    public function keptShows(Connection $connection, int $titleId, ?HeldEpisodesRead $read = null): ?EpisodeServerShows
     {
         $rowId = $this->connections->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
         if ($rowId->isFailure()) {
@@ -220,7 +222,7 @@ class SetEpisodeOrderPreview
         if ($state === null || $synced === null || $synced->isFailure() || $synced->getValue() > $state->readAt) {
             return null;
         }
-        $plan = $this->keptShownNow($connection, $titleId);
+        $plan = $this->keptShownNow($connection, $titleId, $read);
         $shows = $plan === null ? null : EpisodeServerShows::ofKeptRead($plan, $connection->name, OrderServer::labelOf($connection), $rowId->getValue(), $connection->type, $this->review->readsHints($connection->type));
         $at = $shows === null ? '' : $this->applyingAt($connection, $titleId);
 
@@ -243,17 +245,19 @@ class SetEpisodeOrderPreview
      * The row of a card drawn on its own, with each media server whose newest read of the series is
      * the one the dialog kept counted from that read, so the season table's cell and the server's
      * panel under it read one count. A server whose kept read is older than a sync's change, or gives
-     * no count, keeps what the sync stored.
+     * no count, keeps what the sync stored. The episodes the series' files hold are read once for
+     * the card, however many servers and libraries count them.
      */
     public function withKeptReads(EpisodeOrderReviewRow $row): EpisodeOrderReviewRow
     {
         if ($row->keptReads === []) {
             return $row;
         }
+        $read = new HeldEpisodesRead();
         $kept = [];
         foreach ($row->usedBy as $user) {
             $connection = in_array($user->connectionId, $row->keptReads, true) && $user->connectionKey !== '' ? $this->keptConnection($user->connectionKey) : null;
-            $shows = $connection === null ? null : $this->keptShows($connection, $row->titleId);
+            $shows = $connection === null ? null : $this->keptShows($connection, $row->titleId, $read);
             if ($shows !== null) {
                 $kept[$user->connectionId] = $shows;
             }
@@ -267,9 +271,10 @@ class SetEpisodeOrderPreview
      * the server is asked nothing: the server's episodes of the series, each judged against the
      * episode Tabularr knows its file holds, as a plan that lists no order. Null when no read of the
      * series is kept, or the kept read lacks the server's episodes. A connection without an address
-     * or a key still counts, because nothing is asked of its server.
+     * or a key still counts, because nothing is asked of its server. With `$read` the episodes the
+     * series' files hold are read once for the request that made it.
      */
-    public function keptShownNow(Connection $connection, int $titleId): ?EpisodeOrderPlan
+    public function keptShownNow(Connection $connection, int $titleId, ?HeldEpisodesRead $read = null): ?EpisodeOrderPlan
     {
         $server = $this->servers->forKeptRead($connection);
         $targets = $server === null ? null : $this->targets->targets($connection, [$titleId])->log($this->resultHandler, __METHOD__);
@@ -283,7 +288,7 @@ class SetEpisodeOrderPreview
         $orders = $this->servers->kept($server, $this->kept, $this->resultHandler, $rowId->getValue(), $keptRead, time(), keptOnly: true);
         $through = $this->servers->through($server, $orders);
         $shows = $this->planner->shows($through, $target)->log($this->resultHandler, __METHOD__);
-        $plan = $shows->isFailure() ? null : $this->planner->shownNow($through, $target, $shows->getValue())->log($this->resultHandler, __METHOD__);
+        $plan = $shows->isFailure() ? null : $this->planner->shownNow($through, $target, $shows->getValue(), $read)->log($this->resultHandler, __METHOD__);
 
         return $plan === null || $plan->isFailure() || $orders->lacked() ? null : $plan->getValue();
     }

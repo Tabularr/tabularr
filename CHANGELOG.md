@@ -2817,6 +2817,32 @@ All notable changes to this project are documented here. The format follows
   stayed on Sonarr's old episode and Choose Episodes could not offer it. Get Latest from Media
   Managers now forgets such a file once it has read the whole series from Sonarr, and changes
   nothing for a series it could not read completely.
+- **Performance — An Episode Matching card of a long series opens at once.** The card of a long
+  series that Set Episode Order had read from a media server took seconds to open, and longer for
+  each library and each media server that showed the series, because Tabularr read every episode the
+  providers list for the series once for each episode its files hold. It now reads them once for the
+  card, so the card of a series with 2,700 episodes opens in a fraction of a second and shows what
+  it showed before.
+- **Processing — Sync to Audio moves every subtitle New Subtitles shows early or late, and keeps the
+  signs with their lines.** Sync to Audio checked a subtitle with every spoken line and half a second
+  of room, so a row that read Lines 0.3 s early led to a sync that moved no line, and a subtitle with
+  signs could be moved by minutes or given a wrong speed. It now checks as New Subtitles does, moves a
+  sign or a song with the line nearest it in time, and leaves lines less than a quarter of a second
+  early as they are, which the green check's tooltip says.
+- **Tasks — A canceled or stopped run no longer leaves its unfinished output beside the file.** A
+  run that was canceled, or whose worker was stopped, while it remuxed a file left the half-written
+  copy, as large as the file, in the hidden `.tmp` folder beside it until the daily cleanup a day
+  later. Tabularr now removes it when the run is canceled, when it finds a run whose worker is gone,
+  and when it starts, and it removes only the files it wrote there.
+- **Diagnostics — One fault is one row on the Events page.** A fault that several parts of
+  Tabularr report in turn, each adding what it was doing, such as Fix IsStreamable on a file with no
+  readable index, showed one Error row for each part. The Events page now shows one row that says
+  all of it, and the log files keep every line.
+- **Tasks — A run that may not write its files says why.** A run that skipped every file because
+  Tabularr could not write to the library folder ended with "library access is read only", and its
+  row on the Events page said only that 0 files were checked. Both now say that Tabularr may not write
+  to the files and give the reason each file reports, such as a library folder Tabularr cannot write
+  to, a library set to read only, or the Library Access setting.
 - **UI — The dialog of the files a media server shows wrong reads the server again after a rename.**
   After Rename in Sonarr, or a sync that finds a series' files at new paths, Tabularr kept using what
   it had read of the series before, under the old file names, so the dialog matched no file and the

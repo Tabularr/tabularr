@@ -60,6 +60,20 @@ final class SpeechCheckWords
     }
 
     /**
+     * What New Subtitles adds to the green check of a subtitle the audio found in sync, or '' for
+     * any other check. Sync to Audio leaves an answer within {@see SpeechAligner::VERDICT_UNCHANGED_MS}
+     * of no change as it is, the window that calls a subtitle in sync, and a subtitle in sync
+     * measures up to about 200 ms early, so lines less than a quarter of a second early stay where
+     * they are, which a person who means to move them reads before opening it.
+     */
+    public static function syncLeavesIt(SpeechCheck $check): string
+    {
+        return $check->kind() === SpeechCheckKind::InSync
+            ? 'Sync to Audio leaves lines less than a quarter of a second early as they are.'
+            : '';
+    }
+
+    /**
      * Why a check found no change to write, as a clause, such as "the audio does not line it up
      * clearly", for a refusal's callout and for the reason a task leaves a file as it was.
      */

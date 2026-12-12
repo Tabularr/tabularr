@@ -298,7 +298,7 @@ final class Logger implements LoggerInterface
     /**
      * @param string|string[] $messages
      */
-    public function log(LogLevel $level, string|array $messages, ?string $category = null, ?string $origin = null, ?string $subtype = null): void
+    public function log(LogLevel $level, string|array $messages, ?string $category = null, ?string $origin = null, ?string $subtype = null, ?EventChain $chain = null): void
     {
         // Ahead of every gate, because a line no channel writes still shows that the run works.
         $this->liveSink?->markActive();
@@ -369,11 +369,11 @@ final class Logger implements LoggerInterface
             // holding one, would otherwise each be a row, one of them reading `Break.mkv"`.
             $eventPerLine = $eventAllows && count($messages) === 1;
             foreach ($messages as $message) {
-                $this->emit($level, $message, $timestamp, $persistAllows, $captureAllows, $eventPerLine, $liveAllows, $category, $origin, $subtype);
+                $this->emit($level, $message, $timestamp, $persistAllows, $captureAllows, $eventPerLine, $liveAllows, $category, $origin, $subtype, $chain);
             }
             if ($eventAllows && !$eventPerLine && $messages !== []) {
                 $this->dispatch(
-                    new LogRecord($level, LogText::joined($messages), $timestamp, $this->sourceTag, $this->pid, $category, $origin, $subtype),
+                    new LogRecord($level, LogText::joined($messages), $timestamp, $this->sourceTag, $this->pid, $category, $origin, $subtype, eventChain: $chain),
                     false,
                     false,
                     true,
@@ -474,9 +474,10 @@ final class Logger implements LoggerInterface
         ?string $category,
         ?string $origin,
         ?string $subtype,
+        ?EventChain $chain = null,
     ): void {
         $this->dispatch(
-            $this->record($level, $message, $timestamp, $category, $origin, $subtype),
+            $this->record($level, $message, $timestamp, $category, $origin, $subtype, $chain),
             $persistAllows,
             $captureAllows,
             $eventAllows,
@@ -485,7 +486,7 @@ final class Logger implements LoggerInterface
     }
 
     /** Stamps one durable message line with this process's identity and the next sequence. */
-    private function record(LogLevel $level, string $message, string $timestamp, ?string $category, ?string $origin, ?string $subtype): LogRecord
+    private function record(LogLevel $level, string $message, string $timestamp, ?string $category, ?string $origin, ?string $subtype, ?EventChain $chain = null): LogRecord
     {
         return new LogRecord(
             $level,
@@ -499,6 +500,7 @@ final class Logger implements LoggerInterface
             jobId: $this->jobIdProvider !== null ? ($this->jobIdProvider)() : 0,
             sequence: ++$this->recordSequence,
             requestId: $this->requestIdProvider !== null ? ($this->requestIdProvider)() : '',
+            eventChain: $chain,
         );
     }
 
