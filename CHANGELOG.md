@@ -33,6 +33,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — The Set Episode Order dialog names another Plex server that reads the same .plexmatch file.**
+  Setting an order in Plex empties the .plexmatch file Tabularr wrote for the series. When another
+  connected Plex server reads the same folder, the dialog now names that server and says that it then
+  shows those files as the wrong episode.
+
 - **Docs — The website's home page shows Sync to Audio under New Subtitles.** A row says what Sync to
   Audio in Edit Subtitles does, beside a picture of a real check that moves every line of a subtitle
   22.2 seconds earlier to where people speak.
@@ -551,6 +556,11 @@ All notable changes to this project are documented here. The format follows
   least 85%, a lead of at least 10 points, and a name that scores at least 90%.
 
 ### Changed
+
+- **Processing — Write .plexmatch Files plans from what the last sync of Plex stored.** Each sync of a
+  Plex server keeps the episode number Plex lists for each file, and Write .plexmatch Files now plans
+  from those numbers instead of reading each series from Plex again. A series that Plex shows in
+  another order than the one its last sync stored is still read from Plex.
 
 - **Library — A file named for another episode than the one Sonarr has it under waits for you to
   check it.** Sonarr names a file when it imports it and never renames it on its own, so such a name
@@ -2658,6 +2668,23 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Connections — Set Episode Order in Media Servers leaves a series whose server item now belongs to
+  another show.** When a person matched a series in Plex, Jellyfin, or Emby to another show after
+  Tabularr last read the server, the task set the order on that other show and kept the change, and its
+  Undo, under the series. It now sets nothing on such an item and says in the task's result that the
+  server now matches the series to another show.
+- **Tasks — A media server is read again one minute after Set Episode Order, as promised.** When a set
+  added a read while a run of Finish Media Server Reads waited in the queue, the read waited for that
+  run, up to about 10 minutes. The waiting run now starts when the new read falls due.
+- **Connections — A media manager sync releases titles only on a complete answer.** The one title of a
+  Sonarr, Radarr, or Lidarr connection that holds one title is now released when the manager no longer
+  lists it, and an answer that failed in part releases no title. A sync that keeps every title logs
+  one warning instead of two.
+- **UI — A media server that shows a series by its file names alone is Not known, never All correct.**
+  When Plex, Jellyfin, or Emby holds no episode ID for any episode of a series, Tabularr cannot tell
+  which episode it shows for each file, yet its cell on the Episode Matching page said All correct. The
+  cell now counts those files as not known.
 
 - **UI — Set Episode Order never calls a file right when the server will show another episode.** Where
   a file's own name names its episode and Sonarr numbers another, as in a series whose files carry the

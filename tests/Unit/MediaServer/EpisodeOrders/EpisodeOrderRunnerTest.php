@@ -112,6 +112,71 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertSame(['Some Show' => 'The series changed in Plex while the run was going on.'], $report->left);
     }
 
+    /**
+     * 519 4: a person matched the Plex item of the series to another show between the last read
+     * and Set Order, which gives the item another GUID, so the run sets nothing on it and says why,
+     * and keeps no change under the other show, where no Undo of this series would find it.
+     */
+    public function testAnItemMatchedToAnotherShowSinceTheLastReadIsLeftAndKeepsNoChange(): void
+    {
+        $this->orders->guid = 'plex://show/aaaa0874705e7a001e6ddd99';
+
+        $report = $this->setOrder('order:tvdbDvd');
+
+        self::assertSame([], $this->orders->asked);
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show.'], $report->left);
+        self::assertNull($this->changes()->find(2, 'server-a', $this->orders->guid)->getValue());
+    }
+
+    /**
+     * 519 4: IDs of TMDB or TheTVDB that the item holds now and that all differ from the ones the
+     * last read stored say the item was matched to another show, and one that agrees keeps it, as
+     * when a provider merged the series' ID into another one of the same show.
+     */
+    public function testTheItemsIdsTellWhetherItStillBelongsToTheSeries(): void
+    {
+        $this->exec("UPDATE mediaserver_titles SET tmdb_id = 10, tvdb_id = 20 WHERE remote_id = '900'");
+        $this->orders->ids = ['tmdb' => '11', 'tvdb' => '21'];
+
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show.'], $this->setOrder('order:tvdbDvd')->left);
+        self::assertSame([], $this->orders->asked);
+
+        $this->orders->ids = ['tmdb' => '11', 'tvdb' => '20'];
+        self::assertSame(['Some Show'], $this->setOrder('order:tvdbDvd')->set);
+        self::assertSame(['set 900 tvdbDvd'], $this->orders->asked);
+    }
+
+    /**
+     * 527 1, found on the lab: Plex 1.43 matched to another show keeps the TMDB and TVDB IDs of the
+     * show before until it reads the new show's metadata, so a GUID of Plex's own agent that changed
+     * says the item moved even while its IDs still agree.
+     */
+    public function testAPlexGuidOfTheSameAgentThatChangedSaysTheItemMovedWhateverItsIds(): void
+    {
+        $this->exec("UPDATE mediaserver_titles SET tmdb_id = 10, tvdb_id = 20 WHERE remote_id = '900'");
+        $this->orders->ids = ['tmdb' => '10', 'tvdb' => '20'];
+        $this->orders->guid = 'plex://show/bbbb0874705e7a001e6ddd99';
+
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show.'], $this->setOrder('order:tvdbDvd')->left);
+        self::assertSame([], $this->orders->asked);
+    }
+
+    /**
+     * 519 4: Jellyfin and Emby keep their own ID for an item that Identify matched to another show,
+     * so its IDs of TMDB and TheTVDB alone tell it, and the run sets nothing on it.
+     */
+    public function testAJellyfinItemIdentifiedAsAnotherShowIsLeft(): void
+    {
+        $this->exec("UPDATE mediaserver_titles SET tvdb_id = 20 WHERE remote_id = '900'");
+        $this->orders->numbersByFile = true;
+        $this->orders->ids = ['tvdb' => '31'];
+
+        $report = $this->setOrder('order:tvdbDvd');
+
+        self::assertSame([], $this->orders->asked);
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show.'], $report->left);
+    }
+
     public function testAnOrderIsSetAndTheOneFromBeforeIsKept(): void
     {
         $report = $this->setOrder('order:tvdbDvd');

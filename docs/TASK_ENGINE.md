@@ -586,7 +586,10 @@ the run is `running` with no stop asked, so a Stop that came first ends the run 
 worker then publishes the `queued` progress event with that checklist, which changes the run's
 row and its Stages list in place on every open page, and the run holds no worker and no place
 under Max Parallel Workers while it waits. The drain
-claims it again once `not_before` passes.
+claims it again once `not_before` passes. Work that falls due before that time moves the wait
+sooner through `TaskQueueRepository::wakeWaitingRuns()`, which changes only a queued run with no
+stop asked that would look later, as `FinishMediaServerReadsDuty` does for a series read, see
+SCHEDULING.md "Media server follow-up reads".
 
 A run claimed again keeps its first `started_at`, because `markClaimedRunning()` writes it only
 when it is empty, and `RunWait::beginRun()` tells the worker and the task that the run is looking

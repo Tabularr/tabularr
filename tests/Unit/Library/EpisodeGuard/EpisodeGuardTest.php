@@ -369,9 +369,9 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $repository = $this->repository();
 
         self::assertSame([1 => [
-            ['connectionId' => 5, 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0, 'specials' => 0],
-            ['connectionId' => 2, 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1, 'specials' => 0],
-        ]], $repository->seriesOnServers([1, 2], ShownEpisodeKind::cases())->getValue(), 'Emby is off, and series 2 no server holds.');
+            ['connectionId' => 5, 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0, 'specials' => 0, 'unknown' => 1],
+            ['connectionId' => 2, 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1, 'specials' => 0, 'unknown' => 0],
+        ]], $repository->seriesOnServers([1, 2], ShownEpisodeKind::cases())->getValue(), 'Emby is off, series 2 no server holds, and Jellyfin holds no episode ID of the series, so the file it does not show wrong is not known.');
         self::assertSame(0, $repository->seriesOnServers([1], [ShownEpisodeKind::Another])->getValue()[1][1]['unmatched'], 'A kind that is off counts no file.');
 
         self::assertSame(1, $repository->hide([ShownEpisodeKind::Unmatched], null, 1)->getValue());
@@ -380,6 +380,35 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
             ['files' => 0, 'another' => 0, 'unmatched' => 0],
         ), 'A hidden file is still shown by the server, but not counted wrong.');
         self::assertSame([], $repository->seriesOnServers([], ShownEpisodeKind::cases())->getValue());
+    }
+
+    /**
+     * 519 13: a server that shows each file of a series by its file name, with no episode ID for
+     * any file of the series, tells nothing of which episode it shows, so every file it shows is one
+     * Tabularr cannot tell, and its cell never says All correct. Emby, Jellyfin, and Plex are counted
+     * alike. A server that holds an ID for one file of the series is judged by the wrong episode
+     * guard, so its other files count as nothing here.
+     */
+    public function testAServerThatShowsEveryFileByItsNameAloneCountsThemNotKnown(): void
+    {
+        $now = self::NOW;
+        $this->exec('DELETE FROM mediaserver_entries');
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Jellyfin', 'jellyfin'), (6, 'emby-6', 'Emby', 'emby')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, tvdb_id, created_at, updated_at) VALUES
+            (1, 5, 'jellyfin', 'tv', 'j1', 20, '{$now}', '{$now}'), (1, 6, 'emby', 'tv', 'e1', 20, '{$now}', '{$now}')");
+        foreach ([101, 102, 103] as $entryId) {
+            $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, guid, title, created_at, updated_at) VALUES
+                ({$entryId}, 6, 'emby', 'tv', 'e{$entryId}', '323168-{$entryId}', 'Some Show - S01E0" . ($entryId - 100) . "', '{$now}', '{$now}'),
+                ({$entryId}, 2, 'plex', '7', 'p{$entryId}', 'com.plexapp.agents.none://{$entryId}', 'Episode " . ($entryId - 100) . "', '{$now}', '{$now}'),
+                ({$entryId}, 5, 'jellyfin', 'tv', 'j{$entryId}', NULL, 'Episode " . ($entryId - 100) . "', '{$now}', '{$now}')");
+        }
+        $this->exec("UPDATE mediaserver_entries SET tvdb_id = 7 WHERE remote_id = 'j101'");
+        $this->check();
+
+        $servers = array_column($this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1], null, 'name');
+
+        self::assertSame(['Emby' => 3, 'Jellyfin' => 0, 'Plex' => 3], array_map(static fn(array $server): int => $server['unknown'], $servers));
+        self::assertSame([], $this->rows('SELECT id FROM mediaserver_entries WHERE shown_episode IS NOT NULL AND connection_id IN (2, 6)'), 'The guard still marks none of the files shown by name alone.');
     }
 
     /**

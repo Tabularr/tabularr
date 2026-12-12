@@ -6,6 +6,8 @@ namespace App\Tasks\System;
 
 use App\Core\Background\BackgroundDuty;
 use App\Core\Models\Result;
+use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\OrderFollowUps;
@@ -13,6 +15,7 @@ use App\MediaServer\Sync\MediaServerOwedReads;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Jobs\TaskQueueRepository;
 use Override;
 
 /**
@@ -21,7 +24,10 @@ use Override;
  *
  * The due times live on the pending rows, so no job exists while a read waits and the task
  * starts as soon as it appears. A pass launches nothing while a run of the task is unfinished,
- * because that run settles the rows it reads and the next pass sees what is left.
+ * because that run settles the rows it reads and the next pass sees what is left. A run that waits
+ * in the queue for its next series is woken instead when a new Set Episode Order adds a read that
+ * falls due before the run would look, so the read 1 minute after a change happens at 1 minute
+ * rather than when the run's earlier wait ends, up to about 10 minutes later.
  */
 final class FinishMediaServerReadsDuty implements BackgroundDuty
 {
@@ -36,6 +42,8 @@ final class FinishMediaServerReadsDuty implements BackgroundDuty
         private readonly TaskJobRepository $jobs,
         private readonly MonotonicClock $clock,
         private readonly ResultHandler $handler,
+        private readonly TaskQueueRepository $queue,
+        private readonly DateFormatterFactory $dateFormatters,
     ) {}
 
     #[Override]
@@ -64,8 +72,11 @@ final class FinishMediaServerReadsDuty implements BackgroundDuty
         // count, and the plan's reads cost a pass over all of them.
         $taskKey = $this->taskRegistry->keyFor(FinishMediaServerReadsSystemTask::class);
         $active = $this->jobs->countActiveByTaskKey($taskKey)->log($this->handler, __METHOD__);
-        if ($active->isFailure() || $active->getValue() > 0) {
+        if ($active->isFailure()) {
             return Result::noOp();
+        }
+        if ($active->getValue() > 0) {
+            return $this->wakeTheWaitingRun($taskKey);
         }
         $plan = $this->owedReads->nextFollowUp();
         $orders = $this->orderFollowUps->firstDue();
@@ -84,6 +95,27 @@ final class FinishMediaServerReadsDuty implements BackgroundDuty
         ])->log($this->handler, __METHOD__);
 
         return $launched->isFailure() ? Result::noOp() : Result::success();
+    }
+
+    /**
+     * Brings the run that waits in the queue forward to the first series whose read falls due, where
+     * it would look later. Only the series of Set Episode Order are asked about, because reading when
+     * the next titles fall due costs a pass over every pending row, and the run reads those it finds
+     * due when it looks.
+     *
+     * @return Result<null>
+     */
+    private function wakeTheWaitingRun(string $taskKey): Result
+    {
+        $due = $this->orderFollowUps->firstDue();
+        if ($due === null) {
+            return Result::noOp();
+        }
+        $at = max(time(), $due);
+        $woken = $this->queue->wakeWaitingRuns($taskKey, DbClock::fromTimestamp($at), FinishMediaServerReadsSystemTask::waitLine($this->dateFormatters, $at))
+            ->log($this->handler, __METHOD__);
+
+        return $woken->isSuccess() && $woken->getValue() > 0 ? Result::success() : Result::noOp();
     }
 
     /** Nothing is held between passes. */

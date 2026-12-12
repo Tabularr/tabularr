@@ -83,7 +83,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
         'src/MediaServer/MetadataLocks/LockTargetRepository.php' => [3, self::WRITE_BACK],
         'src/MediaServer/NfoReads/NfoReadServers.php' => [1, self::WRITE_BACK],
         'src/MediaServer/Plexmatch/PlexmatchNoLineRepository.php' => [1, 'It fingerprints the one Plex connection a remembered run without a line names, to tell whether that connection changed the series since the run.'],
-        'src/MediaServer/Plexmatch/PlexmatchSeriesRepository.php' => [2, 'It joins each row to its connection on enabled = 1 and deleted_at IS NULL, which is the rule written out.'],
+        'src/MediaServer/Plexmatch/PlexmatchSeriesRepository.php' => [5, 'It joins each row to its connection on enabled = 1 and deleted_at IS NULL, which is the rule written out, or reads only the one connection its caller names, a Plex server a run of Write .plexmatch Files asks about.'],
         'src/MediaServer/Repositories/MediaServerAnotherWorkRepository.php' => [1, self::OWN_WORK],
         'src/MediaServer/Repositories/MediaServerDataPurge.php' => [8, self::PURGE],
         'src/MediaServer/Repositories/MediaServerEntryRepository.php' => [2, self::OWN_WORK],
