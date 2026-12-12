@@ -253,7 +253,8 @@ class MatchesOverview implements SharedCountSource
 
     /**
      * How many series each half of Media Server: No Match holds, how many files the media servers
-     * show wrong in all, of the kinds that are on, and each media server with its counts.
+     * show as the wrong episode or as none in all, each server's file once for that server, as the
+     * total of their episodes counts them, and each media server with its counts.
      *
      * @return Result<array{groups: array<string, int>, files: int, servers: list<array{name: string, shown: int, wrong: int}>}>
      */
@@ -262,10 +263,6 @@ class MatchesOverview implements SharedCountSource
         $servers = $this->wrong->servers();
         if ($servers->isFailure()) {
             return $servers;
-        }
-        $all = $this->wrong->counts();
-        if ($all->isFailure()) {
-            return $all;
         }
         $split = $this->orders->serverGroups($this->wrong->kinds());
         if ($split->isFailure()) {
@@ -278,7 +275,7 @@ class MatchesOverview implements SharedCountSource
 
         return Result::successWithArray([
             'groups'  => $groups,
-            'files'   => array_sum($all->getValue()),
+            'files'   => array_sum(array_column($servers->getValue(), 'wrong')),
             'servers' => array_map(static fn(array $server): array => ['name' => $server['name'], 'shown' => $server['shown'], 'wrong' => $server['wrong']], $servers->getValue()),
         ], 'Media servers counted.', LogLevel::Debug);
     }

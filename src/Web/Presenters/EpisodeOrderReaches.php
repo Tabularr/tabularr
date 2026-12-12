@@ -45,10 +45,11 @@ final class EpisodeOrderReaches
     private const string READS_NFO = 'A Plex library that holds this series reads NFO files, which a .plexmatch file turns off.';
 
     /**
-     * What a panel says of an order whose files stand at their own numbers once the files that wait
-     * for a person are checked, with no count, because the panel repeats nothing the card shows.
+     * Why a panel cannot tell yet what its order needs while files of the order wait for a person,
+     * which ends the panel's sentence, with no count, because the panel repeats nothing the card
+     * shows, and which the panel leaves out where the card's note says it already.
      */
-    public const string WAITS_FOR_A_PERSON = 'Tabularr cannot tell yet whether every file has its own episode number in this order, because some files wait for a person to choose their episodes in Compare Episodes.';
+    public const string WAITS_FOR_A_PERSON = ', because some files wait for a person to choose their episodes in Compare Episodes.';
 
     /**
      * The panels of the order on the row's line `$card`, or none when the row has no such line.
@@ -72,6 +73,11 @@ final class EpisodeOrderReaches
                 $panels[] = self::displayOrder($row, $server, $line, $card);
             }
         }
+        // The servers whose own panel offers to set the card's order, the only ones the Files on Disk panel tells a person to set it in.
+        $settable = array_values(array_unique(array_map(
+            static fn(EpisodeOrderReach $panel): string => $panel->name,
+            array_filter($panels, static fn(EpisodeOrderReach $panel): bool => $panel->place === EpisodeOrderReach::SERVER && $panel->action === EpisodeOrderPanelAction::SetInPlex),
+        )));
         $manager = self::manager($row, $card);
         if ($manager !== null) {
             $panels[] = $manager;
@@ -79,7 +85,7 @@ final class EpisodeOrderReaches
         if ($plex !== []) {
             $panels[] = self::plexmatch($row, $card);
         }
-        $panels[] = self::files($row, $card);
+        $panels[] = self::files($row, $card, $settable);
         $panels[] = self::provider($row, $line, $tvdb);
 
         return $panels;
@@ -187,20 +193,24 @@ final class EpisodeOrderReaches
     }
 
     /**
-     * Which files a media server would show as the right episode in an order, such as "each file
-     * that matches this order" or "every file", without a count, because the season table's
-     * Matches on Disk column counts them on the order's row.
+     * What a media server would show in an order before Tabularr has read the server's own list of
+     * it, such as "Plex would show every file at its own episode number.", without a count, because
+     * the season table's Matches on Disk column counts them on the order's row. It says where the
+     * order puts the files and never that the server shows them right, because the count rests on
+     * Tabularr's matches, some of which may rest on a file's number alone, and nothing compared an
+     * episode ID the server would show; the panel says how many it would show right once the Set
+     * dialog has read the list, {@see OrderPrediction}.
      */
-    private static function atNumber(EpisodeOrderLine $line): string
+    private static function atNumber(string $server, EpisodeOrderLine $line): string
     {
         $total = $line->total();
         $fitting = $line->score?->fitting() ?? 0;
 
-        return match (true) {
-            $total === 1 && $fitting === 1 => 'the file',
-            $fitting === $total            => 'every file',
-            $fitting === 0                 => 'no file',
-            default                        => 'each file that matches this order',
+        return $server . ' would show ' . match (true) {
+            $total === 1 && $fitting === 1 => 'the file at its own episode number.',
+            $fitting === $total            => 'every file at its own episode number.',
+            $fitting === 0                 => 'no file at its own episode number.',
+            default                        => 'each file that matches this order at its own episode number.',
         };
     }
 
@@ -246,7 +256,7 @@ final class EpisodeOrderReaches
             if ($no !== null) {
                 return $panel($no[0], $no[1]);
             }
-            $would = $server->name . ' would show ' . self::atNumber($line) . ' as the right episode.';
+            $would = self::atNumber($server->name, $line);
             $reach = $failed !== ''
                 ? $panel(EpisodeOrderReach::ACTION, $failed, EpisodeOrderPanelAction::SetInPlex, $wish)
                 : $panel(EpisodeOrderReach::ACTION, $would, EpisodeOrderPanelAction::SetInPlex, $wish, $server->connectionKey !== '');
@@ -368,7 +378,7 @@ final class EpisodeOrderReaches
             $failed = $server->line === $card && $server->state === EpisodeOrderUser::FAILED ? $server->why : '';
             $reach = $failed !== ''
                 ? $panel(EpisodeOrderReach::ACTION, $failed, EpisodeOrderPanelAction::SetInPlex, $wish)
-                : $panel(EpisodeOrderReach::ACTION, $server->name . ' would show ' . self::atNumber($line) . ' as the right episode.', EpisodeOrderPanelAction::SetInPlex, $wish)->predicting($server->connectionKey !== '');
+                : $panel(EpisodeOrderReach::ACTION, self::atNumber($server->name, $line), EpisodeOrderPanelAction::SetInPlex, $wish)->predicting($server->connectionKey !== '');
             // Emby keeps a watched mark on the episode number, and its Absolute order gives the files
             // of a later season the numbers of season one's (lab, 2026-12-07).
             if ($type === 'Emby' && str_starts_with($line->value, 'absolute:') && count(array_filter(array_keys($row->onDisk), static fn(int $season): bool => $season >= 1)) > 1) {
@@ -423,7 +433,7 @@ final class EpisodeOrderReaches
             return self::plexmatchFits($row, $card, $facts, $panel);
         }
         if ($line->waitsForAPerson()) {
-            return $panel(EpisodeOrderReach::NOT_KNOWN, self::waitsForAPerson($row, $line));
+            return $panel(EpisodeOrderReach::NOT_KNOWN, self::waitsForAPerson($row, $line, 'Tabularr cannot tell yet whether Plex needs .plexmatch hints for this order'));
         }
         if ($facts->ordersDiffer) {
             return $panel(EpisodeOrderReach::NOT_POSSIBLE, self::LIBRARIES_DIFFER);
@@ -485,12 +495,16 @@ final class EpisodeOrderReaches
      * The Files on Disk panel. Rename Files to Episode Order gives the files the numbers of the order
      * Tabularr numbers the series by, TMDB's or TVDB's, so it is offered on that order alone, once
      * Tabularr has its episodes, and says before its button which media servers that show the series
-     * in another order would show fewer files right after it. It says what the task would do, from
-     * the plan of the series the card drew with it: where the run would leave every file as it is,
-     * such as when two files would take one number, it is Not possible with the reason and offers no
-     * rename, and otherwise it counts the files the run renames.
+     * in another order would show fewer files right after it. It tells a person to set the order in
+     * those servers too only for the ones in `$settable`, whose own panel offers the set, because a
+     * panel never tells a person to do what another panel of the card says is not possible. It says
+     * what the task would do, from the plan of the series the card drew with it: where the run would
+     * leave every file as it is, such as when two files would take one number, it is Not possible
+     * with the reason and offers no rename, and otherwise it counts the files the run renames.
+     *
+     * @param list<string> $settable The names of the servers whose panel offers to set the card's order.
      */
-    private static function files(EpisodeOrderReviewRow $row, int $card): EpisodeOrderReach
+    private static function files(EpisodeOrderReviewRow $row, int $card, array $settable): EpisodeOrderReach
     {
         $panel = static fn(string $state, string $why, ?EpisodeOrderPanelAction $action = null): EpisodeOrderReach => new EpisodeOrderReach(EpisodeOrderReach::FILES, 'Files on Disk', $state, $why, $action);
         $line = $row->lines[$card];
@@ -502,7 +516,7 @@ final class EpisodeOrderReaches
             return $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
         }
         if ($line->waitsForAPerson()) {
-            return $panel(EpisodeOrderReach::NOT_KNOWN, self::waitsForAPerson($row, $line));
+            return $panel(EpisodeOrderReach::NOT_KNOWN, self::waitsForAPerson($row, $line, 'Tabularr cannot tell yet whether the files need a rename to this order'));
         }
         if ($row->managedBy !== '') {
             // The rename stays in view, turned off, with what a person does in Sonarr to turn it on, which Tabularr never does for them.
@@ -531,8 +545,15 @@ final class EpisodeOrderReaches
         if ($warn === '') {
             return $rename;
         }
+        $named = [...$fewer['would'], ...$fewer['may']];
+        $set = array_values(array_intersect($named, $settable));
 
-        return $rename->withWarn($warn . (count($fewer['would']) + count($fewer['may']) === 1 ? ' Set this order in it too.' : ' Set this order in them too.'));
+        return $rename->withWarn($warn . match (true) {
+            $set === []                 => '',
+            count($set) < count($named) => ' Set this order in ' . ListWords::joined($set) . ' too.',
+            count($set) === 1           => ' Set this order in it too.',
+            default                     => ' Set this order in them too.',
+        });
     }
 
     /**
@@ -625,12 +646,15 @@ final class EpisodeOrderReaches
     }
 
     /**
-     * Why a panel says Not known while files of the order wait for a person, or '' where the card's
-     * note above the table says so already, {@see EpisodeOrderReviewRow::noteSaysFilesWait()}.
+     * The sentence of a panel that says Not known while files of the order wait for a person: what
+     * the panel cannot tell yet about the card's order, `$cannotTell`, and why, which it leaves out
+     * where the card's note above the table says so already,
+     * {@see EpisodeOrderReviewRow::noteSaysFilesWait()}, because a panel never repeats the note but
+     * still says in one sentence what it waits to tell.
      */
-    private static function waitsForAPerson(EpisodeOrderReviewRow $row, EpisodeOrderLine $line): string
+    private static function waitsForAPerson(EpisodeOrderReviewRow $row, EpisodeOrderLine $line, string $cannotTell): string
     {
-        return $row->noteSaysFilesWait($line) ? '' : self::WAITS_FOR_A_PERSON;
+        return $cannotTell . ($row->noteSaysFilesWait($line) ? '.' : self::WAITS_FOR_A_PERSON);
     }
 
     private static function provider(EpisodeOrderReviewRow $row, EpisodeOrderLine $line, bool $tvdb): EpisodeOrderReach
@@ -644,7 +668,7 @@ final class EpisodeOrderReaches
             return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
         }
         if ($line->waitsForAPerson()) {
-            return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_KNOWN, self::waitsForAPerson($row, $line));
+            return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_KNOWN, self::waitsForAPerson($row, $line, 'Tabularr cannot tell yet whether this order needs a correction on ' . $name));
         }
         if ($tvdb) {
             return $row->tvdbUrl === ''

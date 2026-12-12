@@ -190,7 +190,7 @@ final readonly class MatchesOverviewModel
             [],
             [],
             $shown,
-            'Your media servers show ' . CountFormatter::format(min($figures->wrongFiles, $shown)) . ' of their ' . CountFormatter::withNoun($shown, 'episode', 'episodes') . ' as the wrong episode.',
+            'Your media servers show ' . CountFormatter::format(min($figures->wrongFiles, $shown)) . ' of their ' . CountFormatter::withNoun($shown, 'episode', 'episodes') . ' as the wrong episode or as no episode.',
             self::serversSentence($figures->servers),
             $suggestion,
             ['series', 'series'],

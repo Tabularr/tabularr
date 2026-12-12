@@ -124,8 +124,10 @@ final class RenameInSonarrTest extends TestCase
             self::FOLDER . 'S01E04 - Pilot Light.mkv' => MediaManagerFileRename::rename(10, self::FOLDER . 'S01E04 - Pilot Light.mkv', self::FOLDER . 'S01E04 - Spooky Endings.mkv'),
         ];
 
-        self::assertTrue($this->service()->start(1, [102, 104])->isSuccess());
+        $started = $this->service()->start(1, [102, 104]);
+        self::assertTrue($started->isSuccess());
         self::assertSame([[104]], array_map(static fn(array $launch): mixed => $launch['media_file_ids'], $this->launched), 'Only the file Sonarr would name for its own episode is renamed.');
+        self::assertSame(['queued' => [104], 'left' => 1], $started->getValue(), 'The dialog is told that a file of its list was left out.');
     }
 
     private function preview(): RenameInSonarrPreview

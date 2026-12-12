@@ -56,12 +56,13 @@ final class MatchesOverviewTest extends TestCase
         $wrong = self::createStub(WrongEpisodeReview::class);
         $wrong->method('hiddenCount')->willReturn(Result::successWithInt(6));
         $wrong->method('servers')->willReturn(Result::successWithArray([['connectionId' => 1, 'name' => 'Plex Main', 'shown' => 500, 'wrong' => 15]]));
-        $wrong->method('counts')->willReturn(Result::successWithArray(['another' => 10, 'unmatched' => 5]));
+        // Review 542, F8: the lists count only the kinds Settings turns on and leave a hidden file out, while the servers step says what the servers show.
+        $wrong->method('counts')->willReturn(Result::successWithArray(['another' => 10]));
 
         $overview = self::overview(self::titlesWithNothingWaiting(), $orders, $wrong);
         $figures = $overview->figures()->getValue();
 
-        self::assertSame([['switch' => 2, 'needs' => 1], 15, [['name' => 'Plex Main', 'shown' => 500, 'wrong' => 15]]], [$figures->serverGroups, $figures->wrongFiles, $figures->servers]);
+        self::assertSame([['switch' => 2, 'needs' => 1], 15, [['name' => 'Plex Main', 'shown' => 500, 'wrong' => 15]]], [$figures->serverGroups, $figures->wrongFiles, $figures->servers], 'The files shown wrong are the servers\' own counts.');
         self::assertSame(6, $figures->hidden, 'Hidden counts the files a person hid beside the titles.');
         self::assertSame(['count' => 3, 'name' => 'Metadata Matches, 3 series wait under Media Server Matching'], $overview->waiting());
     }

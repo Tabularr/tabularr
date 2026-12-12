@@ -46,6 +46,9 @@ final class OrderPrediction
         $right = $total - $plan->files(static fn(PlannedEpisode $episode): bool => !in_array($episode->result, [OrderResult::StaysRight, OrderResult::BecomesRight], true));
         $wrong = $plan->notRight();
         $unknown = $total - $right - $wrong;
+        if ($total > 0 && $right === 0 && $wrong === 0) {
+            return 'Tabularr cannot tell whether ' . $server . ' would show ' . ($total === 1 ? 'the file' : 'the ' . CountFormatter::withNoun($total, 'file', 'files')) . ' as the right episode.';
+        }
 
         return $server . ' would show ' . match (true) {
             $total === 1 && $right === 1 => 'the file',

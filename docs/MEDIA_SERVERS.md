@@ -1327,7 +1327,12 @@ while another step shows, so Back keeps its scroll and every check and choice.
   or a new year and the same IDs, and `stillHolds()` then sees the move. The year counts because a
   remake often carries its original's title, so a move between the two changes only the GUID and
   the year. A new GUID under the same title, year, and IDs is written, as when Plex gives a show a
-  new GUID of its own, so a move between two shows of one title and one year is not seen. Once Plex reads the new show its IDs
+  new GUID of its own, so a sync does not see a move between two shows of one title and one year,
+  and `EpisodeOrderPlanner::plan()` sees it instead: the list of an order a Plex server reads for
+  the show is the new show's, and `EpisodeOrderPlanner::listsAnotherShow()` refuses the series where
+  that list holds none of the episodes of the files Tabularr knows, which the same show's list of
+  any order of that provider always holds. The refusal says to choose the server's own control that
+  matches the series again, such as Fix Match, where that show is wrong. Once Plex reads the new show its IDs
   change, the row takes the new show, and the sync judges the item another work. A series whose
   items of the connection the sync all judged another work is no target, so
   `OrderTargetRepository::movedAway()` names it, and the run and the dialog give the same reason.
