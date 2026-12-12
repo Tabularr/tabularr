@@ -46,7 +46,8 @@ use App\Web\Presenters\ViewEscape;
  *     Last stored measurement from the Clean Up Tabularr Data task, or from Measure Now, with sizes
  *     already formatted by the controller. `filesLabel` is the whole phrase, "170 files"
  *     or "1 file", and `share` is the size as a percentage of the largest directory.
- *     Null when neither has ever run.
+ *     Null when neither has ever run, and when the stored measurement does not read.
+ * @param bool   $directorySizesUnread True when the stored measurement is there but does not read.
  * @param string $healthSectionHtml    pre-rendered partials/settings/status/health.php
  * @param string $updateCardHtml       pre-rendered partials/settings/status/update-card.php
  *
@@ -88,6 +89,7 @@ $latestBackupName = Cast::toString($latestBackupName ?? '');
 $latestBackupAt = Cast::toString($latestBackupAt ?? '');
 /** @var array{measured_at: int, directories: list<array{label: string, path: string, sizeLabel: string, filesLabel: string, share: int}>}|null $directorySizes */
 $directorySizes = $directorySizes ?? null;
+$directorySizesUnread = ($directorySizesUnread ?? false) === true;
 
 // The subtitle is the facts that never change while the page is open, so it can stay
 // static while the health island re-renders. The attention count lives in that island.
