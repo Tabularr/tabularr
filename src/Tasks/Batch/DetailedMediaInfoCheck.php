@@ -52,6 +52,13 @@ class DetailedMediaInfoCheck
     public const string READ_FAILED_NOW = 'This task needs the Detailed MediaInfo of this file, and reading it failed';
     public const string NOT_ANSWERED = 'Tabularr could not tell whether this file still waits for its Detailed MediaInfo';
 
+    /**
+     * Why Edit Tracks leaves a file out whose plan the launch made from a fast read that its
+     * Detailed MediaInfo has since replaced, because that plan can name the wrong track. It is not
+     * one of {@see WAIT_SENTENCES}, because the file waits for a new plan rather than for a read.
+     */
+    public const string PLANNED_FROM_FAST_READ = 'Tabularr did not edit this file, because it planned the edit before the Detailed MediaInfo of the file was read, and a fast read can get a track\'s codec, channels, bit rate, or HDR format wrong. Run Edit Tracks on the file again.';
+
     /** The sentences of a file this check left out, which Read Detailed MediaInfo and Run Again looks for, with {@see READ_FAILED_NOW} as a start. */
     public const array WAIT_SENTENCES = [self::STILL_BEING_READ, self::SCHEDULE_TAKES_IT_NEXT, self::NEEDS_DETAILED, self::LAST_READ_FAILED];
 
@@ -101,11 +108,7 @@ class DetailedMediaInfoCheck
             return null;
         }
 
-        // Read Detailed MediaInfo and Run Again is a person's run that asks for the read, so it
-        // reads the file here as a trigger's run does, also as a dry run, which writes no file.
-        $leavesOut = !$this->runOptions->readsDetailedMediaInfoFirst()
-            && ($this->runOptions->isStartedByPersonOrSchedule() || $this->runOptions->isDryRun());
-        if ($leavesOut) {
+        if (!self::readsTheFileItself($this->runOptions)) {
             $sentence = $this->sentenceFor($fast['unreadable']);
             $this->logger->info($sentence . ' File: ' . LogText::path($path), LogCategory::forClass(self::class));
 
@@ -132,6 +135,18 @@ class DetailedMediaInfoCheck
         $sentence = self::READ_FAILED_NOW . ': ' . $read->getMessage();
 
         return ProcessOutcome::deferred(FileUseCause::DetailedMediaInfo, reason: $sentence)->withReport(FileReport::summary($sentence));
+    }
+
+    /**
+     * Whether a run reads a waiting file's Detailed MediaInfo itself rather than leave the file
+     * out: a run a trigger, an API call, or Tabularr itself started, which nobody runs again, and
+     * Read Detailed MediaInfo and Run Again, a person's run that asks for the read, also as a dry
+     * run, which writes no file.
+     */
+    public static function readsTheFileItself(RunOptions $runOptions): bool
+    {
+        return $runOptions->readsDetailedMediaInfoFirst()
+            || (!$runOptions->isStartedByPersonOrSchedule() && !$runOptions->isDryRun());
     }
 
     private function sentenceFor(bool $lastReadFailed): string

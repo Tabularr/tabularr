@@ -39,6 +39,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Tasks\StoredDetailedReads;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Tasks\TrackEditLeftStatesFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -346,7 +347,7 @@ final class TrackEditLaunchPlannerPayloadTest extends TestCase
         return new TrackEditLaunchPlanner(
             $repositories[0],
             $scope ?? self::createStub(MediaFileScopeRepository::class),
-            $repositories[1],
+            StoredDetailedReads::on($repositories[1]),
             self::upToDate(),
             self::createStub(LiveFileRegistrar::class),
             self::createStub(TitlePathResolver::class),

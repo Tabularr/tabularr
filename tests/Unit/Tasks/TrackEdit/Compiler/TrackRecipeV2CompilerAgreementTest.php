@@ -49,6 +49,7 @@ use App\Web\ValueCatalogs\LanguageCatalog;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Tasks\StoredDetailedReads;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Tasks\TrackEditLeftStatesFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -194,7 +195,7 @@ final class TrackRecipeV2CompilerAgreementTest extends TestCase
         return new TrackEditLaunchPlanner(
             $this->mediaFiles(),
             self::createStub(MediaFileScopeRepository::class),
-            $this->mediainfo(),
+            StoredDetailedReads::on($this->mediainfo()),
             self::upToDate(),
             self::createStub(LiveFileRegistrar::class),
             self::createStub(TitlePathResolver::class),
