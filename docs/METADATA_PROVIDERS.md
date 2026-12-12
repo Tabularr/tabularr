@@ -1602,7 +1602,10 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   draws itself again through its own `hx-trigger`. A run of Set Episode Order in Media Servers names the
   series it set with `redraw`, and the dialog raises `episode-order-cards-redraw` when its run
   ends, and both draw those cards again the same way, so no action and no live update takes a card
-  off the page or loads the list again. Episode: Set by You says the
+  off the page or loads the list again. The tab that started the run raises
+  `episode-order-run-started` with its series when it queues the run, and draws their cards only
+  when the dialog says the run ended, so its live update and its task's end draw nothing of them
+  there and each card is fetched once. Episode: Set by You says the
   same of each order a person set, from `PersonOrderChoice::fetchState()`.
 - The result of a Set in Tabularr is a toast beside the Undo in the Tabularr panel rather than a
   line on the card. In Plex says only whether Plex offers the

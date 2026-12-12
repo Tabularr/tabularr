@@ -33,7 +33,7 @@
  */
 
 import {registerActions} from "app/actions";
-import {CARDS_EVENT} from "app/review-matches-refill";
+import {CARDS_EVENT, RUN_STARTED_EVENT} from "app/review-matches-refill";
 import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
 import {countText, formatCount} from "app/count-formatter";
 import {setInlineStatus} from "app/inline-status";
@@ -1391,6 +1391,7 @@ async function start(dryRun, button) {
         say(root, "The dry run is queued. Its result is in the task's log.", {busy: true});
     } else {
         runs.set(jobId, {titles, wish: openedFor, connection: String(root.dataset.setOrderConnection ?? "")});
+        document.body.dispatchEvent(new CustomEvent(RUN_STARTED_EVENT, {bubbles: true, detail: {titleIds: [...titles]}}));
         close();
         markRunning();
         toast.info(name + " is queued.");

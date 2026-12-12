@@ -274,9 +274,12 @@ describe("set-episode-order", () => {
         actions["set-episode-order.opened"](root);
         await settle();
         checkAll();
+        const started = vi.fn();
+        document.body.addEventListener("episode-order-run-started", started);
         actions["set-episode-order.start"](commit());
         await settle();
 
+        expect(started.mock.calls.map((call) => call[0].detail)).toEqual([{titleIds: ["1"]}], "The cards of the series the run sets wait for its end to be drawn.");
         expect(buttons()).toEqual([[true, "true", "true", true], [true, "true", "false", true]]);
         document.getElementById("review-matches").outerHTML = card();
         document.body.dispatchEvent(new CustomEvent("htmx:afterSettle", {bubbles: true}));
