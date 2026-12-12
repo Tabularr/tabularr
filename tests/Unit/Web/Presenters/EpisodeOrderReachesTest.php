@@ -741,6 +741,31 @@ final class EpisodeOrderReachesTest extends TestCase
     }
 
     /**
+     * LAW 2: a panel never repeats what a note above the table says. Where the card's note says the
+     * files of the clicked order wait for a person, because TVDB lists the series in a random order
+     * or the note counts the files to review in that order, the Files on Disk, .plexmatch Files, and
+     * provider panels say Not known and nothing more, as Great Pretender's did three times over.
+     */
+    public function testThePanelsRepeatNoNoteThatSaysTheFilesWaitForAPerson(): void
+    {
+        $waiting = [self::dvd(new EpisodeOrderScore(10, 0, 0, 0, null, reviewAtNumber: 2))->withSeriesToReview(2)];
+        $row = self::row($waiting, [self::tabularr(0), self::plex(0, [0])], self::allRight());
+        self::assertStringContainsString('to review in', (string) $row->reason(), 'The note counts the files to review in TMDB DVD.');
+        $panels = $row->reaches(0, new DateFormatter());
+        foreach (['Files on Disk', '.plexmatch Files', 'TMDB'] as $name) {
+            $panel = self::named($panels, $name);
+            self::assertSame([EpisodeOrderReach::NOT_KNOWN, ''], [$panel->state, $panel->why], $name);
+        }
+
+        $tvdb = [new EpisodeOrderLine('thetvdb', 'TVDB', 'Netflix', 'alternate:9', [1 => 10], new EpisodeOrderScore(0, 0, 10, 0, null), false, best: true, seriesToReview: 10)];
+        $random = self::row($tvdb, [self::tabularr(0), self::plex(0, [0])], self::allRight(), randomized: true);
+        self::assertStringContainsString('TVDB lists this series in a random order', (string) $random->reason());
+        foreach (['Files on Disk', '.plexmatch Files', 'TVDB'] as $name) {
+            self::assertSame('', self::named($random->reaches(0, new DateFormatter()), $name)->why, $name);
+        }
+    }
+
+    /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.2: while Tabularr fetches the episodes of the order a
      * person set, the Files on Disk panel says the rename is offered once Tabularr has them, rather
      * than to set the order in Tabularr first.
@@ -774,6 +799,23 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame('', $same->warn, 'A server that shows the series in this order shows more files right after the rename.');
         $one = self::named(self::row($lines, [self::tabularr(1), self::plex(0, [0, 1])], [$servers[0]])->reaches(1, new DateFormatter()), 'Files on Disk');
         self::assertSame('Plex Main would show fewer files as the right episode after the rename. Set this order in it too.', $one->warn);
+    }
+
+    /**
+     * A server's files Tabularr cannot check are neither right nor wrong, so where only they could
+     * make the server show fewer files right after a set or a rename, the warning says that it may,
+     * and why, rather than saying nothing, because nothing checked that it would not.
+     */
+    public function testAWarningSaysAServerMayShowFewerFilesRightWhereTabularrCannotCheckThem(): void
+    {
+        $lines = [self::aired(best: true), self::dvd(new EpisodeOrderScore(5, 5, 0, 0, null))];
+        $notKnown = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex', unknown: 10)];
+
+        $files = self::named(self::row($lines, [self::tabularr(1), self::plex(0, [0, 1])], $notKnown)->reaches(1, new DateFormatter()), 'Files on Disk');
+        self::assertSame('Plex Main may show fewer files as the right episode after the rename, because Tabularr cannot tell which episode it shows for some files. Set this order in it too.', $files->warn);
+
+        $plex = self::named(self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(1), self::plex(0, [0, 1])], $notKnown)->reaches(1, new DateFormatter()), 'Plex Main');
+        self::assertSame('Plex Main may show fewer files as the right episode in this order than it shows now, because Tabularr cannot tell which episode it shows for some files.', $plex->warn);
     }
 
     /**

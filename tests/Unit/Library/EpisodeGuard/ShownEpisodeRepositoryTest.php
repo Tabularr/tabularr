@@ -178,14 +178,17 @@ final class ShownEpisodeRepositoryTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * Episode Matching counts each series' episodes on each media server from the index of the
-     * episode link alone, so the 25 series of a page read none of their rows of the table.
+     * Episode Matching finds each series' episodes on each media server through the index of the
+     * episode link, and reads each row only for the provider IDs the count compares with the proved
+     * matches. On the shared database copy the 25 series with the most files took 104 ms before the
+     * count read the rows and 103.5 ms after, because the matches it reads for each file cost the same.
      */
-    public function testWhatTheServersShowOfASeriesIsCountedFromTheIndexAlone(): void
+    public function testWhatTheServersShowOfASeriesIsFoundThroughTheIndexOfTheEpisodeLink(): void
     {
         $plans = $this->plansOf(fn() => $this->repository()->seriesOnServers([1, 2, 3]));
 
-        self::assertStringContainsString('USING COVERING INDEX idx_mediaserver_entries_media_entry', $plans);
+        self::assertStringContainsString('SEARCH s USING INDEX idx_mediaserver_entries_media_entry (media_entry_id=?)', $plans);
+        self::assertStringNotContainsString('SCAN s', $plans);
     }
 
     /**

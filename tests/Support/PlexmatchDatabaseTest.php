@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionChange;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
 use App\MediaServer\Plexmatch\PlexmatchDecider;
@@ -160,7 +161,7 @@ abstract class PlexmatchDatabaseTest extends LibraryMutationDatabaseTest
 
     protected function seriesRepository(): PlexmatchSeriesRepository
     {
-        return new PlexmatchSeriesRepository($this->main, $this->logger, $this->factory, new EpisodeParserFactory($this->logger), new LibraryOptionsFactory(self::createStub(RunOptions::class)));
+        return new PlexmatchSeriesRepository($this->main, $this->logger, $this->factory, new EpisodeParserFactory($this->logger), new LibraryOptionsFactory(self::createStub(RunOptions::class)), new ShownEpisodeRepository($this->main, $this->logger, $this->factory, $this->schemes()));
     }
 
     protected function disk(): PlexmatchDisk
@@ -186,18 +187,24 @@ abstract class PlexmatchDatabaseTest extends LibraryMutationDatabaseTest
         return new PlexmatchPlaces($this->readers(), StubConnectionRegistry::of([$this->connection()]), $this->seriesRepository(), new PlexmatchPlaceFactory(), $this->handler(), new StubMediaServerPause(fn(): string => $this->paused));
     }
 
-    protected function decider(): PlexmatchDecider
+    /** TMDB and TVDB, each with its own ID scheme. */
+    protected function schemes(): MetadataProviderTitlesRegistry
     {
         $tmdb = self::createStub(MetadataProviderTitles::class);
         $tmdb->method('idScheme')->willReturn(ExternalIdScheme::Tmdb);
         $tvdb = self::createStub(MetadataProviderTitles::class);
         $tvdb->method('idScheme')->willReturn(ExternalIdScheme::Tvdb);
 
+        return new MetadataProviderTitlesRegistry(['themoviedb' => $tmdb, 'thetvdb' => $tvdb]);
+    }
+
+    protected function decider(): PlexmatchDecider
+    {
         return new PlexmatchDecider(
             $this->seriesRepository(),
             new EpisodeOrderRepository($this->main, $this->logger, $this->factory),
             new EpisodeMapRepository($this->main, $this->logger, $this->factory),
-            new MetadataProviderTitlesRegistry(['themoviedb' => $tmdb, 'thetvdb' => $tvdb]),
+            $this->schemes(),
             $this->shownWrong(),
         );
     }

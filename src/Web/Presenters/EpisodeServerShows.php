@@ -16,7 +16,7 @@ use App\MediaServer\EpisodeOrders\ShownAs;
  * series' files it holds, how many of them it shows as another episode or as none, how many of them
  * Tabularr cannot tell the episode of, and how many files on disk it holds no episode of. The
  * specials are counted apart, because Tabularr counts no special in an episode order, so no order
- * fixes one. A card's season table cell and the server's panel under it both read this one count,
+ * puts one right. A card's season table cell and the server's panel under it both read this one count,
  * so the two never disagree.
  */
 final readonly class EpisodeServerShows
@@ -85,15 +85,16 @@ final readonly class EpisodeServerShows
 
     /**
      * Whether a file the server does not show wrong is not known, as {@see ShownEpisodeRepository::seriesOnServers()}
-     * counts it: the server tells too little, or no match proves which episode the file holds, so a
-     * file shown at the number its file name gives is not counted right on that alone.
+     * counts it: the server tells too little, or it does not show the file by the ID a proved match
+     * of that provider names, so a file shown at the number its file name gives is not counted
+     * right on that alone.
      */
     private static function notKnown(PlannedEpisode $episode): bool
     {
         return match ($episode->shownNow) {
             ShownAs::Another, ShownAs::Unmatched => false,
             ShownAs::Unknown => true,
-            ShownAs::Right => $episode->held === null || $episode->held->unproved !== '',
+            ShownAs::Right => $episode->held === null || $episode->held->whyNotKnown($episode->now->ids) !== null,
         };
     }
 
