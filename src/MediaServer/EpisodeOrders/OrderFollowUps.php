@@ -18,12 +18,17 @@ use App\Library\Identity\ChangedRows;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncRequest;
+use App\Realtime\Mercure\Events\ProviderMatchesChangedEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Realtime\Mercure\MercureTopics;
 
 /**
  * Reads again each series whose new order a media server did not show yet right after Set Episode
  * Order set it, at the times of the owed reads, 1, 5, and 15 minutes after the change. Each read asks
  * the server for the series' episodes once, and reads what the server says of the series into the
- * app's own tables, so the series' card follows over the change feed of the page. A file the server
+ * app's own tables. The Media Table follows over the change feed of the page, and every open page
+ * draws again a view of Metadata Matches that shows a series it read, as it does after the run that
+ * set the order, so the series' card counts what the server shows now without a reload. A file the server
  * shows as its list of the order gives it leaves the series' wait, and a series none of whose files
  * waits ends with what the run said besides them. A file the server still shows otherwise after the
  * last read is named in the series' outcome as a warning, because nothing said before the change
@@ -40,6 +45,7 @@ class OrderFollowUps
         private readonly ConnectionRepository $connections,
         private readonly MediaServerSync $sync,
         private readonly ResultHandler $resultHandler,
+        private readonly MercurePublisher $publisher,
     ) {}
 
     /**
@@ -60,6 +66,7 @@ class OrderFollowUps
     public function run(?ChangedRows $changes = null): int
     {
         $read = 0;
+        $titleIds = [];
         foreach ($this->servers->connections() as $connection) {
             $rowId = $this->connections->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
             if ($rowId->isFailure() || $rowId->getValue() === 0) {
@@ -69,7 +76,17 @@ class OrderFollowUps
             if ($due->isFailure() || $due->getValue() === []) {
                 continue;
             }
-            $read += $this->readConnection($connection, $due->getValue(), $changes);
+            $done = $this->readConnection($connection, $due->getValue(), $changes);
+            $read += $done;
+            if ($done > 0) {
+                $titleIds = [...$titleIds, ...array_map(static fn(OrderFollowUp $followUp): int => $followUp->titleId, $due->getValue())];
+            }
+        }
+        if ($titleIds !== []) {
+            // The card of a series counts what its servers show, and this read changed that, so a view
+            // showing one of these series is drawn again rather than keep the count of the read before.
+            $this->publisher->publishEvent(MercureTopics::tasks(), new ProviderMatchesChangedEvent(array_values(array_unique($titleIds)), redraw: true))
+                ->log($this->resultHandler, __METHOD__);
         }
 
         return $read;
