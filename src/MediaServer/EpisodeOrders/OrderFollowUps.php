@@ -155,7 +155,7 @@ class OrderFollowUps
         }
         $waiting = $still->getValue();
         $last = $followUp->reads + 1 >= OrderFollowUpRepository::readsOwed();
-        $label = $server->typeLabel();
+        $label = $server->name();
         if ($waiting !== [] && !$last) {
             $this->followUps->read($followUp, $waiting)->log($this->resultHandler, __METHOD__);
             $this->note($server, $followUp, (new OrderShown($label, [], $waiting))->waitingText(), $followUp->outcomeKind);

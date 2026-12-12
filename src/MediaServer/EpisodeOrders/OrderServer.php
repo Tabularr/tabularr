@@ -6,6 +6,7 @@ namespace App\MediaServer\EpisodeOrders;
 
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionTypes;
+use App\Core\Logging\LogText;
 
 /** A media server whose shows have episode orders. */
 final readonly class OrderServer
@@ -18,7 +19,16 @@ final readonly class OrderServer
         public string $id = '',
     ) {}
 
-    /** The name of the server's type, such as Plex or Jellyfin, which a reason given to a person names. */
+    /**
+     * The connection's own name, such as Living Room Plex, which every reason a run or the dialog
+     * gives names, because a person may connect two servers of one type.
+     */
+    public function name(): string
+    {
+        return LogText::name($this->connection->name);
+    }
+
+    /** The name of the server's type, such as Plex or Jellyfin, which the dialog's headings name. */
     public function typeLabel(): string
     {
         return self::labelOf($this->connection);

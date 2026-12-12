@@ -154,7 +154,7 @@ A Plex server only answers in the order a series follows now. Which episodes ano
 
 <!-- task:skips 79e7bc1a -->
 
-A series whose order the server does not offer is left out, and so is one that Plex matched to nothing or holds as two different shows, and one that the server now matches to another show because someone matched it again after Tabularr last read the server. The closing line names the first three for each reason and counts the rest, and the run's log names every one. A series that {task:3b3ffe32} or a .plexmatch task is working on is left out, and so is one whose watch history is being put back. *Pin to TVDB* leaves out a series with an order of its own, one that follows TMDB today, and one whose libraries follow different orders.
+A series whose order the server does not offer is left out, and so is one that Plex matched to nothing or holds as two different shows, and one that the server now matches to another show because someone matched it again in the server, even when Tabularr read the server since. The closing line names the first three for each reason and counts the rest, and the run's log names every one. A series that {task:3b3ffe32} or a .plexmatch task is working on is left out, and so is one whose watch history is being put back. *Pin to TVDB* leaves out a series with an order of its own, one that follows TMDB today, and one whose libraries follow different orders.
 
 ## What overrides it
 

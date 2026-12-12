@@ -133,10 +133,13 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
     <?php if (is_array($hintsElsewhere ?? null) && $hintsElsewhere['servers'] !== []): ?>
         <?php // Setting the order empties the hints Tabularr wrote, which another Plex server that reads the same folder still uses.?>
         <?php $readers = $hintsElsewhere['servers']; ?>
-        <?= Callout::html(ViewEscape::escape(
-            'Setting this order empties the .plexmatch file Tabularr wrote for this series. ' . ListWords::joined($readers) . ' ' . (count($readers) === 1 ? 'reads' : 'read')
-            . ' the same folder, so ' . (count($readers) === 1 ? 'it then shows ' : 'they then show ') . CountFormatter::withNoun($hintsElsewhere['files'], 'file', 'files') . ' as the wrong episode.',
-        ), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-set-order-hints-elsewhere' => true]) ?>
+        <?php // Each server is a connected app's name, so it is set as one.?>
+        <?= Callout::html(
+            ViewEscape::escape('Setting this order empties the .plexmatch file Tabularr wrote for this series. ')
+            . OptionName::names($readers)
+            . ViewEscape::escape(' ' . (count($readers) === 1 ? 'reads' : 'read') . ' the same folder, so ' . (count($readers) === 1 ? 'it then shows ' : 'they then show ')
+            . CountFormatter::withNoun($hintsElsewhere['files'], 'file', 'files') . ' as the wrong episode.'),
+            CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-set-order-hints-elsewhere' => true]) ?>
     <?php endif; ?>
     <?php if ($show !== null && $preview->groupsMissing && $mode === SetEpisodeOrderController::SET): ?>
         <?php $refreshTip = $show->refreshedAt !== null && $dateFormatter !== null ? 'Plex last refreshed this series on ' . $dateFormatter->absolute($show->refreshedAt) . '.' : 'Asks Plex to refresh this series, which lists TMDB\'s other orders.'; ?>

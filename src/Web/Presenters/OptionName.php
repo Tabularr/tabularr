@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\ListWords;
+
 /**
  * The name of a control, an option, a page, a task, or a dialog inside a text, set in
  * semibold, because it is a name and not emphasis.
@@ -19,6 +21,18 @@ final readonly class OptionName
     public static function html(string $name): string
     {
         return '<span class="option-name">' . ViewEscape::escape($name) . '</span>';
+    }
+
+    /**
+     * Names a sentence lists, such as the names of connections a person gave, each marked as
+     * {@see html()} marks one and isolated as {@see ViewEscape::name()} isolates one, so a
+     * right-to-left name turns no other name around, joined as "A, B, and C".
+     *
+     * @param list<string> $names
+     */
+    public static function names(array $names): string
+    {
+        return ListWords::joined(array_map(static fn(string $name): string => '<span class="option-name">' . ViewEscape::name($name) . '</span>', $names));
     }
 
     /**

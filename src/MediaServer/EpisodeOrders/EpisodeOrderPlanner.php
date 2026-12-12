@@ -50,9 +50,9 @@ final class EpisodeOrderPlanner
             return $read;
         }
         $shows = $read->getValue();
-        $label = $server->typeLabel();
+        $label = $server->name();
         if ($shows === []) {
-            return self::refused($label . ' no longer holds this series.');
+            return self::refused($label . ' no longer holds the item Tabularr last read for this series. Set the order again after the next sync of ' . $label . '.');
         }
         if (array_any($shows, static fn(ServerShow $show): bool => !$show->matched())) {
             return self::refused($label . ' matched this series to nothing, so it has no order to set.');
@@ -60,7 +60,7 @@ final class EpisodeOrderPlanner
         // An item a person matched to another show since the last read would take that show's
         // order, and the change would be kept under that show, where no Undo of this series finds it.
         if (array_any($shows, static fn(ServerShow $show): bool => !$target->stillHolds($show))) {
-            return self::refused($label . ' now matches this series to another show.');
+            return self::refused(self::movedAway($label));
         }
         // A list that is not kept only leaves Metadata Matches as it was, so reading goes on.
         $this->targets->storeOffered($server->connection, $shows)->log($this->resultHandler, __METHOD__);
@@ -76,7 +76,7 @@ final class EpisodeOrderPlanner
      * server's Aired order. A failure says why it has none.
      *
      * @param non-empty-list<ServerShow> $shows
-     * @param string $serverLabel The name of the server's type, such as Plex or Jellyfin, which a refusal names.
+     * @param string $serverLabel The connection's own name, such as Living Room Plex, which a refusal names.
      * @return Result<string>
      */
     public function resolve(OrderTarget $target, array $shows, OrderWish $wish, ?OrderChange $change, bool $elsewhere, string $serverLabel): Result
@@ -430,6 +430,12 @@ final class EpisodeOrderPlanner
 
             return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId], $byFile);
         }, $episodes);
+    }
+
+    /** Why an order is not set on a series the server named `$server` now matches to another show. */
+    public static function movedAway(string $server): string
+    {
+        return $server . ' now matches this series to another show.';
     }
 
     /** @return Result<never> */

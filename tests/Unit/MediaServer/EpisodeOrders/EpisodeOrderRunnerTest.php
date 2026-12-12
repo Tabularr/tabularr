@@ -177,6 +177,56 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertSame(['Some Show' => 'Plex now matches this series to another show.'], $report->left);
     }
 
+    /**
+     * m527a: a sync between the rematch and the set judged the item another work, because the server
+     * gave it the other show's IDs, which Plex does when it reads the new show and Jellyfin and Emby
+     * do at once. Such an item is no item of the series, so the run sets nothing and says why rather
+     * than leave the series out without a word.
+     */
+    public function testASeriesWhoseItemTheSyncJudgedAnotherWorkIsLeftWithItsReason(): void
+    {
+        $this->exec("UPDATE mediaserver_titles SET matched_another_work = 1 WHERE remote_id = '900'");
+
+        $report = $this->setOrder('order:tvdbDvd');
+
+        self::assertSame([], $this->orders->asked);
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show.'], $report->left);
+
+        $review = self::createStub(\App\Web\Services\EpisodeOrderReview::class);
+        $dialog = $this->preview($review);
+        $plex = $dialog->connection('plex-1');
+        self::assertNotNull($plex);
+        self::assertSame('Plex now matches this series to another show.', $dialog->read($plex, 1, self::wish('order:tvdbDvd'))->getMessage(), 'The dialog says it too.');
+    }
+
+    /**
+     * m527a: a person may connect two Plex servers, so a reason names the connection by its own name,
+     * as the dialog and the run's row name it, and never by the server's type alone.
+     */
+    public function testAReasonNamesTheConnectionByItsOwnName(): void
+    {
+        $this->connectionName = 'Lab Plex';
+        $this->orders->guid = 'plex://show/aaaa0874705e7a001e6ddd99';
+
+        self::assertSame(['Some Show' => 'Lab Plex now matches this series to another show.'], $this->setOrder('order:tvdbDvd')->left);
+
+        $this->orders->guid = 'plex://show/5d9c0874705e7a001e6ddd35';
+        self::assertSame(['Some Show' => 'Lab Plex no longer lists this order.'], $this->setOrder('order:nonsense')->left);
+    }
+
+    /**
+     * m527a: Plex merged the item into another show's item, so it no longer holds the item Tabularr
+     * read, and the reason says what to do, since a sync finds where the files went.
+     */
+    public function testAnItemTheServerNoLongerHoldsSaysToSetTheOrderAfterTheNextSync(): void
+    {
+        $this->connectionName = 'Lab Plex';
+        $this->orders->items = [];
+
+        self::assertSame(['Some Show' => 'Lab Plex no longer holds the item Tabularr last read for this series. Set the order again after the next sync of Lab Plex.'], $this->setOrder('order:tvdbDvd')->left);
+        self::assertSame([], $this->orders->asked);
+    }
+
     public function testAnOrderIsSetAndTheOneFromBeforeIsKept(): void
     {
         $report = $this->setOrder('order:tvdbDvd');

@@ -209,16 +209,19 @@ class MediaServerTitleRepository
 
     /**
      * The `DO UPDATE` of {@see writeTitle()}. A null `labels` or `collections` keeps the
-     * stored list, `from_listing` keeps the stored provider ratings and genres, and every
-     * other column takes the incoming value. A cleared `:updates` leaves the row as it is.
+     * stored list, `from_listing` keeps the stored provider ratings and genres, an item that
+     * moved to another show Plex has not read keeps the show it held, as {@see identityKeeps()}
+     * says, and every other column takes the incoming value. A cleared `:updates` leaves the row
+     * as it is.
      */
     private static function titleUpdate(): string
     {
         return UpsertChangeGuard::set('mediaserver_titles', [
+            ...UpsertChangeGuard::incoming(['media_title_id', 'remote_library_id', 'library_type']),
+            ...self::identityKeeps(),
             ...UpsertChangeGuard::incoming([
-                'media_title_id', 'remote_library_id', 'library_type', 'guid', 'slug',
-                'tmdb_id', 'tvdb_id', 'imdb_id', 'tvmaze_id', 'title', 'title_sort', 'original_title',
-                'studio', 'content_rating', 'year', 'originally_available_at', 'summary_id', 'tagline',
+                'tmdb_id', 'tvdb_id', 'imdb_id', 'tvmaze_id',
+                'studio', 'content_rating', 'originally_available_at', 'summary_id', 'tagline',
                 'rating_critic', 'rating_audience',
             ]),
             ...self::listingKeeps(),
@@ -230,6 +233,34 @@ class MediaServerTitleRepository
             ]),
             ...self::episodeOrderKeeps(),
         ], onlyWhen: ':updates = 1');
+    }
+
+    /**
+     * The assignments of the show an item names, its GUID, slug, titles, and year, each keeping the
+     * stored value while the item moved to a show Plex has not read. A Plex item matched to another
+     * show takes that show's GUID and title at once, but keeps the IDs of the show before until Plex
+     * reads the new show's metadata, which a Plex that cannot reach its metadata service never does.
+     * Those IDs say nothing of the new show, so the row keeps the GUID and the title they came with,
+     * which lets Set Episode Order see that the item moved, see
+     * {@see \App\MediaServer\EpisodeOrders\OrderTarget::stillHolds()}, and keeps the other
+     * show's name out of the title. A write whose IDs changed, or that keeps the title under a new
+     * GUID, as when Plex gives a show a new GUID of its own, writes every column.
+     *
+     * @return array<string, string>
+     */
+    private static function identityKeeps(): array
+    {
+        $moved = "mediaserver_titles.guid LIKE 'plex://%' AND excluded.guid LIKE 'plex://%'"
+            . ' AND excluded.guid <> mediaserver_titles.guid AND excluded.title IS NOT mediaserver_titles.title'
+            . " AND (mediaserver_titles.tmdb_id > 0 OR mediaserver_titles.tvdb_id > 0 OR COALESCE(mediaserver_titles.imdb_id, '') <> '')"
+            . ' AND excluded.tmdb_id IS mediaserver_titles.tmdb_id AND excluded.tvdb_id IS mediaserver_titles.tvdb_id'
+            . ' AND excluded.imdb_id IS mediaserver_titles.imdb_id';
+        $assignments = [];
+        foreach (['guid', 'slug', 'title', 'title_sort', 'original_title', 'year'] as $column) {
+            $assignments[$column] = 'CASE WHEN ' . $moved . ' THEN mediaserver_titles.' . $column . ' ELSE excluded.' . $column . ' END';
+        }
+
+        return $assignments;
     }
 
     /**

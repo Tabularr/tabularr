@@ -1320,6 +1320,19 @@ while another step shows, so Back keeps its scroll and every check and choice.
   Jellyfin and Emby number episodes by their files and give a show no GUID of its own, so their IDs
   alone tell it.
   The read the dialog keeps stores the IDs too (`KeptOrderJson`), so the dialog and the run agree.
+- A sync between the new match and the set must not hide it. A Plex item that moved to another show
+  Plex cannot read, as on a server that cannot reach Plex's metadata service, takes that show's GUID
+  and title but keeps the IDs of the show before, so `MediaServerTitleRepository::identityKeeps()`
+  keeps the stored GUID, slug, titles, and year while Plex gives a new `plex://` GUID and a new title
+  with the same IDs, and `stillHolds()` then sees the move. Once Plex reads the new show its IDs
+  change, the row takes the new show, and the sync judges the item another work. A series whose
+  items of the connection the sync all judged another work is no target, so
+  `OrderTargetRepository::movedAway()` names it, and the run and the dialog give the same reason.
+- Every reason a run or the dialog gives names the connection by its own name (`OrderServer::name()`),
+  because a person may connect two Plex servers, and the dialog's headings name the server's type.
+  A Plex item merged into another show's item answers 404, which `PlexShowOrders::shows()` reads as
+  a series the server no longer holds once `/identity` answers, and the reason says to set the order
+  again after the connection's next sync.
 
 ### Jellyfin and Emby display orders
 
