@@ -2782,6 +2782,10 @@ All notable changes to this project are documented here. The format follows
   checkout started with the system's PHP, because the read that picks the provider whose cast a title
   shows named the title inside an `ORDER BY`, which SQLite 3.50 and earlier refuse. The read now
   picks the provider in a form SQLite 3.45 accepts, and the runtimes Tabularr ships run SQLite 3.54.1.
+- **UI — A person filter and the Actors column's folder value work on an older SQLite.** A filter on a
+  person, such as Actors is not empty, and the Actors column's value on a folder row in Folder view
+  could fail on SQLite 3.45 with "parser stack overflow", because the rule that picks whose cast a title
+  shows read the saved Metadata Priority 17 times. It now reads it once.
 - **Processing — Fix keeps the words after a half-written tag on screen.** A cue with an `<i` or a
   `</i` that has no `>` of its own, before a later `>`, lost the words between the two when Restyle
   Punctuation and Capitals removed an underline or a font tag between them, or a repair removed a brace
