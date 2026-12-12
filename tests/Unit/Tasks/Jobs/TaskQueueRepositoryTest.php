@@ -2659,6 +2659,7 @@ final class TaskQueueRepositoryTest extends TestCase
 
         $woken = $this->repo->wakeWaitingRuns($key, $this->inSeconds(60), 'This run looks again at 12:35 AM.');
 
+        $this->assertTrue($woken->isSuccess());
         $this->assertSame(1, $woken->getValue());
         $this->assertSame($this->inSeconds(60), $this->storedNotBefore(70));
         $this->assertSame('This run looks again at 12:35 AM.', $this->db->querySingle('SELECT latest_log_line FROM "jobs" WHERE id = 70'));
