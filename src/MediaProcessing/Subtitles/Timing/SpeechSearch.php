@@ -35,12 +35,14 @@ final readonly class SpeechSearch
      * @param list<int> $starts The spoken lines' starts in milliseconds, in the order of the cue list.
      * @param list<int> $ends The spoken lines' ends in milliseconds.
      * @param list<int> $positions Each spoken line's position in the cue list.
+     * @param int $unchangedMs How near no change an answer is left as no change, as {@see SpeechAligner::UNCHANGED_MS} says.
      */
     public function __construct(
         private SpeechSignals $signals,
         private array $starts,
         private array $ends,
         private array $positions,
+        private int $unchangedMs = SpeechAligner::UNCHANGED_MS,
     ) {}
 
     /**
@@ -325,6 +327,7 @@ final readonly class SpeechSearch
             array_map(fn(int $i): int => $this->starts[$i], $order),
             array_map(fn(int $i): int => $this->ends[$i], $order),
             array_map(fn(int $i): int => $this->positions[$i], $order),
+            $this->unchangedMs,
         );
     }
 
@@ -1124,7 +1127,7 @@ final readonly class SpeechSearch
     }
 
     /**
-     * Whether the whole file's best shift is no change, within {@see SpeechAligner::UNCHANGED_MS}
+     * Whether the whole file's best shift is no change, within the window of no change
      * at no speed change and with at least {@see SpeechAligner::UNCHANGED_RATIO}. Another video's
      * subtitle lands its best shift that near no change too rarely to be taken for a right one.
      *
@@ -1133,13 +1136,13 @@ final readonly class SpeechSearch
     private function bestIsNoChange(array $whole): bool
     {
         return $whole['factor'] === 1.0
-            && abs($whole['offsetMs']) <= SpeechAligner::UNCHANGED_MS
+            && abs($whole['offsetMs']) <= $this->unchangedMs
             && $whole['ratio'] >= SpeechAligner::UNCHANGED_RATIO;
     }
 
     /**
      * Whether the answer is one piece at no speed change that moves the lines by at most
-     * {@see SpeechAligner::UNCHANGED_MS}, which is within the error of the speech signal, because
+     * the window of no change, {@see SpeechAligner::UNCHANGED_MS} or a check's narrower one, which is within the error of the speech signal, because
      * the fine step puts a line on the onset of the speech, and a right subtitle shows a line a
      * little before it.
      *
@@ -1149,7 +1152,7 @@ final readonly class SpeechSearch
     {
         return count($pieces) === 1
             && $pieces[0]->factor === 1.0
-            && abs($pieces[0]->offsetMs) <= SpeechAligner::UNCHANGED_MS;
+            && abs($pieces[0]->offsetMs) <= $this->unchangedMs;
     }
 
     /**
