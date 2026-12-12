@@ -372,6 +372,10 @@ final class HxSwapModesArePinnedTest extends TestCase
             // A count of files the server shows wrong opens the dialog of those files.
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
         ],
+        // The Set panel's sentence asks for itself again each time the Set dialog reads the series.
+        'partials/review-matches-would-show.php' => [
+            ['hx-get=(php)', 'outerHTML'],
+        ],
         // Hidden Files lists the files a person hid, each with Unhide, which takes its row off.
         'partials/review-matches-wrong.php' => [
             ['hx-target=closest tr', 'outerHTML'],
