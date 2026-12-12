@@ -2733,6 +2733,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Fix keeps the words after a font tag that has no color.** With Restyle Text on,
+  a cue such as `<font>Hello</font> there` lost Hello, and one with a half-written `<font` lost every
+  word up to the next tag, because the restyle took the words up to a later tag's `>` as part of the
+  font tag. Fix now removes only the font tag itself.
+- **Processing — Fix leaves the values of a styling code as they are.** With Restyle Text on, a code
+  that places, moves, fades, or clips a line, such as `{\pos(320,50)}`, got a space before its
+  values and after each comma, which a player no longer reads as the code. Fix now leaves every such
+  code as it is.
+- **UI — The keyboard focus stays on New Subtitles when a live update removes its row.** When the
+  subtitle whose row held the focus was no longer listed, as when Bazarr deleted it, the focus fell
+  to the top of the page. It now moves to the same button of the next row, or of the row before
+  when the removed row was the last.
 - **Tasks — A subtitle or video task reads the disk where the library does not list the files yet.**
   Convert ASS to SRT and the other tasks that run their own search of the library found nothing in a
   work folder outside every library, or in a library whose first scan had not finished, when File
