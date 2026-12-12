@@ -2700,6 +2700,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Fix keeps the words after a half-written tag on screen.** A cue with an `<i` or a
+  `</i` that has no `>` of its own, before a later `>`, lost the words between the two when Restyle
+  Punctuation and Capitals removed an underline or a font tag between them, or a repair removed a brace
+  there, because the two became one tag that a player hides. Every repair and restyle now leaves such a
+  cue's words where a player shows them.
 - **Processing — Fix keeps two words apart when it repairs a brace between them.** An override tag
   that nothing closes right after a word, as in `now{\an8 go`, a stray brace beside a tag, and an empty
   pair of brackets between two words, as in `Hello[ ]there`, now leave the space that parted the words,
