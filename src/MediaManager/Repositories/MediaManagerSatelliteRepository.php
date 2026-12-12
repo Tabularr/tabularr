@@ -948,22 +948,31 @@ class MediaManagerSatelliteRepository
      * Deletes the file rows of one connection for the live files of a title that the connection
      * no longer lists, after a read of the title that listed `$listedFileIds` whole. A file whose
      * record Sonarr dropped while the file stays on disk is then one Sonarr does not manage, so its
-     * own file name is its evidence again. Only `mediamanager_files` rows go, and the file's
+     * own file name is its evidence again. A row whose file record the connection still lists stays,
+     * because the connection keeps a record's ID when it renames or moves the file, and the library
+     * scan sees the new path only later. Only `mediamanager_files` rows go, and the file's
      * `media_files` row and the title's identity chain stay.
      *
      * @param list<int> $listedFileIds The media file ids of the files the connection listed.
+     * @param list<string> $listedRecordIds The ids of every file record the connection listed.
      * @return Result<list<int>> The media file ids whose rows were deleted.
      */
-    public function deleteFileRowsOfTitleExcept(int $mediaTitleId, int $connectionId, array $listedFileIds): Result
+    public function deleteFileRowsOfTitleExcept(int $mediaTitleId, int $connectionId, array $listedFileIds, array $listedRecordIds = []): Result
     {
         $bindings = [':title_id' => [$mediaTitleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]];
         $keep = '';
+        $allocator = new SqlPlaceholderAllocator();
         if ($listedFileIds !== []) {
-            $in = SqlFragment::placeholders(array_values(array_unique($listedFileIds)), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlFragment::placeholders(array_values(array_unique($listedFileIds)), $allocator, SQLITE3_INTEGER);
             $bindings += $in->bindings;
             $keep = ' AND mmf.media_file_id NOT IN (' . $in->sql . ')';
         }
-        /* sql-identifier: the listed ids are a run of bound placeholders */
+        if ($listedRecordIds !== []) {
+            $records = SqlFragment::placeholders(array_values(array_unique($listedRecordIds)), $allocator, SQLITE3_TEXT);
+            $bindings += $records->bindings;
+            $keep .= ' AND COALESCE(mmf.remote_file_id, \'\') NOT IN (' . $records->sql . ')';
+        }
+        /* sql-identifier: the listed ids are runs of bound placeholders */
         $found = $this->sqliteStatementRunner->fetchAll(
             'SELECT mmf.media_file_id AS media_file_id
                FROM mediamanager_files mmf

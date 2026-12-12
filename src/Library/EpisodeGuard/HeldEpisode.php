@@ -103,11 +103,11 @@ final readonly class HeldEpisode
 
     /**
      * Whether the episode title a server shows for the file agrees with the one Sonarr gives the
-     * episode it has the file on, by {@see EpisodeTitleAgreement::agrees()}, for a file Sonarr manages.
+     * episode it has the file on, by {@see EpisodeTitleAgreement::shownAgrees()}, for a file Sonarr manages.
      */
     public function sonarrTitleAgrees(string $shownTitle): bool
     {
-        return $this->managed && $this->sonarrName !== null && EpisodeTitleAgreement::agrees($shownTitle, [$this->sonarrName]);
+        return $this->managed && $this->sonarrName !== null && EpisodeTitleAgreement::shownAgrees($shownTitle, [$this->sonarrName]);
     }
 
     /**

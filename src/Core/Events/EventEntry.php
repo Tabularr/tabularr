@@ -122,18 +122,19 @@ final readonly class EventEntry
 
     /**
      * This entry in the place of the entries and stored rows of its cause chain: it keeps the
-     * earliest time among them, and stands for their keys and replaces their rows beside its own.
+     * earliest time among them and replaces their rows beside its own. It answers only to its own
+     * key, never to its causes', because another fault can carry one of the same causes, as each
+     * file's failure carries the one failure a run kept, and that fault's row must not take the
+     * place of this one.
      *
      * @param list<self> $causes
-     * @param list<string> $keys
      * @param list<int> $rows
      */
-    public function folding(array $causes, array $keys, array $rows): self
+    public function folding(array $causes, array $rows): self
     {
         $createdAt = $this->createdAt;
         foreach ($causes as $cause) {
             $createdAt = min($createdAt, $cause->createdAt);
-            $keys = [...$keys, ...$cause->chainKeys];
             $rows = [...$rows, ...$cause->replacesRows];
         }
 
@@ -149,7 +150,7 @@ final readonly class EventEntry
             jobId: $this->jobId,
             repeatCount: $this->repeatCount,
             id: $this->id,
-            chainKeys: array_values(array_unique([...$this->chainKeys, ...$keys])),
+            chainKeys: $this->chainKeys,
             replacesRows: array_values(array_unique([...$this->replacesRows, ...$rows])),
         );
     }

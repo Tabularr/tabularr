@@ -22,6 +22,7 @@ use App\Connections\Servarr\Clients\ServarrLookupClient;
 use App\Connections\Servarr\Clients\ServarrQualityProfileClient;
 use App\Connections\Servarr\Clients\ServarrTagClient;
 use App\Connections\Servarr\Clients\SonarrEpisodeClient;
+use App\Connections\Servarr\Models\ServarrApiFile;
 use App\Connections\Servarr\Models\ServarrCatalog;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrHistoryImports;
@@ -1228,9 +1229,9 @@ class ServarrSyncService implements MediaManagerScanSync
                 $this->syncEpisodes($context, $mediaTitleId, (int) $apiItem['id'], $stats);
                 $this->syncSeasons($context, $mediaTitleId, $apiItem, $stats);
             }
-            $listedFileIds = isset($apiItem['id']) ? $this->syncFiles($context, (int) $apiItem['id'], $stats, mediaTitleId: $mediaTitleId) : null;
-            if ($context->isSonarr() && $listedFileIds !== null && $this->fetchFailures->count() === $fetchFailuresBefore) {
-                $this->dropFilesNoLongerListed($mediaTitleId, $resolvedConnectionId, $listedFileIds, $stats, basename($titlePath));
+            $listed = isset($apiItem['id']) ? $this->syncFiles($context, (int) $apiItem['id'], $stats, mediaTitleId: $mediaTitleId) : null;
+            if ($context->isSonarr() && $listed !== null && $this->fetchFailures->count() === $fetchFailuresBefore) {
+                $this->dropFilesNoLongerListed($mediaTitleId, $resolvedConnectionId, $listed, $stats, basename($titlePath));
             }
             $this->withdrawStampIfFetchFailed($mediaTitleId, $resolvedConnectionId, $fetchFailuresBefore, $titlePath);
             if ($this->fetchFailures->count() !== $fetchFailuresBefore) {
@@ -2426,9 +2427,12 @@ class ServarrSyncService implements MediaManagerScanSync
      * @param array<int, int> $titleIdByRemoteFileId remote file id to media_title_id, for Lidarr's artist-wide files.
      * @param list<int> $spellingTitleIds the titles a letter-case lookup searches, the artist's for Lidarr, else the record's own.
      * @param array<string, TitleFileSpellings> $spellings title files the caller already read for that lookup.
-     * @return list<int>|null The media file ids of the files the service listed, or null when the read
-     *         or the write failed, or a file record was not looked up, as an excluded one is not, so the
-     *         list may lack a file.
+     * @return array{files: list<int>, records: list<string>}|null The media file ids of the files the
+     *         service listed and the ids of every file record it listed, or null when the read or the
+     *         write failed, or a file record was not looked up, as an excluded one is not, so the list
+     *         may lack a file. A record Tabularr has no live file at the path of, as one Sonarr
+     *         renamed or moved since the last library scan, is among the records, so the file row it
+     *         has under its old path stays.
      */
     private function syncFiles(
         ServarrContext   $context,
@@ -2447,8 +2451,9 @@ class ServarrSyncService implements MediaManagerScanSync
         if ($this->fetchFailures->count() !== $failuresBefore) {
             return null;
         }
+        $records = array_values(array_unique(array_map(static fn(ServarrApiFile $file): string => (string) $file->id, $files)));
         if ($files === []) {
-            return [];
+            return ['files' => [], 'records' => []];
         }
 
         // Collect and bulk-upsert the custom format definitions.
@@ -2567,7 +2572,7 @@ class ServarrSyncService implements MediaManagerScanSync
             ]];
         }
 
-        $listed = $whole ? array_values(array_unique(array_column($fileWrites, 'id'))) : null;
+        $listed = $whole ? ['files' => array_values(array_unique(array_column($fileWrites, 'id'))), 'records' => $records] : null;
         if ($customFormatsToUpsert === [] && $fileWrites === []) {
             return $listed;
         }
@@ -2625,18 +2630,21 @@ class ServarrSyncService implements MediaManagerScanSync
     /**
      * Deletes the file rows of a series that Sonarr no longer lists, after a read of the series
      * whole, so a file whose record Sonarr dropped while the file stays on disk is one Sonarr does
-     * not manage again: its own file name is its evidence, and Choose Episodes offers it. Each file
-     * counts as changed, so the merge after the sync matches the series again. Only the
+     * not manage again: its own file name is its evidence, and Choose Episodes offers it. A row whose
+     * file record Sonarr still lists stays, whatever path Sonarr gives it, because Sonarr keeps a
+     * record's ID when it renames or moves the file and the library scan sees the new path later.
+     * Each file counts as changed, so the merge after the sync matches the series again. Only the
      * `mediamanager_files` rows go.
      *
-     * @param list<int> $listedFileIds The media file ids of the files Sonarr listed.
+     * @param array{files: list<int>, records: list<string>} $listed The media file ids of the files Sonarr
+     *        listed and the ids of every file record it listed.
      * @param string $folderName The series folder's name, for the log.
      */
-    private function dropFilesNoLongerListed(int $mediaTitleId, int $connectionId, array $listedFileIds, MediaManagerSyncStats $stats, string $folderName): void
+    private function dropFilesNoLongerListed(int $mediaTitleId, int $connectionId, array $listed, MediaManagerSyncStats $stats, string $folderName): void
     {
         $dropped = null;
-        $written = $this->mediaWriteTransaction->run(function () use ($mediaTitleId, $connectionId, $listedFileIds, &$dropped): bool {
-            $dropped = $this->mediaManagerSatelliteRepository->deleteFileRowsOfTitleExcept($mediaTitleId, $connectionId, $listedFileIds)->log($this->resultHandler, __METHOD__);
+        $written = $this->mediaWriteTransaction->run(function () use ($mediaTitleId, $connectionId, $listed, &$dropped): bool {
+            $dropped = $this->mediaManagerSatelliteRepository->deleteFileRowsOfTitleExcept($mediaTitleId, $connectionId, $listed['files'], $listed['records'])->log($this->resultHandler, __METHOD__);
 
             return $dropped->isSuccess();
         });
