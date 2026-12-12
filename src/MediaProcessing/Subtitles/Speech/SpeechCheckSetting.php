@@ -24,8 +24,8 @@ enum SpeechCheckSetting: string
     case WhenAsked = 'asked';
 
     /**
-     * Every subtitle New Subtitles lists is checked by itself, whatever brought it and whatever
-     * its timing check found.
+     * Every subtitle New Subtitles lists is checked in the background, whatever brought it and
+     * whatever its timing check found.
      */
     case EveryNewSubtitle = 'every';
 
@@ -54,7 +54,7 @@ enum SpeechCheckSetting: string
         return match ($this) {
             self::Off => 'No subtitle is checked against the audio unless a task or Bazarr asks.',
             self::WhenAsked => 'A subtitle is checked when you click Check Against Audio or Sync to Audio.',
-            self::EveryNewSubtitle => 'Every new subtitle is checked by itself.',
+            self::EveryNewSubtitle => 'Every new subtitle is checked in the background.',
         };
     }
 
