@@ -200,6 +200,10 @@ final class GateMeter
     /**
      * How many processors each kept busy since the meter began, or null when that is not known.
      *
+     * The shares are kept as measured and rounded only where a text prints them, because a long
+     * landing that used little of the processors, as one does beside other landings on a busy
+     * machine, rounded to 0.0 at one decimal, and its record then said the job used nothing.
+     *
      * @return array{seconds: float, job: float, machine: float, processors: int}|null
      */
     public function used(): ?array
@@ -210,8 +214,8 @@ final class GateMeter
 
         return $this->job === null || $this->machine === null || $job === null || $machine === null ? null : [
             'seconds' => round($seconds, 1),
-            'job' => round(($job - $this->job) / $seconds, 1),
-            'machine' => round(($machine - $this->machine) / $seconds, 1),
+            'job' => ($job - $this->job) / $seconds,
+            'machine' => ($machine - $this->machine) / $seconds,
             'processors' => GateCheck::processors(),
         ];
     }

@@ -130,7 +130,13 @@ function decodedTargetPaths(body) {
     return new URLSearchParams(body).getAll('targetPaths[]');
 }
 
-vi.setConfig({ testTimeout: 30000 });
+/**
+ * A test's time limit, which only ends a test that never finishes. A test started by PowerShell
+ * starts two PowerShells, its own and the one the command runs, and a refused request formats an
+ * error in each, which costs about two and a half times what a delivered path costs. In a landing
+ * beside other landings a delivered path took up to 22 s that way, so a refused one ran past 30 s.
+ */
+vi.setConfig({ testTimeout: 120_000 });
 
 beforeAll(async () => {
     receiver = await startReceiver();
