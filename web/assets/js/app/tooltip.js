@@ -86,6 +86,8 @@ const nativeTitleLog = createLogger("native-title", "Native titles drawn outside
 let tooltipEl = null;
 /** @type {HTMLElement | null} */
 let tooltipTrigger = null;
+/** The words the open tooltip was opened with, which a live patch of its trigger may change. */
+let tooltipText = "";
 /** @type {(() => void) | null} */
 let stopTrackingTooltip = null;
 /** @type {number | null} */
@@ -406,6 +408,7 @@ function showTooltip(trigger) {
     el.textContent = text;
     layOutLines(el, text);
     tooltipTrigger = trigger;
+    tooltipText = text;
 
     // A popover opened after the menu is drawn above it, and it must be open before it is
     // placed, because the placement measures it.
@@ -430,6 +433,7 @@ function hideTooltip() {
         stopTrackingTooltip = null;
     }
     tooltipTrigger = null;
+    tooltipText = "";
     if (tooltipEl) {
         tooltipEl.classList.remove("is-visible");
         if (tooltipEl.hasAttribute("popover")) {
@@ -727,7 +731,9 @@ export function initTooltips() {
     // guard above as well, because a pointer that never moves again sends no event; a pinned
     // popover has no such guard, so this is the only path that can find it orphaned.
     document.addEventListener("htmx:afterSwap", () => {
-        if (tooltipTrigger && !tooltipTrigger.isConnected) {
+        // A live update patches its region in place, so a trigger can stay in the page with
+        // another tooltip, and the open one would go on saying the old words.
+        if (tooltipTrigger && (!tooltipTrigger.isConnected || (tooltipTrigger.dataset.tooltip || "") !== tooltipText)) {
             hideTooltip();
         }
         if (popoverTrigger && !popoverTrigger.isConnected) {
