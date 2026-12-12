@@ -140,7 +140,13 @@ $freeEpisodes = [
     <tbody>
     <?php foreach ($compared['rows'] as $row): ?>
         <tr data-fit="<?= ViewEscape::escape($row->filter()->value ?? '') ?>"<?= $row->named ? ' data-named' : '' ?><?= $row->note() !== '' ? ' class="is-warning"' : '' ?><?= $inFilter($row) ? '' : ' hidden' ?>>
-            <td class="data-table__main eo-name"<?= ValueTitle::attribute(trim($row->number . ' ' . LogText::name($row->name))) ?>><span class="eo-clip"><?php if ($row->play !== null && PreviewableMedia::isPreviewable($row->play['extension'])): ?><button type="button" class="btn btn--xs btn--icon btn--ghost eo-play" data-action="preview.open" data-file-id="<?= (int) $row->play['fileId'] ?>" data-ext="<?= ViewEscape::escape($row->play['extension']) ?>" data-label="<?= ViewEscape::escape($row->play['fileName']) ?>" data-tooltip="<?= ViewEscape::escape('Play ' . $row->number) ?>" aria-label="<?= ViewEscape::escape('Play ' . $row->number) ?>"><?= Icon::StagedPlay->html() ?></button> <?php endif; ?><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></td>
+            <?php $fileTitle = ValueTitle::attribute(trim($row->number . ' ' . LogText::name($row->name))); ?>
+            <?php if ($row->play !== null && PreviewableMedia::isPreviewable($row->play['extension'])): ?>
+                <?php // The Play button has a tooltip of its own, so the whole name's tooltip moves from the cell to the name beside it.?>
+                <td class="data-table__main eo-name"><span class="eo-playable"><button type="button" class="btn btn--xs btn--icon btn--ghost eo-play" data-action="preview.open" data-file-id="<?= (int) $row->play['fileId'] ?>" data-ext="<?= ViewEscape::escape($row->play['extension']) ?>" data-label="<?= ViewEscape::escape($row->play['fileName']) ?>" data-tooltip="<?= ViewEscape::escape('Play ' . $row->number) ?>" aria-label="<?= ViewEscape::escape('Play ' . $row->number) ?>"><?= Icon::StagedPlay->html() ?></button><span class="eo-clip"<?= $fileTitle ?>><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></span></td>
+            <?php else: ?>
+                <td class="data-table__main eo-name"<?= $fileTitle ?>><span class="eo-clip"><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></td>
+            <?php endif; ?>
             <?php if ($shown['date']): ?><td class="data-table__muted data-table__end eo-date<?= $row->date === '' ? ' data-table__blank' : '' ?>" data-label="Aired"><?= ViewEscape::escape($row->date) ?></td><?php endif; ?>
             <td class="eo-episode<?= $row->state === EpisodeMatchState::Sure ? '' : ' eo-episode--choice' ?>" data-label="<?= ViewEscape::escape($compared['provider']) ?>">
                 <?php if ($row->state === EpisodeMatchState::Sure): ?>

@@ -334,6 +334,8 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
+            // Compare Episodes beside the warning of files named otherwise than Sonarr opens the list in the dialog.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],

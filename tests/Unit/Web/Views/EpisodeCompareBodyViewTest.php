@@ -203,7 +203,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
         self::assertMatchesRegularExpression('~<button type="button" class="segmented-control__item" aria-pressed="true" data-action="episode-compare.filter" data-fit="named">Named Otherwise<span class="segmented-control__count">1</span></button>~', $html);
         self::assertMatchesRegularExpression('~<tr data-fit="same" hidden>~', $html, 'A file Sonarr agrees with is not under Named Otherwise.');
         self::assertMatchesRegularExpression('~<tr data-fit="review" data-named class="is-warning">~', $html);
-        self::assertStringContainsString('<button type="button" class="btn btn--xs btn--icon btn--ghost eo-play" data-action="preview.open" data-file-id="77" data-ext="mkv" data-label="Happy Endings (2011) - S01E02 - Bo Fight.mkv" data-tooltip="Play S01E02" aria-label="Play S01E02">', $html);
+        self::assertMatchesRegularExpression('~<td class="data-table__main eo-name"><span class="eo-playable"><button type="button" class="btn btn--xs btn--icon btn--ghost eo-play" data-action="preview.open" data-file-id="77" data-ext="mkv" data-label="Happy Endings \(2011\) - S01E02 - Bo Fight.mkv" data-tooltip="Play S01E02" aria-label="Play S01E02">.*?</button><span class="eo-clip" title="S01E02 Bo Fight" data-title-value>~', $html, 'The name keeps its whole text as its tooltip beside the Play button\'s own.');
         self::assertSame(1, substr_count($html, 'data-action="preview.open"'));
         preg_match_all('~<div class="eo-choice" data-combo="([^"]*)"~', $html, $combos);
         $options = Json::decodeArrayOrEmpty(html_entity_decode($combos[1][1] ?? '', ENT_QUOTES))['options'] ?? [];
