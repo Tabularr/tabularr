@@ -64,6 +64,8 @@ An order is one way to number a series' episodes. *Aired* is the order they were
 
 *Episode Matching* on {page:ReviewMatches} shows how many files of each of your series every order of TMDB and TVDB has at the same episode number, and which order comes closest for each series.
 
+Tabularr matches a series' files to its episodes again whenever something they are matched by changes, such as a scan that finds a new or renamed file, the episodes of a provider fetched again, or a media server read again. After an update that changes how Tabularr matches, it matches every series again by itself in the background with [Rebuild Episode Matches](/manual/system-tasks/rebuild-episode-matches), so a series' card can change in the minutes after the update.
+
 ## The Episode Matching area
 
 Each series with files is in one group, and each group shows how many series it has. The groups are listed down the left side of the page in the order to work through them.

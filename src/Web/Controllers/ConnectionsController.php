@@ -107,6 +107,7 @@ final class ConnectionsController
 
         $payload = [
             'libraries'              => $libraries,
+            'libraries_unread'       => $result->isFailure(),
             'connections'            => array_map(Connection::browserArrayOf(...), $this->connectionArrays()),
             'folder_watch_statuses'  => $this->folderWatchStatus->statuses(),
             'connection_outages'     => $this->outages(),
@@ -386,7 +387,7 @@ final class ConnectionsController
         }
 
         $libraries = [];
-        $libsResult = $this->libraryRepository->listLibrariesWithPaths();
+        $libsResult = $this->libraryRepository->listLibrariesWithPaths()->log($this->resultHandler, __METHOD__);
         if ($libsResult->isSuccess()) {
             $libraries = $libsResult->getValue();
         }
@@ -397,7 +398,7 @@ final class ConnectionsController
             [...($earlierKey === null ? [] : [$earlierKey['said']]), ...$detailsSaid],
             $earlierKey['warns'] ?? false,
         );
-        $response = Response::html($this->connectionListHtml($connections, $libraries));
+        $response = Response::html($this->connectionListHtml($connections, $libsResult->isSuccess() ? $libraries : null));
         if (!$isNew || ConnectionRole::forType($type) !== ConnectionRole::MediaServer || self::servesAPath($libraries, $id)) {
             return $events === [] ? $response : JsonResponseHeader::apply($response, $events, $this->logger);
         }
@@ -490,7 +491,7 @@ final class ConnectionsController
         }
         $connections = $this->connectionArrays();
         $name = array_column($connections, 'name', 'id')[$id] ?? $id;
-        $response = Response::html($this->connectionListHtml($connections, $libraries));
+        $response = Response::html($this->connectionListHtml($connections, $librariesResult->isSuccess() ? $libraries : null));
         $events = QueuedReadEvent::of(Cast::toString($name) . ' is added', $queued, QueuedReadEvent::READ_LIBRARIES);
 
         return $events === [] ? $response : JsonResponseHeader::apply($response, $events, $this->logger);
@@ -644,14 +645,15 @@ final class ConnectionsController
      * The connection list, with each row's rank among the metadata sources.
      *
      * @param array<int, array<string, mixed>> $connections
-     * @param array<int, array<string, mixed>> $libraries Every library with its paths, for the Bound To column.
+     * @param array<int, array<string, mixed>>|null $libraries Every library with its paths, for the Bound To column, or null when they could not be read.
      */
-    private function connectionListHtml(array $connections, array $libraries): string
+    private function connectionListHtml(array $connections, ?array $libraries): string
     {
         return $this->viewRenderer->render('partials/settings/connections/table.php', [
             'connections'         => array_map(Connection::browserArrayOf(...), $connections),
             'folder_watch_statuses' => $this->folderWatchStatus->statuses(),
-            'libraries'           => $libraries,
+            'libraries'           => $libraries ?? [],
+            'libraries_unread'    => $libraries === null,
             'connection_outages'  => $this->outages(),
             'rescan_types'        => $this->libraryRescans->types(),
             'connection_data_states' => $this->dataStates->states(),
@@ -684,7 +686,7 @@ final class ConnectionsController
     {
         $libraries = $this->libraryRepository->listLibrariesWithPaths()->log($this->resultHandler, __METHOD__);
 
-        return Response::html($this->connectionListHtml($this->connectionArrays(), $libraries->isSuccess() ? $libraries->getValue() : []));
+        return Response::html($this->connectionListHtml($this->connectionArrays(), $libraries->isSuccess() ? $libraries->getValue() : null));
     }
 
     /**

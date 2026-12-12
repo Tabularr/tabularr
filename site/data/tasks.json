@@ -3908,6 +3908,50 @@
             "requires_one_of": [],
             "skips": []
         },
+        "2546dd68": {
+            "label": "Rebuild Episode Matches",
+            "description": "Every series that an earlier version of Tabularr matched to its episodes is matched again, from what Tabularr already stores, so its Episode Matching card shows what this version answers. Tabularr starts it by itself after an update that changed how it matches, and it asks no provider or server anything.",
+            "notice": "",
+            "category": "system",
+            "labels": [],
+            "scope": "system",
+            "class_file": "src/Tasks/System/RebuildEpisodeMatchesSystemTask.php",
+            "launch": {
+                "picker": false,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "system"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": []
+            },
+            "options": [
+                {
+                    "key": "run_time_limit_seconds",
+                    "label": "Time Limit Per Run",
+                    "type": "number",
+                    "description": "The task stops after this long, and the next run matches the rest. 0 means no limit.",
+                    "default": 3600,
+                    "min": 0,
+                    "unit": "seconds"
+                }
+            ],
+            "run_options": [],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": []
+        },
         "2b024fe0": {
             "label": "Fix Embedded Subtitles",
             "description": "The timing, line breaks, SDH placement, and pacing of the SRT tracks inside a video are fixed.",

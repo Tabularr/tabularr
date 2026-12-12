@@ -48,7 +48,7 @@ A metadata provider, TVDB or TMDB, is an online service, so its dialog doesn't a
 |---|---|
 | *Connection* | The name you gave it and the kind of app. A click edits it. |
 | *Address* | The address Tabularr calls, and the address a browser opens when it differs |
-| *Bound To* | How many library paths use this connection, which you set on {page:Settings.Libraries}, or for Bazarr the Sonarr and the Radarr it follows, or "As set in Bazarr" while Bazarr's own settings choose them |
+| *Bound To* | How many library paths use this connection, which you set on {page:Settings.Libraries}, or for Bazarr the Sonarr and the Radarr it follows, or "As set in Bazarr" while Bazarr's own settings choose them. *Could not read* means Tabularr could not read the library paths, so it doesn't know what the connection is bound to, and {page:Settings.Events} shows why |
 | *Mappings* | Its path mappings, and a link that manages them |
 | *Update* | Its *Scan Requests* choice: *All Changes*, *Tabularr's Changes*, or *Off*, with a gray line under it when the server misses changes |
 | *Priority* | Its place in *Metadata Priority* on {page:Settings.Metadata}, and the number opens that section. The list there also holds sources that are not connections, such as NFO files, and gives Radarr, Sonarr, and Lidarr one place, so a number can be missing from this column |

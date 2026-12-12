@@ -312,6 +312,44 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertNotSame($plain, $this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key']);
     }
 
+    /** A map's key starts with the version of the matcher that built it, so a map an older one built is found by its key. */
+    public function testTheKeyNamesTheVersionOfTheMatcherThatBuiltTheMap(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->merge();
+        $mark = 'v' . EpisodeMapBuilder::VERSION . ':';
+
+        self::assertSame($mark, $this->builder()->keyMark());
+        self::assertStringStartsWith($mark, Cast::toString($this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key']));
+        $repository = new EpisodeMapRepository($this->main, $this->logger, $this->factory);
+        self::assertSame([], $repository->seriesMatchedBefore($mark, 0, 10)->getValue());
+
+        $this->exec("UPDATE metadataprovider_titles SET episode_map_key = 'v1:" . str_repeat('0', 32) . "'");
+        self::assertSame([1], $repository->seriesMatchedBefore($mark, 0, 10)->getValue(), 'v1 is not v' . EpisodeMapBuilder::VERSION . ', and v1 is no start of v10.');
+        self::assertSame([], $repository->seriesMatchedBefore($mark, 1, 10)->getValue(), 'The list goes on after the series given.');
+    }
+
+    /** A test stands for an update: a matcher of a later version builds every map again, once, and its matches stay. */
+    public function testAMatcherOfALaterVersionBuildsEachMapAgainOnce(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->merge();
+        $this->exec("UPDATE metadataprovider_entry_matches SET updated_at = '2000-01-01 00:00:00'");
+        $later = new EpisodeMapBuilder(new EpisodeMapRepository($this->main, $this->logger, $this->factory), null, EpisodeMapBuilder::VERSION + 1);
+
+        $rebuilt = $later->rebuild([1]);
+
+        self::assertTrue($rebuilt->isSuccess(), $rebuilt->getMessage());
+        self::assertSame(0, $rebuilt->getValue(), 'The matcher answers as before, so no match is written.');
+        self::assertSame(['v' . (EpisodeMapBuilder::VERSION + 1) . ':'], array_values(array_unique(array_map(
+            static fn(array $row): string => strstr(Cast::toString($row['episode_map_key']), ':', true) . ':',
+            $this->rows('SELECT episode_map_key FROM metadataprovider_titles'),
+        ))), 'Both providers\' maps are of the later version.');
+        self::assertSame(0, $later->rebuild([1])->getValue());
+        self::assertSame([], $this->rows("SELECT media_entry_id FROM metadataprovider_entry_matches WHERE updated_at <> '2000-01-01 00:00:00'"));
+    }
+
     /** Only the aired order is the one TheTVDB doubts, so a DVD order or a person's answer of the same series stands. */
     public function testARandomizedSeriesKeepsItsOtherOrdersAndAPersonsAnswer(): void
     {

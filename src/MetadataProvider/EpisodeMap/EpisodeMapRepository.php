@@ -80,6 +80,37 @@ class EpisodeMapRepository
     }
 
     /**
+     * The series whose episode map another matcher built, lowest id first after the given one: each
+     * series that has a provider row its map is built from, as {@see titles()} reads them, whose map
+     * key does not start with the mark of the matcher that runs now, or that has no key yet. A row
+     * that no connection in use holds, or that holds no episodes, is not built, so it is left out too.
+     *
+     * @return Result<list<int>>
+     */
+    public function seriesMatchedBefore(string $keyMark, int $afterTitleId, int $limit): Result
+    {
+        /* sql-identifier: the winning subquery is a static title correlation */
+        return $this->runner->fetchColumnList(
+            'SELECT DISTINCT p.media_title_id
+               FROM metadataprovider_titles p
+               JOIN media_titles mt ON mt.id = p.media_title_id AND mt.kind = :kind
+              WHERE p.media_title_id > :after AND p.episodes_fetched_at IS NOT NULL
+                AND (p.episode_map_key IS NULL OR substr(p.episode_map_key, 1, length(:mark)) <> :mark)
+                AND p.id = ' . MetadataProviderWinningRow::episodesRowIdSql('p.media_title_id', 'p.service') . '
+              ORDER BY p.media_title_id
+              LIMIT :limit',
+            [
+                ':kind'  => [MediaKind::Series->titleKind(), SQLITE3_TEXT],
+                ':after' => [$afterTitleId, SQLITE3_INTEGER],
+                ':mark'  => [$keyMark, SQLITE3_TEXT],
+                ':limit' => [$limit, SQLITE3_INTEGER],
+            ],
+            'series matched by another matcher',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * The provider's episodes of a series, by season, number, and place.
      *
      * @return Result<list<MetadataProviderEpisode>>

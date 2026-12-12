@@ -395,6 +395,9 @@ final class TaskRegistryTest extends TestCase
             // Run Task, once after an update, so a library scanned before every series held every
             // episode order catches up.
             TaskKeys::of(\App\Tasks\System\FetchOtherOrdersSystemTask::class),
+            // The background runner, after an update that changed how Tabularr matches files to
+            // episodes. Out of pickerSystemKeys(): it has work only while a series waits for it.
+            TaskKeys::of(\App\Tasks\System\RebuildEpisodeMatchesSystemTask::class),
             // The background runner, after a run that moved files to the trash ended before it
             // recorded them. Out of pickerSystemKeys(): it has work only while such a move is owed.
             TaskKeys::of(\App\Tasks\System\RecordTrashMovesSystemTask::class),
@@ -567,11 +570,14 @@ final class TaskRegistryTest extends TestCase
     }
 
     /** Read Detailed MediaInfo is the one task that takes no place under Max Parallel Workers. */
-    /** Only the three background reads run beside every task, so none takes a worker a person's task waits for. */
+    /**
+     * Only the three background reads and Rebuild Episode Matches, which Tabularr starts by itself
+     * after an update, run beside every task, so none takes a worker a person's task waits for.
+     */
     public function testOnlyTheBackgroundReadsRunBesideEveryTask(): void
     {
         self::assertSame(
-            ['344efb6d', TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class)],
+            ['344efb6d', TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class), TaskKeys::of(\App\Tasks\System\RebuildEpisodeMatchesSystemTask::class)],
             $this->registry->keysBesideEveryTask(),
         );
     }
