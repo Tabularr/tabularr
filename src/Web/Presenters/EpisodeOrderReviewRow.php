@@ -183,12 +183,46 @@ final readonly class EpisodeOrderReviewRow
         return $this->orderRandomized && $this->tvdbByNumberAlone > 0;
     }
 
-    /** The line that says why TheTVDB's episodes wait for a person, or ''. */
+    /**
+     * Where a card sends a person to choose the episodes of the files Tabularr is not sure of: a
+     * media server's not known count on the card, whose dialog has the button that opens Choose
+     * Episodes on those files. A series no media server counts a file of as not known has no such
+     * count, so '' is all a sentence can add then.
+     */
+    public const string WHERE_TO_CHOOSE = 'A media server\'s not known count on this card lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.';
+
+    /** {@see WHERE_TO_CHOOSE} for the series' Order tab, whose table opens no dialog, so it names the card. */
+    public const string WHERE_TO_CHOOSE_ON_THE_CARD = 'A media server\'s not known count on the series\' card under Episode Matching lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.';
+
+    /**
+     * The line of the Order tab that says why Tabularr is not sure of TVDB's episodes of some of the
+     * series' files, and where a person chooses them, or ''.
+     */
     public function orderDoubt(): string
     {
         return $this->randomOrderWaits()
-            ? 'TVDB marks the episode order of this series as randomized, so Tabularr asks you to check each episode before it trusts the order.'
+            ? self::joinedSentences('TVDB marks the episode order of this series as randomized, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches.', $this->notKnownOnAServer() ? self::WHERE_TO_CHOOSE_ON_THE_CARD : '')
             : '';
+    }
+
+    /**
+     * Whether a media server counts a file of the series as not known, so its count opens the
+     * dialog whose Choose Episodes button a sentence about the files Tabularr is not sure of names.
+     */
+    public function notKnownOnAServer(): bool
+    {
+        return array_any($this->servers, static fn(EpisodeServerShows $server): bool => $server->unknown > 0);
+    }
+
+    /** Where a card's sentence sends a person to choose episodes, {@see WHERE_TO_CHOOSE}, or '' where no count lists the files. */
+    public function whereToChoose(): string
+    {
+        return $this->notKnownOnAServer() ? self::WHERE_TO_CHOOSE : '';
+    }
+
+    private static function joinedSentences(string ...$sentences): string
+    {
+        return implode(' ', array_filter($sentences, static fn(string $sentence): bool => $sentence !== ''));
     }
 
     /** Closest, the order of TMDB or TVDB that {@see closestOf()} chose, or null when none is counted. */
@@ -809,7 +843,7 @@ final readonly class EpisodeOrderReviewRow
      */
     public function reason(): OrderNamedText
     {
-        $random = $this->randomOrderWaits() ? 'TVDB lists this series in a random order, so Tabularr asks a person to check each file.' : '';
+        $random = $this->randomOrderWaits() ? self::joinedSentences('TVDB lists this series in a random order, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches.', $this->whereToChoose()) : '';
         $best = $this->counted();
         if ($best?->score === null || $best->total() === 0) {
             return OrderNamedText::of($random);

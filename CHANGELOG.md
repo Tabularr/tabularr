@@ -49,6 +49,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Choose Episodes is where you choose the episode a file holds.** It lists the files Tabularr
+  is not sure of in the order a media server shows the series in, each with the list Compare
+  Episodes used to have, Change, Add an Episode, and Clear My Choices. The buttons under the list of
+  the files a media server shows wrong open it, and it changes no order.
 - **UI — A dialog lists the files a media server shows wrong for a series.** A server's count on an
   Episode Matching card, such as "21 wrong" or "1 missing", and the server's line in the card's note
   open it over the page, under a title such as Files Jellyfin Shows Wrong, rather than leaving the
@@ -573,6 +577,18 @@ All notable changes to this project are documented here. The format follows
   an action below the table. Metadata Choices shows the series' order beside the button, a series
   that Episode Matching does not list yet says why in the button's place, and the actions for
   several series at once stay as they were.
+- **UI — The files a media server shows wrong are compared with their file names.** The dialog that
+  a media server's count on an Episode Matching card opens lists the title in each file's name, then
+  Sonarr's and the server's, which say Same where they agree with it, so no cell joins titles with
+  "or". Buttons above the table switch between the files with a problem and all files.
+- **UI — Each sentence under the files a media server shows wrong ends in a button.** It says in plain
+  words what is wrong and opens Rename in Sonarr for the files whose names and Sonarr disagree, and
+  Choose Episodes for the files Tabularr is not sure of. No text says a file waits for you any more,
+  and a panel's sentence names the not known count that lists such files.
+- **UI — Compare Episodes compares only.** It shows each file's episode in the order you choose as
+  text, and choosing an episode moved to Choose Episodes.
+- **UI — Rename in Sonarr has one scrollbar.** Only its list of files scrolls, so the sentence under
+  it and the Rename button stay in view however many files it lists.
 - **UI — Compare Episodes opens on no order and changes no order.** It opens with an empty order
   box from every button, the one beside Hide on an Episode Matching card and the one in the Task
   Monitor included, lists each order by its name alone, and shows the files once you choose an
@@ -2756,6 +2772,9 @@ All notable changes to this project are documented here. The format follows
   and Remove Stray Cue Numbers removed a last row holding only a number near the cue's own, so a
   count or a score a player showed went. They now remove such numbers only when most cues of the
   subtitle carry one, as a broken subtitle that repeats each cue's number does.
+- **UI — The dialog of a media server's count says when nothing is wrong.** It opens with a title
+  such as Plex Shows Every File Right, Files Missing in Plex, or What Plex Shows when it lists no
+  file, where it used to say Files Plex Shows Wrong above a sentence that Plex shows every file right.
 - **Settings — Media Tools names a media tool program that is an empty file, as Status does.** When
   an antivirus left a program as an empty file, the Media Tools page said it was found, or not on the
   PATH, and the install command it gave does nothing for a package already installed. The program's

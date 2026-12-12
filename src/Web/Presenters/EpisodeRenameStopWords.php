@@ -18,8 +18,11 @@ final class EpisodeRenameStopWords
 {
     private function __construct() {}
 
-    /** The sentence for the plan's stop, or '' where the run would rename. */
-    public static function of(SeriesRenamePlan $plan): string
+    /**
+     * The sentence for the plan's stop, or '' where the run would rename. `$whereToChoose` follows
+     * the sentence about a file Tabularr is not sure of, {@see EpisodeOrderReviewRow::whereToChoose()}.
+     */
+    public static function of(SeriesRenamePlan $plan, string $whereToChoose = ''): string
     {
         $stop = $plan->stop;
         if ($stop === null) {
@@ -37,7 +40,7 @@ final class EpisodeRenameStopWords
 
         return match ($stop->state) {
             EpisodeRenameState::NotHeld      => 'This order has no episode for a file of this series.',
-            EpisodeRenameState::Review       => 'A file of this series waits for your review in Compare Episodes.',
+            EpisodeRenameState::Review       => trim('Tabularr is not sure which episode a file of this series holds. ' . $whereToChoose),
             EpisodeRenameState::Apart        => 'A file holds episodes that are not next to each other in this order.',
             EpisodeRenameState::Conflict     => $number !== '' ? 'Two files would both be ' . $number . ' in this order.' : 'Two files would take one number in this order.',
             EpisodeRenameState::NoNumber     => 'A file\'s name holds no episode number the rename can change.',
