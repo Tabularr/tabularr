@@ -505,10 +505,13 @@ final class ServarrTitleResolverTest extends TestCase
     /** The real folder id reader, whose collaborators the token read never touches. */
     private static function contexts(): ServarrContextProcessor
     {
+        $satellites = self::createStub(MediaManagerSatelliteRepository::class);
+        $satellites->method('getLibraryPathConnections')->willReturn(Result::successWithArray([]));
+
         return new ServarrContextProcessor(
             self::createStub(ConnectionRegistry::class),
             self::createStub(LibraryRegistry::class),
-            self::createStub(MediaManagerSatelliteRepository::class),
+            $satellites,
             self::createStub(LoggerInterface::class),
         );
     }

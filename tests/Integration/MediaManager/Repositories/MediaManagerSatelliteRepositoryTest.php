@@ -264,6 +264,22 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         self::assertSame(1, $this->repository->countUnansweredAlbumTitles('/library', 2)->getValue());
     }
 
+    /** A read of the library paths' connections that fails is never kept as the answer, so the next read asks the database again. */
+    public function testAFailedReadOfTheLibraryPathConnectionsIsNotKept(): void
+    {
+        $this->db->exec("UPDATE connections SET api_key = 'key', enabled = 1 WHERE id = 1");
+        $this->db->exec("INSERT INTO libraries (id, name) VALUES (1, 'TV')");
+        $this->db->exec("INSERT INTO library_paths (library_id, path, media_type, media_manager_connection_id) VALUES (1, '/library', 'series', 1)");
+        self::assertTrue($this->db->exec('ALTER TABLE library_paths RENAME TO library_paths_away'));
+
+        self::assertTrue($this->repository->getLibraryPathConnections()->isFailure(), 'A read that fails says so, rather than answer that no media manager covers a library.');
+        self::assertNull($this->repository->resolveMediaManagerConnectionForPath('/library/Changed'));
+        self::assertTrue($this->db->exec('ALTER TABLE library_paths_away RENAME TO library_paths'));
+
+        self::assertSame(['/library'], array_map(static fn($entry): string => $entry->candidatePath, $this->repository->getLibraryPathConnections()->getValue()));
+        self::assertSame(1, $this->repository->resolveMediaManagerConnectionForPath('/library/Changed')?->id);
+    }
+
     /** Removed connections are absent from config lookup while their satellite ownership remains explicit. */
     public function testRemovedConnectionDoesNotResolveByConfigKey(): void
     {

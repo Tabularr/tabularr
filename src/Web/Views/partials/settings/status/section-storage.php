@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\SettingsPath;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Progress;
 use App\Web\Presenters\ValueTitle;
@@ -21,7 +22,9 @@ use App\Web\Presenters\ViewEscape;
  *
  * Expects from pages/settings/status.php: `$showHostPath`, `$dateFormatter`,
  * `$sectionHead`, `$dbPath`, `$dbSizeLabel`, `$latestBackupName`,
- * `$latestBackupAt` and `$directorySizes`.
+ * `$latestBackupAt`, `$directorySizes` and `$directorySizesUnread`, which is true when the
+ * stored measurement is there but does not read, so the section says that, as the Trash
+ * folder's Not checked row in the Health section does, rather than that nothing was measured.
  */
 
 /** @var callable(string): string $showHostPath */
@@ -34,6 +37,7 @@ $dbSizeLabel = Cast::toString($dbSizeLabel ?? '');
 $latestBackupName = Cast::toString($latestBackupName ?? '');
 $latestBackupAt = Cast::toString($latestBackupAt ?? '');
 $backupDir = Cast::toString($backupDir ?? '');
+$directorySizesUnread = ($directorySizesUnread ?? false) === true;
 
 $directories = $directorySizes['directories'] ?? [];
 $measuredAt = $directorySizes['measured_at'] ?? 0;
@@ -82,7 +86,7 @@ $storageActionsHtml = '<button data-setting-key="status.measure" data-setting-se
                 <?php if ($trash === null): ?>
                     <div class="stat-tile__value">—</div>
                     <div class="stat-tile__label">Trash</div>
-                    <div class="stat-tile__caption">Not measured yet.</div>
+                    <div class="stat-tile__caption"><?= $directorySizesUnread ? 'Its size could not be read.' : 'Not measured yet.' ?></div>
                 <?php else: ?>
                     <div class="stat-tile__value" data-visual-nondeterministic="text"><?= ViewEscape::escape($trash['sizeLabel']) ?></div>
                     <div class="stat-tile__label">Trash</div>
@@ -93,14 +97,16 @@ $storageActionsHtml = '<button data-setting-key="status.measure" data-setting-se
                 <?php if ($measuredAt > 0 && $dateFormatter !== null): ?>
                     <div class="stat-tile__value" data-visual-nondeterministic="text"><?= $dateFormatter->eventHtml($measuredAt) ?></div>
                 <?php else: ?>
-                    <div class="stat-tile__value"><?= $directorySizes === null ? 'Never' : '—' ?></div>
+                    <div class="stat-tile__value"><?= $directorySizes === null && !$directorySizesUnread ? 'Never' : '—' ?></div>
                 <?php endif; ?>
                 <div class="stat-tile__label">Folders measured</div>
                 <div class="stat-tile__caption"><?= OptionName::html('Measure Now') ?> refreshes.</div>
             </div>
         </div>
 
-        <?php if ($directories === []): ?>
+        <?php if ($directorySizesUnread): ?>
+            <p class="data-table-caption">Tabularr could not read the last measurement of the data folders. The <?= OptionName::html(SettingsPath::Events->value) ?> page shows why, and <?= OptionName::html('Measure Now') ?> measures them again.</p>
+        <?php elseif ($directories === []): ?>
             <?php // "Measure Now" is the button above, named rather than pointed at, because the reader wants the measurement.?>
             <p class="data-table-caption">Not measured yet. The <?= OptionName::html('Clean Up Tabularr Data') ?> task measures the data folders on its schedule, and <?= OptionName::html('Measure Now') ?> measures them at once.</p>
         <?php else: ?>
