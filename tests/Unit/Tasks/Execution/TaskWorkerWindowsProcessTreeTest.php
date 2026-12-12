@@ -24,8 +24,14 @@ final class TaskWorkerWindowsProcessTreeTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
-    /** How long the worker's pid file and the starter's spawned.txt are waited for, which take about 235 ms through PowerShell. */
-    private const int PID_WAIT_SECONDS = 20;
+    /**
+     * How long the worker's pid file and the starter's spawned.txt are waited for. They take about
+     * 235 ms through PowerShell on a quiet machine, and over 20 s in a landing on a busy one.
+     */
+    private const int PID_WAIT_SECONDS = 60;
+
+    /** How long the worker runs, which outlasts the longest wait for its pid file and spawned.txt. */
+    private const int WORKER_SECONDS = 2 * self::PID_WAIT_SECONDS;
 
     /** How long worker.log is waited for, which the ended worker and its cmd.exe hold until each has exited. */
     private const int EXIT_WAIT_SECONDS = 20;
@@ -37,7 +43,7 @@ final class TaskWorkerWindowsProcessTreeTest extends TestCase
         }
         $dir = $this->createTemporaryDirectory('worker-tree');
         $pidFile = $dir . '/worker.pid';
-        file_put_contents($dir . '/worker.php', '<?php file_put_contents($argv[1] . ".tmp", (string) getmypid()); rename($argv[1] . ".tmp", $argv[1]); sleep(60);');
+        file_put_contents($dir . '/worker.php', '<?php file_put_contents($argv[1] . ".tmp", (string) getmypid()); rename($argv[1] . ".tmp", $argv[1]); sleep(' . self::WORKER_SECONDS . ');');
         $worker = CommandLine::fromPrefix([PHP_BINARY])->with($dir . '/worker.php', $pidFile)->render();
         // The starter writes spawned.txt once spawnOnWindows() has returned, which is when the
         // PowerShell that started the worker's cmd.exe has exited. Until then that PowerShell is
