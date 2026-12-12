@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Rename;
 
-use App\MediaManager\MediaManagerTitleListing;
-use App\MediaManager\MediaManagerTitleListings;
-use Tests\Support\MediaManager\MediaManagerPorts;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Exceptions\FileNotFoundException;
@@ -17,6 +14,8 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Rename\SidecarFiles;
+use App\MediaManager\MediaManagerTitleListing;
+use App\MediaManager\MediaManagerTitleListings;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MediaServer\Plexmatch\PlexmatchNumbers;
@@ -44,6 +43,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\EpisodeRenameDatabaseTest;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\SeriesWritersFactory;
 
 #[CoversClass(RenameToEpisodeOrder::class)]
@@ -709,13 +709,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, title, created_at, updated_at) VALUES (1, 2, 'plex', '900', 'Show', '" . self::NOW . "', '" . self::NOW . "')");
     }
 
-    /**
-     * @param array<string, mixed> $options
-     * @param (\Closure(): void)|null $afterPlan Called after the run's plan and before its first rename.
-     * @param (\Closure(): void)|null $afterStart Called after the run planned every series.
-     * @param (\Closure(): void)|null $beforeEnd Called after the last batch, as the reconciler would be.
-     * @return array<string, ProcessOutcome> By the file's old name.
-     */
+    /** Sonarr's answer to whether it holds the series, as {@see $sonarr} sets it, which records each question. */
     private function sonarrListing(): MediaManagerTitleListing
     {
         $listing = self::createStub(MediaManagerTitleListing::class);
@@ -728,6 +722,13 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         return $listing;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     * @param (\Closure(): void)|null $afterPlan Called after the run's plan and before its first rename.
+     * @param (\Closure(): void)|null $afterStart Called after the run planned every series.
+     * @param (\Closure(): void)|null $beforeEnd Called after the last batch, as the reconciler would be.
+     * @return array<string, ProcessOutcome> By the file's old name.
+     */
     private function runTask(array $options, bool $dryRun = false, ?WatchPutBackService $watchHistory = null, ?\Closure $afterPlan = null, ?\Closure $beforeEnd = null, ?\Closure $afterStart = null): array
     {
         $config = self::createStub(Config::class);

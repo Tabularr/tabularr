@@ -230,6 +230,7 @@ class EpisodeMapRepository
                 "SELECT me.media_title_id, mf.id AS media_file_id, mf.file_path, mf.filename, m.state, m.proofs_json,
                         (SELECT pe.name FROM metadataprovider_entries pe
                           WHERE pe.media_title_id = me.media_title_id AND pe.service = m.service AND pe.provider_id = m.provider_id
+                            AND " . MetadataProviderWinningRow::connectionIsOn('pe.connection_id') . "
                           ORDER BY pe.connection_id LIMIT 1) AS chosen_name,
                         mme.title AS sonarr_title
                    FROM media_entries me

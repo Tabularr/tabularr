@@ -50,6 +50,7 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
     public function testRenameInSonarrCoversTheFilesNamedOtherwiseWhateverAPersonDecided(): void
     {
         $this->exec("UPDATE media_files SET filename = 'Some Show - S01E02 - Bo Fight.mkv' WHERE id = 102");
+        $this->exec("INSERT OR IGNORE INTO connections (id, config_key, name, type) VALUES (3, 'themoviedb-1', 'TMDB', 'themoviedb')");
         $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, fetched_at, created_at, updated_at)
             VALUES (1, 3, 'themoviedb', 1, 2, 'T2', 'Two', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "'),
                    (1, 3, 'themoviedb', 1, 10, 'T10', 'Bo Fight', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");

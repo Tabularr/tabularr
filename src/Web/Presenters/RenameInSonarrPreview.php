@@ -22,7 +22,7 @@ final readonly class RenameInSonarrPreview
     /** No file of the series is named for another episode than Sonarr's any longer, as after a rename. */
     public const string NONE = 'No file of this series is named for another episode than the one Sonarr has it under.';
 
-    /** The sentence under the list, which the owner wrote. */
+    /** The sentence under the list, which says why a person watches a file before renaming it. */
     public const string WATCH_FIRST = 'Rename only after watching a file and finding that Sonarr has it under the right episode, because the old names are the only sign that the files disagreed.';
 
     /**

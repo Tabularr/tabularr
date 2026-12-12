@@ -73,7 +73,11 @@ final readonly class FileNamedOtherwise
         return $files;
     }
 
-    /** Whether a match waits for a person because the file's name and Sonarr's name name different episodes. */
+    /**
+     * Whether a match waits for a person because the file's name and Sonarr's name name different episodes.
+     *
+     * @param array<string, mixed> $match
+     */
     private static function waits(array $match): bool
     {
         return RowCast::string($match['state'] ?? null) === EpisodeMatchState::Review->value

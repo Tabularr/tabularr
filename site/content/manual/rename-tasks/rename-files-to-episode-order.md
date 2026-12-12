@@ -127,7 +127,7 @@ Plex keeps a poster you chose by hand, and a field you locked, under the episode
 
 ### A series Sonarr holds
 
-Sonarr numbers a series' episodes in TVDB's order and names the files by those numbers. A file this task gives another number would be renamed back the next time Sonarr renames the series' files, so a series Sonarr manages is skipped, and the line reads "Sonarr manages this series and would rename its files back". To keep the files in another order, delete the series in Sonarr and leave *Delete Series Folder* unchecked, so its files stay, or leave the numbering to Sonarr. Tabularr never deletes a series from Sonarr itself.
+Sonarr numbers a series' episodes in TVDB's order and names the files by those numbers. A file this task gives another number would be renamed back the next time Sonarr renames the series' files, so a series Sonarr manages is skipped, and the line reads "Sonarr manages this series and would rename its files back". To keep the files in another order, delete the series in Sonarr and leave Sonarr's Delete Series Folder unchecked, so its files stay, or leave the numbering to Sonarr. Tabularr never deletes a series from Sonarr itself.
 
 Tabularr sees that Sonarr let a series go the next time it reads the series from Sonarr, which *Scan & Update* on the series does at once. Before it renames a series, the task asks Sonarr once whether it holds the series now, so a series added to Sonarr again since that read is skipped too. When Sonarr does not answer, the series is skipped with "Sonarr did not answer, so Tabularr cannot tell whether it still manages this series", because the task cannot know whether Sonarr would rename the files back.
 

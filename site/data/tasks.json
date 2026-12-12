@@ -5451,6 +5451,10 @@
                     "when": "Sonarr manages the series and names its files by TVDB's episode numbers, so it would rename them back to those numbers."
                 },
                 {
+                    "reason": "{manager} did not answer, so Tabularr cannot tell whether it still manages this series",
+                    "when": "Sonarr serves the series' folder and did not answer when the task asked whether it still manages the series, so the task cannot know whether Sonarr would rename the files back."
+                },
+                {
                     "reason": "The series has no such order",
                     "when": "The series has no match on the provider Tabularr numbers it by, or the order was not fetched for it. What is missing follows the reason."
                 },

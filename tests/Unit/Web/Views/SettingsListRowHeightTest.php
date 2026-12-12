@@ -105,6 +105,7 @@ final class SettingsListRowHeightTest extends TestCase
         'partials/media-detail/totals.php',
         'partials/media-table/style-builder-modal.php',
         'partials/mem-widget-panel.php',
+        'partials/rename-in-sonarr-modal.php',
         'partials/review-matches-area-head.php',
         'partials/review-matches-compare.php',
         'partials/review-matches-order-changes.php',
