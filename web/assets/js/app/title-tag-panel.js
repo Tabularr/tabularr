@@ -36,9 +36,11 @@ import {
     ctxSubmenu,
     dismissContextMenu,
     editTitleRowsHtml,
+    EPISODE_MATCHING_ACTION,
     handleFolderContextMenuAction,
     isContextMenuOpenFor,
     loadRowTitles,
+    openEpisodeMatching,
     openFolderRow,
     openMoveDialog,
     openTrashDialog,
@@ -62,7 +64,6 @@ import {pinPopoverToAnchor, unpinPopover} from "app/popover-anchor";
 import {clearSelection} from "app/row-selection";
 import {applyModelToDom, selectFolder} from "app/selection-model";
 import {initSharedTitleTagModal, initTitleTagEditorPicker, showSaveRefusal} from "app/title-tag-modal";
-import {openEpisodeOrder} from "app/set-episode-order";
 import {openTitleEditDialog} from "app/title-edit-modal";
 import {toast} from "app/toast";
 
@@ -171,6 +172,8 @@ export function openTitleCommands(button) {
             handleFolderContextMenuAction(action, subject.path, folderName, [subject.path], item.getAttribute("data-task-key"));
         } else if (action === "edit-title") {
             runTitleCommand(`edit-title:${Number(item.getAttribute("data-connection-id")) || 0}`, subject);
+        } else if (action === EPISODE_MATCHING_ACTION) {
+            openEpisodeMatching(item);
         } else {
             runTitleCommand(action, subject);
         }
@@ -247,6 +250,7 @@ function titleCommandsHtml(button, subject) {
             path: subject.path,
             edit_connections: titleEditConnections(button),
             episode_orders: button.dataset.titleEpisodeOrders === "1",
+            episode_matching: episodeMatchingOf(button),
             matches: button.dataset.titleMatches === "1",
         }]}, hasFolder),
     );
@@ -266,6 +270,22 @@ function titleCommandsHtml(button, subject) {
     html += ctxItem("delete-title", `${iconHtml("delete-item")} Delete Title\u2026`, ` menu-item--danger${off}`, why);
     html += libraryAccessMenuRowHtml();
     return html;
+}
+
+/**
+ * Where the series' card stands on Episode Matching, from the button's
+ * `data-title-episode-matching`, which the Edit submenu opens in place of setting the series'
+ * order, or undefined when the button names none.
+ *
+ * @param {HTMLElement} button
+ * @returns {{url: string, tooltip: string} | {why: string} | undefined}
+ */
+function episodeMatchingOf(button) {
+    const place = parsePayload(button.dataset.titleEpisodeMatching || "null");
+    if (place && typeof place === "object" && typeof place.url === "string") {
+        return {url: place.url, tooltip: String(place.tooltip || "")};
+    }
+    return place && typeof place === "object" && typeof place.why === "string" ? {why: place.why} : undefined;
 }
 
 /**
@@ -314,9 +334,6 @@ export function runTitleCommand(action, subject) {
             break;
         case "open-title-new-tab":
             window.open(buildCrossPageTitleUrl(Number(subject.id), subject.name, appState.titleKeepsFilterPreset), "_blank", "noopener");
-            break;
-        case "set-episode-order":
-            void openEpisodeOrder({titles: [subject.id]});
             break;
         case "edit-tags":
             openTitleTagDialog(subject.id, subject.fileView);
