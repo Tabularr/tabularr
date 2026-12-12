@@ -99,7 +99,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
                 'actionLabel' => $current ? 'Installed' : ($version === null ? 'Install' : 'Update'),
                 'actionable' => !$current, 'installedVersion' => $version ?? '', 'availableVersion' => $download->version,
                 'size' => (new ByteFormatter())->format($download->bytes), 'runnable' => $runnable,
-                'resolvedPath' => $firstPath === '' ? '' : str_replace('/', DIRECTORY_SEPARATOR, $firstPath), 'missing' => $runnable ? '' : implode(', ', array_map(static fn(\App\Core\Process\ExternalTool $tool): string => $tool->label(), $package->tools())),
+                'resolvedPath' => $firstPath === '' ? '' : str_replace('/', DIRECTORY_SEPARATOR, $firstPath), 'missing' => $runnable ? '' : implode(', ', array_map(static fn(\App\Core\Process\ExternalTool $tool): string => $tool->label(), $package->tools())), 'empty' => '',
                 'providedBySystem' => !$current && $index === 0, 'runsManagedCopy' => false, 'runningVersion' => '', 'homepageUrl' => $package->homepageUrl(),
             ];
         }

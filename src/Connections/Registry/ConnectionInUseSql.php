@@ -133,8 +133,10 @@ final class ConnectionInUseSql
 
     /**
      * The scale that puts a connection's place in a title's order above its id in one number, so
-     * the least number is of the first connection, and the lower id breaks a tie. It is larger
-     * than any connection id.
+     * the least number is of the first connection, and the lower id breaks a tie. It holds while
+     * every connection id is under it, which holds because `connections` issues its ids one at a
+     * time from 1 through AUTOINCREMENT, and IdSequenceFloor raises the sequence only to an id
+     * already given out, so a billion connections would have to be made first.
      */
     private const int RANK_SCALE = 1000000000;
 

@@ -42,7 +42,7 @@ The checks cover, among others:
 - An update feed whose signature doesn't check out.
 - A newer release of Tabularr, as a reminder that names the new version and the one you run. Its link opens the release notes on the website in a new tab. A dismissed reminder comes back when a still newer release is found, and it goes away once you install the update.
 - A task that failed or finished with errors, and one that failed only because a server on the internet didn't answer.
-- The trash or [Staged Files](../tasks/staged-files.md) past the size you set on {page:Settings.Trash} and {page:Settings.Tasks}.
+- The trash or [Staged Files](../tasks/staged-files.md) past the size you set on {page:Settings.Trash} and {page:Settings.Tasks}. Until the trash is measured, its item is gray, and its link opens *Storage*, where *Measure Now* measures it.
 - A media tool that doesn't work, and one of Tabularr's own folders it can't write to.
 - One of Tabularr's own folders where it can add files but can't delete them. The item names the folder and says what that stops there, such as that backups older than the number you chose to keep are never removed, so the folder keeps growing until the disk is full.
 - No sign-in while Tabularr is open to the local network, and a proxy in front of it that isn't trusted.

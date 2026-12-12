@@ -814,6 +814,10 @@ its folders on the job under `TrackEditPlanAtStart::OPTION`. `BatchTaskAdapter` 
 that implements `PlansAtRunStartInterface` for the plan when the job carries none, and a refusal
 only the plan finds fails the run with its reason, which the task log and the Tasks page show.
 
+An Edit Tracks plan made from a fast MediaInfo read carries `fast_read` on its entry, and the
+worker never applies such an entry, because a detailed read can change the track it names.
+docs/MEDIAINFO_PARSE_SPEED.md "Tasks that need Detailed MediaInfo" has the rule.
+
 ### A task over a share that does not answer
 
 A task waits for the folders its targets live on before it touches them, and says which one

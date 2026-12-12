@@ -346,7 +346,7 @@ final class MediaServerSyncPipeline
             // never reaches that gate.
             $policy = $this->libraryPathPolicy(__METHOD__);
             if ($policy === null) {
-                $out[$connection->id] = $this->unreadPaths($connection, $service);
+                $out[$connection->id] = $this->unreadPaths($connection);
                 continue;
             }
             $allowedScope = $policy->filterScope($connectionId, $scopePaths);
@@ -1858,11 +1858,11 @@ final class MediaServerSyncPipeline
         $namesConnection = count($this->connectionRegistry->getEnabledConnections($service->value)) > 1;
 
         // Library paths that cannot be read are not paths that name no server, so the pass
-        // fails here, before it reads the server, writes a row, or judges the match.
+        // ends here, before it reads the server, writes a row, or judges the match, with the
+        // sentence the sync task shows for it.
         $servedPaths = $this->servedPaths($connectionId);
         if ($servedPaths === null) {
-            $stats->incrementPagesFailed();
-            $this->logger->error(self::unreadPathsMessage($connection, $service), LogCategory::forClass(self::class));
+            $this->pauseForUnreadPaths($stats, $connection);
             return null;
         }
 
@@ -1964,19 +1964,24 @@ final class MediaServerSyncPipeline
     }
 
     /** The stats of a pass that did not run because the library paths could not be read. */
-    private function unreadPaths(Connection $connection, MediaServerService $service): MediaServerSyncStats
+    private function unreadPaths(Connection $connection): MediaServerSyncStats
     {
         $stats = new MediaServerSyncStats();
-        $stats->incrementPagesFailed();
-        $this->logger->error(self::unreadPathsMessage($connection, $service), LogCategory::forClass(self::class));
+        $this->pauseForUnreadPaths($stats, $connection);
 
         return $stats;
     }
 
-    /** What the log says about a pass that did not run because the library paths could not be read. */
-    private static function unreadPathsMessage(Connection $connection, MediaServerService $service): string
+    /**
+     * Ends a pass whose library paths could not be read before it reads anything, as a paused
+     * one ends, so the sync task says why the server was not read rather than that it could not
+     * be read completely, and the next sync, which reads the paths again, reads it.
+     */
+    private function pauseForUnreadPaths(MediaServerSyncStats $stats, Connection $connection): void
     {
-        return 'Tabularr could not read its library paths, so it did not sync ' . LogText::name($service->label()) . ' connection ' . $connection->id . '.';
+        $why = sprintf('Tabularr could not read its library paths, so it did not read %s this time.', $connection->name);
+        $stats->pause($why);
+        $this->logger->error($why, LogCategory::forClass(self::class));
     }
 
     /**

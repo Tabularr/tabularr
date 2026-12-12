@@ -35,16 +35,18 @@ class TrackEditStartPlanner
      *
      * @param array<string, mixed> $options
      * @param list<string> $targetPaths
+     * @param bool $readsDetailedFirst Whether the run reads a waiting file's Detailed MediaInfo
+     *     itself, so the plan is made from it, as {@see TrackEditLaunchPlanner::compile()} says.
      * @return Result<array<string, mixed>|null>
      */
-    public function plan(array $options, array $targetPaths, bool $runsAgain): Result
+    public function plan(array $options, array $targetPaths, bool $runsAgain, bool $readsDetailedFirst = false): Result
     {
         $request = TrackEditPlanAtStart::fromOptions($options);
         if ($request === null) {
             return Result::noOp('The launch planned the files.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $this->logger->info('Planning the files now that the wait for them to settle is over.', LogCategory::forClass(self::class));
-        $compiled = $this->launchPlanner->compile($request->presets, $request->mediaFileIds, $targetPaths, $runsAgain, $request->walksFolders)->log($this->resultHandler, __METHOD__);
+        $compiled = $this->launchPlanner->compile($request->presets, $request->mediaFileIds, $targetPaths, $runsAgain, $request->walksFolders, $readsDetailedFirst)->log($this->resultHandler, __METHOD__);
         if ($compiled->isFailure()) {
             return $compiled;
         }
