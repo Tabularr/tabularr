@@ -2915,6 +2915,11 @@ All notable changes to this project are documented here. The format follows
   library paths linked to Sonarr, Radarr, or Lidarr did not read, Tabularr kept the empty answer until
   something changed, as if no media manager covered a library. The next read now asks again, the
   failure is a row on the Events page, and Settings → Status shows the albums check as Not checked.
+- **Connections — Library paths that cannot be read are never taken for no library path.** When the
+  library paths did not read, a media server sync went on as if no path named the server, which
+  cleared the warning that a server matched no files, and the owed reads ended the files they were
+  waiting on. A sync now fails its run and says why on the Events page, the owed reads and the folder
+  monitoring status stay as they were, and Settings → Status shows the media server check as Not checked.
 - **Diagnostics — The Storage section says when the Trash size could not be read.** A folder size
   measurement that Tabularr could not read showed the Trash as not measured yet. The Trash tile and
   the line under the tiles now say it could not be read, as the Health section's row above them does.

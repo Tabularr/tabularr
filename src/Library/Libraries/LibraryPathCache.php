@@ -11,6 +11,8 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 
@@ -37,50 +39,80 @@ class LibraryPathCache
     /**
      * Returns all active library path rows, sorted longest path first.
      *
-     * @return array<int, array{id: int, path: string, media_type: string, title_depth: int, media_server_connection_ids: list<int>}>
+     * Only a read that worked is kept, so a read that fails is returned as the failure and the
+     * next call asks the database again. A caller decides what an unread list means to it,
+     * because no library path and no answer are different facts.
+     *
+     * @return Result<array<int, array{id: int, path: string, media_type: string, title_depth: int, media_server_connection_ids: list<int>}>>
      */
-    public function getAll(): array
+    public function getAll(): Result
     {
-        return $this->cache->get(CacheNamespace::LIBRARY_PATHS, 'rows', function (): array {
-            $db = $this->mainDatabase->getDb();
-            $runner = $this->sqliteRunnerFactory->createStatementRunner($db, $this->logger);
+        $failure = null;
+        $rows = $this->cache->get(
+            CacheNamespace::LIBRARY_PATHS,
+            'rows',
+            function () use (&$failure): ?array {
+                $read = $this->load();
+                if ($read->isFailure()) {
+                    $failure = $read;
 
-            $fetchResult = $runner->fetchAll(
-                'SELECT lp.id, lp.path, lp.media_type, lp.title_depth,
-                        (SELECT group_concat(lpms.connection_id)
-                           FROM library_path_media_servers lpms
-                          WHERE lpms.library_path_id = lp.id) AS media_server_connection_ids
-                 FROM library_paths lp
-                 INNER JOIN libraries l ON l.id = lp.library_id AND l.deleted_at IS NULL AND l.kind = :kind
-                 WHERE lp.deleted_at IS NULL
-                 ORDER BY length(lp.path) DESC',
-                [':kind' => [LibraryKind::Library->value, SQLITE3_TEXT]],
-                'getAll',
-                LogCategory::forClass(self::class),
-            );
-
-            $rows = [];
-            if ($fetchResult->isFailure()) {
-                return $rows;
-            }
-
-            foreach ($fetchResult->getValue() as $row) {
-                $path = PathNormalizer::normalize(RowCast::string($row['path'] ?? ''));
-                if ($path === '') {
-                    continue;
+                    return null;
                 }
-                $mediaType = RowCast::string($row['media_type'] ?? '');
-                $rows[] = [
-                    'id'                          => RowCast::int($row['id'] ?? null),
-                    'path'                        => $path,
-                    'media_type'                  => $mediaType !== '' ? $mediaType : 'unknown',
-                    'title_depth'                 => max(1, RowCast::int($row['title_depth'] ?? null)),
-                    'media_server_connection_ids' => self::parseConnectionIds($row['media_server_connection_ids'] ?? null),
-                ];
-            }
 
-            return $rows;
-        });
+                return $read->getValue();
+            },
+            static fn(?array $rows): bool => $rows !== null,
+        );
+        if (!is_array($rows)) {
+            return $failure ?? Result::databaseFailure('The library paths could not be read.')
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        /** @var array<int, array{id: int, path: string, media_type: string, title_depth: int, media_server_connection_ids: list<int>}> $rows */
+        return Result::successWithArray($rows, 'Read the library paths.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<list<array{id: int, path: string, media_type: string, title_depth: int, media_server_connection_ids: list<int>}>> */
+    private function load(): Result
+    {
+        $db = $this->mainDatabase->getDb();
+        $runner = $this->sqliteRunnerFactory->createStatementRunner($db, $this->logger);
+
+        $fetchResult = $runner->fetchAll(
+            'SELECT lp.id, lp.path, lp.media_type, lp.title_depth,
+                    (SELECT group_concat(lpms.connection_id)
+                       FROM library_path_media_servers lpms
+                      WHERE lpms.library_path_id = lp.id) AS media_server_connection_ids
+             FROM library_paths lp
+             INNER JOIN libraries l ON l.id = lp.library_id AND l.deleted_at IS NULL AND l.kind = :kind
+             WHERE lp.deleted_at IS NULL
+             ORDER BY length(lp.path) DESC',
+            [':kind' => [LibraryKind::Library->value, SQLITE3_TEXT]],
+            'getAll',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+
+        $rows = [];
+        foreach ($fetchResult->getValue() as $row) {
+            $path = PathNormalizer::normalize(RowCast::string($row['path'] ?? ''));
+            if ($path === '') {
+                continue;
+            }
+            $mediaType = RowCast::string($row['media_type'] ?? '');
+            $rows[] = [
+                'id'                          => RowCast::int($row['id'] ?? null),
+                'path'                        => $path,
+                'media_type'                  => $mediaType !== '' ? $mediaType : 'unknown',
+                'title_depth'                 => max(1, RowCast::int($row['title_depth'] ?? null)),
+                'media_server_connection_ids' => self::parseConnectionIds($row['media_server_connection_ids'] ?? null),
+            ];
+        }
+
+        return Result::successWithArray($rows, 'Read the library paths.', LogLevel::Debug);
     }
 
     /**
