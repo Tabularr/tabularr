@@ -134,6 +134,31 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         self::assertSame('warning', $change->outcomeKind);
     }
 
+    /**
+     * A server that stops answering after it took the order ends the wait at the last owed read, as a
+     * read of its episodes that fails does, because the card says the server is still applying the order
+     * while a follow-up waits, and a server that never answers again would keep it saying so for good.
+     */
+    public function testAServerThatDoesNotAnswerEndsTheWaitAtTheLastRead(): void
+    {
+        $this->setLagging();
+        $this->orders->away = true;
+
+        foreach ([1, 2] as $read) {
+            self::assertSame(0, $this->service()->run());
+            self::assertSame(1, $this->owed(), 'The series waits for the next read after read ' . $read . '.');
+            $this->due();
+        }
+        $this->service()->run();
+
+        self::assertSame(0, $this->owed(), 'The last owed read ends the wait.');
+        self::assertSame([['topic' => MercureTopics::tasks(), 'event' => (new ProviderMatchesChangedEvent([1], redraw: true))->toArray()]], $this->publisher->events, 'The card counts the files again.');
+        $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
+        self::assertNotNull($change);
+        self::assertSame('Plex still shows 3 files elsewhere than its list of this order puts them: S01E02 Two, S02E01 Three, and S02E02 Four', $change->outcome);
+        self::assertSame('warning', $change->outcomeKind);
+    }
+
     public function testNothingIsReadBeforeItsTime(): void
     {
         $this->setLagging(due: false);
