@@ -242,14 +242,41 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
 
     /**
      * TheTVDB marks a series whose own order it does not trust, as one a streaming service shows in
-     * another order to each viewer, so every match on its aired order is for a person to judge. The
-     * order stays the one the chain resolved, and a match at its own number still gives its text.
+     * another order to each viewer. The mark says its episode numbers prove nothing, and says nothing
+     * against a name or a date, so a match the file's episode title and air date prove stays sure.
      */
-    public function testARandomizedAiredOrderOnTheTvdbSendsEveryMatchToReview(): void
+    public function testARandomizedAiredOrderOnTheTvdbKeepsTheMatchesANameAndADateProve(): void
     {
-        $this->provider(4, 'thetvdb', array_map(static fn(int $n): array => [$n <= 3 ? 1 : 2, $n <= 3 ? $n : $n - 3, $n], range(1, 6)));
+        $this->provider(4, 'thetvdb', $this->numbered());
         $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1');
         $this->merge();
+
+        $rows = $this->stored('thetvdb');
+        self::assertSame(array_fill_keys([101, 102, 103, 201, 202, 203], 'sure'), array_map(static fn(array $row): mixed => $row['state'], $rows));
+        self::assertSame(['Name', 'Date', 'Place', 'Number'], json_decode(Cast::toString($rows[201]['proofs_json']), true));
+        self::assertSame(
+            [['episode_order' => 'aired', 'episodes_at_number' => 6, 'episodes_to_review' => 0, 'episodes_fit' => 1]],
+            $this->rows('SELECT episode_order, episodes_at_number, episodes_to_review, episodes_fit FROM metadataprovider_titles'),
+            'The order fits every file.',
+        );
+    }
+
+    /**
+     * A match on a randomized aired order of TheTVDB that only the file's episode number proves is
+     * for a person to judge, while the same match without the mark is sure. The order stays the one
+     * the chain resolved, and a match at its own number still gives its text.
+     */
+    public function testARandomizedAiredOrderOnTheTvdbSendsTheMatchesOnlyANumberProvesToReview(): void
+    {
+        $this->exec('DELETE FROM mediamanager_entries');
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->merge();
+        $rows = $this->stored('thetvdb');
+        self::assertSame(array_fill_keys([101, 102, 103, 201, 202, 203], 'sure'), array_map(static fn(array $row): mixed => $row['state'], $rows), 'Without the mark the numbers make the matches sure.');
+        self::assertSame(['Number'], json_decode(Cast::toString($rows[201]['proofs_json']), true), 'Nothing but the number proves it.');
+
+        $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1');
+        self::assertGreaterThan(0, $this->rebuild(), 'The mark rebuilds the map.');
 
         $rows = $this->stored('thetvdb');
         self::assertSame(array_fill_keys([101, 102, 103, 201, 202, 203], 'review'), array_map(static fn(array $row): mixed => $row['state'], $rows));
@@ -266,10 +293,30 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertSame('sure', $this->stored('thetvdb')[201]['state']);
     }
 
+    /**
+     * The mark is in the map's key only where it is set, so a series without it keeps the key it
+     * has and is not matched again, and a series with it gets a key of its own.
+     */
+    public function testTheMarkChangesOnlyTheKeyOfASeriesThatHasIt(): void
+    {
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->merge();
+        $plain = $this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key'];
+
+        $this->exec('UPDATE metadataprovider_titles SET order_randomized = 0');
+        self::assertSame(0, $this->rebuild(), 'A mark of false is no mark.');
+        self::assertSame($plain, $this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key']);
+
+        $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1');
+        $this->rebuild();
+        self::assertNotSame($plain, $this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key']);
+    }
+
     /** Only the aired order is the one TheTVDB doubts, so a DVD order or a person's answer of the same series stands. */
     public function testARandomizedSeriesKeepsItsOtherOrdersAndAPersonsAnswer(): void
     {
-        $this->provider(4, 'thetvdb', array_map(static fn(int $n): array => [$n <= 3 ? 1 : 2, $n <= 3 ? $n : $n - 3, $n], range(1, 6)));
+        $this->exec('DELETE FROM mediamanager_entries');
+        $this->provider(4, 'thetvdb', $this->numbered());
         $this->exec("UPDATE metadataprovider_titles SET order_randomized = 1, episode_order = 'dvd', episode_order_request = 'dvd'");
         $this->merge();
         self::assertSame('sure', $this->stored('thetvdb')[201]['state'], 'A DVD order is not the one doubted.');
@@ -279,6 +326,12 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         $this->rebuild();
 
         self::assertSame(['person', 'review'], [$this->stored('thetvdb')[201]['state'], $this->stored('thetvdb')[202]['state']]);
+    }
+
+    /** @return list<array{0: int, 1: int, 2: int}> The six episodes in two seasons of three, as the files number them. */
+    private function numbered(): array
+    {
+        return array_map(static fn(int $n): array => [$n <= 3 ? 1 : 2, $n <= 3 ? $n : $n - 3, $n], range(1, 6));
     }
 
     /** @return list<array{0: int, 1: int, 2: int}> */
