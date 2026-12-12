@@ -22,8 +22,10 @@ use App\Web\Presenters\ViewEscape;
  * server's line in the card's warning open: each file the server shows as the wrong episode, as no
  * episode, or as an episode Tabularr cannot tell, in the order the server shows the series in now,
  * with what the server shows for it. Under the list, one sentence for each reason a file is not
- * known says why and where a person settles it: its match waits for a person, or Tabularr knows it
- * only by the episode number in its file name, which the server read too. Last comes what puts the
+ * known says why and where a person settles it: its match waits for a person, Tabularr knows it
+ * only by the episode number in its file name, which the server read too, the server shows it under
+ * an episode ID no match names, or the server shows no episode ID for it at all, as Emby shows each
+ * file by its file name. Last comes what puts the
  * files the server shows wrong right, where Tabularr knows, naming only those files where the list
  * holds files that are not known too, and the title says which of the two the list holds. An empty
  * list says the server shows every file right only where the read found every file on disk on the
@@ -43,6 +45,8 @@ $several = count(array_unique(array_map(static fn(ServerShowsWrongRow $row): str
 $server = $serverName !== '' ? $serverName : $typeLabel;
 $title = ServerShowsWrongRow::title($rows, $typeLabel);
 $unknown = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->shownAs === ServerShowsWrongRow::NOT_KNOWN && $row->why === '');
+// A Not known file with no other reason is one the server shows by no episode ID, as Emby shows each file by its file name.
+$noIds = count(array_filter($rows, static fn(ServerShowsWrongRow $row): bool => $row->shownAs === ServerShowsWrongRow::NOT_KNOWN && $row->why === ''));
 $toCheck = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::TO_CHECK);
 $byNumber = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::BY_NUMBER);
 $uncompared = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::UNCOMPARED);
@@ -94,6 +98,9 @@ $notHeld = $preview->plan->notHeld ?? 0;
                 <?php endif; ?>
                 <?php if ($byNumber): ?>
                     <?= Callout::html(ViewEscape::escape('Tabularr knows some of these files only by the episode number in their file names, which ' . $typeLabel . ' read too. To confirm one, press Change beside it in Compare Episodes, which a button on the series\' card opens, and choose its episode.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-by-number' => '']) ?>
+                <?php endif; ?>
+                <?php if ($noIds > 0): ?>
+                    <?= Callout::html(ViewEscape::escape($typeLabel . ' shows no episode ID for ' . ($noIds === count($rows) ? 'these files' : 'some of these files') . ', so Tabularr cannot check which episode it shows for them.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-no-ids' => '']) ?>
                 <?php endif; ?>
                 <?php if ($uncompared): ?>
                     <?= Callout::html(ViewEscape::escape('Tabularr knows which episode some of these files hold, but ' . $typeLabel . ' shows them under episode IDs that no match of Tabularr names, so Tabularr cannot check them.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-uncompared' => '']) ?>

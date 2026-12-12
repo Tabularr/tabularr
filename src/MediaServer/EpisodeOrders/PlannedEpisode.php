@@ -16,6 +16,18 @@ final readonly class PlannedEpisode
     public OrderResult $result;
 
     /**
+     * Why Tabularr cannot check the episode the server shows for the file now, where it would agree
+     * with what Tabularr knows of the file, {@see HeldEpisode::whyNotKnown()}, or null where it can
+     * or the server does not show the file as that episode. Such a file counts as not known rather
+     * than right, as an Episode Matching card's cell counts it, because nothing compared the episode
+     * ID the server shows with the one a proved match names.
+     */
+    public ?string $uncheckedNow;
+
+    /** {@see $uncheckedNow} for the episode the order has at the file's number afterward. */
+    public ?string $uncheckedThen;
+
+    /**
      * Whether Tabularr cannot tell which episode the server shows for the file afterward, because the
      * server numbers each episode by its file, as Jellyfin and Emby do, and the provider's order lists
      * no episode at the file's number. Such a server may still show the right episode, from another
@@ -39,9 +51,24 @@ final readonly class PlannedEpisode
         bool $byFile = false,
     ) {
         $this->unlisted = $byFile && $then === null;
-        $this->shownNow = ShownAs::of($held, $now);
-        $this->shownThen = $this->unlisted ? ShownAs::Unknown : ShownAs::of($held, $then);
+        $shownNow = ShownAs::of($held, $now);
+        $this->uncheckedNow = self::unchecked($shownNow, $held, $now);
+        $this->shownNow = $this->uncheckedNow === null ? $shownNow : ShownAs::Unknown;
+        $shownThen = $this->unlisted ? ShownAs::Unknown : ShownAs::of($held, $then);
+        $this->uncheckedThen = $then === null ? null : self::unchecked($shownThen, $held, $then);
+        $this->shownThen = $this->uncheckedThen === null ? $shownThen : ShownAs::Unknown;
         $this->result = OrderResult::of($this->shownNow, $this->shownThen);
+    }
+
+    /**
+     * Why Tabularr cannot check a file a server shows as `$shown` by `$episode`, or null: a file it
+     * shows as the right episode is right only where it shows the ID a proved match of that provider
+     * names, {@see HeldEpisode::whyNotKnown()}, so a title or an ID that agrees with what Tabularr
+     * knows only by the file's number, or by a match that waits for a person, checks nothing.
+     */
+    private static function unchecked(ShownAs $shown, ?HeldEpisode $held, ServerEpisode $episode): ?string
+    {
+        return $shown === ShownAs::Right && $held !== null ? $held->whyNotKnown($episode->ids) : null;
     }
 
     /**

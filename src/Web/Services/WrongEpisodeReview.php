@@ -202,23 +202,19 @@ class WrongEpisodeReview
 
     /**
      * Each media server that is judged now and holds a series, with the episodes of series it
-     * shows and the files of the kinds that are on that it shows wrong.
+     * shows and the files it shows wrong, of every kind and hidden ones too, whatever Settings turns
+     * on, because the overview's sentence says what the servers show, as a card's cell does, and
+     * Settings and Hide choose only what the lists and the notifications name.
      *
-     * The overview and the Matches list read it on every page of Metadata Matches, and the episodes
-     * each server shows take about 165 ms to add up on a large library, so the answer is kept
-     * until a table it read changes, stored once for every worker in {@see SharedCounts}, and the
-     * kinds that are on are part of its key.
+     * The overview reads it on every page of Metadata Matches, and the episodes each server shows
+     * take about 165 ms to add up on a large library, so the answer is kept until a table it read
+     * changes, stored once for every worker in {@see SharedCounts}.
      *
      * @return Result<list<array{connectionId: int, name: string, shown: int, wrong: int}>>
      */
     public function servers(): Result
     {
-        $kinds = $this->kinds();
-
-        return $this->kept->remember(
-            'wrong-episode-servers:' . implode(',', array_map(static fn(ShownEpisodeKind $kind): string => $kind->value, $kinds)),
-            fn(): Result => $this->shown->servers($kinds),
-        );
+        return $this->kept->remember('wrong-episode-servers:all', fn(): Result => $this->shown->servers(ShownEpisodeKind::cases()));
     }
 
     /**

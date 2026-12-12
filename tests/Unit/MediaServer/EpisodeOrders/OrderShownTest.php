@@ -55,7 +55,7 @@ final class OrderShownTest extends TestCase
 
     private static function planned(ServerEpisode $now): PlannedEpisode
     {
-        $held = new HeldEpisode('Swimming', ['Swimming'], ['2017-08-07'], ['tvdb' => ['6142001'], 'imdb' => ['tt6806392']]);
+        $held = new HeldEpisode('Swimming', ['Swimming'], ['2017-08-07'], ['tvdb' => ['6142001'], 'imdb' => ['tt6806392']], provedIds: ['tvdb' => ['6142001']]);
         $then = new ServerEpisode('', 4, 1, 'tvdb://6142001', 'Swimming', '2017-08-07', ['tvdb' => ['6142001']]);
 
         return new PlannedEpisode($now, $held, $then, [$now->remoteId], true);
