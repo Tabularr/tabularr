@@ -513,6 +513,9 @@ async function readRows(root, chunk, keptOnly) {
             part.innerHTML = body.innerHTML;
             delete part.dataset.setOrderUnanswered;
             initComboboxAuto();
+            if (!keptOnly) {
+                tellCard(root, String(part.dataset.setOrderSeries));
+            }
         }
     }
     for (const part of keptOnly ? [] : chunk.filter((one) => !drawn(one))) {
@@ -520,6 +523,20 @@ async function readRows(root, chunk, keptOnly) {
         sayWaiting(part, true);
     }
     sync(root);
+}
+
+/**
+ * Tells the card of a series that the dialog read it from the server, so the card's Set panel asks
+ * for its sentence again and counts from this read. The event names the series and the connection,
+ * as OrderPrediction::readEvent() in PHP builds it, because the panel's trigger cannot pick one out
+ * by an event's detail. A series drawn from a kept read sends none, because the panel counts from
+ * that read already.
+ *
+ * @param {HTMLElement} root @param {string} titleId
+ */
+function tellCard(root, titleId) {
+    const connection = String(root.dataset.setOrderConnection ?? "").replace(/[^A-Za-z0-9_-]/g, "");
+    document.body.dispatchEvent(new CustomEvent("order-list-read-" + titleId + "-" + connection, {bubbles: true}));
 }
 
 /**

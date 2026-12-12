@@ -309,8 +309,31 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|aired:']);
 
         self::assertMatchesRegularExpression(
-            '~<p class="pm-reach__why" hx-get="/partials/title/5/set-episode-order/would-show\?connection=plex_main&amp;wish=[^"&]+&amp;server=Plex%20Main" hx-trigger="load" hx-swap="outerHTML">Tabularr has not read Plex Main&\#039;s own list of this order yet\.</p>~',
+            '~<p class="pm-reach__why" hx-get="/partials/title/5/set-episode-order/would-show\?connection=plex_main&amp;wish=[^"&]+&amp;server=Plex%20Main" hx-trigger="load, order-list-read-5-plex_main from:body" hx-swap="outerHTML">Tabularr has not read Plex Main&\#039;s own list of this order yet\.</p>~',
             $html,
+        );
+    }
+
+    /**
+     * Review 544 row 8: the Set dialog reads the server's list when a person opens it, so the Set
+     * panel's sentence asks for its count again each time the dialog read the series, and the
+     * sentence it gets back keeps listening, rather than say it has not read the list until the
+     * card is drawn again.
+     */
+    public function testTheSetPanelsSentenceKeepsAskingAfterEachReadOfTheDialog(): void
+    {
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-would-show.php', [
+            'sentence'   => 'Plex would show each file that matches this order at its own episode number.',
+            'titleId'    => 5,
+            'connection' => 'plex_main',
+            'wish'       => 'order:tmdbAiring',
+            'server'     => 'Plex Main',
+        ]);
+
+        self::assertSame(
+            '<p class="pm-reach__why" hx-get="/partials/title/5/set-episode-order/would-show?connection=plex_main&amp;wish=order%3AtmdbAiring&amp;server=Plex%20Main" hx-trigger="order-list-read-5-plex_main from:body" hx-swap="outerHTML">'
+            . 'Plex would show each file that matches this order at its own episode number.</p>',
+            trim($html),
         );
     }
 

@@ -237,6 +237,20 @@ describe("set-episode-order", () => {
         expect([...document.querySelectorAll("[data-set-order-read]")].map((read) => read.dataset.setOrderOrder)).toEqual(["order:a", "order:c", "order:d"]);
     });
 
+    it("tells the card of each series it read from Plex, and of none it drew from a kept read, so the card's Set panel counts from that read at once", async () => {
+        const root = several([1, 2]);
+        kept = {1: row("order:a", {isKept: true})};
+        answers = {2: row("order:b")};
+        const heard = [];
+        for (const name of ["order-list-read-1-plex-1", "order-list-read-2-plex-1"]) {
+            document.body.addEventListener(name, () => heard.push(name));
+        }
+        actions["set-episode-order.opened"](root);
+        await settle();
+
+        expect(heard).toEqual(["order-list-read-2-plex-1"], "Series 1 was drawn from its kept read, which the card's panel already counts from.");
+    });
+
     it("keeps what was kept when Plex cannot say whether it changed, and says so", async () => {
         const root = several([1, 2]);
         kept = {1: row("order:a", {isKept: true}), 2: row("order:b", {isKept: true})};
