@@ -355,6 +355,36 @@ class HeldEpisodeRepository
     }
 
     /**
+     * The IDs of every episode the providers list for a series, by ID scheme, such as tmdb, whether
+     * or not a file holds it, because Tabularr keeps each provider's whole series. Set Episode Order
+     * compares an order's list with them to tell the series' own show from another one.
+     *
+     * @return Result<array<string, list<string>>>
+     */
+    public function seriesIds(int $titleId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            "SELECT /* bulk-read-allow: the episodes of one series */ DISTINCT service, provider_id FROM metadataprovider_entries
+              WHERE media_title_id = :title_id AND provider_id IS NOT NULL AND provider_id <> ''",
+            [':title_id' => [$titleId, SQLITE3_INTEGER]],
+            'episode IDs of a series',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $ids = [];
+        foreach ($rows->getValue() as $row) {
+            $scheme = $this->titles->forType(RowCast::string($row['service'] ?? null))?->idScheme()->value ?? '';
+            if ($scheme !== '') {
+                $ids[$scheme][] = RowCast::string($row['provider_id'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($ids, '', LogLevel::Debug);
+    }
+
+    /**
      * The keys of the names the providers give the episodes of a series, {@see HeldEpisode::$seriesKeys}.
      *
      * @return Result<array<string, true>>

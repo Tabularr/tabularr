@@ -11,6 +11,9 @@ use App\Library\EpisodeGuard\HeldEpisode;
 /** What a change of a series' order does on a media server, in every library that holds it. */
 final readonly class EpisodeOrderPlan
 {
+    /** Where a person chooses the episode of a file Tabularr is not sure of. */
+    private const string CHOOSE_EPISODES = 'The Choose Episodes button on the series\' card under Episode Matching opens such files.';
+
     /**
      * @param non-empty-list<ServerShow> $shows The series in each library, the first one asked about.
      * @param string $orderId The order to set, '' for the library's.
@@ -205,7 +208,9 @@ final readonly class EpisodeOrderPlan
             return '';
         }
         $provider = $this->listedBy !== '' ? $this->listedBy : 'the provider';
-        $order = ($this->listedBy !== '' ? $this->listedBy . '\'s ' : 'the ') . LogText::name($this->show()->orderName($this->orderId)) . ' order';
+        // A server that names its orders itself, as Plex does with "The Movie Database (Aired)", is quoted by that name alone.
+        $name = LogText::name($this->show()->orderName($this->orderId));
+        $order = $this->listedBy !== '' ? $this->listedBy . '\'s ' . $name . ' order' : $name;
         $sentences = [];
         if ($count > 0) {
             $failedFrom = $this->notFetchedFrom !== '' ? $this->notFetchedFrom : $provider;
@@ -221,17 +226,50 @@ final readonly class EpisodeOrderPlan
                 . ', because Tabularr cannot match the episode at ' . ($unmatchable === 1 ? 'its number' : 'their numbers') . ' in that order to the episode '
                 . ($unmatchable === 1 ? 'the file holds.' : 'each file holds.');
         }
-        foreach ($unchecked as $why => $files) {
-            $one = $files === 1;
-            $sentences[] = 'Tabularr cannot check whether ' . CountFormatter::withNoun($files, 'file shows', 'files show') . ' the right episode in ' . $order . ', because ' . match ($why) {
-                HeldEpisode::TO_CHECK  => 'Tabularr is not sure which episode ' . ($one ? 'it holds' : 'they hold') . '. The Choose Episodes button on the series\' card under Episode Matching opens such files.',
-                HeldEpisode::BY_NUMBER => 'Tabularr knows ' . ($one ? 'it only by the episode number in its file name.' : 'them only by the episode numbers in their file names.'),
-                HeldEpisode::UNCOMPARED => 'no match of Tabularr names the episode ' . ($one ? 'ID the order gives it.' : 'IDs the order gives them.'),
-                default => 'the order gives ' . ($one ? 'it' : 'them') . ' no episode ID.',
-            };
+        if ($unchecked !== []) {
+            $sentences[] = self::uncheckedText($unchecked, $order);
         }
 
         return implode(' ', $sentences);
+    }
+
+    /**
+     * The sentence that says how many files Tabularr cannot check in `$order` and why. One reason
+     * makes one sentence with "because", and several make one sentence that counts the files of each
+     * after a colon, so the count and the order are said once rather than once for each reason.
+     *
+     * @param non-empty-array<string, int> $unchecked The files of each reason of {@see HeldEpisode::whyNotKnown()}.
+     */
+    private static function uncheckedText(array $unchecked, string $order): string
+    {
+        $lead = 'Tabularr cannot check whether ' . CountFormatter::withNoun(array_sum($unchecked), 'file shows', 'files show') . ' the right episode in ' . $order;
+        if (count($unchecked) === 1) {
+            $one = array_sum($unchecked) === 1;
+
+            return $lead . ', because ' . match (array_key_first($unchecked)) {
+                HeldEpisode::TO_CHECK   => 'Tabularr is not sure which episode ' . ($one ? 'it holds' : 'they hold') . '. ' . self::CHOOSE_EPISODES,
+                HeldEpisode::BY_NUMBER  => 'Tabularr knows ' . ($one ? 'it only by the episode number in its file name.' : 'them only by the episode numbers in their file names.'),
+                HeldEpisode::UNCOMPARED => 'no match of Tabularr names the episode ' . ($one ? 'ID the order gives it.' : 'IDs the order gives them.'),
+                default                 => 'the order gives ' . ($one ? 'it' : 'them') . ' no episode ID.',
+            };
+        }
+        $parts = [];
+        foreach ($unchecked as $why => $files) {
+            $one = $files === 1;
+            $count = CountFormatter::withNoun($files, 'file', 'files');
+            $parts[] = match ($why) {
+                HeldEpisode::TO_CHECK   => 'Tabularr is not sure which episode ' . $count . ($one ? ' holds' : ' hold'),
+                HeldEpisode::BY_NUMBER  => 'Tabularr knows ' . $count . ' only by the episode ' . ($one ? 'number in its file name' : 'numbers in their file names'),
+                HeldEpisode::UNCOMPARED => $count . ($one ? ' is shown under an episode ID' : ' are shown under episode IDs') . ' that no match of Tabularr names',
+                default                 => 'the order gives ' . $count . ' no episode ID',
+            };
+        }
+
+        $last = array_pop($parts);
+
+        // Each part is a clause of its own, so a comma comes before the "and" even between two.
+        return $lead . ': ' . implode(', ', $parts) . ', and ' . $last . '.'
+            . (isset($unchecked[HeldEpisode::TO_CHECK]) ? ' ' . self::CHOOSE_EPISODES : '');
     }
 
     /** How many files are shown wrong, or as no episode, afterward, in any library, each file once. */
