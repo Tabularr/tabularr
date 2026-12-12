@@ -2797,6 +2797,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Sync to Audio and New Subtitles check a subtitle whose every line shares time with
+  another.** A subtitle in two languages, one that keeps each original line as a Comment event, or one
+  with a credit on screen over the whole video was refused as having no spoken lines, at any shift. Such
+  a subtitle is now checked and synced by each of its lines once, without the line over them all.
+- **Diagnostics — Two faults with the same cause keep a row each on the Events page.** When the
+  failures of several files carried one cause, such as safety policies a run could not read, each
+  file's row took the place of the one before it, so the Events page kept only the last file's
+  fault. Each fault now keeps its own row, and one fault that several parts of Tabularr log is still
+  one row.
 - **UI — A media server still applying a new episode order shows no count until it is done.** A
   server needs from under a minute to a few minutes to move a series' files after Set Episode Order
   changes its order, and the card counted files on their way as wrong and not known while its dialog
@@ -2812,6 +2821,15 @@ All notable changes to this project are documented here. The format follows
   Set in Plex panel no longer warns that Plex would show fewer files right, which it took from
   Tabularr's own count of the order rather than from Plex's list, and the warning of the next
   episode names only the media servers that show the series in Tabularr's order.
+- **Connections — A file Sonarr renamed or moved stays a file Sonarr manages.** Get Latest from
+  Media Managers counted a file that Sonarr renamed or moved since the last library scan as one
+  Sonarr no longer lists, because Sonarr gave it a path Tabularr had not seen yet. Until the next
+  scan, such a file was matched by its old file name instead of by the episode Sonarr has it on,
+  and a whole series Sonarr moved to another folder lost every file this way.
+- **Library — A media server cell says All correct only where the server shows Sonarr's whole episode
+  title.** A file Sonarr manages that a server shows under an ID Tabularr cannot link counted as
+  right when the server's title was only the start of Sonarr's, such as "Day 1" for "Day 10", or
+  when both titles were placeholders such as "Episode 3". Such a file now counts as not known.
 - **Connections — A file Sonarr no longer lists counts as one Sonarr does not manage.** Tabularr kept
   counting a file Sonarr had dropped while the file stayed on disk as a file Sonarr manages, so it
   stayed on Sonarr's old episode and Choose Episodes could not offer it. Get Latest from Media
@@ -2852,6 +2870,11 @@ All notable changes to this project are documented here. The format follows
   by them, and a scan that takes up the merge an interrupted scan left sizes the memory of the
   scanning process by the files in the library. Both were built and tested but never turned on in an
   installed Tabularr.
+- **Library — A Library Scan sizes a metadata provider's pass by the owed titles it fetches.** A
+  Library Scan fetches at most a thousand of the titles a metadata provider still owes, besides the
+  titles it found, and leaves the rest for later scans. Its progress bar counted every owed title,
+  so a scan of a library that owed thousands showed the provider's pass as many times longer than it
+  ran.
 - **Settings — Status offers Keep and Remove for a held removal whose record lost its file total.**
   When Tabularr stopped while it wrote down a removal the Bulk Delete Guard holds, Status said it
   could not check whether libraries were on hold and offered only Open Events, so the libraries
@@ -2865,6 +2888,11 @@ All notable changes to this project are documented here. The format follows
   saved without its API key ended Get Latest with "1 server could not be read completely", which
   blamed the server. The task now says that the connection has no API key and that it is added on the
   Settings → Connections page.
+- **Tasks — A media server sync treats the replace-me placeholder as a missing API key.** A Plex,
+  Jellyfin, or Emby connection whose API key was still the replace-me placeholder of an older
+  config.json was asked with it, and Get Latest said the server could not be read completely while
+  the Status page said the key was missing. The sync now asks the server nothing and says that the
+  connection has no API key, as the Status page does.
 - **Processing — The audio check no longer finds a subtitle half a second off in sync.** The check
   left any answer within half a second of no change as no change, so New Subtitles showed a subtitle
   half a second early or late in sync, and a sign or a song shown beside the dialogue swayed it, so a

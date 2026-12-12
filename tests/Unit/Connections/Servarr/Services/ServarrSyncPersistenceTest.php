@@ -733,6 +733,27 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         self::assertSame([3], $this->fileRowIds());
     }
 
+    /**
+     * A file Sonarr lists at a path Tabularr has not seen yet, as after Sonarr renamed or moved it
+     * and before the next library scan, may be a file that has a row under its old path, so the read
+     * deletes no file row: Sonarr still lists that file, and dropping its row would match it by its
+     * old file name until the scan and the next sync put the row back.
+     */
+    public function testAFileSonarrListsAtAPathTabularrHasNotSeenDropsNoFileRow(): void
+    {
+        $service = $this->service('sonarr');
+        $service->syncChangedTitles('sonarr', [$this->titlePath]);
+        self::assertSame([1], $this->fileRowIds());
+        $renamed = self::recordedRows('sonarr', 'files')[0];
+        $renamed['path'] = $this->titlePath . '/Renamed by Sonarr.mkv';
+        $renamed['relativePath'] = 'Renamed by Sonarr.mkv';
+        $this->fileResponse = [$renamed];
+
+        $this->service('sonarr', seeded: true)->syncChangedTitles('sonarr', [$this->titlePath]);
+
+        self::assertSame([1], $this->fileRowIds(), 'Sonarr still lists the file, under the path it renamed it to.');
+    }
+
     /** Radarr's file rows are left as they were, because the rule is Sonarr's. */
     public function testARadarrReadDropsNoFileRow(): void
     {

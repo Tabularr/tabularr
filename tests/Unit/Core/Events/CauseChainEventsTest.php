@@ -190,6 +190,37 @@ final class CauseChainEventsTest extends TestCase
         self::assertSame(2, $entries[0]->repeatCount);
     }
 
+    /**
+     * One cause carried by two faults, as a failure kept and handed to the run of each file is,
+     * makes two chains, so each fault keeps its row: the second fault takes the place of nothing
+     * the first one made, whether the first one's row waits in the buffer or was stored.
+     */
+    public function testTwoFaultsThatCarryOneCauseKeepARowEach(): void
+    {
+        foreach ([false, true] as $flushBetween) {
+            $this->setUp();
+            $flusher = $this->flusher(new SettableMonotonicClock());
+            $shared = Result::commandFailure('ffprobe is not installed, so no stream can be read.');
+            $shared->log($this->handler, 'App\MediaInfo\FfprobeClient::container');
+            Result::runtimeFailure('Could not remux A.mp4')->withCause($shared)->log($this->handler, 'App\Tasks\Batch\Processors\AbstractBatchProcessor::processBatch');
+            if ($flushBetween) {
+                $flusher->flush();
+            }
+            Result::runtimeFailure('Could not remux B.mp4')->withCause($shared)->log($this->handler, 'App\Tasks\Batch\Processors\AbstractBatchProcessor::processBatch');
+            $flusher->flush();
+
+            $messages = $this->db()->query('SELECT message FROM runtime.events ORDER BY id');
+            self::assertNotFalse($messages);
+            $rows = [];
+            while (($row = $messages->fetchArray(SQLITE3_ASSOC)) !== false) {
+                self::assertIsString($row['message']);
+                $rows[] = strtok($row['message'], '.');
+            }
+            self::assertSame(['Could not remux A', 'Could not remux B'], $rows, $flushBetween ? 'the first fault was stored' : 'both faults waited in the buffer');
+            $this->tearDown();
+        }
+    }
+
     /** The four layers of Fix IsStreamable on a file with no readable index, as guest 1210 logged them. */
     private function logTheBrokenStreamChain(): void
     {

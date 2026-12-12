@@ -23,6 +23,9 @@ use App\Library\Merge\PlaceholderEpisodeName;
  * short agrees with the title it is the start of, with "..." at its end or none, because Tabularr's
  * file name shortener writes "..." and Sonarr's {Episode Title:N} cuts a title where N ends.
  *
+ * What a media server shows is compared by {@see shownAgrees()}, which takes no cut title and no
+ * placeholder, because a server shows whole titles.
+ *
  * The titles compared with are those of every episode the file holds, in their order. A file of
  * several episodes agrees with them joined by " + ", "&", or "and", or with the one title Sonarr
  * writes for the parts of one episode, such as "Pilot" for "Pilot (1)" and "Pilot (2)".
@@ -67,6 +70,25 @@ final class EpisodeTitleAgreement
         }
 
         return array_any(self::forms($titles), static fn(string $form): bool => str_starts_with($form, $file));
+    }
+
+    /**
+     * Whether the episode title a media server shows for a file is Sonarr's title of the episode
+     * Sonarr has the file on. A server shows an episode's whole title, so a title that is only the
+     * start of Sonarr's names another episode, as "Day 1" does beside "Day 10", and nothing but
+     * letter case, punctuation, colons, spacing, and accents may differ. A placeholder on either
+     * side, such as "Episode 3", says only a number, so it agrees with nothing.
+     *
+     * @param list<string> $titles The title of each episode the file holds, in their order.
+     */
+    public static function shownAgrees(string $shownTitle, array $titles): bool
+    {
+        $shown = self::fold($shownTitle);
+        if ($shown === '' || !self::told($titles) || self::placeholder($shownTitle) || array_any($titles, self::placeholder(...))) {
+            return false;
+        }
+
+        return in_array($shown, self::forms($titles), true);
     }
 
     /**

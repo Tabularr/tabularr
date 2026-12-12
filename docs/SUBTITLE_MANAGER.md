@@ -598,6 +598,14 @@ another part's line comes after, and the offset and factor ranges above.
   check's tooltip. An ASS `Comment:` event, which no player shows (`Cue::$shown`), is no spoken line
   either. The proof on real episodes is in the private
   `verify/session-555-after-0-2-0-task-fixes-2026-12-12` "Item 1".
+- A subtitle in which fewer than `SpeechAligner::MIN_SPOKEN_LINES` cues overlap no other is no
+  subtitle of signs beside the dialogue but one whose every line shares time with another, such as a
+  subtitle in two languages, one that keeps each original line as a Comment event, or one with a
+  credit over the whole video. Its lines are read by `SpeechAligner::sharingTimeWithAll()` instead:
+  cues with the same start and end are one line, a cue over more than two others is left out without
+  setting the rest aside, two cues share time only when it is more than half of the shorter one, and
+  each line ends where the next one starts. A subtitle that holds each line on screen until the next,
+  across the silences, still reads too unclearly to line up and is left as it is.
 - A line that is no spoken line, such as a sign, a song, or a Comment event, takes the part of the
   spoken line nearest it in time (`SpeechSearch::ownersByTime()`), and is taken out only when the
   spoken lines on both sides of it in time are, because an ASS subtitle lists its typeset signs

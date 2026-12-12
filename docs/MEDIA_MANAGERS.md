@@ -125,9 +125,11 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
   files.
 - A Sonarr sync that read a series whole, the series, its episodes, and every file record, deletes
   the `mediamanager_files` rows of the series' live files that Sonarr no longer lists, because such
-  a row makes the file one Sonarr manages, on the episode Sonarr last had it on. A read with a
-  failed request, or with a file record a library exclusion keeps from being looked up, deletes
-  nothing, and the identity chain and the file stay. Radarr's and Lidarr's rows are not pruned so.
+  a row makes the file one Sonarr manages, on the episode Sonarr last had it on. A row whose file
+  record Sonarr still lists stays, by the record's `remote_file_id`, whatever path Sonarr gives the
+  file, because Sonarr keeps a record's ID when it renames or moves the file and the library scan
+  sees the new path only later. A read with a failed request, or with a file record a library
+  exclusion keeps from being looked up, deletes nothing, and the identity chain and the file stay. Radarr's and Lidarr's rows are not pruned so.
   [METADATA_PROVIDERS.md](METADATA_PROVIDERS.md) "A file Sonarr manages" says what follows.
 - The merge, the Media Table, a rename, the statistics, and matching read a title's, a season's,
   and an episode's manager row through `MediaManagerWinningRow`, which reads only a connection in

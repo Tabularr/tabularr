@@ -1763,11 +1763,11 @@ final class MediaServerSyncPipelineTest extends TestCase
      * ends before it asks the server, and the sync task says that the connection has no API key and
      * where to add it, rather than that the server could not be read completely.
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('mediaServerTypes')]
-    public function testAConnectionWithNoApiKeyIsNotReadAndSaysWhereToAddTheKey(string $type, string $name): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('mediaServersWithoutAKey')]
+    public function testAConnectionWithNoApiKeyIsNotReadAndSaysWhereToAddTheKey(string $type, string $name, string $key): void
     {
         $adapter = new FakeMediaServerSyncAdapter([$this->library('1', MediaKind::Movie)], types: [$type]);
-        $connection = new Connection($type . '_main', $name, $type, true, 'media.local', 8096, false, '', '', '');
+        $connection = new Connection($type . '_main', $name, $type, true, 'media.local', 8096, false, '', $key, '');
 
         $stats = $this->pipeline()->syncConnection($adapter, $connection, new stdClass(), null, true, false, null, MusicSectionMode::Include);
 
@@ -1778,12 +1778,19 @@ final class MediaServerSyncPipelineTest extends TestCase
         );
     }
 
-    /** @return iterable<string, array{string, string}> */
-    public static function mediaServerTypes(): iterable
+    /**
+     * Each media server with no key, and with the placeholder older config.json templates
+     * shipped, which Settings, Status also reports as a missing key, because it is a prompt
+     * rather than a credential.
+     *
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function mediaServersWithoutAKey(): iterable
     {
-        yield 'Plex' => ['plex', 'Plex'];
-        yield 'Jellyfin' => ['jellyfin', 'Jellyfin'];
-        yield 'Emby' => ['emby', 'Emby'];
+        foreach ([['plex', 'Plex'], ['jellyfin', 'Jellyfin'], ['emby', 'Emby']] as [$type, $name]) {
+            yield $name => [$type, $name, ''];
+            yield $name . ' with the placeholder' => [$type, $name, Connection::PLACEHOLDER_API_KEY];
+        }
     }
 
     /** The sentence the sync task shows for a pass whose library paths could not be read. */
