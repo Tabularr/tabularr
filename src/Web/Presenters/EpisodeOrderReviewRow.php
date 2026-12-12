@@ -64,6 +64,8 @@ final readonly class EpisodeOrderReviewRow
      * @param list<int> $keptReads The connections of the media servers that hold a read of the series Set Episode
      *                             Order in Media Servers kept, whose cells ask for its count, which takes the place
      *                             of the sync's where the kept read is newer.
+     * @param int $namedOtherwise The series' files named for another episode than the one Sonarr has them under,
+     *                            which no person decided yet, so the card warns of them.
      */
     public function __construct(
         public int $titleId,
@@ -99,6 +101,7 @@ final readonly class EpisodeOrderReviewRow
         public string $hintsOrder = '',
         public string $plexmatchOff = '',
         public array $keptReads = [],
+        public int $namedOtherwise = 0,
     ) {}
 
     /**
@@ -116,6 +119,30 @@ final readonly class EpisodeOrderReviewRow
             'shown' => $folder !== '/' && str_starts_with($path, $folder) ? substr($path, strlen($folder)) : $path,
             'path' => $path,
         ], $this->withoutEpisodeNumber);
+    }
+
+    /**
+     * The warning of the files named for other episodes than the ones Sonarr has them under, or ''
+     * when there are none. It holds only the problem: the reason is its tooltip, and Compare Episodes
+     * beside it is what to do.
+     */
+    public function namedOtherwiseWarning(): string
+    {
+        $manager = $this->managedBy !== '' ? $this->managedBy : 'Sonarr';
+
+        return match ($this->namedOtherwise) {
+            0 => '',
+            1 => '1 file is named for another episode than the one ' . $manager . ' has it under.',
+            default => CountFormatter::format($this->namedOtherwise) . ' files are named for other episodes than the ones ' . $manager . ' has them under.',
+        };
+    }
+
+    /** Why a file can be named for another episode than the one Sonarr has it under, the warning's tooltip. */
+    public function namedOtherwiseReason(): string
+    {
+        $manager = $this->managedBy !== '' ? $this->managedBy : 'Sonarr';
+
+        return $manager . ' names a file when it imports it and never renames it on its own, so a name can be out of date after TVDB renames or reorders its episodes, or ' . $manager . ' can have the file under the wrong episode.';
     }
 
     /** The sentence under each file whose file name holds no episode number, which says what to do. */

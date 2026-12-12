@@ -34,7 +34,8 @@ enum ShownAs: string
         if ($shown === null || !$shown->identified()) {
             return self::Unmatched;
         }
-        if ($held === null) {
+        // A file named for another episode than the one Sonarr has it under is not known until a person decides.
+        if ($held === null || $held->disputed !== []) {
             return self::Unknown;
         }
         $agrees = false;

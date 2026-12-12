@@ -177,6 +177,15 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <?php endif; ?>
         </div>
     <?php endif; ?>
+    <?php $namedOtherwise = $row->namedOtherwiseWarning(); ?>
+    <?php if ($namedOtherwise !== ''): ?>
+        <?php // Files named for other episodes than Sonarr's wait for a person, who checks them in Compare Episodes, which opens on those files.?>
+        <div class="pm-named-otherwise" data-named-otherwise>
+            <?= InlineStatus::html($namedOtherwise, StatusTone::Warning, small: true, attributes: ['data-tooltip' => $row->namedOtherwiseReason()]) ?>
+            <button type="button" class="btn btn--sm" data-row-action="compare-named" hx-get="/partials/title/<?= (int) $row->titleId ?>/episode-compare?service=<?= ViewEscape::escape(rawurlencode($compared->service ?? '')) ?>&amp;order=<?= ViewEscape::escape(rawurlencode($compared->value ?? '')) ?>&amp;fit=named"
+                    hx-target="#task-log-modal-anchor" hx-swap="innerHTML"><?= Icon::CompareVersions->html() ?> Compare Episodes</button>
+        </div>
+    <?php endif; ?>
     <?php
     $seasonTable = $row->seasonTable();
     $seasonTitleId = $row->titleId;

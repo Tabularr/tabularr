@@ -155,6 +155,12 @@ final class EpisodeMatchRun
     /** @var array<int, true> Entries whose file's own name names another episode than Sonarr's, see {@see overrule()}. */
     private readonly array $overruled;
 
+    /**
+     * @var array<int, true> The entries of {@see $overruled} whose file's own name is unlike the name
+     *                       Sonarr gives the episode, which wait for a person, see {@see overrule()}.
+     */
+    private readonly array $disputed;
+
     /** @var list<EpisodeName> Each file's own title, the words its file name gives after its number. */
     private readonly array $titles;
 
@@ -233,7 +239,7 @@ final class EpisodeMatchRun
         $this->byNumber = $byNumber;
         $files = array_values($files);
         $this->titles = self::names(array_map(static fn(FileEpisode $file): string => self::titleText($file->fileName), $files), $seriesNames);
-        [$this->files, $this->overruled] = $this->overrule($files, $seriesNames);
+        [$this->files, $this->overruled, $this->disputed] = $this->overrule($files, $seriesNames);
         $this->fileNames = self::names(array_map(static fn(FileEpisode $file): string => $file->name, $this->files), $seriesNames);
         $this->fileDays = array_map(static fn(FileEpisode $file): ?int => self::day($file->date), $this->files);
     }
@@ -879,14 +885,21 @@ final class EpisodeMatchRun
      * from the number too. A title that only holds another episode's name, as "Pilot Program" holds
      * "Pilot", is not enough against them.
      *
+     * Where the file's own name is also unlike the name Sonarr gives the episode, the match waits for a
+     * person. Sonarr names a file with the title TVDB gives its number on the day it imports it, and
+     * never renames it on its own, so a name that disagrees with Sonarr's is either out of date after
+     * TVDB renamed or reordered its episodes, or right where Sonarr filed the file under the wrong
+     * episode, and only watching the file tells which. A file titled as Sonarr names it, whose Sonarr
+     * date is the one that is off, as on Mojo Swoptops, does not disagree with Sonarr's name.
+     *
      * @param list<FileEpisode> $files
      * @param list<string> $seriesNames
-     * @return array{0: list<FileEpisode>, 1: array<int, true>}
+     * @return array{0: list<FileEpisode>, 1: array<int, true>, 2: array<int, true>}
      */
     private function overrule(array $files, array $seriesNames): array
     {
         if ($this->targets === []) {
-            return [$files, []];
+            return [$files, [], []];
         }
         $byName = $this->groupByKey($this->names);
         $byId = [];
@@ -900,6 +913,8 @@ final class EpisodeMatchRun
         $differing = [];
         /** @var array<int, int> $sonarrs Entry index to Sonarr's target, where the file's name names another. */
         $sonarrs = [];
+        /** @var array<int, true> $unlikeSonarr The entries of $differing whose file's name is unlike Sonarr's name for its episode. */
+        $unlikeSonarr = [];
         /** @var array<int, true> $numbered The entries whose server shows Sonarr's target too. */
         $numbered = [];
         /** @var array<int, true> $agreed The targets a file's own name and Sonarr both name. */
@@ -962,6 +977,9 @@ final class EpisodeMatchRun
             }
             if (self::ownName($file->fileName)->similarity($this->names[$manager[0]]) < self::SIMILAR_LEAST) {
                 $differing[$e] = $named;
+                if (!$managerNames[$e]->generic && self::ownName($file->fileName)->similarity($managerNames[$e]) < self::SIMILAR_LEAST) {
+                    $unlikeSonarr[$e] = true;
+                }
                 $sonarrs[$e] = $manager[0];
                 if ($follows) {
                     $numbered[$e] = true;
@@ -969,9 +987,13 @@ final class EpisodeMatchRun
             }
         }
         $overruled = [];
+        $disputed = [];
         foreach ($differing as $e => $named) {
             if (!isset($agreed[$named])) {
                 $overruled[$e] = true;
+                if (isset($unlikeSonarr[$e])) {
+                    $disputed[$e] = true;
+                }
                 $files[$e] = $files[$e]->withoutManager();
                 if (isset($numbered[$e])) {
                     $files[$e] = self::withoutIdsOf($files[$e], $this->targets[$sonarrs[$e]]->providerId);
@@ -993,7 +1015,7 @@ final class EpisodeMatchRun
             }
         }
 
-        return [array_values($files), $overruled];
+        return [array_values($files), $overruled, $disputed];
     }
 
     /** The file without the ids a server and another provider gave it of one episode. */
@@ -1643,7 +1665,8 @@ final class EpisodeMatchRun
         $sure = ($named || (EpisodeProof::agreeing($mask) >= 2 && $identified)) && !isset($this->unsure[$e]) && !EpisodeProof::Conflict->in($mask);
         $numbered = $numbersFit && !$this->comparableWith($e, $first) && EpisodeProof::Number->in($mask) && !EpisodeProof::Conflict->in($mask) && $this->noServerElsewhere($e, $ts);
 
-        return new EpisodeMatch($sure || $numbered ? EpisodeMatchState::Sure : EpisodeMatchState::Review, $ids, $mask | (isset($this->overruled[$e]) ? EpisodeProof::SonarrDiffers->value : 0));
+        // A file whose own name and Sonarr's name name different episodes waits for a person, see {@see overrule()}.
+        return new EpisodeMatch(($sure || $numbered) && !isset($this->disputed[$e]) ? EpisodeMatchState::Sure : EpisodeMatchState::Review, $ids, $mask | (isset($this->overruled[$e]) ? EpisodeProof::SonarrDiffers->value : 0));
     }
 
     /**

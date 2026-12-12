@@ -128,6 +128,53 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertSame($plan->notRight(), $shownNow->files(OrderPreview::shownWrong(...)), "A server's cell counts the same files from the read after the change.");
     }
 
+    /**
+     * The file S01E02 is named "Bo Fight" and Sonarr has it under
+     * The Quicksand Girlfriend. Sonarr never renames a file after TVDB renames or reorders its
+     * episodes, so only a person who watched it knows which it holds, and until a person decides, the
+     * map leaves the match for review and nothing calls the file right or wrong: File Holds names both
+     * episodes, Shows Now and Will Show are Not known, and the guard counts no wrong episode for it.
+     */
+    public function testAFileNamedForAnotherEpisodeThanSonarrsIsNotKnownUntilAPersonDecides(): void
+    {
+        $this->knows('T10', '["Name","Sonarr Differs"]', 'review');
+        $this->orders->listed['plex://bo'] = ['date' => '2011-05-18', 'ids' => ['tmdb' => ['T10']]];
+
+        $file = $this->fileTwo($this->plan());
+
+        self::assertSame('The Quicksand Girlfriend or Bo Fight', $file->held?->name, "File Holds names Sonarr's episode and the one the file's name gives.");
+        self::assertSame(['Bo Fight'], $file->held->disputed);
+        self::assertSame(ShownAs::Unknown, $file->shownNow);
+        self::assertSame(ShownAs::Unknown, $file->shownThen);
+        self::assertSame(OrderResult::Unknown, $file->result);
+    }
+
+    public function testTheGuardCountsNoWrongEpisodeForAFileNoPersonDecidedYet(): void
+    {
+        $this->knows('T10', '["Name","Sonarr Differs"]', 'review');
+        $this->plexShowsSonarrsEpisode();
+
+        $kinds = array_map(static fn(ShownEpisode $episode): ?ShownEpisodeKind => $episode->kind(), self::assertSucceeded($this->guard()->suspects([1], false)));
+
+        self::assertNotContains(ShownEpisodeKind::Another, $kinds, 'Plex shows the episode Sonarr has the file under, which may be the one it holds.');
+    }
+
+    /** Once a person decided that the file holds Bo Fight, the file is known again, and Plex shows another episode for it. */
+    public function testAPersonsAnswerDecidesAFileNamedForAnotherEpisodeThanSonarrs(): void
+    {
+        $this->knows('T10', '["Name","Sonarr Differs"]', 'person');
+        $this->plexShowsSonarrsEpisode();
+        $this->orders->listed['plex://bo'] = ['date' => '2011-05-18', 'ids' => ['tmdb' => ['T10']]];
+
+        $file = $this->fileTwo($this->plan());
+        $kinds = array_map(static fn(ShownEpisode $episode): ?ShownEpisodeKind => $episode->kind(), self::assertSucceeded($this->guard()->suspects([1], false)));
+
+        self::assertSame('Bo Fight', $file->held?->name);
+        self::assertSame([], $file->held->disputed);
+        self::assertSame(OrderResult::BecomesRight, $file->result);
+        self::assertContains(ShownEpisodeKind::Another, $kinds);
+    }
+
     public function testANameSpelledOtherwiseIsTheSameEpisode(): void
     {
         $this->knows('T2', '["Server ID","Name","Date","Place","Number"]');
@@ -139,10 +186,18 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertSame(ShownAs::Right, $this->fileTwo($this->plan())->shownThen, 'Neighbors and Neighbours, & and and, name one episode.');
     }
 
-    private function knows(string $providerId, string $proofs): void
+    private function knows(string $providerId, string $proofs, string $state = 'sure'): void
     {
         $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at)
-            VALUES (1020, 'themoviedb', 'sure', '{$providerId}', '[\"{$providerId}\"]', '{$proofs}', 1, '" . self::NOW . "', '" . self::NOW . "')");
+            VALUES (1020, 'themoviedb', '{$state}', '{$providerId}', '[\"{$providerId}\"]', '{$proofs}', 1, '" . self::NOW . "', '" . self::NOW . "')");
+    }
+
+    /** Plex shows the file S01E02 as The Quicksand Girlfriend, the episode Sonarr has it under. */
+    private function plexShowsSonarrsEpisode(): void
+    {
+        $this->exec("UPDATE connections SET enabled = 1 WHERE id = 2");
+        $this->exec("UPDATE mediaserver_entries SET title = 'The Quicksand Girlfriend', tmdb_id = 'T2', originally_available_at = '2011-04-13', guid = 'plex://b' WHERE media_entry_id = 1020");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, tmdb_id, created_at, updated_at) VALUES (1, 2, 'plex', '901', 'plex://show/1', 1, '" . self::NOW . "', '" . self::NOW . "')");
     }
 
     private function plan(): EpisodeOrderPlan

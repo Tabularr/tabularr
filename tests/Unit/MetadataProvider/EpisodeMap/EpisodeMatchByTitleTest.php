@@ -27,6 +27,9 @@ final class EpisodeMatchByTitleTest extends TestCase
      * Baywatch's season 1 is named in TheTVDB's old order, which had the pilot movie "Panic at Malibu
      * Pier" as S01E01, while TheTVDB has it as the special S00E03 now. So each file's title is the
      * episode before its number on TheTVDB, and "The End", S01E22, is TheTVDB's S01E21 "The End?".
+     * Sonarr names each file's episode by the new order, unlike its title, so each match names the
+     * episode the title gives and waits for a person who watched the file, because the title may be
+     * the old order's out of date name or right where Sonarr filed the file under the wrong episode.
      */
     public function testBaywatchsFilesAreTheTvdbEpisodesTheirTitlesName(): void
     {
@@ -36,18 +39,23 @@ final class EpisodeMatchByTitleTest extends TestCase
         for ($number = 2; $number <= 22; $number++) {
             $match = $matches[self::entryOf($files, 1, $number)];
             self::assertSame([self::idOf($episodes, 1, $number - 1)], $match->providerIds, 'S01E' . $number);
-            self::assertSame(EpisodeMatchState::Sure, $match->state, 'S01E' . $number);
+            // Sonarr has no episode at S01E22, so no name of Sonarr's disagrees with that file's.
+            self::assertSame($number < 22 ? EpisodeMatchState::Review : EpisodeMatchState::Sure, $match->state, 'S01E' . $number);
             self::assertFalse(EpisodeProof::Number->in($match->proofs), 'S01E' . $number . ' is not at its own number.');
             if ($number < 22) {
                 self::assertFalse(EpisodeProof::ServerId->in($match->proofs), 'S01E' . $number . ' is shown by the servers as the episode of its number.');
             }
         }
         self::assertTrue(EpisodeProof::ServerId->in($matches[self::entryOf($files, 1, 22)]->proofs), 'Jellyfin shows S01E22 as "The End?".');
-        self::assertSame(EpisodeMatchState::Sure, $matches[self::entryOf($files, 1, 1)]->state);
+        self::assertSame(EpisodeMatchState::Review, $matches[self::entryOf($files, 1, 1)]->state, 'Sonarr names S01E01 otherwise than the pilot movie its title names.');
         self::assertSame([self::idOf($episodes, 0, 3)], $matches[self::entryOf($files, 0, 3)]->providerIds, 'Sonarr\'s entry of the special keeps it.');
     }
 
-    /** TMDB still lists the pilot movie as S01E01, so on TMDB every file is at its own number. */
+    /**
+     * TMDB still lists the pilot movie as S01E01, so on TMDB every file is at its own number, and still
+     * waits for a person, because Sonarr names each file's episode otherwise than its title does, all
+     * but S01E22, where Sonarr has no episode.
+     */
     public function testBaywatchsFilesAreAtTheirOwnNumbersOnTmdb(): void
     {
         [$files, $episodes, $matches] = self::matched('baywatch-1989', 'themoviedb');
@@ -55,13 +63,15 @@ final class EpisodeMatchByTitleTest extends TestCase
         for ($number = 1; $number <= 22; $number++) {
             $match = $matches[self::entryOf($files, 1, $number)];
             self::assertSame([self::idOf($episodes, 1, $number)], $match->providerIds, 'S01E' . $number);
-            self::assertSame(EpisodeMatchState::Sure, $match->state, 'S01E' . $number);
+            self::assertSame($number < 22 ? EpisodeMatchState::Review : EpisodeMatchState::Sure, $match->state, 'S01E' . $number . ', where Sonarr has no episode at S01E22.');
         }
     }
 
     /**
      * Happy Endings' first season is named in the order it was broadcast, which both providers list
-     * in another order.
+     * in another order. Sonarr names each file's episode in TVDB's order, so a file titled otherwise
+     * names the episode its title gives and waits for a person, and a file titled as Sonarr names it
+     * is sure.
      *
      * @return iterable<string, array{0: string}>
      */
@@ -80,7 +90,8 @@ final class EpisodeMatchByTitleTest extends TestCase
         foreach ($titled as $file => $episode) {
             $match = $matches[self::entryOf($files, 1, $file)];
             self::assertSame([self::idOf($episodes, 1, $episode)], $match->providerIds, 'S01E' . $file);
-            self::assertSame(EpisodeMatchState::Sure, $match->state, 'S01E' . $file);
+            self::assertSame(EpisodeProof::SonarrDiffers->in($match->proofs) ? EpisodeMatchState::Review : EpisodeMatchState::Sure, $match->state, 'S01E' . $file);
+            self::assertSame($file !== $episode, EpisodeProof::SonarrDiffers->in($match->proofs), 'S01E' . $file);
         }
     }
 

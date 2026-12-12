@@ -181,6 +181,36 @@ final class EpisodeCompareBodyViewTest extends TestCase
     }
 
     /**
+     * The card's warning opens Compare Episodes on Sonarr Differs,
+     * which lists only the files named for another episode than the one Sonarr has them under. Such a
+     * file has a Play button before its number that opens it in the player, and its list keeps the
+     * heading of each of the two episodes it can be. A file Sonarr agrees with has no Play button.
+     */
+    public function testSonarrDiffersListsTheFilesNamedOtherwiseThanSonarrEachWithItsTwoEpisodesAndPlay(): void
+    {
+        $named = new EpisodeCompareRow(2, 'S01E02', 'Bo Fight', '', 'S01E10', 'Bo Fight', '', EpisodeMatchState::Review, ['Name', 'Sonarr Differs'], EpisodeOrderFit::Review, [
+            ['value' => 'auto', 'label' => 'Automatic'],
+            ['value' => 'none', 'label' => 'No Episode'],
+            ['value' => 'T10', 'label' => 'S01E10 Bo Fight', 'group' => "By the File's Name"],
+            ['value' => 'T2', 'label' => 'S01E02 The Quicksand Girlfriend', 'group' => "By Sonarr's Episode"],
+        ], 'auto', named: true, play: ['fileId' => 77, 'extension' => 'mkv', 'fileName' => 'Happy Endings (2011) - S01E02 - Bo Fight.mkv']);
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/episode-compare-body.php', [
+            'titleId'  => 1,
+            'fit'      => 'named',
+            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => [], 'rows' => [$this->row(EpisodeMatchState::Sure, EpisodeOrderFit::Same), $named], 'free' => [], 'held' => [], 'answered' => false, 'usedInTabularr' => false, 'servers' => [], 'usedBy' => []],
+        ]);
+
+        self::assertMatchesRegularExpression('~<button type="button" class="segmented-control__item" aria-pressed="true" data-action="episode-compare.filter" data-fit="named">Sonarr Differs<span class="segmented-control__count">1</span></button>~', $html);
+        self::assertMatchesRegularExpression('~<tr data-fit="same" hidden>~', $html, 'A file Sonarr agrees with is not under Sonarr Differs.');
+        self::assertMatchesRegularExpression('~<tr data-fit="review" data-named class="is-warning">~', $html);
+        self::assertMatchesRegularExpression('~<td class="data-table__main eo-name"><span class="eo-playable"><button type="button" class="btn btn--xs btn--icon btn--ghost eo-play" data-action="preview.open" data-file-id="77" data-ext="mkv" data-label="Happy Endings \(2011\) - S01E02 - Bo Fight.mkv" data-tooltip="Play S01E02" aria-label="Play S01E02">.*?</button><span class="eo-clip" title="S01E02 Bo Fight" data-title-value>~', $html, 'The name keeps its whole text as its tooltip beside the Play button\'s own.');
+        self::assertSame(1, substr_count($html, 'data-action="preview.open"'));
+        preg_match_all('~<div class="eo-choice" data-combo="([^"]*)"~', $html, $combos);
+        $options = Json::decodeArrayOrEmpty(html_entity_decode($combos[1][1] ?? '', ENT_QUOTES))['options'] ?? [];
+        self::assertSame(["By the File's Name", "By Sonarr's Episode"], array_values(array_filter(array_map(static fn(mixed $option): ?string => is_array($option) && is_string($option['group'] ?? null) ? $option['group'] : null, is_array($options) ? $options : []))));
+    }
+
+    /**
      * The configuration of each of a file's combo boxes, in the order the page draws them.
      *
      * @return list<array{name: string, value: string, ariaLabel: string, className: string, searchable: bool, options: list<array{value: string, label: string}>}>
