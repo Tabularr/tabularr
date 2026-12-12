@@ -408,7 +408,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->applying = '';
         $read = $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']));
         self::assertStringContainsString('<th>File</th>', $read->getBody());
-        self::assertSame('{"server-shows-read":{"title":1,"connection":"plex-1"}}', $read->getHeaders()['HX-Trigger'] ?? '', 'The cell of this series and server asks for the count of the read the dialog kept.');
+        self::assertSame('server-shows-read-1-plex-1', $read->getHeaders()['HX-Trigger'] ?? '', 'The cell of this series and server asks for the count of the read the dialog kept.');
     }
 
     /**

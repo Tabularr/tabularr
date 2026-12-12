@@ -82,6 +82,17 @@ final readonly class EpisodeServerShows
         return 'is still applying the new order. Tabularr reads this series again at ' . $at;
     }
 
+    /**
+     * The event the dialog of the files a server shows wrong sends when it read the server, which the
+     * card's cell of that series and server listens for, such as `server-shows-read-8-lab-plex`. It
+     * names the series and the connection itself, because the app allows no script in an attribute,
+     * so a trigger cannot pick one event out by its detail.
+     */
+    public static function readEvent(int $titleId, string $connectionKey): string
+    {
+        return 'server-shows-read-' . $titleId . '-' . preg_replace('/[^A-Za-z0-9_-]/', '', $connectionKey);
+    }
+
     /** The time of day Tabularr reads a series again, such as 10:42 AM, in the zone of the app's dates. */
     public static function readAgainAt(int $at, \DateTimeZone $zone): string
     {

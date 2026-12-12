@@ -15,7 +15,6 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CsvWriter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
-use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\OrderServer;
@@ -304,12 +303,9 @@ final class SetEpisodeOrderController
 
         // The dialog kept its read, so the card's cell of this series and server asks for its count and shows the same read.
         return $read->isSuccess() && $preview->problem === ''
-            ? $response->withHeader('HX-Trigger', Json::encodeValue([self::SERVER_READ_EVENT => ['title' => $titleId, 'connection' => $key]]) ?? '{}')
+            ? $response->withHeader('HX-Trigger', EpisodeServerShows::readEvent($titleId, $key))
             : $response;
     }
-
-    /** The event the dialog of the files a server shows wrong sends when it read the server, which the card's cell of that server follows. */
-    public const string SERVER_READ_EVENT = 'server-shows-read';
 
     /**
      * GET /partials/title/{id}/set-episode-order/shows-now, the cell of a media server in a season

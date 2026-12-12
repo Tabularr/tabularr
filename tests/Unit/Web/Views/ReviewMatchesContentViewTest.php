@@ -1584,7 +1584,7 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     private static function following(int $titleId, string $connection, string $cell, bool $kept = false): string
     {
-        $trigger = ($kept ? 'load, ' : '') . 'server-shows-read[detail.title==' . $titleId . '&amp;&amp;detail.connection==&#039;' . $connection . '&#039;] from:body';
+        $trigger = ($kept ? 'load, ' : '') . 'server-shows-read-' . $titleId . '-' . $connection . ' from:body';
 
         return '<span hx-get="/partials/title/' . $titleId . '/set-episode-order/shows-now?connection=' . $connection . '&amp;opens=1" hx-trigger="' . $trigger . '" hx-target="this" hx-swap="outerHTML" data-live-morph>' . $cell . '</span>';
     }

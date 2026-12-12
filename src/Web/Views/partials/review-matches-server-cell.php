@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Web\Config\Icon;
+use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -33,9 +34,7 @@ $server = $serverShows['type'] === '' ? 'the media server' : $serverShows['type'
 $tip = $applying ? ($serverShows['tip'] ?? '') : 'Shows the files ' . $server . ' shows wrong, and what puts them right.';
 // The dialog of this cell tells the page when it read the server, and the cell then asks for the count of that read.
 $follows = $serverShows['connection'] !== '' && $seasonTitleId > 0;
-// A connection key is letters, digits, dashes, and underscores, so it stands in the filter between quotes as it is.
-$connectionKey = (string) preg_replace('/[^A-Za-z0-9_-]/', '', $serverShows['connection']);
-$trigger = ($kept ? 'load' : '') . ($follows ? ($kept ? ', ' : '') . "server-shows-read[detail.title==" . $seasonTitleId . "&&detail.connection=='" . $connectionKey . "'] from:body" : '');
+$trigger = ($kept ? 'load' : '') . ($follows ? ($kept ? ', ' : '') . EpisodeServerShows::readEvent($seasonTitleId, $serverShows['connection']) . ' from:body' : '');
 $wrongUrl = '/partials/title/' . $seasonTitleId . '/server-shows-wrong?' . http_build_query(['connection' => $serverShows['connection']], '', '&', PHP_QUERY_RFC3986);
 ?>
 <?php if ($trigger !== ''): ?><span hx-get="<?= ViewEscape::escape($keptUrl) ?>" hx-trigger="<?= ViewEscape::escape($trigger) ?>" hx-target="this" hx-swap="outerHTML" data-live-morph><?php endif; ?><?php if ($opens): ?><button type="button" class="btn btn--link btn--inline" hx-get="<?= ViewEscape::escape($wrongUrl) ?>" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="<?= ViewEscape::escape($tip) ?>" data-server-shows><?php endif; ?><?php if ($applying): ?><?= Icon::BusySpinner->html('fa-spin') ?> <?php endif; ?><?php if ($serverShows['wrong']): ?><span class="pm-reach__wrong"><?php endif; ?><?php foreach ($serverShows['values'] as $index => $value): ?><?php if ($index > 0): ?><br><?php endif; ?><?= ViewEscape::escape($value) ?><?php endforeach; ?><?php if ($serverShows['wrong']): ?></span><?php endif; ?><?php if ($opens): ?></button><?php endif; ?><?php if ($trigger !== ''): ?></span><?php endif; ?>
