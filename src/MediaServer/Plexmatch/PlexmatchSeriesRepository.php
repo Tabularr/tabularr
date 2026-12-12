@@ -37,6 +37,7 @@ class PlexmatchSeriesRepository
         SqliteRunnerFactory $sqliteRunnerFactory,
         private readonly EpisodeParserFactory $parsers,
         private readonly LibraryOptionsFactory $options,
+        private readonly ShownEpisodeRepository $shown,
     ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
     }
@@ -326,28 +327,25 @@ class PlexmatchSeriesRepository
     /**
      * How many of the series' files outside the specials each enabled media server holds, does not
      * show wrong, and Tabularr cannot tell, by the key of the server's connection, as the server's
-     * cell on an Episode Matching card counts them: no match proves which episode the file holds
-     * ({@see ShownEpisodeRepository::PROVED}), or the server holds no episode ID of any file of the
-     * series, so it tells nothing of which episode it shows.
+     * cell on an Episode Matching card counts them: the server does not show the file by the ID a
+     * proved match names ({@see ShownEpisodeRepository::shownKnown()}).
      *
      * @return Result<array<string, int>>
      */
     private function notKnown(int $titleId): Result
     {
+        $known = $this->shown->shownKnown(new SqlPlaceholderAllocator());
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: PROVED and IN_USE_IDS are literal constants */
+            /* sql-identifier: IN_USE_IDS is a literal constant and shownKnown() is literal SQL over bound lists */
             'SELECT c.config_key, COUNT(DISTINCT me.id) AS files
                FROM media_entries me
                JOIN media_volumes mv ON mv.id = me.media_volume_id AND mv.number <> 0
-              CROSS JOIN mediaserver_entries se ON se.media_entry_id = me.id
-               JOIN connections c ON c.id = se.connection_id AND c.enabled = 1 AND c.deleted_at IS NULL
-              WHERE me.media_title_id = :media_title_id AND se.shown_episode IS NULL AND +se.connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . '
-                AND (NOT EXISTS (SELECT 1 FROM media_entries ox CROSS JOIN mediaserver_entries ix ON ix.media_entry_id = ox.id
-                                  WHERE ox.media_title_id = me.media_title_id AND ix.connection_id = se.connection_id AND +ix.connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . '
-                                    AND (ix.tmdb_id IS NOT NULL OR ix.tvdb_id IS NOT NULL OR ix.imdb_id IS NOT NULL))
-                     OR NOT EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE m.media_entry_id = me.id AND m.provider_id IS NOT NULL AND ' . ShownEpisodeRepository::PROVED . '))
+              CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
+               JOIN connections c ON c.id = s.connection_id AND c.enabled = 1 AND c.deleted_at IS NULL
+              WHERE me.media_title_id = :media_title_id AND s.shown_episode IS NULL AND +s.connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . '
+                AND NOT ' . $known->sql . '
               GROUP BY c.config_key',
-            [':media_title_id' => [$titleId, SQLITE3_INTEGER]] + ShownEpisodeRepository::provedBindings(),
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER]] + $known->bindings,
             'plexmatch files not known',
             LogCategory::forClass(self::class),
         );

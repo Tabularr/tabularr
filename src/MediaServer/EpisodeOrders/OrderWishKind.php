@@ -23,9 +23,9 @@ enum OrderWishKind: string
     case Undo = 'undo';
 
     /**
-     * The order the media server shows the series in now, which an Episode Matching card opens Set
-     * Episode Order on to show the files the server shows as the wrong episode. Set Order has
-     * nothing to do on it.
+     * The order the media server shows the series in now, which the dialog of the files a server
+     * shows wrong reads, because that dialog only shows them. Set Episode Order never opens on it,
+     * because it only changes an order.
      */
     case Now = 'now';
 }

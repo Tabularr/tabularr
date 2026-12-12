@@ -386,7 +386,8 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
      * any file of the series, tells nothing of which episode it shows, so every file it shows is one
      * Tabularr cannot tell, and its cell never says All correct. Emby, Jellyfin, and Plex are counted
      * alike. A server that holds an ID for one file of the series is judged by the wrong episode
-     * guard, so its other files count as nothing here.
+     * guard, which marks its files with no ID as shown with no episode, and its one ID names no
+     * episode a proved match names, so that file is not known.
      */
     public function testAServerThatShowsEveryFileByItsNameAloneCountsThemNotKnown(): void
     {
@@ -406,7 +407,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
 
         $servers = array_column($this->repository()->seriesOnServers([1])->getValue()[1], null, 'name');
 
-        self::assertSame(['Emby' => 3, 'Jellyfin' => 0, 'Plex' => 3], array_map(static fn(array $server): int => $server['unknown'], $servers));
+        self::assertSame(['Emby' => 3, 'Jellyfin' => 1, 'Plex' => 3], array_map(static fn(array $server): int => $server['unknown'], $servers));
         self::assertSame([], $this->rows('SELECT id FROM mediaserver_entries WHERE shown_episode IS NOT NULL AND connection_id IN (2, 6)'), 'The guard still marks none of the files shown by name alone.');
     }
 

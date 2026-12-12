@@ -37,6 +37,7 @@ use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\OrderPrediction;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ServerShowsRightSentence;
+use App\Web\Presenters\ServerShowsWrongRow;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\SetEpisodeOrderPreview;
@@ -217,11 +218,11 @@ final class SetEpisodeOrderController
      */
     private function rightSentence(OrderPreview $preview, string $connection, DateFormatter $dates): string
     {
-        $wrong = $preview->problem === '' ? $preview->shownWrongCount() : 0;
-        $found = $wrong === 0 ? null : $this->review->rowFor($preview->titleId)->log($this->resultHandler, __METHOD__);
+        $files = $preview->problem === '' ? ServerShowsWrongRow::shownWrongFiles(ServerShowsWrongRow::listOf($preview)) : '';
+        $found = $files === '' ? null : $this->review->rowFor($preview->titleId)->log($this->resultHandler, __METHOD__);
         $row = $found !== null && $found->isSuccess() ? $found->getValue() : null;
 
-        return $row === null ? '' : ServerShowsRightSentence::of($row, $connection, $dates);
+        return $row === null ? '' : ServerShowsRightSentence::of($row, $connection, $dates, $files);
     }
 
     /**

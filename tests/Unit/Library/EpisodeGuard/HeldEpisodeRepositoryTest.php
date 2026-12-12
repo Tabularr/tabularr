@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\EpisodeGuard;
 
+use App\Library\EpisodeGuard\HeldEpisode;
 use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisode;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
@@ -147,6 +148,36 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertSame(ShownAs::Unknown, $file->shownNow);
         self::assertSame(ShownAs::Unknown, $file->shownThen);
         self::assertSame(OrderResult::Unknown, $file->result);
+    }
+
+    /**
+     * A file Tabularr knows by its name, which a server shows under another TMDB episode or only under
+     * a provider Tabularr holds no match of, is not known there, because nothing compares what the
+     * server shows with what Tabularr knows. The dialog gives that reason, and never says that the
+     * file's match waits for a person, which it does not.
+     */
+    public function testAFileKnownByItsNameThatAServerShowsUnderAnIdNoMatchNamesIsNotCompared(): void
+    {
+        $this->knows('T2', '["Name"]');
+
+        $held = $this->fileTwo($this->plan())->held;
+
+        self::assertNotNull($held);
+        self::assertNull($held->whyNotKnown(['tmdb' => ['T2']]), 'The server shows the episode the proved match names.');
+        self::assertSame(HeldEpisode::UNCOMPARED, $held->whyNotKnown(['tmdb' => ['T9']]), 'The server shows another TMDB episode.');
+        self::assertSame(HeldEpisode::UNCOMPARED, $held->whyNotKnown(['tvdb' => ['901']]), 'Tabularr holds no TVDB match of the file.');
+    }
+
+    /** A file whose only match waits for a person is not known on any server for that reason. */
+    public function testAFileWhoseMatchWaitsForAPersonIsNotKnownForThatReason(): void
+    {
+        $this->knows('T2', '["Name"]', 'review');
+
+        $held = $this->fileTwo($this->plan())->held;
+
+        self::assertNotNull($held);
+        self::assertSame(HeldEpisode::TO_CHECK, $held->whyNotKnown(['tmdb' => ['T2']]));
+        self::assertSame(HeldEpisode::TO_CHECK, $held->whyNotKnown(['tvdb' => ['901']]));
     }
 
     public function testTheGuardCountsNoWrongEpisodeForAFileNoPersonDecidedYet(): void
