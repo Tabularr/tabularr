@@ -574,7 +574,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $namedByFile = $video !== null && NewSubtitleRowText::episode($listing) === ''
             && NewSubtitleRowText::release($video['quality'], $video['resolution']) === '' && $video['fileName'] !== '';
         $facts = SubtitleRowFacts::describe($content, $video['lengthMs'] ?? null, $video['fps'] ?? null, SubtitleLineCoverage::runsTheWholeVideo($forced, $trackTitle), $comparison, $this->textLanguage($content, $languageCode));
-        $alerts = NewSubtitleAlerts::of($listing->reason, $facts, $speech?->check, $speechSetting, $comparedVideo !== null);
+        $alerts = NewSubtitleAlerts::of($listing->reason, $facts, $speech?->check, $speechSetting, $comparedVideo !== null, $video !== null);
         // Whether the timing of the subtitle is in question: a comparison found it off, or could
         // not say, or had nothing to compare with. Such a row also links to the setting that
         // checks every new subtitle by itself, until a check is kept.

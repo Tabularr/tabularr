@@ -504,6 +504,16 @@ final class NewSubtitleAlertsTest extends TestCase
     }
 
     /** A subtitle whose check against the audio was refused keeps its own note and shows no green check. */
+    /** A subtitle the library holds no video for cannot be checked against the audio, and its label says why. */
+    public function testARowWithNoVideoSaysWhyNothingCanCheckIt(): void
+    {
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), null, hasVideo: false);
+
+        self::assertFalse($alerts->isQuiet());
+        $label = array_values(array_filter($alerts->alerts, static fn(NewSubtitleAlert $alert): bool => $alert->label === NewSubtitleAlerts::AUDIO_NOT_CHECKED));
+        self::assertSame('Tabularr cannot check this subtitle against the audio, because the library holds no video for it.', $label[0]->sentence ?? null);
+    }
+
     public function testARowWhoseCheckWasRefusedShowsNoGreenCheck(): void
     {
         $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::refused());

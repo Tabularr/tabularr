@@ -86,8 +86,9 @@ final readonly class NewSubtitleAlerts
     /**
      * @param SpeechCheckSetting $setting Check New Subtitles Against the Audio, which says why a row has no check against the audio
      * @param bool $checkable Whether Tabularr can check the subtitle against the audio, which it cannot for a subtitle whose line times it cannot read
+     * @param bool $hasVideo Whether the library holds a video for the subtitle, without which nothing can check it against the audio
      */
-    public static function of(NewSubtitleReason $reason, SubtitleRowFacts $facts, ?SpeechCheck $speech = null, SpeechCheckSetting $setting = SpeechCheckSetting::EveryNewSubtitle, bool $checkable = true): self
+    public static function of(NewSubtitleReason $reason, SubtitleRowFacts $facts, ?SpeechCheck $speech = null, SpeechCheckSetting $setting = SpeechCheckSetting::EveryNewSubtitle, bool $checkable = true, bool $hasVideo = true): self
     {
         $alerts = [];
         $reasonSentence = NewSubtitleRowText::reasonSentence($reason);
@@ -145,7 +146,7 @@ final readonly class NewSubtitleAlerts
         // that every check ran and found nothing. A row not read yet says that already, and a
         // check that waits shows that it waits.
         $notChecked = $speech === null && $facts->read
-            ? new NewSubtitleAlert(self::AUDIO_NOT_CHECKED, self::notCheckedSentence($setting, $checkable), BadgeTone::Muted, speech: true)
+            ? new NewSubtitleAlert(self::AUDIO_NOT_CHECKED, self::notCheckedSentence($setting, $checkable, $hasVideo), BadgeTone::Muted, speech: true)
             : null;
         $alerts = self::withSameSpeedShared($alerts, $foundBy, $facts, $speech);
         if ($speech !== null && $kind !== null && $kind !== SpeechCheckKind::Waiting) {
@@ -239,8 +240,11 @@ final readonly class NewSubtitleAlerts
      * checked, or Check New Subtitles Against the Audio is Off or When Asked, or Tabularr has not
      * come to it yet.
      */
-    private static function notCheckedSentence(SpeechCheckSetting $setting, bool $checkable): string
+    private static function notCheckedSentence(SpeechCheckSetting $setting, bool $checkable, bool $hasVideo): string
     {
+        if (!$hasVideo) {
+            return 'Tabularr cannot check this subtitle against the audio, because the library holds no video for it.';
+        }
         if (!$checkable) {
             return 'Tabularr cannot check this subtitle against the audio, because it cannot read when the lines of this subtitle show.';
         }
