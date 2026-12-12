@@ -195,10 +195,13 @@ describe('displayWidthInput()', () => {
         expect(displayWidthInput('max-content')).toBe('Fit Content');
     });
 
-    it('returns the raw px value for a custom pixel width', () => {
+    it('writes a custom pixel width as the list writes its widths, with a space before px', () => {
         // Regression: 250px used to normalize to "auto" (literal-backslash-d
-        // regex), so a custom pixel width displayed as "Auto" instead of "250px".
-        expect(displayWidthInput('250px')).toBe('250px');
+        // regex), so a custom pixel width displayed as "Auto". It then showed "250px"
+        // beside list widths such as "90 px", so one column list spelled widths two ways.
+        expect(displayWidthInput('250px')).toBe('250 px');
+        expect(displayWidthInput('80 px')).toBe('80 px');
+        expect(displayWidthInput('12.5')).toBe('12.5 px');
     });
 });
 
@@ -603,6 +606,21 @@ describe("a row's controls", () => {
         role(1, 'format-combo').querySelector('.combobox-option[data-value="bar"]').click();
         expect(appState.columnBuilderColumns[1].format).toBe('bar');
         expect(document.querySelectorAll('[data-combobox]')).toHaveLength(1);
+    });
+
+    it('shows every width one way, a width on the list and any other alike', () => {
+        appState.columnBuilderColumns[0].width = '80px';
+        renderColumnBuilderRows();
+        expect([0, 1, 2].map((index) => role(index, 'width-combo').querySelector('.combobox-input').value)).toEqual(['80 px', '160 px', 'Auto']);
+
+        role(0, 'width-combo').querySelector('.combobox-input').click();
+        expect(role(0, 'width-combo').querySelector('.combobox-input').value).toBe('80 px');
+        const input = role(0, 'width-combo').querySelector('.combobox-input');
+        input.value = '120px';
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+        input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+        expect(appState.columnBuilderColumns[0].width).toBe('120px');
+        expect(role(0, 'width-combo').querySelector('.combobox-input').value).toBe('120 px');
     });
 
     it('reads a width typed and not yet committed, and leaves a width at rest alone', () => {
