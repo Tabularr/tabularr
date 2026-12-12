@@ -763,10 +763,12 @@ class ShownEpisodeRepository
 
     /**
      * How many of the files outside the specials that {@see seriesOnServers()} would count as not
-     * known each server shows right by the rule for a file Sonarr manages: every row of the file the
-     * server holds shows a provider's ID that no proved match names, Sonarr lists the file, and the
-     * server's episode title agrees with Sonarr's. Sonarr's placement is what Tabularr knows of such a
-     * file, so no match of it has to prove the episode.
+     * known each server shows right by the rule for a file Sonarr manages: Sonarr lists the file, and
+     * the server's episode title agrees with Sonarr's on every row of the file the server holds,
+     * whatever IDs the server shows or leaves out. Sonarr's placement is what Tabularr knows of such a
+     * file, so no match of it has to prove the episode, and the dialog of the files a server shows
+     * wrong judges it by the same rule, {@see HeldEpisode::whyNotKnown()}, so the cell drawn from a
+     * sync counts what that dialog lists.
      *
      * @param non-empty-list<int> $titleIds
      * @return Result<array<int, array<int, int>>> By series, then by connection.
@@ -780,8 +782,7 @@ class ShownEpisodeRepository
             /* sql-identifier: JUDGED is a literal constant of this class, shownKnown(), listsFile(), and the in-use predicate are literal SQL over bound lists, and the series are bound lists */
             /* bulk-read-allow: the rows a page of series' servers count as not known */
             'SELECT me.media_title_id, c.id AS connection_id, me.id AS entry_id, s.title, mme.title AS sonarr_title,
-                    (s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL)
-                    AND EXISTS (SELECT 1 FROM media_entry_items lei JOIN media_files lmf ON lmf.media_item_id = lei.media_item_id AND lmf.deleted_at IS NULL
+                    EXISTS (SELECT 1 FROM media_entry_items lei JOIN media_files lmf ON lmf.media_item_id = lei.media_item_id AND lmf.deleted_at IS NULL
                                  WHERE lei.media_entry_id = me.id AND ' . MediaManagerWinningRow::listsFile('lmf.id') . ') AS placed
                FROM media_entries me
               CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id

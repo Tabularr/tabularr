@@ -205,6 +205,29 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A server that shows a file Sonarr manages under no TMDB or TVDB ID at all, with the title Sonarr
+     * gives the episode, shows it right, as the dialog of the files a server shows wrong judges it
+     * through {@see \App\Library\EpisodeGuard\HeldEpisode::whyNotKnown()}, so the cell drawn from a
+     * sync says what that dialog lists. Lab Jellyfin's cell read "1 not known" for such a file while
+     * its dialog listed the file as the right episode.
+     */
+    public function testAFileSonarrManagesShownUnderNoProviderIdWithSonarrsTitleIsRight(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (103, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 103, 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            VALUES (103, 103, '/tv/Some Show/S01E03 - A Quiet Harbor.mkv', 'S01E03 - A Quiet Harbor.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (103, 1, 'sonarr', '3', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("UPDATE mediaserver_entries SET tmdb_id = NULL, tvdb_id = NULL, title = 'A Quiet Harbor' WHERE media_entry_id = 103");
+
+        self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell(), 'Sonarr lists the file, and the server shows Sonarr\'s title under no ID.');
+
+        $this->exec("UPDATE mediaserver_entries SET title = 'Landfall' WHERE media_entry_id = 103");
+        self::assertSame(['1 not known'], $this->cell(), 'The server shows another title under no ID.');
+    }
+
+    /**
      * A server shows an episode's whole title, so a title that is only the start of Sonarr's, as
      * "A Quiet" of "A Quiet Harbor" or "Day 1" of "Day 10", names another episode and proves nothing,
      * and a placeholder such as "Episode 3" says only a number, which proves nothing either. Neither
