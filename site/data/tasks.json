@@ -4081,7 +4081,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Cleaning",
                     "folded": true
@@ -6834,7 +6834,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Fix Cleaning",
                     "folded": true
@@ -8289,7 +8289,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Text Corrections"
                 },
@@ -16699,7 +16699,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Text Corrections"
                 },
@@ -17342,7 +17342,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Cleaning",
                     "folded": true
