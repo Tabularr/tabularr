@@ -72,7 +72,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     private const string EVERY_FILE_AT_ITS_NUMBER = 'No .plexmatch file was written. Every file is at its own episode number in {order}, the order Plex uses';
 
     #[SkipReason(when: 'Every file stands at its own number in the order Plex shows the series in, and Plex shows none of them wrong, but no match proves the episode of some files, so Tabularr cannot tell whether Plex shows them right, as the In Plex cell of the series\' card under Episode Matching says Not known.', blocked: true)]
-    private const string FILES_NOT_KNOWN = 'No .plexmatch file was written. Tabularr cannot tell whether Plex shows every file as the right episode in {order}, the order Plex uses, because no match proves the episode of some files';
+    private const string FILES_NOT_KNOWN = 'No .plexmatch file was written. Tabularr cannot tell whether Plex shows every file as the right episode in {order}, the order Plex uses, because no match proves the episode of some files, or Plex does not show them by the episode a proving match names';
 
     #[SkipReason(when: 'Plex shows the series in an order that is not TMDB\'s, and a line holds TMDB\'s numbers. Set The Movie Database, or one of its groups, on the series in Plex first.', blocked: true)]
     private const string NOT_TMDB_ORDER = 'Plex shows the series in {order}, which is not an order of TMDB\'s';

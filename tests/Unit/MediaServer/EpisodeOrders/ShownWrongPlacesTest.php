@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
 use App\Library\EpisodeGuard\HeldEpisodeRepository;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
 use App\MediaServer\EpisodeOrders\OrderTarget;
@@ -129,7 +130,7 @@ final class ShownWrongPlacesTest extends EpisodeOrderDatabaseTest
             $this->orderServers(),
             $this->targets(),
             $this->planner(),
-            new PlexmatchSeriesRepository($this->main, $this->logger, $this->factory, self::createStub(EpisodeParserFactory::class), self::createStub(LibraryOptionsFactory::class)),
+            new PlexmatchSeriesRepository($this->main, $this->logger, $this->factory, self::createStub(EpisodeParserFactory::class), self::createStub(LibraryOptionsFactory::class), new ShownEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles())),
             new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()),
         );
     }

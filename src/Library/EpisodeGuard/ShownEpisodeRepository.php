@@ -686,12 +686,10 @@ class ShownEpisodeRepository
      * the series of one page, through the index on `media_entry_id`, so it reads only the episodes of
      * those series.
      *
-     * A server that holds no episode ID of any file of a series, as Emby does whose metadata fetchers
-     * are off and which shows each file by its file name, tells nothing of which episode it shows,
-     * and the wrong episode guard judges none of its files, so each file it shows is counted as one
-     * whose episode Tabularr cannot tell. Plex and Jellyfin are counted alike. A file it does not
-     * show wrong whose episode no match proves ({@see PROVED}) is counted so too, because Tabularr
-     * does not know which episode it holds, so it cannot tell whether the server shows it right.
+     * A file the server does not show wrong counts as right only where {@see shownKnown()} holds,
+     * and as one whose episode Tabularr cannot tell otherwise: the server shows no provider's
+     * episode of it, as Emby does whose metadata fetchers are off and which shows each file by its
+     * file name, or one no proved match ({@see PROVED}) of that provider names.
      *
      * @param list<int> $titleIds
      * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials: int, unknown: int}>>> By series, the servers by name.
@@ -703,19 +701,15 @@ class ShownEpisodeRepository
         }
         $allocator = new SqlPlaceholderAllocator();
         $in = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
-        $of = SqlBoundList::in('ox.media_title_id', $titleIds, $allocator);
+        $known = $this->shownKnown($allocator);
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: JUDGED, NAMES_AN_EPISODE, and PROVED are literal constants of this class, and the series are bound lists */
+            /* sql-identifier: JUDGED is a literal constant of this class, shownKnown() is literal SQL over bound lists, and the series are bound lists */
             /* bulk-read-allow: one row per series and media server, a page of series at a time */
-            'WITH identified(media_title_id, connection_id) AS MATERIALIZED (
-                SELECT DISTINCT ox.media_title_id, ix.connection_id FROM media_entries ox CROSS JOIN mediaserver_entries ix ON ix.media_entry_id = ox.id
-                 WHERE ' . $of->sql . ' AND ' . self::NAMES_AN_EPISODE . ')
-             SELECT me.media_title_id, c.id AS connection_id, c.name, c.type, COUNT(DISTINCT CASE WHEN mv.number <> 0 THEN me.id END) AS files,
+            'SELECT me.media_title_id, c.id AS connection_id, c.name, c.type, COUNT(DISTINCT CASE WHEN mv.number <> 0 THEN me.id END) AS files,
                     COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode = :another THEN me.id END) AS another,
                     COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode = :unmatched THEN me.id END) AS unmatched,
                     COUNT(DISTINCT CASE WHEN mv.number = 0 AND s.shown_episode = :another THEN me.id END) AS specials,
-                    COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode IS NULL AND ((me.media_title_id, c.id) NOT IN (SELECT media_title_id, connection_id FROM identified)
-                        OR NOT EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE m.media_entry_id = me.id AND m.provider_id IS NOT NULL AND ' . self::PROVED . ')) THEN me.id END) AS unknown
+                    COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode IS NULL AND NOT ' . $known->sql . ' THEN me.id END) AS unknown
                FROM media_entries me
               CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
                JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
@@ -724,7 +718,7 @@ class ShownEpisodeRepository
                 AND EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = c.id AND t.matched_another_work = 0)
               GROUP BY me.media_title_id, c.id, c.name, c.type
               ORDER BY me.media_title_id, c.name COLLATE NOCASE, c.id',
-            $in->bindings + $of->bindings + self::provedBindings() + [
+            $in->bindings + $known->bindings + [
                 ':another'   => [ShownEpisodeKind::Another->value, SQLITE3_TEXT],
                 ':unmatched' => [ShownEpisodeKind::Unmatched->value, SQLITE3_TEXT],
             ],
@@ -749,6 +743,31 @@ class ShownEpisodeRepository
         }
 
         return Result::successWithArray($servers, 'Media servers of series counted.', LogLevel::Debug);
+    }
+
+    /**
+     * The condition that the media server row `s` shows the file `me` as the episode a proved match
+     * says it holds ({@see PROVED}): the row holds the ID of that match's provider that the match
+     * names. Only then did anything compare what the server shows with what Tabularr knows of the
+     * file, so a server's cell, the dialog of what it shows wrong, and the .plexmatch tasks count a
+     * file right on this alone. A server that shows only an ID of a provider whose match waits for a
+     * person or rests on the file's number, another ID of the proved provider, or no provider's ID
+     * leaves the file not known, because Tabularr cannot tell whether it shows the right episode.
+     * Its bindings are {@see provedBindings()} and two lists of provider types, so a statement uses
+     * it once.
+     */
+    public function shownKnown(SqlPlaceholderAllocator $allocator): SqlFragment
+    {
+        $tmdb = SqlFragment::inList('m.service', $this->servicesOf(ExternalIdScheme::Tmdb), $allocator);
+        $tvdb = SqlFragment::inList('m.service', $this->servicesOf(ExternalIdScheme::Tvdb), $allocator);
+        $names = static fn(string $column): string => 's.' . $column . ' IS NOT NULL AND (m.provider_id = CAST(s.' . $column . ' AS TEXT)'
+            . " OR instr(COALESCE(m.provider_ids_json, ''), '\"' || s." . $column . " || '\"') > 0)";
+
+        return new SqlFragment(
+            'EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE m.media_entry_id = me.id AND m.provider_id IS NOT NULL AND ' . self::PROVED
+            . ' AND ((' . $tmdb->sql . ' AND ' . $names('tmdb_id') . ') OR (' . $tvdb->sql . ' AND ' . $names('tvdb_id') . ')))',
+            self::provedBindings() + $tmdb->bindings + $tvdb->bindings,
+        );
     }
 
     /**

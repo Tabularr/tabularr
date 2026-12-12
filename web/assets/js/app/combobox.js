@@ -161,7 +161,7 @@ function headerBoundary(wrapper) {
  *
  * A note ends the list after a line, a sentence about the options rather than one of them, in the
  * tone of a menu note: muted with the info icon, or with the warning icon where the options cannot
- * do what a person may look for in them, such as an order list in which no order fixes a file.
+ * do what a person may look for in them, such as an order list in which no order has every file at its own number.
  * @typedef {{text: string, tone?: "info" | "warning"}} ComboboxNote
  *
  * @typedef {{

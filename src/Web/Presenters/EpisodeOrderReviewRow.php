@@ -824,6 +824,26 @@ final readonly class EpisodeOrderReviewRow
         return OrderNamedText::joined($random, $this->orderReason($best, $best->score));
     }
 
+    /**
+     * Whether the card's note, {@see reason()}, already says that files of this order wait for a
+     * person: TVDB lists the series in a random order and the order is TVDB's, or the note counts
+     * the files to review in this order. The panels under the table then say Not known and
+     * nothing more, because a panel never repeats what the note above the table says.
+     */
+    public function noteSaysFilesWait(EpisodeOrderLine $line): bool
+    {
+        if ($this->orderRandomized && $this->isTvdb($line)) {
+            return true;
+        }
+        $best = $this->counted();
+        if ($best?->score === null || $best->total() === 0) {
+            return false;
+        }
+        $named = $this->fitting($best) ?? $best;
+
+        return $named->service === $line->service && $named->value === $line->value && ($named->score?->toReview() ?? 0) > 0;
+    }
+
     /** {@see reason()} past the random order, for the closest counted order. */
     private function orderReason(EpisodeOrderLine $best, EpisodeOrderScore $score): OrderNamedText
     {

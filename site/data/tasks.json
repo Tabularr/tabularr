@@ -2212,7 +2212,7 @@
                     "when": "Every file stands at its own number in the order Plex shows the series in, so no file needs a line."
                 },
                 {
-                    "reason": "No .plexmatch file was written. Tabularr cannot tell whether Plex shows every file as the right episode in {order}, the order Plex uses, because no match proves the episode of some files",
+                    "reason": "No .plexmatch file was written. Tabularr cannot tell whether Plex shows every file as the right episode in {order}, the order Plex uses, because no match proves the episode of some files, or Plex does not show them by the episode a proving match names",
                     "when": "Every file stands at its own number in the order Plex shows the series in, and Plex shows none of them wrong, but no match proves the episode of some files, so Tabularr cannot tell whether Plex shows them right, as the In Plex cell of the series' card under Episode Matching says Not known."
                 },
                 {
@@ -10892,7 +10892,7 @@
                     "when": "Every file stands at its own number in the order Plex shows the series in, so no file needs a line."
                 },
                 {
-                    "reason": "No .plexmatch file was written. Tabularr cannot tell whether Plex shows every file as the right episode in {order}, the order Plex uses, because no match proves the episode of some files",
+                    "reason": "No .plexmatch file was written. Tabularr cannot tell whether Plex shows every file as the right episode in {order}, the order Plex uses, because no match proves the episode of some files, or Plex does not show them by the episode a proving match names",
                     "when": "Every file stands at its own number in the order Plex shows the series in, and Plex shows none of them wrong, but no match proves the episode of some files, so Tabularr cannot tell whether Plex shows them right, as the In Plex cell of the series' card under Episode Matching says Not known."
                 },
                 {
