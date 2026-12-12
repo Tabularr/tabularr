@@ -35,8 +35,7 @@ use App\Web\Presenters\ViewEscape;
  * `.plexmatch` hints Tabularr wrote while another Plex server that reads the same folder still shows
  * the series in the hints' order, a warning names that server.
  *
- * On the order the server shows the series in now, which an Episode Matching card opens it on to
- * show the files the server shows as the wrong episode, the list shows every episode as the server
+ * On the order the server shows the series in now, when a person chooses it as New Order, the list shows every episode as the server
  * shows it now, with those files tinted in the warning tone, and the Shown as Wrong filter counts
  * them, so nothing stands over the list. What fixes them stands where it is used: an order that
  * fixes them carries a tag in the New Order menu, the menu ends with a warning note where no order

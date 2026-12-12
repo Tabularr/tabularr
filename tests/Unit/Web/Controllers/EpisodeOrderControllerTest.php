@@ -113,7 +113,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $read = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row($plex, $shows)->seasonTable(), 'seasonTitleId' => 1, 'seasonInfo' => true]);
         self::assertMatchesRegularExpression("~data-season-name=\"TMDB Aired\">.*?<td class=\"pm-seasons__plex\"><span class=\"pm-reach__wrong\">1\u{a0}wrong</span></td>~s", $read, 'The Order tab counts the wrong files and opens nothing.');
         $picked = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row($plex, $shows)->seasonTable(), 'seasonTitleId' => 1, 'seasonPicks' => true]);
-        self::assertStringContainsString('data-set-order-wish="now" data-set-order-connection="jellyfin_den" data-tooltip="Shows these files in Set Episode Order in Jellyfin, and what fixes them." data-server-shows><span class="pm-reach__wrong">' . "1\u{a0}wrong</span></button>", $picked, 'A card\'s count opens the server\'s Set Episode Order on the order it shows now.');
+        self::assertStringContainsString('hx-get="/partials/title/1/server-shows-wrong?connection=jellyfin_den" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the files Jellyfin shows wrong, and what puts them right." data-server-shows><span class="pm-reach__wrong">' . "1\u{a0}wrong</span></button>", $picked, 'A card\'s count opens the dialog of the files the server shows wrong.');
 
         $compare = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row('')->seasonTable(), 'seasonTitleId' => 1]);
         $withPlex = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row($plex)->seasonTable(), 'seasonTitleId' => 1]);

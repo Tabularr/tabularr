@@ -2629,6 +2629,9 @@
         "schedule": {
             "label": "Add Schedule"
         },
+        "server-shows-wrong": {
+            "label": "Files a Media Server Shows Wrong"
+        },
         "set-episode-order": {
             "label": "Set Episode Order in Media Servers"
         },

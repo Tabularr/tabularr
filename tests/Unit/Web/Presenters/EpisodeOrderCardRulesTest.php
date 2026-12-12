@@ -15,12 +15,15 @@ use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\EpisodeServerShows;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The guard of the rules for the panels under an Episode Matching card's season table,
  * which METADATA_PROVIDERS.md "The rules of an Episode Matching card" states: a panel is about its
  * card's order only, so it never names another order and never carries a button that sets or writes
- * another order, and it never repeats a count the season table or the warning above it shows.
+ * another order, and it never repeats a count the season table or the warning above it shows. Set
+ * Episode Order opens only to change an order, so no panel, cell, or line of a warning opens it on
+ * the order a server already shows, and a server's count opens the dialog of the files it shows wrong instead.
  *
  * It draws the panels of every order of many cards, with Tabularr, Sonarr, Plex, Jellyfin, and Emby
  * each on one order or another, servers that show files wrong, missing, and not known, a Sonarr that
@@ -59,8 +62,39 @@ final class EpisodeOrderCardRulesTest extends TestCase
     }
 
     /**
-     * Whether the panel's button acts on the card's order alone: a Set opens on the card's own order,
-     * or on the order the server shows now where that is the card's, the rename and Rename in Sonarr
+     * Set Episode Order opens only to change an order: no panel of any order, no cell of the season
+     * table, and no server's line in the warning above it opens the dialog on the order a server
+     * already shows, and each server's count of files it shows wrong, missing, or not known opens
+     * the dialog of the files that server shows wrong.
+     */
+    public function testNothingOnACardOpensSetEpisodeOrderOnTheOrderAServerAlreadyShows(): void
+    {
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $shownWrong = 0;
+        foreach (self::cards() as $label => $row) {
+            if (!str_starts_with($label, 'wrong') || $row->managedBy === 'Sonarr') {
+                continue;
+            }
+            foreach ([null, ...array_keys($row->lines)] as $card) {
+                $html = $renderer->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $card === null ? '' : $row->cardOrderOf($card)]);
+                $where = ($card === null ? 'the closed card' : $row->lines[$card]->name()) . ' of ' . $label;
+                self::assertStringNotContainsString('data-set-order-wish="now"', $html, $where . ' opens Set Episode Order on the order a server shows now.');
+                preg_match_all('~<button[^>]*data-action="set-episode-order\.open-dialog"[^>]*>~', $html, $opens);
+                foreach ($opens[0] as $button) {
+                    preg_match('~data-set-order-connection="([^"]*)"~', $button, $connection);
+                    $server = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== '' && $user->connectionKey === ($connection[1] ?? ''));
+                    self::assertNotNull($card, $where . ' opens Set Episode Order with no order chosen: ' . $button);
+                    self::assertNotSame($card, $server?->line, $where . ' opens Set Episode Order on the order ' . ($server->name ?? 'a server') . ' already shows: ' . $button);
+                }
+                $shownWrong += substr_count($html, '/server-shows-wrong?connection=');
+            }
+        }
+        self::assertGreaterThan(100, $shownWrong, 'A count of a server that shows files wrong opens the dialog of those files.');
+    }
+
+    /**
+     * Whether the panel's button acts on the card's order alone: a Set opens on the card's own order
+     * for a server that does not show it yet, the rename and Rename in Sonarr
      * stand only under the order Tabularr or Sonarr numbers the series by, and the hints are written
      * only where every Plex server shows the card's order.
      */
@@ -73,9 +107,8 @@ final class EpisodeOrderCardRulesTest extends TestCase
         $plex = array_filter($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER);
 
         return match ($panel->action) {
-            EpisodeOrderWayAction::SetInPlex => $panel->wish === 'now'
-                ? $server !== null && $server->line === $card
-                : in_array($panel->wish, array_filter([$line->plexWish($row->isTvdb($line) ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb), $server->wishes[$card] ?? '']), true),
+            EpisodeOrderWayAction::SetInPlex => $server?->line !== $card
+                && in_array($panel->wish, array_filter([$line->plexWish($row->isTvdb($line) ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb), $server->wishes[$card] ?? '']), true),
             EpisodeOrderWayAction::Rename          => $panel->off !== '' || $tabularr?->line === $card,
             EpisodeOrderWayAction::RenameInManager => $manager?->line === $card,
             EpisodeOrderWayAction::WritePlexmatch  => $panel->off !== '' || ($plex !== [] && array_all($plex, static fn(EpisodeOrderUser $user): bool => $user->line === $card)),
@@ -143,7 +176,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
         ];
         foreach ($servers as $shows => $held) {
             foreach ([0, 1, 2, 4] as $tabularr) {
-                foreach ([0, 1, 2, 3] as $plex) {
+                foreach ([0, 1, 2, 3, null] as $plex) {
                     foreach ([0, 1, 3] as $display) {
                         foreach ([0, 12] as $toRename) {
                             $users = [
@@ -154,7 +187,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
                                 (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', $display))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [0, 1, 4], true, wishes: $wishes, connectionKey: 'emby_attic'),
                             ];
                             foreach (['', 'Sonarr', 'stop'] as $managedBy) {
-                                yield "{$shows}, Tabularr {$tabularr}, Plex {$plex}, Jellyfin and Emby {$display}, {$toRename} named otherwise, managed by '{$managedBy}'" => new EpisodeOrderReviewRow(
+                                yield "{$shows}, Tabularr {$tabularr}, Plex " . ($plex ?? 'on no listed order') . ", Jellyfin and Emby {$display}, {$toRename} named otherwise, managed by '{$managedBy}'" => new EpisodeOrderReviewRow(
                                     1,
                                     'Dark',
                                     2017,

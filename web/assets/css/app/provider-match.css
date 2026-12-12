@@ -803,6 +803,36 @@
     gap: var(--space-2) var(--space-3);
 }
 
+.pm-reach__panel[data-reach="files"] .pm-reach__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* Files on Disk puts its badge, such as Not possible, on the panel's first line at the right of its
+   name, as the other panels do, and its Rename Files to Episode Order button on a line of its own
+   under them, because the badge and the button together are wider than a panel. */
+.pm-reach__panel[data-reach="files"] .pm-reach__state {
+    display: contents;
+}
+
+/* The button's label is wider than the narrowest panel, so there it wraps onto a second line rather
+   than run past the panel's edge. */
+.pm-reach__panel[data-reach="files"] .pm-reach__state > button {
+    grid-column: 1 / -1;
+    justify-self: start;
+    max-width: 100%;
+    height: auto;
+    min-height: var(--ctl-height-sm);
+    line-height: 1.25;
+    white-space: normal;
+}
+
+/* A state laid out in its panel's head has no box of its own to dim while the card is busy, so its parts dim. */
+.pm-row.htmx-request [data-reach="files"] .pm-reach__state > * {
+    opacity: var(--ctl-disabled-opacity);
+    pointer-events: none;
+}
+
 .pm-reach__status:empty {
     display: none;
 }

@@ -33,6 +33,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — A dialog lists the files a media server shows wrong for a series.** A server's count on an
+  Episode Matching card, such as "21 wrong" or "1 missing", and the server's line in the card's note
+  open it, under a title such as Files Jellyfin Shows Wrong. It lists each of those files with what
+  the server shows for it, and says what puts them right where Tabularr knows. It reads that one
+  series from that one server and changes nothing.
 - **UI — Rename in Sonarr renames the files named for other episodes than Sonarr has them under.**
   The Sonarr panel under the order Sonarr uses on an Episode Matching card opens it, beside Open in
   Sonarr. It lists the name Sonarr would give each file, and Rename starts Rename Files in Media
@@ -563,6 +568,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Set Episode Order opens on a card only to change an order.** A server's count and its line
+  in the card's note opened Set Episode Order on the order the server already shows, and the panel of
+  that order offered Set in Plex, Jellyfin, or Emby. The counts now open a dialog of those files, and the
+  panel says that the server shows the series in this order and offers no button. An order changes
+  by clicking its name in the season table and choosing an action in a panel under it.
 - **UI — No Perfect Match under Media Server Matching also holds a series whose order is not read
   yet.** Its definition on the page and in the manual now ends with "or Tabularr has not read which
   order the server shows the series in yet", because such a series is listed there.
@@ -2693,6 +2703,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — An Episode Matching card is drawn again after Rename in Sonarr.** The card kept its
+  warning of files named for other episodes after the rename ran. The Sonarr panel now says the
+  rename is queued, and the card is drawn again by itself when the task ends.
+- **UI — Every server cell of an Episode Matching card's season table lines up as its column.** A
+  count that opens a dialog, such as "8 wrong" over "1 missing", stood at the left of its cell while
+  every other cell of the column stood at the right. It now stands at the right as well.
+- **UI — The Files on Disk panel keeps Not possible beside its name.** The badge and the Rename
+  Files to Episode Order button were too wide together, so both moved under the panel's name. The
+  badge now stands at the right of the name, as on the other panels, and the button on a line of its
+  own under it.
 - **UI — The Files on Disk panel offers Rename Files to Episode Order only where the task would
   rename.** Where the task would leave every file of the series as it is, such as when two files
   would both be S01E09 in the order, the panel offered the rename and the run renamed nothing. The

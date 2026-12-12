@@ -94,11 +94,11 @@ $movedLine = match (true) {
     default => 'This series is no longer listed in ' . MatchesViewName::noMatch(MatchesArea::Servers) . ', and it leaves the page when the page is loaded again.',
 };
 $group = $row->group;
-// A media server's line in the callout that says it shows files as the wrong episode opens its Set Episode Order on the order it shows now.
-$wrongTip = static fn(string $type): string => sprintf('Shows these files in Set Episode Order in %s, and what fixes them.', $type !== '' ? $type : 'Media Servers');
+// A media server's line in the callout that says it shows files as the wrong episode opens the dialog of the files that server shows wrong, which changes nothing.
+$wrongTip = static fn(string $type): string => sprintf('Shows the files %s shows wrong, and what puts them right.', $type !== '' ? $type : 'the media server');
 $wrongButton = static fn(string $text, string $connection, string $type): string => $connection === ''
     ? ViewEscape::escape($text)
-    : '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="' . (int) $row->titleId . '" data-set-order-wish="now" data-set-order-connection="' . ViewEscape::escape($connection) . '"'
+    : '<button type="button" class="btn btn--link btn--inline" hx-get="' . ViewEscape::escape('/partials/title/' . (int) $row->titleId . '/server-shows-wrong?' . http_build_query(['connection' => $connection], '', '&', PHP_QUERY_RFC3986)) . '" hx-target="#task-log-modal-anchor" hx-swap="innerHTML"'
         . ' data-tooltip="' . ViewEscape::escape($wrongTip($type)) . '"><span class="pm-reach__wrong">' . ViewEscape::escape($text) . '</span></button>';
 $cardDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 $card = $row->lineOf(isset($cardOrder) && is_string($cardOrder) ? $cardOrder : '');

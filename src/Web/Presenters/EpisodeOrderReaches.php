@@ -40,7 +40,6 @@ final class EpisodeOrderReaches
     private const string NOT_SHOWN = 'Plex does not show this series in this order.';
 
     /** The order Set Episode Order opens on for the order a server shows now, as a season table's cell opens it. */
-    private const string NOW = 'now';
 
     /** Why the .plexmatch panel writes no hints for a series in a library that reads NFO files. */
     private const string READS_NFO = 'A Plex library that holds this series reads NFO files, which a .plexmatch file turns off.';
@@ -293,8 +292,8 @@ final class EpisodeOrderReaches
      * from the same count as the season table's cell, so the two never disagree: Not read yet where
      * Tabularr holds no read of the series there, and otherwise no chip and no count, because the
      * panel repeats no count the table shows, only a sentence that names the server, as the panel's
-     * other sentences do, and the button that opens the server's Set Episode Order on the order it
-     * shows now, which the cell opens too, where Tabularr knows the server's connection. The panel of a TVDB order
+     * other sentences do. It offers no button, because the order is already set there, and the
+     * table's cell opens the dialog of the files the server shows wrong. The panel of a TVDB order
      * Plex uses adds what Plex gets from TVDB, as the Done panel of that order says it, because it
      * is about the order Plex uses.
      *
@@ -307,9 +306,7 @@ final class EpisodeOrderReaches
         if ($shows === null) {
             return $panel(EpisodeOrderReach::NOT_READ, $uses . ' Tabularr has not read which episode it shows for each file yet.' . $fromTvdb);
         }
-        $opens = $server->connectionKey !== '';
-
-        return $panel(EpisodeOrderReach::IN_USE, $uses . $fromTvdb, $opens ? EpisodeOrderWayAction::SetInPlex : null, $opens ? self::NOW : '');
+        return $panel(EpisodeOrderReach::IN_USE, $uses . $fromTvdb);
     }
 
     /**

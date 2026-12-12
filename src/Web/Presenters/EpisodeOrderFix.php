@@ -97,6 +97,25 @@ final readonly class EpisodeOrderFix
         );
     }
 
+    /**
+     * What puts the files right, in sentences for the dialog of the files the server shows wrong, which has no button: the order
+     * that shows them right, the Tabularr task that does, and the step in the server. Where Tabularr
+     * knows none of these, it is the note that no order the server lists fixes them.
+     *
+     * @param string $type The type of the server, such as Jellyfin.
+     */
+    public function sentence(string $type): string
+    {
+        $fix = match (true) {
+            $this->order !== ''                                   => 'Setting ' . $this->order . ' in ' . $type . ' shows these files as the right episode.',
+            $this->task === EpisodeOrderWayAction::Rename         => 'Rename Files to Episode Order renames these files to the episode numbers of the order Tabularr uses, so ' . $type . ' shows them right.',
+            $this->task === EpisodeOrderWayAction::WritePlexmatch => 'Write .plexmatch Files writes a .plexmatch file that tells Plex the episode of each of these files.',
+            default                                               => '',
+        };
+
+        return implode(' ', array_filter([$fix, $this->step, $fix === '' && $this->step === '' ? $this->note : ''], static fn(string $part): bool => $part !== ''));
+    }
+
     /** Whether the card's .plexmatch panel offers Write .plexmatch Files on the order the server shows now. */
     private static function writesHints(EpisodeOrderReviewRow $row, EpisodeOrderUser $server, DateFormatter $dates): bool
     {

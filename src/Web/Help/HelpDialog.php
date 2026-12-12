@@ -82,6 +82,7 @@ enum HelpDialog: string
     case Schedule = 'schedule';
     case SetEpisodeOrder = 'set-episode-order';
     case SetupLibrary = 'setup-library';
+    case ServerShowsWrong = 'server-shows-wrong';
     case StylePresetBuilder = 'style-preset-builder';
     case TagAppearance = 'tag-appearance';
     case TagEditor = 'tag-editor';
@@ -200,6 +201,7 @@ enum HelpDialog: string
             self::Schedule => 'Add Schedule',
             self::SetupLibrary => 'Add Library',
             self::SetEpisodeOrder => 'Set Episode Order in Media Servers',
+            self::ServerShowsWrong => 'Files a Media Server Shows Wrong',
             self::StylePresetBuilder => 'Style Preset Builder',
             self::TagAppearance => 'Set Appearance',
             self::TagEditor => 'Edit Tag',

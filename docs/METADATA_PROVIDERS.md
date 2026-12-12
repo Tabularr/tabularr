@@ -1651,11 +1651,27 @@ rules.
   server, Plex, Jellyfin, and Emby alike. Tabularr stays settable to any order a provider lists,
   TheTVDB's Aired order included, and an order a server lists stays settable for as long as the
   server lists it, whatever its date.
+- A series' order changes on a card in two steps and no other way: a click on the order's name in
+  the season table, then an action in a panel under the table.
 - A panel under the season table is about its card's order only. It never names another order,
-  never carries a button that sets or writes another order, and never repeats what the season table
-  or a warning above it already shows, counts included, because the table and the warning say it
-  once. `EpisodeOrderCardRulesTest` draws the panels of every order of many cards and fails when a
-  panel breaks one of these.
+  never carries a button that sets or writes another order, never repeats what the season table or
+  a warning above it already shows, counts included, because the table and the warning say it
+  once, and offers no button for an order a server already shows, because that order is set there,
+  so the panel says so and offers nothing for it.
+- Set Episode Order changes an order and does nothing else, so nothing opens it on the order a
+  server shows the series in now to show what is wrong.
+- What is wrong on a server is shown by its wrong, missing, or not known cell in the season table,
+  such as 21 wrong or 1 missing, and by the server's line in the warning above the table when the
+  table has no row for the order the server shows. Each opens a dialog, such as Files Jellyfin Shows
+  Wrong, that lists
+  each file the server shows as the wrong episode, as no episode, or as an episode Tabularr cannot
+  tell, with what the server shows for it and a sentence of what puts the files right where
+  Tabularr knows. It reads that one series on that one server when a person opens it, changes
+  nothing, and has no button but Close. `SetEpisodeOrderController::serverShowsWrong()` draws it.
+- `EpisodeOrderCardRulesTest` draws the panels of every order of many cards, and the cards
+  themselves, and fails when a panel names another order, carries a button for another order or for
+  the order its server already shows, repeats a count the card shows, or when a panel, a cell, or a
+  line of the warning opens Set Episode Order on the order a server already shows.
 - A server's cell says All correct only when the server shows every file on disk as the right
   episode, and what Tabularr cannot tell is Not known, never right and never wrong.
 - A task fails rather than give a result the person would not want, so a correct result matters
@@ -1718,8 +1734,8 @@ Media Server: No Match, lists each series that a server whose rows Tabularr judg
 `ShownEpisodeRepository::JUDGED` says, shows with a file at the wrong episode or at none, of a kind
 whose switch is on, and draws the series as its Episode Matching card, because fixing a server
 means finding the order the server should show the series in. The card's server columns count the
-wrong files, a click on a count opens Set Episode Order with those files marked, and Set in Plex,
-Jellyfin, and Emby set the order. A file a person hid does not count, and Hidden lists it with
+wrong files, a click on a count opens the dialog of the files the server shows wrong, which lists them and changes
+nothing, and Set in Plex, Jellyfin, and Emby in the panels of the order clicked set the order. A file a person hid does not count, and Hidden lists it with
 Unhide.
 
 - A switch inside the page parts the series in two halves, which

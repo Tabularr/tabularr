@@ -332,6 +332,8 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/review-matches-order-card.php' => [
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
+            // A server's line in the warning opens the dialog of the files the server shows wrong.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             // Fetch Other Orders, both Hides, the Undo, Set in Tabularr, and the next episode's Hide for This Series draw the card again,
             // and the Hide of Media Server: No Match answers with nothing and draws the page again in place.
             ['hx-target=closest [data-match-target]', 'outerHTML'],
@@ -372,6 +374,8 @@ final class HxSwapModesArePinnedTest extends TestCase
         // A server's cell whose only read of the series is Set Episode Order's kept read replaces itself with the counts of that read.
         'partials/review-matches-server-cell.php' => [
             ['hx-get=(php)', 'outerHTML'],
+            // A count of files the server shows wrong opens the dialog of those files.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
         ],
         // Hidden Files lists the files a person hid, each with Unhide, which takes its row off.
         'partials/review-matches-wrong.php' => [

@@ -40,8 +40,8 @@ final readonly class EpisodeOrderReach
     /**
      * The server shows the series in the card's order but does not show every file right, which the
      * season table's cell counts, so the panel has no chip and repeats no count. Its sentence says
-     * the server shows the series in the order, and its button opens the server's Set Episode Order
-     * on the order it shows now, as the cell does.
+     * the server shows the series in the order, and it has no button, because the order is set
+     * there, and the cell opens the dialog of the files the server shows wrong.
      */
     public const string IN_USE = 'in-use';
 
