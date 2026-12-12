@@ -157,8 +157,10 @@ readonly class NewSubtitleStrip
             $steps[$step->value] = [];
         }
         foreach ($row->alerts->asking() as $alert) {
-            if ($alert->step !== null && isset($steps[$alert->step->value]) && !in_array($alert->label, $steps[$alert->step->value], true)) {
-                $steps[$alert->step->value][] = $alert->label;
+            foreach ([$alert->step, ...$alert->alsoSteps] as $step) {
+                if ($step !== null && isset($steps[$step->value]) && !in_array($alert->label, $steps[$step->value], true)) {
+                    $steps[$step->value][] = $alert->label;
+                }
             }
         }
 

@@ -85,9 +85,9 @@ use App\Web\Repositories\NewSubtitleDetailsRepository;
  * be extracted names the extraction's topic, as a track's cues do.
  *
  * Each row also shows what a check of its subtitle against the speech of the video found, which
- * {@see SpeechChecks} keeps. {@see self::readMissing()} asks for that check when the setting
- * Check New Subtitles Against the Audio is For Every New Subtitle and the timing comparison had
- * no other subtitle to compare with or was not sure, and {@see self::askSpeech()} asks for it
+ * {@see SpeechChecks} keeps. {@see self::readMissing()} asks for that check of every row when the
+ * setting Check New Subtitles Against the Audio is For Every New Subtitle, whatever the timing
+ * comparison found, and {@see self::askSpeech()} asks for it
  * when a person clicks Check Against Audio. Read Audio for Subtitle Checks runs the check in the background, never
  * inside a page request.
  *
@@ -244,7 +244,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
     {
         $context = $this->context($listings);
         $paths = [];
-        /** @var array<int, array{path: string, uids: array<int, string|null>, hashes: array<int, string>}> $tracks */
+        /** @var array<int, array{path: string, uids: array<int, string|null>, hashes: array<int, string>, starts: bool}> $tracks */
         $tracks = [];
         foreach ($listings as $listing) {
             $hash = $context['rows'][$listing->id]['contentKey'] ?? '';
@@ -253,11 +253,15 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             }
             if (!$listing->isTrack()) {
                 $paths[$hash] = $listing->filePath;
-            } elseif ($this->readsCuesOf($listing, $context)) {
+            } elseif ($this->readsCuesOf($listing, $context) || self::trackSource($listing, $context)?->format->isText() === true) {
+                // A track whose cues must be read starts the read of its video. Any other text track
+                // is read only from a video extracted already, such as by its check against the
+                // audio, because the cleaner and the checks of its text read it then.
                 $order = (int) $listing->trackNumber;
-                $tracks[$listing->mediaFileId] ??= ['path' => $listing->filePath, 'uids' => [], 'hashes' => []];
+                $tracks[$listing->mediaFileId] ??= ['path' => $listing->filePath, 'uids' => [], 'hashes' => [], 'starts' => false];
                 $tracks[$listing->mediaFileId]['uids'][$order] = self::trackSource($listing, $context)?->uniqueId;
                 $tracks[$listing->mediaFileId]['hashes'][$order] = $hash;
+                $tracks[$listing->mediaFileId]['starts'] = $tracks[$listing->mediaFileId]['starts'] || $this->readsCuesOf($listing, $context);
             }
         }
         $this->facts->readMissing($paths)->log($this->resultHandler, __METHOD__);
@@ -272,7 +276,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         foreach ($tracks as $videoId => $video) {
             $kept = $this->facts->known(array_values($video['hashes']));
             $unread = array_filter($video['uids'], static fn(int $order): bool => !isset($kept[$video['hashes'][$order]]), ARRAY_FILTER_USE_KEY);
-            foreach ($this->trackCues->read($videoId, $video['path'], $unread, self::TRACK_NOT_CLEANED) as $order => $read) {
+            foreach ($this->trackCues->read($videoId, $video['path'], $unread, self::IMAGE_NOT_CHECKED, $video['starts']) as $order => $read) {
                 $hash = $video['hashes'][$order] ?? '';
                 if ($hash === '') {
                     continue;
@@ -297,13 +301,12 @@ readonly class NewSubtitleRows implements NewSubtitleReads
                 $compared[$request->key()] = $comparison;
             }
         }
-        // A check against the speech is only asked for here. Read Audio for Subtitle Checks reads the
-        // video's speech later, one file at a time and never while a library scan runs.
+        // A check against the speech of every subtitle that has cues is only asked for here,
+        // whatever its timing check found. Read Audio for Subtitle Checks reads the video's speech
+        // later, one file at a time and never while a library scan runs, and a check whose video's
+        // speech is kept already runs from it.
         foreach ($requests as $listingId => $request) {
-            $timing = ($compared[$request->key()] ?? $kept[$request->key()] ?? null)?->status;
-            if ($timing !== null) {
-                $this->speech->askForNewSubtitle(SpeechCheckSubject::ofComparison($request, $listingId), $timing)->log($this->resultHandler, __METHOD__);
-            }
+            $this->speech->askForNewSubtitle(SpeechCheckSubject::ofComparison($request, $listingId))->log($this->resultHandler, __METHOD__);
         }
         $rows = $this->rows($listings, $ignoredAt, $trackReads, $compared);
         $this->keepAlertKinds($rows, $context);
@@ -447,12 +450,16 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         return $lengthMs === null || $lengthMs <= 0 || $lengthMs * 2 < $videoMs;
     }
 
-    /** What the cleaner's sentence says of a track, which it does not run on. */
-    public const string TRACK_NOT_CLEANED = 'The cleaner runs on subtitle files, so it does not look at a track inside a video.';
+    /** Why the cleaner and the checks of the text have not run on a text track whose text is not read yet. */
+    public const string TRACK_NOT_CLEANED = 'Tabularr has not read the text of this track yet, so the cleaner, the checks for long lines and text errors, and the language check have not run on it. It reads the text when it checks the track against the audio.';
+
+    /** Why the cleaner and the checks of the text cannot run on an image track. */
+    public const string IMAGE_NOT_CHECKED = 'This subtitle is made of pictures, so the cleaner, the checks for long lines and text errors, and the language check cannot run on it.';
 
     /**
      * The facts of a subtitle track inside a video, from what MediaInfo read for it, and the
-     * cleaner, which reads subtitle files, says it did not look.
+     * cleaner says it did not run, because the text of the track is not read yet, or, for an
+     * image track, because the track holds no text.
      *
      * A track MediaInfo counted no cue in holds no cues. Otherwise the facts need its length,
      * and a track without one is not read yet. MediaInfo's length runs from the first cue to the
@@ -464,14 +471,16 @@ readonly class NewSubtitleRows implements NewSubtitleReads
      *
      * @param int|null $lengthMs the length MediaInfo read, or null
      * @param int|null $cues how many cues MediaInfo counted, or null when it counted none
+     * @param bool $image whether the track is made of pictures, such as PGS
      */
-    public static function trackFacts(?int $lengthMs, ?int $cues): ?SubtitleContentFacts
+    public static function trackFacts(?int $lengthMs, ?int $cues, bool $image = false): ?SubtitleContentFacts
     {
+        $note = $image ? self::IMAGE_NOT_CHECKED : self::TRACK_NOT_CLEANED;
         if ($cues === 0) {
-            return new SubtitleContentFacts(0, null, null, null, self::TRACK_NOT_CLEANED, '');
+            return new SubtitleContentFacts(0, null, null, null, $note, '');
         }
 
-        return $lengthMs === null || $lengthMs <= 0 ? null : new SubtitleContentFacts($cues ?? 1, 0, $lengthMs, null, self::TRACK_NOT_CLEANED, '');
+        return $lengthMs === null || $lengthMs <= 0 ? null : new SubtitleContentFacts($cues ?? 1, 0, $lengthMs, null, $note, '');
     }
 
     /**
@@ -544,10 +553,11 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $waitsForVideo = null;
         if ($listing->isTrack()) {
             $reading = $context['trackReadings'][$listing->mediaFileId][(int) $listing->trackNumber] ?? ['lengthMs' => null, 'cues' => null];
-            $measured = self::trackFacts($reading['lengthMs'], $reading['cues']);
+            $measured = self::trackFacts($reading['lengthMs'], $reading['cues'], self::trackSource($listing, $context)?->format->isText() === false);
             $read = $trackReads[$detail['hash']] ?? null;
             if (!$this->readsCuesOf($listing, $context)) {
-                $content = $measured;
+                // The facts of its text, once read from its extracted video, or MediaInfo's until then.
+                $content ??= $measured;
             } elseif ($content === null && $read !== null && $read->failedToRead()) {
                 $content = $measured;
             } elseif ($content === null && $read !== null && $read->pending) {
@@ -564,9 +574,10 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $namedByFile = $video !== null && NewSubtitleRowText::episode($listing) === ''
             && NewSubtitleRowText::release($video['quality'], $video['resolution']) === '' && $video['fileName'] !== '';
         $facts = SubtitleRowFacts::describe($content, $video['lengthMs'] ?? null, $video['fps'] ?? null, SubtitleLineCoverage::runsTheWholeVideo($forced, $trackTitle), $comparison, $this->textLanguage($content, $languageCode));
-        $alerts = NewSubtitleAlerts::of($listing->reason, $facts, $speech?->check);
+        $alerts = NewSubtitleAlerts::of($listing->reason, $facts, $speech?->check, $speechSetting, $comparedVideo !== null, $video !== null);
         // Whether the timing of the subtitle is in question: a comparison found it off, or could
-        // not say, or had nothing to compare with. Such a row offers Check Against Audio until a check is kept.
+        // not say, or had nothing to compare with. Such a row also links to the setting that
+        // checks every new subtitle by itself, until a check is kept.
         $timingInQuestion = $comparedVideo !== null && $speech === null
             && (($alerts->kinds & NewSubtitleAlertKind::Timing->bit()) !== 0
                 || in_array($comparison?->status, [SubtitleComparisonStatus::Unsure, SubtitleComparisonStatus::NoReference], true));
@@ -598,7 +609,8 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             videoNamedByFile: $namedByFile,
             labelWaitUrl: $namedByFile ? $this->mercure->subscribeUrl([MercureTopics::mediaInfoRead()]) : '',
             speech: $speech?->check,
-            offersSpeechCheck: $timingInQuestion,
+            // Any row the audio has not checked offers the check, because its green check waits for it.
+            offersSpeechCheck: $comparedVideo !== null && $speech === null,
             speechHint: $timingInQuestion && $speechSetting !== SpeechCheckSetting::EveryNewSubtitle
                 && ($comparison?->status !== SubtitleComparisonStatus::NoReference || ($alerts->kinds & NewSubtitleAlertKind::Timing->bit()) !== 0),
         );

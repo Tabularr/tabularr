@@ -95,7 +95,10 @@ Audio for AAC Video, the 4K filters that ask for the resolution rather than a wi
 on Proper and Repack. Schema step 318 does the same for Media Tracks, Video Tracks, Audio Tracks, and
 Subtitle Tracks, which show the audio and subtitle Format in place of the codec ID, no video Codec
 column, and the video ID headed ID, and takes the Video Tracks and Audio Tracks descriptions that
-named the codecs to ones that name the formats. A copy takes a new name only while it has a name the template had and no other
+named the codecs to ones that name the formats. Schema step 321 does the same for People and
+Ratings, Plex Details, Jellyfin Details, and Emby Details, whose rating columns say they are ratings,
+such as IMDb Rating for `IMDb` and Content Rating for the age rating headed `Rating`, in columns wide
+enough to show the whole header. A copy takes a new name only while it has a name the template had and no other
 preset of its kind has the new one. `ShippedTemplatesSayWhatTheyShowTest`
 also holds a template that shows a media server column to the same column of every other media
 server, except one that server never fills, holds a filter of the last days to a name that says

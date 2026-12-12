@@ -464,9 +464,11 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
             return Result::success();
         });
         $comparisons = self::createStub(SubtitleComparisonRepository::class);
-        $comparisons->method('deleteWithReference')->willReturn(Result::success());
+        $comparisons->method('deleteOfVideo')->willReturn(Result::success());
+        $subtitleChecks = self::createStub(SubtitleChecks::class);
+        $subtitleChecks->method('listingsOfVideos')->willReturn(Result::successWithArray([]));
         $followUp = new SpeechCheckFollowUp(
-            self::createStub(SubtitleChecks::class),
+            $subtitleChecks,
             self::createStub(NewSubtitleReads::class),
             self::createStub(NewSubtitlesNotifier::class),
             $comparisons,

@@ -85,7 +85,7 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
         self::assertStringContainsString('id="new-subtitle-' . self::MISLABELED . '"', $page);
         self::assertStringNotContainsString('id="new-subtitle-' . self::ENGLISH . '"', $page);
         self::assertSame('/new-subtitles?alert=reads_as', $response->getHeaders()['HX-Push-Url'] ?? null);
-        self::assertSame($this->everyKind(2, ['reads_as' => 1, 'no_alerts' => 1]), $this->menu($this->alerts(['alert' => 'reads_as'])));
+        self::assertSame($this->everyKind(2, ['reads_as' => 1, 'audio_not_checked' => 2]), $this->menu($this->alerts(['alert' => 'reads_as'])));
         self::assertSame('reads_as', $this->comboValue($page));
         self::assertSame('reads_as', $this->comboValue($this->alerts(['alert' => 'reads_as'])));
     }
@@ -142,7 +142,7 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
         $this->readEveryRow();
         $this->db->exec("UPDATE media_new_subtitles SET listed_at = '2026-12-07 11:00:00', reason_kind = 'video_changed' WHERE id = " . self::MISLABELED);
 
-        self::assertSame($this->everyKind(2, ['video_changed' => 1, 'not_read' => 1, 'no_alerts' => 1]), $this->menu($this->alerts([])));
+        self::assertSame($this->everyKind(2, ['video_changed' => 1, 'not_read' => 1, 'audio_not_checked' => 1]), $this->menu($this->alerts([])));
     }
 
     /**
@@ -164,7 +164,7 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
         $counted = $this->alerts(['alert' => 'reads_as']);
         self::assertStringNotContainsString('hx-get', $counted, 'The menu with its counts asks for nothing more.');
         self::assertStringNotContainsString('HX-Push-Url', implode(' ', array_keys($this->controller()->alerts(new Request('GET', '/partials/new-subtitles/alerts', ['alert' => 'reads_as']))->getHeaders())));
-        self::assertSame($this->everyKind(2, ['reads_as' => 1, 'no_alerts' => 1]), $this->menu($counted));
+        self::assertSame($this->everyKind(2, ['reads_as' => 1, 'audio_not_checked' => 2]), $this->menu($counted));
     }
 
     /**
@@ -180,7 +180,7 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
 
         $this->readEveryRow();
 
-        self::assertSame($this->everyKind(2, ['reads_as' => 1, 'no_alerts' => 1]), $this->menu($this->alerts([])));
+        self::assertSame($this->everyKind(2, ['reads_as' => 1, 'audio_not_checked' => 2]), $this->menu($this->alerts([])));
         $page = $this->content(['alert' => 'reads_as']);
         self::assertStringContainsString('id="new-subtitle-' . self::MISLABELED . '"', $page);
         self::assertStringNotContainsString('id="new-subtitle-' . self::ENGLISH . '"', $page);

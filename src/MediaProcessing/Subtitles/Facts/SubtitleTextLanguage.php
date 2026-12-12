@@ -16,7 +16,9 @@ use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
  * something of a subtitle exactly when the task lists it. It warns about a subtitle tagged with the
  * wrong language, and notes the language of a subtitle with no tag whose text reads clearly as one,
  * which asks for no look, because a missing tag is not a wrong one. A subtitle whose language could
- * not be told and one whose tag names a language the detector cannot read say nothing.
+ * not be told says Language unclear, and one whose tag names a language the detector cannot read
+ * says Language not checked, because the check did not decide and the row's green check says
+ * that every check found nothing.
  */
 final readonly class SubtitleTextLanguage
 {
@@ -57,6 +59,12 @@ final readonly class SubtitleTextLanguage
         return $this->verdict === LanguageTagVerdict::Untagged;
     }
 
+    /** Whether the check did not decide: it could not tell the language of the text, or it cannot read the language of the tag. */
+    public function undecided(): bool
+    {
+        return $this->verdict === LanguageTagVerdict::Undetermined || $this->verdict === LanguageTagVerdict::Unchecked;
+    }
+
     /**
      * The row's short label: "Reads as Spanish" for a subtitle tagged with another language, and
      * "Spanish, no tag" for a subtitle with no tag, so a row with no tag never wears the label of
@@ -66,6 +74,12 @@ final readonly class SubtitleTextLanguage
      */
     public function label(): string
     {
+        if ($this->verdict === LanguageTagVerdict::Undetermined) {
+            return 'Language unclear';
+        }
+        if ($this->verdict === LanguageTagVerdict::Unchecked) {
+            return 'Language not checked';
+        }
         $label = $this->notes() ? $this->readsAs . ', no tag' : 'Reads as ' . $this->readsAs;
         if ($this->readsAs !== '' && mb_strlen($label) <= 20 && !str_contains($this->readsAs, ' ')) {
             return $label;
@@ -77,6 +91,15 @@ final readonly class SubtitleTextLanguage
     /** The whole sentence of the label's tooltip and of Edit Subtitles' strip. */
     public function sentence(): string
     {
+        if ($this->verdict === LanguageTagVerdict::Undetermined) {
+            return $this->tagged === ''
+                ? 'Tabularr could not tell what language the text of this subtitle is in, because the text is too short, mixed, or close to another language.'
+                : 'Tabularr could not tell whether the text of this subtitle is in ' . $this->tagged . ', because the text is too short, mixed, or close to another language.';
+        }
+        if ($this->verdict === LanguageTagVerdict::Unchecked) {
+            return 'Tabularr cannot recognize text in ' . $this->tagged . ', so it could not check the language of this subtitle.';
+        }
+
         return $this->notes()
             ? 'This subtitle has no language tag, and its text reads as ' . $this->readsAs . '.'
             : 'This subtitle is tagged ' . $this->tagged . ', but its text reads as ' . $this->readsAs . '.';

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\RuntimeSteps;
 
-use App\Core\Database\Migration\RuntimeSchemaMigrator;
 use App\Core\Database\Migration\RuntimeSteps\R112PlexmatchNoLines;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -23,7 +22,6 @@ final class R112PlexmatchNoLinesTest extends TestCase
         self::assertTrue($main->exec("ATTACH DATABASE ':memory:' AS runtime"));
         $step = new R112PlexmatchNoLines();
         self::assertSame(112, $step->targetVersion());
-        self::assertSame(112, RuntimeSchemaMigrator::SCHEMA_VERSION);
 
         self::assertTrue($step->apply($main, new RuntimeDdlOperations(), self::createStub(LoggerInterface::class))->isSuccess());
         self::assertSame(0, $main->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_plexmatch_no_lines'), 'the table starts empty');

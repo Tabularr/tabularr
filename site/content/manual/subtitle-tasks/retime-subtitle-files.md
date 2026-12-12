@@ -40,6 +40,8 @@ A cue that the change would end before the video starts is removed, and an SRT f
 
 <!-- task:summary e4fe9391 -->
 
+A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library, and a library whose first scan has not finished, is read from the disk.
+
 1. It takes each SRT, WebVTT, ASS, and SSA file of the run, or each such file beside a video the run names.
 2. It reads the options. With an offset of 0 and the speed at *No Change*, the file is skipped with "No timing change" before it is read.
 3. It reads the file and changes every cue time. A file with no cue time in it is skipped with "No cue timing".
