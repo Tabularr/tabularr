@@ -343,7 +343,7 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
         self::assertNotNull($panel);
         self::assertStringContainsString('the hold ends when Tabularr restarts', $panel->problem);
 
-        $this->sync()->syncFromConfigIfNeeded();
+        self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isNoOp(), 'config.json matches the copy the last sync stored, so the start skips the sync.');
 
         self::assertNull($this->held()->record()->getValue(), 'The start retired the record.');
         self::assertSame([], $this->service(BulkDeletionGuardHealthCheck::class)->issues());
