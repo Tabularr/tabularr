@@ -323,7 +323,9 @@ the answer that `SpeechCheck` reads. `new_subtitle_id` names the row of New Subt
 which is drawn again when the check ends. `RuntimeSchema` creates it, and R108 adds it to an existing
 `runtime.db`. R111 sets every kept check that moves the lines in several parts and was made before the
 rule that refuses parts that cross to wait again, because it holds no times of the lines to apply the
-rule to. It is safe to empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
+rule to. R114 sets every kept check to wait again, because the rules that read and judge the lines
+changed after many were settled, and takes away the checks of videos that are gone. It is safe to
+empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
 "Sync to Audio" describes it.
 
 `cache_subtitle_timing_comparisons` in `runtime.db` keeps, beside each timing comparison of New

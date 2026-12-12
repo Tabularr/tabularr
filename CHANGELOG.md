@@ -2815,6 +2815,21 @@ All notable changes to this project are documented here. The format follows
   passed.** While Finish Media Server Reads waits behind other work, the Updating cell, its
   dialog, and the card's line said Tabularr reads the series again at a time already gone. They
   now say Tabularr reads it when Finish Media Server Reads runs.
+- **Processing — Every check against the audio kept from before an update is checked again.** A
+  check is kept once it ran, so a subtitle checked before Tabularr's latest rules for the check could
+  keep a green check that the rules now read as a third of a second early, or Too few lines on a
+  subtitle in two languages. The update checks each kept subtitle again, from the audio Tabularr
+  already read where it kept it, and its New Subtitles row waits for that check.
+- **Processing — Keep Every Line keeps a line Sync to Audio moves before the start of the video.**
+  A sync that moved a subtitle earlier took out each line it would end before the video starts, such
+  as the Comment events that mark an episode's chapters at 0:00 or a spoken line in its first second,
+  though Keep Every Line says the sync takes out no line. Such a line is now kept at the start of the
+  video for its own length, and with Keep Every Line off it can be kept one by one like any other line.
+- **Library — A library scan leaves a person's file in a `.tmp` folder.** A scan deleted a file a
+  day old in a folder named `.tmp` when its file name held eight letters and digits the way Tabularr
+  names an unfinished output, such as `Show - S01E02.7be41a0c.mp4`, even when Tabularr had not
+  written it. A scan now deletes only the unfinished output of a file in the folder that holds the
+  `.tmp` folder, and leaves every other file where it is.
 - **Processing — Sync to Audio and New Subtitles check a subtitle whose every line shares time with
   another.** A subtitle in two languages, one that keeps each original line as a Comment event, or one
   with a credit on screen over the whole video was refused as having no spoken lines, at any shift. Such

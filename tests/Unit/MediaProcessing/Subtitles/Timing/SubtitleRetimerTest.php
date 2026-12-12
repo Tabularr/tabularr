@@ -572,6 +572,77 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     }
 
     /** `$identity` retimes with the unit speed, which reads and writes the times alone. */
+    /**
+     * Keep Every Line keeps an ASS line the sync would end before the start of the video at the
+     * start for its own length, as the Comment events OP, ED, and TS at the start of an episode,
+     * while Basic Sync's rule takes it out with Keep Every Line off.
+     */
+    public function testKeepEveryLineKeepsAnAssLineTheSyncMovesBeforeTheStartAtTheStart(): void
+    {
+        $head = "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n";
+        $text = $head
+            . "Comment: 0,0:00:01.00,0:00:01.02,Default,,0,0,0,,OP\n"
+            . "Dialogue: 0,0:00:05.00,0:00:07.00,Default,,0,0,0,,Hello.\n"
+            . "Comment: 0,0:00:01.00,0:00:01.01,Default,,0,0,0,,ED\n";
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::everyLine(1.0, -1_130)])->getValue();
+        $cues = CueListLoaderFactory::real()->fromText($text, 'ass', 'kept.ass')->getValue()->cues;
+
+        $kept = (new SubtitleRetimer())->retime($text, 'ass', SpeechKeptLines::applied($change, $cues, true, []));
+        $basic = (new SubtitleRetimer())->retime($text, 'ass', SpeechKeptLines::applied($change, $cues, false, []));
+
+        self::assertTrue($kept->isSuccess(), $kept->getMessage());
+        self::assertSame(
+            $head
+            . "Comment: 0,0:00:00.00,0:00:00.02,Default,,0,0,0,,OP\n"
+            . "Dialogue: 0,0:00:03.87,0:00:05.87,Default,,0,0,0,,Hello.\n"
+            . "Comment: 0,0:00:00.00,0:00:00.01,Default,,0,0,0,,ED\n",
+            $kept->getValue()->text,
+        );
+        self::assertTrue($basic->isSuccess(), $basic->getMessage());
+        self::assertSame($head . "Dialogue: 0,0:00:03.87,0:00:05.87,Default,,0,0,0,,Hello.\n", $basic->getValue()->text);
+    }
+
+    /**
+     * A spoken line in the first second that the sync would end before the start is kept at the
+     * start for its own length with Keep Every Line on, and the file still lists its lines in the
+     * order they start.
+     */
+    public function testKeepEveryLineKeepsAnSrtLineTheSyncMovesBeforeTheStartAtTheStart(): void
+    {
+        $text = "1\n00:00:00,500 --> 00:00:01,100\nHey!\n\n2\n00:00:05,000 --> 00:00:07,000\nHello.\n";
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::everyLine(1.0, -1_130)])->getValue();
+        $cues = CueListLoaderFactory::real()->fromText($text, 'srt', 'kept.srt')->getValue()->cues;
+
+        $kept = (new SubtitleRetimer())->retime($text, 'srt', SpeechKeptLines::applied($change, $cues, true, []));
+        $basic = (new SubtitleRetimer())->retime($text, 'srt', SpeechKeptLines::applied($change, $cues, false, []));
+
+        self::assertTrue($kept->isSuccess(), $kept->getMessage());
+        self::assertSame("1\n00:00:00,000 --> 00:00:00,600\nHey!\n\n2\n00:00:03,870 --> 00:00:05,870\nHello.\n", $kept->getValue()->text);
+        self::assertSame(0, $kept->getValue()->dropped);
+        self::assertTrue($basic->isSuccess(), $basic->getMessage());
+        self::assertSame("1\n00:00:03,870 --> 00:00:05,870\nHello.\n", $basic->getValue()->text);
+        self::assertSame(1, $basic->getValue()->dropped);
+    }
+
+    /**
+     * A line kept at the start of the video belongs to no join, so a line of an earlier part is
+     * never ended where it starts, and an SRT file lists it in the order it starts.
+     */
+    public function testALineKeptAtTheStartEndsNoLineOfAnEarlierPart(): void
+    {
+        $text = "1\n00:00:02,000 --> 00:00:04,000\nA\n\n2\n00:00:10,000 --> 00:00:12,000\nB\n\n3\n00:00:13,000 --> 00:00:13,500\nSign\n";
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 2, 1.0, 0), SubtitleSyncPart::range(3, null, 1.0, -14_000)])->getValue();
+        $cues = CueListLoaderFactory::real()->fromText($text, 'srt', 'kept.srt')->getValue()->cues;
+
+        $kept = (new SubtitleRetimer())->retime($text, 'srt', SpeechKeptLines::applied($change, $cues, true, []));
+
+        self::assertTrue($kept->isSuccess(), $kept->getMessage());
+        self::assertSame(
+            "1\n00:00:00,000 --> 00:00:00,500\nSign\n\n2\n00:00:02,000 --> 00:00:04,000\nA\n\n3\n00:00:10,000 --> 00:00:12,000\nB\n",
+            $kept->getValue()->text,
+        );
+    }
+
     private function retime(string $text, string $extension, int $offset, string $speed = 'none', float $factor = 1.0, bool $identity = false): SubtitleRetiming
     {
         $change = $identity ? $this->change(0, 'custom', 1.0) : $this->change($offset, $speed, $factor);

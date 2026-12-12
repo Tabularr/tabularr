@@ -170,15 +170,18 @@ final class SubtitleRetimer
             $cue = $change->cueTimes(self::readTime($match[2]), self::readTime($match[4]), $number);
             if ($cue !== null) {
                 $times[$number] = $cue;
-                if ($part !== null) {
+                // A line held at the start of the video is no line of its part's stretch, so its
+                // start makes no join that would end the lines of an earlier part there.
+                if ($part !== null && !$change->isHeldAtStart($number)) {
                     $partOf[$number] = $part;
                 }
             }
         }
         [$times, $crossed] = self::joined($times, $partOf);
         // A run of lines kept with no place in the video plays one line after another, so it can
-        // run past the next part's first line without any part crossing another.
-        $crossed = $crossed || $change->placed !== [] && self::startsOutOfOrder($times);
+        // run past the next part's first line without any part crossing another, and a line held
+        // at the start can start before a line above it.
+        $crossed = $crossed || ($change->placed !== [] || $change->atStart !== []) && self::startsOutOfOrder($times);
 
         $dropped = $clamped = 0;
         $removed = [];
@@ -461,7 +464,7 @@ final class SubtitleRetimer
             $cue = $read === null ? null : $change->cueTimes($read['startMs'], $read['endMs'], $number, hundredths: true);
             if ($cue !== null) {
                 $times[$number] = $cue;
-                if ($part !== null) {
+                if ($part !== null && !$change->isHeldAtStart($number)) {
                     $partOf[$number] = $part;
                 }
             }

@@ -171,4 +171,35 @@ final class TempDirectoryNamesTest extends TestCase
             self::assertFalse(TempDirectoryNames::isScratchDirectoryName($name), $name);
         }
     }
+
+    /**
+     * An output name names the files it can be made from only among the names given, so a
+     * person's file named the same way names none when no such file is there, and a name that
+     * holds the whole file name and more than a segment is no staged copy.
+     *
+     * @param list<string> $names
+     * @param list<string> $expected
+     */
+    #[DataProvider('outputsAndTheirSources')]
+    public function testAnOutputNamesTheFilesItIsMadeFrom(string $candidate, array $names, array $expected): void
+    {
+        self::assertSame($expected, TempDirectoryNames::sourcesOfAppOutput($candidate, $names));
+    }
+
+    /** @return iterable<string, array{string, list<string>, list<string>}> */
+    public static function outputsAndTheirSources(): iterable
+    {
+        yield 'a remux' => ['Movie.a1b2c3d4.mkv', ['Movie.mkv', 'Other.mkv'], ['Movie.mkv']];
+        yield 'a conversion' => ['Movie.a1b2c3d4.mp4', ['Movie.mkv'], ['Movie.mkv']];
+        yield 'no file to be made from' => ['Show - S01E02.7be41a0c.mp4', ['Show - S01E03.mkv'], []];
+        yield 'no segment' => ['Movie.mkv', ['Movie.mkv'], []];
+        yield 'a staged copy' => ['Movie.mkv.a1b2c3d4', ['Movie.mkv'], ['Movie.mkv']];
+        yield 'the whole name and more' => ['Movie.mkv.a1b2c3d4.part', ['Movie.mkv'], []];
+        yield 'a segment in the file name' => ['Clip.deadbeef.a1b2c3d4.mkv', ['Clip.deadbeef.mkv', 'Clip.mkv'], ['Clip.deadbeef.mkv']];
+        yield 'two segments, both ways' => ['Clip.deadbeef.a1b2c3d4', ['Clip.deadbeef', 'Clip.mkv'], ['Clip.deadbeef', 'Clip.mkv']];
+        yield 'two segments, an output' => ['Clip.deadbeef.a1b2c3d4', ['Clip.mkv'], ['Clip.mkv']];
+        $long = str_repeat('x', 250);
+        yield 'cut to fit' => [FittedFileName::fit('', $long, '.a1b2c3d4.mkv'), [$long . '.mkv', str_repeat('x', 249) . '.mkv'], [$long . '.mkv']];
+        yield 'a staged copy cut to fit' => [FittedFileName::fit('', $long . '.mkv', '.a1b2c3d4'), [$long . '.mkv'], [$long . '.mkv']];
+    }
 }
