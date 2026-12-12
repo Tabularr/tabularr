@@ -195,6 +195,7 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         $this->listFile('episode.en.srt', self::lines('English', 1_400));
         $listings = $this->service(SubtitleChecks::class)->listingsByIds([self::ROW]);
         self::assertTrue($listings->isSuccess());
+        $this->keepReferencesInSync();
 
         $waiting = $this->service(NewSubtitleReads::class)->readRows($listings->getValue());
 
@@ -420,6 +421,29 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
 
         self::assertStringNotContainsString('image subtitle inside the video', $row);
         self::assertStringNotContainsString('offset=', $row);
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks WHERE stream_order = 3'));
+    }
+
+    /**
+     * A reference is only a subtitle the check against the speech found in sync, so a video whose
+     * other subtitles no check found in sync, such as a PGS track, which no check can hear, or a
+     * text track whose check has not run, is not extracted for the comparison, which would read
+     * the whole video for a reference it then passes over. The text track's check is asked for,
+     * which extracts the video once in the background.
+     */
+    public function testNoExtractionStartsForAReferenceNoCheckFoundInSync(): void
+    {
+        $this->referencesInSync = false;
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr', SpeechCheckSetting::KEY => 'every']);
+        $this->insert('mediainfo_text_tracks', ['media_file_id' => 1, 'stream_order' => 3, 'format' => 'PGS', 'language' => 'eng']);
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertSame(0, $this->launches, 'The comparison extracted the video for references it passes over.');
+        self::assertStringNotContainsString('Tabularr is extracting', $row);
+        self::assertStringContainsString('Checking against the audio', $row);
+        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks WHERE subtitle_path IS NULL AND stream_order = 2'), 'The text track\'s check is asked for.');
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks WHERE stream_order = 3'));
     }
 
