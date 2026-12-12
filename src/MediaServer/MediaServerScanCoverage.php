@@ -22,7 +22,8 @@ use App\MediaServer\Support\MediaServerPathPolicy;
  *
  * A type serves a folder when a library path over it names one of the type's connections. The
  * answer comes from the library paths alone, so it sends no request. Nothing is left out when a
- * folder lies over no library path, or over one that names no media server.
+ * folder lies over no library path, or over one that names no media server, or when the library
+ * paths cannot be read.
  */
 class MediaServerScanCoverage
 {
@@ -46,7 +47,7 @@ class MediaServerScanCoverage
         if ($types === [] || $folders === []) {
             return [];
         }
-        $named = MediaServerPathPolicy::fromLibraryPathRows($this->libraryPathCache->getAll())->connectionsOver($folders);
+        $named = $this->libraryPathPolicy(__METHOD__)?->connectionsOver($folders);
         if ($named === null) {
             return [];
         }
@@ -80,7 +81,7 @@ class MediaServerScanCoverage
         if ($folders === []) {
             return true;
         }
-        $named = MediaServerPathPolicy::fromLibraryPathRows($this->libraryPathCache->getAll())->connectionsOver($folders);
+        $named = $this->libraryPathPolicy(__METHOD__)?->connectionsOver($folders);
 
         return $named === null || $this->anyNamed([$connection], $named);
     }
@@ -100,5 +101,16 @@ class MediaServerScanCoverage
         }
 
         return false;
+    }
+
+    /**
+     * The media servers each library path names, or null when the library paths cannot be
+     * read, which is logged.
+     */
+    private function libraryPathPolicy(string $origin): ?MediaServerPathPolicy
+    {
+        $read = $this->libraryPathCache->getAll()->log($this->resultHandler, $origin);
+
+        return $read->isFailure() ? null : MediaServerPathPolicy::fromLibraryPathRows($read->getValue());
     }
 }

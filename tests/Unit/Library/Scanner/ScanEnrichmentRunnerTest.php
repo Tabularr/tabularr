@@ -2316,7 +2316,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $registry->method('getEnabledConnections')->willReturnCallback(static fn(?string $type = null): array => $type !== null && isset($connections[$type]) ? [$connections[$type]] : array_values($connections));
         $registry->method('buildConnectionBaseUrl')->willReturn('http://server.test');
         $paths = self::createStub(\App\Library\Libraries\LibraryPathCache::class);
-        $paths->method('getAll')->willReturn([['id' => 1, 'path' => '/media', 'media_type' => 'series', 'title_depth' => 2, 'media_server_connection_ids' => [1, 2, 3]]]);
+        $paths->method('getAll')->willReturn(\App\Core\Models\Result::successWithArray([['id' => 1, 'path' => '/media', 'media_type' => 'series', 'title_depth' => 2, 'media_server_connection_ids' => [1, 2, 3]]]));
         $titles = new \App\MediaServer\Repositories\MediaServerTitleRepository($main, $factory, $logger);
         $entries = new \App\MediaServer\Repositories\MediaServerEntryRepository($main, $factory, $logger);
         $files = new \App\MediaServer\Repositories\MediaServerFileRepository($main, $factory, $logger);

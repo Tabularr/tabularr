@@ -4599,7 +4599,7 @@ final class PlexSyncServiceTest extends TestCase
         $connectionRegistry->method('buildConnectionBaseUrl')->willReturn('http://plex.local:32400');
 
         $libraryPathCache = self::createStub(LibraryPathCache::class);
-        $libraryPathCache->method('getAll')->willReturn([['path' => '/media', 'media_type' => 'show', 'title_depth' => 1, 'media_server_connection_ids' => [1]]]);
+        $libraryPathCache->method('getAll')->willReturn(\App\Core\Models\Result::successWithArray([['path' => '/media', 'media_type' => 'show', 'title_depth' => 1, 'media_server_connection_ids' => [1]]]));
 
         $merge = self::createStub(MetadataMergeService::class);
         $merge->method('mergeTitles')->willReturn(Result::successWithInt(0, 'merged', LogLevel::Debug)->withCategory('test'));
@@ -4943,7 +4943,7 @@ final class PlexSyncServiceTest extends TestCase
         // The app tracks one library path, `/media`; the overlappingSection() location
         // sits under it, the non-overlapping test's does not.
         $libraryPathCache = self::createStub(LibraryPathCache::class);
-        $libraryPathCache->method('getAll')->willReturn([['path' => '/media', 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => [1]]]);
+        $libraryPathCache->method('getAll')->willReturn(\App\Core\Models\Result::successWithArray([['path' => '/media', 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => [1]]]));
 
         // When a stale row survives the sweep, affectedTitleIds() is non-empty and the
         // merge runs; give the mock a real Result to return. A test that needs to assert

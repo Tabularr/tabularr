@@ -208,7 +208,7 @@ final class JellyfinSyncCoverageTest extends RecordedSyncDatabaseTest
         $registry->method('getEnabledConnections')->willReturn([$this->connection()]);
         $registry->method('buildConnectionBaseUrl')->willReturn('http://jellyfin.fixture');
         $paths = self::createStub(LibraryPathCache::class);
-        $paths->method('getAll')->willReturn([['path' => $this->root, 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => [1]]]);
+        $paths->method('getAll')->willReturn(\App\Core\Models\Result::successWithArray([['path' => $this->root, 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => [1]]]));
         $merge = self::createStub(MetadataMergeService::class);
         $merge->method('mergeTitles')->willReturn(Result::successWithInt(0));
 

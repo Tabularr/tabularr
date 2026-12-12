@@ -118,7 +118,7 @@ final class MediaServerScanCoverageTest extends TestCase
         foreach (self::PATHS as $path => $allowed) {
             $rows[] = ['path' => $path, 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => $allowed];
         }
-        $paths->method('getAll')->willReturn($rows);
+        $paths->method('getAll')->willReturn(\App\Core\Models\Result::successWithArray($rows));
         $main = $this->mainDatabase();
         $runners = new SqliteRunnerFactory();
 

@@ -360,6 +360,13 @@ it to mean every server. `MediaServerPathPolicy` answers which paths a connectio
 the sync, the notifier, the owed reads, the folder watch status, and the no-match health
 check all read it.
 
+Library paths that cannot be read are no answer, never paths that name no server, because
+`LibraryPathCache::getAll()` returns the failure and keeps only a read that worked. A sync then
+fails the connection's pass before it reads the server, so it writes no row and neither clears nor
+records the no-match verdict. The owed reads end, record, and move no row, the folder watch status
+keeps what it found earlier, the no-match health check shows its Not checked row, and a scan leaves
+no media server out.
+
 A check mark is the user's permission. The server's own library folders still narrow it, because one
 path can be held only in part by a server: a library path `Videos` can hold `Videos/Movies` on
 Jellyfin while only Plex holds `Videos/Chinese`. The sync's overlap gate and the owed-read

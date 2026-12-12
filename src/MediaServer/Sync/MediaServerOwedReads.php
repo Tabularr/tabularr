@@ -377,7 +377,11 @@ class MediaServerOwedReads
         // nothing, because the pass narrows each connection to the paths that name it. Such a
         // row ends here, as one of a connection that is off does, rather than waiting out
         // reads that never happen and ending with a notice that it was not listed.
-        $policy = MediaServerPathPolicy::fromLibraryPathRows($this->libraryPathCache->getAll());
+        // Library paths that cannot be read end nothing, so every row waits as it was.
+        $policy = $this->libraryPathPolicy(__METHOD__);
+        if ($policy === null) {
+            return;
+        }
         $bound = [];
         $served = [];
         $unread = [];
@@ -450,7 +454,11 @@ class MediaServerOwedReads
             return 0;
         }
 
-        $policy = MediaServerPathPolicy::fromLibraryPathRows($this->libraryPathCache->getAll());
+        // Library paths that cannot be read say no server covers a file, so nothing is recorded.
+        $policy = $this->libraryPathPolicy(__METHOD__);
+        if ($policy === null) {
+            return 0;
+        }
         $now = DbClock::now();
         $firstReadAt = DbClock::fromTimestamp(time() + SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS[0]);
         $written = 0;
@@ -868,7 +876,11 @@ class MediaServerOwedReads
         }
 
         $services = $this->readableServicesById();
-        $policy = MediaServerPathPolicy::fromLibraryPathRows($this->libraryPathCache->getAll());
+        // Library paths that cannot be read end no wait, so every row waits as it was.
+        $policy = $this->libraryPathPolicy(__METHOD__);
+        if ($policy === null) {
+            return [[], []];
+        }
         $now = time();
         $bound = [];
         $byConnection = [];
@@ -1447,5 +1459,16 @@ class MediaServerOwedReads
                 CountFormatter::withNoun($files[$titlePath] ?? 0, 'changed file', 'changed files'),
             ), LogCategory::forClass(self::class));
         }
+    }
+
+    /**
+     * The media servers each library path names, or null when the library paths cannot be
+     * read, which is logged.
+     */
+    private function libraryPathPolicy(string $origin): ?MediaServerPathPolicy
+    {
+        $read = $this->libraryPathCache->getAll()->log($this->resultHandler, $origin);
+
+        return $read->isFailure() ? null : MediaServerPathPolicy::fromLibraryPathRows($read->getValue());
     }
 }
