@@ -2797,6 +2797,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Every check against the audio kept from before an update is checked again.** A
+  check is kept once it ran, so a subtitle checked before Tabularr's latest rules for the check could
+  keep a green check that the rules now read as a third of a second early, or Too few lines on a
+  subtitle in two languages. The update checks each kept subtitle again, from the audio Tabularr
+  already read where it kept it, and its New Subtitles row waits for that check.
 - **Processing — Keep Every Line keeps a line Sync to Audio moves before the start of the video.**
   A sync that moved a subtitle earlier took out each line it would end before the video starts, such
   as the Comment events that mark an episode's chapters at 0:00 or a spoken line in its first second,

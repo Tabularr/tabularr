@@ -648,6 +648,15 @@ another part's line comes after, and the offset and factor ranges above.
   matches its key before it asks for a profile, so no video is read again for a check that nothing
   shows. Read Audio for Subtitle Checks takes batch after batch of `SpeechChecks::RUN_BATCH` checks
   while each batch settles a full one, so such a backlog is checked in one run.
+- A check is settled once and kept until its subtitle or its video changes, so a change to how a
+  check reads or judges the lines leaves every kept check with the old rule's verdict, such as a
+  green check on a subtitle the new rule reads early. Such a change comes with a runtime step that
+  sets every kept check to wait again. `R114KeptSpeechChecksMeetTodaysRules` does it for the
+  verdict that lines up only the spoken lines within a quarter of a second, for ASS Comment events,
+  and for subtitles whose every line shares time with another: every kept check waits with the audio
+  track and the speeds it tried, a check of a video that is gone or changed is taken away, and every
+  New Subtitles row of a kept check is read again, all in one transaction. A waiting check shows no
+  green check, and the rows wait for Read Audio for Subtitle Checks as a new subtitle does.
 - `SubtitleRetimer` moves each line by its own part, and an ASS event's override lengths by its
   part's factor. A line of one part that would run past the earliest start of a later part ends
   there, so the written file never overlaps a join. A line that would still start at or before a
