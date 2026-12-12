@@ -25,6 +25,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\FolderRoots;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\Library\Identity\MusicTagIdentityRefiner;
 use App\Library\Libraries\LibraryPathCache;
 use App\Library\Merge\DeferredMerge;
@@ -1838,6 +1839,12 @@ final class MediaServerSyncPipeline
         bool                  $fenced = false,
         array                 $feedItemIds = [],
     ): ?MediaServerSyncRun {
+        // A connection saved without its API key is not a server that failed, so the pass ends
+        // here as a paused one ends, and the sync task says what is missing and where to add it.
+        if (trim($connection->apiKey) === '' && $connection->requiresApiKey()) {
+            $this->pauseForMissingKey($stats, $connection);
+            return null;
+        }
         $connectionId ??= $this->resolveConnectionId($connection);
         if ($connectionId < 1) {
             $stats->incrementPagesFailed();
@@ -1982,6 +1989,23 @@ final class MediaServerSyncPipeline
         $why = sprintf('Tabularr could not read its library paths, so it did not read %s this time.', $connection->name);
         $stats->pause($why);
         $this->logger->error($why, LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Ends the pass of a connection that has no API key before it asks the server, as a paused
+     * one ends, so the sync task names the missing key and where to add it rather than saying the
+     * server could not be read completely. The line is a warning, because the connection cannot
+     * be read until a person adds the key.
+     */
+    private function pauseForMissingKey(MediaServerSyncStats $stats, Connection $connection): void
+    {
+        $why = sprintf(
+            '%s has no API key, so Tabularr did not read it. Add its API key to the connection on the %s page.',
+            $connection->name,
+            SettingsPath::Connections->value,
+        );
+        $stats->pause($why);
+        $this->logger->warning($why, LogCategory::forClass(self::class));
     }
 
     /**
