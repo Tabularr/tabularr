@@ -116,8 +116,8 @@ final class PlexmatchControllerTest extends TestCase
     }
 
     /**
-     * The answer that the rename is queued also puts that line in the Sonarr panel of the series'
-     * card, marked as waiting, so the card is drawn again in its place when the task ends, through
+     * The answer that the rename is queued also puts that line beside the warning's Rename in Sonarr
+     * on the series' card, marked as waiting, so the card is drawn again in its place when the task ends, through
      * the live update that a task ended, and shows the names the rename gave.
      */
     public function testRenameInSonarrsQueuedRenameMarksTheCardAsWaiting(): void
@@ -127,7 +127,7 @@ final class PlexmatchControllerTest extends TestCase
 
         $body = $this->controller(null)->startRenameInSonarr(new Request('POST', '/ui/title/1/rename-in-sonarr', [], [], ['file_ids' => '102'], ['id' => '1']))->getBody();
 
-        self::assertMatchesRegularExpression('~<div hx-swap-oob="innerHTML:#episode-card-1 \[data-reach=manager\] \[data-reach-status\]"><div class="inline-status inline-status--sm inline-status--success"[^>]*data-order-waiting[^>]*>.*?Rename Files in Media Manager is queued for the files named for other episodes\..*?</div></div>~s', $body);
+        self::assertMatchesRegularExpression('~<div hx-swap-oob="innerHTML:#episode-card-1 \[data-named-otherwise\] \[data-reach-status\]"><div class="inline-status inline-status--sm inline-status--success"[^>]*data-order-waiting[^>]*>.*?Rename Files in Media Manager is queued for the files named for other episodes\..*?</div></div>~s', $body);
     }
 
     public function testRenameInSonarrThatQueuedNothingLeavesTheCardAsItIs(): void

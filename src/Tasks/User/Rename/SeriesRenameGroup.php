@@ -20,7 +20,8 @@ final readonly class SeriesRenameGroup
 
     /**
      * @param string $result The task monitor's word for the line: changed, unchanged, or skipped.
-     * @param int $compareTitleId The series whose side by side list shows why, or 0.
+     * @param int $compareTitleId The series whose side by side list shows why, or 0. Compare Episodes
+     *                            opens on no order, so the person chooses the order to compare.
      */
     public function __construct(
         public string $titlePath,
@@ -29,13 +30,12 @@ final readonly class SeriesRenameGroup
         public string $result,
         public string $detail = '',
         public int $compareTitleId = 0,
-        public string $compareService = '',
     ) {}
 
     /** @return array<string, mixed> */
     public function toArray(): array
     {
-        return ['summary' => $this->summary, 'result' => $this->result, 'detail' => $this->detail, 'compare' => $this->compareTitleId, 'service' => $this->compareService];
+        return ['summary' => $this->summary, 'result' => $this->result, 'detail' => $this->detail, 'compare' => $this->compareTitleId];
     }
 
     /** @param array<string, mixed> $values */
@@ -48,7 +48,6 @@ final readonly class SeriesRenameGroup
             Cast::toString($values['result'] ?? ''),
             Cast::toString($values['detail'] ?? ''),
             Cast::toInt($values['compare'] ?? 0),
-            Cast::toString($values['service'] ?? ''),
         );
     }
 }

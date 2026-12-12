@@ -228,6 +228,36 @@ final class HostPackageManagerTest extends TestCase
         self::assertSame(self::PACKMAN_TUMBLEWEED, self::manager(HostDistribution::OpenSuseTumbleweed)->commands([HostPackage::Ffmpeg])[0]);
     }
 
+    /**
+     * A package whose program is an empty file is installed, so the command that installs it does
+     * nothing, and each package manager's own command that writes its files again is named.
+     */
+    public function testAnInstalledPackageIsInstalledAgainWithEachHostsOwnCommand(): void
+    {
+        $expected = [
+            HostDistribution::Debian->name             => ['sudo apt install --reinstall mediainfo mkvtoolnix'],
+            HostDistribution::Fedora->name             => ['sudo dnf reinstall mediainfo mkvtoolnix'],
+            HostDistribution::El8->name                => ['sudo dnf reinstall mediainfo mkvtoolnix'],
+            HostDistribution::Rhel8->name              => ['sudo dnf reinstall mediainfo mkvtoolnix'],
+            HostDistribution::El9->name                => ['sudo dnf reinstall mediainfo mkvtoolnix'],
+            HostDistribution::Rhel9->name              => ['sudo dnf reinstall mediainfo mkvtoolnix'],
+            HostDistribution::Arch->name               => ['sudo pacman -S mediainfo mkvtoolnix-cli'],
+            HostDistribution::OpenSuseLeap->name       => ['sudo zypper install --force mediainfo mkvtoolnix'],
+            HostDistribution::OpenSuseTumbleweed->name => ['sudo zypper install --force mediainfo mkvtoolnix'],
+            HostDistribution::Homebrew->name           => ['brew reinstall media-info mkvtoolnix'],
+        ];
+        foreach (HostDistribution::cases() as $distribution) {
+            $instruction = self::manager($distribution)->reinstallInstruction([HostPackage::MkvToolNix, HostPackage::MediaInfo]);
+            self::assertSame($expected[$distribution->name] ?? [], $instruction->commands, $distribution->name);
+            self::assertSame('Install them again with', $instruction->lead, $distribution->name);
+            self::assertStringContainsString('again', $instruction->sentence(), $distribution->name);
+        }
+        self::assertSame(
+            "Install mediainfo again with your system's package manager",
+            self::manager(HostDistribution::Uncovered)->reinstallInstruction([HostPackage::MediaInfo])->sentence(),
+        );
+    }
+
     public function testNoPackagesNeedNoCommands(): void
     {
         foreach (HostDistribution::cases() as $distribution) {

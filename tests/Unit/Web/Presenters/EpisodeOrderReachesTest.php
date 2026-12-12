@@ -9,7 +9,6 @@ use App\MediaServer\Plexmatch\PlexmatchFacts;
 use App\MediaServer\Plexmatch\PlexmatchRule;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\MetadataProvider\Models\ExternalIdScheme;
-use App\Web\Presenters\EpisodeCompareServer;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderPanelAction;
@@ -497,22 +496,25 @@ final class EpisodeOrderReachesTest extends TestCase
     }
 
     /**
-     * The Sonarr panel stands under the order Sonarr numbers the series by, while Rename in Sonarr
-     * has files to cover, with its two actions and no sentence, headed by the connection's name and
-     * linked to the series in Sonarr. It stands under no other order and on no series with none.
+     * The Sonarr panel stands under the order Sonarr numbers the series by while files are named for
+     * other episodes than Sonarr has them under, headed by the connection's name, and offers Open in
+     * Sonarr alone, because the warning above the table opens Rename in Sonarr and a panel never
+     * repeats what a warning above it shows. It stands under no other order, on no series with no
+     * such file, and where Sonarr has no address to open, because it would offer nothing.
      */
-    public function testTheSonarrPanelStandsOnlyUnderSonarrsOrderWhileFilesAreNamedOtherwise(): void
+    public function testTheSonarrPanelOffersOpenInSonarrAloneUnderSonarrsOrder(): void
     {
         $lines = [self::aired(best: true), self::dvd(new EpisodeOrderScore(5, 5, 0, 0, null))];
-        $sonarr = new EpisodeOrderUser('sonarr', 'Sonarr', 'Sonarr numbers the files.', 0, typeLabel: 'Sonarr', url: 'http://sonarr.local/series/dark', opens: 'Sonarr', connectionName: 'Sonarr 4K');
-        $row = static fn(int $toRename): EpisodeOrderReviewRow => self::row($lines, [self::tabularr(0), $sonarr], managedBy: 'Sonarr', toRename: $toRename);
+        $sonarr = static fn(string $url): EpisodeOrderUser => new EpisodeOrderUser('sonarr', 'Sonarr', 'Sonarr numbers the files.', 0, typeLabel: 'Sonarr', url: $url, opens: 'Sonarr', connectionName: 'Sonarr 4K');
+        $row = static fn(int $toRename, string $url = 'http://sonarr.local/series/dark'): EpisodeOrderReviewRow => self::row($lines, [self::tabularr(0), $sonarr($url)], managedBy: 'Sonarr', toRename: $toRename);
         $manager = static fn(EpisodeOrderReviewRow $one, int $card): ?EpisodeOrderReach => array_find($one->reaches($card, new DateFormatter()), static fn(EpisodeOrderReach $panel): bool => $panel->place === EpisodeOrderReach::MANAGER);
 
         $panel = $manager($row(12), 0);
         self::assertNotNull($panel);
-        self::assertSame(['Sonarr 4K', EpisodeOrderReach::ACTION, EpisodeOrderPanelAction::RenameInManager, '', 'http://sonarr.local/series/dark', 'sonarr'], [$panel->name, $panel->state, $panel->action, $panel->why, $panel->url, $panel->logo]);
+        self::assertSame(['Sonarr 4K', EpisodeOrderReach::ACTION, EpisodeOrderPanelAction::OpenInManager, '', 'http://sonarr.local/series/dark', 'sonarr'], [$panel->name, $panel->state, $panel->action, $panel->why, $panel->url, $panel->logo]);
         self::assertNull($manager($row(12), 1), 'The panel stands under no other order.');
-        self::assertNull($manager($row(0), 0), 'No file is left to rename.');
+        self::assertNull($manager($row(0), 0), 'No file is named for another episode.');
+        self::assertNull($manager($row(12, ''), 0), 'With no address to open, the panel would offer nothing.');
     }
 
     public function testTheFilesAreRenamedToATvdbOrderTabularrUsesAsToATmdbOne(): void
@@ -639,24 +641,6 @@ final class EpisodeOrderReachesTest extends TestCase
         foreach ([$plex, $tmdb, $none, $jellyfin, $attic, $unread] as $panel) {
             self::assertStringNotContainsString('Refresh', $panel->why . $panel->warn, 'The panel of the order a server uses says nothing of a refresh.');
         }
-    }
-
-    /**
-     * 507-CARD-PANELS-FOLLOW-THE-CARD-ORDER item 1: Compare Episodes' footer draws each server's
-     * button from the card's panel, so where Plex shows the compared order with files wrong and lists
-     * another order that has every file at its number, its Set in Plex was ready with that other
-     * order's wish. It is off, and its tooltip names no other order.
-     */
-    public function testCompareEpisodesOffersNoSetOfAnotherOrder(): void
-    {
-        $lines = [self::line('Aired', 'aired:', new EpisodeOrderScore(10, 0, 0, 0, null)), self::tvdb()];
-        $wrong = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 2, 0, true, 'Plex')];
-        $servers = EpisodeCompareServer::listOf(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1], connectionKey: 'plex_main')], $wrong), 1, new DateFormatter());
-
-        self::assertCount(1, $servers);
-        self::assertFalse($servers[0]->canSet());
-        self::assertContains($servers[0]->panel->wish, ['', 'now'], 'The panel opens Set Episode Order on the order Plex shows now at most, which is the compared one.');
-        self::assertStringNotContainsString('TMDB Aired', $servers[0]->tooltip('TVDB Aired') . ' ' . $servers[0]->sentenceText());
     }
 
     public function testEverythingIsDoneWhereTheOrderShowsRightEverywhere(): void

@@ -51,8 +51,8 @@
  * the `<select>` the combobox stands in for. A combobox with a `name` needs none, because its
  * hidden input's own `change` bubbles through the container.
  *
- * An option's `marksHtml` is markup its caller built and escaped, such as the icons of the apps
- * that use an episode order. The open list draws it at the end of the option's row, and the field
+ * An option's `marksHtml` is markup its caller built and escaped, such as icons that show a state
+ * of the option. The open list draws it at the end of the option's row, and the field
  * draws the chosen option's before its chevron, where its text stops short of them and a press
  * opens the list as the chevron does.
  *

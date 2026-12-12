@@ -8,13 +8,15 @@ use App\Web\Presenters\ModalArt;
 use App\Web\Presenters\ModalChrome;
 
 /**
- * The side by side list of a series in one episode order, in a dialog. The body draws itself
- * again when a person picks an order or answers for a file, and the footer sets the order shown
- * in Tabularr or in Plex.
+ * The side by side list of a series in one episode order, in a dialog. It opens blank, and the body
+ * draws itself again when a person chooses an order or answers for a file. Compare Episodes changes
+ * no order, so it has no footer and closes from its header's X and Escape, as a dialog that only
+ * shows something does: an order is changed on the series' card, by clicking the order's name and
+ * choosing an action in a panel below the table.
  *
  * @var int $titleId
  * @var ModalArt|null $art The series' artwork, or null for the plain header.
- * @var array{title: string, service: string, provider: string, value: string, lines: list<\App\Web\Presenters\EpisodeOrderLine>, rows: list<\App\Web\Presenters\EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, usedInTabularr: bool, servers: list<\App\Web\Presenters\EpisodeCompareServer>, usedBy?: array<string, list<\App\Web\Presenters\EpisodeOrderUser>>} $compared
+ * @var array{title: string, service: string, provider: string, value: string, lines: list<\App\Web\Presenters\EpisodeOrderLine>, rows: list<\App\Web\Presenters\EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool} $compared
  */
 $art = ($art ?? null) instanceof ModalArt ? $art : null;
 ?>
@@ -38,6 +40,5 @@ $art = ($art ?? null) instanceof ModalArt ? $art : null;
         <div class="modal-body modal-body--scrollable" id="episode-compare-body">
             <?php require __DIR__ . '/episode-compare-body.php'; ?>
         </div>
-        <?php require __DIR__ . '/episode-compare-footer.php'; ?>
     </div>
 </div>

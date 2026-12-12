@@ -273,19 +273,21 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * The Sonarr panel keeps a place for what its Rename in Sonarr started, beside its buttons as the
-     * other panels that start a task have, so the queued line the dialog's answer puts there marks
-     * the card as waiting and the card is drawn again when the task ends.
+     * The warning of the files named for other episodes keeps a place beside its Rename in Sonarr for
+     * what that started, as the panels that start a task have, so the queued line the dialog's answer
+     * puts there marks the card as waiting and the card is drawn again when the task ends. The Sonarr
+     * panel below the table offers Open in Sonarr alone and keeps no such place.
      */
-    public function testTheSonarrPanelKeepsAPlaceForTheRenameItStarted(): void
+    public function testTheWarningKeepsAPlaceForTheRenameItsRenameInSonarrStarted(): void
     {
         $aired = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), true, EpisodeOrderLine::OFFERED, true);
         $sonarr = new EpisodeOrderUser('sonarr', 'Sonarr', 'Sonarr numbers the files.', 0, typeLabel: 'Sonarr', url: 'http://sonarr.local/series/star-harbor', opens: 'Sonarr', connectionName: 'Sonarr 4K');
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$aired], '', '', '', true, null, managedBy: 'Sonarr', toRename: 1, usedBy: [$sonarr]);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$aired], '', '', '', true, null, managedBy: 'Sonarr', toRename: 1, usedBy: [$sonarr], namedOtherwise: 1);
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'thetvdb|aired:']);
 
-        self::assertMatchesRegularExpression('~<li class="pm-reach__panel is-action" data-reach="manager">.*?Rename in Sonarr…</button>.*?</div>\s*</div>\s*<span class="pm-reach__status" data-reach-status></span>~s', $html);
+        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-otherwise>.*?Rename in Sonarr…</button>\s*<span class="pm-reach__status" data-reach-status></span>\s*</div>~s', $html);
+        self::assertMatchesRegularExpression('~<li class="pm-reach__panel is-action" data-reach="manager">(?:(?!</li>).)*Open in Sonarr</a>\s*</div>\s*</div>\s*</li>~s', $html);
     }
 
     /**
