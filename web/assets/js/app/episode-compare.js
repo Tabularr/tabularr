@@ -41,7 +41,7 @@ export function filterRows(button) {
 }
 
 // A request from inside the list carries the filter pressed, so the list drawn again after an
-// answer stays on it, and a file a person decided leaves Named Otherwise in its place.
+// answer stays on it, and a file a person decided leaves Sonarr Differs in its place.
 document.addEventListener("htmx:configRequest", (event) => {
     const detail = /** @type {CustomEvent} */ (event).detail;
     const asked = detail?.elt;

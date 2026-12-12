@@ -32,9 +32,9 @@ use App\Web\Presenters\ViewEscape;
  * because a person needs to see that a file has proofs, and reads them only when they ask.
  *
  * A file named for another episode than the one Sonarr has it under, which no person decided yet,
- * is under Named Otherwise beside the filters by fit, which the card's warning opens the list on
- * through `$fit`. Its list offers first the episode its name gives and Sonarr's, each under its
- * heading, and a Play button before its number opens the file in the player, so a person can watch
+ * is under Sonarr Differs, the proof its Proofs column shows, beside the filters by fit. The
+ * card's warning opens the list on it through `$fit`. Its list offers first the episode its name
+ * gives and Sonarr's, each under its heading, and a Play button before its number opens the file in the player, so a person can watch
  * it and decide here. The filter pressed stays when the list is drawn again after an answer.
  *
  * The order's box is Tabularr's own combo box, because a browser's list cannot show a picture: every
@@ -57,10 +57,10 @@ foreach ([EpisodeOrderFit::Other, EpisodeOrderFit::Review, EpisodeOrderFit::Miss
 }
 $namedCount = count(array_filter($compared['rows'], static fn(EpisodeCompareRow $row): bool => $row->named));
 if ($namedCount > 0) {
-    $filters[] = ['named', 'Named Otherwise', $namedCount];
+    $filters[] = ['named', 'Sonarr Differs', $namedCount];
 }
 $fitNow = isset($fit) && is_string($fit) && in_array($fit, array_column($filters, 0), true) ? $fit : '';
-// Whether a row is under the filter pressed: its fit, or Named Otherwise for a file named otherwise than Sonarr.
+// Whether a row is under the filter pressed: its fit, or Sonarr Differs for a file named otherwise than Sonarr.
 $inFilter = static fn(EpisodeCompareRow $row): bool => $fitNow === '' || ($fitNow === 'named' ? $row->named : ($row->filter()->value ?? '') === $fitNow);
 // A column no row fills gives its room to the rest.
 $shown = [

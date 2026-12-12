@@ -2000,11 +2000,11 @@ class EpisodeOrderReview
         $choices = [['value' => 'auto', 'label' => 'Automatic'], ['value' => 'none', 'label' => 'No Episode']];
         foreach ($match->providerIds ?? [] as $id) {
             if (isset($byId[$id])) {
-                $choices[] = [...self::choice($id, $members, $byId), 'group' => "The File's Name"];
+                $choices[] = [...self::choice($id, $members, $byId), 'group' => "By the File's Name"];
             }
         }
         if ($sonarrId !== null && !in_array($sonarrId, $match->providerIds ?? [], true)) {
-            $choices[] = [...self::choice($sonarrId, $members, $byId), 'group' => "Sonarr's Episode"];
+            $choices[] = [...self::choice($sonarrId, $members, $byId), 'group' => "By Sonarr's Episode"];
         }
 
         return $choices;

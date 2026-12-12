@@ -1285,7 +1285,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($rows[0]->named);
         self::assertSame(
-            [['value' => '42', 'label' => 'S01E02 Salt and Copper', 'group' => "The File's Name"], ['value' => '41', 'label' => 'S01E01 The Amber Gate', 'group' => "Sonarr's Episode"]],
+            [['value' => '42', 'label' => 'S01E02 Salt and Copper', 'group' => "By the File's Name"], ['value' => '41', 'label' => 'S01E01 The Amber Gate', 'group' => "By Sonarr's Episode"]],
             array_values(array_filter($rows[0]->options, static fn(array $option): bool => isset($option['group']))),
         );
         self::assertSame(['fileId' => 1101, 'extension' => 'mkv', 'fileName' => 'Series 1 - S01E01 - [WEBDL-1080p] - Salt and Copper -GROUP.mkv'], $rows[0]->play);

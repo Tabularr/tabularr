@@ -558,7 +558,7 @@ All notable changes to this project are documented here. The format follows
   which. Its match is never Sure until you choose its episode in Compare Episodes, and until then the
   Episode Matching card and Set Episode Order in Media Servers count the file as not known.
 - **UI — An Episode Matching card warns of files named for other episodes than Sonarr has them
-  under.** Compare Episodes beside the warning opens on those files under Named Otherwise, where each
+  under.** Compare Episodes beside the warning opens on those files under Sonarr Differs, where each
   file has a Play button and its list starts with the episode its file name names and Sonarr's
   episode.
 - **Connections — A sync that would release every title of a connection releases none.** When
