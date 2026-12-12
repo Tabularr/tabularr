@@ -44,9 +44,9 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
     }
 
     /**
-     * 523-FIX-ORDER-PREVIEW-STAYS-RIGHT, on the live server 2026-12-11: the read a minute after Set in Plex
+     * 523-FIX-ORDER-PREVIEW-STAYS-RIGHT, 2026-12-11: the read a minute after Set in Plex
      * found Plex showed the 12 files of Happy Endings in the new order, and the card on Episode Matching
-     * kept "12 wrong" until the owner reloaded the page, because only the run that set the order told
+     * kept "12 wrong" until the page was loaded again, because only the run that set the order told
      * the open pages to draw the card again. The follow-up read tells them too, naming the series it read.
      */
     public function testAFollowUpReadHasOpenPagesDrawTheSeriesCardAgain(): void
