@@ -43,6 +43,7 @@ use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
 use App\MetadataProvider\EpisodeMap\EpisodeName;
 use App\MetadataProvider\EpisodeMap\EpisodeProof;
 use App\MetadataProvider\EpisodeMap\FileEpisode;
+use App\MetadataProvider\EpisodeMap\FileNamedOtherwise;
 use App\MetadataProvider\EpisodeOrderChain;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
@@ -387,8 +388,9 @@ class EpisodeOrderReview
             $hints = $this->hintsOrders($chunk);
             $plexmatchOff = $this->plexmatchOff($ids);
             $keptReads = $this->keptReads($apps->isSuccess() ? $apps->getValue() : []);
-            // The files named for other episodes than Sonarr's only add a warning to a card, so a failed read draws the cards without it.
+            // The files named for other episodes than Sonarr's only add a warning and the Sonarr panel to a card, so a failed read draws the cards without them.
             $namedOtherwise = $this->map->namedOtherwise($ids)->log($this->resultHandler, __METHOD__);
+            $toRename = $this->map->namedOtherwiseFiles($ids)->log($this->resultHandler, __METHOD__);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
@@ -411,6 +413,7 @@ class EpisodeOrderReview
                     $plexmatchOff[$titleId] ?? '',
                     $keptReads[$titleId] ?? [],
                     $namedOtherwise->isSuccess() ? $namedOtherwise->getValue()[$titleId] ?? 0 : 0,
+                    $toRename->isSuccess() ? count($toRename->getValue()[$titleId] ?? []) : 0,
                 );
             }
         }
@@ -1122,8 +1125,9 @@ class EpisodeOrderReview
      * @param string $plexmatchOff Why the last run of Write .plexmatch Files found no line for the series, '' for none.
      * @param list<int> $keptReads The connections whose only read of the series is the one Set Episode Order kept.
      * @param int $namedOtherwise The series' files named for other episodes than the ones Sonarr has them under, which no person decided.
+     * @param int $toRename The series' files Rename in Sonarr covers, {@see FileNamedOtherwise}.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = [], int $namedOtherwise = 0): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = [], int $namedOtherwise = 0, int $toRename = 0): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
@@ -1173,6 +1177,7 @@ class EpisodeOrderReview
             $plexmatchOff,
             $keptReads,
             $namedOtherwise,
+            $toRename,
         );
     }
 
@@ -1209,7 +1214,7 @@ class EpisodeOrderReview
             $label = $type->label ?? $manager['service'];
             $name = $tvdb !== null ? $lines[$tvdb]->name() : self::providerLabel($this->service(ExternalIdScheme::Tvdb)) . ' ' . ($manager['name'] !== '' ? $manager['name'] : $managed->label());
             $link = $this->links->buildMediaManagerLink($manager['connectionId'] ?? null, $manager['slug'] ?? '', null);
-            $user = new EpisodeOrderUser($type->logo ?? '', $label, $label . ' numbers the files of this series in ' . $name . ', the episode order the series has in ' . $label . self::rowless($tvdb) . '.', $tvdb);
+            $user = new EpisodeOrderUser($type->logo ?? '', $label, $label . ' numbers the files of this series in ' . $name . ', the episode order the series has in ' . $label . self::rowless($tvdb) . '.', $tvdb, connectionId: $manager['connectionId'] ?? 0, typeLabel: $label, connectionName: $manager['connectionName'] ?? '');
             $users[] = $link['available'] && $link['in_use'] ? $user->withLink($link['url'], $label) : $user;
         }
         $servers = $apps['servers'] ?? [];

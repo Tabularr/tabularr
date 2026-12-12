@@ -71,6 +71,7 @@ enum HelpDialog: string
     case OpeningRule = 'opening-rule';
     case ReleaseInfo = 'release-info';
     case Rename = 'rename';
+    case RenameInSonarr = 'rename-in-sonarr';
     case RestoreReport = 'restore-report';
     case RestoreWatchHistory = 'watch-history-restore';
     case RunTask = 'run-task';
@@ -190,6 +191,7 @@ enum HelpDialog: string
             self::OpeningRule => 'Edit Rule',
             self::ReleaseInfo => 'Release Info',
             self::Rename => 'Rename',
+            self::RenameInSonarr => 'Rename in Sonarr',
             self::RestoreReport => 'Restore Complete',
             self::RestoreWatchHistory => 'Restore Watch History',
             self::RunTask => 'Run Task',

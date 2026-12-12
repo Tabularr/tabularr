@@ -66,6 +66,8 @@ final readonly class EpisodeOrderReviewRow
      *                             of the sync's where the kept read is newer.
      * @param int $namedOtherwise The series' files named for another episode than the one Sonarr has them under,
      *                            which no person decided yet, so the card warns of them.
+     * @param int $toRename The series' files Rename in Sonarr covers, whose names it may change, so
+     *                      the card's Sonarr panel stands under the order Sonarr uses while any is left.
      */
     public function __construct(
         public int $titleId,
@@ -102,6 +104,7 @@ final readonly class EpisodeOrderReviewRow
         public string $plexmatchOff = '',
         public array $keptReads = [],
         public int $namedOtherwise = 0,
+        public int $toRename = 0,
     ) {}
 
     /**

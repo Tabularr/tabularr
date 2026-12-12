@@ -116,6 +116,6 @@ final readonly class EpisodeOrderFix
         $tabularr = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->logo === EpisodeOrderUser::TABULARR);
         $panel = $tabularr?->line === null ? null : array_find(EpisodeOrderReaches::of($row, $tabularr->line, $dates), static fn(EpisodeOrderReach $one): bool => $one->place === EpisodeOrderReach::FILES);
 
-        return $panel?->action === EpisodeOrderWayAction::Rename;
+        return $panel?->action === EpisodeOrderWayAction::Rename && $panel->off === '';
     }
 }

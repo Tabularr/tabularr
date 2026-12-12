@@ -33,6 +33,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Rename in Sonarr renames the files named for other episodes than Sonarr has them under.**
+  The Sonarr panel under the order Sonarr uses on an Episode Matching card opens it, beside Open in
+  Sonarr. It lists the name Sonarr would give each file, and Rename starts Rename Files in Media
+  Manager on those files alone. A file you said holds another episode waits until it is moved to
+  that episode in Sonarr's Manage Episodes.
 - **Docs — The website's home page shows Sync to Audio under New Subtitles.** A row says what Sync to
   Audio in Edit Subtitles does, beside a picture of a real check that moves every line of a subtitle
   22.2 seconds earlier to where people speak.
@@ -557,6 +562,10 @@ All notable changes to this project are documented here. The format follows
   is out of date or Sonarr has the file under the wrong episode, and only watching the file tells
   which. Its match is never Sure until you choose its episode in Compare Episodes, and until then the
   Episode Matching card and Set Episode Order in Media Servers count the file as not known.
+- **UI — Rename Files to Episode Order stays in view on a series Sonarr manages.** The Files on Disk
+  panel turns the button off and says to delete the series in Sonarr with Delete Series Folder
+  unchecked to keep the files in the order. The task asks Sonarr once before it renames and skips a
+  series Sonarr holds now or that Sonarr does not answer for.
 - **UI — An Episode Matching card warns of files named for other episodes than Sonarr has them
   under.** Compare Episodes beside the warning opens on those files under Sonarr Differs, where each
   file has a Play button and its list starts with the episode its file name names and Sonarr's

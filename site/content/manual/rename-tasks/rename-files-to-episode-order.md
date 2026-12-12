@@ -22,7 +22,7 @@ help:
 
 Use it when a series on disk is numbered one way and Plex, Jellyfin, or Emby numbers it another, such as three seasons on disk that TMDB lists as one. It does not need Sonarr, and it leaves alone any series Sonarr holds.
 
-*Episode Matching* on {page:ReviewMatches} offers it in the *Files on Disk* panel of an order whose name you click on a series' card, as [Episode orders](/manual/media-table/episode-orders#what-an-order-would-do) describes. *Rename Files to Episode Order…* there starts it on that series once you confirm, with the options set for the task on {page:Tasks}. It renames the files to the order Tabularr uses for the series, one of TMDB's or one of TVDB's, so the panel asks you to set the order in Tabularr first when Tabularr uses another. The panel says it is not possible while Sonarr or another media manager manages the series, because the manager would rename the files back, and that it is not needed when the order has every file at its own episode number.
+*Episode Matching* on {page:ReviewMatches} offers it in the *Files on Disk* panel of an order whose name you click on a series' card, as [Episode orders](/manual/media-table/episode-orders#what-an-order-would-do) describes. *Rename Files to Episode Order…* there starts it on that series once you confirm, with the options set for the task on {page:Tasks}. It renames the files to the order Tabularr uses for the series, one of TMDB's or one of TVDB's, so the panel asks you to set the order in Tabularr first when Tabularr uses another. While Sonarr manages the series, the panel says that Sonarr would rename the files back, and *Rename Files to Episode Order…* is turned off until Sonarr no longer manages the series. The panel says it is not needed when the order has every file at its own episode number.
 
 ## What it does
 
@@ -127,7 +127,9 @@ Plex keeps a poster you chose by hand, and a field you locked, under the episode
 
 ### A series Sonarr holds
 
-Sonarr numbers a series' episodes in TVDB's order and names the files by those numbers. A file this task gives another number would be renamed back the next time Sonarr renames the series' files, so a series Sonarr manages is skipped, and the line reads "Sonarr manages this series and would rename its files back". Remove the series from Sonarr first, or leave the numbering to Sonarr.
+Sonarr numbers a series' episodes in TVDB's order and names the files by those numbers. A file this task gives another number would be renamed back the next time Sonarr renames the series' files, so a series Sonarr manages is skipped, and the line reads "Sonarr manages this series and would rename its files back". To keep the files in another order, delete the series in Sonarr and leave *Delete Series Folder* unchecked, so its files stay, or leave the numbering to Sonarr. Tabularr never deletes a series from Sonarr itself.
+
+Tabularr sees that Sonarr let a series go the next time it reads the series from Sonarr, which *Scan & Update* on the series does at once. Before it renames a series, the task asks Sonarr once whether it holds the series now, so a series added to Sonarr again since that read is skipped too. When Sonarr does not answer, the series is skipped with "Sonarr did not answer, so Tabularr cannot tell whether it still manages this series", because the task cannot know whether Sonarr would rename the files back.
 
 The task carries the *Experimental* label for this reason. Sonarr cannot yet be told to number a series in another order, so the task works only on the series Sonarr does not manage.
 

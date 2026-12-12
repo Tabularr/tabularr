@@ -69,6 +69,8 @@ final readonly class EpisodeOrderUser
      *                    server's page of the series, or '' for an app with no address to link to.
      * @param string $opens The app's name as the tooltip says where the click goes, such as Sonarr
      *                      or the server's name.
+     * @param string $connectionName The name of the media manager's connection, which heads its
+     *                               panel under the card, '' for any other app.
      */
     public function __construct(
         public string $logo,
@@ -88,6 +90,7 @@ final readonly class EpisodeOrderUser
         public string $connectionKey = '',
         public string $url = '',
         public string $opens = '',
+        public string $connectionName = '',
     ) {}
 
     /** The same app with the address its icon opens the series at, in the app named `$opens`. */

@@ -456,8 +456,45 @@ final class EpisodeOrderReachesTest extends TestCase
 
         self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::Rename], self::state(self::row($lines, [self::tabularr(0)]), 0, 1));
         self::assertSame('Set this order in Tabularr first.', self::row($lines, [self::tabularr(1)])->reaches(0, new DateFormatter())[1]->why);
-        self::assertSame('Sonarr manages this series and would rename the files back.', self::row($lines, [self::tabularr(0)], managedBy: 'Sonarr')->reaches(0, new DateFormatter())[1]->why);
         self::assertSame([EpisodeOrderReach::NOT_NEEDED, null], self::state(self::row([self::dvd()], [self::tabularr(0)]), 0, 1));
+    }
+
+    /**
+     * On a series Sonarr manages, Files on Disk keeps Rename Files to Episode Order in view, turned
+     * off with when it turns on, and says how to take the series out of Sonarr while keeping its
+     * files, which Tabularr never does itself. Once Sonarr no longer manages the series, the button
+     * is on, and Set Episode Order's dialog offers the rename only then.
+     */
+    public function testOnASeriesSonarrManagesTheRenameStaysInViewTurnedOffWithWhatToDoInSonarr(): void
+    {
+        $lines = [self::aired(best: true), self::dvd(new EpisodeOrderScore(5, 5, 0, 0, null))];
+        $files = self::row($lines, [self::tabularr(0)], managedBy: 'Sonarr')->reaches(0, new DateFormatter())[1];
+
+        self::assertSame(
+            [EpisodeOrderReach::NOT_POSSIBLE, EpisodeOrderWayAction::Rename, 'Sonarr manages this series and would rename the files back to its own episode numbers.', 'Available once Sonarr no longer manages this series.', 'To keep the files in this order, delete the series in Sonarr and leave Delete Series Folder unchecked, so its files stay.'],
+            [$files->state, $files->action, $files->why, $files->off, $files->instruction],
+        );
+        $released = self::row($lines, [self::tabularr(0)])->reaches(0, new DateFormatter())[1];
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::Rename, ''], [$released->state, $released->action, $released->off]);
+    }
+
+    /**
+     * The Sonarr panel stands under the order Sonarr numbers the series by, while Rename in Sonarr
+     * has files to cover, with its two actions and no sentence, headed by the connection's name and
+     * linked to the series in Sonarr. It stands under no other order and on no series with none.
+     */
+    public function testTheSonarrPanelStandsOnlyUnderSonarrsOrderWhileFilesAreNamedOtherwise(): void
+    {
+        $lines = [self::aired(best: true), self::dvd(new EpisodeOrderScore(5, 5, 0, 0, null))];
+        $sonarr = new EpisodeOrderUser('sonarr', 'Sonarr', 'Sonarr numbers the files.', 0, typeLabel: 'Sonarr', url: 'http://sonarr.local/series/dark', opens: 'Sonarr', connectionName: 'Sonarr 4K');
+        $row = static fn(int $toRename): EpisodeOrderReviewRow => self::row($lines, [self::tabularr(0), $sonarr], managedBy: 'Sonarr', toRename: $toRename);
+        $manager = static fn(EpisodeOrderReviewRow $one, int $card): ?EpisodeOrderReach => array_find($one->reaches($card, new DateFormatter()), static fn(EpisodeOrderReach $panel): bool => $panel->place === EpisodeOrderReach::MANAGER);
+
+        $panel = $manager($row(12), 0);
+        self::assertNotNull($panel);
+        self::assertSame(['Sonarr 4K', EpisodeOrderReach::ACTION, EpisodeOrderWayAction::RenameInManager, '', 'http://sonarr.local/series/dark', 'sonarr'], [$panel->name, $panel->state, $panel->action, $panel->why, $panel->url, $panel->logo]);
+        self::assertNull($manager($row(12), 1), 'The panel stands under no other order.');
+        self::assertNull($manager($row(0), 0), 'No file is left to rename.');
     }
 
     public function testTheFilesAreRenamedToATvdbOrderTabularrUsesAsToATmdbOne(): void
@@ -888,7 +925,7 @@ final class EpisodeOrderReachesTest extends TestCase
      * @param list<EpisodeServerShows> $servers
      * @param array<int, int> $onDisk
      */
-    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10], bool $randomized = false, string $hintsOrder = '', string $status = 'ended', string $plexmatchOff = ''): EpisodeOrderReviewRow
+    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10], bool $randomized = false, string $hintsOrder = '', string $status = 'ended', string $plexmatchOff = '', int $toRename = 0): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(
             1,
@@ -913,6 +950,7 @@ final class EpisodeOrderReachesTest extends TestCase
             usedBy: $usedBy,
             hintsOrder: $hintsOrder,
             plexmatchOff: $plexmatchOff,
+            toRename: $toRename,
         );
     }
 }

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Rename;
 
+use App\MediaManager\MediaManagerTitleListing;
+use App\MediaManager\MediaManagerTitleListings;
+use Tests\Support\MediaManager\MediaManagerPorts;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Exceptions\FileNotFoundException;
@@ -68,6 +71,12 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
     private ?\App\Tasks\Jobs\TaskQueueRepository $claims = null;
 
     private string $closingNote = '';
+
+    /** @var Result<bool>|null What Sonarr answers when the task asks whether it holds the series, null for that it does not. */
+    private ?Result $sonarr = null;
+
+    /** @var list<list<string>> The series folders the task asked Sonarr about, one list per question. */
+    private array $asked = [];
 
     /** Whether the job's move list takes no entry, as when the data folder's disk is full. */
     private bool $undoListRefuses = false;
@@ -149,6 +158,46 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
 
         self::assertSame('Sonarr manages this series and would rename its files back', $outcomes['Show - S02E01 - Title 21.mkv']->report?->summary);
         self::assertSame('Skipped. Sonarr manages this series and would rename its files back.', $this->groups['series:' . $this->show]['summary']);
+    }
+
+    /**
+     * The records say a series is free of Sonarr only after Sonarr's next read, and a person may add
+     * it to Sonarr again, so the task asks Sonarr once before it renames: a series Sonarr holds now is
+     * left whole as one the records name, and one Sonarr does not answer for is left whole too.
+     */
+    public function testTheTaskAsksSonarrOnceWhetherItHoldsTheSeriesBeforeItRenames(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->sonarr = Result::successWithBool(true);
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame('Sonarr manages this series and would rename its files back', $outcomes['Show - S02E01 - Title 21.mkv']->report?->summary);
+        self::assertSame([[$this->show]], $this->asked, 'Asked once for the series, though the run plans it twice.');
+        self::assertSame([], $this->moves);
+
+        $this->asked = [];
+        $this->sonarr = Result::dependencyFailure('Sonarr did not answer whether it holds "Show".');
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame('Sonarr did not answer, so Tabularr cannot tell whether it still manages this series', $outcomes['Show - S02E01 - Title 21.mkv']->report?->summary);
+        self::assertSame('Skipped. Sonarr did not answer, so Tabularr cannot tell whether it still manages this series.', $this->groups['series:' . $this->show]['summary']);
+        self::assertSame([], $this->moves);
+
+        $this->sonarr = Result::successWithBool(false);
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+        self::assertNotSame([], $this->moves, 'A series Sonarr does not hold is renamed.');
+    }
+
+    /** The task only asks a media manager about a series, so nothing it holds can take a series out of Sonarr or Radarr. */
+    public function testTheTaskCanNeverRemoveASeriesFromItsMediaManager(): void
+    {
+        $constructor = (new \ReflectionClass(RenameToEpisodeOrder::class))->getConstructor();
+        self::assertNotNull($constructor);
+        $types = array_map(static fn(\ReflectionParameter $parameter): string => (string) $parameter->getType(), $constructor->getParameters());
+
+        self::assertNotContains(\App\MediaManager\MediaManagerTitleRemovers::class, $types);
+        self::assertSame([], array_values(array_filter($types, static fn(string $type): bool => str_contains($type, 'Remov'))));
     }
 
     public function testRenameInPartRenamesTheRest(): void
@@ -667,6 +716,18 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
      * @param (\Closure(): void)|null $beforeEnd Called after the last batch, as the reconciler would be.
      * @return array<string, ProcessOutcome> By the file's old name.
      */
+    private function sonarrListing(): MediaManagerTitleListing
+    {
+        $listing = self::createStub(MediaManagerTitleListing::class);
+        $listing->method('holdsTitle')->willReturnCallback(function (string $titlePath): Result {
+            $this->asked[] = [$titlePath];
+
+            return $this->sonarr ?? Result::successWithBool(false);
+        });
+
+        return $listing;
+    }
+
     private function runTask(array $options, bool $dryRun = false, ?WatchPutBackService $watchHistory = null, ?\Closure $afterPlan = null, ?\Closure $beforeEnd = null, ?\Closure $afterStart = null): array
     {
         $config = self::createStub(Config::class);
@@ -718,7 +779,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
             $watchHistory = self::createStub(WatchPutBackService::class);
             $watchHistory->method('free')->willReturn(Result::success());
         }
-        $task = new class ($config, $this->logger, $handler, $taskOptions, $this->planner(), $this->renameRepository(), $this->orders(), $this->runs($watchHistory, $broadcaster), $transfer, $sidecars, new FollowingSidecars($sidecars, $transfer, $handler, FixedLongNameConfig::policy('refuse')), $this->plexmatchNumbers()) extends RenameToEpisodeOrder {
+        $task = new class ($config, $this->logger, $handler, $taskOptions, $this->planner(), $this->renameRepository(), $this->orders(), $this->runs($watchHistory, $broadcaster), $transfer, $sidecars, new FollowingSidecars($sidecars, $transfer, $handler, FixedLongNameConfig::policy('refuse')), $this->plexmatchNumbers(), MediaManagerPorts::pathContexts(), new MediaManagerTitleListings(['sonarr' => $this->sonarrListing()])) extends RenameToEpisodeOrder {
             public ?\Closure $afterPlan = null;
 
             #[\Override]
