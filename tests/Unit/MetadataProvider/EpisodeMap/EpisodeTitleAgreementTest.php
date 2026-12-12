@@ -84,9 +84,8 @@ final class EpisodeTitleAgreementTest extends TestCase
     }
 
     /**
-     * The owner's rule of 2026-12-12, "Skip placeholders": a title of Sonarr's that is only a
-     * placeholder never makes a file count as named otherwise, because Rename in Sonarr would write
-     * the placeholder over a real title. It is no Same either, because it says nothing.
+     * A title of Sonarr's that is only a placeholder never makes a file count as named otherwise,
+     * because Rename in Sonarr would write the placeholder over a real title. It is no Same either, because it says nothing.
      *
      * @return array<string, array{string, list<string>}>
      */

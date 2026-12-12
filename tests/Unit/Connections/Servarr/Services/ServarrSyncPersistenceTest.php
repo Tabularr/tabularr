@@ -691,9 +691,8 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
     }
 
     /**
-     * OPEN_PICKS 559 1, the owner's "Take both": a Sonarr series read whole deletes the file row of a
-     * file Sonarr no longer lists while the file stays on disk, so the file counts as one Sonarr does
-     * not manage again. The file, its item, and the series' identity chain stay, and the title counts
+     * A Sonarr series read whole deletes the file row of a file Sonarr no longer lists while the
+     * file stays on disk, so the file counts as one Sonarr does not manage again. The file, its item, and the series' identity chain stay, and the title counts
      * as changed, so the merge after the sync matches it again.
      */
     public function testAWholeSonarrReadDropsTheRowOfAFileSonarrNoLongerLists(): void

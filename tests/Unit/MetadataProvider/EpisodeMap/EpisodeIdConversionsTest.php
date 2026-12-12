@@ -110,8 +110,8 @@ final class EpisodeIdConversionsTest extends LibraryMutationDatabaseTest
 
     /**
      * A file Sonarr manages is asked for though TMDB lists no episode no entry holds, because TMDB's
-     * link to the TheTVDB episode Sonarr has the file on is its episode on TMDB, sure (owner,
-     * 2026-12-12, OPEN_PICKS 559 2).
+     * link to the TheTVDB episode Sonarr has the file on is its episode on TMDB, sure. See
+     * docs/METADATA_PROVIDERS.md.
      */
     public function testAFileSonarrManagesIsAskedThoughNoEpisodeIsFree(): void
     {

@@ -98,11 +98,12 @@ $movedLine = match (true) {
 $group = $row->group;
 // A media server's line in the callout that says it shows files as the wrong episode opens the dialog of the files that server shows wrong, which changes nothing.
 $wrongTip = static fn(string $type): string => sprintf('Shows the files %s shows wrong, and what puts them right.', $type !== '' ? $type : 'the media server');
+$applyingTip = static fn(string $type): string => sprintf('Shows what %s shows of this series.', $type !== '' ? $type : 'the media server');
 // A server still applying a new order says so with no count, in plain text, and opens the same dialog, which says the same.
 $wrongButton = static fn(string $text, string $connection, string $type, bool $applying = false): string => $connection === ''
     ? ViewEscape::escape($text)
     : '<button type="button" class="btn btn--link btn--inline" hx-get="' . ViewEscape::escape('/partials/title/' . (int) $row->titleId . '/server-shows-wrong?' . http_build_query(['connection' => $connection], '', '&', PHP_QUERY_RFC3986)) . '" hx-target="#task-log-modal-anchor" hx-swap="innerHTML"'
-        . ' data-tooltip="' . ViewEscape::escape($applying ? 'Shows what ' . ($type !== '' ? $type : 'the media server') . ' shows of this series.' : $wrongTip($type)) . '">' . ($applying ? ViewEscape::escape($text) : '<span class="pm-reach__wrong">' . ViewEscape::escape($text) . '</span>') . '</button>';
+        . ' data-tooltip="' . ViewEscape::escape($applying ? $applyingTip($type) : $wrongTip($type)) . '">' . ($applying ? ViewEscape::escape($text) : '<span class="pm-reach__wrong">' . ViewEscape::escape($text) . '</span>') . '</button>';
 $cardDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 $card = $row->lineOf(isset($cardOrder) && is_string($cardOrder) ? $cardOrder : '');
 $cardLine = $card === null ? null : $row->lines[$card];

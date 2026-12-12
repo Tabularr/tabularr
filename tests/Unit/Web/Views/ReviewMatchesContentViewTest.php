@@ -1557,7 +1557,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * Round 2 item 6, as the owner chose its look (m561c): a server still applying a new order shows
+     * A server still applying a new order shows
      * the app's busy icon and Updating in place of any count, its tooltip says why and when Tabularr
      * reads the series again, and the cell opens the dialog, which says the same, in no warning color.
      */

@@ -72,7 +72,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
         'src/MediaManager/Repositories/MediaManagerDataPurge.php' => [4, self::PURGE],
         'src/MediaManager/Repositories/MediaManagerLibraryFillRepository.php' => [1, self::OWN_WORK],
         'src/MediaManager/Repositories/MediaManagerOwedReadRepository.php' => [3, self::OWN_WORK],
-        'src/MediaManager/Repositories/MediaManagerSatelliteRepository.php' => [10, self::OWN_WORK],
+        'src/MediaManager/Repositories/MediaManagerSatelliteRepository.php' => [11, self::OWN_WORK],
         'src/MediaManager/Repositories/MediaManagerTitleRepository.php' => [6, self::OWN_WORK],
         'src/MediaManager/Repositories/UpgradeReplacementRepository.php' => [1, "It follows the file a media manager's own webhook names, which only a connection in use sends."],
         'src/MediaProcessing/Subtitles/Downloads/SubtitleDownloadRepository.php' => [1, self::OWN_WORK],

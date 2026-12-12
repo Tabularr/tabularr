@@ -366,9 +366,9 @@ final class HxSwapModesArePinnedTest extends TestCase
             // A click on an order's name draws its card again, open on that order or closed.
             ['hx-target=closest [data-match-target]', 'outerHTML'],
         ],
-        // A server's cell whose only read of the series is Set Episode Order's kept read replaces itself with the counts of that read.
+        // A server's cell whose only read of the series is Set Episode Order's kept read, or whose dialog read the server, replaces itself with the counts of that read.
         'partials/review-matches-server-cell.php' => [
-            ['hx-get=(php)', 'outerHTML'],
+            ['hx-target=this', 'outerHTML'],
             // A count of files the server shows wrong opens the dialog of those files.
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
         ],

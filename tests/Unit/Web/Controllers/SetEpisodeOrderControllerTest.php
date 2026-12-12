@@ -663,7 +663,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         $cell = $this->controller()->showsNow(self::routed('GET', $query))->getBody();
         self::assertStringContainsString("2\u{a0}missing<br>3\u{a0}not\u{a0}known", $cell, 'The kept read is newer than the sync, so the cell counts from it.');
-        self::assertSame([["2\u{a0}missing", "3\u{a0}not\u{a0}known"], ''], $words($preview->withKeptReads($synced)), 'The panel reads the same count as the cell, so it says no Done beside it, and repeats no count the table shows.');
+        self::assertSame([["2\u{a0}missing", "3\u{a0}not\u{a0}known"], 'Set'], $words($preview->withKeptReads($synced)), 'The panel reads the same count as the cell, so it says Set and not Done beside it, and repeats no count the table shows.');
 
         $this->exec("UPDATE mediaserver_entries SET updated_at = '2099-01-01 00:00:00' WHERE connection_id = 2");
         self::assertSame(204, $this->controller()->showsNow(self::routed('GET', $query))->getStatusCode(), 'A sync stored rows after the kept read, so the cell keeps the sync\'s count.');

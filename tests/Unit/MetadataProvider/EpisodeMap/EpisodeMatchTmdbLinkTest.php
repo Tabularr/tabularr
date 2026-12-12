@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * On a TMDB order, a file Sonarr manages takes, sure, the TMDB episode that TMDB itself links to the
  * TheTVDB episode Sonarr has the file on, even where TMDB's title and date of that episode differ
- * from Sonarr's (owner, 2026-12-12, OPEN_PICKS 559 2). The match waits for a person only where TMDB
+ * from Sonarr's. The match waits for a person only where TMDB
  * has no link to that episode, or links it to more than one, which Tabularr keeps as no link. The link
  * is the file's converted ID, which the map reads only while it is of the TheTVDB episode the file's
  * TheTVDB match is sure of, see {@see \App\MetadataProvider\EpisodeMap\EpisodeMapRepository::conversions()}.
