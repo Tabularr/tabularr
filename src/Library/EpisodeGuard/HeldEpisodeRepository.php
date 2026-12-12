@@ -90,7 +90,7 @@ class HeldEpisodeRepository
     {
         /* sql-identifier: entryWinningIdSubquery() is literal SQL */
         $files = $this->runner->fetchAll(
-            'SELECT mf.file_path, mei.media_entry_id, mme.title AS manager_name, mme.release_date, mv.number AS season
+            'SELECT mf.file_path, mei.media_entry_id, mme.id AS manager_id, mme.title AS manager_name, mme.release_date, mv.number AS season
                FROM media_items mi
                JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
                JOIN media_entry_items mei ON mei.media_item_id = mi.id
@@ -141,6 +141,8 @@ class HeldEpisodeRepository
                 $proved->getValue()[$entryId]['why'] ?? HeldEpisode::TO_CHECK,
                 $proved->getValue()[$entryId]['ids'] ?? [],
                 $proved->getValue()[$entryId]['whyNot'] ?? [],
+                ($row['manager_id'] ?? null) === null ? null : RowCast::string($row['manager_name'] ?? null),
+                $entryId,
             );
         }
 

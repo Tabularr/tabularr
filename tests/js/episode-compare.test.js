@@ -62,6 +62,26 @@ describe("episode compare", () => {
         expect(hidden()).toEqual([false, false, false]);
     });
 
+    it("switches the dialog of the files a server shows wrong between the files with a problem and every file", () => {
+        document.body.innerHTML = `
+            <div class="modal-body">
+                <div>
+                    <button data-fit="problem" aria-pressed="true">Files with a Problem</button>
+                    <button data-fit="" aria-pressed="false">All Files</button>
+                </div>
+                <table><tbody><tr data-fit="problem"></tr><tr data-fit="right" hidden></tr></tbody></table>
+            </div>`;
+        const [problems, all] = [...document.querySelectorAll("button")];
+        const hidden = () => [...document.querySelectorAll("tr")].map((row) => row.hidden);
+
+        filterRows(all);
+        expect(hidden()).toEqual([false, false]);
+        expect([problems, all].map((button) => button.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+
+        filterRows(problems);
+        expect(hidden()).toEqual([false, true]);
+    });
+
     it("shows under Sonarr Differs only the files named otherwise than Sonarr has them under", () => {
         document.body.innerHTML = `
             <div class="modal-body">

@@ -226,9 +226,23 @@
    Rename's list does. Its height leaves the window room for the dialog's header, the sentence
    under the list, and the buttons, so both of its scroll bars and the sentence stay in view.
    Each row is a Bulk Rename row without its checkbox and number. */
+/* Rename in Sonarr's body with its list of files, which never scrolls itself: the list alone
+   scrolls and takes the height left between the header and the footer, so the sentence under it
+   and the buttons stay in view and the dialog shows one scrollbar. */
+.eo-rename__body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
 .eo-rename__list {
-    max-height: max(8rem, calc(100dvh - 22rem));
+    flex: 0 1 auto;
+    min-height: 4rem;
     overflow: auto;
+}
+
+.eo-rename__body > .eo-rename__watch {
+    flex: none;
 }
 
 .eo-rename__file {

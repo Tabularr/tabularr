@@ -39,6 +39,7 @@ final class ProviderMatchRoutes
         $router->get('/partials/title/{id}/episode-orders', fn(Request $request): Response => $orders->tab($request));
         $router->get('/partials/title/{id}/episode-order-card', fn(Request $request): Response => $orders->cardView($request));
         $router->get('/partials/title/{id}/episode-compare', fn(Request $request): Response => $orders->compare($request));
+        $router->get('/partials/title/{id}/choose-episodes', fn(Request $request): Response => $orders->choose($request));
         $router->get('/ui/title/{id}/episode-compare.csv', fn(Request $request): Response => $orders->exportCompare($request));
         $router->post('/ui/title/{id}/episode-match', fn(Request $request): Response => $orders->answer($request));
         $router->post('/ui/title/{id}/episode-match/clear', fn(Request $request): Response => $orders->clearAnswers($request));

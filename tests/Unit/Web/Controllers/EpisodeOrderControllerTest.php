@@ -393,12 +393,24 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('pm-seasons__plex', $tab(self::card()), 'A series Plex holds has the In Plex column.');
     }
 
-    public function testTheSideBySideListEscapesNamesAndOffersChoicesForAFileNoMatchIsSureOf(): void
+    /**
+     * Choose Episodes, which the dialog of the files a media server shows wrong opens, offers a list
+     * for each file, and Compare Episodes, on the same order, offers none, because it compares only.
+     */
+    public function testChooseEpisodesEscapesNamesAndOffersChoicesAndCompareEpisodesOffersNone(): void
     {
         $orders = $this->createMock(EpisodeOrderReview::class);
-        $orders->expects(self::once())->method('compare')->with(1, 'themoviedb', 'alternate:g1')->willReturn(Result::successWithArray(self::compared()));
+        $orders->expects(self::exactly(2))->method('compare')->with(1, 'themoviedb', 'alternate:g1')->willReturn(Result::successWithArray(self::compared()));
 
-        $response = $this->controller($orders)->compare($this->get(['pick' => 'themoviedb|alternate:g1']));
+        $compared = $this->controller($orders)->compare($this->get(['pick' => 'themoviedb|alternate:g1']))->getBody();
+        self::assertStringContainsString('&lt;b&gt;Salt', $compared);
+        self::assertStringNotContainsString('eo-choice', $compared);
+        self::assertStringNotContainsString('episode-compare.change', $compared);
+        self::assertStringContainsString('id="episode-compare-modal"', $compared);
+
+        $response = $this->controller($orders)->choose($this->get(['service' => 'themoviedb', 'order' => 'alternate:g1']));
+        self::assertStringContainsString('id="choose-episodes-modal"', $response->getBody());
+        self::assertStringContainsString('>Choose Episodes</h2>', $response->getBody());
 
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString('&lt;b&gt;Salt', $response->getBody());

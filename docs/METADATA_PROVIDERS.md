@@ -1115,13 +1115,13 @@ Such a match is never Sure where the file's own name is unlike the name Sonarr g
 because Sonarr names a file when it imports it and never renames it on its own. The name is then out
 of date after TVDB renamed or reordered its episodes, or Sonarr filed the file under the wrong
 episode, and only watching the file tells which. `EpisodeMatchRun::overrule()` returns those entries
-as `$disputed`, and their match is a review until a person answers it in Compare Episodes. Mojo
+as `$disputed`, and their match is a review until a person answers it in Choose Episodes. Mojo
 Swoptops keeps its Sure matches, because each file's name is Sonarr's own name of its episode and only
 Sonarr's date of it differs. An undecided match counts as Not known everywhere: the guard's
 `ShownEpisodeRepository::KNOWN` leaves out a review with `Sonarr Differs`, and `HeldEpisodeRepository`
 names both episodes, so neither a card nor Set Episode Order judges the file by a name no one has
 checked. `EpisodeMapRepository::namedOtherwise()` counts those files for the warning on a series'
-card, and `playable()` gives Compare Episodes the file its Play button opens.
+card, and `playable()` gives Compare Episodes and Choose Episodes the file their Play button opens.
 
 `EpisodeMapRepository::namedOtherwiseFiles()` gives Rename in Sonarr, the dialog that the button beside the
 card's warning of files named for other episodes opens, the files whose names it may change, as `FileNamedOtherwise`: a file no person decided, a file
@@ -1155,7 +1155,7 @@ name letter for letter in at least three words and its match is not a review, be
 British Bake Off names its weeks alike every season, and a title such as "Botanical Week" names too
 little to point at another season's week. The pass never takes the episode from a file that holds
 it, and a title whose neighbors point to none of its episodes, or to two, stays without a match for
-a person to answer in Compare Episodes.
+a person to answer in Choose Episodes.
 
 A file's name can hold the title of another episode by chance, as `Show - S01E03 - Pilot Program.mkv`
 does beside an episode named "Pilot", and two checks keep Sonarr's episode for such a file. Sonarr's
@@ -1421,9 +1421,13 @@ because a Jellyfin or Emby server that shows that order names the episode by it.
   `mediaserver_titles.remote_episode_orders_json` with TMDB's ID for each. A show Plex has not
   refreshed lists none of TMDB's. `episode_order_read_at` says when Tabularr last read the order
   Plex shows the show in, written apart from the row's values so a sync that reads the same order
-  journals no change. Compare Episodes asks no media server anything and changes no order, in
-  Tabularr or on a server: it has no footer, because an order is changed on the
+  journals no change. Compare Episodes asks no media server anything, compares only, and changes
+  no order, in Tabularr or on a server: it has no footer, because an order is changed on the
   series' card, by clicking the order's name and choosing an action in a panel below the table.
+  Choosing the episode a file holds is Choose Episodes' work, a dialog of its own that the buttons
+  under the list of the files a media server shows wrong open on the files Tabularr is not sure of,
+  in the order that server shows. It keeps a person's answer as Compare Episodes kept it before,
+  through `EpisodeOrderReview::answer()`, and changes no order either.
 - The 180 days reach the orders of both providers, because TVDB's rows take the rules TMDB's terms
   set, as [How long provider data is kept](#how-long-provider-data-is-kept) says.
 

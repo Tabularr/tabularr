@@ -5469,7 +5469,7 @@
                 },
                 {
                     "reason": "The order does not hold {files}",
-                    "when": "The order does not list the episode of one of the series' files, or a file has no match or waits for your review. *Allow Partial Renames* renames the others."
+                    "when": "The order does not list the episode of one of the series' files, or a file has no match or Tabularr is not sure which episode it holds. *Allow Partial Renames* renames the others."
                 },
                 {
                     "reason": "A file's episodes are not next to each other in the order",

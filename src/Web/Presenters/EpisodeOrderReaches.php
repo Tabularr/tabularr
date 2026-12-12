@@ -45,11 +45,13 @@ final class EpisodeOrderReaches
     private const string READS_NFO = 'A Plex library that holds this series reads NFO files, which a .plexmatch file turns off.';
 
     /**
-     * Why a panel cannot tell yet what its order needs while files of the order wait for a person,
-     * which ends the panel's sentence, with no count, because the panel repeats nothing the card
-     * shows, and which the panel leaves out where the card's note says it already.
+     * Why a panel cannot tell yet what its order needs while Tabularr is not sure which episode some
+     * files of the order hold, which ends the panel's sentence, with no count, because the panel
+     * repeats nothing the card shows, and which the panel leaves out where the card's note says it
+     * already. {@see EpisodeOrderReviewRow::whereToChoose()} follows it, which names the not known
+     * count whose dialog chooses their episodes, because a panel holds no button of its own for them.
      */
-    public const string WAITS_FOR_A_PERSON = ', because some files wait for a person to choose their episodes in Compare Episodes.';
+    public const string NOT_SURE = ', because Tabularr is not sure which episode some files hold.';
 
     /**
      * The panels of the order on the row's line `$card`, or none when the row has no such line.
@@ -457,7 +459,7 @@ final class EpisodeOrderReaches
         $score = $line->score;
         $sure = $score === null ? 0 : $score->fitting() + $score->other;
         if ($score === null || $sure === 0 || $score->other === 0) {
-            return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Tabularr is not sure of the episode in any file at another number yet. Check the files in Compare Episodes first.');
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, trim('Tabularr is not sure of the episode in any file at another number yet. ' . $row->whereToChoose()));
         }
         $others = array_values(array_unique(array_map(static fn(EpisodeServerShows $server): string => $server->name, array_filter($row->servers, static fn(EpisodeServerShows $server): bool => !$server->readsHints))));
         // The table counts the files on disk, so the sentence counts only the ones Tabularr is sure of, which it does not show.
@@ -655,7 +657,7 @@ final class EpisodeOrderReaches
      */
     private static function waitsForAPerson(EpisodeOrderReviewRow $row, EpisodeOrderLine $line, string $cannotTell): string
     {
-        return $cannotTell . ($row->noteSaysFilesWait($line) ? '.' : self::WAITS_FOR_A_PERSON);
+        return trim($cannotTell . ($row->noteSaysFilesWait($line) ? '.' : self::NOT_SURE) . ' ' . $row->whereToChoose());
     }
 
     private static function provider(EpisodeOrderReviewRow $row, EpisodeOrderLine $line, bool $tvdb): EpisodeOrderReach

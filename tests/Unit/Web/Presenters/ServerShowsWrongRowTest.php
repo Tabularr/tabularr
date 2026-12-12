@@ -100,9 +100,80 @@ final class ServerShowsWrongRowTest extends TestCase
         self::assertStringContainsString('Emby shows no episode ID for these files, so Tabularr cannot check which episode it shows for them.', $html);
     }
 
-    private static function preview(ServerEpisode $now): OrderPreview
+    /**
+     * The owner, 2026-12-12, on Baywatch: the file name is the point everything is compared with.
+     * A file named one episode off from Sonarr reads its own title, then Sonarr's and Plex's, each
+     * once, and no cell joins names with "or". The sentence under the list says to rename the files
+     * in Sonarr first and ends in Rename in Sonarr, which opens the dialog the card's warning opens.
+     */
+    public function testAFileNamedOneEpisodeOffFromSonarrShowsEachTitleOnceAndSendsToRenameInSonarr(): void
     {
-        $held = new HeldEpisode('The Amber Gate', ['The Amber Gate'], ['2024-01-01'], ['tmdb' => ['1']], 1, provedIds: ['tmdb' => ['1']], whyNot: ['tvdb' => HeldEpisode::TO_CHECK]);
+        $held = new HeldEpisode('In Deep or Panic at Malibu Pier', ['In Deep'], [], ['tvdb' => ['2']], 1, titleNamed: true, disputed: ['Panic at Malibu Pier'], unproved: HeldEpisode::TO_CHECK, whyNot: ['tvdb' => HeldEpisode::TO_CHECK], sonarrName: 'In Deep', entryId: 1010);
+        $preview = self::preview(new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'In Deep', ids: ['tvdb' => ['2']], paths: ['/tv/Baywatch (1989) - S01E01 - Panic at Malibu Pier [HDTV-480p].mkv']), $held);
+
+        $rows = ServerShowsWrongRow::listOf($preview);
+        self::assertSame([['Panic at Malibu Pier', 'In Deep', 'In Deep', false, false, true]], array_map(static fn(ServerShowsWrongRow $row): array => [$row->fileTitle, $row->sonarr, $row->shows, $row->sonarrSame(), $row->serverSame(), $row->sonarrDiffers()], $rows));
+        $html = self::dialog($preview);
+        self::assertStringContainsString('<thead><tr><th>File</th><th>Title in Filename</th><th>Sonarr</th><th>Plex</th><th>Shown in Plex as</th></tr></thead>', $html);
+        self::assertStringNotContainsString(' or ', strip_tags((string) preg_replace('~<div class="callout.*~s', '', $html)), 'No cell joins names with or.');
+        self::assertStringContainsString('The file names and Sonarr name different episodes for some of these files, so Tabularr cannot tell which episode they hold. Rename them in Sonarr first.', $html);
+        self::assertStringContainsString('hx-get="/partials/title/1/rename-in-sonarr" hx-target="#task-log-modal-anchor" hx-swap="innerHTML"', $html);
+        self::assertStringNotContainsString('data-server-shows-to-check', $html, 'A file Sonarr names otherwise is renamed first, so no sentence sends it to Choose Episodes.');
+        self::assertStringNotContainsString('wait for a person', $html);
+    }
+
+    /**
+     * Where Sonarr and the server give the file name's own title, each column says Same, compared as
+     * Tabularr compares episode titles elsewhere, so case does not count, and the right row reads Same
+     * and Same. Under All Files the right row is marked Right episode, and the toggle opens on Files
+     * with a Problem, with the count of each.
+     */
+    public function testATitleThatIsTheFileNamesOwnSaysSameAndAllFilesMarksTheRightFileRight(): void
+    {
+        $held = new HeldEpisode('The Amber Gate', ['The Amber Gate'], ['2024-01-01'], ['tmdb' => ['1']], 1, unproved: HeldEpisode::BY_NUMBER, whyNot: ['tmdb' => HeldEpisode::BY_NUMBER], sonarrName: 'The Amber gate', entryId: 1010);
+        $known = new HeldEpisode('The Long Road', ['The Long Road'], [], ['tmdb' => ['5']], 1, provedIds: ['tmdb' => ['5']], sonarrName: 'The Long Road', entryId: 1020);
+        $show = new ServerShow('70', 'plex://show/1', 'Some Show', 2024, '7', 'TV', 'tmdbAiring', [], '', null, 1);
+        $byNumber = new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'THE AMBER GATE', ids: ['tmdb' => ['1']], paths: ['/tv/Some Show - S01E01 - The Amber Gate.mkv']);
+        $right = new ServerEpisode('e2', 1, 2, 'plex://episode/2', 'The Long Road', ids: ['tmdb' => ['5']], paths: ['/tv/Some Show - S01E02 - The Long Road.mkv']);
+        $plan = new EpisodeOrderPlan(1, [$show], 'tmdbAiring', ['70' => [new PlannedEpisode($byNumber, $held, $byNumber, []), new PlannedEpisode($right, $known, $right, [])]]);
+        $preview = new OrderPreview(1, 'Some Show', [$show], 'tmdbAiring', '', $plan);
+
+        $all = ServerShowsWrongRow::allOf($preview);
+        self::assertSame([[true, true, true, 'Not known'], [true, true, false, ServerShowsWrongRow::RIGHT]], array_map(static fn(ServerShowsWrongRow $row): array => [$row->sonarrSame(), $row->serverSame(), $row->problem, $row->shownAs], $all));
+        $html = self::dialog($preview, 'themoviedb|aired:');
+        self::assertSame(4, substr_count($html, '>Same</span>'), 'Each row reads Same and Same.');
+        self::assertStringContainsString('data-action="server-shows-wrong.filter" data-fit="problem">Files with a Problem<span class="segmented-control__count">1</span>', $html);
+        self::assertStringContainsString('data-action="server-shows-wrong.filter" data-fit="">All Files<span class="segmented-control__count">2</span>', $html);
+        self::assertStringContainsString('<tr data-fit="right" hidden>', $html, 'All Files shows the right file, and the dialog opens on Files with a Problem.');
+        self::assertMatchesRegularExpression('~<span class="badge[^"]*badge--success[^"]*">Right episode</span>~', $html);
+        self::assertStringContainsString('Tabularr knows some of these files only by the episode number in their file names, which Plex read too, so it cannot check which episode Plex shows for them.', $html);
+        self::assertStringContainsString('hx-get="/partials/title/1/choose-episodes?service=themoviedb&amp;order=aired%3A&amp;entries=1010"', $html, 'Choose Episodes opens on the order Plex shows, on the file Tabularr knows by its number alone.');
+    }
+
+    /**
+     * A file name with no episode title says so in faded text, and nothing then reads Same. A series
+     * Sonarr has no record of has no Sonarr column.
+     */
+    public function testAFileNameWithNoTitleSaysSoAndNothingReadsSame(): void
+    {
+        $preview = self::preview(new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'The Amber Gate', ids: ['tvdb' => ['901']], paths: ['/tv/S01E01.mkv']));
+
+        $html = self::dialog($preview);
+        self::assertStringContainsString('<td class="data-table__muted">No title in the file name</td>', $html);
+        self::assertStringNotContainsString('>Same</span>', $html);
+        self::assertStringNotContainsString('<th>Sonarr</th>', $html, 'Sonarr has no record of any file, so its column, which would compare nothing, is left out.');
+    }
+
+    private static function dialog(OrderPreview $preview, string $shownOrder = ''): string
+    {
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/server-shows-wrong-modal.php', [
+            'preview' => $preview, 'serverName' => 'Plex', 'typeLabel' => 'Plex', 'art' => null, 'rightText' => '', 'shownOrder' => $shownOrder,
+        ]);
+    }
+
+    private static function preview(ServerEpisode $now, ?HeldEpisode $held = null): OrderPreview
+    {
+        $held ??= new HeldEpisode('The Amber Gate', ['The Amber Gate'], ['2024-01-01'], ['tmdb' => ['1']], 1, provedIds: ['tmdb' => ['1']], whyNot: ['tvdb' => HeldEpisode::TO_CHECK]);
         $show = new ServerShow('70', 'plex://show/1', 'Some Show', 2024, '7', 'TV', 'tmdbAiring', [], '', null, 1);
         $plan = new EpisodeOrderPlan(1, [$show], 'tmdbAiring', ['70' => [new PlannedEpisode($now, $held, $now, [])]]);
 

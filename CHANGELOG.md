@@ -49,6 +49,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Choose Episodes is where you choose the episode a file holds.** It lists the files Tabularr
+  is not sure of in the order a media server shows the series in, each with the list Compare
+  Episodes used to have, Change, Add an Episode, and Clear My Choices. The buttons under the list of
+  the files a media server shows wrong open it, and it changes no order.
 - **UI — A dialog lists the files a media server shows wrong for a series.** A server's count on an
   Episode Matching card, such as "21 wrong" or "1 missing", and the server's line in the card's note
   open it over the page, under a title such as Files Jellyfin Shows Wrong, rather than leaving the
@@ -566,6 +570,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The files a media server shows wrong are compared with their file names.** The dialog that
+  a media server's count on an Episode Matching card opens lists the title in each file's name, then
+  Sonarr's and the server's, which say Same where they agree with it, so no cell joins titles with
+  "or". Buttons above the table switch between the files with a problem and all files.
+- **UI — Each sentence under the files a media server shows wrong ends in a button.** It says in plain
+  words what is wrong and opens Rename in Sonarr for the files whose names and Sonarr disagree, and
+  Choose Episodes for the files Tabularr is not sure of. No text says a file waits for you any more,
+  and a panel's sentence names the not known count that lists such files.
+- **UI — Compare Episodes compares only.** It shows each file's episode in the order you choose as
+  text, and choosing an episode moved to Choose Episodes.
+- **UI — Rename in Sonarr has one scrollbar.** Only its list of files scrolls, so the sentence under
+  it and the Rename button stay in view however many files it lists.
 - **UI — Compare Episodes opens on no order and changes no order.** It opens with an empty order
   box from every button, the one beside Hide on an Episode Matching card and the one in the Task
   Monitor included, lists each order by its name alone, and shows the files once you choose an
