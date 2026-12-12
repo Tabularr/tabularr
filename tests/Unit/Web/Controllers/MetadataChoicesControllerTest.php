@@ -49,14 +49,34 @@ final class MetadataChoicesControllerTest extends TestCase
         self::assertSame(['media_title_ids' => [3, 4], 'catalog_changed' => false], $trigger['titleTagsChanged'] ?? null);
     }
 
-    public function testAnEpisodeOrderIsReadAsItIsPosted(): void
+    public function testAnEpisodeOrderOfASelectionIsReadAsItIsPosted(): void
     {
-        $this->controller()->save(new Request('POST', '/x', body: ['title_ids' => '3', 'first_source' => 'keep', 'episode_order' => 'themoviedb|alternate:g1']));
-        $this->controller()->save(new Request('POST', '/x', body: ['title_ids' => '3', 'episode_order' => '']));
+        $this->controller()->save(new Request('POST', '/x', body: ['title_ids' => '3,4', 'first_source' => 'keep', 'episode_order' => 'absolute']));
+        $this->controller()->save(new Request('POST', '/x', body: ['title_ids' => '3,4', 'episode_order' => '']));
 
         self::assertSame([MetadataChoicePart::EpisodeOrder], $this->asked[0]['patch']->parts);
-        self::assertSame('themoviedb|alternate:g1', $this->asked[0]['patch']->episodeOrder);
+        self::assertSame('absolute', $this->asked[0]['patch']->episodeOrder);
         self::assertNull($this->asked[1]['patch']->episodeOrder);
+    }
+
+    /**
+     * The dialog shows one series' order and opens its card on Episode Matching, where the order is
+     * changed, so an order posted for one title is refused before the editor is asked anything, in a
+     * preview and in a save, and a post that leaves the order out goes on.
+     */
+    public function testAnEpisodeOrderOfOneTitleIsRefused(): void
+    {
+        $this->controller()->save(new Request('POST', '/x', body: ['title_ids' => '3', 'language' => 'es-MX', 'episode_order' => 'keep']));
+        self::assertSame([MetadataChoicePart::Language], $this->asked[0]['patch']->parts);
+
+        foreach (['themoviedb|alternate:g1', 'absolute', ''] as $order) {
+            foreach (['changes', 'save'] as $route) {
+                $answer = $this->controller()->{$route}(new Request('POST', '/x', body: ['title_ids' => '3,3', 'episode_order' => $order]));
+                self::assertSame(400, $answer->getStatusCode(), $route . ' of ' . $order);
+                self::assertStringContainsString(MetadataChoicesController::ONE_ORDER_REFUSED, $answer->getBody());
+            }
+        }
+        self::assertCount(1, $this->asked, 'No refused post reached the editor.');
     }
 
     public function testUseOriginalTitleIsYesNoOrTheDefault(): void

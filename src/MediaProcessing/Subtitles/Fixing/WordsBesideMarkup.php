@@ -35,10 +35,11 @@ final class WordsBesideMarkup
     private const string WORD_BEFORE = '/(?<=[\p{L}\p{N}\p{M}.,!?;:)\]…])(?<!\\\\[Nnh])\z/u';
 
     /**
-     * Text that starts right after markup with a word: a letter, a digit, an opening bracket, or
-     * a quotation mark, but not a line break code or a hard space.
+     * Text that starts right after markup with a word: a letter, a digit, an opening bracket, a
+     * quotation mark, or a number written with a leading dot or an ellipsis, as `.45` and
+     * `...3:30` are, but not a line break code or a hard space.
      */
-    private const string WORD_AFTER = '/\A(?!\\\\[Nnh])[\p{L}\p{N}(\["\'¿¡«“„]/u';
+    private const string WORD_AFTER = '/\A(?!\\\\[Nnh])(?:[\p{L}\p{N}(\["\'¿¡«“„]|\.+\d)/u';
 
     /**
      * The text after a rule's change, or the text before it when the change joins two words as
@@ -47,6 +48,18 @@ final class WordsBesideMarkup
     public static function keep(string $before, string $after): string
     {
         return $before === $after || self::joints($after) <= self::joints($before) ? $after : $before;
+    }
+
+    /** Whether a text ends with a word, as text right before markup reads it, which the brace repair asks too. */
+    public static function wordEndsAt(string $text): bool
+    {
+        return preg_match(self::WORD_BEFORE, $text) === 1;
+    }
+
+    /** Whether a text starts with a word, as text right after markup reads it, which the brace repair asks too. */
+    public static function wordStartsAt(string $text): bool
+    {
+        return preg_match(self::WORD_AFTER, $text) === 1;
     }
 
     /** How many runs of markup in a text stand between a word and a word, with no space beside them. */
@@ -58,8 +71,8 @@ final class WordsBesideMarkup
         $joints = 0;
         foreach ($runs[0] as [$markup, $at]) {
             if (
-                preg_match(self::WORD_BEFORE, substr($text, 0, $at)) === 1
-                && preg_match(self::WORD_AFTER, substr($text, $at + strlen($markup))) === 1
+                self::wordEndsAt(substr($text, 0, $at))
+                && self::wordStartsAt(substr($text, $at + strlen($markup)))
             ) {
                 $joints++;
             }

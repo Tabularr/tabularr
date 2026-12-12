@@ -25,6 +25,7 @@ use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderMatchState;
 use App\Tasks\Results\TaskResultRepository;
 use App\Web\Presenters\CompareSide;
+use App\Web\Presenters\EpisodeMatchingPlace;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Query\FilterConditionBuilder;
 use App\Web\Repositories\CompareProvidersRepository;
@@ -34,6 +35,7 @@ use App\Web\Repositories\MediaManagerLookupRepository;
 use App\Web\Repositories\MediaRowEnrichmentRepository;
 use App\Web\Services\ArtworkProxyUrlBuilder;
 use App\Web\Services\CompareProviders;
+use App\Web\Services\EpisodeMatchingPlaces;
 use App\Web\Services\MediaRowColumnResolver;
 use App\Web\Services\MediaRowEnricher;
 use App\Web\Services\PlexNotSentColumnResolver;
@@ -188,6 +190,39 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * Each series of the page on screen carries the place of its card on Episode Matching, which
+     * its Open in Episode Matching opens, and a failed read of the places leaves the tables.
+     */
+    public function testADifferentSeasonsRowCarriesThePlaceOfItsCardOnEpisodeMatching(): void
+    {
+        $repository = self::createStub(CompareProvidersRepository::class);
+        $repository->method('seasonsCounts')->willReturn(Result::successWithArray(['differ' => 2, 'noOrder' => 0]));
+        $repository->method('seasonsPage')->willReturn(Result::successWithArray([
+            ['id' => 1, 'title' => 'Absolute One', 'year' => 2001, 'path' => '/a', 'tvdbId' => '81797', 'tmdbId' => '37854'],
+            ['id' => 2, 'title' => 'No Slug Yet', 'year' => 2002, 'path' => '/b', 'tvdbId' => '81189', 'tmdbId' => '1396'],
+        ]));
+        $of = static fn(): array => ['tvdb' => [1 => 10], 'tmdb' => [1 => 20], 'tvdbOrder' => 'aired', 'tmdbOrder' => 'aired', 'tvdbSlug' => '', 'orders' => []];
+        $repository->method('seasonsOf')->willReturn(Result::successWithArray([1 => $of(), 2 => $of()]));
+        $orders = self::createStub(EpisodeOrderReviewRepository::class);
+        $orders->method('seasons')->willReturn(Result::successWithArray([]));
+        $places = $this->createMock(EpisodeMatchingPlaces::class);
+        $places->expects(self::once())->method('of')->with([1, 2])->willReturn(Result::successWithArray([
+            1 => EpisodeMatchingPlace::of('switch', 'Absolute One', 2001, '37854', '81797'),
+            2 => EpisodeMatchingPlace::of('uncounted', 'No Slug Yet', 2002, '1396', '81189'),
+        ]));
+        $query = new ReviewMatchesQuery(ReviewMatchesQuery::COMPARE_SEASONS, side: CompareSide::Tmdb);
+
+        $rows = $this->compare($repository, $orders, $places)->page($query)->getValue()['seasons'];
+        self::assertSame(['/metadata-matches/episodes?view=orders&group=switch&q=tmdb-37854', ''], array_map(static fn($row): string => $row->place->url ?? 'none', $rows));
+        self::assertSame(EpisodeMatchingPlace::NOT_LISTED, $rows[1]->place?->why);
+
+        $failed = self::createStub(EpisodeMatchingPlaces::class);
+        $failed->method('of')->willReturn(Result::databaseFailure('locked'));
+        $rows = $this->compare($repository, $orders, $failed)->page($query)->getValue()['seasons'];
+        self::assertSame([null, null], array_map(static fn($row): ?EpisodeMatchingPlace => $row->place, $rows), 'The tables stay without the button.');
+    }
+
+    /**
      * An Only on TVDB or Only on TMDB row whose ID a media manager names opens the title in that media manager,
      * so a person told to remove the title there and add it again under the new ID reaches it in
      * one click. A row no manager names, and one whose manager is turned off or has no web
@@ -238,7 +273,7 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
             'namedBy' => $namedBy, 'namedId' => $namedId, 'namedConnection' => $connection, 'namedSlug' => $slug, 'votes' => null];
     }
 
-    private function compare(CompareProvidersRepository $repository, ?EpisodeOrderReviewRepository $orders = null): CompareProviders
+    private function compare(CompareProvidersRepository $repository, ?EpisodeOrderReviewRepository $orders = null, ?EpisodeMatchingPlaces $places = null): CompareProviders
     {
         $tmdb = new FakeMetadataProviderTitles();
         $tvdb = new FakeMetadataProviderTitles();
@@ -259,7 +294,17 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
             $this->sharedCounts($this->main, $this->logger),
             $titleMatching,
             $this->links(),
+            $places ?? $this->noPlaces(),
         );
+    }
+
+    /** Places that read none, as a page whose places could not be read has. */
+    private function noPlaces(): EpisodeMatchingPlaces
+    {
+        $places = self::createStub(EpisodeMatchingPlaces::class);
+        $places->method('of')->willReturn(Result::successWithArray([]));
+
+        return $places;
     }
 
     /** The links of the media table, with the real deep links of every media manager and this test's database. */

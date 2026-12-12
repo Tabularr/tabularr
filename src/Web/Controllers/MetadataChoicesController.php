@@ -32,6 +32,9 @@ use App\Web\ValueCatalogs\ProviderLocaleCatalog;
 /** The Metadata Choices dialog of one title or of a selection. None of its routes is public. */
 final class MetadataChoicesController
 {
+    /** What the dialog answers an episode order posted for one title. */
+    public const string ONE_ORDER_REFUSED = 'The episode order of one series is changed on its card under Episode Matching on the Metadata Matches page.';
+
     public function __construct(
         private readonly MetadataChoiceEditor $editor,
         private readonly ProviderLocaleCatalog $locales,
@@ -121,12 +124,18 @@ final class MetadataChoicesController
     }
 
     /**
-     * The posted fields that are set. In a selection a field at No Change is not.
+     * The posted fields that are set. In a selection a field at No Change is not. An episode order
+     * for one title is refused, because the dialog shows one series' order and opens its card on
+     * Episode Matching, where the order is changed, while a selection may set one order for all.
      *
      * @return Result<MetadataChoicePatch>
      */
     private function patch(Request $request): Result
     {
+        $posted = $request->getBodyParam(MetadataChoicePart::EpisodeOrder->value, MetadataChoicesDialog::NO_CHANGE);
+        if (count(self::titleIds($request->getStringInput('title_ids'))) === 1 && trim(Cast::toString($posted)) !== MetadataChoicesDialog::NO_CHANGE) {
+            return Result::invalidArgumentFailure(self::ONE_ORDER_REFUSED, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
         $parts = [];
         $values = [];
         foreach ([MetadataChoicePart::FirstSource, MetadataChoicePart::EpisodeOrder, MetadataChoicePart::Language, MetadataChoicePart::CertificationCountry, MetadataChoicePart::OriginalTitle] as $part) {

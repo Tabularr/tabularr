@@ -121,7 +121,7 @@ It is the one number worth changing, and the default suits most libraries. At 2,
 | *Fix Music Notes* | `¶`, `<s m/>`, and a cue wrapped in `#` become `♪` |
 | *Repair Broken Characters* | Text saved in the wrong encoding, such as `â€™` for `'`, `â€¦` for `…`, and `Γ©` for `é` |
 | *Remove Escape Codes* | Turns a `\h` between two words into a space, removes any other `\h`, and turns `\"` into a quote |
-| *Remove Stray Cue Numbers* | Removes a number on the last row of a cue when it is within 2 of the cue's own number, as an OCR pass leaves the next cue's number |
+| *Remove Stray Cue Numbers* | Removes the number on the last row of each cue when most cues of the subtitle end with a number within 2 of their own, as a broken subtitle that repeats each cue's number below its text does. A number below the text of one cue among many, such as a score or a count, stays, because a player shows it |
 | *Remove Malformed Timing Lines* | Removes the number and the timing line of another cue that a malformed subtitle file left inside a cue's text, such as `299 00:15: 00:15:14,145`, and keeps the text on each side of it. It runs before every other correction, and before *Fix Subtitle Files* wraps or measures a line. A cue that only mentions a time or a number, such as "Meet me at 10:30", "Room 299", or "At 00:00:10,000 we leave.", is kept as it is, because a timing line holds more than one time alone: a cue number, an arrow or a tilde between two times, or a second time |
 
 ### Strings to Keep and Strings to Remove
@@ -290,15 +290,17 @@ The first example with *Removal Score Threshold* at 2 also removes "I fixed the 
 1
 00:00:01,000 --> 00:00:03,000
 ¶ Happy birthday to you ¶
+1
 
 2
 00:00:04,000 --> 00:00:06,000
 Itâ€™s a cafΓ©.
+2
 
 3
 00:00:07,000 --> 00:00:09,000
 Wait\h for me.
-4
+3
 ```
 
 becomes
@@ -322,6 +324,6 @@ Each switch mends one thing:
 - *Fix Music Notes* turns the `¶` into notes.
 - *Repair Broken Characters* repairs the apostrophe and the accent.
 - *Remove Escape Codes* removes the `\h`.
-- *Remove Stray Cue Numbers* removes the `4` an OCR pass left on the last row.
+- *Remove Stray Cue Numbers* removes the number that each cue repeats on its last row.
 
 No cue is removed, and the task monitor's line says "Cleaned the subtitle".

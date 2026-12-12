@@ -17,6 +17,8 @@ covers:
   - src/Web/Presenters/EpisodeCompareRow.php
   - src/Web/Presenters/EpisodeOrderReaches.php
   - src/Web/Presenters/EpisodeOrderReach.php
+  - src/Web/Presenters/EpisodeMatchingPlace.php
+  - src/Web/Services/EpisodeMatchingPlaces.php
   - src/Web/Views/partials/review-matches-order-card.php
   - src/Web/Views/partials/server-shows-wrong-modal.php
   - src/Web/Presenters/EpisodeServerShows.php
@@ -84,6 +86,8 @@ Each series with files is in one group, and each group shows how many series it 
 
 The search field above the list keeps the series of the group you are on whose name, year, or folder name holds the text you type, as the [search in Metadata Matches](metadata-matches.md#the-title-matching-views) does. *Export Table as CSV* saves the series of the group that the search keeps, so the file holds what the page shows.
 
+A series' episode order is changed only on its card here. *Open in Episode Matching* in the ⋯ menu of a series' panel and in the right-click menu of its rows in the media table, beside its order in [*Metadata Choices*](metadata-choices.md), and on its card under [Compare: Different Seasons](compare-providers.md) opens this page on the group that lists the series, with the series found by its *TMDB ID*, else its *TVDB ID*, else its title and year. A series that no group lists yet, because Tabularr has not compared its files with the episode orders of TMDB and TVDB, gets a sentence that says so in place of the button. *Set Episode Order…* on a group's toolbar, the right-click menu of several series, and *Metadata Choices* of a selection still set the order of many series at once.
+
 ### The season table
 
 The line under a series' name gives its status, how many seasons and episodes you have, and its TMDB and TVDB IDs. The name before each ID is a link to the series' page on that site, and pointing at an ID shows the button that copies it.
@@ -102,7 +106,7 @@ Each icon is also a link to the series in that app, and pointing at it says wher
 
 Tabularr's icon stands on the order Tabularr numbers the series by, which is one of these:
 
-- The order you chose in [Metadata Choices](metadata-choices.md) or with *Set in Tabularr*, of TMDB or of TVDB.
+- The order you chose with *Set in Tabularr*, of TMDB or of TVDB, or for a selection of series in [Metadata Choices](metadata-choices.md).
 - TVDB's order of the kind that the series type in Sonarr names, when the order comes from Sonarr, because Sonarr numbers your files in TVDB's order.
 - TVDB's order when TMDB has no episodes of the series.
 - TMDB's order otherwise.

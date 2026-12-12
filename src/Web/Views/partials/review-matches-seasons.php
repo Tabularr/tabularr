@@ -17,8 +17,8 @@ use App\Web\Presenters\ViewEscape;
  * width, packed to the left, inside a box that scrolls sideways. Each row
  * carries the keys the comparison picker names it by and each cell its count, so
  * `app/review-matches-seasons` marks the cells that differ and writes the counts without asking the
- * server. The name of an order a media server can set for the series opens Set Episode Order on
- * that server with that order chosen, Plex's first.
+ * server. Outside a card, an order's name is plain text, because a series' order is changed only
+ * on its card.
  *
  * In an Episode Matching card, `$seasonPicks` is true: each order's name is a button that opens
  * the card on that order, which washes its row in the accent highlight, and clicked again closes
@@ -52,8 +52,8 @@ use App\Web\Presenters\ViewEscape;
  * read yet. On a card, a cell with wrong files is a button that opens that server's Set Episode
  * Order over the page on the order it shows now, as the note's line for a server does.
  *
- * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, wishConnection?: string, wishServer?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, inDisplay?: list<string>, plexShows?: array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null, displayShows?: list<array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null>, usedBy?: list<EpisodeOrderUser>, tvdb?: bool, inUse?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>, plexColumn?: bool, displayServers?: list<array{label: string, name: string, tip: string}>} $seasonTable
- * @var int $seasonTitleId The series the orders belong to, which a row that names an order opens the dialog for.
+ * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, inDisplay?: list<string>, plexShows?: array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null, displayShows?: list<array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null>, usedBy?: list<EpisodeOrderUser>, tvdb?: bool, inUse?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>, plexColumn?: bool, displayServers?: list<array{label: string, name: string, tip: string}>} $seasonTable
+ * @var int $seasonTitleId The series the orders belong to, which a card's order names and server cells ask for.
  * @var bool $seasonPicks Whether each order's name opens the card on it and the order columns show.
  * @var int|null $seasonCardLine The line of the order the card is open on, whose row is washed, or null for a closed card.
  * @var list<string> $seasonCardOrders What a click on each line's name sends, by line.
@@ -108,7 +108,6 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
             <tbody>
             <?php foreach ($seasonTable['rows'] as $rowIndex => $line): ?>
                 <?php
-                $wish = $line['wish'] ?? '';
                 // The first row is On Disk, so the row of line n is row n + 1.
                 $lineIndex = $rowIndex - 1;
                 $pick = $picks && ($line['service'] ?? '') !== '' ? ($seasonCardOrders[$lineIndex] ?? '') : '';
@@ -131,8 +130,6 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                             <button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--card" aria-pressed="<?= $isCard ? 'true' : 'false' ?>" hx-get="/partials/title/<?= (int) $seasonTitleId ?>/episode-order-card" hx-vals="<?= ViewEscape::escape(Json::encodeValue(['card_order' => $isCard ? '' : $pick]) ?? '{}') ?>"
                                     hx-target="closest [data-match-target]" hx-swap="outerHTML" hx-sync="closest [data-match-target]:replace" data-action="review-matches.card-order"
                                     data-tooltip="<?= ViewEscape::escape(($isCard ? 'Closes what ' : 'Shows what ') . $line['label'] . ' would do') ?>"><span class="pm-seasons__pick-name"><?= $mark ?><?php if (($line['provider'] ?? '') !== ''): ?><?= ViewEscape::escape($line['provider'] ?? '') ?> <?php endif; ?><?= ViewEscape::name($line['own'] ?? $line['label']) ?></span></button>
-                        <?php elseif ($wish !== '' && $seasonTitleId > 0 && !$seasonInfo): ?>
-                            <button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>"<?= ($line['wishConnection'] ?? '') !== '' ? ' data-set-order-connection="' . ViewEscape::escape($line['wishConnection'] ?? '') . '"' : '' ?> data-tooltip="<?= ViewEscape::escape('Opens Set Episode Order in ' . (($line['wishServer'] ?? '') !== '' ? $line['wishServer'] ?? '' : 'Plex') . ' with ' . $line['label'] . ' chosen') ?>"><?= $mark ?><?= ViewEscape::name($line['label']) ?></button>
                         <?php else: ?>
                             <span class="pm-seasons__label"<?= mb_strlen($line['label']) > 30 ? ' data-tooltip="' . ViewEscape::escape($line['label']) . '"' : '' ?>><?= $mark ?><?= ViewEscape::name($line['label']) ?></span>
                         <?php endif; ?><?php if ($line['best']): ?> <small data-tooltip="<?= ViewEscape::escape(isset($line['provider']) ? EpisodeOrderReviewRow::CLOSEST_TOOLTIP : 'The TMDB order with the most files at the same episode number') ?>">Closest</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small></span>

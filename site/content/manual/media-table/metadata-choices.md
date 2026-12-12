@@ -37,7 +37,7 @@ A source is an app or a site that knows something about a title: Sonarr, Radarr,
 | Field | What it does |
 |---|---|
 | *First Source* | The source that comes first for the title, its seasons, and its episodes. The others fill in what it leaves empty. The IDs never follow it, so this choice can't change which title it is. The list names the sources in the order of *Metadata Priority*, and *Use Default* takes the first of them, or the library path's own first source when the path has one |
-| *Episode Order* | The order a series' episodes are numbered in. For one series you can pick any of TMDB's and TVDB's orders, and for a selection *Aired*, *DVD*, or *Absolute*. Choosing an order makes its provider the first source, and you can set *First Source* back afterwards |
+| *Episode Order* | The order a series' episodes are numbered in. For one series the dialog shows the order Tabularr numbers it by, such as `TVDB Aired (matches Sonarr)`, beside *Open in Episode Matching*, which opens the series' card under *Episode Matching* in {page:ReviewMatches}, where you change its order. For a selection you choose *Aired*, *DVD*, or *Absolute* for all its series at once, and choosing an order makes its provider the first source, which you can set back afterwards |
 | *Language* | The language TMDB and TVDB use for the title. The title, summary, tagline, genres, and the names of its seasons and episodes then come from a provider first |
 | *Certification Country* | The country whose age rating the providers give. Where a provider has none for that country, the next source's rating shows |
 | *Use Original Title* | *Yes* gives the title the name it was released under, such as `Le Fabuleux Destin d'Amélie Poulain` for `Amélie`, from the first source that has one. *No* gives it its usual name |
@@ -52,14 +52,11 @@ As you change a field, the bottom of the dialog says what saving would change:
 
 - the new title
 - how many episode titles would come from another source
-- how many of your files a chosen episode order has at the same episode number
 - how many requests the save sends to the providers
 
 A title in another language isn't stored, so for one title the dialog asks the provider for it, and asks the next provider if the first has no translation. An original title is stored, so it needs no request. For a selection, it says the titles will be known after the save.
 
 ![Metadata Choices for 1883 with Plex as its first source](shot:metadata-choices "Plex chosen as the first source, and What Changes at the bottom of the dialog."){.narrow}
-
-*Show Episodes* opens the order beside your files, as [Episode orders](episode-orders.md#compare-the-episodes) explains.
 
 For a selection, every field starts at *No Change*, and only the fields you change are saved. The line under a field counts what the titles have now, and how many a change would affect.
 
@@ -82,5 +79,6 @@ The panel's *Sources* tab marks the first source and says which details it left 
 - A first source that has no match for a title changes nothing until it gets one. *Find a Match* on the *Overview* takes you to the title's matches.
 - A title that neither TMDB nor TVDB has in the language keeps the name Sonarr, Radarr, or your media server gives it, and so does an episode or a season they only number, such as `Folge 3`. If no other source names it either, it shows its original name.
 - A language also asks for that provider's images in the language, so a poster from TMDB or TVDB may change too.
-- Choosing an episode order here replaces an order chosen for the series' other provider, here or with *Set in Tabularr* under *Episode Matching* in {page:ReviewMatches}. Clearing the order leaves the first source as it is.
+- Choosing an episode order for a selection replaces an order chosen for a series' other provider, here or with *Set in Tabularr* under *Episode Matching* in {page:ReviewMatches}. Clearing the order leaves the first source as it is.
+- A series that no view of *Episode Matching* lists yet, because Tabularr has not compared its files with the episode orders of TMDB and TVDB, shows that sentence in place of *Open in Episode Matching*.
 - A choice survives scans, updates, and deleting a connection. Only purging the title removes it.

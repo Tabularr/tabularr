@@ -566,6 +566,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — One series' episode order is changed only on its card, and every other place opens the
+  card.** The title panel's menu, the right-click menu of one series' rows, the series' Metadata
+  Choices, and each series under Compare: Different Seasons offer Open in Episode Matching. It
+  opens the series' card on the Metadata Matches page, where you click an order's name and choose
+  an action below the table. Metadata Choices shows the series' order beside the button, a series
+  that Episode Matching does not list yet says why in the button's place, and the actions for
+  several series at once stay as they were.
 - **UI — Compare Episodes opens on no order and changes no order.** It opens with an empty order
   box from every button, the one beside Hide on an Episode Matching card and the one in the Task
   Monitor included, lists each order by its name alone, and shows the files once you choose an
@@ -1422,8 +1429,8 @@ All notable changes to this project are documented here. The format follows
 - **UI — Set in Tabularr sets any order of TMDB or TVDB.** The Tabularr panel of an order on a
   series' card under Episode Matching offers Set in Tabularr for every order the card lists, TVDB
   Aired, DVD, Absolute, and TVDB's alternate orders included, so you can number a series the way
-  Sonarr numbers its files. It saves the order as the series' Episode Order in Metadata Choices,
-  exactly as choosing it there does: it takes back an order chosen for the other provider, makes
+  Sonarr numbers its files. It saves the order as the series' Episode Order in Metadata Choices:
+  it takes back an order chosen for the other provider, makes
   the order's provider the series' first source, and fetches the series' episodes from it again,
   and Undo puts back the order and the first source the series had before. Episode: Set by You
   lists TVDB's orders you set beside TMDB's.
@@ -1551,7 +1558,7 @@ All notable changes to this project are documented here. The format follows
   episode number, In Plex, Closest, and the Used in Tabularr tag, and says in a sentence when no
   order is compared yet or no Plex server shows the series. Its two Automatic choices, In Use, Set
   in Tabularr, Set in Plex…, and Compare are gone from it, because Metadata Matches offers each of
-  them. An episode order of your own for one provider is chosen in Metadata Choices, as before.
+  them.
 - **UI — Fetch Other TMDB Orders and the next episode's warning move to the series' card.** The card
   of a series under Episode Matching offers *Fetch Other TMDB Orders* until TMDB's other orders are
   fetched, and shows the warning that the next episode will have another number with *Hide for This
@@ -2743,6 +2750,30 @@ All notable changes to this project are documented here. The format follows
   saved without its API key ended Get Latest with "1 server could not be read completely", which
   blamed the server. The task now says that the connection has no API key and that it is added on the
   Settings → Connections page.
+- **Processing — The audio check no longer finds a subtitle half a second off in sync.** The check
+  left any answer within half a second of no change as no change, so New Subtitles showed a subtitle
+  half a second early or late in sync, and a sign or a song shown beside the dialogue swayed it, so a
+  subtitle made from an anime's own track often read as *No sync found*. It now judges a subtitle by
+  the lines that show alone and calls it in sync only within a quarter of a second of the speech.
+- **Processing — Fix no longer fails on a cue that starts with a line break code.** A cue such as
+  `\N {\clip(0,0,320,240)} 1,000 …` stopped Wrap Long Lines with a division by zero, and the whole
+  subtitle was left unfixed. Fix now takes the spaces beside a line break code with it.
+- **Processing — Fix closes a styling code after every shape of its values.** Repair Text Errors hid a
+  word that touched a code, as the Hello of `{\kfHello`, showed the values of a transform that holds a
+  clip or of a code the subtitle ends inside, as `{\pos(320,`, and showed a code whose row break
+  follows its brace. Fix now closes each after its codes, and writes a space where the codes stood
+  between two words.
+- **Processing — Fix keeps two words apart beside a brace that pairs with nothing.** With Restyle
+  Punctuation and Capitals on, `Hello }{ world` became `Hello}{world`, and `Wait! </u> }{ 1,000`
+  became `Wait!1,000` on screen. Fix now removes the space beside a brace only inside the block it
+  opens or closes.
+- **Processing — Fix keeps the space before a number written with a leading dot.** With Restyle
+  Punctuation and Capitals on, `a .45 caliber` became `a.45 caliber` and `go .5` became `go.5`. Fix
+  still removes the space before a period or a comma that ends a word.
+- **Processing — Fix and Clean Subtitle Files keep a number below one cue's text.** Repair Text Errors
+  and Remove Stray Cue Numbers removed a last row holding only a number near the cue's own, so a
+  count or a score a player showed went. They now remove such numbers only when most cues of the
+  subtitle carry one, as a broken subtitle that repeats each cue's number does.
 - **Settings — Media Tools names a media tool program that is an empty file, as Status does.** When
   an antivirus left a program as an empty file, the Media Tools page said it was found, or not on the
   PATH, and the install command it gave does nothing for a package already installed. The program's

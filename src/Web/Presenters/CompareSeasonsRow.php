@@ -8,8 +8,9 @@ use App\Core\Utils\TitleYear;
 use App\MetadataProvider\Models\EpisodeOrder;
 
 /**
- * One series of Different Seasons in Compare Providers, with its season table and the buttons that
- * open TMDB's episode groups of the series and TheTVDB's seasons of it.
+ * One series of Different Seasons in Compare Providers, with its season table, the buttons that
+ * open TMDB's episode groups of the series and TheTVDB's seasons of it, and Open in Episode Matching,
+ * which opens the series' card there, where its episode order is changed.
  *
  * The table has every season in a column of its own, specials first, and its rows in one order
  * from one series to the next: On Disk, each TMDB order, and TheTVDB's order. The comparison
@@ -26,6 +27,7 @@ final readonly class CompareSeasonsRow
      * @param array<int, int> $tvdb The episodes of each season in TheTVDB's order.
      * @param string $tvdbOrder The name of that order.
      * @param list<array{name: string, seasons: array<int, int>, atNumber: ?int}> $orders The other TMDB orders Tabularr keeps, the one with the most files at their number first.
+     * @param EpisodeMatchingPlace|null $place Where the series' card stands on Episode Matching, read only for the page on screen.
      */
     public function __construct(
         public int $titleId,
@@ -44,6 +46,7 @@ final readonly class CompareSeasonsRow
         public array $tvdb,
         public string $tvdbOrder,
         public array $orders = [],
+        public ?EpisodeMatchingPlace $place = null,
     ) {}
 
     /**
@@ -91,12 +94,13 @@ final readonly class CompareSeasonsRow
     }
 
     /**
-     * The same series with the files of each season on disk, which Different Seasons reads only
-     * for the series of the page on screen, after it has ranked every series of the view.
+     * The same series with the files of each season on disk and the place of its card on Episode
+     * Matching, which Different Seasons reads only for the series of the page on screen, after it
+     * has ranked every series of the view.
      *
      * @param array<int, int> $onDisk
      */
-    public function withOnDisk(array $onDisk): self
+    public function withOnDisk(array $onDisk, ?EpisodeMatchingPlace $place = null): self
     {
         return new self(
             $this->titleId,
@@ -115,6 +119,7 @@ final readonly class CompareSeasonsRow
             $this->tvdb,
             $this->tvdbOrder,
             $this->orders,
+            $place,
         );
     }
 
