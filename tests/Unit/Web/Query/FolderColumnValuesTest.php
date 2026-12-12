@@ -53,8 +53,7 @@ final class FolderColumnValuesTest extends TestCase
     /**
      * The gate's check that a page's folder values stay fast: the listed files are worked out once
      * into a table that the rows and the tracks both read, so the plan reads `media_files` once. A
-     * plan that worked them out for the tracks too took twice as long under a filter on a person on
-     * a library of 695,855 files, 428 ms against 212 ms for one page of Video Codec.
+     * plan that worked them out for the tracks too took about twice as long under a filter on a person.
      */
     public function testAPageOfMediaInfoFolderValuesWorksItsFilesOutOnce(): void
     {
