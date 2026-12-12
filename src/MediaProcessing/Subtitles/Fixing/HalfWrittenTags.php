@@ -17,6 +17,12 @@ namespace App\MediaProcessing\Subtitles\Fixing;
  * a tag it did not hold, or that puts more letters inside the tags than they held, would do that,
  * so the rule leaves the text as it was. A rule that removes a whole tag, writes a tag of its
  * own, or removes a `<` passes.
+ *
+ * An ASS override tag is guarded the same way. A player hides an override block with all it holds,
+ * and the codes of an override tag that nothing closes, as in `{\i1 ...42`, end at the first space,
+ * which the brace repair closes them at. A rule that removes that space, as the restyle's spacing
+ * of an ellipsis would, makes the number one of the codes, so a change that puts more letters or
+ * digits inside override blocks and codes than they held leaves the text as it was too.
  */
 final class HalfWrittenTags
 {
@@ -25,6 +31,12 @@ final class HalfWrittenTags
      * closing, with what its `<` and `>` hold after the tag's name.
      */
     private const string TAG = '/<\/?(?:font|[ibus])(\s[^<>]*)?>/iu';
+
+    /** An override block a player hides whole, as in `{\an8}`. */
+    private const string OVERRIDE_BLOCK = '/\{[^{}]*\}/u';
+
+    /** The codes of an override tag that nothing closes, each a backslash and a name with what follows it up to a space. */
+    private const string OVERRIDE_CODE = '/\\\\[a-z]+[^\s\\\\{}]*/iu';
 
     /** An attribute a font tag holds, as in color="red", whose letters are no text a player shows. */
     private const string FONT_ATTRIBUTE = '/\s+[a-z-]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'<>]+)/iu';
@@ -52,7 +64,8 @@ final class HalfWrittenTags
 
     /**
      * The tags of a text, how many of its `<` a player shows because they start no tag, and how
-     * many letters and digits its tags hide besides their names and a font tag's attributes.
+     * many letters and digits its tags hide besides their names and a font tag's attributes, with
+     * those its override blocks and the codes of an override tag nothing closes hide.
      *
      * @return array{tags: list<string>, shown: int, hidden: int}
      */
@@ -66,6 +79,11 @@ final class HalfWrittenTags
                 $inside = (string) preg_replace(self::FONT_ATTRIBUTE, '', $inside);
             }
             $hidden += (int) preg_match_all('/[\p{L}\p{N}]/u', $inside);
+        }
+        preg_match_all(self::OVERRIDE_BLOCK, $text, $blocks);
+        preg_match_all(self::OVERRIDE_CODE, (string) preg_replace(self::OVERRIDE_BLOCK, ' ', $text), $codes);
+        foreach ([...$blocks[0], ...$codes[0]] as $override) {
+            $hidden += (int) preg_match_all('/[\p{L}\p{N}]/u', $override);
         }
 
         return [

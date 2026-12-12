@@ -181,6 +181,32 @@ final class FixKeepsEveryWordTest extends TestCase
         self::assertSame([], self::lettersLost($cue, $fixed), $cue . ' => ' . $fixed);
     }
 
+    /**
+     * An override tag that nothing closes ends its codes at the first space, so the restyle's
+     * removal of the space before an ellipsis or a decimal point, as in {\i1 ...42, would make the
+     * number one of the codes, and the brace the repair closes it with would hide it. Each cue is
+     * one a fuzz test of hostile cues found.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function overrideTagsNothingCloses(): iterable
+    {
+        yield 'a number after an ellipsis' => ['{\\i1 ...42'];
+        yield 'a number after an ellipsis before a word' => ['{\\i1 ...42 apples'];
+        yield 'a number after an ellipsis between words' => ['Go {\\i1 ...42 now'];
+        yield 'a position tag before an ellipsis' => ['{\\an8 ...2'];
+        yield 'a font size before an ellipsis' => ['{\\fs20 ...42'];
+        yield 'a decimal point' => ['{\\i1 .5 seconds'];
+    }
+
+    #[DataProvider('overrideTagsNothingCloses')]
+    public function testTheRestyleMovesNoNumberIntoTheCodesOfAnOverrideTag(string $cue): void
+    {
+        $fixed = implode("\n", $this->fixedCues([$cue], self::textOptions(restyle: true)));
+
+        self::assertSame([], self::lettersLost($cue, $fixed), $cue . ' => ' . $fixed);
+    }
+
     public function testRestyleKeepsEveryRowOfARepeatedLine(): void
     {
         self::assertSame(['No! No! No!'], $this->fixedCues(["No!\nNo!\nNo!"], self::textOptions(restyle: true)));

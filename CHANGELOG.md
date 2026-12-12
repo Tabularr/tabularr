@@ -2733,6 +2733,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A subtitle or video task reads the disk where the library does not list the files yet.**
+  Convert ASS to SRT and the other tasks that run their own search of the library found nothing in a
+  work folder outside every library, or in a library whose first scan had not finished, when File
+  List Source was Automatic. They now read those folders from the disk, as the other subtitle tasks
+  do, and check each file they find there themselves.
+- **Processing — New Subtitles no longer reads a whole video to compare a subtitle with tracks it cannot use.**
+  A subtitle is compared only with one the audio check found in sync, but the comparison still
+  extracted the subtitles inside the video first, for a picture subtitle no check can hear and a
+  text track whose check had not run. It now extracts them only for a track the audio check found
+  in sync.
+- **Processing — Fix keeps a number after an ellipsis on screen.** With Restyle Text on, a cue such
+  as `{\i1 ...42`, whose formatting tag nothing closes, lost the number, because the restyle removed
+  the space after the tag and the repair then closed the tag around the number. Fix now leaves such
+  a cue's space where it is.
 - **UI — A subtitle track inside a video shows the green check only once its text is checked.**
   The cleaner, the checks for long lines and text errors, and the language check never ran on a
   track, yet its row showed the green check. The row now shows Not all checked until Tabularr has
