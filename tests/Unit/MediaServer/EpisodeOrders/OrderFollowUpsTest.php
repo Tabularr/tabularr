@@ -11,6 +11,8 @@ use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncRequest;
+use App\Realtime\Mercure\Events\ProviderMatchesChangedEvent;
+use App\Realtime\Mercure\MercureTopics;
 use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Realtime\RecordingMercurePublisher;
@@ -54,7 +56,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
 
         $this->service()->run();
 
-        self::assertSame([['topic' => '/tasks', 'event' => ['version' => 1, 'event_type' => 'provider.matches.changed', 'title_ids' => [1], 'redraw' => true]]], $this->publisher->events);
+        self::assertSame([['topic' => MercureTopics::tasks(), 'event' => (new ProviderMatchesChangedEvent([1], redraw: true))->toArray()]], $this->publisher->events);
     }
 
     public function testARunWithNothingDueTellsNoPage(): void
