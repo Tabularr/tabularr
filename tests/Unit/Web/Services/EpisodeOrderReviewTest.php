@@ -1270,7 +1270,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * SONARR_NAME_DISAGREES_PLAN part 2: a file named for another episode than the one Sonarr has it
+     * A file named for another episode than the one Sonarr has it
      * under, which no person decided yet, offers first the two episodes it can be, the one its name
      * gives and Sonarr's, each under its heading, and a Play button for the file, so a person can
      * watch it and decide in the same dialog. A file Sonarr agrees with offers neither.

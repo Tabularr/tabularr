@@ -8,7 +8,7 @@ use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use Tests\Support\EpisodeOrderDatabaseTest;
 
 /**
- * SONARR_NAME_DISAGREES_PLAN part 2: the count an Episode Matching card warns of, the live files of
+ * The count an Episode Matching card warns of, the live files of
  * a series named for another episode than the one Sonarr has them under, whose match waits for a
  * person with Sonarr Differs. A file counts once however many providers' matches say so, and a
  * file a person decided, or one whose name agrees with Sonarr's while only Sonarr's date is off,

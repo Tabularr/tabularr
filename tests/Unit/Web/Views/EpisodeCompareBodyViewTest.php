@@ -181,7 +181,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
     }
 
     /**
-     * SONARR_NAME_DISAGREES_PLAN part 2: the card's warning opens Compare Episodes on Named Otherwise,
+     * The card's warning opens Compare Episodes on Named Otherwise,
      * which lists only the files named for another episode than the one Sonarr has them under. Such a
      * file has a Play button before its number that opens it in the player, and its list keeps the
      * heading of each of the two episodes it can be. A file Sonarr agrees with has no Play button.

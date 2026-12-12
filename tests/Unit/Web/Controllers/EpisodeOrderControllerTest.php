@@ -211,7 +211,7 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
-     * SONARR_NAME_DISAGREES_PLAN part 2: a card whose files are named for other episodes than the ones
+     * A card whose files are named for other episodes than the ones
      * Sonarr has them under warns of that above its table, with the reason in the warning's tooltip
      * and Compare Episodes beside it, which opens on those files. A card with none has no warning.
      */

@@ -129,7 +129,7 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
     }
 
     /**
-     * SONARR_NAME_DISAGREES_PLAN part 1: the file S01E02 is named "Bo Fight" and Sonarr has it under
+     * The file S01E02 is named "Bo Fight" and Sonarr has it under
      * The Quicksand Girlfriend. Sonarr never renames a file after TVDB renames or reorders its
      * episodes, so only a person who watched it knows which it holds, and until a person decides, the
      * map leaves the match for review and nothing calls the file right or wrong: File Holds names both
