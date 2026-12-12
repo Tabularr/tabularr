@@ -20,7 +20,7 @@ final class PlexmatchRoutes
         $router->get('/partials/title/{id}/plexmatch', fn(Request $request): Response => $controller->block($request));
         $router->post('/ui/title/{id}/plexmatch/write', fn(Request $request): Response => $controller->write($request));
         $router->post('/ui/title/{id}/plexmatch/remove', fn(Request $request): Response => $controller->remove($request));
-        $router->post('/ui/title/{id}/episode-ways/{way}', fn(Request $request): Response => $controller->queueWay($request));
+        $router->post('/ui/title/{id}/episode-panels/{action}', fn(Request $request): Response => $controller->queuePanelAction($request));
         $router->get('/partials/title/{id}/rename-in-sonarr', fn(Request $request): Response => $controller->renameInSonarr($request));
         $router->post('/ui/title/{id}/rename-in-sonarr', fn(Request $request): Response => $controller->startRenameInSonarr($request));
         $router->get('/partials/tasks/live-notices', fn(Request $request): Response => $controller->liveNotices($request));

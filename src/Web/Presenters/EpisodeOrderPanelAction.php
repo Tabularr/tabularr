@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 /** The button of a panel under an Episode Matching card, which the card's view draws with its request. */
-enum EpisodeOrderWayAction: string
+enum EpisodeOrderPanelAction: string
 {
     /** Set the card's order in Tabularr. */
     case UseOrder = 'use-order';

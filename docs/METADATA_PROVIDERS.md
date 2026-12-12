@@ -1645,7 +1645,7 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
 ### The rules of an Episode Matching card
 
 Every change to the card, its panels, its dialogs, and the tasks they start keeps each of these
-rules.
+rules. They are the law of the card, and none is reopened.
 
 - Matching serves every metadata provider, every kind of order each one has, and every media
   server, Plex, Jellyfin, and Emby alike. Tabularr stays settable to any order a provider lists,
@@ -1663,11 +1663,15 @@ rules.
 - What is wrong on a server is shown by its wrong, missing, or not known cell in the season table,
   such as 21 wrong or 1 missing, and by the server's line in the warning above the table when the
   table has no row for the order the server shows. Each opens a dialog, such as Files Jellyfin Shows
-  Wrong, that lists
-  each file the server shows as the wrong episode, as no episode, or as an episode Tabularr cannot
-  tell, with what the server shows for it and a sentence of what puts the files right where
-  Tabularr knows. It reads that one series on that one server when a person opens it, changes
+  Wrong, that lists each file the server shows as the wrong episode, as no episode, or as an
+  episode Tabularr cannot tell, with what the server shows for it and a sentence of what puts the
+  files right where Tabularr knows. It reads that one series on that one server when a person opens it, changes
   nothing, and has no button but Close. `SetEpisodeOrderController::serverShowsWrong()` draws it.
+- The panels are the actions of one order, not remedies to try, so nothing in the card's area or
+  in Set Episode Order ranks a panel as the best or names a panel's action after a way or a fix. A
+  panel of the clicked order and its action, `EpisodeOrderPanelAction`, are named for what they
+  are. `EpisodeMatchingCardWordsTest` reads the card's and the dialog's code, styles, scripts,
+  tests, this doc, and the manual pages on episode orders, and fails on a word of the old model.
 - `EpisodeOrderCardRulesTest` draws the panels of every order of many cards, and the cards
   themselves, and fails when a panel names another order, carries a button for another order or for
   the order its server already shows, repeats a count the card shows, or when a panel, a cell, or a

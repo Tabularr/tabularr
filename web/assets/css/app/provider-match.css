@@ -659,7 +659,9 @@
     gap: var(--space-8);
 }
 
-.pm-ways-head {
+/* The heading of a part of the card under its season table, Files Without an Episode Number and
+   What an order Would Do. */
+.pm-section-head {
     margin: var(--space-4) 0 calc(var(--space-3) - var(--space-8));
     color: var(--text-muted);
     font-size: var(--text-micro);
@@ -668,7 +670,7 @@
     text-transform: uppercase;
 }
 
-.pm-ways {
+.pm-unnumbered {
     display: flex;
     flex-direction: column;
     margin: 0;
@@ -678,57 +680,48 @@
     list-style: none;
 }
 
-.pm-way {
+.pm-unnumbered__file {
     display: grid;
     grid-template-columns: 26px minmax(0, 1fr) auto;
     gap: var(--space-5);
     align-items: start;
     padding: var(--space-5) var(--space-6);
+    background: var(--accent-bg-muted);
 }
 
-.pm-way + .pm-way {
+.pm-unnumbered__file + .pm-unnumbered__file {
     border-top: 1px solid var(--border-muted);
 }
 
-.pm-way__mark {
+.pm-unnumbered__mark {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 22px;
     height: 22px;
-    border: 1px solid var(--edge);
+    border: 1px solid var(--accent);
     border-radius: var(--radius-pill);
-    color: var(--text-muted);
+    color: var(--accent-text);
     font-size: var(--text-micro);
 }
 
-.pm-way.is-best {
-    background: var(--accent-bg-muted);
-}
-
-.pm-way.is-best .pm-way__mark {
-    border-color: var(--accent);
-    color: var(--accent-text);
-}
-
-/* The way's name and its chip, which stand inside it as a line of parts. Each part is a flex item,
-   which never shrinks below its longest word unless that word may break, so an order name with no
-   spaces breaks where it meets the card's edge instead of running under the way's buttons. */
-.pm-way__name {
+/* The file's name, which breaks a word with no spaces where it meets the card's edge, because a
+   flex item never shrinks below its longest word unless that word may break. */
+.pm-unnumbered__name {
     margin: 0;
     color: var(--text-emphasis);
     font-weight: 600;
     overflow-wrap: anywhere;
 }
 
-/* The order a person set, on a row of Set by You, in the accent's text color. */
-.pm-way__order {
-    color: var(--accent-text);
-}
-
-.pm-way__why {
+.pm-unnumbered__why {
     margin: var(--space-1) 0 0;
     font-size: var(--text-sm);
+}
+
+/* The order a person set, on a row of Set by You, in the accent's text color. */
+.pm-chosen__order {
+    color: var(--accent-text);
 }
 
 /* The panels of the order a card is open on, one for each place the order has to reach, side by

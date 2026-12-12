@@ -51,7 +51,7 @@ final readonly class EpisodeCompareServer
     public function canSet(): bool
     {
         return $this->panel->state === EpisodeOrderReach::ACTION
-            && $this->panel->action === EpisodeOrderWayAction::SetInPlex
+            && $this->panel->action === EpisodeOrderPanelAction::SetInPlex
             && $this->panel->wish !== '';
     }
 

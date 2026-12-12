@@ -31,7 +31,6 @@ use App\MediaServer\Plexmatch\PlexmatchState;
 use App\MediaServer\Plexmatch\PlexmatchText;
 use App\MediaServer\WatchHistory\WatchState;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
-use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
@@ -74,7 +73,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     /** The Plex reader of the .plexmatch hints a test writes, or null where none reads them. */
     private ?FakePlexmatchReader $sharedReader = null;
 
-    /** The series' Episode Matching row, which the dialog reads what fixes the files from. */
+    /** The series' Episode Matching row, which the dialog of the files a server shows wrong reads its sentence from. */
     private ?EpisodeOrderReviewRow $row = null;
 
     /** @var list<EpisodeOrderLine> The series' orders as its card's season table lists them. */
@@ -97,7 +96,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
     /**
      * OWNER-COMPARE-THEN-SET item 2: one series opened without an order, as from the Order tab or a
-     * card's way out, starts on its Closest order rather than on Choose, where Tabularr counted one.
+     * card's panel, starts on its Closest order rather than on Choose, where Tabularr counted one.
      */
     public function testOneSeriesWithACountedOrderOpensOnItsClosestOrder(): void
     {
@@ -331,23 +330,22 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     }
 
     /**
-     * EPISODE-MATCHING-WRONG-FILE-DIALOG item 1: an Episode Matching card's line opens the series on
-     * the order the server shows it in now, which the dialog reads as `now`, so the New Order menu
-     * stands on that order, Set Order has nothing to do, and the list says what the server shows of
-     * each file.
+     * The series drawn on the order the server shows it in now has nothing for Set Order to do, so
+     * it lists no episode and says nothing of the files the server shows wrong, and its New Order
+     * menu carries no tag for another order, because Set Episode Order changes an order and does
+     * nothing else.
      */
-    public function testASeriesOpensOnTheOrderTheServerShowsItInNow(): void
+    public function testASeriesOnTheOrderTheServerShowsItInNowListsNothingToSet(): void
     {
         $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
         $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
         $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', true, tmdbService: 'themoviedb', usedBy: [$plex]);
 
         $html = $this->series(['wish' => 'now']);
-        self::assertStringContainsString('data-set-order-now>', $html);
         self::assertStringContainsString('data-set-order-blocked', $html, 'Set Order has nothing to do on the order shown now.');
-        self::assertStringContainsString('<th>Plex Shows</th><th>Shown As</th>', $html);
-        self::assertStringContainsString('&quot;value&quot;:&quot;' . $dvd->plexWish(ExternalIdScheme::Tmdb) . '&quot;', $html);
-        self::assertMatchesRegularExpression('~&quot;value&quot;:&quot;' . preg_quote($dvd->plexWish(ExternalIdScheme::Tmdb), '~') . '&quot;,&quot;label&quot;:&quot;[^&]*&quot;,&quot;badge&quot;:&quot;Fixes These Files&quot;~', $html, 'What fixes the files comes from the Episode Matching row of the series, as a tag in the New Order menu.');
+        self::assertStringNotContainsString('Shown As', $html);
+        self::assertStringNotContainsString('<table', $html);
+        self::assertStringNotContainsString('&quot;badge&quot;', $html);
     }
 
     /**
@@ -383,7 +381,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'gone']))->getBody();
 
         self::assertStringContainsString('That series is no longer on the media server.', $html);
-        self::assertStringContainsString('data-action="modal.remove">Close</button>', $html);
+        self::assertStringContainsString('class="modal-close" aria-label="Close" data-action="modal.remove"', $html, 'The header closes it.');
     }
 
     /** Set Episode Order opens only to change an order, so a dialog asked for the order shown now opens on the Closest order. */

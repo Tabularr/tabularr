@@ -23,7 +23,7 @@ use App\Web\Http\Response;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
-use App\Web\Presenters\EpisodeOrderWayAction;
+use App\Web\Presenters\EpisodeOrderPanelAction;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\RenameInSonarrPreview;
 use App\Web\Presenters\StatusTone;
@@ -74,17 +74,17 @@ final class PlexmatchController
     }
 
     /**
-     * POST /ui/title/{id}/episode-ways/{way}, the button of an Episode Matching card's panel that
+     * POST /ui/title/{id}/episode-panels/{action}, the button of an Episode Matching card's panel that
      * queues a task for the series alone, Write .plexmatch Files or Rename Files to Episode Order. It
      * answers with the line the panel shows beside the button, marked to wait for the task, so the
      * card is drawn again in its own place with what the task did once a task ends.
      */
-    public function queueWay(Request $request): Response
+    public function queuePanelAction(Request $request): Response
     {
         $titleId = $request->getRouteId();
-        [$taskClass, $queued] = match (EpisodeOrderWayAction::tryFrom(Cast::toString($request->getRouteParam('way', '')))) {
-            EpisodeOrderWayAction::WritePlexmatch => [WritePlexmatchFiles::class, 'Write .plexmatch Files is queued for this series.'],
-            EpisodeOrderWayAction::Rename => [RenameToEpisodeOrder::class, 'Rename Files to Episode Order is queued for this series.'],
+        [$taskClass, $queued] = match (EpisodeOrderPanelAction::tryFrom(Cast::toString($request->getRouteParam('action', '')))) {
+            EpisodeOrderPanelAction::WritePlexmatch => [WritePlexmatchFiles::class, 'Write .plexmatch Files is queued for this series.'],
+            EpisodeOrderPanelAction::Rename => [RenameToEpisodeOrder::class, 'Rename Files to Episode Order is queued for this series.'],
             default => ['', ''],
         };
         if ($titleId === null || $taskClass === '') {

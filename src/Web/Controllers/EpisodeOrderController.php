@@ -244,12 +244,12 @@ final class EpisodeOrderController
     }
 
     /**
-     * Where on a card of Metadata Matches a person pressed Set in Tabularr: `way` for the button in
+     * Where on a card of Metadata Matches a person pressed Set in Tabularr: `panel` for the button in
      * the Tabularr panel, or '' for anywhere else, such as Compare Episodes.
      */
     private static function pressedAt(Request $request): string
     {
-        return $request->getStringInput('at') === 'way' ? 'way' : '';
+        return $request->getStringInput('at') === 'panel' ? 'panel' : '';
     }
 
     /**

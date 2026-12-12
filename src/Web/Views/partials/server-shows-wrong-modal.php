@@ -20,15 +20,15 @@ use App\Web\Presenters\ViewEscape;
  * server's line in the card's warning open: each file the server shows as the wrong episode, as no
  * episode, or as an episode Tabularr cannot tell, in the order the server shows the series in now,
  * with what the server shows for it, and under the list what puts the files right, where Tabularr
- * knows. It reads this one series on this one server when it opens, changes nothing, and has only
- * Close, because only Set Episode Order changes an order, and a card changes one through the panels
- * under its season table.
+ * knows. It reads this one series on this one server when it opens, changes nothing, and closes
+ * from its header like every dialog that only shows something, because only Set Episode Order
+ * changes an order, and a card changes one through the panels under its season table.
  *
  * @var OrderPreview $preview
  * @var string $serverName The name of the media server's connection.
  * @var string $typeLabel The type of the server, such as Jellyfin.
  * @var ModalArt|null $art
- * @var string $fixText What puts the files right, or ''.
+ * @var string $rightText What has the server show the files as the right episode, or ''.
  */
 $art = ($art ?? null) instanceof ModalArt ? $art : null;
 $rows = ServerShowsWrongRow::listOf($preview);
@@ -66,7 +66,7 @@ $unknown = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->s
                         <tbody>
                         <?php foreach ($rows as $row): ?>
                             <tr>
-                                <td class="data-table__mono data-table__fit"><?= ViewEscape::escape($row->file) ?></td>
+                                <td class="data-table__mono data-table__fit"><?= ViewEscape::escape($row->code) ?></td>
                                 <td<?= ValueTitle::attribute($row->holds) ?>><?= ViewEscape::escape($row->holds) ?></td>
                                 <td<?= ValueTitle::attribute($row->shows) ?>><?= ViewEscape::name($row->shows) ?></td>
                                 <?php if ($several): ?><td><?= ViewEscape::name($row->library) ?></td><?php endif; ?>
@@ -79,13 +79,10 @@ $unknown = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->s
                 <?php if ($unknown && ($unlisted = $preview->unlistedText()) !== ''): ?>
                     <?= Callout::html(ViewEscape::escape($unlisted), CalloutTone::Info, Icon::StatusInfo, small: true) ?>
                 <?php endif; ?>
-                <?php if ($fixText !== ''): ?>
-                    <?= Callout::html(ViewEscape::escape($fixText), CalloutTone::Guide, Icon::Guide, small: true) ?>
+                <?php if ($rightText !== ''): ?>
+                    <?= Callout::html(ViewEscape::escape($rightText), CalloutTone::Guide, Icon::Guide, small: true, attributes: ['data-server-shows-right' => '']) ?>
                 <?php endif; ?>
             <?php endif; ?>
-        </div>
-        <div class="modal-footer">
-            <button type="button" class="btn btn--ghost" data-action="modal.remove">Close</button>
         </div>
     </div>
 </div>

@@ -48,7 +48,7 @@ $dates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dat
                     <h2 class="pm-row-title"><?= ViewEscape::name($name) ?></h2>
                     <p class="pm-row-folder"><span data-tooltip="The title's folder"><?= ViewEscape::name(PathNormalizer::baseName($choice->titlePath)) ?></span></p>
                     <p class="pm-row-facts pm-decision">
-                        <span>You set <span class="pm-way__order"><?= ViewEscape::name($line['provider'] . ' ' . $choice->label()) ?></span></span>
+                        <span>You set <span class="pm-chosen__order"><?= ViewEscape::name($line['provider'] . ' ' . $choice->label()) ?></span></span>
                         <span>Set <?= $dates->eventHtml($choice->chosenAt) ?></span>
                         <?php if ($choice->fetchState() === PersonOrderChoice::FETCHING): ?>
                             <span data-order-waiting><?= Spinner::html() ?> Tabularr fetches the episodes of this series in this order</span>

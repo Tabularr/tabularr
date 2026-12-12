@@ -26,14 +26,6 @@
     font-size: var(--text-caption);
 }
 
-/* The Tabularr task that fixes the files a server shows wrong, beside Shown as Wrong, whose run's
-   line takes the button's place. */
-.so-task {
-    display: inline-flex;
-    align-items: center;
-    font-size: var(--text-caption);
-}
-
 /* Each step of the dialog for several stacks its parts as the dialog's body does. */
 .so-step:not([hidden]) {
     display: grid;

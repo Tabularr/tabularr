@@ -9,10 +9,10 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderPanelAction;
 use App\Web\Presenters\EpisodeOrderReach;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderUser;
-use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\EpisodeServerShows;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -107,11 +107,11 @@ final class EpisodeOrderCardRulesTest extends TestCase
         $plex = array_filter($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER);
 
         return match ($panel->action) {
-            EpisodeOrderWayAction::SetInPlex => $server?->line !== $card
+            EpisodeOrderPanelAction::SetInPlex => $server?->line !== $card
                 && in_array($panel->wish, array_filter([$line->plexWish($row->isTvdb($line) ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb), $server->wishes[$card] ?? '']), true),
-            EpisodeOrderWayAction::Rename          => $panel->off !== '' || $tabularr?->line === $card,
-            EpisodeOrderWayAction::RenameInManager => $manager?->line === $card,
-            EpisodeOrderWayAction::WritePlexmatch  => $panel->off !== '' || ($plex !== [] && array_all($plex, static fn(EpisodeOrderUser $user): bool => $user->line === $card)),
+            EpisodeOrderPanelAction::Rename          => $panel->off !== '' || $tabularr?->line === $card,
+            EpisodeOrderPanelAction::RenameInManager => $manager?->line === $card,
+            EpisodeOrderPanelAction::WritePlexmatch  => $panel->off !== '' || ($plex !== [] && array_all($plex, static fn(EpisodeOrderUser $user): bool => $user->line === $card)),
             default                                => true,
         };
     }

@@ -728,62 +728,43 @@ describe("set-episode-order", () => {
     });
 
     /**
-     * EPISODE-MATCHING-WRONG-FILE-DIALOG item 1: an Episode Matching card's line opens the dialog on
-     * the order the server shows now, with every episode listed and the first file the server shows
-     * wrong scrolled into view, and a filter that narrows the list to those files and back, which
-     * shows the step in the server under the list in the Shown as Wrong view alone
-     * (487-EPISODE-ORDER-DIALOG-AND-TEXT 1 f). The order that fixes them is chosen in the New Order
-     * menu, where it carries a tag.
+     * Set Episode Order changes an order and does nothing else, so on the order a server shows now it
+     * scrolls to no file and has no filter of the files the server shows wrong, which have a dialog
+     * of their own.
      */
     describe("on the order a server shows now", () => {
-        const now = (order = "order:a") => `<div class="so-stack so-one" data-set-order-read data-set-order-order="${order}" data-set-order-blocked data-set-order-now>
+        const now = (order = "order:a") => `<div class="so-stack so-one" data-set-order-read data-set-order-order="${order}" data-set-order-blocked>
             ${list("set-episode-order.series-wish", "order:a", [["order:a", "A"], ["order:b", "B"]], ' class="so-new"')}
-            <button data-action="set-episode-order.episodes" data-set-order-filter="" aria-pressed="true" class="segmented-control__item">All</button>
-            <button data-action="set-episode-order.episodes" data-set-order-filter="shown" aria-pressed="false" class="segmented-control__item">Shown as Wrong</button>
-            <table><tbody>
-            <tr data-set-order-change="0" data-set-order-shown="0"><td>S01E01</td></tr>
-            <tr class="is-warning" data-set-order-change="0" data-set-order-shown="1"><td>S01E02</td></tr>
-            <tr class="is-warning" data-set-order-change="0" data-set-order-shown="1"><td>S02E05</td></tr>
-            </tbody></table>
-            <div class="callout callout--guide" data-set-order-in-filter="shown" hidden>Choose Fix Match on the series in Plex.</div></div>`;
+            <div class="so-sum">No Change</div></div>`;
 
-        it("opens from a card's line on the order the server shows now and scrolls the first file shown wrong into view", async () => {
+        it("scrolls to no file when the series is drawn on the order shown now", async () => {
             const scrolled = [];
             window.HTMLElement.prototype.scrollIntoView = function () {
                 scrolled.push(this);
             };
-            const button = opener("9", "now");
-            button.dataset.setOrderMode = "set";
-            button.dataset.setOrderConnection = "plex_main";
-            actions["set-episode-order.open-dialog"](button);
-            expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: {mode: "set", titles: "9", group: "", wish: "now", connection: "plex_main"}}));
-
-            const root = one(9, {wish: "now"});
+            const root = one(9, {wish: "order:a"});
             answers = {9: now()};
             actions["set-episode-order.opened"](root);
             await settle();
-            expect(window.htmx.ajax.mock.calls.at(-1)[1]).toContain("wish=now");
-            const rows = [...document.querySelectorAll("tr[data-set-order-shown]")];
-            expect(scrolled.filter((element) => element.tagName === "TR")).toEqual([rows[1]]);
-            expect(rows.every((one) => !one.hidden)).toBe(true);
+            expect(scrolled.filter((element) => element.tagName === "TR")).toEqual([]);
             delete window.HTMLElement.prototype.scrollIntoView;
         });
 
-        it("narrows the list to the files the server shows wrong and back to every episode", async () => {
-            const root = one(9, {wish: "now"});
-            answers = {9: now()};
+        it("narrows the list only to what a change does, with no filter of the files a server shows wrong", async () => {
+            const root = one(9, {wish: "order:b"});
+            answers = {9: `<div class="so-stack so-one" data-set-order-read data-set-order-order="order:b">
+                <button data-action="set-episode-order.episodes" data-set-order-filter="" aria-pressed="true" class="segmented-control__item">All</button>
+                <button data-action="set-episode-order.episodes" data-set-order-filter="shown" aria-pressed="false" class="segmented-control__item">Old</button>
+                <table><tbody>
+                <tr data-set-order-change="1" data-set-order-wrong="0" data-set-order-mix="0" data-set-order-shown="1"><td>S01E01</td></tr>
+                <tr data-set-order-change="0" data-set-order-wrong="0" data-set-order-mix="0" data-set-order-shown="0"><td>S01E02</td></tr>
+                </tbody></table></div>`};
             actions["set-episode-order.opened"](root);
             await settle();
-            const shownHidden = () => [...document.querySelectorAll("tr[data-set-order-shown]")].map((one) => one.hidden);
-            const step = () => /** @type {HTMLElement} */ (document.querySelector("[data-set-order-in-filter]"));
-            expect(step().hidden).toBe(true);
+            const hidden = () => [...document.querySelectorAll("tr[data-set-order-change]")].map((one) => one.hidden);
 
             actions["set-episode-order.episodes"](document.querySelector("[data-set-order-filter='shown']"));
-            expect(shownHidden()).toEqual([true, false, false]);
-            expect(step().hidden, "The step in the server shows under the files shown wrong.").toBe(false);
-            actions["set-episode-order.episodes"](document.querySelector("[data-set-order-filter='']"));
-            expect(shownHidden()).toEqual([false, false, false]);
-            expect(step().hidden).toBe(true);
+            expect(hidden(), "A filter the dialog does not know shows every episode.").toEqual([false, false]);
         });
     });
 
@@ -1249,13 +1230,13 @@ describe("set-episode-order", () => {
         expect(posted.at(-1)).toEqual({url: "/ui/title/9/set-episode-order/fetch-orders", json: {connection: "plex-1"}});
         expect([button.disabled, button.classList.contains("htmx-request"), button.closest("[data-set-order-unfetched]")?.classList.contains("htmx-request")]).toEqual([true, true, true]);
 
-        answers = {9: `<div data-set-order-read data-set-order-order="now" data-set-order-now><table><tbody><tr data-set-order-shown="1"></tr></tbody></table></div>`};
+        answers = {9: `<div data-set-order-read data-set-order-order="order:a"><table><tbody><tr data-set-order-change="1"></tr></tbody></table></div>`};
         asked = [];
         answer({ok: true, data: {data: {message: "Tabularr fetched the other orders of this series from TMDB and TVDB."}}});
         await settle();
         expect(posted.map(({url}) => url).slice(-2)).toEqual(["/ui/title/9/set-episode-order/fetch-orders", "/ui/set-episode-order/forget"]);
         expect(asked.filter((url) => url.startsWith("/partials/title/9/set-episode-order"))).toHaveLength(1);
-        expect(document.querySelector("[data-set-order-shown='1']")).not.toBeNull();
+        expect(document.querySelector("[data-set-order-change='1']")).not.toBeNull();
         expect(document.querySelector("[data-set-order-unfetched]")).toBeNull();
         expect(document.querySelector("[data-set-order-status]")?.textContent).toContain("fetched the other orders");
     });

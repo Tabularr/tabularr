@@ -34,7 +34,7 @@ $button = $queued === '' ? $preview->buttonLabel() : '';
 <div class="modal-backdrop" id="rename-in-sonarr-modal" data-modal-dismiss="removeModal" data-on-mount="modal.escape">
     <div class="modal-content modal-size--wide" role="dialog" aria-modal="true" aria-labelledby="rename-in-sonarr-title">
         <div class="modal-header">
-            <?= ModalChrome::title(HelpDialog::RenameInSonarr->title(), Icon::EpisodeWayRename, 'rename-in-sonarr-title') ?>
+            <?= ModalChrome::title(HelpDialog::RenameInSonarr->title(), Icon::EpisodeFilesOnDisk, 'rename-in-sonarr-title') ?>
             <div class="modal-header__actions">
                 <?= ModalChrome::help(HelpDialog::RenameInSonarr, $helpTopics ?? null) ?>
                 <?= ModalChrome::close('Close', ['data-action' => 'modal.remove']) ?>

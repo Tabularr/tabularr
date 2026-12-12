@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The words of the Episode Matching area: each group's name, description, and place, a row's label and
- * marks, its season table, its ways out, and what each media server shows.
+ * marks, its season table, the panels of the order it is open on, and what each media server shows.
  */
 final class EpisodeOrderReviewRowTest extends TestCase
 {
@@ -361,7 +361,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
     /**
      * EPISODE-MATCHING-DIALOG-ROWS 6: a server whose only wrong files are specials gets a sentence of
-     * its own, because Tabularr counts no special in an order, so no order fixes them. It names how
+     * its own, because Tabularr counts no special in an order, so no order puts them right. It names how
      * many and the server's own control that matches the series again, and opens no Set. A server
      * with other wrong files keeps its line.
      */
@@ -377,8 +377,8 @@ final class EpisodeOrderReviewRowTest extends TestCase
         ], usedBy: [$plex, $jellyfin, $emby]);
 
         self::assertSame([
-            ['text' => 'Plex Main shows 2 specials as the wrong episode. Tabularr counts no special in an episode order, so no order fixes them, and Fix Match on the series in Plex matches them again', 'connection' => '', 'type' => 'Plex'],
-            ['text' => 'Den shows 1 special as the wrong episode. Tabularr counts no special in an episode order, so no order fixes it, and Identify on the series in Jellyfin matches it again', 'connection' => '', 'type' => 'Jellyfin'],
+            ['text' => 'Plex Main shows 2 specials as the wrong episode. Tabularr counts no special in an episode order, so no order puts them right, and Fix Match on the series in Plex matches them again', 'connection' => '', 'type' => 'Plex'],
+            ['text' => 'Den shows 1 special as the wrong episode. Tabularr counts no special in an episode order, so no order puts it right, and Identify on the series in Jellyfin matches it again', 'connection' => '', 'type' => 'Jellyfin'],
         ], $row->wrongOnServers(), 'Attic says its 3 wrong files in its own cell.');
     }
 

@@ -216,8 +216,8 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $render($off);
         self::assertMatchesRegularExpression('~data-reach="plexmatch">.*?<button type="button" class="btn btn--sm" aria-disabled="true" data-tooltip="No \.plexmatch file was written, because each line would give a file an episode number that another file already has\.">Write \.plexmatch Files</button>~s', $html);
-        self::assertStringNotContainsString('episode-ways/write-plexmatch', $html, 'The button that is off starts nothing.');
-        self::assertStringContainsString('hx-post="/ui/title/5/episode-ways/write-plexmatch"', $render(''), 'With nothing remembered, the button starts the task.');
+        self::assertStringNotContainsString('episode-panels/write-plexmatch', $html, 'The button that is off starts nothing.');
+        self::assertStringContainsString('hx-post="/ui/title/5/episode-panels/write-plexmatch"', $render(''), 'With nothing remembered, the button starts the task.');
     }
 
     /**
@@ -315,14 +315,14 @@ final class ReviewMatchesContentViewTest extends TestCase
     /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG items 1 and 2: a media server that shows files of a series
      * wrong says so in its panel of an open card and in its own column of the season table, on the
-     * row of the order it uses, open or closed, and each is a button that opens that server's Set
-     * Episode Order over the page, on the order the server shows the series in now. It no longer
+     * row of the order it uses, open or closed, and each is a button that opens the dialog of the
+     * files that server shows wrong over the page, which changes nothing. It no longer
      * leaves the page for Media Server Matching, which showed an episode number and nothing to do
      * and lost the person's place. Each server that shows files wrong gets a cell of its own, Plex,
      * Jellyfin, and Emby alike, which puts each count on a line of its own, and the callout under the
      * title repeats none of them.
      */
-    public function testAServerThatShowsFilesWrongOpensItsSetEpisodeOrderInPlace(): void
+    public function testAServerThatShowsFilesWrongOpensTheDialogOfThoseFilesInPlace(): void
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
         $servers = [new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 1, 0, true, 'Plex'), new EpisodeServerShows(6, 'Jellyfin Den', 'jellyfin', 10, 2, 1, false, 'Jellyfin')];
@@ -332,7 +332,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         ];
         $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
         $card = static fn(string $order): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
-        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="now" data-set-order-connection="' . $connection . '" data-tooltip="Shows these files in Set Episode Order in ' . $type . ', and what fixes them."' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
+        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" class="btn btn--link btn--inline" hx-get="/partials/title/5/server-shows-wrong?connection=' . $connection . '" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the files ' . $type . ' shows wrong, and what puts them right."' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
         $plexCell = '<td class="pm-seasons__plex">' . $button('plex_main', 'Plex', "1\u{a0}wrong", ' data-server-shows') . '</td>';
         $jellyfinCell = '<td class="pm-seasons__plex">' . $button('jellyfin_den', 'Jellyfin', "2\u{a0}wrong<br>1\u{a0}missing", ' data-server-shows') . '</td>';
 
@@ -353,7 +353,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     /**
      * A media server whose order has no row in the season table, such as a Plex server whose order
      * Tabularr has not counted, has no cell to say what it shows, so its line stays in the callout
-     * under the card's title as a button that opens its Set Episode Order, while a server whose order
+     * under the card's title as a button that opens the dialog of the files it shows wrong, while a server whose order
      * has a row says its count in its own column and nothing in the callout.
      */
     public function testAServerWhoseOrderHasNoRowKeepsItsLineInTheCallout(): void
@@ -365,7 +365,7 @@ final class ReviewMatchesContentViewTest extends TestCase
             (new EpisodeOrderUser('jellyfin', 'Jellyfin Den', 'Jellyfin Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den'),
         ];
         $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
-        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="now" data-set-order-connection="' . $connection . '" data-tooltip="Shows these files in Set Episode Order in ' . $type . ', and what fixes them."' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
+        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" class="btn btn--link btn--inline" hx-get="/partials/title/5/server-shows-wrong?connection=' . $connection . '" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the files ' . $type . ' shows wrong, and what puts them right."' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
 
         $html = str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => '']));
 
@@ -1437,8 +1437,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('hx-post="/ui/title/2/episode-orders/undo-use" hx-vals="{&quot;service&quot;:&quot;themoviedb&quot;,&quot;order&quot;:&quot;auto&quot;,&quot;from&quot;:&quot;review&quot;,&quot;refill&quot;:&quot;1&quot;}"', $html);
         self::assertStringContainsString('<bdi>שעת נעילה (2022)</bdi>', $html);
         self::assertStringContainsString('<bdi>' . $long . ' (1995)</bdi>', $html);
-        self::assertStringContainsString('You set <span class="pm-way__order"><bdi>TMDB Seasons</bdi></span>', $html);
-        self::assertStringContainsString('You set <span class="pm-way__order"><bdi>TMDB Aired</bdi></span>', $html);
+        self::assertStringContainsString('You set <span class="pm-chosen__order"><bdi>TMDB Seasons</bdi></span>', $html);
+        self::assertStringContainsString('You set <span class="pm-chosen__order"><bdi>TMDB Aired</bdi></span>', $html);
         self::assertSame(2, substr_count($html, '<span>Set <'));
         self::assertLessThan((int) strpos($html, $long), (int) strpos($html, 'שעת נעילה'), 'The newest order set comes first, as the page lists them.');
         self::assertStringNotContainsString('Export Table as CSV', $html, 'The view has no CSV file, as Set in Plex has none.');

@@ -86,10 +86,10 @@ final readonly class EpisodeOrderReach
      * @param string $name The panel's heading, such as Tabularr, the server's name, or Files on Disk.
      * @param string $state {@see DONE}, {@see ACTION}, {@see WORKING}, {@see NOT_NEEDED}, {@see NOT_POSSIBLE}, {@see IN_USE}, {@see NOT_READ}, {@see CHANGE}, or {@see REFRESH}.
      * @param string $why The sentence under the state, '' for none.
-     * @param EpisodeOrderWayAction|null $action The button of an {@see ACTION} panel.
+     * @param EpisodeOrderPanelAction|null $action The button of an {@see ACTION} panel.
      * @param string $logo The logo key of a media server's panel.
-     * @param string $wish The order Set Episode Order opens with, for {@see EpisodeOrderWayAction::SetInPlex}.
-     * @param string $url The page a link opens, for {@see EpisodeOrderWayAction::CorrectOnSite}.
+     * @param string $wish The order Set Episode Order opens with, for {@see EpisodeOrderPanelAction::SetInPlex}.
+     * @param string $url The page a link opens, for {@see EpisodeOrderPanelAction::CorrectOnSite}.
      * @param string $linkLabel The link's tooltip, which says what the link opens, because its words
      *                          name only the site.
      * @param string $warn A sentence that stands before the panel's button, which says what pressing
@@ -110,7 +110,7 @@ final readonly class EpisodeOrderReach
         public string $name,
         public string $state,
         public string $why = '',
-        public ?EpisodeOrderWayAction $action = null,
+        public ?EpisodeOrderPanelAction $action = null,
         public string $logo = '',
         public string $wish = '',
         public string $url = '',

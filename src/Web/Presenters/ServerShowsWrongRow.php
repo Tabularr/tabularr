@@ -16,14 +16,14 @@ use App\MediaServer\EpisodeOrders\ShownAs;
 final readonly class ServerShowsWrongRow
 {
     /**
-     * @param string $file The file's episode code, such as S01E07.
+     * @param string $code The episode code of the file, such as S01E07.
      * @param string $holds The episode title of the episode the file holds, or ''.
      * @param string $shows What the server shows for the file.
      * @param string $shownAs Wrong episode, Missing, or Not known.
      * @param string $library The server's library that lists the file.
      */
     public function __construct(
-        public string $file,
+        public string $code,
         public string $holds,
         public string $shows,
         public string $shownAs,

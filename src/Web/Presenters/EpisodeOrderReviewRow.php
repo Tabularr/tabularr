@@ -355,9 +355,9 @@ final readonly class EpisodeOrderReviewRow
      * of the series' files as the wrong episode or as none, where the order it uses has no row or its
      * column is not drawn, in the words of that server's panel, such as "Plex shows 1 file as the
      * wrong episode", with the key of the server's connection and the name of its type, which the
-     * card's line opens that server's Set Episode Order with. A server Tabularr reads no order of has
+     * card's line opens the dialog of the files that server shows wrong with. A server Tabularr reads no order of has
      * no key, and its line opens nothing. A server whose only wrong files are specials says so in a
-     * sentence of its own, which opens nothing either, because no order fixes a special, and Fix Match
+     * sentence of its own, which opens nothing either, because no order puts a special right, and Fix Match
      * or Identify, which that sentence names, has no place in the table.
      *
      * @return list<array{text: string, connection: string, type: string}>
@@ -619,9 +619,9 @@ final readonly class EpisodeOrderReviewRow
      * What a media server's cell on the row of its order says: how many files it shows as the wrong
      * episode and how many as none, each a value of its own, such as "20 wrong" and "1 missing", which
      * the view puts on lines of their own, with the key
-     * of the server's connection and its type, which the cell opens that server's Set Episode Order
+     * of the server's connection and its type, which the cell opens the dialog of the files that server shows wrong
      * with. A server whose only wrong files are specials says how many, which opens nothing, because no
-     * order fixes a special. A server that shows every file right says All correct, and one Tabularr
+     * order puts a special right. A server that shows every file right says All correct, and one Tabularr
      * holds no read of says Not read yet. Each value holds non-breaking spaces, so a number never
      * stands apart from its word and no value wraps inside itself, except that the specials' value
      * wraps before "wrong", because "1 special wrong" is wider than the column and would otherwise

@@ -183,12 +183,12 @@ final class PlexmatchControllerTest extends TestCase
         self::assertSame(400, $this->controller(self::record())->write(new Request('POST', '/x', [], [], [], []))->getStatusCode());
     }
 
-    public function testAWayOutOfReviewMatchesQueuesItsTaskForTheSeriesFolder(): void
+    public function testAPanelActionOfACardQueuesItsTaskForTheSeriesFolder(): void
     {
         $controller = $this->controller(self::record());
 
-        $plexmatch = $controller->queueWay($this->way('write-plexmatch'));
-        $rename = $controller->queueWay($this->way('rename'));
+        $plexmatch = $controller->queuePanelAction($this->panelAction('write-plexmatch'));
+        $rename = $controller->queuePanelAction($this->panelAction('rename'));
 
         self::assertStringContainsString('Write .plexmatch Files is queued for this series.', $plexmatch->getBody());
         self::assertStringContainsString('role="status"', $plexmatch->getBody());
@@ -200,16 +200,16 @@ final class PlexmatchControllerTest extends TestCase
         ], $this->launched);
     }
 
-    public function testAWayOutThatQueuesNothingIsRefused(): void
+    public function testAPanelActionThatQueuesNothingIsRefused(): void
     {
         $controller = $this->controller(self::record());
 
-        self::assertSame(400, $controller->queueWay($this->way('use-order'))->getStatusCode(), 'Use is a request of its own, not a task.');
-        self::assertSame(400, $controller->queueWay($this->way('nothing'))->getStatusCode());
+        self::assertSame(400, $controller->queuePanelAction($this->panelAction('use-order'))->getStatusCode(), 'Use is a request of its own, not a task.');
+        self::assertSame(400, $controller->queuePanelAction($this->panelAction('nothing'))->getStatusCode());
         self::assertSame([], $this->launched);
 
         $this->refuses = true;
-        self::assertStringContainsString('The library is read only.', $controller->queueWay($this->way('rename'))->getBody());
+        self::assertStringContainsString('The library is read only.', $controller->queuePanelAction($this->panelAction('rename'))->getBody());
     }
 
     public function testTheLiveNoticesOfATaskAreDrawn(): void
@@ -310,9 +310,9 @@ final class PlexmatchControllerTest extends TestCase
         return new Request('GET', '/partials/title/1/plexmatch', [], [], [], ['id' => '1']);
     }
 
-    private function way(string $way): Request
+    private function panelAction(string $action): Request
     {
-        return new Request('POST', '/ui/title/1/episode-ways/' . $way, [], [], [], ['id' => '1', 'way' => $way]);
+        return new Request('POST', '/ui/title/1/episode-panels/' . $action, [], [], [], ['id' => '1', 'action' => $action]);
     }
 
     private function post(): Request

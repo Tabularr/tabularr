@@ -418,7 +418,6 @@ async function readUntilWished(root, part) {
             part.dataset.setOrderUnanswered = "";
         } else {
             showFirst(root, part);
-            showFirstShownWrong(part);
         }
     } while (wish !== part.dataset.setOrderWish && dialog() === root);
     if (unanswered(part)) {
@@ -865,18 +864,6 @@ function showFirst(root, part) {
 }
 
 /**
- * Scrolls the first file the server shows as the wrong episode into view, where the series is drawn
- * on the order the server shows it in now, so a person who opened the dialog from that line on an
- * Episode Matching card sees the file at once among every episode.
- *
- * @param {HTMLElement} part
- */
-function showFirstShownWrong(part) {
-    const row = part.querySelector("[data-set-order-now] tr[data-set-order-shown='1']");
-    row?.scrollIntoView?.({block: "center"});
-}
-
-/**
  * Takes what the dialog was opened with: the filter to show first, the sentence that says why it
  * opened, and the Compare Episodes its Back goes back to.
  *
@@ -977,17 +964,12 @@ function backToCompare(button) {
  */
 function filterEpisodes(button) {
     const filter = String(button.dataset.setOrderFilter);
-    const flag = {change: "setOrderChange", wrong: "setOrderWrong", mix: "setOrderMix", shown: "setOrderShown"}[filter] ?? "";
+    const flag = {change: "setOrderChange", wrong: "setOrderWrong", mix: "setOrderMix"}[filter] ?? "";
     press(button);
     const series = button.closest("[data-set-order-series]");
     for (const row of series?.querySelectorAll("tr[data-set-order-change]") ?? []) {
         if (row instanceof HTMLElement) {
             row.hidden = flag !== "" && row.dataset[flag] !== "1";
-        }
-    }
-    for (const part of series?.querySelectorAll("[data-set-order-in-filter]") ?? []) {
-        if (part instanceof HTMLElement) {
-            part.hidden = part.dataset.setOrderInFilter !== filter;
         }
     }
 }
