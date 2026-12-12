@@ -7,8 +7,8 @@ namespace App\Web\Presenters;
 /**
  * One panel under an Episode Matching card's season table: one place the card's order has to
  * reach, such as Tabularr, a Plex server, or the files on disk, and what that place needs. A panel
- * says Done, a button, Not needed, Not possible, Not counted, Not yet, Not read yet, what the
- * server shows wrong, Change in the server, or Refresh in Plex with its reason, names no order but the card's, which its sentences call "this order", and its button
+ * says Done, a button, Not needed, Not possible, Not counted, Not yet, Not read yet, no chip
+ * where the season table counts what the server shows wrong, Change in the server, or Refresh in Plex with its reason, names no order but the card's, which its sentences call "this order", and its button
  * acts on the card's order alone.
  */
 final readonly class EpisodeOrderReach
@@ -38,10 +38,10 @@ final readonly class EpisodeOrderReach
     public const string NOT_YET = 'not-yet';
 
     /**
-     * The server shows the series in the card's order but does not show every file right. The
-     * panel's chip says what the season table's cell says, from the same count, its sentence says
-     * what the server shows, and its button opens the server's Set Episode Order on the order it
-     * shows now, as the cell does.
+     * The server shows the series in the card's order but does not show every file right, which the
+     * season table's cell counts, so the panel has no chip and repeats no count. Its sentence says
+     * the server shows the series in the order, and its button opens the server's Set Episode Order
+     * on the order it shows now, as the cell does.
      */
     public const string IN_USE = 'in-use';
 
@@ -99,7 +99,6 @@ final readonly class EpisodeOrderReach
      *                       episodes, which the card replaces with the count from the server's own
      *                       list of the order as soon as it has read it.
      * @param string $off Why the button is off, which its tooltip says, '' while it is on.
-     * @param string $chip The words of an {@see IN_USE} panel's chip, the counts its season table cell shows.
      */
     public function __construct(
         public string $place,
@@ -116,7 +115,6 @@ final readonly class EpisodeOrderReach
         public string $typeLabel = '',
         public bool $predicts = false,
         public string $off = '',
-        public string $chip = '',
     ) {}
 
     /**
@@ -144,12 +142,6 @@ final readonly class EpisodeOrderReach
         return clone($this, ['off' => $off]);
     }
 
-    /** The same panel with these words on its chip. */
-    public function withChip(string $chip): self
-    {
-        return clone($this, ['chip' => $chip]);
-    }
-
     /** The same panel with a sentence before its button. */
     public function withWarn(string $warn): self
     {
@@ -165,7 +157,7 @@ final readonly class EpisodeOrderReach
             self::NOT_POSSIBLE => 'Not possible',
             self::NOT_COUNTED  => 'Not counted',
             self::NOT_YET      => 'Not yet',
-            self::IN_USE       => $this->chip !== '' ? $this->chip : 'In use',
+            self::IN_USE       => '',
             self::NOT_READ     => 'Not read yet',
             self::CHANGE       => $this->typeLabel === 'Emby' ? 'Change in Emby' : 'Change in Jellyfin',
             self::REFRESH      => 'Refresh in Plex',

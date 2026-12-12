@@ -229,9 +229,9 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                             <?php elseif ($panel->state === EpisodeOrderReach::WORKING): ?>
                                 <?= Badge::open(BadgeTone::Neutral, attributes: ['data-order-waiting' => true]) . Spinner::html() . 'Working' . Badge::close() ?>
                             <?php elseif ($panel->state !== EpisodeOrderReach::ACTION): ?>
-                                <?php if ($panel->action !== EpisodeOrderWayAction::FetchOrders): ?>
-                                    <?php // A server's chip that counts files it does not show right is orange, as the count in the season table's cell is.?>
-                                    <?= Badge::html($panel->stateWords(), match ($panel->state) { EpisodeOrderReach::NOT_NEEDED, EpisodeOrderReach::NOT_YET, EpisodeOrderReach::NOT_READ => BadgeTone::Neutral, EpisodeOrderReach::IN_USE => BadgeTone::Warning, default => BadgeTone::Info }) ?>
+                                <?php // A server whose files the season table's cell counts has no chip, because a panel repeats no count the table shows.?>
+                                <?php if ($panel->action !== EpisodeOrderWayAction::FetchOrders && $panel->state !== EpisodeOrderReach::IN_USE): ?>
+                                    <?= Badge::html($panel->stateWords(), match ($panel->state) { EpisodeOrderReach::NOT_NEEDED, EpisodeOrderReach::NOT_YET, EpisodeOrderReach::NOT_READ => BadgeTone::Neutral, default => BadgeTone::Info }) ?>
                                 <?php endif; ?>
                             <?php endif; ?>
                             <?php $tabularrPanel = $panel->place === EpisodeOrderReach::TABULARR; ?>

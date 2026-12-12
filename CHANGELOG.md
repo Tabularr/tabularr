@@ -2665,7 +2665,8 @@ All notable changes to this project are documented here. The format follows
 - **UI — A media server's cell on an Episode Matching card says All correct only when it is.** The
   cell said *All correct* where the server showed files as no episode or Tabularr could not tell
   which episode it showed. It now counts them, as *N wrong*, *N missing*, or *N not known*, and the
-  server's panel under the table reads the same count, so the cell and the panel never disagree.
+  server's panel under the table reads the same count, so it never says *Done* or *In use* beside
+  them, and repeats no count the table shows.
 - **UI — Write .plexmatch Files says plainly why it wrote no file.** Where each line would take a
   number that another file has, the card's tooltip and the task's row say "No .plexmatch file was
   written, because each line would give a file an episode number that another file already has."

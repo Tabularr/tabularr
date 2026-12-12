@@ -287,10 +287,10 @@ final class EpisodeOrderReaches
     /**
      * The panel of the order a server shows the series in where it does not show every file right,
      * from the same count as the season table's cell, so the two never disagree: Not read yet where
-     * Tabularr holds no read of the series there, and otherwise a chip with the cell's counts, a
-     * sentence that names the server, as the panel's other sentences do, and says what it shows,
-     * and the button that opens the server's Set Episode Order on the order it shows now, which
-     * the cell opens too, where Tabularr knows the server's connection. The panel of a TVDB order
+     * Tabularr holds no read of the series there, and otherwise no chip and no count, because the
+     * panel repeats no count the table shows, only a sentence that names the server, as the panel's
+     * other sentences do, and the button that opens the server's Set Episode Order on the order it
+     * shows now, which the cell opens too, where Tabularr knows the server's connection. The panel of a TVDB order
      * Plex uses adds what Plex gets from TVDB, as the Done panel of that order says it, because it
      * is about the order Plex uses.
      *
@@ -305,8 +305,7 @@ final class EpisodeOrderReaches
         }
         $opens = $server->connectionKey !== '';
 
-        return $panel(EpisodeOrderReach::IN_USE, $uses . ' It ' . $shows->sentence() . '.' . $fromTvdb, $opens ? EpisodeOrderWayAction::SetInPlex : null, $opens ? self::NOW : '')
-            ->withChip(implode(', ', $shows->problemValues()));
+        return $panel(EpisodeOrderReach::IN_USE, $uses . $fromTvdb, $opens ? EpisodeOrderWayAction::SetInPlex : null, $opens ? self::NOW : '');
     }
 
     /**
