@@ -70,7 +70,7 @@ Some items can be dismissed, and a dismissed item comes back if the problem happ
 
 Folder sizes aren't live. {task:aa11a5b7} measures them on its daily schedule, and *Measure Now* runs {task:82ba9f5d} right away without deleting anything.
 
-When Tabularr cannot read the last measurement, the Trash tile and the line under the tiles say that it could not be read, and *Measure Now* measures the folders again. {page:Settings.Events} shows why the read failed.
+When Tabularr cannot read the last measurement, the *Trash* tile and the line under the tiles say that it could not be read, and *Measure Now* measures the folders again. {page:Settings.Events} shows why the read failed.
 
 ## Version
 
