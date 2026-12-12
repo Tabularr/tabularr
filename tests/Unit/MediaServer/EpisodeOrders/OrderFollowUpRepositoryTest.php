@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
+use App\Core\Utils\RowCast;
 use App\MediaServer\EpisodeOrders\OrderFollowUp;
+use App\MediaServer\EpisodeOrders\OrderFollowUpRepository;
 use App\MediaServer\EpisodeOrders\OrderWaitingFile;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use Tests\Support\EpisodeOrderDatabaseTest;
@@ -47,5 +49,31 @@ final class OrderFollowUpRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertNotNull($file);
         self::assertNull($file->then->date);
         self::assertSame('Swimming', $file->then->title);
+    }
+
+    /**
+     * The Episode Matching card asks {@see OrderFollowUpRepository::nextReads()} which of its series
+     * a server is still applying a new order to, so the read stays on this one table, which holds a
+     * row only while a read is owed and forgets it within 15 minutes. It reads no other table and
+     * sorts nothing, so it stays as quick as the handful of rows it holds.
+     */
+    public function testTheNextReadsOfTheCardsSeriesReadOnlyTheFollowUps(): void
+    {
+        $plan = $this->db->query('EXPLAIN QUERY PLAN SELECT media_title_id, connection_id, next_read_at FROM "runtime"."mediaserver_order_follow_ups" WHERE media_title_id IN (1, 2, 3)');
+        self::assertNotFalse($plan);
+        $details = [];
+        while (($row = $plan->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $details[] = RowCast::string($row['detail'] ?? null);
+        }
+
+        self::assertCount(1, $details, implode("\n", $details));
+        self::assertMatchesRegularExpression('/^(SCAN|SEARCH) (runtime\\.)?mediaserver_order_follow_ups\b/', $details[0]);
+
+        $owed = $this->followUps()->owe(new OrderFollowUp(2, 1, 'server-a', 'show-guid', 0, [], '', ''));
+        self::assertTrue($owed->isSuccess(), $owed->getMessage());
+        $next = $this->followUps()->nextReads([1, 5]);
+        self::assertTrue($next->isSuccess(), $next->getMessage());
+        self::assertSame([1], array_keys($next->getValue()));
+        self::assertSame([2], array_keys($next->getValue()[1]));
     }
 }

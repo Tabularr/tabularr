@@ -14,6 +14,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\TitlePage;
+use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
@@ -26,6 +27,7 @@ use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MediaServer\EpisodeOrders\OrderChange;
 use App\MediaServer\EpisodeOrders\OrderChangeRepository;
+use App\MediaServer\EpisodeOrders\OrderFollowUpRepository;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\MediaServer\EpisodeOrders\ServerShow;
@@ -111,7 +113,32 @@ class EpisodeOrderReview
         private readonly MediaRowEnricher $links,
         private readonly PlexmatchNoLineRepository $plexmatchNoLines,
         private readonly KeptOrderRepository $keptOrders,
+        private readonly OrderFollowUpRepository $followUps,
+        private readonly DateFormatterFactory $dates,
     ) {}
+
+    /**
+     * When Tabularr reads each of these series again on each media server that does not show the order
+     * Set Episode Order set yet, as a time of day, by title and then by the connection's row id, so
+     * the card says that server is still applying the order and shows no count for it. It only
+     * changes what a card says, so a failed read is logged and the cards count as before.
+     *
+     * @param list<int> $titleIds
+     * @return array<int, array<int, string>>
+     */
+    public function applyingOrders(array $titleIds): array
+    {
+        $next = $this->followUps->nextReads($titleIds)->log($this->resultHandler, __METHOD__);
+        $zone = $this->dates->create()->timezone();
+        $applying = [];
+        foreach ($next->isSuccess() ? $next->getValue() : [] as $titleId => $byConnection) {
+            foreach ($byConnection as $connectionId => $at) {
+                $applying[$titleId][$connectionId] = EpisodeServerShows::readAgainAt($at, $zone);
+            }
+        }
+
+        return $applying;
+    }
 
     /**
      * Each series' files whose names hold no episode number, such as `Season 01/The Lonely
@@ -395,6 +422,7 @@ class EpisodeOrderReview
             $byNumber = $this->review->filesKnownByNumberAlone($ids)->log($this->resultHandler, __METHOD__);
             // The files to choose the episodes of only add the card's Choose Episodes button, so a failed read draws the cards without it.
             $toChoose = $this->map->waitingUnmanaged($ids)->log($this->resultHandler, __METHOD__);
+            $applying = $this->applyingOrders($ids);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
@@ -407,7 +435,7 @@ class EpisodeOrderReview
                     $of['files'],
                     $of['listed'],
                     $failures[$titleId] ?? [],
-                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->readsHints($server['service']), ConnectionTypes::find($server['service'])->label ?? '', $diskFiles), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
+                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->readsHints($server['service']), ConnectionTypes::find($server['service'])->label ?? '', $diskFiles, $applying[$titleId][$server['connectionId']] ?? ''), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
                     $manager === '' ? '' : ConnectionTypes::find($manager)->label ?? $manager,
                     $nextEpisodes->isSuccess() ? $nextEpisodes->getValue()[$titleId] ?? null : null,
                     array_map(static fn(array $file): string => $file['path'], $unnumbered[$titleId] ?? []),
@@ -1956,7 +1984,7 @@ class EpisodeOrderReview
             $named = $sonarrDiffers && $state === EpisodeMatchState::Review;
             $sonarrs = EpisodeName::read($file->name);
             // A file Sonarr manages is on the episode Sonarr has it on, so a file name that gives another title is out of date.
-            $outOfDate = $file->managed && $titleInName !== '' && !$sonarrs->generic && EpisodeTitleAgreement::differs($titleInName, [$file->name]);
+            $outOfDate = $file->managed && $titleInName !== '' && EpisodeTitleAgreement::differs($titleInName, [$file->name]);
             $sonarrId = $named && !$sonarrs->generic ? $byName[$sonarrs->key] ?? null : null;
             $rows[] = new EpisodeCompareRow(
                 $file->entryId,

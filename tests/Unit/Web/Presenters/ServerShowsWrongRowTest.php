@@ -170,9 +170,10 @@ final class ServerShowsWrongRowTest extends TestCase
     /**
      * Found on 2026-12-12: the Same chips and the sentence that ends in Rename in Sonarr compared the
      * titles by how alike they were, so a title one word off from Sonarr's read Same beside the card's
-     * offer to rename it, and a generic title of Sonarr's, such as "Episode 1", never differed. They
-     * compare by the rule Rename in Sonarr counts the files by: the words count, and letter case,
-     * punctuation, spacing, and a title cut short do not.
+     * offer to rename it. They compare by the rule Rename in Sonarr counts the files by: the words
+     * count, and letter case, punctuation, spacing, and a title cut short do not. A placeholder title
+     * of Sonarr's, such as "Episode 1", is no Same and offers no rename (owner, 2026-12-12, "Skip
+     * placeholders"), while a placeholder title of the file's differs from Sonarr's real one.
      */
     public function testTheSameChipsAndTheRenameSentenceCompareTitlesByTheRuleRenameInSonarrCountsBy(): void
     {
@@ -182,7 +183,8 @@ final class ServerShowsWrongRowTest extends TestCase
         self::assertSame([false, false, true], $marks($row('The Quicksand Girlfriends', 'The Quicksand Girlfriend', 'The Quicksand Girlfriend')));
         self::assertSame([true, true, false], $marks($row('Star Trek - The Cage', 'Star Trek: The Cage', 'STAR TREK THE CAGE')));
         self::assertSame([true, true, false], $marks($row('The Unbearable Lightness of...', 'The Unbearable Lightness of Being Leonard', 'The Unbearable Lightness of Being Leonard')));
-        self::assertSame([false, false, true], $marks($row('Pilot', 'Episode 1', 'Episode 1')));
+        self::assertSame([false, false, false], $marks($row('Pilot', 'Episode 1', 'Episode 1')));
+        self::assertSame([false, false, true], $marks($row('Episode 1', 'Pilot', 'Pilot')));
     }
 
     /**

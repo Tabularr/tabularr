@@ -3734,6 +3734,7 @@
         "cancel_requested",
         "data-after-options-changed",
         "data-subtitle-part",
+        "fa-spin",
         "notification-event-chevron",
         "otherTrack",
         "preview",

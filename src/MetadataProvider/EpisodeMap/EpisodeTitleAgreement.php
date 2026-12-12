@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MetadataProvider\EpisodeMap;
 
 use App\Core\Utils\TitleNormalizer;
+use App\Library\Merge\PlaceholderEpisodeName;
 
 /**
  * Whether the episode title a file name gives agrees with Sonarr's title of the episode Sonarr
@@ -25,6 +26,11 @@ use App\Core\Utils\TitleNormalizer;
  * The titles compared with are those of every episode the file holds, in their order. A file of
  * several episodes agrees with them joined by " + ", "&", or "and", or with the one title Sonarr
  * writes for the parts of one episode, such as "Pilot" for "Pilot (1)" and "Pilot (2)".
+ *
+ * A title of Sonarr's that is only a placeholder, such as "TBA" or "Episode 5", never makes a file
+ * disagree, because Rename in Sonarr would then write the placeholder over a real title, and Sonarr's
+ * next refresh gives the episode its title. A file whose own title is a placeholder where Sonarr has a
+ * real title still disagrees, because renaming it gives it the real title.
  */
 final class EpisodeTitleAgreement
 {
@@ -37,6 +43,12 @@ final class EpisodeTitleAgreement
         'nine' => '9', 'ten' => '10', 'i' => '1', 'ii' => '2', 'iii' => '3', 'iv' => '4', 'v' => '5', 'vi' => '6', 'vii' => '7',
         'viii' => '8', 'ix' => '9', 'x' => '10',
     ];
+
+    /**
+     * Titles TheTVDB, and so Sonarr, give an episode before its real title is known, folded. "Episode
+     * 5" and its kind in other languages are {@see PlaceholderEpisodeName}'s.
+     */
+    private const array ANNOUNCED = ['tba', 'tbd', 'tbc', 'tobeannounced', 'tobedetermined', 'tobeconfirmed', 'untitled', 'untitledepisode'];
 
     /** The part number in parentheses that Sonarr leaves out of each title of a file of several parts. */
     private const string PARENTHESIZED_PART = '/\s*\(\d+\)\s*$/';
@@ -58,14 +70,31 @@ final class EpisodeTitleAgreement
     }
 
     /**
-     * Whether the file's title and the titles of its episodes disagree, which needs both: a file
-     * name that gives no title, or an episode with no title, compares nothing.
+     * Whether the file's title and Sonarr's titles of its episodes disagree, which needs both: a file
+     * name that gives no title, or an episode with no title, compares nothing, and so does an episode
+     * whose title is only a placeholder.
      *
      * @param list<string> $titles The title of each episode the file holds, in their order.
      */
     public static function differs(string $fileTitle, array $titles): bool
     {
-        return self::fileFold($fileTitle) !== '' && self::told($titles) && !self::agrees($fileTitle, $titles);
+        return self::fileFold($fileTitle) !== '' && self::told($titles)
+            && !array_any($titles, self::placeholder(...)) && !self::agrees($fileTitle, $titles);
+    }
+
+    /**
+     * Whether a title only stands in for one not known yet: "TBA", "TBD", "TBC", or one of them spelled
+     * out, "Untitled" alone, or the word for an episode with its number, as "Episode 5", "Season 2,
+     * Episode 8", "Folge 12", or "S01E05". A number alone, as "1984", is a title.
+     */
+    public static function placeholder(string $title): bool
+    {
+        $title = trim($title);
+        if (in_array(self::fold($title), self::ANNOUNCED, true)) {
+            return true;
+        }
+
+        return preg_match('/^#?\p{Nd}+\.?$/u', $title) !== 1 && PlaceholderEpisodeName::is($title);
     }
 
     /** The file's title folded, without the "..." of a title cut short, so its start is compared. */

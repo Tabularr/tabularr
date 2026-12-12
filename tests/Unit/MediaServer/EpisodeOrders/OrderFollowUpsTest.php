@@ -74,7 +74,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
             self::assertSame(1, $this->service()->run());
             self::assertSame(1, $this->owed(), 'The files still wait after read ' . $read . '.');
             self::assertSame(
-                'Plex does not show 3 files in the new order yet, so Tabularr reads the series again 1, 5, and 15 minutes after the change',
+                'Plex is still applying the new order, so Tabularr reads the series again 1, 5, and 15 minutes after the change',
                 $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue()?->outcome,
             );
             $this->due();

@@ -45,9 +45,11 @@ final readonly class EpisodeOrderReach
 
     /**
      * The server shows the series in the card's order but does not show every file right, which the
-     * season table's cell counts, so the panel has no chip and repeats no count. Its sentence says
-     * the server shows the series in the order, and it has no button, because the order is set
-     * there, and the cell opens the dialog of the files the server shows wrong.
+     * season table's cell counts, or it is still applying the order, which the cell says. The panel's
+     * chip says Set, with the icon of an episode order and not Done's check, because the order is set
+     * there and only Done says every file is right, and it repeats no count. Its sentence says the
+     * server shows the series in the order, and it has no button, because the order is set there, and
+     * the cell opens the dialog of the files the server shows wrong.
      */
     public const string IN_USE = 'in-use';
 
@@ -176,7 +178,7 @@ final readonly class EpisodeOrderReach
             self::NOT_COUNTED  => 'Not counted',
             self::NOT_YET      => 'Not yet',
             self::NOT_KNOWN    => 'Not known',
-            self::IN_USE       => '',
+            self::IN_USE       => 'Set',
             self::NOT_READ     => 'Not read yet',
             self::CHANGE       => $this->typeLabel === 'Emby' ? 'Change in Emby' : 'Change in Jellyfin',
             self::REFRESH      => 'Refresh in Plex',

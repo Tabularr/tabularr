@@ -46,10 +46,13 @@ use App\Web\Presenters\ViewEscape;
  * @var string $typeLabel The type of the server, such as Jellyfin.
  * @var ModalArt|null $art
  * @var string $rightText What has the server show the files as the right episode, or ''.
+ * @var string $applying That the server is still applying the order Set Episode Order set, and when
+ *                       Tabularr reads the series again, '' when it is not, in which case the dialog lists nothing.
  * @var string|null $shownOrder The order the server shows the series in, as `service|value`, which Choose Episodes opens on, or ''.
  */
 $art = ($art ?? null) instanceof ModalArt ? $art : null;
 $shownOrder = isset($shownOrder) && is_string($shownOrder) ? $shownOrder : '';
+$applying ??= '';
 $all = ServerShowsWrongRow::allOf($preview);
 $rows = array_values(array_filter($all, static fn(ServerShowsWrongRow $row): bool => $row->problem));
 $several = count(array_unique(array_map(static fn(ServerShowsWrongRow $row): string => $row->library, $all))) > 1;
@@ -58,7 +61,11 @@ $managed = array_any($all, static fn(ServerShowsWrongRow $row): bool => $row->so
 $server = $serverName !== '' ? $serverName : $typeLabel;
 $title = ServerShowsWrongRow::title($rows, $typeLabel, $preview);
 // The title's icon says the same as the title: a check where the server shows every file right, a warning otherwise.
-$titleIcon = $rows === [] && $preview->problem === '' && $preview->plan !== null && $preview->plan->notHeld === 0 ? Icon::StatusSuccess : Icon::StatusWarning;
+$titleIcon = match (true) {
+    $applying !== '' => Icon::StatusInfo,
+    $rows === [] && $preview->problem === '' && $preview->plan !== null && $preview->plan->notHeld === 0 => Icon::StatusSuccess,
+    default => Icon::StatusWarning,
+};
 $unknown = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->shownAs === ServerShowsWrongRow::NOT_KNOWN && $row->why === '');
 // A Not known file with no other reason is one the server shows by no episode ID, as Emby shows each file by its file name.
 $noIds = count(array_filter($rows, static fn(ServerShowsWrongRow $row): bool => $row->shownAs === ServerShowsWrongRow::NOT_KNOWN && $row->why === ''));
@@ -104,7 +111,9 @@ $same = Badge::html('Same', BadgeTone::Muted, small: true, attributes: ['data-sa
             </div>
         <?php endif; ?>
         <div class="modal-body modal-body--scrollable">
-            <?php if ($preview->problem !== ''): ?>
+            <?php if ($applying !== ''): ?>
+                <?= Callout::html(ViewEscape::escape($applying), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-applying' => '']) ?>
+            <?php elseif ($preview->problem !== ''): ?>
                 <?= Callout::html(ViewEscape::escape($preview->problem), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
             <?php elseif ($rows === [] && $preview->plan !== null && $notHeld === 0): ?>
                 <p><?= ViewEscape::escape($server . ' now shows every file of this series as the right episode.') ?></p>

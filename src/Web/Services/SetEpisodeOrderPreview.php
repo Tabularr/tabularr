@@ -223,8 +223,22 @@ class SetEpisodeOrderPreview
             return null;
         }
         $plan = $this->keptShownNow($connection, $titleId, $read);
+        $shows = $plan === null ? null : EpisodeServerShows::ofKeptRead($plan, $connection->name, OrderServer::labelOf($connection), $rowId->getValue(), $connection->type, $this->review->readsHints($connection->type));
+        $at = $shows === null ? '' : $this->applyingAt($connection, $titleId);
 
-        return $plan === null ? null : EpisodeServerShows::ofKeptRead($plan, $connection->name, OrderServer::labelOf($connection), $rowId->getValue(), $connection->type, $this->review->readsHints($connection->type));
+        return $shows === null || $at === '' ? $shows : $shows->withApplying($at);
+    }
+
+    /**
+     * When Tabularr reads the series again on the server while the server does not show the order
+     * Set Episode Order set yet, as a time of day, '' when it does, so the cell and the dialog of the
+     * files the server shows wrong say that the server is still applying the order and count nothing.
+     */
+    public function applyingAt(Connection $connection, int $titleId): string
+    {
+        $rowId = $this->connections->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
+
+        return $rowId->isFailure() ? '' : $this->review->applyingOrders([$titleId])[$titleId][$rowId->getValue()] ?? '';
     }
 
     /**
