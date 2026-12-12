@@ -2659,7 +2659,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Media Table — An Auto or Fit Content column widens when a live update changes a row.** With
+- **UI — An Auto or Fit Content column widens when a live update changes a row.** With
   *Auto-expand Columns* on, a row that a live update replaces, such as a file that gained subtitle
   tracks, now widens its columns as a page of rows that arrives does, an *Auto* column up to its
   maximum, where before *Subtitle Format* kept its width and cut the file's new formats.
