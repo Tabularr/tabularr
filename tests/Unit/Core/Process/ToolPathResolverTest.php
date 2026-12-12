@@ -254,12 +254,12 @@ final class ToolPathResolverTest extends TestCase
         }
     }
 
-    /** A runnable file named as the platform requires, on PATH or in the managed dir. */
+    /** A runnable file named as the platform requires, on PATH or in the managed dir, which holds something as a program does. */
     private function plant(string $name, string $subdirectory = ''): string
     {
         $dir = $subdirectory === '' ? $this->binDir : $this->binDir . DIRECTORY_SEPARATOR . $subdirectory;
         $path = $dir . DIRECTORY_SEPARATOR . $name . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');
-        file_put_contents($path, '');
+        file_put_contents($path, 'program');
         chmod($path, 0o755);
 
         return (string) realpath($path);

@@ -241,6 +241,25 @@ final class ToolLocatorTest extends TestCase
         self::assertSame($managed, $located?->path);
     }
 
+    /**
+     * The app's own copy that an antivirus emptied rather than removed cannot run, so it falls
+     * through to the copy on `PATH` as a missing one does, and Install External Tools puts it back.
+     */
+    public function testAnEmptiedManagedCopyFallsThroughToPath(): void
+    {
+        $onPath = $this->plant('ffmpeg');
+        $managed = $this->plantIn($this->managedDir(), 'ffmpeg');
+        file_put_contents($managed, '');
+
+        $located = (new ToolLocator(
+            ToolPaths::settings([]),
+            ManagedTools::at(['ffmpeg' => $managed]),
+            [],
+        ))->locate(ExternalTool::Ffmpeg);
+
+        self::assertSame($onPath, $located?->path);
+    }
+
     /** A managed path that has not actually been installed yet is ignored, not returned. */
     public function testAManagedPathThatDoesNotExistFallsThroughToPath(): void
     {
@@ -455,7 +474,8 @@ final class ToolLocatorTest extends TestCase
     {
         $path = $directory . DIRECTORY_SEPARATOR . $name
             . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');
-        file_put_contents($path, '');
+        // A program holds something, because the app's own copy is not one when it is empty.
+        file_put_contents($path, 'program');
         chmod($path, 0o755);
 
         return (string) realpath($path);

@@ -145,7 +145,7 @@ final class ToolInventoryTest extends TestCase
     {
         $this->writeMarker(ToolPackage::MediaInfo, '26.05');
         $own = ManagedToolPaths::packageDir(ToolPackage::MediaInfo) . DIRECTORY_SEPARATOR . 'mediainfo.exe';
-        file_put_contents($own, '');
+        file_put_contents($own, 'program');
         chmod($own, 0o755);
         $this->plant('mediainfo');
         $custom = $this->binDir . DIRECTORY_SEPARATOR . 'mediainfo' . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');

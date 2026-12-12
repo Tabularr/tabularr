@@ -168,8 +168,10 @@ final class ToolLocator
      */
     private function locateUnconfigured(ExternalTool $tool): ?ToolLocation
     {
+        // An antivirus can empty the app's own copy rather than remove it, and an empty file is no
+        // program, so it falls through as a missing copy does and Install External Tools puts it back.
         $managed = $this->managedTools->pathFor($tool);
-        if ($managed !== null && $this->isRunnable($managed)) {
+        if ($managed !== null && $this->isRunnable($managed) && (int) @filesize($managed) > 0) {
             return new ToolLocation($this->canonical($managed), ToolSource::Managed);
         }
 
