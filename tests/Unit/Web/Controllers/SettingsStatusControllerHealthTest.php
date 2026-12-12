@@ -103,7 +103,7 @@ final class SettingsStatusControllerHealthTest extends TestCase
         // The dismissed item is still there, so the section says it is hidden rather than that no
         // problem was detected.
         self::assertStringNotContainsString('No problems detected', $response->getBody());
-        self::assertStringContainsString('No problems are listed, because the 1 item you dismissed is hidden.', $response->getBody());
+        self::assertStringContainsString('1 item you dismissed is hidden.', $response->getBody());
         self::assertStringContainsString('id="topbar-health"', $response->getBody());
         self::assertStringContainsString('hx-swap-oob="true"', $response->getBody());
         self::assertStringContainsString('hidden', $response->getBody());

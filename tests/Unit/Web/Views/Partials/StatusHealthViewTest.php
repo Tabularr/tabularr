@@ -96,7 +96,7 @@ final class StatusHealthViewTest extends TestCase
         $hidden = $this->xpath($this->render([], ['healthDismissed' => 2]));
         self::assertSame(0, $this->queryCount($hidden, '//p[contains(@class, "status-health-ok")]/span[normalize-space()="No problems detected."]'));
         self::assertSame(0, $this->queryCount($hidden, '//p[contains(@class, "status-health-ok")]/i[contains(@class, "fa-circle-check")]'));
-        self::assertSame('No problems are listed, because the 2 items you dismissed are hidden.', $this->text($hidden, '//p[contains(@class, "status-health-ok--dismissed")]/span'));
+        self::assertSame('No problems are listed.', $this->text($hidden, '//p[contains(@class, "status-health-ok--dismissed")]/span'));
         self::assertStringStartsWith('Nothing needs attention. 2 items you dismissed are hidden.', $this->text($hidden, $description));
 
         $beside = $this->xpath($this->render([$this->warning()], ['healthDismissed' => 1]));

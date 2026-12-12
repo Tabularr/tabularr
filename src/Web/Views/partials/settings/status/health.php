@@ -32,8 +32,9 @@ use App\Web\Services\HeldLibrariesAnswers;
  * is-working does on a page drawn while another request's action still runs. A check that could
  * not read what it looks at is a muted row, counted apart from the items that need attention.
  * The card is one green line only when every check answered, found nothing, and no item is
- * hidden by a dismissal, and otherwise an empty list says how many dismissed items it hides,
- * because a dismissed item is still there. The whole section
+ * hidden by a dismissal, because a dismissed item is still there. An empty list that hides
+ * dismissed items says only that no problems are listed, and the header counts what it hides.
+ * The whole section
  * swaps, header included, because the header's sentence counts the items and a dismiss
  * changes the count. The controller renders it for the page and again for the two
  * actions, so a Clear or a Dismiss swaps the same markup back in without a reload.
@@ -184,9 +185,7 @@ if ($actionNote !== '') {
         <?php elseif ($issues === []): ?>
             <p class="status-health-ok status-health-ok--dismissed">
                 <?= Icon::StatusInfo->html(); ?>
-                <span><?= ViewEscape::escape($dismissedCount === 1
-                        ? 'No problems are listed, because the 1 item you dismissed is hidden.'
-                        : 'No problems are listed, because the ' . CountFormatter::format($dismissedCount) . ' items you dismissed are hidden.') ?></span>
+                <span>No problems are listed.</span>
             </p>
         <?php else: ?>
             <ul class="status-health-list">

@@ -101,8 +101,8 @@ header counts it apart, the top bar keeps a gray badge while it is the only row,
 
 Settings → Status says "No problems detected." only when every check answered, found nothing,
 and no current issue is hidden by a dismissal. `SystemHealthService::report()` counts the
-dismissed issues, and while any is hidden the header says how many and an empty list says that
-the items you dismissed are hidden, because a dismissed issue is still there.
+dismissed issues, and while any is hidden the header says how many and an empty list says only
+"No problems are listed.", because a dismissed issue is still there.
 
 An issue may carry `commands`, the shell commands its fix runs, one per line. Settings →
 Status shows them under the message for copying, and the API leaves them out, because the
