@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\Models\MediaManagerFileRename;
+use App\MediaManager\MediaManagerNoItemReason;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeMap\FileNamedOtherwise;
 use App\Tasks\Execution\TaskHandler;
@@ -44,6 +45,9 @@ final class RenameInSonarrTest extends TestCase
 
     /** @var list<array<array-key, mixed>> */
     private array $launched = [];
+
+    /** @var Result<mixed>|null What Sonarr answers about the series, or null where it holds it. */
+    private ?Result $resolved = null;
 
     public function testTheListHoldsSonarrsNewNameAndTheNameItKeeps(): void
     {
@@ -86,10 +90,42 @@ final class RenameInSonarrTest extends TestCase
     public function testRenameStartsTheTaskOnTheListedFilesAlone(): void
     {
         $this->files = [self::file(102, 'S01E02 - Bo Fight.mkv'), self::file(103, 'S01E03 - Barefoot Pedaler.mkv')];
+        $this->plan = [self::FOLDER . 'S01E02 - Bo Fight.mkv' => MediaManagerFileRename::rename(9, self::FOLDER . 'S01E02 - Bo Fight.mkv', self::FOLDER . 'S01E02 - The Quicksand Girlfriend.mkv')];
 
-        self::assertTrue($this->service()->start(1, [102, 555])->isSuccess());
-        self::assertSame([['task_key' => (new TaskRegistry())->keyFor(RenameFilesInMediaManager::class), 'media_file_ids' => [102], 'trigger_source' => 'manual']], $this->launched, 'A file the dialog does not cover is never sent.');
+        self::assertTrue($this->service()->start(1, [102, 103, 555])->isSuccess());
+        self::assertSame([['task_key' => (new TaskRegistry())->keyFor(RenameFilesInMediaManager::class), 'media_file_ids' => [102], 'trigger_source' => 'manual']], $this->launched, 'A file the dialog does not cover, or whose name Sonarr keeps, is never sent.');
         self::assertTrue($this->service()->start(1, [555])->isInvalidArgumentFailure());
+    }
+
+    /**
+     * A series deleted in Sonarr since the last sync is one Sonarr answers it does not hold, so the
+     * dialog says so, never that Sonarr did not answer, and offers no rename.
+     */
+    public function testASeriesSonarrNoLongerHoldsSaysSo(): void
+    {
+        $this->files = [self::file(102, 'S01E02 - Bo Fight.mkv')];
+        $this->resolved = Result::commandFailure('Sonarr does not hold this series.')->withFailureReason(MediaManagerNoItemReason::NotMatched);
+
+        self::assertSame([RenameInSonarrPreview::NOT_HELD, ''], [$this->preview()->emptyText(), $this->preview()->buttonLabel()]);
+        self::assertTrue($this->service()->start(1, [102])->isFailure());
+        self::assertSame([], $this->launched, 'Nothing is renamed in a Sonarr that no longer holds the series.');
+    }
+
+    /**
+     * A second tab listed a file before a person decided, in this tab, that it holds another episode
+     * than the one Sonarr has it under. Its Rename names the file, and the file is left, because
+     * Sonarr would give it the name of the wrong episode, as the dialog drawn now would not list it.
+     */
+    public function testRenameLeavesAFileTheListOfAnotherTabHeldBeforeAPersonDecided(): void
+    {
+        $this->files = [self::file(102, 'S01E02 - Bo Fight.mkv', chosen: 'Bo Fight'), self::file(104, 'S01E04 - Pilot Light.mkv')];
+        $this->plan = [
+            self::FOLDER . 'S01E02 - Bo Fight.mkv'    => MediaManagerFileRename::rename(9, self::FOLDER . 'S01E02 - Bo Fight.mkv', self::FOLDER . 'S01E02 - The Quicksand Girlfriend.mkv'),
+            self::FOLDER . 'S01E04 - Pilot Light.mkv' => MediaManagerFileRename::rename(10, self::FOLDER . 'S01E04 - Pilot Light.mkv', self::FOLDER . 'S01E04 - Spooky Endings.mkv'),
+        ];
+
+        self::assertTrue($this->service()->start(1, [102, 104])->isSuccess());
+        self::assertSame([[104]], array_map(static fn(array $launch): mixed => $launch['media_file_ids'], $this->launched), 'Only the file Sonarr would name for its own episode is renamed.');
     }
 
     private function preview(): RenameInSonarrPreview
@@ -111,7 +147,7 @@ final class RenameInSonarrTest extends TestCase
         self::assertNotNull($meta);
         $context = new ServarrContext($meta, '/tv/Happy Endings (2011)', 'http://host', 'key', 1, 'Sonarr');
         $processor = self::createStub(ServarrProcessor::class);
-        $processor->method('resolveTitle')->willReturn(Result::successWithObject(new ServarrTitleRef($context, 34)));
+        $processor->method('resolveTitle')->willReturnCallback(fn(): Result => $this->resolved ?? Result::successWithObject(new ServarrTitleRef($context, 34)));
         $planner = self::createStub(ServarrFileRenameProcessor::class);
         $planner->method('plan')->willReturnCallback(fn(): Result => $this->plan === null ? Result::commandFailure('Could not read the rename suggestions.') : Result::successWithArray($this->plan));
         $commands = MediaManagerPorts::servarrCommands($processor, self::createStub(ServarrCommandProcessor::class), $planner);

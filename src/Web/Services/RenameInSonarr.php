@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerFileRenamer;
+use App\MediaManager\MediaManagerNoItemReason;
 use App\MediaManager\MediaManagerFileRenamers;
 use App\MediaManager\MediaManagerTitles;
 use App\MediaManager\Models\MediaManagerRenameAdjustments;
@@ -61,6 +62,10 @@ final readonly class RenameInSonarr
         }
         $first = $files->getValue()[0];
         $resolved = $this->titles->resolveTitle($this->titlePaths->getTitlePath($first->path))->log($this->resultHandler, __METHOD__);
+        if ($resolved->getFailureReason() === MediaManagerNoItemReason::NotMatched) {
+            // Sonarr answered that it holds no such series, as after a person deleted it there since the last sync.
+            return Result::successWithObject(RenameInSonarrPreview::notHeld(), 'Sonarr no longer holds the series.', LogLevel::Notice);
+        }
         $renamer = $resolved->isSuccess() ? $this->renamers->forType($resolved->getValue()->type()) : null;
         if (!$renamer instanceof MediaManagerFileRenamer) {
             return Result::successWithObject(RenameInSonarrPreview::noAnswer(), 'Sonarr gave no title to rename in.', LogLevel::Notice);
@@ -89,22 +94,24 @@ final readonly class RenameInSonarr
     }
 
     /**
-     * Starts Rename Files in Media Manager on these files of the series, among those Rename in
-     * Sonarr covers, never on another file of it.
+     * Starts Rename Files in Media Manager on these files of the series, among those the dialog
+     * would list now, never on another file of it. It asks Sonarr again, because the list the
+     * person saw can be older than a decision made since in another tab, and a file decided to hold
+     * another episode than the one Sonarr has it under would take the name of the wrong episode.
      *
      * @param list<int> $fileIds
      * @return Result<mixed>
      */
     public function start(int $titleId, array $fileIds): Result
     {
-        $files = $this->files($titleId);
-        if ($files->isFailure()) {
-            return $files;
+        $preview = $this->preview($titleId);
+        if ($preview->isFailure()) {
+            return $preview;
         }
-        $covered = array_map(static fn(FileNamedOtherwise $file): int => $file->fileId, $files->getValue());
-        $ids = array_values(array_intersect($covered, $fileIds));
+        $now = $preview->getValue();
+        $ids = array_values(array_intersect($now->renamedIds(), $fileIds));
         if ($ids === []) {
-            return Result::invalidArgumentFailure('No file of this series is left to rename in Sonarr.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure($now->emptyText() !== '' ? $now->emptyText() : 'No file of this series is left to rename in Sonarr.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
 
         return $this->taskHandler->launch([
