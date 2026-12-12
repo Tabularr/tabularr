@@ -73,6 +73,26 @@ final class ToolStatusRowHeadingTest extends TestCase
     }
 
     /** @param list<array<string, mixed>> $rows */
+    /**
+     * A program that is there but empty is not missing, so its row says it is an empty file, and
+     * a program that is missing beside it is still named as not found.
+     */
+    public function testAnEmptyProgramIsNamedAsAnEmptyFileRatherThanAsNotFound(): void
+    {
+        $html = $this->render([$this->row('MKVToolNix', ['runnable' => false, 'missing' => 'mkvextract', 'empty' => 'mkvmerge', 'resolvedPath' => '', 'actionable' => true])]);
+
+        $found = $this->xpath($html)->query('//div[@data-tool-package]/div[contains(@class, "settings-row-key")]/span[contains(@class, "settings-row-desc")]');
+        self::assertNotFalse($found);
+        $lines = [];
+        foreach ($found as $line) {
+            $lines[] = trim($line->textContent);
+        }
+        self::assertSame([
+            'These programs are empty files, so they cannot run: mkvmerge.',
+            'Tabularr cannot find these programs: mkvextract.',
+        ], $lines);
+    }
+
     private function render(array $rows): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/settings-managed-tools.php', [
