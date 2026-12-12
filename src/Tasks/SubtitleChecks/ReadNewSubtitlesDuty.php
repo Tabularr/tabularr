@@ -10,7 +10,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRepository;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
-use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsService;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFactsRules;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
@@ -62,7 +62,7 @@ final class ReadNewSubtitlesDuty implements BackgroundDuty
     public function __construct(
         private readonly NewSubtitleAlertRepository $alerts,
         private readonly SubtitleChecks $checks,
-        private readonly SubtitleContentFactsService $facts,
+        private readonly SubtitleFactsRules $rules,
         private readonly ActiveLibraryScans $scans,
         private readonly TaskHandler $taskHandler,
         private readonly TaskRegistry $taskRegistry,
@@ -102,7 +102,7 @@ final class ReadNewSubtitlesDuty implements BackgroundDuty
         if ($latest->isFailure()) {
             return Result::noOp();
         }
-        $rulesKey = $this->facts->rulesKey();
+        $rulesKey = $this->rules->key();
         $state = implode('|', [$latest->getValue(), $rulesKey, implode(',', $settings->languages), $settings->listNoLanguage ? '1' : '0']);
         if ($state === $this->settled && $this->lastLook !== null && $now - $this->lastLook < self::LOOK_AGAIN_SECONDS) {
             return Result::noOp();

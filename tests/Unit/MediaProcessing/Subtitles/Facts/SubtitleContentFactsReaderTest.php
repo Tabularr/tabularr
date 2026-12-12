@@ -9,6 +9,7 @@ use App\Core\Utils\DisplayUtils;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsReader;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFactsRules;
 use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\CueListLoaderFactory;
@@ -35,7 +36,7 @@ final class SubtitleContentFactsReaderTest extends TestCase
         $config->method('getAppDir')->willReturn($appDir ?? dirname(__DIR__, 5));
         [$preview] = SubtitleCleanerFactory::pipeline($config, self::createStub(DisplayUtils::class));
 
-        return new SubtitleContentFactsReader(CueListLoaderFactory::real(), $preview, TextLanguageDetectorFactory::real(), new SubtitleFixChecks((new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview), $config);
+        return new SubtitleContentFactsReader(CueListLoaderFactory::real(), $preview, TextLanguageDetectorFactory::real(), new SubtitleFixChecks((new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview), new SubtitleFactsRules($config));
     }
 
     public function testAnSrtGivesItsCueExtentsAndTheCleanersCount(): void
@@ -320,9 +321,9 @@ Subtitling: Example Media Group
     {
         $key = $this->reader()->rulesKey();
 
-        self::assertStringStartsWith(SubtitleContentFactsReader::VERSION . ':', $key);
+        self::assertStringStartsWith(SubtitleFactsRules::VERSION . ':', $key);
         self::assertSame($key, $this->reader()->rulesKey());
-        self::assertSame(SubtitleContentFactsReader::VERSION . ':none', $this->reader(sys_get_temp_dir() . '/no-such-app-' . bin2hex(random_bytes(4)))->rulesKey());
+        self::assertSame(SubtitleFactsRules::VERSION . ':none', $this->reader(sys_get_temp_dir() . '/no-such-app-' . bin2hex(random_bytes(4)))->rulesKey());
     }
 
     /**

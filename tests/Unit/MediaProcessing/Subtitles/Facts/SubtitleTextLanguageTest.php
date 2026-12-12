@@ -11,6 +11,7 @@ use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsReader;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFactsRules;
 use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTextLanguage;
@@ -149,7 +150,7 @@ final class SubtitleTextLanguageTest extends TestCase
         $config->method('getAppDir')->willReturn(dirname(__DIR__, 5));
         [$preview] = SubtitleCleanerFactory::pipeline($config, self::createStub(DisplayUtils::class));
 
-        return new SubtitleContentFactsReader(CueListLoaderFactory::real(), $preview, TextLanguageDetectorFactory::real(), new SubtitleFixChecks((new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview), $config);
+        return new SubtitleContentFactsReader(CueListLoaderFactory::real(), $preview, TextLanguageDetectorFactory::real(), new SubtitleFixChecks((new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview), new SubtitleFactsRules($config));
     }
 
     /**

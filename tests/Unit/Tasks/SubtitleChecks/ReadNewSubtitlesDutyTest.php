@@ -11,6 +11,7 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRepository;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSettings;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsService;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFactsRules;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
@@ -151,6 +152,22 @@ final class ReadNewSubtitlesDutyTest extends TestCase
         self::assertFalse($duty->tick()->isFailure());
     }
 
+    /**
+     * The duty runs in the background runner for the life of the process, and it needs only the key
+     * of the rules the facts were read under, so it takes nothing that reads a subtitle. The reader
+     * and its cleaner, language detector, and checks cost the runner about 3 MB it never used.
+     */
+    public function testTheDutyTakesNothingThatReadsASubtitle(): void
+    {
+        $types = array_map(
+            static fn(\ReflectionParameter $parameter): string => (string) $parameter->getType(),
+            (new \ReflectionMethod(ReadNewSubtitlesDuty::class, '__construct'))->getParameters(),
+        );
+
+        self::assertNotContains(SubtitleContentFactsService::class, $types);
+        self::assertContains(SubtitleFactsRules::class, $types);
+    }
+
     private function duty(): ReadNewSubtitlesDuty
     {
         $alerts = $this->createStub(NewSubtitleAlertRepository::class);
@@ -162,8 +179,9 @@ final class ReadNewSubtitlesDutyTest extends TestCase
         });
         $checks = $this->createStub(SubtitleChecks::class);
         $checks->method('settings')->willReturnCallback(fn(): NewSubtitleSettings => new NewSubtitleSettings($this->listing, ['EN'], true, false));
-        $facts = $this->createStub(SubtitleContentFactsService::class);
-        $facts->method('rulesKey')->willReturn('rules');
+        $config = $this->createStub(\App\Config\Config::class);
+        $config->method('getAppDir')->willReturn(dirname(__DIR__, 4));
+        $facts = new SubtitleFactsRules($config);
         $scans = $this->createStub(ActiveLibraryScans::class);
         $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
         $jobs = $this->createStub(TaskJobRepository::class);

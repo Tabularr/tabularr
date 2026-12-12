@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows
   background runner held as much of the database in memory as the folder view uses, though it never
   shows the folder view, and kept it once it had stored the episode order groups. It now keeps at
   most 8 MB of the database in memory, whatever Library Cache Size says, and its work takes no longer.
+  It also no longer loads the code that reads subtitles only to check whether New Subtitles waits
+  for a read, which saves about 3 MB on any library.
 
 ## [0.2.0-beta] - 2026-12-12
 
