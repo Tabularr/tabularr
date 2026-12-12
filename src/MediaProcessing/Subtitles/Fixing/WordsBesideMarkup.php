@@ -50,6 +50,18 @@ final class WordsBesideMarkup
         return $before === $after || self::joints($after) <= self::joints($before) ? $after : $before;
     }
 
+    /** Whether a text ends with a word, as text right before markup reads it, which the brace repair asks too. */
+    public static function wordEndsAt(string $text): bool
+    {
+        return preg_match(self::WORD_BEFORE, $text) === 1;
+    }
+
+    /** Whether a text starts with a word, as text right after markup reads it, which the brace repair asks too. */
+    public static function wordStartsAt(string $text): bool
+    {
+        return preg_match(self::WORD_AFTER, $text) === 1;
+    }
+
     /** How many runs of markup in a text stand between a word and a word, with no space beside them. */
     private static function joints(string $text): int
     {
@@ -59,8 +71,8 @@ final class WordsBesideMarkup
         $joints = 0;
         foreach ($runs[0] as [$markup, $at]) {
             if (
-                preg_match(self::WORD_BEFORE, substr($text, 0, $at)) === 1
-                && preg_match(self::WORD_AFTER, substr($text, $at + strlen($markup))) === 1
+                self::wordEndsAt(substr($text, 0, $at))
+                && self::wordStartsAt(substr($text, $at + strlen($markup)))
             ) {
                 $joints++;
             }

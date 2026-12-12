@@ -368,6 +368,7 @@ final class FixKeepsEveryWordTest extends TestCase
         yield 'a position the cue ends inside' => ["Hello there\n{\\pos(320,", "Hello there\n{\\pos(320,}"];
         yield 'a color between two words with no space' => ['1,000{\\c&H00FF00&Hello there', '1,000{\\c&H00FF00&} Hello there'];
         yield 'a color between two words with no space, its number in its name' => ['now{\\1c&HFFFFFF&Hello there', 'now{\\1c&HFFFFFF&} Hello there'];
+        yield 'an underline switch between a comma and a word with no space' => ['Wait,{\\u0go now', 'Wait,{\\u0} go now'];
     }
 
     #[DataProvider('overrideTagsOfEveryShape')]

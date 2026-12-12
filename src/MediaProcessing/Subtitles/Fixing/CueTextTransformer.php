@@ -414,7 +414,7 @@ final class CueTextTransformer
                 $shown = self::visibleEnd($row);
                 $apart = $match[2][0] !== ''
                     ? preg_match('/\S\z/u', $shown) === 1
-                    : preg_match('/[\p{L}\p{N}]\z/u', $shown) === 1 && preg_match('/\A[\p{L}\p{N}]/u', substr($text, $match[0][1] + strlen($match[0][0]))) === 1;
+                    : WordsBesideMarkup::wordEndsAt($shown) && WordsBesideMarkup::wordStartsAt(substr($text, $match[0][1] + strlen($match[0][0])));
 
                 return '{' . $match[1][0] . '}' . ($apart ? ' ' : '');
             },
