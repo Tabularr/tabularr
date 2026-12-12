@@ -48,6 +48,8 @@ The task reads each `.srt` file, cleans it as {task:4b48ea81} does, and runs the
 
 <!-- task:summary dca621c0 -->
 
+A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library, and a library whose first scan has not finished, is read from the disk.
+
 1. A file that is empty, or whose text has no cue, is skipped with "The file holds no subtitles". It copies any other subtitle to a working copy in the `.tmp` folder beside it, so a refusal or a failure leaves the file untouched.
    A file saved in an older code page is read as {task:4b48ea81} reads it, and one whose code page cannot be told fails and stays
    as it is.

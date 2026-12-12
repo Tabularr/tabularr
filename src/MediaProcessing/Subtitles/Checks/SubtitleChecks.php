@@ -1238,6 +1238,17 @@ class SubtitleChecks
     }
 
     /**
+     * The rows of the subtitles of these videos, the files beside each and the tracks inside it.
+     *
+     * @param list<int> $videoIds
+     * @return Result<list<NewSubtitleListing>>
+     */
+    public function listingsOfVideos(array $videoIds): Result
+    {
+        return $this->repository->listingsOfVideos($videoIds);
+    }
+
+    /**
      * Lists the existing subtitles of every library {@see self::libraries()} offers, one library
      * after another as {@see self::listLibrary()} lists one, which All Libraries in the library menu
      * of List Existing Subtitles chooses. A library that fails stops the listing, and what the

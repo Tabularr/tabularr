@@ -840,6 +840,40 @@ class SubtitleCheckRepository
     }
 
     /**
+     * The rows of the subtitles of these videos, the files beside each video and the tracks inside
+     * it, whether they wait or not, in id order, so the rows a check against the audio of the video
+     * changes the comparisons of are read again.
+     *
+     * @param list<int> $videoIds
+     * @return Result<list<NewSubtitleListing>>
+     */
+    public function listingsOfVideos(array $videoIds): Result
+    {
+        $list = Json::encodeValue(array_values(array_unique($videoIds)));
+        if ($videoIds === [] || $list === null) {
+            return Result::successWithArray([]);
+        }
+        $rows = $this->runner->fetchAll(
+            'SELECT ' . self::LISTING_COLUMNS . self::TRACK_COLUMNS . '
+               FROM media_new_subtitles n
+               JOIN media_files mf ON mf.id = n.media_file_id
+               JOIN media_items i ON i.id = n.media_item_id
+               JOIN media_titles t ON t.id = i.media_title_id
+               ' . self::EPISODE_JOINS . self::TRACK_JOIN . '
+              WHERE n.media_item_id IN (SELECT v.media_item_id FROM media_files v WHERE v.id IN (SELECT value FROM json_each(:ids)))
+              ORDER BY n.id',
+            [':ids' => [$list, SQLITE3_TEXT]],
+            'Read the new subtitles of the videos a check against the audio settled',
+            self::category(),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(array_map(NewSubtitleListing::fromRow(...), $rows->getValue()));
+    }
+
+    /**
      * The page's rows that show these ids, whether they wait or not, in id order.
      *
      * @param list<int> $ids

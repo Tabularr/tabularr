@@ -8,14 +8,18 @@ use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageEvidence;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadReader;
 use App\MediaProcessing\Subtitles\Facts\EmbeddedTrackCueFacts;
 use App\MediaProcessing\Subtitles\Facts\EmbeddedTrackCueRead;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRequest;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskWorkerLauncher;
 use App\Tasks\System\MarkNewSubtitlesCheckedSystemTask;
@@ -23,6 +27,7 @@ use App\Web\Controllers\NewSubtitlesController;
 use App\Web\Controllers\TopbarController;
 use App\Web\Http\Request;
 use App\Web\Services\NewSubtitleRows;
+use Tests\Support\Speech\SpeechCheckExamples;
 use Tests\Support\Subtitles\DialogueInLanguages;
 use Tests\Support\Subtitles\FixedSubtitleComparisons;
 use Tests\Support\Web\ControllerDatabaseTest;
@@ -230,8 +235,9 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
     /** A track whose first cue comes late but whose cues run to the end of the video asks for no look, and its facts are kept. */
     public function testATrackWhoseCuesRunToTheEndShowsTheCheckOnceRead(): void
     {
+        $this->keepTrackInSync();
         $this->shortTrack();
-        $this->answerTrackCues(EmbeddedTrackCueRead::read(new SubtitleContentFacts(20, 80_000, 119_000, null, NewSubtitleRows::TRACK_NOT_CLEANED, '')), once: true);
+        $this->answerTrackCues(EmbeddedTrackCueRead::read(self::trackText(20, 80_000, 119_000)), once: true);
 
         $read = $this->trackRow($this->readFacts());
         $again = $this->trackRow($this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting', 'origin' => 'embedded']))->getBody());
@@ -247,7 +253,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
     public function testAFullTrackWhoseCuesStopEarlySaysWhere(): void
     {
         $this->shortTrack();
-        $this->answerTrackCues(EmbeddedTrackCueRead::read(new SubtitleContentFacts(20, 1_000, 54_000, null, NewSubtitleRows::TRACK_NOT_CLEANED, '')));
+        $this->answerTrackCues(EmbeddedTrackCueRead::read(self::trackText(20, 1_000, 54_000)));
 
         self::assertStringContainsString('Stops at 45%', $this->trackRow($this->readFacts()));
     }
@@ -255,8 +261,9 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
     /** A Signs track shows only some lines, so cues that stop early ask for no look. */
     public function testASignsTrackWhoseCuesStopEarlyAsksForNoLook(): void
     {
+        $this->keepTrackInSync();
         $this->shortTrack("title = 'Signs', \"forced\" = 1");
-        $this->answerTrackCues(EmbeddedTrackCueRead::read(new SubtitleContentFacts(6, 5_000, 40_000, null, NewSubtitleRows::TRACK_NOT_CLEANED, '')));
+        $this->answerTrackCues(EmbeddedTrackCueRead::read(self::trackText(6, 5_000, 40_000)));
 
         $row = $this->trackRow($this->readFacts());
 
@@ -1090,6 +1097,23 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
      * Gives the track inside the 120 second video a length of 40 seconds from MediaInfo, a
      * third of the video, with the further columns given.
      */
+    /** Keeps a check of track 2 against the speech that found it in sync, which the green check needs. */
+    private function keepTrackInSync(): void
+    {
+        $stamp = SubtitleComparisonRequest::stamp(RowCast::int($this->db->querySingle('SELECT file_size FROM media_files WHERE id = 1')), RowCast::int($this->db->querySingle('SELECT file_mtime FROM media_files WHERE id = 1')));
+        $subject = new SpeechCheckSubject(1, $stamp, 'en', null, '', 2, null);
+        $this->insert('runtime.cache_speech_checks', [
+            'subject_key' => $subject->key(), 'media_file_id' => 1, 'video_stamp' => $stamp, 'stream_order' => 2,
+            'subtitle_language' => 'en', 'asked_at' => '2026-12-09 10:00:00', 'checked_at' => '2026-12-09 10:01:00', 'result_json' => SpeechCheckExamples::late(40)->toJson(),
+        ]);
+    }
+
+    /** The facts of a track whose text was read, as the facts reader gives them: the cleaner found nothing and the text reads as English. */
+    private static function trackText(int $cues, int $firstMs, int $lastMs): SubtitleContentFacts
+    {
+        return new SubtitleContentFacts($cues, $firstMs, $lastMs, 0, '', '', new LanguageDetection('EN', 0.99, null, 0.0, LanguageEvidence::Sufficient));
+    }
+
     private function shortTrack(string $set = ''): void
     {
         $this->db->exec('UPDATE mediainfo_text_tracks SET duration = 40, element_count = 20' . ($set === '' ? '' : ', ' . $set) . ' WHERE media_file_id = 1');
@@ -1100,7 +1124,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
     {
         $cues = $this->createMock(EmbeddedTrackCueFacts::class);
         $cues->expects($once ? self::once() : self::atLeastOnce())->method('read')
-            ->with(1, $this->libraryPath . '/Example/episode.mkv', [2 => null], NewSubtitleRows::TRACK_NOT_CLEANED)
+            ->with(1, $this->libraryPath . '/Example/episode.mkv', [2 => null], NewSubtitleRows::IMAGE_NOT_CHECKED, true)
             ->willReturn([2 => $read]);
         $this->replaceService(EmbeddedTrackCueFacts::class, $cues);
     }

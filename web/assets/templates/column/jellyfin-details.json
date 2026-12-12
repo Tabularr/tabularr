@@ -49,8 +49,8 @@
     },
     {
       "key": "jellyfin_title.content_rating",
-      "label": "Rating",
-      "width": "90px",
+      "label": "Content Rating",
+      "width": "140px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -85,8 +85,8 @@
     },
     {
       "key": "jellyfin_title.rating_audience",
-      "label": "Audience",
-      "width": "90px",
+      "label": "Audience Rating",
+      "width": "150px",
       "format": "decimal_1",
       "pinned": false,
       "wrap": false,

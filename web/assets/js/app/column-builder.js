@@ -800,11 +800,16 @@ const formatComboboxConfig = (column) => ({
     options: buildFormatOptionArray(normalizeColumnKey(column.key)), value: column.format || "auto", className: "column-builder-format", ariaLabel: "Format",
 });
 
-/** The combobox a row shows its width in. @param {ColumnBuilderColumn} column */
+/**
+ * The combobox a row shows its width in. A width on the list shows its label, and any other width
+ * shows as the list writes its widths, such as "80 px".
+ *
+ * @param {ColumnBuilderColumn} column
+ */
 const widthComboboxConfig = (column) => {
     const width = column.width || "auto";
     return {
-        options: WIDTH_PRESET_OPTIONS, value: widthPresetForValue(width) === "custom" ? width : widthPresetForValue(width),
+        options: WIDTH_PRESET_OPTIONS, value: widthComboboxValue(width),
         className: "column-builder-width", freeText: true, ariaLabel: "Width",
     };
 };
@@ -984,10 +989,11 @@ function buildWidthCombobox(host, column) {
                 return;
             }
             const normalized = normalizeWidthInput(next || "auto");
-            // A typed value that normalized, such as "abc" becoming "auto", updates
-            // the combobox display to match.
-            if (normalized !== next) {
-                combobox.setValue(normalized, true);
+            // A typed value shows as the list writes widths, so "abc" becomes Auto and
+            // "120px" becomes "120 px".
+            const shown = widthComboboxValue(normalized);
+            if (shown !== next) {
+                combobox.setValue(shown, true);
             }
             column.width = normalized;
             markColumnBuilderDirty();
@@ -1911,6 +1917,10 @@ function widthPresetForValue(value) {
 }
 
 /**
+ * The width as the Width box writes it: a width on the list by its label, such as "Auto" or
+ * "90 px", and any other pixel width the same way, as "80 px", so one column list spells every
+ * width alike. Blank stays blank.
+ *
  * @param {string} value
  * @returns {string}
  */
@@ -1920,7 +1930,25 @@ function displayWidthInput(value) {
     }
     const normalized = normalizeWidthInput(value);
     const preset = widthPresetForValue(normalized);
-    return preset === "custom" ? normalized : String(WIDTH_PRESET_LABELS[preset] || normalized || "Auto");
+    if (preset !== "custom") {
+        return String(WIDTH_PRESET_LABELS[preset]);
+    }
+    const pixels = /^(\d+(?:\.\d+)?)px$/.exec(normalized);
+
+    return pixels ? pixels[1] + " px" : normalized;
+}
+
+/**
+ * The value the width combobox holds for a width: a width on the list by its option, which shows
+ * the option's label, and any other width as its text, such as "80 px".
+ *
+ * @param {string} width
+ * @returns {string}
+ */
+function widthComboboxValue(width) {
+    const preset = widthPresetForValue(width);
+
+    return preset === "custom" ? displayWidthInput(width) : preset;
 }
 
 function syncColumnBuilderRowsToState() {

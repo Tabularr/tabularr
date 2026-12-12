@@ -22,6 +22,12 @@ use App\Core\Utils\PlaybackClock;
  * of the timing comparison's note that it has too few lines, which May be forced says already. It
  * never says that lines are missing, because a forced subtitle has none in most of the video.
  *
+ * A check of the text that did not run, or that could not decide, is a fact too, drawn muted,
+ * because the row's green check says that every check ran and found nothing: Not all checked
+ * where the cleaner did not run, as on a track whose text is not read yet or a picture subtitle,
+ * and Language unclear or Language not checked where the language check could not tell the
+ * language of the text or cannot read the language of the tag.
+ *
  * Each fact is a short label, which the row and the strip of Edit Subtitles show, and the whole
  * sentence, which the label's tooltip shows. It is built from kept facts and the video's MediaInfo,
  * so drawing a row reads no file. A row whose facts are not kept yet says so in one fact, and
@@ -49,6 +55,16 @@ final readonly class SubtitleRowFacts
 
     /** The kind of the fact that a subtitle has no lines in a stretch where another subtitle in its language has many. */
     public const string GAP_KIND = 'lines_missing';
+
+    /** The kind of the fact that a check of the text did not run or could not decide: the cleaner, the text checks, or the language check. */
+    public const string NOT_ALL_CHECKED_KIND = 'not_all_checked';
+
+    /** The label of a row whose cleaner did not run, and with it the checks of its text. */
+    public const string NOT_ALL_CHECKED_LABEL = 'Not all checked';
+
+    /** The label and sentence of a row whose text the language check never read. */
+    public const string LANGUAGE_NOT_CHECKED_LABEL = 'Language not checked';
+    public const string LANGUAGE_NOT_CHECKED = 'Tabularr has not checked the language of the text of this subtitle yet.';
 
     /** The most stretches without lines a sentence names, the longest ones, in the order of the video. */
     private const int GAPS_NAMED = 3;
@@ -131,12 +147,23 @@ final readonly class SubtitleRowFacts
             $facts[] = self::fact(self::GAP_KIND, self::gapLabel($counts->gaps), self::gapSentence($counts->gaps, $comparison->referenceName), true, false);
         }
         // A text in the language of its tag says nothing, as the task that checks languages lists
-        // nothing then, and a text with no tag that reads clearly as one language is a note.
+        // nothing then, and a text with no tag that reads clearly as one language is a note. A
+        // language the check could not tell, or a tag whose language it cannot read, is a check
+        // that did not decide, so it takes the green check away.
         if ($this->language !== null && ($this->language->warns() || $this->language->notes())) {
             $facts[] = self::fact(self::LANGUAGE_KIND, $this->language->label(), $this->language->sentence(), $this->language->warns(), false, notes: $this->language->notes());
+        } elseif ($this->language !== null && $this->language->undecided()) {
+            $facts[] = self::fact(self::NOT_ALL_CHECKED_KIND, $this->language->label(), $this->language->sentence(), false, true);
+        } elseif ($this->language === null && $this->content->cleanRemovals !== null && $this->content->cueCount > 0) {
+            // Text the cleaner read but the language check never did, which Not all checked names
+            // for a subtitle whose text was not read at all.
+            $facts[] = self::fact(self::NOT_ALL_CHECKED_KIND, self::LANGUAGE_NOT_CHECKED_LABEL, self::LANGUAGE_NOT_CHECKED, false, true);
         }
-        // A subtitle whose cues cannot be read says why once, in the timing fact.
-        if ($timing->kind !== SubtitleTimingKind::Unreadable) {
+        // A subtitle whose cues cannot be read says why once, in the timing fact. One the cleaner
+        // did not run on says why in its place, because the text checks did not run either.
+        if ($timing->kind !== SubtitleTimingKind::Unreadable && $timing->kind !== SubtitleTimingKind::NoCues && $this->content->cleanRemovals === null) {
+            $facts[] = self::fact(self::NOT_ALL_CHECKED_KIND, self::NOT_ALL_CHECKED_LABEL, $this->content->cleanSentence(), false, true);
+        } elseif ($timing->kind !== SubtitleTimingKind::Unreadable) {
             $facts[] = self::fact(self::CLEAN_KIND, $this->content->cleanLabel(), $this->content->cleanSentence(), $this->content->cleanerWouldRemove(), false);
             foreach ($this->content->fixFindings() as $finding) {
                 $facts[] = self::fact(self::CHECK_KIND_PREFIX . $finding->check->value, $finding->check->label(), $finding->sentence(), true, false);

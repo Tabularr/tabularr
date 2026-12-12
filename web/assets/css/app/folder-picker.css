@@ -166,6 +166,22 @@
     margin-left: var(--space-2);
 }
 
+/* In Run Task's folder step, the one picker that shows the Libraries level, the header row is as
+   tall as a list's header row in a dialog, so it reads as a header rather than one more folder,
+   and its check box takes a control's fill, so it reads as the working box it is on the header's
+   tint. */
+[data-library-level="1"] .folder-picker__head .folder-picker__row-select {
+    min-height: 28px;
+}
+
+[data-library-level="1"] .folder-picker__head-cells {
+    min-height: 28px;
+}
+
+[data-library-level="1"] .folder-picker__head:not(.is-selected, .is-partial) .folder-picker__row-select > i {
+    background: var(--ctl-bg);
+}
+
 .folder-picker__row:hover {
     background: var(--bg-hover);
 }

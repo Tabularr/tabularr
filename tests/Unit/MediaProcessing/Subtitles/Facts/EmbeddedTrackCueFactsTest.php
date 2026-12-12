@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Facts;
 
+use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher;
@@ -16,16 +18,24 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrack;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrackKind;
 use App\MediaProcessing\Subtitles\Facts\EmbeddedTrackCueFacts;
 use App\MediaProcessing\Subtitles\Facts\EmbeddedTrackCueRead;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsReader;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Subtitles\CueListLoaderFactory;
 use Tests\Support\Subtitles\DialogueInLanguages;
 use Tests\Support\Subtitles\EmbeddedTextCueReaderFactory;
+use Tests\Support\Subtitles\FixPreviewFactory;
+use Tests\Support\Subtitles\SubtitleCleanerFactory;
 use Tests\Support\Subtitles\TextLanguageDetectorFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Where the cues of a track inside a video start and stop, read from the embedded text cache:
  * at once when the video was extracted before, a wait while it is not, and a failure for a
- * track the extraction could not read, so the page measures that one from MediaInfo.
+ * track the extraction could not read, so the page measures that one from MediaInfo. A text
+ * track's text is read as a subtitle file's is, so the cleaner and the checks of its text run
+ * on it, and an image track says why they cannot.
  */
 final class EmbeddedTrackCueFactsTest extends TestCase
 {
@@ -52,7 +62,36 @@ final class EmbeddedTrackCueFactsTest extends TestCase
 
         $facts = $reads[2]->facts;
         self::assertNotNull($facts);
-        self::assertSame([2, 2_400_000, 5_712_000, null, self::NOTE], [$facts->cueCount, $facts->firstStartMs, $facts->lastEndMs, $facts->cleanRemovals, $facts->cleanNote]);
+        self::assertSame([2, 2_400_000, 5_712_000, 0, ''], [$facts->cueCount, $facts->firstStartMs, $facts->lastEndMs, $facts->cleanRemovals, $facts->cleanNote]);
+    }
+
+    /**
+     * The cleaner and the checks of the text run on a text track as on a subtitle file, so an ad
+     * inside a track is found, and an image track, which holds no text, says why they cannot run.
+     */
+    public function testTheCleanerRunsOnATextTrackAndAnImageTrackSaysWhyItCannot(): void
+    {
+        $this->extract([2 => "1\n00:00:10,000 --> 00:00:11,000\nwww.opensubtitles.org\n\n2\n00:05:00,000 --> 00:05:02,500\nA normal dialogue line.\n"], timing: 3);
+
+        $reads = $this->reader()->read(9, $this->video, [2 => null, 3 => null], self::NOTE);
+
+        self::assertSame(1, $reads[2]->facts?->cleanRemovals);
+        self::assertNotNull($reads[2]->facts->finding(SubtitleContentCheck::Ads));
+        $image = $reads[3]->facts;
+        self::assertNotNull($image);
+        self::assertNull($image->cleanRemovals);
+        self::assertSame(self::NOTE, $image->cleanNote);
+    }
+
+    /** A caller that may not start a read of the video gets a wait for a video not extracted yet, and nothing starts. */
+    public function testAReadThatMayNotStartAnExtractionStartsNone(): void
+    {
+        $launched = 0;
+        $reads = $this->reader($launched)->read(9, $this->video, [2 => null], self::NOTE, startsExtraction: false);
+
+        self::assertTrue($reads[2]->pending);
+        self::assertSame(0, $launched);
+        self::assertFalse(is_dir($this->cache), 'Nothing was written to the cache.');
     }
 
     /**
@@ -105,14 +144,22 @@ final class EmbeddedTrackCueFactsTest extends TestCase
         self::assertEquals([2 => EmbeddedTrackCueRead::failed()], $reads);
     }
 
-    private function reader(): EmbeddedTrackCueFacts
+    private function reader(int &$launched = 0): EmbeddedTrackCueFacts
     {
         $logger = self::createStub(LoggerInterface::class);
         $launcher = self::createStub(EmbeddedTextExtractionLauncher::class);
-        $launcher->method('launch')->willReturn(Result::success('Queued.'));
-        $cache = new EmbeddedTextCache(new EmbeddedTextStore($this->cache), $launcher, new ResultHandler($logger), $logger);
+        $launcher->method('launch')->willReturnCallback(static function () use (&$launched): Result {
+            $launched++;
 
-        return new EmbeddedTrackCueFacts($cache, EmbeddedTextCueReaderFactory::real(), $logger, TextLanguageDetectorFactory::real());
+            return Result::success('Queued.');
+        });
+        $cache = new EmbeddedTextCache(new EmbeddedTextStore($this->cache), $launcher, new ResultHandler($logger), $logger);
+        $config = self::createStub(Config::class);
+        $config->method('getAppDir')->willReturn(dirname(__DIR__, 5));
+        [$preview] = SubtitleCleanerFactory::pipeline($config, self::createStub(DisplayUtils::class));
+        $facts = new SubtitleContentFactsReader(CueListLoaderFactory::real(), $preview, TextLanguageDetectorFactory::real(), new SubtitleFixChecks((new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview), $config);
+
+        return new EmbeddedTrackCueFacts($cache, EmbeddedTextCueReaderFactory::real(), $logger, $facts);
     }
 
     /**
