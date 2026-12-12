@@ -3899,6 +3899,16 @@ final class SettingsRegistry
     /** Titles whose episode map is read, matched, and written at a time. */
     public const int EPISODE_MAP_TITLE_CHUNK = 25;
 
+    /**
+     * Series that Match Episodes Again matches and merges again between two looks at Stop, its time
+     * limit, and the library scans. A step of 10 series took about TODO on a library of 10,888
+     * series, so a scan that starts waits no longer than that for the run to end.
+     */
+    public const int MATCH_EPISODES_AGAIN_SERIES_PER_STEP = 10;
+
+    /** Run cap of Match Episodes Again, which the next run goes on from. */
+    public const int MATCH_EPISODES_AGAIN_RUN_TIME_LIMIT_SECONDS = 3600;
+
     /** Episode ids a provider is asked to convert for one title in one pass, so one long series cannot hold it. */
     public const int EPISODE_ID_CONVERSIONS_PER_TITLE = 200;
 

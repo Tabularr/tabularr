@@ -158,7 +158,8 @@
         "bc2eaf70": "Look for New Orders",
         "ea79ef4f": "Read New Subtitles",
         "6e993606": "Fetch Other Orders",
-        "55d2172f": "Read Speech Profiles"
+        "55d2172f": "Read Speech Profiles",
+        "2546dd68": "Match Episodes Again"
     },
     "retired": [
         "3cde026f",
