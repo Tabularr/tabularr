@@ -985,7 +985,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
      * The planner's item 6 of round 2 (owner, 2026-12-12): while a server does not show the order Set
      * Episode Order set yet, its series' card says that the server is still applying the order and when
      * Tabularr reads it again, and gives no wrong, missing, or not known count, because the server is
-     * moving the files. Once the follow-up ends, the count is the read's own again.
+     * moving the files. Once the server shows the same files otherwise at two reads in a row, or the
+     * follow-up ends, the count is the read's own again.
      */
     public function testAServerStillApplyingANewOrderGivesNoCount(): void
     {
@@ -1008,6 +1009,11 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertFalse($cell['wrong'], 'No count is shown, so nothing is marked wrong.');
         self::assertTrue($cell['applying'] ?? false);
         self::assertSame('plex-2', $cell['connection'], 'The cell opens the dialog, which says the same.');
+
+        $this->exec('UPDATE runtime.mediaserver_order_follow_ups SET waiting_json = \'{"files":[],"stopped":true}\'');
+        $stopped = $plex($row());
+        self::assertNotNull($stopped);
+        self::assertFalse($stopped->applying(), 'Plex showed the same files otherwise at two reads in a row, so the card counts them while the later reads still look.');
 
         $this->exec('DELETE FROM runtime.mediaserver_order_follow_ups');
         $done = $plex($row());

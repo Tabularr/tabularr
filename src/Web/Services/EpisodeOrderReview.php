@@ -118,10 +118,11 @@ class EpisodeOrderReview
     ) {}
 
     /**
-     * When Tabularr reads each of these series again on each media server that does not show the order
-     * Set Episode Order set yet, as a time of day, by title and then by the connection's row id, so
-     * the card says that server is still applying the order and shows no count for it. It only
-     * changes what a card says, so a failed read is logged and the cards count as before.
+     * When Tabularr reads each of these series again on each media server that is still applying the
+     * order Set Episode Order set, as a time of day, by title and then by the connection's row id, so
+     * the card says that server is still applying the order and shows no count for it. A server that
+     * showed the same files otherwise at two reads in a row is left out, so the card counts them. It
+     * only changes what a card says, so a failed read is logged and the cards count as before.
      *
      * @param list<int> $titleIds
      * @return array<int, array<int, string>>

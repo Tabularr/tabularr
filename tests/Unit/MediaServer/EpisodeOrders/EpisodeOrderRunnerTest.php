@@ -8,7 +8,6 @@ use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionChange;
 use App\Core\Models\LogLevel;
-use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
@@ -1153,7 +1152,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertSame('', $report->outcomes['Some Show']->kind);
         self::assertSame(
             [['reads' => 0, 'files' => 3]],
-            array_map(static fn(array $row): array => ['reads' => RowCast::int($row['reads'] ?? null), 'files' => count(Json::decodeArrayOrEmpty(RowCast::string($row['waiting_json'] ?? null)))], $this->rows('SELECT reads, waiting_json FROM runtime.mediaserver_order_follow_ups')),
+            array_map(static fn(array $row): array => ['reads' => RowCast::int($row['reads'] ?? null), 'files' => RowCast::int($row['files'] ?? null)], $this->rows("SELECT reads, json_array_length(waiting_json, '$.files') AS files FROM runtime.mediaserver_order_follow_ups")),
         );
     }
 
@@ -1173,7 +1172,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertStringStartsWith("Plex's list of this order puts 3 files at another episode or leaves them out", $report->outcomes['Some Show']->text);
         self::assertSame(
             [['files' => 1, 'rest' => "Plex's list of this order puts 3 files at another episode or leaves them out: S01E02 Two, S02E01 Three, and S02E02 Four"]],
-            array_map(static fn(array $row): array => ['files' => count(Json::decodeArrayOrEmpty(RowCast::string($row['waiting_json'] ?? null))), 'rest' => RowCast::string($row['outcome_rest'] ?? null)], $this->rows('SELECT waiting_json, outcome_rest FROM runtime.mediaserver_order_follow_ups')),
+            array_map(static fn(array $row): array => ['files' => RowCast::int($row['files'] ?? null), 'rest' => RowCast::string($row['outcome_rest'] ?? null)], $this->rows("SELECT json_array_length(waiting_json, '$.files') AS files, outcome_rest FROM runtime.mediaserver_order_follow_ups")),
         );
     }
 

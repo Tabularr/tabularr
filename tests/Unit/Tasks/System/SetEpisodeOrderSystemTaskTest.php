@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Cache\VersionedCache;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\OrderFollowUps;
@@ -20,6 +21,7 @@ use App\MediaServer\EpisodeOrders\OrderShown;
 use App\MediaServer\EpisodeOrders\OrderWaitingFile;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
+use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\WatchHistory\WatchHistoryStore;
 use App\Realtime\Mercure\Events\ProviderMatchesChangedEvent;
 use App\Realtime\Mercure\MercureEvent;
@@ -29,10 +31,13 @@ use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\EpisodeOrderDatabaseTest;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Realtime\RecordingMercurePublisher;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -254,6 +259,61 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         self::assertStringStartsWith('The order of 1 series is set.', $message);
     }
 
+    /**
+     * OPEN_PICKS 566 item 6: the task runs one at a time, so another Set Episode Order that waits in
+     * the queue ends this run's reads soon after its change at once, rather than up to a minute later,
+     * and its change starts at once. The series Plex is still applying keeps its first owed read, held
+     * for Finish Media Server Reads, so its card's Updating still clears at that read, and the closing
+     * line still says Tabularr reads it again.
+     */
+    public function testAnotherSetEpisodeOrderInTheQueueEndsTheReadsSoonAfterTheChangeAtOnce(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->orders->lags = true;
+        $this->logger = $spy = new SpyLogger();
+        $this->queued = [['id' => 10]];
+        $this->soon = $this->readsSoonAfterTheChange();
+        $started = microtime(true);
+
+        $message = $this->runWith(['series' => ['1=order:tvdbDvd']])->getMessage();
+
+        self::assertLessThan(4.0, microtime(true) - $started, 'The run waited for no read 5 seconds after the change.');
+        self::assertStringContainsString('Plex is still applying the new order, so Tabularr reads the series again', $message);
+        $row = $this->db->querySingle('SELECT reads, next_read_at FROM runtime.mediaserver_order_follow_ups', true);
+        self::assertIsArray($row, 'The series still waits for Plex.');
+        self::assertSame(0, $row['reads'], 'No read was made, so Finish Media Server Reads makes the first owed read.');
+        self::assertIsString($row['next_read_at']);
+        self::assertGreaterThan(time() + 60, strtotime($row['next_read_at'] . ' UTC'), 'The first owed read stays held past the reads the run would have made.');
+        self::assertSame([[[TaskKeys::of(SetEpisodeOrderSystemTask::class)], 1]], $this->queueAsked, 'The queue was asked once, for one waiting run of this task.');
+        self::assertContains(
+            'Another run of Set Episode Order waits, so this run stops reading the series it set again, and Finish Media Server Reads reads those the server does not show in the new order yet.',
+            $spy->messagesAt(LogLevel::Info),
+        );
+    }
+
+    /**
+     * A queue that cannot be read stops no read soon after the change, because the reads are what
+     * clears a card's Updating, and the failure is logged once in the run rather than at every check.
+     * With no run waiting, the reads go on too.
+     */
+    public function testAQueueThatCannotBeReadStopsNoReadSoonAfterTheChange(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->logger = $spy = new SpyLogger();
+
+        self::assertTrue($this->runWith(['series' => ['1=order:tvdbDvd']])->isSuccess());
+        self::assertSame([[false, false, false]], $this->stopped, 'No run waits.');
+
+        $this->queueFails = true;
+        $this->queueAsked = [];
+        $this->exec('DELETE FROM mediaserver_order_changes');
+        $this->orders->order = '';
+        self::assertTrue($this->runWith(['series' => ['1=order:tvdbDvd']])->isSuccess());
+        self::assertSame([[false, false, false], [false, false, false]], $this->stopped, 'The reads go on.');
+        self::assertCount(1, $this->queueAsked, 'A queue that failed is asked nothing more in the run.');
+        self::assertCount(1, array_filter($spy->messagesAt(LogLevel::Error), static fn(string $message): bool => str_contains($message, 'The queue could not be read.')));
+    }
+
     public function testAnOptionThatDoesNotReadIsRefused(): void
     {
         $this->allowed = [ConnectionChange::EpisodeOrders];
@@ -323,16 +383,63 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
     /** @var list<int> the series a read soon after the change finds the server showing */
     private array $soonShown = [];
 
+    /** @var list<list<bool>> what the run's stop said each of the three times each stand-in for the reads soon after the change asked it */
+    private array $stopped = [];
+
+    /** The reads soon after the change, or null for a stand-in that reads nothing. */
+    private ?OrderFollowUps $soon = null;
+
     private function soonReads(): OrderFollowUps
     {
         $soon = self::createStub(OrderFollowUps::class);
-        $soon->method('readSoon')->willReturnCallback(function (mixed $connection, array $titleIds): array {
+        $soon->method('readSoon')->willReturnCallback(function (mixed $connection, array $titleIds, callable $say, callable $stop): array {
             $this->soonAsked[] = array_values(array_map(static fn(mixed $id): int => is_int($id) ? $id : 0, $titleIds));
+            $this->stopped[] = [(bool) $stop(), (bool) $stop(), (bool) $stop()];
 
             return $this->soonShown;
         });
 
         return $soon;
+    }
+
+    /** The reads soon after the change as a run makes them, which wait as long as they say. */
+    private function readsSoonAfterTheChange(): OrderFollowUps
+    {
+        $sync = self::createStub(MediaServerSync::class);
+        $sync->method('syncScopedForPaths')->willReturn([]);
+
+        return new OrderFollowUps(
+            $this->followUps(),
+            $this->orderServers(),
+            $this->targets(),
+            $this->planner(),
+            $this->changes(),
+            $this->connectionRows(),
+            $sync,
+            new ResultHandler($this->logger),
+            new RecordingMercurePublisher(),
+        );
+    }
+
+    /** @var list<array<string, int>> the runs of the task that wait in the queue */
+    private array $queued = [];
+
+    /** Whether the queue cannot be read. */
+    private bool $queueFails = false;
+
+    /** @var list<array{mixed, mixed}> the task keys and the limit of each time the run asked the queue */
+    private array $queueAsked = [];
+
+    private function queue(): TaskQueueRepository
+    {
+        $queue = self::createStub(TaskQueueRepository::class);
+        $queue->method('listQueuedJobsByTaskKeys')->willReturnCallback(function (array $taskKeys, int $limit): Result {
+            $this->queueAsked[] = [$taskKeys, $limit];
+
+            return $this->queueFails ? Result::databaseFailure('The queue could not be read.') : Result::successWithArray($this->queued);
+        });
+
+        return $queue;
     }
 
     /**
@@ -341,7 +448,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
      */
     private function runWith(array $options, ?ConnectionRegistry $registry = null): Result
     {
-        $task = new SetEpisodeOrderSystemTask($this->orderServers(), $registry ?? StubConnectionRegistry::of([$this->connection()]), $this->connectionRows(), $this->runner(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->publisher(), $this->reach(), $this->soonReads());
+        $task = new SetEpisodeOrderSystemTask($this->orderServers(), $registry ?? StubConnectionRegistry::of([$this->connection()]), $this->connectionRows(), $this->runner(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->publisher(), $this->reach(), $this->soon ?? $this->soonReads(), $this->queue());
         $context = new TaskExecutionContext(9, TaskKeys::of(SetEpisodeOrderSystemTask::class), $options + ['connection_ids' => [2]], [], null);
 
         return $task->execute($context, self::createStub(TaskProgressReporter::class));
