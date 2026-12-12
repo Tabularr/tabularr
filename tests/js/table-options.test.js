@@ -413,6 +413,20 @@ describe('reset', () => {
         expect(el('table-options-reset').disabled).toBe(true);
     });
 
+    it('turns Auto-expand Columns back on, its default, when it was stored off', async () => {
+        el('auto-expand').dataset.default = '1';
+        el('auto-expand').checked = false;
+        el('media-table-wrapper').setAttribute('data-auto-expand-columns', '0');
+
+        el('table-options-reset').click();
+        await settle();
+
+        expect(postForm).toHaveBeenCalledWith('/settings/save', {key: 'ui.table_auto_expand_columns', value: '1'});
+        expect(el('auto-expand').checked).toBe(true);
+        expect(el('media-table-wrapper').getAttribute('data-auto-expand-columns')).toBe('1');
+        expect(fetchTable).toHaveBeenCalledTimes(1);
+    });
+
     it('puts back an option whose save failed and says so', async () => {
         vi.mocked(postForm).mockResolvedValue({ok: false});
         el('table-options-reset').click();

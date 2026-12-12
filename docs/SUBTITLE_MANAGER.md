@@ -243,6 +243,10 @@ refuses is listed under "Can't be processed" with the gate's reason.
   `CueTextTransformer::withRepairedBraces()` turns a brace that opens no ASS tag into the bracket
   that closes it, or removes it with its words kept, and closes an ASS tag left open right after
   its codes, and `withoutNewDashRows()` drops a line a repair left holding only a dialogue dash.
+  A repair between two words keeps them apart, because a player draws a tag or an override block
+  with no width: the tag closed after a word keeps the space after its codes, as in
+  `now{\an8} go`, and a brace or an empty pair of brackets removed between two words, even
+  beside a tag, leaves a space.
   The restyle adds no bracket or parenthesis that such a stray brace pairs, as in `{Heyman]`,
   because `CueTextTransformer::strayBracePairs()` finds the brace and leaves it to that repair.
   `FixKeepsEveryWordTest` runs Fix over the subtitle fixtures and counts the words a player shows
@@ -800,7 +804,12 @@ and an open New Subtitles page draws the page it shows again when the event carr
 any status, with no row checked and no row just crossed out, because drawing it again would lose them.
 It keeps the keyboard focus on the control of the same row, or of the row that took that row's
 place, because the swap removes the focused button, and it keeps the line an action wrote above
-the list. It waits while an action of the page itself is on its way, because the hub's event for
+the list. A row drawn again on its own, out of band, as a live update and a row's own buttons
+draw it, keeps the focus the same way through `keepRowFocus()` and `restoreRowFocus()`, and the
+strip of Edit Subtitles, which a live update and its own buttons draw again whole, keeps it on the
+control in the same place through `keepStripFocus()` and `restoreStripFocus()`, because HTMX
+puts the focus back only on a control with an ID, which none of these buttons has, and neither
+scrolls the page. It waits while an action of the page itself is on its way, because the hub's event for
 that action can arrive before the action's answer, and a redraw sent then would land after the
 answer and wipe the rows and the line it drew. A row a mark of this tab crossed out carries
 `data-just-marked`, because every row of Checked is drawn crossed out as well.

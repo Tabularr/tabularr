@@ -35,7 +35,16 @@ final class CueTextTransformer
      * codes after it, each a backslash and a name with its value, when no closing brace follows on
      * the row, and the spaces that part the codes from the words.
      */
-    private const string UNCLOSED_OVERRIDE_TAG = '/\{((?:\\\\[a-z]+(?:\([^(){}\n]*\)|&H[0-9a-f]+&?|-?[\d.]+)?)+)(?![^{}\n]*\})\h*/i';
+    private const string UNCLOSED_OVERRIDE_TAG = '/\{((?:\\\\[a-z]+(?:\([^(){}\n]*\)|&H[0-9a-f]+&?|-?[\d.]+)?)+)(?![^{}\n]*\})(\h*)/i';
+
+    /**
+     * The override blocks and tags at one end of a text, which a player draws with no width, so
+     * the text a person sees there is what stands beyond them.
+     */
+    private const string MARKUP_AT_END = '/(?:\{[^{}]*\}|<\/?[a-z][^<>]*>)+\z/iu';
+
+    /** The override blocks and tags at the start of a text, as {@see self::MARKUP_AT_END} says. */
+    private const string MARKUP_AT_START = '/\A(?:\{[^{}]*\}|<\/?[a-z][^<>]*>)+/iu';
 
     /** A row that holds only a dialogue dash. */
     private const string DASH_ROW = '/^\h*-\h*$/m';
@@ -292,7 +301,8 @@ final class CueTextTransformer
      * after an opening bracket that nothing closes, as in [tense music[], is that bracket's
      * opening bracket typed twice, so the stray opening bracket goes and the closing bracket
      * stays, and a pair typed just before a closing bracket that nothing opened, as in []tense
-     * music], loses its closing bracket. A pair removed whole between two words leaves one space.
+     * music], loses its closing bracket. A pair removed whole between two words leaves one space,
+     * whether or not a space stood beside it, as in Hello[ ]there.
      */
     public static function withoutEmptyPair(string $text, string $open, string $close): string
     {
@@ -312,8 +322,10 @@ final class CueTextTransformer
                 $result .= $close . $after;
             } elseif (BracketBalance::unopenedIn(substr($text, $from), $open, $close) > 0) {
                 $result .= $before . $open;
+            } elseif ($before !== '' && $after !== '') {
+                $result .= ' ';
             } else {
-                $result .= $before !== '' && $after !== '' ? ' ' : $before . $after;
+                $result .= ($before . $after) === '' && self::spacedApart($result, substr($text, $from), false) ? ' ' : $before . $after;
             }
         }
 
@@ -362,10 +374,24 @@ final class CueTextTransformer
      * brace that ends a bracket or a parenthesis the row opened, as in [Heyman}, becomes the
      * closing bracket. Any other brace that pairs with none on its row is removed, and the words
      * around it stay. A block the source closed stays as it is, because a player hides it already.
+     * A player draws a block or a tag with no width, so a repair between two words leaves the
+     * space that parted them, as in now{\an8} go, where the source read now{\an8 go.
      */
     public static function withRepairedBraces(string $text): string
     {
-        $text = preg_replace(self::UNCLOSED_OVERRIDE_TAG, '{$1}', $text) ?? $text;
+        $text = preg_replace_callback(
+            self::UNCLOSED_OVERRIDE_TAG,
+            static function (array $match) use ($text): string {
+                $before = substr($text, 0, $match[0][1]);
+                $rowStart = strrpos($before, "\n");
+                $row = $rowStart === false ? $before : substr($before, $rowStart + 1);
+                $apart = $match[2][0] !== '' && preg_match('/\S\z/u', self::visibleEnd($row)) === 1;
+
+                return '{' . $match[1][0] . '}' . ($apart ? ' ' : '');
+            },
+            $text,
+            flags: PREG_OFFSET_CAPTURE,
+        ) ?? $text;
 
         return implode("\n", array_map(self::rowWithRepairedBraces(...), explode("\n", $text)));
     }
@@ -404,15 +430,24 @@ final class CueTextTransformer
     /**
      * Whether the brace removed between two parts of a row leaves a space between them, which it
      * does when a space stood beside it or a word stands on each side of it, as in Hello}{world,
-     * where a rule removed the spaces beside the braces.
+     * where a rule removed the spaces beside the braces. A block or a tag beside the brace is
+     * looked through, as in Hello}{\i1}world, because a player draws it with no width.
      */
     private static function spacedApart(string $before, string $after, bool $spaced): bool
     {
+        $before = self::visibleEnd($before);
+        $after = preg_replace(self::MARKUP_AT_START, '', $after) ?? $after;
         if ($before === '' || $after === '' || preg_match('/\s\z/u', $before) === 1 || preg_match('/\A\s/u', $after) === 1) {
             return false;
         }
 
         return $spaced || (preg_match('/[\p{L}\p{N}]\z/u', $before) === 1 && preg_match('/\A[\p{L}\p{N}]/u', $after) === 1);
+    }
+
+    /** The text without the override blocks and tags at its end, as {@see self::MARKUP_AT_END} says. */
+    private static function visibleEnd(string $text): string
+    {
+        return preg_replace(self::MARKUP_AT_END, '', $text) ?? $text;
     }
 
     /**

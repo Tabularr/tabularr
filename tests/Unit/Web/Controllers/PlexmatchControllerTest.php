@@ -63,9 +63,9 @@ final class PlexmatchControllerTest extends TestCase
     private array $sonarrNames = [];
 
     /**
-     * Rename in Sonarr lists each file's name now beside the one Sonarr would give it, or says that
-     * Sonarr keeps it, with the sentence under the list, and its Rename button names how many files
-     * Sonarr renames and sends only those.
+     * Rename in Sonarr lists each file as one set, its name now over the one Sonarr would give it or
+     * over the sentence that Sonarr keeps it, in a dialog as wide as the names, with the sentence
+     * under the list, and its Rename button names how many files Sonarr renames and sends only those.
      */
     public function testRenameInSonarrListsTheNamesSonarrWouldGive(): void
     {
@@ -76,9 +76,10 @@ final class PlexmatchControllerTest extends TestCase
         $body = $this->controller(null)->renameInSonarr(new Request('GET', '/partials/title/1/rename-in-sonarr', [], [], [], ['id' => '1']))->getBody();
 
         self::assertStringContainsString('Rename in Sonarr', $body);
-        self::assertStringContainsString('<th>Name Now</th><th>New Name</th>', $body);
-        self::assertStringContainsString('S01E02 - The Quicksand Girlfriend.mkv', $body);
-        self::assertStringContainsString('Sonarr keeps this name', $body);
+        self::assertStringContainsString('modal-size--elastic', $body);
+        self::assertStringNotContainsString('<table', $body);
+        self::assertStringContainsString('<div class="name-change"><div><bdi>S01E02 - Bo Fight.mkv</bdi></div><div><bdi>S01E02 - The Quicksand Girlfriend.mkv</bdi></div></div>', $body);
+        self::assertStringContainsString('<div class="name-change"><div><bdi>S01E03 - Kept.mkv</bdi></div><div class="name-change__kept">Sonarr keeps this name</div></div>', $body);
         self::assertStringContainsString(ViewEscape::escape(RenameInSonarrPreview::WATCH_FIRST), $body);
         self::assertStringContainsString('>Rename 1 File</button>', $body);
         self::assertStringContainsString('&quot;file_ids&quot;:&quot;102&quot;', $body);
@@ -94,6 +95,8 @@ final class PlexmatchControllerTest extends TestCase
         $body = $this->controller(null)->renameInSonarr(new Request('GET', '/partials/title/1/rename-in-sonarr', [], [], [], ['id' => '1']))->getBody();
 
         self::assertStringContainsString(ViewEscape::escape(RenameInSonarrPreview::MOVE_FIRST), $body);
+        self::assertStringContainsString('modal-size--md', $body, 'A sentence alone is a compact dialog.');
+        self::assertStringNotContainsString('modal-size--elastic', $body);
         self::assertStringNotContainsString('data-row-action="rename-in-sonarr"', $body, 'No Rename button.');
         self::assertStringNotContainsString('>Cancel</button>', $body);
     }
@@ -105,7 +108,8 @@ final class PlexmatchControllerTest extends TestCase
         $body = $this->controller(null)->startRenameInSonarr(new Request('POST', '/ui/title/1/rename-in-sonarr', [], [], ['file_ids' => '102,999'], ['id' => '1']))->getBody();
 
         self::assertStringContainsString('Rename Files in Media Manager is queued for these files.', $body);
-        self::assertStringNotContainsString('<table', $body);
+        self::assertStringContainsString('modal-size--md', $body);
+        self::assertStringNotContainsString('name-change', $body);
         self::assertSame([['task_key' => (new TaskRegistry())->keyFor(RenameFilesInMediaManager::class), 'media_file_ids' => [102], 'trigger_source' => 'manual']], $this->launched);
     }
 

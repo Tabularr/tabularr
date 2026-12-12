@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **UI — Auto-expand Columns is on unless you turned it off.** If you never changed it, the media
+  table's Auto and Fit Content columns fit their rows after the update, and the table opens a
+  little more slowly. If you turned it off, it stays off. The switch is under Display in the media
+  table's options menu.
 - **UI — Folder rows no longer show their values unless you turn them on.** Show Folder Values is
   off by default now, so if you never changed it, Folder View shows each folder row's name alone
   after the update. Turn on Show Folder Values in the Folder View group of the media table's
@@ -41,8 +45,9 @@ All notable changes to this project are documented here. The format follows
   and changes nothing, and closing it leaves the card, the scroll, and the filters as they were.
 - **UI — Rename in Sonarr renames the files named for other episodes than Sonarr has them under.**
   The Sonarr panel under the order Sonarr uses on an Episode Matching card opens it, beside Open in
-  Sonarr. It lists the name Sonarr would give each file, and Rename starts Rename Files in Media
-  Manager on those files alone. A file you said holds another episode waits until it is moved to
+  Sonarr. It lists each file with its name now over the name Sonarr would give it, as Bulk Rename
+  does, in a dialog as wide as the names, and Rename starts Rename Files in Media Manager on those
+  files alone. A file you said holds another episode waits until it is moved to
   that episode in Sonarr's Manage Episodes. On Sonarr 4, the card's Used By now puts Sonarr on TVDB
   Aired, the only order Sonarr 4 knows.
 - **UI — The Set Episode Order dialog names another Plex server that reads the same .plexmatch file.**
@@ -578,6 +583,11 @@ All notable changes to this project are documented here. The format follows
 - **UI — No Perfect Match under Media Server Matching also holds a series whose order is not read
   yet.** Its definition on the page and in the manual now ends with "or Tabularr has not read which
   order the server shows the series in yet", because such a series is listed there.
+- **UI — Auto-expand Columns is on by default.** On a new install, and wherever nobody changed the
+  setting, the media table's Auto and Fit Content columns fit their rows as the table opens and as
+  rows load, an Auto column up to its maximum, so their values show whole. Where someone turned it
+  off, it stays off until someone turns it on under Display in the media table's options menu or
+  in Settings, Media Table, Appearance.
 - **Processing — Write .plexmatch Files plans from what the last sync of Plex stored.** Each sync of a
   Plex server keeps the episode number Plex lists for each file, and Write .plexmatch Files now plans
   from those numbers instead of reading each series from Plex again. A series that Plex shows in
@@ -2717,6 +2727,18 @@ All notable changes to this project are documented here. The format follows
 - **UI — An Episode Matching card is fetched once after Set Order.** The tab that started a run of
   Set Episode Order in Media Servers drew the card of each series the run set two or three times
   when the run ended, and now draws it once, in its place.
+- **Processing — Fix keeps two words apart when it repairs a brace between them.** An override tag
+  that nothing closes right after a word, as in `now{\an8 go`, a stray brace beside a tag, and an empty
+  pair of brackets between two words, as in `Hello[ ]there`, now leave the space that parted the words,
+  where Repair Text Errors joined them into one, such as "nowgo".
+- **UI — A cut Media Table cell always ends with an ellipsis.** Where the edge of a column fell on the
+  divider between two values, or on a space, the cell showed no ellipsis and read as whole, such as
+  "ASS | SRT" for a file with eight subtitle tracks. The cell now ends with an ellipsis wherever it is
+  cut.
+- **UI — The keyboard focus stays on its button when a New Subtitles row is drawn again.** When a live
+  update or a row's own button drew the row, or the strip of Edit Subtitles, again, the focus fell to
+  the page, and the next Tab started from its top. It now stays on the same button, or on the button in
+  the same place.
 - **Connections — Set Episode Order in Media Servers leaves a series whose server item now belongs to
   another show.** When a person matched a series in Plex, Jellyfin, or Emby to another show after
   Tabularr last read the server, the task set the order on that other show and kept the change, and its

@@ -301,14 +301,14 @@ describe("set-episode-order", () => {
     });
 
     /**
-     * 467-REVIEW: each media server's cell on a card with wrong files opens that server's Set
-     * Episode Order, so a run on one server put its spinner into every other server's cell of the
-     * series too, as if those servers were being set.
+     * 467-REVIEW: each media server's panel on a card opens that server's Set Episode Order, so a
+     * run on one server put its spinner into every other server's button of the series too, as if
+     * those servers were being set.
      */
     it("marks only the buttons of the server its run sets, and those that name no server", async () => {
         const card = `<div id="review-matches"><article data-match-title="1">`
-            + `<button type="button" class="btn" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="now" data-set-order-connection="plex-1">1 wrong</button>`
-            + `<button type="button" class="btn" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="now" data-set-order-connection="jellyfin-5">20 wrong</button>`
+            + `<button type="button" class="btn" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="order:tvdbDvd" data-set-order-connection="plex-1">Set in Plex…</button>`
+            + `<button type="button" class="btn" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="order:tvdbDvd" data-set-order-connection="jellyfin-5">Set in Jellyfin…</button>`
             + `<button type="button" class="btn" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="">Set Episode Order…</button></article></div>`;
         actions["set-episode-order.open-dialog"](opener("1", ""));
         const root = several([1]);
@@ -321,7 +321,7 @@ describe("set-episode-order", () => {
         await settle();
 
         expect([...document.querySelectorAll("#review-matches .btn")].map((button) => [button.textContent?.trim(), button.getAttribute("aria-busy"), button.querySelector(".spinner") !== null]))
-            .toEqual([["1 wrong", "true", true], ["20 wrong", null, false], ["Set Episode Order…", "true", true]]);
+            .toEqual([["Set in Plex…", "true", true], ["Set in Jellyfin…", null, false], ["Set Episode Order…", "true", true]]);
     });
 
     it("makes the card's Set in Plex ready again when its run fails or is canceled", async () => {
