@@ -81,11 +81,16 @@ final class WindowsTrayProgramTest extends TestCase
     {
         $launcher = dirname($this->trayProgram()) . '\\TabularrRun.exe';
         $pids = $this->createTemporaryDirectory('launcher-job') . '\\pids.txt';
+        // The pids are written under another name and renamed, so pids.txt appears only once it is
+        // whole and closed. Read while Set-Content still wrote it, the file was refused with
+        // "Resource temporarily unavailable" or held fewer than three lines, which a busy machine
+        // made likely enough to fail landings.
         $process = new Process(
             [$launcher, '-NoProfile', '-NonInteractive', '-Command',
                 '$c = Start-Process -FilePath ping.exe -ArgumentList "-n 120 127.0.0.1" -WindowStyle Hidden -PassThru; '
                 . '$l = (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProcessId; '
-                . 'Set-Content -Path $env:LAUNCHER_PIDS -Value @($l, $PID, $c.Id); Start-Sleep -Seconds 120'],
+                . 'Set-Content -LiteralPath "$env:LAUNCHER_PIDS.tmp" -Value @($l, $PID, $c.Id); '
+                . 'Move-Item -LiteralPath "$env:LAUNCHER_PIDS.tmp" -Destination $env:LAUNCHER_PIDS; Start-Sleep -Seconds 120'],
             null,
             ['LAUNCHER_PIDS' => $pids],
         );
