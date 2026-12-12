@@ -298,8 +298,10 @@ has its own columns. CACHING.md "Shared Media table sets" describes them. `Runti
 Read New Subtitles or the page has read, as a bit mask, with the row's subtitle hash and listing time
 and the rules key of the facts, so the page's Alerts filter and its counts read them in the query.
 `RuntimeSchema` creates it, and R104 adds it to an existing `runtime.db`. It is safe to empty, because
-a row with no kinds kept counts as Not Read and Read New Subtitles reads it again.
-SUBTITLE_MANAGER.md "Reading the rows in the background" describes it.
+a row with no kinds kept counts as Not Read and Read New Subtitles reads it again. R113 empties it
+once, so every row is read again under the rule that a row the audio or a check of its text has
+not checked shows no green check. SUBTITLE_MANAGER.md "Reading the rows in the background"
+describes it.
 
 `cache_speech_profiles` in `runtime.db` holds the speech profile of each video a subtitle sync asked
 for, one row for each media file, with the file's size and modification time when it was read, the

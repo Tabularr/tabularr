@@ -11,6 +11,7 @@ use App\Core\Database\BuiltQuery;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Library\Files\LiveFileSnapshotRepository;
+use App\Library\Libraries\LibraryFirstScans;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\FileSearch;
@@ -60,6 +61,7 @@ final class BatchFileDiscovererTest extends TestCase
             self::createStub(LibraryRegistry::class),
             new FilterSqlCompiler(new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
             new LiveFileQuery(RunOptionsFactory::with(), new QueryPathFilter()),
+            self::noFirstScanPending(),
         );
 
         self::assertSame(['/a.mkv', '/b.mkv'], $discoverer->discover(self::createStub(ProcessorInterface::class), SearchMode::FILESYSTEM));
@@ -92,6 +94,7 @@ final class BatchFileDiscovererTest extends TestCase
             self::createStub(LibraryRegistry::class),
             new FilterSqlCompiler(new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
             new LiveFileQuery(RunOptionsFactory::with(), new QueryPathFilter()),
+            self::noFirstScanPending(),
         );
 
         self::assertSame(['/A/1.mkv', '/B/1.mkv'], $discoverer->discover($processor, SearchMode::FILESYSTEM));
@@ -125,6 +128,7 @@ final class BatchFileDiscovererTest extends TestCase
             self::createStub(LibraryRegistry::class),
             new FilterSqlCompiler(new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
             new LiveFileQuery(RunOptionsFactory::with(), new QueryPathFilter()),
+            self::noFirstScanPending(),
         );
 
         self::assertSame(['/A/1.mkv', '/A/1.en.srt', '/B/1.mkv'], $discoverer->discover($processor, SearchMode::FILESYSTEM));
@@ -206,6 +210,7 @@ final class BatchFileDiscovererTest extends TestCase
             self::createStub(LibraryRegistry::class),
             new FilterSqlCompiler(new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
             new LiveFileQuery(RunOptionsFactory::with(), new QueryPathFilter()),
+            self::noFirstScanPending(),
         );
     }
 
@@ -260,6 +265,7 @@ final class BatchFileDiscovererTest extends TestCase
             self::createStub(LibraryRegistry::class),
             new FilterSqlCompiler(new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
             new LiveFileQuery(RunOptionsFactory::with(), new QueryPathFilter()),
+            self::noFirstScanPending(),
         );
 
         self::assertSame(['/media/a.mp4', '/media/b.mp4'], $discoverer->discover($processor, SearchMode::QUERY));
@@ -337,6 +343,7 @@ final class BatchFileDiscovererTest extends TestCase
             self::createStub(LibraryRegistry::class),
             new FilterSqlCompiler(new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
             new LiveFileQuery(RunOptionsFactory::with(), new QueryPathFilter()),
+            self::noFirstScanPending(),
         );
 
         $claim = new FileMutationClaim(self::createStub(TaskQueueRepository::class), self::createStub(LoggerInterface::class), 7, new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()));
@@ -416,6 +423,7 @@ final class BatchFileDiscovererTest extends TestCase
             $registry,
             new FilterSqlCompiler(new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
             new LiveFileQuery(RunOptionsFactory::with(), new QueryPathFilter()),
+            self::noFirstScanPending(),
         );
 
         $readFolders = $discoverer->discover($processor, SearchMode::DATABASE);
@@ -612,6 +620,17 @@ final class BatchFileDiscovererTest extends TestCase
             self::createStub(LibraryRegistry::class),
             new FilterSqlCompiler(new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
             new LiveFileQuery(RunOptionsFactory::with(), new QueryPathFilter()),
+            self::noFirstScanPending(),
         );
     }
+
+    /** First scans that every library has finished. */
+    private static function noFirstScanPending(): LibraryFirstScans
+    {
+        $firstScans = self::createStub(LibraryFirstScans::class);
+        $firstScans->method('pendingFor')->willReturn(Result::successWithArray([]));
+
+        return $firstScans;
+    }
+
 }

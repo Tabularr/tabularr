@@ -24,6 +24,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
 use App\Web\Presenters\NewSubtitleRowText;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Speech\SpeechCheckExamples;
+use Tests\Support\Subtitles\SubtitleTextLanguages;
 
 /**
  * Every label the Alerts column of New Subtitles can show follows CODING_STANDARDS "Alert
@@ -126,7 +127,7 @@ final class NewSubtitleAlertLabelRuleTest extends TestCase
 
         // A subtitle that may be forced, and stretches without lines from a minute to hours, alone and together.
         $found = SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, 0, SubtitleSpeed::None, 300, 320, 330, 0.9), $reference, 'k', 5);
-        $counted = static fn(SubtitleLineCounts $lines): array => SubtitleRowFacts::describe(new SubtitleContentFacts(400, 1_000, $hour * 2, 0, '', ''), $hour * 2, 23.976, comparison: $found->withLines($lines))->facts();
+        $counted = static fn(SubtitleLineCounts $lines): array => SubtitleRowFacts::describe(new SubtitleContentFacts(400, 1_000, $hour * 2, 0, '', ''), $hour * 2, 23.976, comparison: $found->withLines($lines), language: SubtitleTextLanguages::english())->facts();
         foreach ([...$counted(new SubtitleLineCounts(5, 900)), ...$counted(new SubtitleLineCounts(5, null))] as $fact) {
             $labels[$fact['label']] = [];
         }

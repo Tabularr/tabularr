@@ -32,6 +32,7 @@ final readonly class NewSubtitleAlert
      * @param SubtitleContentCheck|null $check the content check that found it, or null for an alert of another kind
      * @param array<string, string> $labelValues the values of Label's row of the subtitle that Label opens with, by field, such as language
      * @param string|null $inEditSubtitles the sentence as the strip of Edit Subtitles words it, which names no dialog, or null when it is the same sentence
+     * @param list<SubtitleAction> $alsoSteps the other steps that fix what the alert found, when several checks found it, such as Sync to Audio for a speed the audio found too, which Review marks with `$step`
      */
     public function __construct(
         public string $label,
@@ -44,6 +45,7 @@ final readonly class NewSubtitleAlert
         public ?SubtitleContentCheck $check = null,
         public array $labelValues = [],
         public ?string $inEditSubtitles = null,
+        public array $alsoSteps = [],
     ) {}
 
     /**

@@ -15,6 +15,7 @@ use App\Web\Services\NewSubtitlesPage;
 use App\Web\Services\NewSubtitleStrip;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Subtitles\SubtitleTextLanguages;
 
 /**
  * The values of the strip Edit Subtitles shows when Review opened it.
@@ -70,6 +71,6 @@ final class NewSubtitleStripTest extends TestCase
     {
         $listing = new NewSubtitleListing($id, 100 + $id, null, 'Show - S01E0' . $id . '.en.srt', '/media/tv/Show/Show - S01E0' . $id . '.en.srt', NewSubtitleSource::Scan, $reason, '2026-11-28 10:00:00', null, 1, 'Show', 2020, 'series', 1, $id);
 
-        return new NewSubtitlePageRow($listing, $status, '', 'en', 'English', false, false, false, '', '', NewSubtitleAlerts::of($reason, SubtitleRowFacts::describe(null, null, null)));
+        return new NewSubtitlePageRow($listing, $status, '', 'en', 'English', false, false, false, '', '', NewSubtitleAlerts::of($reason, SubtitleRowFacts::describe(null, null, null, language: SubtitleTextLanguages::english())));
     }
 }

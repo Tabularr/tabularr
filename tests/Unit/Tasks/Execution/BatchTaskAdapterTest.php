@@ -522,7 +522,17 @@ final class BatchTaskAdapterTest extends TestCase
             self::createStub(\App\Config\Registry\LibraryRegistry::class),
             new \App\MediaInfo\Filter\FilterSqlCompiler(new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
             new \App\Tasks\Facts\LiveFileQuery(\Tests\Support\RunOptionsFactory::with(), new \App\MediaProcessing\Pipeline\Utils\QueryPathFilter()),
+            self::noFirstScanPending(),
         );
+    }
+
+    /** First scans that every library has finished. */
+    private static function noFirstScanPending(): \App\Library\Libraries\LibraryFirstScans
+    {
+        $firstScans = self::createStub(\App\Library\Libraries\LibraryFirstScans::class);
+        $firstScans->method('pendingFor')->willReturn(\App\Core\Models\Result::successWithArray([]));
+
+        return $firstScans;
     }
 
     /**

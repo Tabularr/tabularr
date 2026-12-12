@@ -52,7 +52,7 @@ return [
 
     'WHITELIST_REGEX_COMPANIES' => [
         // language=RegExp
-        'Regex1' => '/SBS Entertainment|LIONS GATE ENTERTAINMENT|J\.R\. Media Services, Inc\.|Media Access Group|Red Bee Media|SETTE inc\.|A\+E NETWORKS|CaptionMax|Medialink|Captions, Inc\.|WARNER BROS\.|PARAMOUNT PICTURES CORPORATION|DISNEY ABC CABLE NETWORKS/ui',
+        'Regex1' => '/SBS Entertainment|LIONS GATE ENTERTAINMENT|J\.R\. Media Services, Inc\.|Media Access Group|Red Bee Media|SETTE inc\.|A\+E NETWORKS|CaptionMax|Medialink|Captions, Inc\.|WARNER BROS\.|PARAMOUNT PICTURES CORPORATION|DISNEY ABC CABLE NETWORKS|Scripps Networks|Closed Captioning Services, Inc\./ui',
     ],
 
     'WHITELIST_REGEX_WEBSITES' => [

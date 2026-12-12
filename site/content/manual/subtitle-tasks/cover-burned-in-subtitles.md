@@ -28,6 +28,8 @@ The task builds that box from the SRT you have:
 
 <!-- task:summary 47b73511 -->
 
+A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library, and a library whose first scan has not finished, is read from the disk.
+
 1. It takes each SRT file of the run, or each SRT file beside a video the run names.
 2. With *Fix Subtitles First* on, its default, it cleans and fixes the subtitle in memory with the Fix options, as {task:dca621c0} would, shaped toward one wide line. The SRT file itself is never rewritten.
 3. It times each box: *Box Lead Time* and *Box Hold Time* widen it, *Close Box Gaps* joins it to the next box when the gap between the cues is *Maximum Gap to Close* or less, and a box never runs past the next one's start.

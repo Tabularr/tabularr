@@ -16,13 +16,16 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtraction
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextKey;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextState;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRequest;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
 use App\MediaProcessing\Subtitles\Timing\DialogueCues;
 use App\Web\Controllers\NewSubtitlesController;
 use App\Web\Http\Request;
+use SQLite3;
 use Tests\Support\Speech\SpeechCheckExamples;
+use Tests\Support\Subtitles\DialogueInLanguages;
 use Tests\Support\Web\ControllerDatabaseTest;
 
 /**
@@ -42,6 +45,13 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
     private array $extracted = [];
 
     private int $launches = 0;
+
+    /**
+     * Whether every other subtitle of the episode has a kept check against the speech that found
+     * it in sync, which a reference needs, so a test of how the comparison pairs lines has its
+     * references at hand. A test of which subtitles may be a reference turns it off.
+     */
+    private bool $referencesInSync = true;
 
     /** @var list<bool> whether each launch was one that waits while a library scan runs */
     private array $background = [];
@@ -129,6 +139,7 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
         $this->listFile('episode.en.srt', self::lines('English', 100));
 
+        $this->keepFileCheck($this->libraryPath . '/Example/episode.en.srt', SpeechCheckExamples::late(40));
         $row = $this->readRow();
 
         self::assertStringContainsString('class="ns-ok"', $row);
@@ -141,6 +152,7 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
         $this->listFile('episode.en.srt', self::lines('English', 1_400));
 
+        $this->keepFileCheck($this->libraryPath . '/Example/episode.en.srt', SpeechCheckExamples::late(40));
         $row = $this->readRow();
 
         self::assertStringNotContainsString('Timing not checked', $row);
@@ -332,6 +344,7 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
      */
     public function testATrackNoCheckHasHeardIsNoReferenceWhileEveryNewSubtitleIsChecked(): void
     {
+        $this->referencesInSync = false;
         $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr', SpeechCheckSetting::KEY => 'every']);
         $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
         $this->listFile('episode.en.srt', self::lines('English', 1_400));
@@ -344,8 +357,75 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks WHERE subtitle_path IS NOT NULL'));
     }
 
+    /**
+     * Two subtitle files off by the same amount line up with each other, so while nobody has
+     * checked the other file against the speech it is no reference: the new one is not called
+     * right, no Basic Sync copies the other file's error, the other file's check is asked for, and
+     * the new subtitle's own check decides. A file the check found off is never a reference.
+     */
+    public function testTwoFilesOffByTheSameAmountDoNotCallTheNewOneRight(): void
+    {
+        $this->referencesInSync = false;
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr', SpeechCheckSetting::KEY => 'every']);
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        $other = $this->libraryPath . '/Example/episode.en.hi.srt';
+        file_put_contents($other, self::srt(self::lines('English', 1_400)));
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertStringNotContainsString('start at the same moments as', $row);
+        self::assertStringNotContainsString('class="ns-ok"', $row);
+        self::assertStringNotContainsString('offset=', $row, 'No Basic Sync is offered against the other file.');
+        self::assertStringContainsString('Checking against the audio', $row, 'The new subtitle\'s own check decides.');
+        self::assertSame(1, (int) $this->db->querySingle("SELECT COUNT(*) FROM runtime.cache_speech_checks WHERE subtitle_path LIKE '%episode.en.hi.srt'"), 'The other file\'s check is asked for.');
+
+        $this->db->exec('DELETE FROM runtime.cache_subtitle_timing_comparisons');
+        $this->keepFileCheck($other, SpeechCheckExamples::late(1_400));
+        $offRow = $this->readRow();
+        self::assertStringNotContainsString('start at the same moments as', $offRow, 'A file the check found off is never a reference.');
+        self::assertStringNotContainsString('offset=', $offRow);
+    }
+
+    /** A subtitle file the check against the speech found in sync is the reference. */
+    public function testAFileTheSpeechFoundInSyncIsTheReference(): void
+    {
+        $this->referencesInSync = false;
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        $other = $this->libraryPath . '/Example/episode.en.hi.srt';
+        file_put_contents($other, self::srt(self::lines('English')));
+        $this->keepFileCheck($other, SpeechCheckExamples::late(40));
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('about 1.4 seconds late against the English subtitle file for the hearing impaired beside the video', $row);
+        self::assertStringContainsString('speed=none&amp;offset=-1400', $row);
+    }
+
+    /**
+     * A PGS track nobody has checked against the speech is passed over, and no check is asked for
+     * it, because a check reads the times of a text subtitle's lines.
+     */
+    public function testAPgsTrackNotCheckedYetIsPassedOver(): void
+    {
+        $this->referencesInSync = false;
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr', SpeechCheckSetting::KEY => 'every']);
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        $this->insert('mediainfo_text_tracks', ['media_file_id' => 1, 'stream_order' => 3, 'format' => 'PGS', 'language' => 'eng']);
+        $this->extracted = ['text:order:3' => $this->images('text:order:3', self::lines('English'))];
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertStringNotContainsString('image subtitle inside the video', $row);
+        self::assertStringNotContainsString('offset=', $row);
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks WHERE stream_order = 3'));
+    }
+
     public function testATrackTheSpeechFoundInSyncIsTheReference(): void
     {
+        $this->referencesInSync = false;
         $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr', SpeechCheckSetting::KEY => 'every']);
         $this->keepTrackCheck(SpeechCheckExamples::late(40));
         $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
@@ -356,6 +436,7 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
 
     public function testATrackTheSpeechFoundOffIsNeverTheReference(): void
     {
+        $this->referencesInSync = false;
         $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr', SpeechCheckSetting::KEY => 'every']);
         $this->keepTrackCheck(SpeechCheckExamples::late(3_000));
         $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
@@ -455,6 +536,7 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         $this->extracted = ['text:order:2' => $this->track($reference)];
         $this->listFile('episode.en.srt', $reference);
 
+        $this->keepFileCheck($this->libraryPath . '/Example/episode.en.srt', SpeechCheckExamples::late(40));
         $row = $this->readRow();
 
         self::assertStringNotContainsString('Lines missing', $row);
@@ -471,7 +553,7 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
     {
         $lines = [];
         for ($start = 5_000, $i = 0; $start < 870_000; $i++) {
-            $lines[] = [$start, $start + 1_500, $word . ' line number ' . $i . '.'];
+            $lines[] = [$start, $start + 1_500, DialogueInLanguages::ENGLISH[$i % count(DialogueInLanguages::ENGLISH)] . ' ' . $word . ' line number ' . $i . '.'];
             $start += 3_500 + crc32('dense:' . $i) % 3_000;
         }
 
@@ -479,15 +561,54 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
     }
 
     /** Keeps a check of track 2 of the episode against the speech, as Read Audio for Subtitle Checks keeps one. */
-    private function keepTrackCheck(SpeechCheck $check): void
+    private function keepTrackCheck(SpeechCheck $check, int $streamOrder = 2): void
+    {
+        $this->keepCheck(new SpeechCheckSubject(1, $this->videoStamp(), 'en', null, '', $streamOrder, null), $check);
+    }
+
+    /** Keeps a check of a subtitle file beside the episode against the speech, by the file's size and modified time now. */
+    private function keepFileCheck(string $path, SpeechCheck $check): void
+    {
+        $this->keepCheck(new SpeechCheckSubject(1, $this->videoStamp(), 'en', $path, SubtitleComparisonService::fileStamp($path)), $check);
+    }
+
+    private function keepCheck(SpeechCheckSubject $subject, SpeechCheck $check): void
+    {
+        $this->db->exec("DELETE FROM runtime.cache_speech_checks WHERE subject_key = '" . SQLite3::escapeString($subject->key()) . "'");
+        $this->insert('runtime.cache_speech_checks', [
+            'subject_key' => $subject->key(), 'media_file_id' => 1, 'video_stamp' => $subject->videoStamp, 'subtitle_path' => $subject->filePath, 'stream_order' => $subject->streamOrder,
+            'subtitle_language' => 'en', 'asked_at' => '2026-12-09 10:00:00', 'checked_at' => '2026-12-09 10:01:00', 'result_json' => $check->toJson(),
+        ]);
+    }
+
+    private function videoStamp(): string
     {
         $size = RowCast::int($this->db->querySingle('SELECT file_size FROM media_files WHERE id = 1'));
         $mtime = RowCast::int($this->db->querySingle('SELECT file_mtime FROM media_files WHERE id = 1'));
-        $subject = new SpeechCheckSubject(1, SubtitleComparisonRequest::stamp($size, $mtime), 'en', null, '', 2, null);
-        $this->insert('runtime.cache_speech_checks', [
-            'subject_key' => $subject->key(), 'media_file_id' => 1, 'video_stamp' => $subject->videoStamp, 'stream_order' => 2,
-            'subtitle_language' => 'en', 'asked_at' => '2026-12-09 10:00:00', 'checked_at' => '2026-12-09 10:01:00', 'result_json' => $check->toJson(),
-        ]);
+
+        return SubtitleComparisonRequest::stamp($size, $mtime);
+    }
+
+    /**
+     * Keeps a check that found in sync for every other subtitle of the episode as it is now, each
+     * file beside it other than the row's own and each track inside it, while
+     * {@see $referencesInSync} holds.
+     */
+    private function keepReferencesInSync(): void
+    {
+        if (!$this->referencesInSync) {
+            return;
+        }
+        $own = RowCast::string($this->db->querySingle('SELECT file_path FROM media_files WHERE id = 4'));
+        foreach (glob($this->libraryPath . '/Example/*.srt') ?: [] as $path) {
+            if (str_replace('\\', '/', $path) !== str_replace('\\', '/', $own)) {
+                $this->keepFileCheck($path, SpeechCheckExamples::late(40));
+            }
+        }
+        $orders = $this->db->query('SELECT stream_order FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        while ($orders !== false && ($order = $orders->fetchArray(SQLITE3_NUM)) !== false) {
+            $this->keepTrackCheck(SpeechCheckExamples::late(40), RowCast::int($order[0]));
+        }
     }
 
     /**
@@ -504,7 +625,9 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         $lines = [];
         $start = 5_000;
         for ($i = 0; $i < 40; $i++) {
-            $lines[] = [$start + $shift, $start + $shift + 1_500, $word . ' line number ' . $i . '.'];
+            // Whole sentences, so the language check can tell the language of the text.
+            $sentences = $word === 'Francais' ? DialogueInLanguages::FRENCH : DialogueInLanguages::ENGLISH;
+            $lines[] = [$start + $shift, $start + $shift + 1_500, $sentences[$i % count($sentences)] . ' ' . $word . ' line number ' . $i . '.'];
             $start += 3_000 + crc32($step . ':' . $i) % 6_000;
         }
 
@@ -564,12 +687,16 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
     /** The row as the request that reads the rows not read yet answers it. */
     private function readRow(): string
     {
+        $this->keepReferencesInSync();
+
         return $this->row($this->controller()->facts(new Request('POST', '/ui/new-subtitles/facts', body: ['ids' => [(string) self::ROW]]))->getBody());
     }
 
     /** The row as the page draws it. */
     private function pageRow(): string
     {
+        $this->keepReferencesInSync();
+
         return $this->row($this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody());
     }
 
