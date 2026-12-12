@@ -293,7 +293,7 @@ final class SettingsConnectionsTableViewTest extends TestCase
         foreach (['sonarr_main', 'plex_main', 'radarr_main'] as $id) {
             $cell = '//tr[@data-connection-id="' . $id . '"]//td[contains(@class, "connections-list-bound")]';
             self::assertSame('Could not read', Cast::toString($xpath->evaluate('normalize-space(' . $cell . ')')), $id);
-            self::assertSame(1, $this->nodeCount($xpath, $cell . '//*[starts-with(@data-tooltip, "Tabularr could not read the library paths, so it does not know which paths this connection is bound to. The Settings")][contains(@data-tooltip, "Events page shows why the read failed.")]'), $id);
+            self::assertSame(1, $this->nodeCount($xpath, $cell . '//*[starts-with(@data-tooltip, "Tabularr could not read the library paths. The Settings")][contains(@data-tooltip, "Events page shows why.")]'), $id);
         }
         self::assertSame(0, $this->nodeCount($xpath, '//td[contains(@class, "connections-list-bound")]//*[normalize-space()="Not bound"]'));
         self::assertSame(1, $this->nodeCount($xpath, '//tr[@data-connection-id="tdarr_main"]//td[contains(@class, "connections-list-bound")]/span[contains(@class, "data-table__none")]'), 'Tdarr binds to no path, so it keeps its dash.');
