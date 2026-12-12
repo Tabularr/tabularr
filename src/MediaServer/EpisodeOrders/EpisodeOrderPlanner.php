@@ -37,7 +37,9 @@ final class EpisodeOrderPlanner
     ) {}
 
     /**
-     * The series in every library of the server, its items in the app's libraries first.
+     * The series in every library of the server, its items in the app's libraries first. A series
+     * the server no longer holds, matched to nothing, holds as two shows, or now matches to another
+     * show than the one its last read stored is refused, so no order is set on another show.
      *
      * @return Result<non-empty-list<ServerShow>>
      */
@@ -54,6 +56,11 @@ final class EpisodeOrderPlanner
         }
         if (array_any($shows, static fn(ServerShow $show): bool => !$show->matched())) {
             return self::refused($label . ' matched this series to nothing, so it has no order to set.');
+        }
+        // An item a person matched to another show since the last read would take that show's
+        // order, and the change would be kept under that show, where no Undo of this series finds it.
+        if (array_any($shows, static fn(ServerShow $show): bool => !$target->stillHolds($show))) {
+            return self::refused($label . ' now matches this series to another show.');
         }
         // A list that is not kept only leaves Metadata Matches as it was, so reading goes on.
         $this->targets->storeOffered($server->connection, $shows)->log($this->resultHandler, __METHOD__);

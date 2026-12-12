@@ -247,6 +247,10 @@ final class JellyfinFamilyShowOrders implements MediaServerShowOrders
             // Emby keeps a watched mark on the episode number, so a change moves it to the file that
             // takes the number, and Jellyfin keeps it on the file (lab, 2026-12-07).
             marksFollowEpisode: $emby,
+            ids: array_filter([
+                ExternalIdScheme::Tmdb->value => JellyfinFamilyItemMapper::providerId($item, 'Tmdb') ?? '',
+                ExternalIdScheme::Tvdb->value => JellyfinFamilyItemMapper::providerId($item, 'Tvdb') ?? '',
+            ], static fn(string $id): bool => $id !== ''),
         );
     }
 

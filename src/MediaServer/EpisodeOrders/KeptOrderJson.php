@@ -39,6 +39,7 @@ final class KeptOrderJson
             'numbersByFile'  => $show->numbersByFile,
             'matched'        => $show->matchedByServer,
             'marksFollow'    => $show->marksFollowEpisode,
+            'ids'            => $show->ids,
         ], $shows));
     }
 
@@ -192,6 +193,7 @@ final class KeptOrderJson
             Cast::toBool($row['numbersByFile'] ?? false),
             Cast::toBool($row['matched'] ?? true),
             Cast::toBool($row['marksFollow'] ?? true),
+            ids: array_filter(array_map(Cast::toString(...), is_array($row['ids'] ?? null) ? $row['ids'] : []), static fn(string $id): bool => $id !== ''),
         );
     }
 

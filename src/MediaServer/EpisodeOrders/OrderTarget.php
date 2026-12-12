@@ -22,6 +22,9 @@ final readonly class OrderTarget
      *                                         they say neither TMDB nor TVDB.
      * @param string $status The series' status, such as `ended` or `continuing`, or '' where no
      *                       provider gave one, which says whether new episodes still come.
+     * @param array<string, array{guid: string, ids: array<string, string>}> $items What the last read
+     *        of the server stored of each of its items of the series, by the server's id: its GUID and
+     *        its IDs of TMDB and TheTVDB, by {@see ExternalIdScheme} value.
      */
     public function __construct(
         public int $titleId,
@@ -30,7 +33,41 @@ final readonly class OrderTarget
         public string $bestOrder = '',
         public ?ExternalIdScheme $readsFrom = null,
         public string $status = '',
+        public array $items = [],
     ) {}
+
+    /**
+     * Whether the server's show is still the item Tabularr holds under this series, rather than an
+     * item a person matched to another show since the last read. An ID of TMDB or TheTVDB that both
+     * hold and that agrees keeps it, and IDs that both hold and that all differ say it moved, as the
+     * rule of an item that matched another work reads them. Where no ID can be compared, a Plex show
+     * keeps it while its GUID is the one stored, because Plex gives an item matched again a new GUID.
+     * Jellyfin and Emby give an item no GUID of its own, so there the IDs alone tell it. A show the
+     * last read stored nothing of, as another library's item of the same show, says nothing.
+     */
+    public function stillHolds(ServerShow $show): bool
+    {
+        $stored = $this->items[$show->remoteId] ?? null;
+        if ($stored === null) {
+            return true;
+        }
+        $compared = false;
+        foreach ($stored['ids'] as $scheme => $id) {
+            $now = $show->ids[$scheme] ?? '';
+            if ($now === '' || $id === '') {
+                continue;
+            }
+            if ($now === $id) {
+                return true;
+            }
+            $compared = true;
+        }
+        if ($compared) {
+            return false;
+        }
+
+        return $show->numbersByFile || $stored['guid'] === '' || $show->guid === '' || $stored['guid'] === $show->guid;
+    }
 
     /** Whether a provider says the series goes on, so new episodes still come. */
     public function goesOn(): bool
