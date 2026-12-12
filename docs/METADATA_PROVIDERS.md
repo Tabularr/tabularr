@@ -1517,8 +1517,8 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   button stands only where the task would write a file. The files panel is Not possible while a
   media manager manages the series, because the manager would rename the files back, and until the
   order is set in Tabularr, because a rename gives the files the numbers of the order Tabularr uses.
-  A manager manages a series while its `mediamanager_titles` row holds the manager's id of it. A row
-  without that id holds only what the manager's lookup by the folder's TVDB ID knows of a series it
+  A manager manages a series while its `mediamanager_titles` row holds the manager's ID of it. A row
+  without that ID holds only what the manager's lookup by the folder's TVDB ID knows of a series it
   does not hold, as a library scan writes after a person deleted the series in Sonarr, so the card
   and the task read the series as free. A series manager whose row gives no episode order, such as
   Sonarr 4, numbers the series in TVDB's aired order, the only one it knows.
