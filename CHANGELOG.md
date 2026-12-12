@@ -2714,6 +2714,23 @@ All notable changes to this project are documented here. The format follows
   panel says Done, and Write .plexmatch Files says every file is at its own episode number, only
   where the cell says All correct, and a panel says Not needed only where no file of its order waits
   for a person.
+- **UI — A media server's cell counts a file right only where the server shows the episode ID Tabularr
+  matched.** On an Episode Matching card, a file the server shows under another TMDB or TVDB episode ID
+  than the one that tells Tabularr its episode, even by the same episode title, now counts as not known,
+  as it does for the .plexmatch tasks and the dialog of the files a server shows wrong. That dialog is
+  named Files Tabularr Cannot Check in Plex when it lists only such files, and its last sentence names
+  only the files it was worked out for.
+- **UI — An Episode Matching card's panels no longer repeat the note above them.** Where the blue note
+  says that files of an order wait for you, the Files on Disk, .plexmatch Files, and provider panels of
+  that order no longer say it again, and a card drawn again asks for its order and group once.
+- **UI — Rename in Sonarr asks Sonarr again before it renames.** A file another tab listed before you
+  decided its episode is left as it is when Sonarr would no longer give it a new name, and a series
+  Sonarr no longer holds says so in the dialog. The Media Server Matching card of the overview counts the
+  episodes your media servers show as the wrong episode, rather than claim the rest right.
+- **Connections — A sync no longer hides a Plex item matched to a remake of the same title.** A Plex
+  item matched to a show Plex has not read yet keeps the show it held until Plex reads the new one, also
+  when the new show has the same title and only another year, so Set Episode Order sees that the item
+  moved.
 - **UI — An Episode Matching card is drawn again after Rename in Sonarr.** The card kept its
   warning of files named for other episodes after the rename ran. The Sonarr panel now says the
   rename is queued, and the card is drawn again by itself when the task ends.
