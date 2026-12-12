@@ -39,9 +39,9 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
         self::assertSame(['Mine Work'], $this->activeLibraries('work_folder'));
         self::assertSame(['mine', 'mine-work'], $this->configIds());
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'), 'Titles stay.');
-        self::assertNull($this->held()->assessment());
+        self::assertNull($this->held()->assessment()->getValue());
         self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isNoOp(), 'The next start has nothing to do.');
-        self::assertNull($this->held()->assessment());
+        self::assertNull($this->held()->assessment()->getValue());
         self::assertSame(50, $this->config->settingInt('library.bulk_delete_guard_percent'));
     }
 
@@ -62,7 +62,7 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
         self::assertSame(['Small library'], $this->activeLibraries('library'));
         self::assertSame([], $this->activeLibraries('work_folder'));
         self::assertSame(['small'], $this->configIds());
-        self::assertNull($this->held()->assessment());
+        self::assertNull($this->held()->assessment()->getValue());
         self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isNoOp());
         self::assertSame(2, $this->liveFiles());
     }
@@ -170,7 +170,7 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
         // A restart reads the file anew.
         self::assertTrue($this->service(VersionedCache::class)->bump(CacheNamespace::CONFIG_LIBRARIES)->isSuccess());
         self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isSuccess());
-        self::assertNull($this->held()->assessment());
+        self::assertNull($this->held()->assessment()->getValue());
         self::assertNull($this->service(HeldLibrariesAnswers::class)->panel());
     }
 
@@ -194,14 +194,14 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
     {
         $this->db->exec("UPDATE libraries SET config_key = 'small'");
         $this->writeConfig($this->mine());
-        self::assertNull($this->held()->assessment());
+        self::assertNull($this->held()->assessment()->getValue());
 
         $added = $this->sync()->addWorkFolders([['id' => 'w', 'name' => 'W', 'kind' => 'work_folder', 'paths' => [['path' => $this->folder('W'), 'media_type' => 'unknown']]]]);
 
         self::assertTrue($added->isFailure());
         self::assertSame(HeldLibraries::REFUSAL, $added->getMessage());
         self::assertSame(2, $this->liveFiles());
-        self::assertNotNull($this->held()->assessment(), 'Settings, Status shows it.');
+        self::assertNotNull($this->held()->assessment()->getValue(), 'Settings, Status shows it.');
     }
 
     /** An edit the guard lets a start apply is applied by a write too, as before. */
@@ -213,7 +213,7 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
         $this->writeConfig([['id' => 'small', 'name' => 'Small library', 'paths' => [['path' => $this->libraryPath, 'media_type' => 'series', 'media_servers' => []]]]]);
 
         self::assertNull($this->sync()->heldRefusal(LibraryWriteOrigin::ConfigFile));
-        self::assertNull($this->held()->assessment());
+        self::assertNull($this->held()->assessment()->getValue());
     }
 
     /** A restore that brings libraries answers the hold, whatever the restored tables recorded. */
@@ -224,7 +224,7 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
         $saved = $this->sync()->saveLibraries($this->mine(), requirePathsExist: false, keepUnsubmittedWorkFolders: false, origin: LibraryWriteOrigin::Settled);
 
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
-        self::assertNull($this->held()->assessment());
+        self::assertNull($this->held()->assessment()->getValue());
     }
 
     /**
@@ -248,14 +248,14 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
         self::assertSame(['mine', 'mine-work'], $this->configIds());
         self::assertSame(2, $this->liveFiles());
         self::assertSame(['Small library'], $this->activeLibraries('library'));
-        self::assertNotNull($this->held()->assessment(), 'The removal is on hold rather than marked as synced.');
+        self::assertNotNull($this->held()->assessment()->getValue(), 'The removal is on hold rather than marked as synced.');
         self::assertSame(['Small library'], $this->current()->held);
 
         // Below the guard, as when the backup's libraries hold no file, the tables follow at once.
         $this->db->exec('DELETE FROM media_files');
         self::assertTrue($this->service(ConfigRestoreSection::class)->apply('{"schema_version":3,"connections":{"radarr":{"name":"Radarr","type":"radarr","enabled":true,"address":"http://127.0.0.1:1","api_key":"key"}}}', $notes)->isSuccess());
         self::assertSame(['Mine'], $this->activeLibraries('library'));
-        self::assertNull($this->held()->assessment());
+        self::assertNull($this->held()->assessment()->getValue());
         self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isNoOp(), 'config.json is synced now.');
     }
 
@@ -348,7 +348,7 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
         self::assertSame($live, $this->liveFiles());
         self::assertSame(['Small library'], $this->activeLibraries('library'));
         self::assertSame($config, (string) file_get_contents($this->root . '/config.json'));
-        self::assertNotNull($this->held()->assessment());
+        self::assertNotNull($this->held()->assessment()->getValue());
     }
 
     private function current(): HeldRemoval
