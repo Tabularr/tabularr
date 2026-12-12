@@ -205,7 +205,8 @@ describe("media detail title tags", () => {
      */
     it("puts Open in Episode Matching last in the Edit submenu of a series, under the divider, and opens the card", () => {
         const assign = vi.fn();
-        vi.stubGlobal("location", {...window.location, assign});
+        const realLocation = window.location;
+        Object.defineProperty(window, "location", {configurable: true, writable: true, value: {assign, href: realLocation.href, origin: realLocation.origin}});
         document.body.innerHTML = titleButton({"data-title-episode-orders": "1", "data-title-episode-matching": JSON.stringify(PLACE), "data-title-edit-connections": "[]"});
 
         const menu = openMenu();
@@ -222,8 +223,8 @@ describe("media detail title tags", () => {
         const row = /** @type {HTMLElement} */ (menu.querySelector('[data-action="open-episode-matching"]'));
         expect(row.dataset.tooltip).toBe(PLACE.tooltip);
         row.click();
+        Object.defineProperty(window, "location", {configurable: true, writable: true, value: realLocation});
         expect(assign).toHaveBeenCalledWith(PLACE.url);
-        vi.unstubAllGlobals();
     });
 
     it("says why a series that Episode Matching does not list has no Open in Episode Matching", () => {

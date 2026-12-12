@@ -2743,7 +2743,8 @@ describe('the title rows of a right-click menu', () => {
     /** Open in Episode Matching opens the view that lists the series, with the series found, in the same tab. */
     it('opens the card of one series on Episode Matching and no Set Episode Order', async () => {
         const assign = vi.fn();
-        vi.stubGlobal('location', {...window.location, assign});
+        const realLocation = window.location;
+        Object.defineProperty(window, 'location', {configurable: true, writable: true, value: {assign, href: realLocation.href, origin: realLocation.origin}});
         const place = {url: '/metadata-matches/episodes?view=orders&group=switch&q=tmdb-95396', tooltip: 'Opens Episode: No Match'};
         answer({rows: [episode], titles: [{...severance, episode_orders: true, episode_matching: place}], member: 'Episode'});
 
@@ -2751,9 +2752,9 @@ describe('the title rows of a right-click menu', () => {
         await vi.waitFor(() => expect(document.querySelector('[data-action="open-episode-matching"]')).not.toBeNull());
         /** @type {HTMLElement} */ (document.querySelector('[data-action="open-episode-matching"]')).click();
 
+        Object.defineProperty(window, 'location', {configurable: true, writable: true, value: realLocation});
         expect(assign).toHaveBeenCalledWith(place.url);
         expect(document.querySelector('#set-episode-order-modal')).toBeNull();
-        vi.unstubAllGlobals();
     });
 
     /** A series that no view of Episode Matching lists gets no row, and a note says why. */

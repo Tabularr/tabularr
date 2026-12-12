@@ -308,7 +308,7 @@ final readonly class MetadataChoiceFields
             'segmented'   => false,
             'line'        => '',
             'shown'       => [
-                'text'    => $this->usedOrderHtml($title, $state, $chosen, $choices),
+                ...$this->usedOrder($title, $state, $chosen, $choices),
                 'url'     => $place->url ?? '',
                 'tooltip' => $place->tooltip ?? '',
                 'why'     => $place->why ?? '',
@@ -316,26 +316,35 @@ final readonly class MetadataChoiceFields
         ];
     }
 
-    /** The order Tabularr numbers one series by, as markup, such as "TMDB Aired (matches Sonarr)", named as the card on Episode Matching names it. */
-    private function usedOrderHtml(MetadataChoiceTitle $title, ?EpisodeOrderState $state, ?EpisodeOrderPick $chosen, MetadataChoices $choices): string
+    /**
+     * The order Tabularr numbers one series by, named as the card on Episode Matching names it, such
+     * as "TMDB Aired", with where it came from in `from`, such as "matches Sonarr", or '' for both
+     * when Tabularr has no order of the series yet.
+     *
+     * @return array{name: string, from: string}
+     */
+    private function usedOrder(MetadataChoiceTitle $title, ?EpisodeOrderState $state, ?EpisodeOrderPick $chosen, MetadataChoices $choices): array
     {
         $sources = $this->orders->sources($this->resolvedFor($choices, $title->path));
         if ($chosen !== null) {
-            return OptionName::html(MetadataSourceName::of($chosen->service, null) . ' ' . $chosen->order->name) . ' (' . ViewEscape::escape(EpisodeOrderSource::User->tag()) . ')';
+            return ['name' => MetadataSourceName::of($chosen->service, null) . ' ' . $chosen->order->name, 'from' => EpisodeOrderSource::User->tag()];
         }
         $automatic = $state === null ? null : $this->orders->automatic($title->id, $state, $sources)->log($this->resultHandler, __METHOD__);
         $order = $automatic?->isSuccess() === true ? $automatic->getValue() : null;
         if ($state === null || $order === null) {
-            return ViewEscape::escape('Tabularr has no episode order of this series yet.');
+            return ['name' => '', 'from' => ''];
         }
         $service = array_find($sources, static fn(string $source): bool => isset($state->offered[$source])) ?? '';
         $offered = MetadataProviderEpisodeOrder::select($state->offered[$service] ?? [], $order);
         $name = $offered->name ?? ($order->name !== '' ? $order->name : $order->order->label());
 
-        return OptionName::html(($service === '' ? '' : MetadataSourceName::of($service, null) . ' ') . $name) . match ($order->source) {
-            EpisodeOrderSource::User, EpisodeOrderSource::Default => '',
-            default => ' (' . ViewEscape::escape($order->source->tag($order->providerOrderId !== '', MetadataSourceName::of(MetadataSource::SERVARR, $title->kind))) . ')',
-        };
+        return [
+            'name' => ($service === '' ? '' : MetadataSourceName::of($service, null) . ' ') . $name,
+            'from' => match ($order->source) {
+                EpisodeOrderSource::User, EpisodeOrderSource::Default => '',
+                default => $order->source->tag($order->providerOrderId !== '', MetadataSourceName::of(MetadataSource::SERVARR, $title->kind)),
+            },
+        ];
     }
 
     /**

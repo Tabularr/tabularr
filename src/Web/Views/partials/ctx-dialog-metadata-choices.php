@@ -72,7 +72,7 @@ $art = ($art ?? null) instanceof ModalArt ? $art : null;
                                 </div>
                                 <div class="modal-form-control">
                                     <div class="metadata-choices-order">
-                                        <span><?= $field['shown']['text'] ?></span>
+                                        <span><?php if ($field['shown']['name'] === ''): ?><?= ViewEscape::escape(MetadataChoicesDialog::NO_ORDER) ?><?php else: ?><span class="option-name"><?= ViewEscape::escape($field['shown']['name']) ?></span><?= $field['shown']['from'] !== '' ? ' (' . ViewEscape::escape($field['shown']['from']) . ')' : '' ?><?php endif; ?></span>
                                         <?php if ($field['shown']['url'] !== ''): ?>
                                             <a class="btn btn--sm" href="<?= ViewEscape::escape($field['shown']['url']) ?>" data-tooltip="<?= ViewEscape::escape($field['shown']['tooltip']) ?>"><?= Icon::EpisodeOrder->html('button-icon') ?><?= ViewEscape::escape(EpisodeMatchingPlace::LABEL) ?></a>
                                         <?php endif; ?>
