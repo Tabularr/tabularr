@@ -37,7 +37,8 @@ All notable changes to this project are documented here. The format follows
   The Sonarr panel under the order Sonarr uses on an Episode Matching card opens it, beside Open in
   Sonarr. It lists the name Sonarr would give each file, and Rename starts Rename Files in Media
   Manager on those files alone. A file you said holds another episode waits until it is moved to
-  that episode in Sonarr's Manage Episodes.
+  that episode in Sonarr's Manage Episodes. On Sonarr 4, the card's Used By now puts Sonarr on TVDB
+  Aired, the only order Sonarr 4 knows.
 - **Docs — The website's home page shows Sync to Audio under New Subtitles.** A row says what Sync to
   Audio in Edit Subtitles does, beside a picture of a real check that moves every line of a subtitle
   22.2 seconds earlier to where people speak.

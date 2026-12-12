@@ -1104,6 +1104,10 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             [null, 'Sonarr numbers the files of this series in TVDB DVD Order, the episode order the series has in Sonarr, which this table has no row for.'],
             [null, 'Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.'],
         ], [array_slice($users()[1], 1), array_slice($users()[2], 1)]);
+
+        // Sonarr 4 answers no order, because it numbers every series in TVDB's aired order, the only one it knows.
+        $this->exec("UPDATE mediamanager_titles SET episode_order = NULL, episode_order_name = NULL");
+        self::assertSame([2, 'Sonarr numbers the files of this series in TVDB Aired, the episode order the series has in Sonarr.'], array_slice($users()[1], 1));
     }
 
     /**
