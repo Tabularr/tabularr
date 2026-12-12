@@ -393,7 +393,7 @@ final class PlexSyncServiceTest extends TestCase
     }
 
     /**
-     * OPEN_PICKS 542 2: after a show's row is written, the sync asks whether a new GUID the write
+     * After a show's row is written, the sync asks whether a new GUID the write
      * held back names the same show, with what it wrote.
      */
     public function testASyncAsksWhetherAShowsHeldBackGuidIsTheSameShow(): void

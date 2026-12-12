@@ -137,7 +137,7 @@ final class MediaServerTitleRepositoryTest extends TestCase
     }
 
     /**
-     * OPEN_PICKS 542 2: a write that kept the GUID it held says so, and a sync that found the new
+     * A write that kept the GUID it held says so, and a sync that found the new
      * GUID is the same show writes the new GUID, slug, titles, and year, only over the GUID it kept.
      */
     public function testAKeptGuidIsToldAndTheSameShowsNewGuidIsWrittenOverIt(): void

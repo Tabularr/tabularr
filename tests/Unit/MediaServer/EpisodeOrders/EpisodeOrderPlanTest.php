@@ -194,7 +194,7 @@ final class EpisodeOrderPlanTest extends TestCase
     }
 
     /**
-     * OPEN_PICKS 542 2: a sync writes a new GUID Plex gives a series only where the list of its
+     * A sync writes a new GUID Plex gives a series only where the list of its
      * order holds the episodes of the files Tabularr knows, so the check says three things: the
      * list holds them, it holds none of them, or it cannot tell, and only the first lets the GUID in.
      */

@@ -20,7 +20,7 @@ use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\Logging\SpyLogger;
 
 /**
- * OPEN_PICKS 542 2: when Plex gives a series' item a new GUID of the same show and the year changes
+ * When Plex gives a series' item a new GUID of the same show and the year changes
  * too, a sync keeps the GUID, title, and year it held, because a move to another show of the same
  * title looks the same, so Set Episode Order refuses the series. A sync now reads Plex's list of the
  * order the item follows and writes the new GUID, title, and year where that list holds the episode
