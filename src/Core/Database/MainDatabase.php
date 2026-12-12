@@ -22,7 +22,7 @@ use App\Core\Utils\MonotonicClock;
  * Every repository captures {@see getDb()} once, so a reopen heals the same connection object
  * in place. runtime.db is ATTACHed to it as schema `runtime` by {@see RuntimeDatabase}.
  */
-class MainDatabase implements MainConnection, SqlitePageCacheReporter, SqliteMemoryReleaser, ReplaceableDatabase, RecoverableConnection
+class MainDatabase implements MainConnection, SqlitePageCacheReporter, SqliteMemoryReleaser, ReplaceableDatabase, RecoverableConnection, PageCacheCeiling
 {
     /** The file name under the database directory when no define names another. */
     public const string DEFAULT_FILE_NAME = 'tabularr.db';
@@ -38,8 +38,11 @@ class MainDatabase implements MainConnection, SqlitePageCacheReporter, SqliteMem
 
     private readonly SqliteConnectionFactory $connectionFactory;
 
-    /** Page-cache ceiling this connection was opened with, so a reopen matches it. */
-    private readonly int $cacheSizeKib;
+    /**
+     * The page-cache ceiling of this connection, so a reopen matches it. It is the one it opened
+     * with until {@see holdPageCacheTo()} lowers it, and 0 leaves SQLite's own default.
+     */
+    private int $cacheSizeKib;
 
     /**
      * The database incarnation this connection was opened against.
@@ -531,6 +534,32 @@ class MainDatabase implements MainConnection, SqlitePageCacheReporter, SqliteMem
     public function releaseCachedMemory(): bool
     {
         return $this->db->exec('PRAGMA shrink_memory') !== false;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Lowering `cache_size` makes SQLite free the cached pages above the new ceiling, and
+     * `shrink_memory` then hands back what the connection holds besides, so the pages a boot read
+     * do not stay behind. A ceiling of 0 is SQLite's own default of about 2 MB, which is already
+     * lower than any held ceiling.
+     */
+    public function holdPageCacheTo(int $megabytes): bool
+    {
+        $kib = max(1, $megabytes) * 1024;
+        if ($this->cacheSizeKib === 0 || $this->cacheSizeKib <= $kib) {
+            return true;
+        }
+        if ($this->db->exec('PRAGMA cache_size = -' . $kib) === false) {
+            $this->logger->warning('The library page cache could not be lowered to ' . $megabytes . ' MB: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
+
+            return false;
+        }
+        $this->cacheSizeKib = $kib;
+        $this->db->exec('PRAGMA shrink_memory');
+        $this->logger->debug('Library page cache held to ' . $megabytes . ' MB for this process.', LogCategory::forClass(self::class));
+
+        return true;
     }
 
     /**

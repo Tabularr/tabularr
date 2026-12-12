@@ -25,6 +25,7 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\MigrationCoordinator;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\Migration\UpdateBackup;
+use App\Core\Database\PageCacheCeiling;
 use App\Core\Database\PendingSchemaMigration;
 use App\Core\Database\ReplaceableDatabase;
 use App\Core\Database\RuntimeDatabase;
@@ -482,6 +483,9 @@ final class CoreDefinitions
             // reporting is a free read on every widget poll while releasing throws the cache
             // away.
             SqliteMemoryReleaser::class    => \DI\get(MainDatabase::class),
+            // The background runner lowers its own ceiling through this one, see
+            // SettingsRegistry::BACKGROUND_RUNNER_CACHE_MB.
+            PageCacheCeiling::class        => \DI\get(MainDatabase::class),
             // The third port on the same connection, which reports that the file may have
             // been swapped. It is bound here for the reason the two above are. Its callers
             // are the unit-of-work boundaries, the web kernel, the background runner and the

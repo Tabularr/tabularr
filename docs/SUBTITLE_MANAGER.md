@@ -948,7 +948,7 @@ Read New Subtitles, a system task, reads every row whose alerts are not known, s
 each row's alerts before a person opens it and the Alerts filter finds every row by them. A row's
 alerts are known when `runtime.cache_new_subtitle_alerts`, runtime step R104, keeps a row of its
 `new_subtitle_id` with the row's `subtitle_hash` and `listed_at` and the current rules key of
-`SubtitleContentFactsService::rulesKey()`. The kept row holds `alert_kinds`, a bit mask of
+`SubtitleFactsRules::key()`. The kept row holds `alert_kinds`, a bit mask of
 `NewSubtitleAlertKind`, which `NewSubtitleAlertKind::maskOf()` works out from the same
 `SubtitleRowFacts` the row draws. A row listed again, such as a checked subtitle that waits again,
 changes its `listed_at`, and a subtitle rewritten in place changes its hash, so its kept kinds no
@@ -1196,7 +1196,9 @@ from OCR, of 935 cues on average, a reading takes 194 ms a file, where it took 1
 Repair Text Errors ran in the check, so the request that reads 20 unread rows after the page
 draws takes up to about 4 seconds. A
 kept row carries a rules key, the facts' version and the hash of the cleaner's shipped patterns,
-so an update that changes either reads every subtitle again. runtime.db may lose the table, and a
+so an update that changes either reads every subtitle again. `SubtitleFactsRules` owns the key, so
+`ReadNewSubtitlesDuty` reads it without building the reader, which the runner would otherwise hold
+for its whole life. runtime.db may lose the table, and a
 lost row is read again.
 
 | Call | What it does |

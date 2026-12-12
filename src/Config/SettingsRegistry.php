@@ -1333,6 +1333,19 @@ final class SettingsRegistry
     public const int LIBRARY_CACHE_AUTO_MIN_MB = 16;
 
     /**
+     * The library page cache the background runner holds itself to, in MB, whatever
+     * `library_cache_size_mb` says, because that setting is sized for the folder view, which the
+     * runner never draws.
+     *
+     * SQLite keeps every page a connection read until its ceiling is reached and gives none back,
+     * and the episode order groups duty reads a batch of series at a time. On a large library the
+     * runner filled a 64 MB ceiling within seconds of its first pass and held it for the rest of its
+     * life. Its duties read the same pages again from the operating system's file cache when they
+     * need them, and at 8 MB their passes took no longer.
+     */
+    public const int BACKGROUND_RUNNER_CACHE_MB = 8;
+
+    /**
      * The bounds on automatic `tasks.max_parallel_workers`, which is one task per CPU core.
      * The maximum is the fixed default it replaced. Two tasks at once on a 2-core machine
      * lets a short task run beside a scan, whose own lanes and mediainfo reads are sized

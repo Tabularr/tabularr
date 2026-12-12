@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Facts;
 
-use App\Config\Config;
 use App\Core\Models\ReaderMessage;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
 use App\MediaProcessing\Subtitles\Analysis\Language\TextLanguageDetector;
 use App\MediaProcessing\Subtitles\Cleaning\CleanPreview;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
-use App\MediaProcessing\Subtitles\Cleaning\SubtitleRegexProfile;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
@@ -44,9 +42,6 @@ use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
  */
 final readonly class SubtitleContentFactsReader
 {
-    /** Raise this when what the facts hold or how they are worked out changes, so every kept answer is read again. */
-    public const int VERSION = 12;
-
     /** The formats the cleaner works on, by the extension the clean preview takes. */
     private const array CLEANED_AS = ['srt' => 'srt', 'ass' => 'ass', 'ssa' => 'ass'];
 
@@ -57,10 +52,9 @@ final readonly class SubtitleContentFactsReader
         private CleanPreview $cleanPreview,
         private TextLanguageDetector $languages,
         private SubtitleFixChecks $fixChecks,
-        Config $config,
+        SubtitleFactsRules $rules,
     ) {
-        $patterns = @sha1_file($config->getAppDir() . '/' . SubtitleRegexProfile::SHIPPED);
-        $this->rulesKey = self::VERSION . ':' . substr($patterns === false ? 'none' : $patterns, 0, 16);
+        $this->rulesKey = $rules->key();
     }
 
     /**

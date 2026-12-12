@@ -786,6 +786,13 @@ too. Memory stays bounded by three rules.
 - Every SQLite result is finalized before the runner returns, so no statement handle outlives
   its read.
 
+SQLite keeps every page a connection read until the connection's page cache reaches its ceiling,
+and it gives none back by itself, so a long-lived process holds the most it ever read. The
+background runner never draws the folder view that `library_cache_size_mb` is sized for, so
+`bin/background-runner.php` holds its connection to `SettingsRegistry::BACKGROUND_RUNNER_CACHE_MB`
+through `PageCacheCeiling` before its start-up work reads the library, and a reopen after a
+restore keeps that ceiling.
+
 The web kernel keeps one `Router` for the worker's lifetime, discards the request's task-log
 buffer after each request, and runs `gc_collect_cycles()` every
 `WebKernel::GC_EVERY_N_REQUESTS` requests to break reference cycles.

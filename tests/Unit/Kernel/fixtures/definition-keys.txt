@@ -89,6 +89,7 @@ App\Core\Database\Migration\OwedRefreshCatalog
 App\Core\Database\Migration\SchemaMigrator
 App\Core\Database\Migration\UpdateBackup
 App\Core\Database\NewDatabaseConsent
+App\Core\Database\PageCacheCeiling
 App\Core\Database\PendingSchemaMigration
 App\Core\Database\ReplaceableDatabase
 App\Core\Database\RuntimeDatabase

@@ -20,6 +20,7 @@ use App\MediaProcessing\Subtitles\Facts\EmbeddedTrackCueFacts;
 use App\MediaProcessing\Subtitles\Facts\EmbeddedTrackCueRead;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsReader;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFactsRules;
 use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\CueListLoaderFactory;
@@ -157,7 +158,7 @@ final class EmbeddedTrackCueFactsTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('getAppDir')->willReturn(dirname(__DIR__, 5));
         [$preview] = SubtitleCleanerFactory::pipeline($config, self::createStub(DisplayUtils::class));
-        $facts = new SubtitleContentFactsReader(CueListLoaderFactory::real(), $preview, TextLanguageDetectorFactory::real(), new SubtitleFixChecks((new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview), $config);
+        $facts = new SubtitleContentFactsReader(CueListLoaderFactory::real(), $preview, TextLanguageDetectorFactory::real(), new SubtitleFixChecks((new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview), new SubtitleFactsRules($config));
 
         return new EmbeddedTrackCueFacts($cache, EmbeddedTextCueReaderFactory::real(), $logger, $facts);
     }

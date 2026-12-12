@@ -18,6 +18,7 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsReader;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsRepository;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsService;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFactsRules;
 use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\CueListLoaderFactory;
@@ -48,7 +49,7 @@ final class SubtitleContentFactsServiceTest extends TestCase
         $config->method('getAppDir')->willReturn(dirname(__DIR__, 5));
         [$preview] = SubtitleCleanerFactory::pipeline($config, self::createStub(DisplayUtils::class));
         $this->service = new SubtitleContentFactsService(
-            new SubtitleContentFactsReader(CueListLoaderFactory::real(), $preview, TextLanguageDetectorFactory::real(), new SubtitleFixChecks((new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview), $config),
+            new SubtitleContentFactsReader(CueListLoaderFactory::real(), $preview, TextLanguageDetectorFactory::real(), new SubtitleFixChecks((new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview), new SubtitleFactsRules($config)),
             new SubtitleContentFactsRepository($main, $logger, new SqliteRunnerFactory()),
             new SubtitleComparisonRepository($main, $logger, new SqliteRunnerFactory()),
             new ResultHandler($logger),

@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Backup\StoppedBackups;
+use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundRunner;
+use App\Core\Database\PageCacheCeiling;
 use App\Core\Files\EndedOutputTemps;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -19,6 +21,13 @@ require_once __DIR__ . '/_cli_bootstrap.php';
     'write-log-file' => true,
     'formatting' => false,  // no terminal in the detached background process
 ]);
+
+// The runner never draws the folder view its library cache setting is sized for, and SQLite keeps
+// every page it read until the ceiling is reached, so the runner holds its own cache low before its
+// start-up work reads the library. See SettingsRegistry::BACKGROUND_RUNNER_CACHE_MB.
+/** @var PageCacheCeiling $pageCache */
+$pageCache = $container->get(PageCacheCeiling::class);
+$pageCache->holdPageCacheTo(SettingsRegistry::BACKGROUND_RUNNER_CACHE_MB);
 
 // The built-in task presets follow the tasks that declare them before a schedule launches one.
 /** @var TaskPresetBuiltInSync $builtInPresets */
