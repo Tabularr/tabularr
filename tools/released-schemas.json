@@ -300,8 +300,8 @@
         },
         {
             "version": "0.2.0-beta",
-            "main": 320,
-            "runtime": 112,
+            "main": 322,
+            "runtime": 114,
             "config": 4,
             "steps": {
                 "RuntimeSteps/R93ScanOwedHandovers": "2e196b84a22e16ea",
@@ -324,6 +324,8 @@
                 "RuntimeSteps/R110TemporaryEpisodeTitlesHandle": "db3b8c19073acbd1",
                 "RuntimeSteps/R111KeptSpeechChecksMeetTheCrossingRule": "661e219df0cd9e2d",
                 "RuntimeSteps/R112PlexmatchNoLines": "d00fce86f8f91a57",
+                "RuntimeSteps/R113NewSubtitlesReadAgainForTheirAudioCheck": "2ce040601a95891f",
+                "RuntimeSteps/R114KeptSpeechChecksMeetTodaysRules": "ab83635aa591eddf",
                 "Steps/V289ProviderCastPerConnection": "0c68f02f04c315b4",
                 "Steps/V290DateAddedIndexes": "e9d57f49cbcadc13",
                 "Steps/V291MatchesCountIndexes": "eccf7e268d0a0a20",
@@ -355,7 +357,9 @@
                 "Steps/V317LibraryPathRetiredTwins": "69f8f67bbb3926a3",
                 "Steps/V318MediaTracksCopiesShowFormats": "81c49ba61628c988",
                 "Steps/V319EpisodeGroupsJudgeTabularrOnly": "6a8ca200187b7347",
-                "Steps/V320MediaServerLibraryOrdersCounted": "7e370841c14284d5"
+                "Steps/V320MediaServerLibraryOrdersCounted": "7e370841c14284d5",
+                "Steps/V321RatingColumnsSayTheyAreRatings": "d5cbbae185345bba",
+                "Steps/V322SetAsideEpisodeAnswers": "95b1729f9ed30e7b"
             }
         }
     ]
