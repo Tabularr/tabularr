@@ -2725,6 +2725,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A run that may not write its files says why.** A run that skipped every file because
+  Tabularr could not write to the library folder ended with "library access is read only", and its
+  row on the Events page said only that 0 files were checked. Both now say that Tabularr may not write
+  to the files and give the reason each file reports, such as a library folder Tabularr cannot write
+  to, a library set to read only, or the Library Access setting.
 - **Processing — The audio check no longer finds a subtitle half a second off in sync.** The check
   left any answer within half a second of no change as no change, so New Subtitles showed a subtitle
   half a second early or late in sync, and a sign or a song shown beside the dialogue swayed it, so a

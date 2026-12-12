@@ -82,7 +82,13 @@ final class TaskEventSentence
             );
         }
 
-        if ($summary->accomplishedNothingBecauseFilesWereBusy() || $summary->scopeIncomplete) {
+        // A run that processed nothing says why, as its own line does, because "0 files were
+        // checked" reads as a filter that matched nothing.
+        if ($summary->accomplishedNothingBecauseFilesWereBusy()
+            || $summary->accomplishedNothingBecauseTheLibraryIsReadOnly()
+            || $summary->accomplishedNothingBecauseFilesAreOutsideEveryLibrary()
+            || $summary->accomplishedNothingBecauseFilesAreProtected()
+            || $summary->scopeIncomplete) {
             return sprintf("'%s' finished: %s", $label, lcfirst($summary->countsMessage()));
         }
 

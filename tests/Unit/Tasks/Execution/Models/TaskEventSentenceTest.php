@@ -44,6 +44,28 @@ final class TaskEventSentenceTest extends TestCase
         );
     }
 
+    /**
+     * An Events row of a run that processed nothing says why, as the run's own line does,
+     * rather than "0 files were checked; nothing was changed.", which reads as a filter that
+     * matched nothing.
+     */
+    public function testARunThatProcessedNothingSaysWhyInItsEventsRow(): void
+    {
+        $reason = 'Tabularr cannot write to /srv/lib/Anime: Permission denied. Fix the ownership and permissions, or mark this library read only in Settings → Libraries.';
+        self::assertSame(
+            "'Add Release Group Tags' finished: nothing was processed, because Tabularr may not write to 1 file. " . $reason,
+            TaskEventSentence::forSummary(new TaskRunSummary(1, 0, 0, 1, 0, readOnly: 1, readOnlyReasons: [$reason => 1]), $this->definition()),
+        );
+        self::assertSame(
+            "'Add Release Group Tags' finished: nothing was processed: 2 files are outside every library, so they were skipped. Add the folder as a library to process it.",
+            TaskEventSentence::forSummary(new TaskRunSummary(2, 0, 0, 2, 0, outsideLibrary: 2), $this->definition()),
+        );
+        self::assertSame(
+            "'Add Release Group Tags' finished: nothing was processed: 1 file is protected by the safety policy \"Keep Originals\", so it was skipped.",
+            TaskEventSentence::forSummary(new TaskRunSummary(1, 0, 0, 1, 0, protectedBy: ['Keep Originals' => 1]), $this->definition()),
+        );
+    }
+
     public function testRunLimitKeepsTheStopSentenceInTheEvent(): void
     {
         $summary = new TaskRunSummary(total: 3, evaluated: 1, failed: 1, skipped: 1, changed: 0, runTimeLimitReachedSeconds: 5, notReached: 1);
