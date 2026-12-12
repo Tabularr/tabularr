@@ -66,7 +66,13 @@ it. The releases of one pass run in one transaction, so a failed delete leaves e
 pass as it was. A connection whose answer would release every title it holds releases
 none of them, because an empty catalog or a wrong path mapping answers that way for all of them at
 once, and the pass logs a warning that names the connection and how many titles it kept, which the
-Events page shows.
+Events page shows. A pass that already warned that the connection matched none of the titles it
+asked about logs no second warning. The guard holds only for a connection that holds more than one
+title, so the one title of a one-title connection is released when the manager's complete answer no
+longer lists it. A connection that answered only in part releases nothing in that pass, because a
+title the failed part would have found looks the same as one the manager no longer holds: a title it
+did not answer for, a detail read or a file read that failed, a source row it could not save, or an
+artist list Lidarr could not read. It is the same for Sonarr, Radarr, and Lidarr.
 
 A scan of some folders asks only the managers a library path over them is assigned to, so Lidarr
 takes no part in a scan of a movie folder. The decision reads the assignments and sends no
