@@ -12,8 +12,8 @@ use App\MediaServer\EpisodeOrders\ServerShow;
 use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ServerShowsWrongRow;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The dialog of the files a media server shows wrong and the cell a kept read counts judge a file
@@ -71,7 +71,7 @@ final class ServerShowsWrongRowTest extends TestCase
     {
         $preview = self::preview(new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'Episode 1', ids: ['tmdb' => ['77']], paths: ['/tv/S01E01.mkv']));
 
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/server-shows-wrong-modal.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/server-shows-wrong-modal.php', [
             'preview' => $preview, 'serverName' => 'Plex', 'typeLabel' => 'Plex', 'art' => null, 'rightText' => '',
         ]);
 
