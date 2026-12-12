@@ -46,7 +46,9 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
         $this->orders->order = 'tvdbAiring';
         $this->orders->lists[self::BLU_RAY] = ['S01E01' => 'plex://a', 'S01E02' => 'plex://bo', 'S02E01' => 'plex://c', 'S02E02' => 'plex://e'];
         $this->orders->titles = ['plex://b' => 'The Quicksand Girlfriend', 'plex://bo' => 'Bo Fight'];
-        $this->orders->shown['900'][1] = new ServerEpisode('5102', 1, 2, 'plex://b', 'The Quicksand Girlfriend', '2011-04-13', ['tmdb' => ['T2']], ['/data/Some Show/S01E02.mkv']);
+        $shown = $this->orders->shown['900'];
+        $shown[1] = new ServerEpisode('5102', 1, 2, 'plex://b', 'The Quicksand Girlfriend', '2011-04-13', ['tmdb' => ['T2']], ['/data/Some Show/S01E02.mkv']);
+        $this->orders->shown['900'] = array_values($shown);
     }
 
     public function testAFileWhoseOwnNameOverrulesSonarrHoldsTheEpisodeTheMapNames(): void
