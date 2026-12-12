@@ -2840,6 +2840,11 @@ All notable changes to this project are documented here. The format follows
   saved without its API key ended Get Latest with "1 server could not be read completely", which
   blamed the server. The task now says that the connection has no API key and that it is added on the
   Settings → Connections page.
+- **Tasks — A media server sync treats the replace-me placeholder as a missing API key.** A Plex,
+  Jellyfin, or Emby connection whose API key was still the replace-me placeholder of an older
+  config.json was asked with it, and Get Latest said the server could not be read completely while
+  the Status page said the key was missing. The sync now asks the server nothing and says that the
+  connection has no API key, as the Status page does.
 - **Processing — The audio check no longer finds a subtitle half a second off in sync.** The check
   left any answer within half a second of no change as no change, so New Subtitles showed a subtitle
   half a second early or late in sync, and a sign or a song shown beside the dialogue swayed it, so a
