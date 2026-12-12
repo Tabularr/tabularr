@@ -1294,7 +1294,9 @@ one of them is matched again, and two files with the same answer are both that e
 order with its provider in `service`, with the place of every episode in it and the counts of the
 series' files there. A place is a season, a number, an absolute number, and the provider's episode
 ID, so an order is scored through the episode map of its own provider with no name or date of its
-own. Only the Aired row keeps names and dates.
+own. The Aired row keeps the names and dates of its episodes, and another row keeps them only for an
+episode whose title Tabularr holds nowhere else, such as one TheTVDB lists in a DVD order alone,
+because a Jellyfin or Emby server that shows that order names the episode by it.
 
 | Count | The file's episode |
 |---|---|

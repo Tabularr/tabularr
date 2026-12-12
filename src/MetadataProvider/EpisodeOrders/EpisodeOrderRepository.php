@@ -404,12 +404,28 @@ class EpisodeOrderRepository
      * list differs from the stored one or the stored one failed, and moves the time the lists were
      * fetched only when none is stored, so lists that match leave every row as it was.
      *
+     * An order other than Aired keeps the places of its episodes alone, because each episode's title
+     * is that of the provider's episode Tabularr holds under its id, except an episode the order
+     * lists that Tabularr holds no title of, such as one TheTVDB lists only in a DVD order, which
+     * keeps its title and its date in the order.
+     *
      * @return Result<null>
      */
     public function keep(int $titleId, int $connectionId, string $service, EpisodeOrderAnswers $answers, bool $recheck = false): Result
     {
+        $titled = $this->titledEpisodes($titleId, $connectionId);
+        if ($titled->isFailure()) {
+            return $titled;
+        }
+        $held = $titled->getValue();
+        // The Aired order of the same answer is stored with its titles.
+        foreach ($answers->lists as $list) {
+            foreach ($list->order->order === EpisodeOrder::Aired && $list->order->id === '' ? $list->episodes : [] as $episode) {
+                $held += $episode->name !== '' ? [$episode->providerId => true] : [];
+            }
+        }
         $failure = null;
-        $done = $this->transactions->runImmediate(function () use ($titleId, $connectionId, $service, $answers, $recheck, &$failure): bool {
+        $done = $this->transactions->runImmediate(function () use ($titleId, $connectionId, $service, $answers, $recheck, $held, &$failure): bool {
             $pair = [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]];
             $now = DbClock::now();
             $of = static fn(MetadataProviderEpisodeOrder $order): string => $order->order->value . ':' . $order->id;
@@ -432,7 +448,7 @@ class EpisodeOrderRepository
                         . ($recheck ? ' WHERE name IS NOT excluded.name OR members_json IS NOT excluded.members_json
                             OR seasons_json IS NOT excluded.seasons_json OR failure IS NOT NULL' : ''),
                     $pair + self::orderBindings($service, $list->order, $now) + [
-                        ':members' => [$members->toJson($list->order->order === EpisodeOrder::Aired && $list->order->id === ''), SQLITE3_TEXT],
+                        ':members' => [$members->toJson($list->order->order === EpisodeOrder::Aired && $list->order->id === '', $held), SQLITE3_TEXT],
                         ':seasons' => [Json::encodeValue((object) $members->seasons()) ?? '{}', SQLITE3_TEXT],
                     ],
                 ];
@@ -476,6 +492,26 @@ class EpisodeOrderRepository
         return $done === true
             ? Result::success('Episode orders stored.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
             : Result::databaseFailure('The episode orders were not stored.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The ids of the series' episodes of this connection that Tabularr holds with a title.
+     *
+     * @return Result<array<string, true>>
+     */
+    private function titledEpisodes(int $titleId, int $connectionId): Result
+    {
+        $rows = $this->runner->fetchColumnList(
+            'SELECT e.provider_id FROM metadataprovider_entries e
+              WHERE e.media_title_id = :media_title_id AND e.connection_id = :connection_id AND LENGTH(e.provider_id) > 0 AND LENGTH(e.name) > 0',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'provider episodes held with a title',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure()
+            ? Result::databaseFailure($rows->getMessage())->withCategory(LogCategory::forClass(self::class))
+            : Result::successWithArray(array_fill_keys(array_map(RowCast::string(...), $rows->getValue()), true), '', LogLevel::Debug);
     }
 
     /** @return array<string, array{0: mixed, 1: int}> */
