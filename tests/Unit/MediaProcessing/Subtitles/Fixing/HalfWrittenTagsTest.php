@@ -39,5 +39,9 @@ final class HalfWrittenTagsTest extends TestCase
         yield 'a bold tag removed between a half-written closing tag and its end' => ['</i</b>> go', '</i> go', false];
         yield 'a brace removed inside a half-written tag' => ['كيف<i} >', 'كيف<i >', false];
         yield 'letters moved inside a tag' => ['<font color="red"> Hello', '<font color="red" Hello>', false];
+        yield 'an override tag nothing closes closed after its codes' => ['{\\an8 Where are you?', '{\\an8}Where are you?', true];
+        yield 'an override block removed' => ['{\\i1}Hello{\\i0}', 'Hello', true];
+        yield 'the space after the codes of an override tag nothing closes removed before a number' => ['{\\i1 ...42', '{\\i1...42', false];
+        yield 'a number moved inside an override block' => ['{\\an8} 2 apples', '{\\an8 2} apples', false];
     }
 }

@@ -519,11 +519,23 @@ final class BatchTaskAdapterTest extends TestCase
             self::createStub(\App\Library\Paths\MediaTypeClassifier::class),
             self::createStub(LoggerInterface::class),
             new \App\Tasks\Batch\Models\ProcessState(),
-            self::createStub(\App\Config\Registry\LibraryRegistry::class),
+            self::everyFolderInALibrary(),
             new \App\MediaInfo\Filter\FilterSqlCompiler(new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
             new \App\Tasks\Facts\LiveFileQuery(\Tests\Support\RunOptionsFactory::with(), new \App\MediaProcessing\Pipeline\Utils\QueryPathFilter()),
             self::noFirstScanPending(),
         );
+    }
+
+    /**
+     * Libraries that hold every folder a launch names, because a folder outside every library is
+     * walked whatever the launch, which is the discoverer's own test's to cover.
+     */
+    private static function everyFolderInALibrary(): \App\Config\Registry\LibraryRegistry
+    {
+        $registry = self::createStub(\App\Config\Registry\LibraryRegistry::class);
+        $registry->method('findLibraryPathForPath')->willReturnCallback(static fn(string $path): \App\Config\Model\LibraryPath => new \App\Config\Model\LibraryPath($path, 'series', 1, null, false));
+
+        return $registry;
     }
 
     /** First scans that every library has finished. */

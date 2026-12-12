@@ -316,6 +316,83 @@ final class BatchFileDiscovererCoverageTest extends TestCase
         }
     }
 
+    /**
+     * A query-mode task that a person or a schedule runs on Automatic over a folder outside every
+     * library, or over a library whose first scan has not finished, walks the folder as a database
+     * task does, because the library database does not hold the files there yet. A walk passes the
+     * task every file, so the task checks each file itself rather than trust a query that did not run.
+     */
+    public function testAQueryTaskWalksWhereTheLibraryDoesNotHoldTheFiles(): void
+    {
+        $workFile = $this->root . '/Work Folder/new.mkv';
+        $libraryFile = $this->root . '/Library/Show é/Season 01/new.mkv';
+        file_put_contents($workFile, 'media');
+        file_put_contents($libraryFile, 'media');
+        $processor = self::createStub(ProcessorInterface::class);
+        $processor->method('getDefaultSearchMode')->willReturn(SearchMode::QUERY);
+        $processor->method('getSearchQuery')->willReturn(new BuiltQuery('SELECT mf.file_path FROM media_files mf WHERE mf.deleted_at IS NULL', []));
+        foreach ([
+            'a folder outside every library' => [$this->root . '/Work Folder', Result::successWithArray([]), $workFile],
+            'a library whose first scan has not finished' => [$this->root . '/Library', Result::successWithArray([['id' => 1, 'name' => 'Series']]), $libraryFile],
+            'a failed read of the first scans' => [$this->root . '/Library', Result::databaseFailure('The read failed.'), $libraryFile],
+        ] as $case => [$folder, $pending, $unscanned]) {
+            $this->pendingFirstScans = $pending;
+            $runOptions = RunOptionsFactory::with(['include_extensions' => ['mkv', 'mp4'], 'directories' => [$folder]]);
+            $runOptions->setStartedByPersonOrSchedule(true);
+            [$discoverer] = $this->discoverer($runOptions, new ProcessState());
+            $mode = SearchMode::resolve($runOptions, SearchMode::QUERY);
+
+            self::assertSame(SearchMode::FILESYSTEM, $discoverer->source($processor, $mode), $case);
+            self::assertContains($unscanned, $discoverer->discover($processor, $mode), $case);
+            self::assertFalse(SearchMode::filesComeFromQuery($runOptions, $processor), $case . ': the task trusts a query that did not run.');
+        }
+
+        $this->pendingFirstScans = Result::successWithArray([]);
+        $library = RunOptionsFactory::with(['include_extensions' => ['mkv', 'mp4'], 'directories' => [$this->root . '/Library']]);
+        $library->setStartedByPersonOrSchedule(true);
+        [$reads] = $this->discoverer($library, new ProcessState());
+        self::assertSame(SearchMode::QUERY, $reads->source($processor, SearchMode::resolve($library, SearchMode::QUERY)));
+        self::assertTrue(SearchMode::filesComeFromQuery($library, $processor));
+    }
+
+    /**
+     * A filesystem task's filtered run that a person starts on Automatic reads the library only
+     * once every library it reaches has finished its first scan, because before that the
+     * database does not hold the library's files, and a walk finds them.
+     */
+    public function testAFilteredRunWalksALibraryWhoseFirstScanHasNotFinished(): void
+    {
+        $unscanned = $this->root . '/Library/Show é/Season 01/new.mkv';
+        file_put_contents($unscanned, 'media');
+        $this->pendingFirstScans = Result::successWithArray([['id' => 1, 'name' => 'Series']]);
+        $runOptions = RunOptionsFactory::with(['include_extensions' => ['mkv', 'mp4'], 'directories' => [$this->root . '/Library'], 'filters' => ['mediainfo:Video.Format=HEVC']]);
+        $runOptions->setStartedByPersonOrSchedule(true);
+        [$discoverer] = $this->discoverer($runOptions, new ProcessState());
+        $processor = self::createStub(ProcessorInterface::class);
+
+        self::assertSame(SearchMode::FILESYSTEM, $discoverer->source($processor, SearchMode::FILESYSTEM));
+        self::assertContains($unscanned, $discoverer->discover($processor, SearchMode::FILESYSTEM));
+    }
+
+    /**
+     * A run that names no folder and is not a run over every library has nothing to walk, so a
+     * library whose first scan has not finished leaves a library read as it is rather than turn
+     * it into a walk that finds nothing.
+     */
+    public function testARunWithNoTargetKeepsReadingTheLibrary(): void
+    {
+        $this->pendingFirstScans = Result::successWithArray([['id' => 1, 'name' => 'Series']]);
+        foreach ([SearchMode::QUERY, SearchMode::DATABASE] as $taskMode) {
+            $runOptions = RunOptionsFactory::with(['include_extensions' => ['mkv', 'mp4']]);
+            $runOptions->setStartedByPersonOrSchedule(true);
+            [$discoverer] = $this->discoverer($runOptions, new ProcessState());
+            $processor = self::createStub(ProcessorInterface::class);
+            $processor->method('getDefaultSearchMode')->willReturn($taskMode);
+
+            self::assertNotSame(SearchMode::FILESYSTEM, $discoverer->source($processor, SearchMode::resolve($runOptions, $taskMode)), $taskMode);
+        }
+    }
+
     /** @param list<string> $filters */
     #[DataProvider('fileSources')]
     public function testAFileNoScanHasReadIsFoundOnlyByAWalk(string $fileSource, bool $startedByPerson, string $taskMode, array $filters, string $source, bool $findsUnscanned): void
