@@ -100,8 +100,8 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
     public function testEveryFileIsAtItsOwnNumberOnlyWhereAMatchProvesEachFilesEpisode(): void
     {
         $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 4, at_another = 0');
-        foreach ([101, 102, 201, 202] as $entry) {
-            $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, tmdb_id, created_at, updated_at) VALUES ({$entry}, 2, 'plex', 'e{$entry}', '{$entry}', '" . self::NOW . "', '" . self::NOW . "')");
+        foreach ([101 => 41, 102 => 42, 201 => 43, 202 => 44] as $entry => $tmdbId) {
+            $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, tmdb_id, created_at, updated_at) VALUES ({$entry}, 2, 'plex', 'e{$entry}', {$tmdbId}, '" . self::NOW . "', '" . self::NOW . "')");
         }
 
         self::assertSame(PlexmatchRefusal::NotKnown, $this->decide()->refusal, 'The matches carry no proof.');
@@ -117,6 +117,27 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
 
         $this->exec("UPDATE mediaserver_entries SET tmdb_id = NULL");
         self::assertSame(PlexmatchRefusal::NotKnown, $this->decide()->refusal, 'Plex holds no episode ID of the series, so it tells nothing of which episode it shows.');
+    }
+
+    /**
+     * Every file is at its own number only where Plex shows each one by the ID a proved match names,
+     * as the In Plex cell counts it: Plex that shows only TVDB's episode IDs, while only TMDB's
+     * matches are proved, or another TMDB episode for one file, shows nothing Tabularr compared.
+     */
+    public function testEveryFileIsAtItsOwnNumberOnlyWherePlexShowsTheIdAProvedMatchNames(): void
+    {
+        $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 4, at_another = 0');
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Name\",\"Number\"]'");
+        foreach ([101 => 41, 102 => 42, 201 => 43, 202 => 44] as $entry => $tmdbId) {
+            $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, tmdb_id, created_at, updated_at) VALUES ({$entry}, 2, 'plex', 'e{$entry}', {$tmdbId}, '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        self::assertSame(PlexmatchRefusal::OrderFits, $this->decide()->refusal, 'The control: Plex shows each file by the TMDB ID its proved match names.');
+
+        $this->exec('UPDATE mediaserver_entries SET tmdb_id = 9000 WHERE media_entry_id = 202');
+        self::assertSame(PlexmatchRefusal::NotKnown, $this->decide()->refusal, 'Plex shows another TMDB episode for one file without a name that says which.');
+
+        $this->exec('UPDATE mediaserver_entries SET tvdb_id = 7000 + media_entry_id, tmdb_id = NULL');
+        self::assertSame(PlexmatchRefusal::NotKnown, $this->decide()->refusal, 'Plex shows only TVDB IDs, and no TVDB match is proved.');
     }
 
     public function testASeriesThatFitsAiredNeedsNoStoredOrder(): void

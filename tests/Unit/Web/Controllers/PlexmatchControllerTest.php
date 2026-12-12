@@ -104,6 +104,7 @@ final class PlexmatchControllerTest extends TestCase
     public function testRenameInSonarrsRenameQueuesTheTaskOnTheListedFiles(): void
     {
         $this->named = [new FileNamedOtherwise(1, 102, '/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv', 'S01E02 - Bo Fight.mkv', '')];
+        $this->sonarrNames = ['/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv' => MediaManagerFileRename::rename(9, '/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv', '/tv/Some Show/Season 01/S01E02 - The Quicksand Girlfriend.mkv')];
 
         $body = $this->controller(null)->startRenameInSonarr(new Request('POST', '/ui/title/1/rename-in-sonarr', [], [], ['file_ids' => '102,999'], ['id' => '1']))->getBody();
 
@@ -121,6 +122,7 @@ final class PlexmatchControllerTest extends TestCase
     public function testRenameInSonarrsQueuedRenameMarksTheCardAsWaiting(): void
     {
         $this->named = [new FileNamedOtherwise(1, 102, '/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv', 'S01E02 - Bo Fight.mkv', '')];
+        $this->sonarrNames = ['/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv' => MediaManagerFileRename::rename(9, '/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv', '/tv/Some Show/Season 01/S01E02 - The Quicksand Girlfriend.mkv')];
 
         $body = $this->controller(null)->startRenameInSonarr(new Request('POST', '/ui/title/1/rename-in-sonarr', [], [], ['file_ids' => '102'], ['id' => '1']))->getBody();
 

@@ -243,15 +243,17 @@ class MediaServerTitleRepository
      * Those IDs say nothing of the new show, so the row keeps the GUID and the title they came with,
      * which lets Set Episode Order see that the item moved, see
      * {@see \App\MediaServer\EpisodeOrders\OrderTarget::stillHolds()}, and keeps the other
-     * show's name out of the title. A write whose IDs changed, or that keeps the title under a new
-     * GUID, as when Plex gives a show a new GUID of its own, writes every column.
+     * show's name out of the title. The new show is told by its title or its year, because a remake
+     * often carries its original's title. A write whose IDs changed, or that keeps the title and year
+     * under a new GUID, as when Plex gives a show a new GUID of its own, writes every column.
      *
      * @return array<string, string>
      */
     private static function identityKeeps(): array
     {
         $moved = "mediaserver_titles.guid LIKE 'plex://%' AND excluded.guid LIKE 'plex://%'"
-            . ' AND excluded.guid <> mediaserver_titles.guid AND excluded.title IS NOT mediaserver_titles.title'
+            . ' AND excluded.guid <> mediaserver_titles.guid'
+            . ' AND (excluded.title IS NOT mediaserver_titles.title OR excluded.year IS NOT mediaserver_titles.year)'
             . " AND (mediaserver_titles.tmdb_id > 0 OR mediaserver_titles.tvdb_id > 0 OR COALESCE(mediaserver_titles.imdb_id, '') <> '')"
             . ' AND excluded.tmdb_id IS mediaserver_titles.tmdb_id AND excluded.tvdb_id IS mediaserver_titles.tvdb_id'
             . ' AND excluded.imdb_id IS mediaserver_titles.imdb_id';

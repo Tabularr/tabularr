@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Utils\CountFormatter;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
@@ -23,7 +24,10 @@ use App\Web\Presenters\ViewEscape;
  * with what the server shows for it. Under the list, one sentence for each reason a file is not
  * known says why and where a person settles it: its match waits for a person, or Tabularr knows it
  * only by the episode number in its file name, which the server read too. Last comes what puts the
- * files the server shows wrong right, where Tabularr knows. It reads this one series on this one server when it opens, changes nothing, and closes
+ * files the server shows wrong right, where Tabularr knows, naming only those files where the list
+ * holds files that are not known too, and the title says which of the two the list holds. An empty
+ * list says the server shows every file right only where the read found every file on disk on the
+ * server. It reads this one series on this one server when it opens, changes nothing, and closes
  * from its header like every dialog that only shows something, because only Set Episode Order
  * changes an order, and a card changes one through the panels under its season table.
  *
@@ -37,11 +41,12 @@ $art = ($art ?? null) instanceof ModalArt ? $art : null;
 $rows = ServerShowsWrongRow::listOf($preview);
 $several = count(array_unique(array_map(static fn(ServerShowsWrongRow $row): string => $row->library, $rows))) > 1;
 $server = $serverName !== '' ? $serverName : $typeLabel;
-$title = 'Files ' . $typeLabel . ' Shows Wrong';
-$unknown = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->shownAs === 'Not known' && $row->why === '');
+$title = ServerShowsWrongRow::title($rows, $typeLabel);
+$unknown = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->shownAs === ServerShowsWrongRow::NOT_KNOWN && $row->why === '');
 $toCheck = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::TO_CHECK);
 $byNumber = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::BY_NUMBER);
-$onTheServer = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === '');
+$uncompared = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::UNCOMPARED);
+$notHeld = $preview->plan->notHeld ?? 0;
 ?>
 <div class="modal-backdrop" id="server-shows-wrong-modal" data-modal-dismiss="removeModal" data-on-mount="modal.escape">
     <div class="modal-content modal-size--wide" role="dialog" aria-modal="true" aria-labelledby="server-shows-wrong-title">
@@ -63,8 +68,10 @@ $onTheServer = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $ro
         <div class="modal-body modal-body--scrollable">
             <?php if ($preview->problem !== ''): ?>
                 <?= Callout::html(ViewEscape::escape($preview->problem), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
-            <?php elseif ($rows === []): ?>
+            <?php elseif ($rows === [] && $preview->plan !== null && $notHeld === 0): ?>
                 <p><?= ViewEscape::escape($server . ' now shows every file of this series as the right episode.') ?></p>
+            <?php elseif ($rows === [] && $preview->plan !== null): ?>
+                <p><?= ViewEscape::escape($server . ' now holds no episode of ' . CountFormatter::withNoun($notHeld, 'file', 'files') . ' of this series, and shows every other file as the right episode.') ?></p>
             <?php else: ?>
                 <div class="data-table-stack">
                     <table class="data-table data-table--sm data-table--sticky">
@@ -76,7 +83,7 @@ $onTheServer = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $ro
                                 <td<?= ValueTitle::attribute($row->holds) ?>><?= ViewEscape::escape($row->holds) ?></td>
                                 <td<?= ValueTitle::attribute($row->shows) ?>><?= ViewEscape::name($row->shows) ?></td>
                                 <?php if ($several): ?><td><?= ViewEscape::name($row->library) ?></td><?php endif; ?>
-                                <td><?= Badge::html($row->shownAs, $row->shownAs === 'Not known' ? BadgeTone::Neutral : BadgeTone::Warning, small: true) ?></td>
+                                <td><?= Badge::html($row->shownAs, $row->shownAs === ServerShowsWrongRow::NOT_KNOWN ? BadgeTone::Neutral : BadgeTone::Warning, small: true) ?></td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>
@@ -88,10 +95,13 @@ $onTheServer = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $ro
                 <?php if ($byNumber): ?>
                     <?= Callout::html(ViewEscape::escape('Tabularr knows some of these files only by the episode number in their file names, which ' . $typeLabel . ' read too. To confirm one, press Change beside it in Compare Episodes, which a button on the series\' card opens, and choose its episode.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-by-number' => '']) ?>
                 <?php endif; ?>
+                <?php if ($uncompared): ?>
+                    <?= Callout::html(ViewEscape::escape('Tabularr knows which episode some of these files hold, but ' . $typeLabel . ' shows them under episode IDs that no match of Tabularr names, so Tabularr cannot check them.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-uncompared' => '']) ?>
+                <?php endif; ?>
                 <?php if ($unknown && ($unlisted = $preview->unlistedText()) !== ''): ?>
                     <?= Callout::html(ViewEscape::escape($unlisted), CalloutTone::Info, Icon::StatusInfo, small: true) ?>
                 <?php endif; ?>
-                <?php if ($rightText !== '' && $onTheServer): ?>
+                <?php if ($rightText !== ''): ?>
                     <?= Callout::html(ViewEscape::escape($rightText), CalloutTone::Guide, Icon::Guide, small: true, attributes: ['data-server-shows-right' => '']) ?>
                 <?php endif; ?>
             <?php endif; ?>

@@ -33,6 +33,8 @@ Removing a position moves the line to the bottom of the picture. Cues that showe
 
 <!-- task:summary 49f1f2b8 -->
 
+A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library, and a library whose first scan has not finished, is read from the disk.
+
 1. It takes each SRT file of the run, or each SRT file beside a video the run names.
 2. It reads the file and converts its tags. A file that holds no ASS tag and no escape, or only tags the options keep, is skipped with "No ASS tags to remove", and nothing is written.
 3. Where removing positions leaves cues showing at the same time, it joins them. An overlap shorter than half a second loses the earlier cue's tail instead. Cues whose placement stays keep their overlaps.

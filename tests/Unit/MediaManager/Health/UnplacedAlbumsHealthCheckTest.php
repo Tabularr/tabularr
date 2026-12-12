@@ -115,6 +115,18 @@ final class UnplacedAlbumsHealthCheckTest extends TestCase
         $this->closeKeptValues();
     }
 
+    /** Library paths of the media managers that do not read keep Settings, Status from saying that every album is matched. */
+    public function testLibraryPathsThatDoNotReadAreNotChecked(): void
+    {
+        $repository = self::createStub(MediaManagerSatelliteRepository::class);
+        $repository->method('getLibraryPathConnections')->willReturn(Result::databaseFailure('locked', LogLevel::Debug));
+
+        self::assertNotChecked(
+            new UnplacedAlbumsHealthCheck($repository, new ResultHandler(self::createStub(LoggerInterface::class)), $this->keptValues())->issues(),
+            UnplacedAlbumsHealthCheck::KEY,
+        );
+    }
+
     /**
      * @param array<string, array{0: int, 1: string, 2: Result<int>}> $paths
      * @param-out int $asked how many times the check asked the repository, which rises as it asks
@@ -126,7 +138,7 @@ final class UnplacedAlbumsHealthCheckTest extends TestCase
         foreach ($paths as $path => [$id, $name]) {
             $connections[] = new MediaManagerPathConnection($path, $id, 'key' . $id, $name, 'lidarr', 'localhost', 8686, false, '', 'k', 'music');
         }
-        $repository->method('getLibraryPathConnections')->willReturn($connections);
+        $repository->method('getLibraryPathConnections')->willReturn(Result::successWithArray($connections));
         $asked = 0;
         $repository->method('countUnansweredAlbumTitles')->willReturnCallback(
             static function (string $path) use ($paths, &$asked): Result {

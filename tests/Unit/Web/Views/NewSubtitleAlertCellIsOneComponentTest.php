@@ -25,6 +25,7 @@ use DOMNodeList;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Speech\SpeechCheckExamples;
+use Tests\Support\Subtitles\SubtitleTextLanguages;
 
 /**
  * Every chip and every button of the Alerts column of New Subtitles, and of the strip of Edit
@@ -46,7 +47,7 @@ final class NewSubtitleAlertCellIsOneComponentTest extends TestCase
     public function testEveryChipAndButtonOfTheRowsAlertsCellIsTheAlertChip(): void
     {
         $listing = new NewSubtitleListing(8, 108, null, 'Show - S01E08.en.srt', '/media/tv/Show/Show - S01E08.en.srt', NewSubtitleSource::Scan, NewSubtitleReason::VideoChanged, '2026-11-28 10:00:00', null, 1, 'Show', 2020, 'series', 1, 8);
-        $pageRow = new NewSubtitlePageRow($listing, NewSubtitlesView::Waiting, '', 'en', 'English', false, false, false, '', '', NewSubtitleAlerts::of(NewSubtitleReason::VideoChanged, SubtitleRowFacts::describe(null, null, null)), offersSpeechCheck: true);
+        $pageRow = new NewSubtitlePageRow($listing, NewSubtitlesView::Waiting, '', 'en', 'English', false, false, false, '', '', NewSubtitleAlerts::of(NewSubtitleReason::VideoChanged, SubtitleRowFacts::describe(null, null, null, language: SubtitleTextLanguages::english())), offersSpeechCheck: true);
 
         $cell = self::cell(self::render(self::ROW, ['pageRow' => $pageRow, 'dateFormatter' => null]), 'ns-alerts');
 
@@ -93,7 +94,7 @@ final class NewSubtitleAlertCellIsOneComponentTest extends TestCase
     {
         $listing = new NewSubtitleListing(8, 108, null, 'Show - S01E08.en.srt', '/media/tv/Show/Show - S01E08.en.srt', NewSubtitleSource::Scan, NewSubtitleReason::New, '2026-11-28 10:00:00', null, 1, 'Show', 2020, 'series', 1, 8);
         $row = static function (SpeechCheck $speech) use ($listing): DOMElement {
-            $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, 2_522_000, 0, '', ''), 2_580_000, 23.976), $speech);
+            $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, 2_522_000, 0, '', ''), 2_580_000, 23.976, language: SubtitleTextLanguages::english()), $speech);
             $pageRow = new NewSubtitlePageRow($listing, NewSubtitlesView::Waiting, '', 'en', 'English', false, false, false, '', '', $alerts);
 
             return self::cell(self::render(self::ROW, ['pageRow' => $pageRow, 'dateFormatter' => null]), 'ns-alerts');
@@ -122,7 +123,7 @@ final class NewSubtitleAlertCellIsOneComponentTest extends TestCase
         }
         self::assertNotContains('alert-chip-action--faded', self::classes($speechButton($row(SpeechCheckExamples::late(2_300)))), 'A speech check that found a change is drawn in its tone.');
 
-        $alert = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, 2_522_000, 0, '', ''), 2_580_000, 23.976), SpeechCheckExamples::refused())->alerts;
+        $alert = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, 2_522_000, 0, '', ''), 2_580_000, 23.976, language: SubtitleTextLanguages::english()), SpeechCheckExamples::refused())->alerts;
         $strip = self::cell(self::render(self::STRIP, ['newSubtitleId' => 8, 'alerts' => $alert, 'waiting' => true]), 'ns-strip-alerts');
         self::assertStringNotContainsString('alert-chip-action--faded', (string) $strip->ownerDocument?->saveHTML($strip), 'The strip of Edit Subtitles draws the alert as before.');
     }

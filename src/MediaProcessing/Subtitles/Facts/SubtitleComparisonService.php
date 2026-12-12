@@ -55,13 +55,17 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
  * {@see MAX_REFERENCES} references that need no extraction are tried until one gives a sure
  * answer. A video with no reference at all answers that it has none.
  *
- * A text track inside the video can be out of sync with its own audio, and a sync to it would copy
- * its error with a sure answer. So while Check New Subtitles Against the Audio is For Every New
- * Subtitle, a text track is a reference only once a check against the speech found it in sync, or
- * could not say, and {@see SpeechChecks} keeps that check, which reads the video's speech once for
- * all its tracks. A track not checked yet is asked for and passed over meanwhile, and one the
- * check found off is never a reference, so the subtitle falls to the next reference or to a check
- * of its own against the speech.
+ * Any other subtitle of the video can be out of sync with the audio too, and two subtitles that are
+ * off by the same amount line up with each other, so a comparison with one nobody checked would
+ * call the new subtitle right, or offer a Basic Sync that copies the other's error. So a subtitle
+ * is a reference only once a check against the speech found it in sync, whatever kind it is: a
+ * subtitle file, a text track, or a PGS track. {@see SpeechChecks} keeps that check, which reads
+ * the video's speech once for all its subtitles. While Check New Subtitles Against the Audio is
+ * For Every New Subtitle, a text reference not checked yet is asked for, and it is passed over
+ * meanwhile. A reference the check found off, or could not line up, is never one. A PGS track has
+ * no text whose times a check reads, so no check finds it in sync and it is never a reference.
+ * Where no checked reference is left, the comparison answers that it has none, and the subtitle's
+ * own check against the speech decides.
  *
  * A sure answer is kept until the subtitle, the video, or the subtitle file it was compared with
  * changes, so a reference that a sync moved, such as Ask Bazarr to Sync, is compared with again
@@ -73,7 +77,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
 class SubtitleComparisonService
 {
     /** Raise this when the comparison or its words change, so every kept answer is compared again. */
-    public const string RULES_KEY = '5';
+    public const string RULES_KEY = '6';
 
     /** How long an unsure answer or one with no reference is kept before the subtitle is compared again. */
     public const int RECHECK_SECONDS = 3600;
@@ -232,7 +236,9 @@ class SubtitleComparisonService
         usort($timed, $rank);
         usort($unextracted, $rank);
         usort($untimed, $rank);
-        $extracted = $this->inSyncTracks($request, $extracted);
+        $extracted = $this->inSyncReferences($request, $extracted);
+        $files = $this->inSyncReferences($request, $files);
+        $timed = $this->inSyncReferences($request, $timed);
 
         $unsure = null;
         $tried = 0;
@@ -265,7 +271,7 @@ class SubtitleComparisonService
             }
             if ($lookup->manifest !== null) {
                 $analysisByTrack = $this->analysisService->analyze($lookup->manifest, $analysisByTrack);
-                $toExtract = [...$this->inSyncTracks($request, array_values(array_filter($toExtract, static fn(SubtitleSource $source): bool => $source->format !== SubtitleFormat::Pgs))), ...array_values(array_filter($toExtract, static fn(SubtitleSource $source): bool => $source->format === SubtitleFormat::Pgs))];
+                $toExtract = $this->inSyncReferences($request, $toExtract);
                 foreach (array_slice($toExtract, 0, self::MAX_REFERENCES) as $source) {
                     $analysis = $analysisByTrack[self::trackKey($source)] ?? null;
                     $reference = $analysis === null ? [] : self::referenceLines($analysis);
@@ -380,32 +386,34 @@ class SubtitleComparisonService
     }
 
     /**
-     * The text tracks among these that may be a reference, in their order: every one while the
-     * setting is not For Every New Subtitle, and otherwise each whose check against the speech
-     * found it in sync or could not say. A track not checked yet is asked for, and none of these
-     * reads the video.
+     * The subtitles among these that may be a reference, in their order: each that a check
+     * against the speech found in sync. A text subtitle not checked yet is asked for while Check
+     * New Subtitles Against the Audio is For Every New Subtitle, and is passed over meanwhile, and
+     * none of this reads the video. A file is known to its check by its size and modified time, so
+     * a file changed since its check is checked again.
      *
-     * @param list<SubtitleSource> $tracks
+     * @param list<SubtitleSource> $sources
      * @return list<SubtitleSource>
      */
-    private function inSyncTracks(SubtitleComparisonRequest $request, array $tracks): array
+    private function inSyncReferences(SubtitleComparisonRequest $request, array $sources): array
     {
-        if ($tracks === [] || $this->speech->setting() !== SpeechCheckSetting::EveryNewSubtitle) {
-            return $tracks;
+        if ($sources === []) {
+            return [];
         }
-        $subjects = array_map(static fn(SubtitleSource $source): SpeechCheckSubject => new SpeechCheckSubject($request->videoId, $request->videoStamp, $source->languageCode, null, '', $source->streamOrder ?? -1, $source->uniqueId), $tracks);
+        $subjects = array_map(static fn(SubtitleSource $source): SpeechCheckSubject => $source->isExternal()
+            ? new SpeechCheckSubject($request->videoId, $request->videoStamp, $source->languageCode, $source->path, self::fileStamp($source->path))
+            : new SpeechCheckSubject($request->videoId, $request->videoStamp, $source->languageCode, null, '', $source->streamOrder ?? -1, $source->uniqueId), $sources);
         $known = $this->speech->known($subjects);
+        $asks = $this->speech->setting() === SpeechCheckSetting::EveryNewSubtitle;
         $kept = [];
-        foreach ($tracks as $i => $source) {
+        foreach ($sources as $i => $source) {
             $check = ($known[$subjects[$i]->key()] ?? null)?->check;
-            if ($check === null) {
+            if ($check === null && $asks && $source->format !== SubtitleFormat::Pgs) {
                 $this->speech->askUnlessKept($subjects[$i])->log($this->resultHandler, __METHOD__);
-                continue;
             }
-            if ($check->kind() === SpeechCheckKind::Waiting || $check->kind()->hasChange()) {
-                continue;
+            if ($check?->kind() === SpeechCheckKind::InSync) {
+                $kept[] = $source;
             }
-            $kept[] = $source;
         }
 
         return $kept;

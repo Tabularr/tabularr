@@ -18,6 +18,7 @@ use App\Web\Presenters\NewSubtitlePageRow;
 use App\Web\Presenters\NewSubtitlesView;
 use App\Web\Services\SubtitleManager\SubtitleAction;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Subtitles\SubtitleTextLanguages;
 
 /**
  * Review opens Edit Subtitles on the row's own video, as the approved page shows it, with the
@@ -219,6 +220,6 @@ final class NewSubtitlePageRowTest extends TestCase
     {
         $listing = new NewSubtitleListing(7, $fileId, $track, 'Show - S01E01.en.srt', '/media/tv/Show/Show - S01E01.en.srt', $source, NewSubtitleReason::New, '2026-11-28 10:00:00', null, 1, 'Show', 2020, 'series', 1, 1);
 
-        return new NewSubtitlePageRow($listing, NewSubtitlesView::Waiting, '', 'en', 'English', false, false, false, '', $trackKey, NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(null, null, null)), videoId: $videoId, download: $download, asksManager: SubtitleManagerOffer::offers($listing, $download));
+        return new NewSubtitlePageRow($listing, NewSubtitlesView::Waiting, '', 'en', 'English', false, false, false, '', $trackKey, NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(null, null, null, language: SubtitleTextLanguages::english())), videoId: $videoId, download: $download, asksManager: SubtitleManagerOffer::offers($listing, $download));
     }
 }

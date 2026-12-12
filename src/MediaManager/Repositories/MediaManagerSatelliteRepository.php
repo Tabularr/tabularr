@@ -106,14 +106,20 @@ class MediaManagerSatelliteRepository
      *
      * Returns the typed {@see MediaManagerPathConnection} covering the path, or null when no
      * active library_path with a linked, enabled media manager covers it. A work folder's path
-     * never answers, because Servarr does not manage a work folder.
+     * never answers, because Servarr does not manage a work folder. A read of the rows that fails
+     * is logged, which makes it an Events row, and also answers null, so the caller falls back to
+     * the connection config.json names for the path.
      */
     public function resolveMediaManagerConnectionForPath(string $path): ?MediaManagerPathConnection
     {
         // Separators are normalized, so stored Linux-style paths compare correctly.
         $normalizedPath = PathNormalizer::normalize($path);
 
-        foreach ($this->getLibraryPathConnections() as $entry) {
+        $connections = $this->getLibraryPathConnections()->log($this->resultHandler, __METHOD__);
+        if ($connections->isFailure()) {
+            return null;
+        }
+        foreach ($connections->getValue() as $entry) {
             $candidate = $entry->candidatePath;
             if ($normalizedPath === $candidate || str_starts_with($normalizedPath, $candidate . '/')) {
                 return $entry;
@@ -137,17 +143,40 @@ class MediaManagerSatelliteRepository
      * a new API key, a disabled server or a changed port stays invisible to every sync until
      * the worker restarts.
      *
-     * @return list<MediaManagerPathConnection>
+     * A read that fails is returned as the failure and never kept, so the next read asks the
+     * database again, and no caller mistakes it for a library that no media manager covers.
+     *
+     * @return Result<list<MediaManagerPathConnection>>
      */
-    public function getLibraryPathConnections(): array
+    public function getLibraryPathConnections(): Result
     {
-        return $this->cache->get(CacheNamespace::LIBRARY_PATHS, 'mediamanager_path_connections', function (): array {
-            return $this->loadLibraryPathConnections();
-        });
+        $failure = null;
+        $entries = $this->cache->get(
+            CacheNamespace::LIBRARY_PATHS,
+            'mediamanager_path_connections',
+            function () use (&$failure): ?array {
+                $read = $this->loadLibraryPathConnections();
+                if ($read->isFailure()) {
+                    $failure = $read;
+
+                    return null;
+                }
+
+                return $read->getValue();
+            },
+            static fn(?array $entries): bool => $entries !== null,
+        );
+        if (!is_array($entries)) {
+            return $failure ?? Result::databaseFailure('The library paths of the media managers could not be read.')
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray($entries, 'Read the library paths of the media managers.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** @return list<MediaManagerPathConnection> */
-    private function loadLibraryPathConnections(): array
+    /** @return Result<list<MediaManagerPathConnection>> */
+    private function loadLibraryPathConnections(): Result
     {
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             'SELECT lp.path, lp.media_type,
@@ -164,7 +193,7 @@ class MediaManagerSatelliteRepository
         );
 
         if ($fetchResult->isFailure()) {
-            return [];
+            return $fetchResult;
         }
 
         $entries = [];
@@ -177,7 +206,7 @@ class MediaManagerSatelliteRepository
             $entries[] = $entry;
         }
 
-        return $entries;
+        return Result::successWithArray($entries, 'Read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

@@ -1323,8 +1323,11 @@ while another step shows, so Back keeps its scroll and every check and choice.
 - A sync between the new match and the set must not hide it. A Plex item that moved to another show
   Plex cannot read, as on a server that cannot reach Plex's metadata service, takes that show's GUID
   and title but keeps the IDs of the show before, so `MediaServerTitleRepository::identityKeeps()`
-  keeps the stored GUID, slug, titles, and year while Plex gives a new `plex://` GUID and a new title
-  with the same IDs, and `stillHolds()` then sees the move. Once Plex reads the new show its IDs
+  keeps the stored GUID, slug, titles, and year while Plex gives a new `plex://` GUID with a new title
+  or a new year and the same IDs, and `stillHolds()` then sees the move. The year counts because a
+  remake often carries its original's title, so a move between the two changes only the GUID and
+  the year. A new GUID under the same title, year, and IDs is written, as when Plex gives a show a
+  new GUID of its own, so a move between two shows of one title and one year is not seen. Once Plex reads the new show its IDs
   change, the row takes the new show, and the sync judges the item another work. A series whose
   items of the connection the sync all judged another work is no target, so
   `OrderTargetRepository::movedAway()` names it, and the run and the dialog give the same reason.

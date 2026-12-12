@@ -24,9 +24,9 @@ final readonly class ServerShowsRightSentence
 {
     /**
      * The sentence for the server whose connection has the key `$connection`, or '' where the row
-     * has no such server.
+     * has no such server. `$files` names the files it speaks of, {@see ServerShowsWrongRow::shownWrongFiles()}.
      */
-    public static function of(EpisodeOrderReviewRow $row, string $connection, DateFormatter $dates): string
+    public static function of(EpisodeOrderReviewRow $row, string $connection, DateFormatter $dates, string $files = 'these files'): string
     {
         $server = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== '' && $user->connectionKey === $connection);
         if ($server === null || $connection === '') {
@@ -43,16 +43,16 @@ final readonly class ServerShowsRightSentence
             }
             $panel = array_find(EpisodeOrderReaches::of($row, $index, $dates), static fn(EpisodeOrderReach $one): bool => $one->place === EpisodeOrderReach::SERVER && $one->connection === $connection);
             if ($panel !== null && $panel->action === EpisodeOrderPanelAction::SetInPlex && $panel->wish !== '' && $panel->warn === '') {
-                return 'Setting ' . $line->name() . ' in ' . $type . ' shows these files as the right episode.';
+                return 'Setting ' . $line->name() . ' in ' . $type . ' shows ' . $files . ' as the right episode.';
             }
         }
 
         $plex = $server->kind === EpisodeOrderUser::SHOW_ORDER;
         if ($plex && self::writesHints($row, $server, $dates)) {
-            return 'Write .plexmatch Files writes a .plexmatch file that tells Plex the episode of each of these files.';
+            return 'Write .plexmatch Files writes a .plexmatch file that tells Plex the episode of each of ' . $files . '.';
         }
         $parts = [
-            !$shownFits && self::renames($row, $dates) ? 'Rename Files to Episode Order renames these files to the episode numbers of the order Tabularr uses, so ' . $type . ' shows them right.' : '',
+            !$shownFits && self::renames($row, $dates) ? 'Rename Files to Episode Order renames ' . $files . ' to the episode numbers of the order Tabularr uses, so ' . $type . ' shows them right.' : '',
             match (true) {
                 $plex      => 'If Plex matched the series to the wrong show, choose Fix Match on the series in Plex.',
                 $shownFits => 'Refresh the series\' metadata in ' . $type . ', and choose to replace all of it.',
@@ -62,7 +62,7 @@ final readonly class ServerShowsRightSentence
         $sentence = implode(' ', array_filter($parts, static fn(string $part): bool => $part !== ''));
 
         return $sentence !== '' ? $sentence : ($shownFits
-            ? 'No order ' . $server->name . ' lists shows these files as the right episode.'
+            ? 'No order ' . $server->name . ' lists shows ' . $files . ' as the right episode.'
             : 'No order ' . $server->name . ' lists for this series has every file at its own episode number.');
     }
 

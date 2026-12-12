@@ -113,6 +113,29 @@ final class MediaServerTitleRepositoryTest extends TestCase
         self::assertSame(['plex://show/cccc', '2 Broke Girls', 39340], $stored(), 'A new GUID of the same show under its own title is written.');
     }
 
+    /**
+     * A remake often carries its original's title, so a Plex item matched to the remake, or back to
+     * the original, keeps its title and changes only its GUID and year until Plex reads the new show.
+     * Such a write keeps the GUID and year the IDs came with too, so Set Episode Order still sees the
+     * move, and a new GUID under the same title and year is still written.
+     */
+    public function testAPlexItemMatchedToAShowOfTheSameTitleButAnotherYearKeepsItsGuidAndYear(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex-1', 'Plex', 'plex')");
+        $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '/lib/Shameless', '{$this->now}', '{$this->now}')");
+        $plex = MediaServerService::from('plex');
+        $ids = ['tmdb_id' => 34307, 'tvdb_id' => 161511, 'imdb_id' => 'tt1586680'];
+        $stored = fn(): array => array_values((array) $db->querySingle("SELECT guid, title, year FROM mediaserver_titles WHERE remote_id = '99'", true));
+
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/us', 'title' => 'Shameless', 'year' => 2011] + $ids, $this->now));
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/uk', 'title' => 'Shameless', 'year' => 2004] + $ids, $this->now));
+        self::assertSame(['plex://show/us', 'Shameless', 2011], $stored(), 'The IDs are the show before\'s, so the GUID and year they came with stay.');
+
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/us2', 'title' => 'Shameless', 'year' => 2011] + $ids, $this->now));
+        self::assertSame(['plex://show/us2', 'Shameless', 2011], $stored(), 'A new GUID under the same title and year is written.');
+    }
+
     public function testNullLabelsKeepTheStoredOnesAndAListReplacesThem(): void
     {
         $db = $this->db();

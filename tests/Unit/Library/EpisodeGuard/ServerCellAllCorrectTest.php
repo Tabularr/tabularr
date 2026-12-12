@@ -136,6 +136,42 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
         self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell());
     }
 
+    /**
+     * Plex shows each file by TVDB's episode ID alone, and every TVDB match waits for a person while
+     * TMDB's are sure by a date. Nothing compared what Plex shows with a proved episode, because
+     * Plex names no TMDB episode and no TVDB episode is known, so no file is counted right.
+     */
+    public function testAFileShownByAnIdOfAProviderWhoseMatchWaitsIsNotKnown(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec('UPDATE mediaserver_entries SET tvdb_id = 900 + media_entry_id, tmdb_id = NULL, title = \'Episode \' || (media_entry_id - 100), originally_available_at = NULL');
+        $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, joined, proofs_json, created_at, updated_at)
+            SELECT id, 'thetvdb', 'review', CAST(900 + id AS TEXT), 1, '[\"Server ID\",\"Number\"]', '" . self::NOW . "', '" . self::NOW . "' FROM media_entries");
+
+        self::assertSame(['4 not known'], $this->cell(), 'Plex shows only TVDB IDs, whose matches wait for a person, so Tabularr cannot tell whether Plex shows any file right.');
+    }
+
+    /**
+     * Plex shows S01E03 as another TMDB episode under a title that names no episode, so the guard
+     * cannot call it wrong, and nothing says it is right either.
+     */
+    public function testAFileShownAsAnotherIdOfItsProvedProviderUnderNoTitleIsNotKnown(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec("UPDATE mediaserver_entries SET tmdb_id = 77, title = 'Episode 3', originally_available_at = NULL WHERE media_entry_id = 103");
+
+        self::assertSame(['1 not known'], $this->cell(), 'Plex names TMDB episode 77 for a file proved to hold episode 3, so the cell cannot count it right.');
+    }
+
+    /** Plex holds S01E03 under a GUID of its own with no provider's ID, so it tells nothing Tabularr can compare. */
+    public function testAFileTheServerHoldsWithNoProvidersIdIsNotKnown(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec('UPDATE mediaserver_entries SET tmdb_id = NULL WHERE media_entry_id = 103');
+
+        self::assertSame(['1 not known'], $this->cell(), 'Plex names no provider\'s episode for S01E03, while it does for the other files.');
+    }
+
     /** @return list<string> What the In Plex cell says, each value with a plain space. */
     private function cell(): array
     {
@@ -183,9 +219,11 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
 
     private function repository(): ShownEpisodeRepository
     {
-        $titles = self::createStub(MetadataProviderTitles::class);
-        $titles->method('idScheme')->willReturn(ExternalIdScheme::Tmdb);
+        $tmdb = self::createStub(MetadataProviderTitles::class);
+        $tmdb->method('idScheme')->willReturn(ExternalIdScheme::Tmdb);
+        $tvdb = self::createStub(MetadataProviderTitles::class);
+        $tvdb->method('idScheme')->willReturn(ExternalIdScheme::Tvdb);
 
-        return new ShownEpisodeRepository($this->main, $this->logger, $this->factory, new MetadataProviderTitlesRegistry(['themoviedb' => $titles]));
+        return new ShownEpisodeRepository($this->main, $this->logger, $this->factory, new MetadataProviderTitlesRegistry(['themoviedb' => $tmdb, 'thetvdb' => $tvdb]));
     }
 }

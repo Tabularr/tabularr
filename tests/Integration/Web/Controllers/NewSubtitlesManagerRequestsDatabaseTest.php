@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Files\WritePolicy;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\RowCast;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerFollows;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerFollowsRegistry;
@@ -16,12 +17,16 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestAction;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRepository;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestState;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRequest;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\System\AskSubtitleManagerSystemTask;
 use App\Web\Controllers\NewSubtitlesController;
 use App\Web\Http\Request;
 use App\Web\Services\NewSubtitleTrashWarning;
 use Tests\Support\Files\FixedWritePolicy;
+use Tests\Support\Speech\SpeechCheckExamples;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Web\ControllerDatabaseTest;
 
@@ -94,6 +99,7 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
     public function testARowAScanListedWhoseSubtitleBazarrsHistoryHoldsNamesBazarrAndOffersBothRequests(): void
     {
         file_put_contents($this->libraryPath . '/Example/episode.en.hi.srt', self::srt(self::lines(0)));
+        $this->keepInSync($this->libraryPath . '/Example/episode.en.hi.srt');
         $this->listBazarrFile(self::lines(1_400), 'scan');
         $this->insert('media_subtitle_downloads', ['subtitle_hash' => $this->hash(), 'connection_id' => 7, 'outcome' => 'found', 'provider' => 'opensubtitlescom', 'score' => 91.67, 'action' => 'downloaded', 'read_at' => '2026-11-30 10:00:00']);
 
@@ -113,6 +119,7 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
     public function testAnUploadInBazarrOffersMoveToTrashButNoDeleteAndBlacklist(): void
     {
         file_put_contents($this->libraryPath . '/Example/episode.en.hi.srt', self::srt(self::lines(0)));
+        $this->keepInSync($this->libraryPath . '/Example/episode.en.hi.srt');
         $this->listBazarrFile(self::lines(1_400), 'scan');
         $this->insert('media_subtitle_downloads', ['subtitle_hash' => $this->hash(), 'connection_id' => 7, 'outcome' => 'found', 'provider' => 'manual', 'score' => 100.0, 'action' => 'uploaded', 'read_at' => '2026-11-30 10:00:00']);
 
@@ -138,6 +145,7 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
     {
         $this->replaceService(WritePolicy::class, FixedWritePolicy::globallyReadOnly());
         file_put_contents($this->libraryPath . '/Example/episode.en.hi.srt', self::srt(self::lines(0)));
+        $this->keepInSync($this->libraryPath . '/Example/episode.en.hi.srt');
         $this->listBazarrFile(self::lines(1_400));
 
         $row = $this->readRow();
@@ -281,6 +289,7 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
     public function testASubtitleWhoseTimingIsOffOffersAskBazarrToSync(): void
     {
         file_put_contents($this->libraryPath . '/Example/episode.en.hi.srt', self::srt(self::lines(0)));
+        $this->keepInSync($this->libraryPath . '/Example/episode.en.hi.srt');
         $this->listBazarrFile(self::lines(1_400));
 
         $row = $this->readRow();
@@ -497,5 +506,20 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
     private function controller(): NewSubtitlesController
     {
         return $this->service(NewSubtitlesController::class);
+    }
+
+    /**
+     * Keeps a check that found this subtitle file beside the episode in sync with the audio, so the
+     * timing comparison uses it as its reference, as it uses only a subtitle a check found in sync.
+     */
+    private function keepInSync(string $path): void
+    {
+        $size = RowCast::int($this->db->querySingle('SELECT file_size FROM media_files WHERE id = 1'));
+        $mtime = RowCast::int($this->db->querySingle('SELECT file_mtime FROM media_files WHERE id = 1'));
+        $subject = new SpeechCheckSubject(1, SubtitleComparisonRequest::stamp($size, $mtime), 'en', $path, SubtitleComparisonService::fileStamp($path));
+        $this->insert('runtime.cache_speech_checks', [
+            'subject_key' => $subject->key(), 'media_file_id' => 1, 'video_stamp' => $subject->videoStamp, 'subtitle_path' => $path,
+            'subtitle_language' => 'en', 'asked_at' => '2026-12-09 10:00:00', 'checked_at' => '2026-12-09 10:01:00', 'result_json' => SpeechCheckExamples::late(40)->toJson(),
+        ]);
     }
 }

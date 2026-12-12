@@ -604,9 +604,9 @@ final class SettingsRegistry
         'new_subtitles.list_embedded' => ['type' => 'bool', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB],
         // The Sync to Audio section of the Scanning settings page. Check New Subtitles Against
         // the Speech is a {@see \App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting}
-        // value, For Every New Subtitle by default, which checks each new subtitle whose timing
-        // check found nothing to compare with or said Timing unclear, in Read Audio for Subtitle Checks and
-        // never during a scan. A check only finds a change. The two Bazarr keys decide whether a
+        // value, For Every New Subtitle by default, which checks every subtitle New Subtitles lists,
+        // whatever its timing check found, in Read Audio for Subtitle Checks and never during a
+        // scan. A check only finds a change. The two Bazarr keys decide whether a
         // subtitle Bazarr downloads is checked, on by default, and whether its sync is written
         // with no person to look at it first, off by default. See SpeechChecks.
         'speech_sync.new_subtitles' => ['type' => 'string', 'category' => 'library', 'default' => 'every', 'store' => self::STORE_DB],

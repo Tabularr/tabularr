@@ -107,6 +107,38 @@ final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
     }
 
     /**
+     * For Every New Subtitle checks a subtitle the timing check lined up with another subtitle of
+     * the video too, and one that no download app brought, such as a file a person copied in or a
+     * task wrote, because the subtitle it was lined up with can be off as well.
+     */
+    public function testEveryNewSubtitleIsCheckedWhateverBroughtItAndWhateverTheTimingCheckFound(): void
+    {
+        foreach (['scan', 'task'] as $source) {
+            $this->db->exec('DELETE FROM runtime.cache_speech_checks');
+            $this->db->exec("UPDATE media_new_subtitles SET source_kind = '" . $source . "' WHERE id = " . self::ROW);
+            $this->answer(self::linedUp(), 'every');
+
+            $row = $this->readRow();
+
+            self::assertStringContainsString('Checking against the audio', $row, $source);
+            self::assertSame(0, (int) $this->db->querySingle('SELECT asked_by_person FROM runtime.cache_speech_checks WHERE new_subtitle_id = ' . self::ROW), $source);
+        }
+    }
+
+    /** When Asked asks for no check by itself, whatever the timing check found. */
+    public function testWhenAskedAsksForNothingByItself(): void
+    {
+        foreach ([self::linedUp(), self::unsure(), SubtitleComparison::noReference(time())] as $comparison) {
+            $this->answer($comparison, 'asked');
+
+            $this->readRow();
+
+            self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks'));
+            self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'));
+        }
+    }
+
+    /**
      * A subtitle Bazarr downloaded is checked while Check Subtitles from Bazarr Against the
      * Speech is on, even when Check New Subtitles Against the Audio is Off, and is left alone
      * while it is off. A row that some other source listed is never asked for here.
@@ -130,6 +162,12 @@ final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
     {
         $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en', SpeechCheckSetting::KEY => $setting]);
         $this->replaceService(SubtitleComparisonService::class, new FixedSubtitleComparisons($comparison));
+    }
+
+    /** A timing check that lined the subtitle up with the English subtitle inside the video. */
+    private static function linedUp(): SubtitleComparison
+    {
+        return SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, 0, SubtitleSpeed::None, 38, 40, 40, 0.9), 'the English subtitle inside the video', 'track:text:order:2', time());
     }
 
     private static function unsure(): SubtitleComparison

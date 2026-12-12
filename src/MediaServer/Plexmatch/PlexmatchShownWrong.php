@@ -18,7 +18,7 @@ use App\MediaServer\EpisodeOrders\ShowOrder;
  * The files of a series Plex shows as the wrong episode or as no episode, each with the number at
  * which Plex lists the episode the file holds in the order it shows the series in. A line at that
  * number tells Plex the file's episode where Plex lists it at another number than the provider
- * does, which no order Plex lists can fix.
+ * does, which no order Plex lists changes.
  *
  * It plans from what the last sync of each Plex server stored: the number at which Plex lists each
  * file and the episode it shows there, which tells where Plex lists the episode another file holds,

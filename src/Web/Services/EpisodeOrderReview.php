@@ -1467,7 +1467,7 @@ class EpisodeOrderReview
      * The icon of a Plex server that Set Episode Order in Media Servers is moving to another order: a spinner
      * on the order it is being set to while the run waits in the queue or runs, and the failure's
      * mark there when the run failed and Plex does not show that order. A run that asks for the
-     * library's order, the best order, TheTVDB's, or the order from before names no order Tabularr
+     * library's order, the TMDB order with the most files at their own number, TheTVDB's, or the order from before names no order Tabularr
      * knows before it reads Plex, so its spinner stands on the order Plex shows now. Null when no
      * run moves the server.
      *
