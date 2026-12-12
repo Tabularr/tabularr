@@ -239,8 +239,9 @@ row arrives present and unchanged, so no block waits on a share. Check Files on 
 The grid draws each column where its header cell stands, and the header's `col` widths are what
 `app/table-layout` sets. A fit measures cells through `MediaGrid.fitWidth()`: `fitColumnsAtOpen()`
 measures the rows the grid is built with, `growColumns()` each block of 200 rows a Flat or Folder
-view grid loads after that, folder rows included, and `growColumnsToRows()` the files a tree folder
-lists. Each stores an Auto column's width as `data-adaptive-base-width` and the width it measured
+view grid loads after that, folder rows included, and each row a live update puts in place through
+`MediaGrid.replaceRow()`, which hands it to `onReplace()` before the grid holds it, and
+`growColumnsToRows()` the files a tree folder lists. Each stores an Auto column's width as `data-adaptive-base-width` and the width it measured
 as `data-fitted-width`, and a fit only raises them, so Auto (up to its maximum) and Fit Content show
 what Fit Column to Content shows for the rows the grid holds, wherever the person has scrolled.
 When `document.fonts` is still loading as the grid is built, the fit at open runs again once the

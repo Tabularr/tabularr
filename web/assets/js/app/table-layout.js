@@ -1026,7 +1026,8 @@ function fitAllColumnsToContent() {
  * block of rows that arrives, a page the scroll reaches or a tree folder's files, because the
  * first rows can hold none of a column's widest values, as a library that opens with music
  * holds no subtitle tracks, and Fit Column to Content measures every row the grid holds. The
- * Folder view's grid also widens its columns to the folder values as they arrive.
+ * Folder view's grid also widens its columns to the folder values as they arrive, and every
+ * grid widens them to a row a live update replaces.
  *
  * A font that is still loading at open is measured in the font the page falls back on, and an
  * icon of a style's mark is narrower there, so a cell with a mark for each of three tracks
@@ -1048,6 +1049,9 @@ function fitColumnsAtOpen(grid) {
     // columns, so every block counts, where a tree folder counts once its files are listed.
     grid.onRows((rows) => (grid.listMode ? growColumnsToRows(grid, rows) : growColumns(grid, rows)));
     grid.onFolderValues((rows) => growColumns(grid, rows));
+    // A live update puts a fresh copy of one row in place without a block arriving, and the
+    // copy can show more than the row did, such as a subtitle track added to the file.
+    grid.onReplace((row) => growColumns(grid, [row]));
     const fonts = document.fonts;
     // The grid's own listener, added when it was built, runs first and clears its measured cells.
     fonts?.addEventListener?.("loadingdone", () => growColumns(grid, [...grid.heldRows()]), {signal: grid.signal});
