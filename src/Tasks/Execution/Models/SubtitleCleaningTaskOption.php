@@ -95,7 +95,7 @@ final class SubtitleCleaningTaskOption
         'key'         => CueTextCorrection::StrayCueNumbers->value,
         'type'        => 'checkbox',
         'label'       => 'Remove Stray Cue Numbers',
-        'description' => 'A cue number left on the last row of a cue is removed.',
+        'description' => 'The cue number that a broken subtitle repeats on the last row of most cues is removed.',
     ];
 
     /** @var array{key: string, type: string, label: string, description: string} */

@@ -243,14 +243,20 @@ refuses is listed under "Can't be processed" with the gate's reason.
   `CueTextTransformer::withRepairedBraces()` turns a brace that opens no ASS tag into the bracket
   that closes it, or removes it with its words kept, and closes an ASS tag left open right after
   its codes, and `withoutNewDashRows()` drops a line a repair left holding only a dialogue dash.
-  It reads a code whose name holds a number, such as the color `\1c&HFFFFFF&` or the
-  transparency `\4a&H00&`, as a code, and it reads the rows of a cue apart only outside override
-  blocks, so a block that a wrap split over two rows, such as `{\pos(320,` with `50)}` on the next
-  row, stays a block rather than losing its brace and showing its values.
+  It reads only the code names a player knows, so a word that touches a code with no number in
+  its value, as the Hello of `{\kfHello` does, stays a word, and a font's or a style's name after
+  `\fn` or `\r` runs up to a space, as a player reads it in a closed block. A code whose name
+  holds a number, such as the color `\1c&HFFFFFF&` or the transparency `\4a&H00&`, is a code, a
+  transform that holds a clip keeps its parentheses, and a code the cue ends inside, as the cut
+  `{\pos(320,`, is closed at the end of the cue. The repair reads the rows of a cue apart only
+  outside override blocks, so a block that a wrap split over two rows, such as `{\pos(320,` with
+  `50)}` on the next row, or whose row break follows its brace, stays a block rather than losing its
+  braces and showing its codes.
   A repair between two words keeps them apart, because a player draws a tag or an override block
   with no width: the tag closed after a word keeps the space after its codes, as in
-  `now{\an8} go`, and a brace or an empty pair of brackets removed between two words, even
-  beside a tag, leaves a space.
+  `now{\an8} go`, the tag closed between two words its codes touched gets a space after it, as
+  `1,000{\c&H00FF00&} Hello`, and a brace or an empty pair of brackets removed between two words,
+  even beside a tag, leaves a space.
   A half-written tag, an `<i` or a `</i` with no `>` of its own, stays text a player shows:
   every rule's change passes through `HalfWrittenTags::keep()`, as it passes through
   `BracketBalance::keep()`, and a change that would join such a `<` and a later `>` into one tag,
@@ -268,7 +274,12 @@ refuses is listed under "Can't be processed" with the gate's reason.
   Two words that only markup and a space stand between stay apart, because a player shows the
   space and not the markup: every change also passes through `WordsBesideMarkup::keep()`, which
   refuses one that leaves more words touching an override block or a tag on both sides than the
-  cue had, as removing the space of `Hello{\an8} [laughs]` would. The rule that moves a space out
+  cue had, as removing the space of `Hello{\an8} [laughs]` would, and it reads a number written
+  with a leading dot or an ellipsis, as `.5` and `...3:30` are, as a word. The rule that removes
+  the space inside brackets counts a brace only inside the block it opens or closes, because a
+  brace that pairs with no other is text, as in `Hello }{ world`, and the rule that removes a space
+  before punctuation keeps the space before a number with a leading dot, as in `a .45 caliber`.
+  The rule that moves a space out
   of a tag runs before the one that removes spaces inside it, so the space of `Hello<i> world`
   moves before the tag rather than going.
   `FixKeepsEveryWordTest` runs Fix over the subtitle fixtures and counts the words a player shows
@@ -358,6 +369,16 @@ mapper lays them under a run's own options.
   such a cue is never wrapped, and New Subtitles counts it as a text error rather than a long
   line, because `SubtitleFixChecks` runs the fixer with the cleaner's text corrections and
   without its ad checks.
+- Remove Stray Cue Numbers, and Repair Text Errors' rule `FixRule::StrayCueNumber`, take away a
+  last row that holds only a number near the cue's own only when `StrayCueNumbers::inMostCues()`
+  finds such a row in at least half of the subtitle's cues, and in two at least. A writer that
+  repeats each cue's number below its text does so in every cue, and a missing blank line before
+  the next cue's number never leaves the number in the text, because the parser ends a cue at the
+  next timing line. A number below one cue's text among many is a count or a score a player shows,
+  so it stays. The cleaner allows a number within 2 of the cue's index, the fixer within 5.
+- A line break code takes the spaces beside it, so `Hello\N there` becomes two rows with no space
+  at the start of the second, and Wrap Long Lines drops a part of a row that holds only spaces,
+  because a part with no letters measures zero after trimming.
 - The VTT and SRT conversions and the SRT trimmer run every correction, and the Convert
   preview does the same. ASS to SRT runs none.
 - The patterns live in `src/MediaProcessing/Subtitles/Cleaning/SubtitleCleanerRegex.php`,
@@ -563,6 +584,16 @@ another part's line comes after, and the offset and factor ranges above.
 - `SpeechAligner` hands its answer over as such parts, one for each piece of the subtitle that
   moves alike, through `SpeechAlignment::change()`, which Sync to Audio and the method Against the
   Audio of both sync tasks write.
+- The check whose verdict New Subtitles shows, `SpeechChecks::settle()`, lines up only the cues that
+  overlap no other cue in time, which `SpeechAligner::overlapping()` finds, because a plain subtitle
+  shows a sign or a song beside the dialogue in a cue that overlaps it, and leaves an answer as no
+  change only within `SpeechAligner::VERDICT_UNCHANGED_MS`, 250 ms. A subtitle in sync measures up
+  to about 200 ms early, because the fine step puts a line on the onset of the speech, and one moved
+  by half a second either way at least about 300 ms, so the check shows the first in sync and the
+  second late or early. The check a person's task asks for through `SpeechChecks::checkCues()`,
+  whose change Sync to Audio writes, keeps every spoken line and `SpeechAligner::UNCHANGED_MS`,
+  500 ms, so a verdict of late or early by less than half a second can come with a sync that moves
+  no line.
 
 - A line that no part covers is taken out, unless Keep Every Line placed it as a line of its own
   after the line before it (`SubtitleSyncChange::keeping()`, `isPlaced()`). It starts where the
