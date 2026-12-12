@@ -1644,8 +1644,8 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
 
 ### The rules of an Episode Matching card
 
-These are the owner's rules for the card, and every change to the card, its panels, its dialogs,
-and the tasks they start keeps each of them.
+Every change to the card, its panels, its dialogs, and the tasks they start keeps each of these
+rules.
 
 - Matching serves every metadata provider, every kind of order each one has, and every media
   server, Plex, Jellyfin, and Emby alike. Tabularr stays settable to any order a provider lists,

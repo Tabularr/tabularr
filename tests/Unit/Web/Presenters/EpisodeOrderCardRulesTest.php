@@ -17,7 +17,7 @@ use App\Web\Presenters\EpisodeServerShows;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The guard of the owner's rules for the panels under an Episode Matching card's season table,
+ * The guard of the rules for the panels under an Episode Matching card's season table,
  * which METADATA_PROVIDERS.md "The rules of an Episode Matching card" states: a panel is about its
  * card's order only, so it never names another order and never carries a button that sets or writes
  * another order, and it never repeats a count the season table or the warning above it shows.
