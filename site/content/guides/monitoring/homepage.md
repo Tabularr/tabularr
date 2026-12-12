@@ -114,9 +114,10 @@ Each row is a `field` the widget can show, with the `format` that suits it. A co
 | `data.staged.bytes` | The size of those outputs | `bytes` |
 | `data.events.errors` | The errors on {page:Settings.Events} in the last 24 hours | `number` |
 | `data.events.warnings` | The warnings on {page:Settings.Events} in the last 24 hours | `number` |
-| `data.health.status` | `ok`, `warning`, or `error` | none, or a `remap` |
+| `data.health.status` | `ok`, `not_checked`, `warning`, or `error`, where `not_checked` means a check could not run and no problem was found | none, or a `remap` |
 | `data.health.issues` | The problems {page:Settings.Status} lists, which the badge in the top bar counts | `number` |
 | `data.health.reminders` | The reminders {page:Settings.Status} lists, such as no password set, which are no problem | `number` |
+| `data.health.notChecked` | The things {page:Settings.Status} lists as not checked, because a check could not run | `number` |
 | `data.update.available` | `true` when a newer release is out | none, or a `remap` |
 | `data.update.latestVersion` | The newest release the last update check found | none |
 
