@@ -2650,6 +2650,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — A subtitle that waits is read again when a Tabularr task cuts its video.** When a
+  task such as Fix Audio Sync Delay, Split Multi-Episode Files, or Join Video Parts rewrites a video, a
+  subtitle of that video that still waits on the New Subtitles page now has its alerts read again
+  against the new video, as it already does when the video is replaced from outside Tabularr. Before,
+  it kept the alerts it had shown for the video before the cut.
 - **UI — Set Episode Order never calls a file right when the server will show another episode.** Where
   a file's own name names its episode and Sonarr numbers another, as in a series whose files carry the
   Blu-ray order's numbers, the window named Sonarr's episode under *File Holds* and counted both
