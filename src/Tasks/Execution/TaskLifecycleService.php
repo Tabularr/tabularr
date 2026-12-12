@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\EndedOutputTemps;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -27,6 +28,7 @@ use App\Tasks\Batch\Models\FileSource;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Support\StoppedRunEvent;
 use App\Tasks\Jobs\ReviewSource;
@@ -36,6 +38,7 @@ use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Logging\StoppedRunLog;
 use App\Tasks\Plans\PlanInterface;
 use App\Tasks\Plans\PlanValidation;
+use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
 use App\Tasks\User\Convert\EditTracks;
 
 /**
@@ -72,6 +75,8 @@ class TaskLifecycleService
         private readonly StoppedRunLog $stoppedRunLog,
         private readonly StoppedRunEvent $stoppedRunEvent,
         private readonly ProviderLaneStateRepository $providerLaneStates,
+        private readonly ?TrackEditLaunchPlanner $trackEditLaunchPlanner = null,
+        private readonly ?EndedOutputTemps $endedOutputs = null,
     ) {}
 
     /**
@@ -120,6 +125,10 @@ class TaskLifecycleService
 
         /** @var TaskJob $job */
         $job = $jobResult->getValue();
+        $plan = $job->plan === [] ? Result::successWithArray([]) : $this->planAgainFromDetailedReads($job, $job->plan, !TaskExecutionContext::isPersonOrScheduleSource($origin));
+        if ($plan->isFailure()) {
+            return $plan->log($this->resultHandler, __METHOD__);
+        }
 
         $launch = $this->taskHandler->launch([
             'preset_ids'      => [],
@@ -132,7 +141,7 @@ class TaskLifecycleService
             // Preserve the per-run overrides, such as an API call's options, so a retried
             // job behaves the same way. The launch whitelist re-sanitizes them.
             'options'         => $this->sameFileSource($job, $origin, $this->wholeRunRetryOptions($job)),
-            'plan'            => $job->plan,
+            'plan'            => $plan->getValue(),
             'retry_of_job_id' => $jobId,
         ])->asAnswer()->log($this->resultHandler, __METHOD__);
         $this->reviewRetriedRun($jobId, $launch);
@@ -302,7 +311,11 @@ class TaskLifecycleService
         if ($planResult->isFailure()) {
             return $planResult;
         }
-        $plan = $planResult->getValue();
+        $plan = $this->planAgainFromDetailedReads($job, $planResult->getValue(), $kind === 'detailed')->log($this->resultHandler, __METHOD__);
+        if ($plan->isFailure()) {
+            return $plan;
+        }
+        $plan = $plan->getValue();
 
         $launch = $this->taskHandler->launch([
             'preset_ids'      => [],
@@ -474,6 +487,41 @@ class TaskLifecycleService
         return Result::successWithArray($plan);
     }
 
+    /**
+     * The plan of an Edit Tracks retry, made again from the job's recipes when one of its entries
+     * was planned from a fast MediaInfo read, which the worker never applies because it can name the
+     * wrong track. Read Detailed MediaInfo and Run Again reads each such file's Detailed MediaInfo
+     * before it plans it again, so the run acts on it. Any other plan is kept as it is.
+     *
+     * @param array<string, mixed> $plan
+     * @return Result<array<string, mixed>>
+     */
+    private function planAgainFromDetailedReads(TaskJob $job, array $plan, bool $readsDetailedFirst): Result
+    {
+        $entries = is_array($plan['entries'] ?? null) ? $plan['entries'] : [];
+        $fastRead = array_filter($entries, static fn(mixed $entry): bool => is_array($entry) && ($entry['fast_read'] ?? false) === true);
+        if ($fastRead === [] || !$this->isEditTracks($job)) {
+            return Result::successWithArray($plan, 'The plan is kept.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $recipes = $job->taskOptions()['track_recipes'] ?? null;
+        if ($this->trackEditLaunchPlanner === null || !is_array($recipes) || $recipes === []) {
+            return Result::invalidArgumentFailure('Tabularr planned these files before their Detailed MediaInfo was read, so run Edit Tracks on them again.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $presets = [];
+        foreach (array_values($recipes) as $position => $recipe) {
+            if (is_array($recipe)) {
+                $presets[] = new TaskPreset(0, 'Preset ' . ($position + 1), $job->taskKey, null, ['track_recipe' => $recipe], '', '', null, null);
+            }
+        }
+        $ids = array_values(array_filter(array_map(static fn(mixed $entry): int => is_array($entry) ? Cast::toInt($entry['media_file_id'] ?? 0) : 0, $entries), static fn(int $id): bool => $id > 0));
+        $compiled = $this->trackEditLaunchPlanner->compile($presets, $ids, readsDetailedFirst: $readsDetailedFirst);
+
+        return $compiled->isFailure()
+            ? $compiled
+            : Result::successWithArray($compiled->getValue()->plan, 'Planned the files again.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
     private function isEditTracks(TaskJob $job): bool
     {
         return $job->taskKey === $this->taskRegistry->keyFor(EditTracks::class);
@@ -523,6 +571,7 @@ class TaskLifecycleService
             // worker still alive saves its own log when it ends.
             $freedItsWorker = false;
             if (self::endedTheJob($forced) && self::presenceOf($worker) === ProcessPresence::Gone) {
+                $this->removeOutputsOfEndedWorker($jobId, $workerPid);
                 $this->forgetLaneStatesOfEndedScans();
                 $this->stoppedRunLog->keep($jobId);
                 $freedItsWorker = in_array($currentStatus, ['starting', 'running'], true);
@@ -578,6 +627,11 @@ class TaskLifecycleService
             ), LogCategory::forClass(self::class));
         }
         $workerIsAlive = $presence !== ProcessPresence::Gone;
+        // A worker the stop ended, or one already gone, never cleaned up after the file it was
+        // writing, so its unfinished output is removed now, while the run says no file was changed.
+        if (!$workerIsAlive && in_array($currentStatus, ['starting', 'running'], true)) {
+            $this->removeOutputsOfEndedWorker($jobId, $workerPid);
+        }
 
         $cancelStatus = 'cancel_requested';
         $isGhostLikeState = in_array($currentStatus, ['starting', 'running'], true) && !$workerIsAlive;
@@ -620,6 +674,23 @@ class TaskLifecycleService
             'worker_pid'   => $workerPid,
             'worker_alive' => $workerIsAlive,
         ], ($cancelStatus === 'canceled' ? 'Canceled job #' : 'Requested cancellation of job #') . $jobId . '.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Removes the output temp files the ended worker `$workerPid` was handed and never installed
+     * or removed, such as the half-written remux of the file Cancel stopped it on, and says so in
+     * the log when there were any.
+     */
+    private function removeOutputsOfEndedWorker(int $jobId, int $workerPid): void
+    {
+        $removed = $this->endedOutputs?->removeOutputsOf($workerPid) ?? 0;
+        if ($removed > 0) {
+            $this->logger->info(sprintf(
+                'Removed %s the canceled task run #%d left unfinished.',
+                CountFormatter::withNoun($removed, 'output file', 'output files'),
+                $jobId,
+            ), LogCategory::forClass(self::class));
+        }
     }
 
     /**

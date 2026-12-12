@@ -178,7 +178,8 @@ order is the title's alone. A metadata provider's episode gives its values to th
 map joins it to, whatever its number, as
 [METADATA_PROVIDERS.md "The episode map"](METADATA_PROVIDERS.md#the-episode-map) describes. Sonarr's
 name, date, and plot of an entry give nothing where a match of the map carries `Sonarr Differs`,
-because the file's own name names another episode than the one Sonarr put it on. The metadata
+which only a file Sonarr does not manage has, whose own name names another episode than the one
+Sonarr has at its number, while a file Sonarr manages always takes Sonarr's. The metadata
 providers then come before the media servers for the entry's name, date, and plot, because a server
 that shows the file at its number shows the episode Sonarr put it on.
 
@@ -375,9 +376,14 @@ reads the titles, says what a change does, and saves it, and `MetadataChoicesCon
   any pass, because a poster follows the language.
 - The dialog names a library path's choice as the default of its titles.
 - The episode order is kept per provider, and the dialog shows one field, so `MetadataChoiceOrders` takes back
-  another provider's order with the one it saves. One series offers every order of its usable providers. A
-  selection offers Aired, DVD, and Absolute, and each series takes the first provider in its source order that
-  offers the order, with a first source saved beside it ahead. A series none offers it for keeps its own.
+  another provider's order with the one it saves. One series' order is changed only on its card on Episode
+  Matching, so the dialog of one series shows the order Tabularr numbers it by as text beside Open in Episode
+  Matching, and `MetadataChoicesController` refuses an episode order posted for one title. A series that a view
+  of Episode Matching lists shows that row although no provider Tabularr can use offers an order of it, because
+  the button depends on Episode Matching alone. The field's value
+  stays the chosen order, which `EpisodeOrderChoices` reads for its Undo. A selection offers Aired, DVD, and
+  Absolute, and each series takes the first provider in its source order that offers the order, with a first
+  source saved beside it ahead. A series none offers it for keeps its own.
 - An order puts its provider first, unless the first source is set in the same save. `MetadataChoicePlans` decides
   both for the preview and the save. An order of TMDB or TheTVDB chosen with Set in Tabularr in Metadata Matches
   is saved through the same `MetadataChoiceEditor::save()` by `EpisodeOrderChoices`, as an Episode

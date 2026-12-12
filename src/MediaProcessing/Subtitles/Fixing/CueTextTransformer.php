@@ -32,10 +32,24 @@ final class CueTextTransformer
 {
     /**
      * An ASS override tag that nothing closes, as in {\an8 Where are you: the brace and the run of
-     * codes after it, each a backslash and a name with its value, when no closing brace follows on
-     * the row, and the spaces that part the codes from the words.
+     * codes after it, each a backslash and a name with its value, when no closing brace follows
+     * before the next opening brace, and the spaces that part the codes from the words. A code's
+     * name is one a player knows, which may start with the number of the color it sets, as
+     * `\4a&H00&` does, so a word that touches a code with no number, as the Hello of `{\kfHello`
+     * does, stays a word. A font's or a style's name runs up to a space, because a player reads it
+     * so. Values in parentheses may hold a row break, as a wrap at a comma leaves `{\pos(320,` and
+     * `50)}`, and parentheses of their own, as a transform's clip does, and the cue may end inside
+     * them when they hold only numbers, as a cut `{\pos(320,` does.
      */
-    private const string UNCLOSED_OVERRIDE_TAG = '/\{((?:\\\\[a-z]+(?:\([^(){}\n]*\)|&H[0-9a-f]+&?|-?[\d.]+)?)+)(?![^{}\n]*\})(\h*)/i';
+    private const string UNCLOSED_OVERRIDE_TAG = '/\{((?:\\\\(?:(?:fn|r)[^\s\\\\{}]*|(?:[1-4][ac]|alpha|an|a|be|blur|bord|b|clip|c|fade|fad|fax|fay|fe|frx|fry|frz|fr|fscx|fscy|fsp|fs|iclip|i|kf|ko|k|move|org|pbo|pos|p|q|shad|s|t|u|xbord|xshad|ybord|yshad)(?:\((?:[^(){}]|\([^(){}]*\))*\)|\([\d.,\s-]*\z|&H[0-9a-f]+&?|-?[\d.]+)?))+)(?![^{}]*\})(\h*)/i';
+
+    /**
+     * A row break outside every override block that opens with a code, which the brace repair
+     * parts the rows of a cue at. A block a later row closes, as `{\pos(320,` and `50)}` are, is
+     * one block that a player hides across the break, so its braces are no stray braces, and so
+     * is a block whose row break stands right after its brace.
+     */
+    private const string ROW_BREAK_OUTSIDE_BLOCKS = '/\{\s*\\\\[^{}]*\}(*SKIP)(*FAIL)|\n/u';
 
     /**
      * The override blocks and tags at one end of a text, which a player draws with no width, so
@@ -149,15 +163,21 @@ final class CueTextTransformer
         $text = $this->applyReplacements($line, $text, [
             '/(<\/(?:i|b)>)([.?!;,])(?=\s|$)/im' => '$2$1'], FixRule::PunctuationInsideTag, $config, $rules, 'remove_empty_tags');
 
-        // Fix extra spaces in tags
-        $text = $this->applyReplacements($line, $text, [
-            '/(\[|\{|\(|<(?:i|b)>) /im'   => '$1',
-            '/ (\]|\}|\)|<\/(?:i|b)>)/im' => '$1'], FixRule::SpaceInsideBrackets, $config, $rules, 'fix_extra_spaces_in_tags');
-
-        // Add space before/after tags
+        // A space before an opening tag and after a closing tag that a word touches. It runs before
+        // the spaces inside a tag are removed, so the space of Hello<i> there moves out of the tag
+        // rather than staying, where removing it would join the words.
         $text = $this->applyReplacements($line, $text, [
             '/(?<=\S)(?<!\})(<(?:i|b)>)/ium' => ' $1',
             '/(<\/(?:i|b)>)(?=\S)/ium'       => '$1 '], FixRule::SpaceAroundTags, $config, $rules);
+
+        // Fix extra spaces in tags. A brace counts only inside the block it opens or closes,
+        // because a brace that pairs with no other is text, and the space beside it may be the
+        // only one between two words, as in Hello }{ world.
+        $text = $this->applyReplacements($line, $text, [
+            '/(\[|\(|<(?:i|b)>) /im'   => '$1',
+            '/ (\]|\)|<\/(?:i|b)>)/im' => '$1',
+            '/\{ (?=[^{}]*\})/m'       => '{',
+            '/(\{[^{}]*?) \}/m'        => '$1}'], FixRule::SpaceInsideBrackets, $config, $rules, 'fix_extra_spaces_in_tags');
 
         // A space before and after a bracket or a parenthesis, and none inside an override code,
         // where a space would change the code, as in {\pos (320,50)}.
@@ -202,9 +222,11 @@ final class CueTextTransformer
             '/\{\\\\an8\}(\{\\\\an8\})+/m' => '{\an8}'], FixRule::DoubledTopTag, $config, $rules);
 
         // A space before punctuation, as in Wait ! or 1 ,272. The space before an ellipsis that
-        // opens a word, as in [Andrea] ...it was, stays.
+        // opens a word, as in [Andrea] ...it was, stays, and so does the space before a number
+        // written with a leading dot or an ellipsis, as in a .45 caliber or at ...3:30, because
+        // the dot is part of the number there and removing the space would join two words.
         $text = $this->applyReplacements($line, $text, [
-            '/(?:(?<![♫♪♬\h-])|(?<=[♫♪♬-]\h))\h++(?=[!?.;,])(?!\.{2,}\s*\p{L})/um' => ''], FixRule::SpaceBeforePunctuation, $config, $rules);
+            '/(?:(?<![♫♪♬\h-])|(?<=[♫♪♬-]\h))\h++(?=[!?.;,])(?!\.{2,}\s*\p{L}|\.+\d)/um' => ''], FixRule::SpaceBeforePunctuation, $config, $rules);
 
         // Replace double punctuations. Brackets and parentheses each run on their own, so a pair
         // the guard keeps, as in (sighs (quietly)), keeps nothing else from being repaired.
@@ -262,8 +284,9 @@ final class CueTextTransformer
      * Applies one rule when its option is on, and records the rule when it changed the text.
      * Each rewrite's change passes through {@see BracketBalance}, so no rule leaves a bracket or a
      * parenthesis open that the source closed, or closes one the source left open, through
-     * {@see HalfWrittenTags}, so no rule joins a half-written tag into one that hides letters, and
-     * through {@see self::withoutNewDashRows()}, so no rule leaves a dialogue row holding only its dash.
+     * {@see HalfWrittenTags}, so no rule joins a half-written tag into one that hides letters, through
+     * {@see WordsBesideMarkup}, so no rule joins two words that only markup and a space stood between,
+     * and through {@see self::withoutNewDashRows()}, so no rule leaves a dialogue row holding only its dash.
      *
      * @param list<\Closure(string): string> $rewrites
      * @param array<string, true> $rules
@@ -282,7 +305,7 @@ final class CueTextTransformer
         }
         $origText = $text;
         foreach ($rewrites as $rewrite) {
-            $text = self::withoutNewDashRows($text, HalfWrittenTags::keep($text, BracketBalance::keep($text, $rewrite($text))));
+            $text = self::withoutNewDashRows($text, WordsBesideMarkup::keep($text, HalfWrittenTags::keep($text, BracketBalance::keep($text, $rewrite($text)))));
         }
         if ($text !== $origText) {
             $rules[$rule->value] = true;
@@ -375,7 +398,8 @@ final class CueTextTransformer
      * {sighs), is that bracket typed with the wrong key, so it becomes the bracket, and a closing
      * brace that ends a bracket or a parenthesis the row opened, as in [Heyman}, becomes the
      * closing bracket. Any other brace that pairs with none on its row is removed, and the words
-     * around it stay. A block the source closed stays as it is, because a player hides it already.
+     * around it stay. A block the source closed stays as it is, because a player hides it already,
+     * and that holds for a block that opens with a code and closes on a later row.
      * A player draws a block or a tag with no width, so a repair between two words leaves the
      * space that parted them, as in now{\an8} go, where the source read now{\an8 go.
      */
@@ -387,7 +411,10 @@ final class CueTextTransformer
                 $before = substr($text, 0, $match[0][1]);
                 $rowStart = strrpos($before, "\n");
                 $row = $rowStart === false ? $before : substr($before, $rowStart + 1);
-                $apart = $match[2][0] !== '' && preg_match('/\S\z/u', self::visibleEnd($row)) === 1;
+                $shown = self::visibleEnd($row);
+                $apart = $match[2][0] !== ''
+                    ? preg_match('/\S\z/u', $shown) === 1
+                    : WordsBesideMarkup::wordEndsAt($shown) && WordsBesideMarkup::wordStartsAt(substr($text, $match[0][1] + strlen($match[0][0])));
 
                 return '{' . $match[1][0] . '}' . ($apart ? ' ' : '');
             },
@@ -395,7 +422,7 @@ final class CueTextTransformer
             flags: PREG_OFFSET_CAPTURE,
         ) ?? $text;
 
-        return implode("\n", array_map(self::rowWithRepairedBraces(...), explode("\n", $text)));
+        return implode("\n", array_map(self::rowWithRepairedBraces(...), preg_split(self::ROW_BREAK_OUTSIDE_BLOCKS, $text) ?: [$text]));
     }
 
     /** One row with its stray braces repaired, as {@see self::withRepairedBraces()} describes. */
@@ -640,7 +667,7 @@ final class CueTextTransformer
                         $text = $this->outputFixedOpenSymbols($text, $openPunctuation);
                     }
             }
-            $text = HalfWrittenTags::keep($symbolBefore, self::withoutNewDashRows($symbolBefore, $text));
+            $text = WordsBesideMarkup::keep($symbolBefore, HalfWrittenTags::keep($symbolBefore, self::withoutNewDashRows($symbolBefore, $text)));
             if ($text !== $symbolBefore) {
                 $rules[$rule->value] = true;
             }

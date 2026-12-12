@@ -1632,6 +1632,11 @@
             "description": "TMDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TMDB connection is enabled.",
             "icon": "fa-clapperboard"
         },
+        "2546dd68": {
+            "label": "Rebuild Episode Matches",
+            "description": "Every series that an earlier version of Tabularr matched to its episodes is matched again, from what Tabularr already stores, so its Episode Matching card shows what this version answers. Tabularr starts it by itself after an update that changed how it matches, and it asks no provider or server anything.",
+            "icon": "fa-code-compare"
+        },
         "2b024fe0": {
             "label": "Fix Embedded Subtitles",
             "description": "The timing, line breaks, SDH placement, and pacing of the SRT tracks inside a video are fixed.",
@@ -2500,6 +2505,9 @@
         "bundle-import": {
             "label": "Import Settings"
         },
+        "choose-episodes": {
+            "label": "Choose Episodes"
+        },
         "column-preset-builder": {
             "label": "Column Preset Builder"
         },
@@ -3295,6 +3303,7 @@
         "Check from {}",
         "Checked",
         "Choose Backup Folder",
+        "Choose Episodes",
         "Choose Folder",
         "Choose Library List Folder",
         "Choose Library Path",
@@ -3635,7 +3644,6 @@
         "Set in {}",
         "Share",
         "Show All",
-        "Show Episodes",
         "Show Every Field",
         "Show Files",
         "Show Hidden Tips Again",
@@ -3722,9 +3730,11 @@
         "action",
         "applyLabel",
         "button",
+        "button-icon",
         "cancel_requested",
         "data-after-options-changed",
         "data-subtitle-part",
+        "fa-spin",
         "notification-event-chevron",
         "otherTrack",
         "preview",
@@ -3865,6 +3875,7 @@
         "No paths yet",
         "Open",
         "Open Task Log",
+        "Open in Episode Matching",
         "Open in Media Table",
         "Pin to TVDB",
         "Preview in App",

@@ -29,13 +29,18 @@ final class HeldConfigRemoval
     ) {}
 
     /**
-     * What was measured when the sync stopped, null when nothing is held, or a failure when the rows
-     * do not read, which never reads as no hold, because a write of the libraries would then make
-     * the removal the guard holds.
+     * The record the sync wrote when it stopped, null when nothing is held, or a failure when the
+     * rows do not read, which never reads as no hold, because a write of the libraries would then
+     * make the removal the guard holds.
      *
-     * @return Result<BulkDeletionAssessment|null>
+     * The sync writes the count of the files first and the live total after it, so a start stopped
+     * between the two leaves a count without its total. That record still holds the libraries, and
+     * it reads as a {@see HeldRecord} with no live total, so Settings, Status offers the same two
+     * answers for it as for a whole one.
+     *
+     * @return Result<HeldRecord|null>
      */
-    public function assessment(): Result
+    public function record(): Result
     {
         $affected = $this->readInt(self::KEY_AFFECTED);
         if ($affected->isFailure()) {
@@ -46,14 +51,11 @@ final class HeldConfigRemoval
             return $liveTotal;
         }
         $affectedCount = $affected->getValue();
-        $liveCount = $liveTotal->getValue();
-        if ($affectedCount === null || $liveCount === null || $affectedCount <= 0) {
-            return Result::successWithNullableObject(null, BulkDeletionAssessment::class, 'No removal is held.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        if ($affectedCount === null || $affectedCount <= 0) {
+            return Result::successWithNullableObject(null, HeldRecord::class, 'No removal is held.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        // Rebuilt from the two stored counts rather than from a stored sentence, so the wording
-        // lives with its reader. The pair of counts is what was measured.
-        return Result::successWithNullableObject(new BulkDeletionAssessment($affectedCount, $liveCount, 100), BulkDeletionAssessment::class, 'A removal is held.', LogLevel::Debug)
+        return Result::successWithNullableObject(new HeldRecord($affectedCount, $liveTotal->getValue()), HeldRecord::class, 'A removal is held.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

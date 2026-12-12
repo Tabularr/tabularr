@@ -1236,6 +1236,15 @@ final class SettingsRegistry
     public const int WINDOWS_MEMORY_CIM_SECONDS = 5;
 
     /**
+     * How long, in seconds, what Tabularr read of a tool program's file, its size, its date, and
+     * whether it may run, stands before Tabularr reads the file again. A page asks whether each
+     * tool can run dozens of times, and on Windows each read costs up to a millisecond, so
+     * reading once in this time rather than once per question keeps 8 to 20 milliseconds off
+     * every page. A program an antivirus empties or deletes is noticed at most this long later.
+     */
+    public const int TOOL_FILES_CHECK_SECONDS = 2;
+
+    /**
      * How long the CIM memory query waits for the Windows management service before it gives
      * up and the memory counts as unknown. The query answers in about 200 ms on a working
      * machine, and the reader waits for PowerShell to exit, so a service that never answers
@@ -3889,6 +3898,17 @@ final class SettingsRegistry
 
     /** Titles whose episode map is read, matched, and written at a time. */
     public const int EPISODE_MAP_TITLE_CHUNK = 25;
+
+    /**
+     * Series that Rebuild Episode Matches matches and merges again between two looks at Stop, its time
+     * limit, and the library scans. A step of 10 series took about 0.17 seconds on a copy of a
+     * library of 10,888 series, measured 2026-12-12, so a scan that starts waits no longer than
+     * that for the run to end, and each step's writes are as short.
+     */
+    public const int REBUILD_EPISODE_MATCHES_SERIES_PER_STEP = 10;
+
+    /** Run cap of Rebuild Episode Matches, which the next run goes on from. */
+    public const int REBUILD_EPISODE_MATCHES_RUN_TIME_LIMIT_SECONDS = 3600;
 
     /** Episode ids a provider is asked to convert for one title in one pass, so one long series cannot hold it. */
     public const int EPISODE_ID_CONVERSIONS_PER_TITLE = 200;

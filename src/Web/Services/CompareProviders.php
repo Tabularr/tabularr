@@ -52,6 +52,7 @@ class CompareProviders
         private readonly SharedCounts $kept,
         private readonly ProviderMatchReview $titleMatching,
         private readonly MediaRowEnricher $links,
+        private readonly EpisodeMatchingPlaces $places,
     ) {}
 
     /** Whether both TMDB and TheTVDB are usable, which Compare Providers needs. */
@@ -399,13 +400,17 @@ class CompareProviders
         if ($page === []) {
             return Result::successWithArray(['seasons' => []], 'No series split differently on this page.', LogLevel::Debug);
         }
-        $disk = $this->orders->seasons(array_map(static fn(CompareSeasonsRow $row): int => $row->titleId, $page));
+        $ids = array_map(static fn(CompareSeasonsRow $row): int => $row->titleId, $page);
+        $disk = $this->orders->seasons($ids);
         if ($disk->isFailure()) {
             return $disk;
         }
+        // A failed read of where the cards stand leaves Open in Episode Matching out, and the tables stay.
+        $places = $this->places->of($ids)->log($this->resultHandler, __METHOD__);
+        $placed = $places->isSuccess() ? $places->getValue() : [];
 
         return Result::successWithArray(
-            ['seasons' => array_map(static fn(CompareSeasonsRow $row): CompareSeasonsRow => $row->withOnDisk($disk->getValue()[$row->titleId]['files'] ?? []), $page)],
+            ['seasons' => array_map(static fn(CompareSeasonsRow $row): CompareSeasonsRow => $row->withOnDisk($disk->getValue()[$row->titleId]['files'] ?? [], $placed[$row->titleId] ?? null), $page)],
             'Series split differently read.',
             LogLevel::Debug,
         );

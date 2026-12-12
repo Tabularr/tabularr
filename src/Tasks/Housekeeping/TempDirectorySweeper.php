@@ -6,25 +6,18 @@ namespace App\Tasks\Housekeeping;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Core\Files\EndedOutputTemps;
 use App\Core\Files\FilesystemLink;
-use App\Core\Files\FileTransfer;
 use App\Core\Files\FolderListing;
-use App\Core\Files\HeldOutputTemps;
 use App\Core\Files\TempDirectoryNames;
-use App\Core\Files\TempFileRegistry;
-use App\Core\Files\TransferOptions;
-use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
-use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DirectoryTools;
-use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ProcessUtils;
-use App\Core\Utils\ResultHandler;
 
 /**
  * Removes scratch space that its owner never cleaned up.
@@ -61,12 +54,8 @@ class TempDirectorySweeper
     public function __construct(
         private readonly Config           $config,
         private readonly DirectoryTools   $directoryTools,
-        private readonly TempFileRegistry $tempFiles,
-        private readonly HeldOutputTemps  $heldOutputTemps,
-        private readonly WritePolicy      $writePolicy,
-        private readonly ResultHandler    $resultHandler,
+        private readonly EndedOutputTemps $endedOutputs,
         private readonly LoggerInterface  $logger,
-        private readonly FileTransfer     $fileTransfer,
     ) {}
 
     /**
@@ -136,101 +125,16 @@ class TempDirectorySweeper
      * The PID must be dead, because a live worker's output is work in flight and deleting it
      * corrupts a task that is running now. The age must be past
      * {@see SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS}, because PID numbers are reused
-     * and a recycled one must protect a file rather than expose it.
+     * and a recycled one must protect a file rather than expose it. {@see EndedOutputTemps}
+     * removes the outputs of a canceled or stopped run sooner, and says what it leaves.
      *
      * Nothing here reads a directory. Under the default placement a media output temp sits
      * in a `.tmp/` folder somewhere inside the library, and the ledger is what knows where,
-     * which is why it exists. The empty `.tmp/` is removed after its last file goes, so
-     * library folders do not accumulate them. An `rmdir` that fails because another worker
-     * just wrote into it is not an error and is not reported.
-     *
-     * A staged output's run has ended, so its row looks abandoned. {@see HeldOutputTemps}
-     * names those files and they stay, and a sweep that cannot read it deletes nothing.
-     *
-     * One kind of row names no temp file: the source that a finished move set aside under a
-     * `.move-finishing` name and never removed. It is a whole copy of a person's file, so
-     * {@see settleSetAsideSource()} decides about it and it is never deleted by its row alone.
+     * which is why it exists.
      */
     private function sweepRegisteredOutputTemps(): int
     {
-        $heldResult = $this->heldOutputTemps->heldPathKeys()->log($this->resultHandler, __METHOD__);
-        if ($heldResult->isFailure()) {
-            return 0;
-        }
-        $held = $heldResult->getValue();
-
-        $cutoff = DbClock::fromTimestamp(time() - SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS);
-        $listResult = $this->tempFiles->abandonedBefore($cutoff)->log($this->resultHandler, __METHOD__);
-        if ($listResult->isFailure()) {
-            return 0;
-        }
-
-        $removed = 0;
-        foreach ($listResult->getValue() as $path => $pid) {
-            if ($pid > 0 && ProcessUtils::isAlive($pid)) {
-                continue;
-            }
-
-            if (isset($held[PathNormalizer::onDiskKey($path)])) {
-                continue;
-            }
-
-            // Windows opens a share path past MAX_PATH only in the spelling forPhp() gives it, so
-            // every question about the file takes that spelling, and the row keeps its own.
-            $phpPath = WindowsLongPath::forPhp($path);
-
-            // A library set to read only keeps the file and its row for a later sweep.
-            $verdict = is_file($phpPath) ? $this->writePolicy->verdictFor($path) : null;
-            if ($verdict !== null && $verdict->isRefused()) {
-                $this->logger->notice('Left ' . LogText::path($path) . ' alone: ' . $verdict->message, LogCategory::forClass(self::class));
-                continue;
-            }
-
-            if (TempDirectoryNames::isMoveFinishingName(basename($path))) {
-                $removed += $this->settleSetAsideSource($path);
-                continue;
-            }
-
-            if (is_file($phpPath) && !@unlink($phpPath)) {
-                $this->logger->warning('Could not remove an abandoned temp file: ' . LogText::path($path), LogCategory::forClass(self::class));
-                continue;
-            }
-
-            $this->tempFiles->forget($path)->log($this->resultHandler, __METHOD__);
-            $directory = dirname($path);
-            if (TempDirectoryNames::isOutputTempDirectory($directory)) {
-                @rmdir(WindowsLongPath::forPhp($directory));
-            }
-            $removed++;
-            $this->logger->debug('Removed abandoned output temp file: ' . LogText::path($path), LogCategory::forClass(self::class));
-        }
-
-        return $removed;
-    }
-
-    /**
-     * Settles the source that a finished move set aside and its process never removed, and
-     * returns 1 when the file was removed.
-     *
-     * The row was recorded for the copy at the destination. {@see FileTransfer::settleSetAsideSource()}
-     * removes the file only when that copy is whole, and otherwise gives the file its old name
-     * back. A file that can do neither stays with its row, and the failure is logged at each
-     * sweep, so that the Events page names it until a person settles it.
-     */
-    private function settleSetAsideSource(string $path): int
-    {
-        $copy = $this->tempFiles->sourceOf($path)->log($this->resultHandler, __METHOD__);
-        if ($copy->isFailure()) {
-            return 0;
-        }
-        $settled = $this->fileTransfer->settleSetAsideSource($path, $copy->getValue(), TransferOptions::labeled('file-cleanup'))
-            ->log($this->resultHandler, __METHOD__);
-        if ($settled->isFailure()) {
-            return 0;
-        }
-        $this->tempFiles->forget($path)->log($this->resultHandler, __METHOD__);
-
-        return $settled->getValue() === true ? 1 : 0;
+        return $this->endedOutputs->removeRecordedBefore(DbClock::fromTimestamp(time() - SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS));
     }
 
     /**

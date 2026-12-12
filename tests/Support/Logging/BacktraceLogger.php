@@ -36,7 +36,7 @@ final class BacktraceLogger implements LoggerInterface
         $this->frames = debug_backtrace();
     }
 
-    public function log(LogLevel $level, string|array $message, ?string $category = null, ?string $origin = null, ?string $subtype = null): void {}
+    public function log(LogLevel $level, string|array $message, ?string $category = null, ?string $origin = null, ?string $subtype = null, ?\App\Core\Logging\EventChain $chain = null): void {}
 
     public function logThrowable(Throwable $e, bool $logToMain = true): void {}
 

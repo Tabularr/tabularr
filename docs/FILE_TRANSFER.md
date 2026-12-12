@@ -12,6 +12,7 @@ covers:
   - src/Core/Files/OutputTempPathProvider.php
   - src/Core/Files/TempDirectoryNames.php
   - src/Core/Files/TempFileRegistry.php
+  - src/Core/Files/EndedOutputTemps.php
   - src/Core/Files/OrphanedOutputTempSweeper.php
   - src/Core/Files/TempPlacement.php
   - src/MediaProcessing/Pipeline/Services/FileInstaller.php
@@ -362,9 +363,17 @@ needs anyway.
 
 ### Abandoned temp files
 
-`TempFileRegistry` writes a `runtime.db` row for each path it hands out, and drops it when the
-file is consumed or removed. `TempDirectorySweeper` deletes a file whose process is dead and
-that is older than `TEMP_SWEEP_MIN_AGE_SECONDS`, a day. The ledger is a hint and never the
+`TempFileRegistry` writes a `runtime.db` row for each path it hands out, before any tool writes
+the file, with the process it was handed to, and drops it when the file is consumed or removed.
+`EndedOutputTemps` removes the recorded files whose process has ended, because a worker that Cancel,
+a signal, or a crash ends leaves the output it was writing, as large as the file it was to replace.
+Cancel asks it about the worker it found gone, the background runner asks about the worker of each
+run it ends because the worker is gone, and the background runner's start asks about every recorded
+process, so an output outlives its run by moments rather than a day. `TempDirectorySweeper`, the daily
+sweep, removes through it a file whose process is dead and that is older than
+`TEMP_SWEEP_MIN_AGE_SECONDS`, a day. Each of them removes only a file the ledger records, so a file a
+person keeps in a `.tmp/` folder stays, and none removes the file of a live process, a staged output,
+or a file in a library set to read only. The ledger is a hint and never the
 authority, because a crash can come between handing out the path and writing the row, and
 `runtime.db` may be pruned. `OrphanedOutputTempSweeper` is the backstop: the scan's walk already
 notes each `.tmp/` it prunes, and an entry there older than a day with no row is deleted. A row

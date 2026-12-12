@@ -188,11 +188,6 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#episode-compare-body', 'innerHTML'],
             ['hx-target=#episode-compare-body', 'innerHTML'],
         ],
-        'partials/episode-compare-footer.php' => [
-            // Set in Tabularr and its Undo draw the footer again, with its sentence and its buttons.
-            ['hx-target=#episode-compare-footer', 'outerHTML'],
-            ['hx-target=#episode-compare-footer', 'outerHTML'],
-        ],
         'partials/extension-groups-edit-row.php' => [
             ['hx-target=#extension-groups-settings', 'outerHTML'],
         ],
@@ -332,6 +327,8 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/review-matches-order-card.php' => [
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
+            // Choose Episodes beside Compare Episodes opens its dialog on the files Sonarr does not manage that wait.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             // A server's line in the warning opens the dialog of the files the server shows wrong.
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             // Fetch Other Orders, both Hides, the Undo, Set in Tabularr, and the next episode's Hide for This Series draw the card again,
@@ -340,7 +337,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
-            // Compare Episodes beside the warning of files named otherwise than Sonarr opens the list in the dialog.
+            // Rename in Sonarr beside the warning of files named otherwise than Sonarr opens its dialog.
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
@@ -352,8 +349,6 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             // Plex's panel offers Refresh in Plex, whose answer stands beside its button.
             ['hx-target=next .pm-reach__status', 'innerHTML'],
-            // The Sonarr panel's Rename in Sonarr opens its dialog.
-            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             // The Set panel's sentence is replaced by what the server's own list of the order gives.
             ['hx-get=(php)', 'outerHTML'],
         ],
@@ -371,9 +366,9 @@ final class HxSwapModesArePinnedTest extends TestCase
             // A click on an order's name draws its card again, open on that order or closed.
             ['hx-target=closest [data-match-target]', 'outerHTML'],
         ],
-        // A server's cell whose only read of the series is Set Episode Order's kept read replaces itself with the counts of that read.
+        // A server's cell whose only read of the series is Set Episode Order's kept read, or whose dialog read the server, replaces itself with the counts of that read.
         'partials/review-matches-server-cell.php' => [
-            ['hx-get=(php)', 'outerHTML'],
+            ['hx-target=this', 'outerHTML'],
             // A count of files the server shows wrong opens the dialog of those files.
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
         ],
@@ -386,6 +381,11 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/scan-button.php' => [
             ['id=scan-libraries-btn', 'none'],
+        ],
+        'partials/server-shows-wrong-modal.php' => [
+            // Rename in Sonarr and Choose Episodes each open their dialog in the place of this one, which changes nothing.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
         ],
         'partials/set-episode-order/series.php' => [
             ['hx-target=closest [data-set-order-refresh]', 'innerHTML'],

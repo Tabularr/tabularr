@@ -45,11 +45,13 @@ final class EpisodeOrderReaches
     private const string READS_NFO = 'A Plex library that holds this series reads NFO files, which a .plexmatch file turns off.';
 
     /**
-     * Why a panel cannot tell yet what its order needs while files of the order wait for a person,
-     * which ends the panel's sentence, with no count, because the panel repeats nothing the card
-     * shows, and which the panel leaves out where the card's note says it already.
+     * Why a panel cannot tell yet what its order needs while Tabularr is not sure which episode some
+     * files of the order hold, which ends the panel's sentence, with no count, because the panel
+     * repeats nothing the card shows, and which the panel leaves out where the card's note says it
+     * already. Nothing follows it, because a panel never points at what the card above it shows, such
+     * as the Choose Episodes button beside Compare Episodes.
      */
-    public const string WAITS_FOR_A_PERSON = ', because some files wait for a person to choose their episodes in Compare Episodes.';
+    public const string NOT_SURE = ', because Tabularr is not sure which episode some files hold.';
 
     /**
      * The panels of the order on the row's line `$card`, or none when the row has no such line.
@@ -238,8 +240,8 @@ final class EpisodeOrderReaches
 
     /**
      * A Plex server's panel. Set in Plex says what Plex would show in the card's order, without the
-     * count the season table shows, and says before its button when that is fewer files than Plex
-     * shows right now. What Plex gets of a TVDB order it shows the series in is said only on the
+     * count the season table shows, from the read of Plex's own list of the order the Set dialog
+     * kept, or that it has not read that list yet. What Plex gets of a TVDB order it shows the series in is said only on the
      * card of that order, because it is about the order Plex uses and not the card's. Where Plex
      * has not listed TMDB's orders for the series yet, the panel offers Tabularr's own refresh
      * of the series in Plex, or says Refresh in Plex with how where Tabularr knows no connection to
@@ -251,7 +253,7 @@ final class EpisodeOrderReaches
     {
         $shows = self::shows($row, $server);
         $panel = static fn(string $state, string $why = '', ?EpisodeOrderPanelAction $action = null, string $wish = '', bool $predicts = false): EpisodeOrderReach => new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, $state, $why, $action, $server->logo, $wish, connection: $server->connectionKey, typeLabel: $server->typeLabel !== '' ? $server->typeLabel : 'Plex', predicts: $predicts);
-        $set = static function (string $failed, string $wish) use ($panel, $server, $line, $shows, $row, $dates, $tvdb): EpisodeOrderReach {
+        $set = static function (string $failed, string $wish) use ($panel, $server, $line, $row, $dates, $tvdb): EpisodeOrderReach {
             $no = self::noCount($line);
             if ($no !== null) {
                 return $panel($no[0], $no[1]);
@@ -261,8 +263,9 @@ final class EpisodeOrderReaches
                 ? $panel(EpisodeOrderReach::ACTION, $failed, EpisodeOrderPanelAction::SetInPlex, $wish)
                 : $panel(EpisodeOrderReach::ACTION, $would, EpisodeOrderPanelAction::SetInPlex, $wish, $server->connectionKey !== '');
 
+            // Plex numbers a TMDB order by its own list of it, which only the Set dialog's read counts, so the panel's line
+            // from that read says how many files become right, and no count of Tabularr's own of the order is held against it.
             $warn = implode(' ', array_filter([
-                self::fewerInOrder($shows, $line, $server->name),
                 $tvdb && !in_array($row->status, ['', self::ENDED], true) ? EpisodeOrderLine::tvdbContinuingCost($dates) : '',
                 self::hintsOfAnother($row->hintsOrder, $line->plexOrderId($tvdb ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb)),
             ], static fn(string $part): bool => $part !== ''));
@@ -270,7 +273,8 @@ final class EpisodeOrderReaches
             return $warn !== '' ? $reach->withWarn($warn) : $reach;
         };
         if ($server->line === $card && $server->state === '') {
-            if ($shows !== null && $shows->allCorrect()) {
+            // A server still applying the order has no count yet, so it says Set until a read finds every file right.
+            if ($shows !== null && $shows->allCorrect() && !$shows->applying()) {
                 // One of TVDB's orders gets nothing new in Plex, so the panel of the order Plex shows says so too.
                 return $panel(EpisodeOrderReach::DONE, $tvdb ? EpisodeOrderLine::tvdbShownNote($dates) : '');
             }
@@ -356,7 +360,7 @@ final class EpisodeOrderReaches
         $type = $server->typeLabel !== '' ? $server->typeLabel : $server->name;
         $panel = static fn(string $state, string $why = '', ?EpisodeOrderPanelAction $action = null, string $wish = ''): EpisodeOrderReach => new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, $state, $why, $action, $server->logo, $wish, connection: $server->connectionKey, typeLabel: $type);
         if ($server->line === $card && $server->state === '') {
-            return $shows !== null && $shows->allCorrect() ? $panel(EpisodeOrderReach::DONE) : self::inUse($server, $shows, $panel, null);
+            return $shows !== null && $shows->allCorrect() && !$shows->applying() ? $panel(EpisodeOrderReach::DONE) : self::inUse($server, $shows, $panel, null);
         }
         if ($server->state === EpisodeOrderUser::WAITING) {
             return $panel(EpisodeOrderReach::WORKING, $server->line === $card ? 'Tabularr sets this order in ' . $type . '.' : $server->name . ' is being set to another order.');
@@ -457,7 +461,7 @@ final class EpisodeOrderReaches
         $score = $line->score;
         $sure = $score === null ? 0 : $score->fitting() + $score->other;
         if ($score === null || $sure === 0 || $score->other === 0) {
-            return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Tabularr is not sure of the episode in any file at another number yet. Check the files in Compare Episodes first.');
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Tabularr is not sure of the episode in any file at another number yet.');
         }
         $others = array_values(array_unique(array_map(static fn(EpisodeServerShows $server): string => $server->name, array_filter($row->servers, static fn(EpisodeServerShows $server): bool => !$server->readsHints))));
         // The table counts the files on disk, so the sentence counts only the ones Tabularr is sure of, which it does not show.
@@ -593,14 +597,15 @@ final class EpisodeOrderReaches
     /**
      * The panel of the media manager that names the series' files, Sonarr, under the order it numbers
      * them by, while files of the series are named for other episodes than the ones it has them
-     * under. It holds only its two actions, Rename in Sonarr and Open in Sonarr, because the warning
-     * and the season table say the rest, and it stands under no other order, as every panel is about
-     * its card's order alone.
+     * under. It holds only Open in Sonarr, because the warning above the table opens Rename in Sonarr,
+     * which a panel never repeats, and the warning and the season table say the rest. With no address
+     * of the series in Sonarr it would offer nothing, so it does not stand, and it stands under no
+     * other order, as every panel is about its card's order alone.
      */
     private static function manager(EpisodeOrderReviewRow $row, int $card): ?EpisodeOrderReach
     {
         $manager = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind === '' && $user->logo !== EpisodeOrderUser::TABULARR);
-        if ($manager === null || $manager->line !== $card || $row->toRename < 1) {
+        if ($manager === null || $manager->line !== $card || $row->toRename < 1 || $manager->url === '') {
             return null;
         }
 
@@ -608,7 +613,7 @@ final class EpisodeOrderReaches
             EpisodeOrderReach::MANAGER,
             $manager->connectionName !== '' ? $manager->connectionName : $manager->name,
             EpisodeOrderReach::ACTION,
-            action: EpisodeOrderPanelAction::RenameInManager,
+            action: EpisodeOrderPanelAction::OpenInManager,
             logo: $manager->logo,
             url: $manager->url,
             typeLabel: $manager->name,
@@ -654,7 +659,7 @@ final class EpisodeOrderReaches
      */
     private static function waitsForAPerson(EpisodeOrderReviewRow $row, EpisodeOrderLine $line, string $cannotTell): string
     {
-        return $cannotTell . ($row->noteSaysFilesWait($line) ? '.' : self::WAITS_FOR_A_PERSON);
+        return $cannotTell . ($row->noteSaysFilesWait($line) ? '.' : self::NOT_SURE);
     }
 
     private static function provider(EpisodeOrderReviewRow $row, EpisodeOrderLine $line, bool $tvdb): EpisodeOrderReach

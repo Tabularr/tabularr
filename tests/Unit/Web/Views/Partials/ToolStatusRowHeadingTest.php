@@ -72,6 +72,48 @@ final class ToolStatusRowHeadingTest extends TestCase
         self::assertSame(['6.1 MB', 'Project page'], array_map(static fn(\DOMElement $child): string => trim($child->textContent), $this->children($links)));
     }
 
+    /**
+     * A program that is there but empty is not missing, so its row says it is an empty file, and
+     * a program that is missing beside it is still named as not found.
+     */
+    public function testAnEmptyProgramIsNamedAsAnEmptyFileRatherThanAsNotFound(): void
+    {
+        self::assertSame([
+            'This program is an empty file, so it cannot run: mkvmerge.',
+            'Tabularr cannot find these programs: mkvextract.',
+        ], $this->rowLines(['runnable' => false, 'missing' => 'mkvextract', 'empty' => ['mkvmerge'], 'resolvedPath' => '', 'actionable' => true]));
+    }
+
+    /** Two empty programs are named in one sentence that speaks of both. */
+    public function testTwoEmptyProgramsAreNamedTogether(): void
+    {
+        self::assertSame(
+            ['These programs are empty files, so they cannot run: mkvmerge, mkvextract.'],
+            $this->rowLines(['runnable' => false, 'missing' => '', 'empty' => ['mkvmerge', 'mkvextract'], 'resolvedPath' => '', 'actionable' => true]),
+        );
+    }
+
+    /**
+     * The lines under the package name of one MKVToolNix row.
+     *
+     * @param array<string, mixed> $overrides
+     * @return list<string>
+     */
+    private function rowLines(array $overrides): array
+    {
+        $html = $this->render([$this->row('MKVToolNix', $overrides)]);
+
+        $found = $this->xpath($html)->query('//div[@data-tool-package]/div[contains(@class, "settings-row-key")]/span[contains(@class, "settings-row-desc")]');
+        self::assertNotFalse($found);
+        $lines = [];
+        foreach ($found as $line) {
+            self::assertInstanceOf(\DOMElement::class, $line);
+            $lines[] = trim($line->textContent);
+        }
+
+        return $lines;
+    }
+
     /** @param list<array<string, mixed>> $rows */
     private function render(array $rows): string
     {

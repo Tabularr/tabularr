@@ -55,6 +55,8 @@ use App\Web\Templating\AssetVersionStamp;
  *     view only.
  * @param string $titleTagLaneHtml Prebuilt title tag lane from TitleTagStrip, escaped by TitleTagChip.
  * @param bool $titleEpisodeOrders Whether a media server with episode orders holds the title as a series.
+ * @param array{url: string, tooltip: string}|array{why: string}|null $titleEpisodeMatching Where the
+ *     series' card stands on Episode Matching, which the title commands open, or null.
  * @param list<array{connection_id: int, name: string, type: string}> $titleEditConnections The
  *     connections the title commands offer Edit Title for.
  * @param array{files: int, volumes: int} $titleFolderCounts The files under the title's folder
@@ -88,6 +90,8 @@ $titleTagLaneHtml = $titleTagLaneHtml ?? '';
 /** @var list<array{connection_id: int, name: string, type: string}> $titleEditConnections */
 $titleEditConnections = $titleEditConnections ?? [];
 $titleEpisodeOrders = (bool) ($titleEpisodeOrders ?? false);
+/** @var array{url: string, tooltip: string}|array{why: string}|null $titleEpisodeMatching */
+$titleEpisodeMatching = $titleEpisodeMatching ?? null;
 /** @var array{files: int, volumes: int} $titleFolderCounts */
 $titleFolderCounts = $titleFolderCounts ?? ['files' => 0, 'volumes' => 0];
 /** @var list<string> $libraryFolders */

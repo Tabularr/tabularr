@@ -19,6 +19,8 @@ final readonly class EpisodeMapTitle
      * @param bool $orderDoubted Whether the provider says it does not trust the aired order these
      *   episodes were fetched in, which TheTVDB says of a series a streaming service shows in another
      *   order to each viewer, so no match on it is sure.
+     * @param bool $sonarrOrder Whether these are TheTVDB's episodes in its aired order, the one order
+     *   Sonarr numbers by, so a file Sonarr manages is the episode of its number on it.
      */
     public function __construct(
         public int $rowId,
@@ -31,6 +33,7 @@ final readonly class EpisodeMapTitle
         public bool $counted,
         public ?ExternalIdScheme $scheme = null,
         public bool $orderDoubted = false,
+        public bool $sonarrOrder = false,
     ) {}
 
     /** @param array<string, mixed> $row */
@@ -55,6 +58,7 @@ final readonly class EpisodeMapTitle
                 default => null,
             },
             RowCast::int($row['order_randomized'] ?? null) === 1 && in_array(RowCast::string($row['episode_order'] ?? null), ['', EpisodeOrder::Aired->value], true),
+            RowCast::int($row['is_tvdb'] ?? null) === 1 && RowCast::int($row['is_tmdb'] ?? null) === 0 && in_array(RowCast::string($row['episode_order'] ?? null), ['', EpisodeOrder::Aired->value], true),
         );
     }
 }

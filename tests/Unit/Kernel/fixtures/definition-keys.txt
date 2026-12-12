@@ -116,6 +116,7 @@ App\Core\Files\DeviceIdentity
 App\Core\Files\DirectoryWriteAccess
 App\Core\Files\DirectoryWriteProbe
 App\Core\Files\DirectoryWriteProbeRepository
+App\Core\Files\EndedOutputTemps
 App\Core\Files\FilePermissions
 App\Core\Files\FileTransfer
 App\Core\Files\FolderAccessAdvice
@@ -290,15 +291,15 @@ App\MediaManager\PlexmatchConsumers
 App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory
 App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor
 App\MediaProcessing\Subtitles\Analysis\AssSubtitleAnalyzer
+App\MediaProcessing\Subtitles\Checks\NewSubtitleLinks
+App\MediaProcessing\Subtitles\Checks\NewSubtitleReads
+App\MediaProcessing\Subtitles\Conversion\SubtitleConversionPipeline
+App\MediaProcessing\Subtitles\Conversion\SubtitleConverterFactory
 App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadHistories
 App\MediaProcessing\Subtitles\Downloads\SubtitleManagerFollowsRegistry
 App\MediaProcessing\Subtitles\Downloads\SubtitleManagerWebhookSetups
 App\MediaProcessing\Subtitles\Downloads\SubtitleRejections
 App\MediaProcessing\Subtitles\Downloads\SubtitleResyncs
-App\MediaProcessing\Subtitles\Checks\NewSubtitleLinks
-App\MediaProcessing\Subtitles\Checks\NewSubtitleReads
-App\MediaProcessing\Subtitles\Conversion\SubtitleConversionPipeline
-App\MediaProcessing\Subtitles\Conversion\SubtitleConverterFactory
 App\MediaProcessing\Subtitles\Embedding\BlankForcedSubtitleInserter
 App\MediaProcessing\Subtitles\Embedding\SubtitleInsertionPlanFactory
 App\MediaProcessing\Subtitles\Fixing\SubFixerPipelineFactory
@@ -334,8 +335,8 @@ App\MediaServer\Plexmatch\PlexmatchReaders
 App\MediaServer\ProviderSetup\MediaServerProviderSetups
 App\MediaServer\SeriesWriters\SeriesWriters
 App\MediaServer\Sync\MediaServerAdapters
-App\MediaServer\Sync\MediaServerSyncPipeline
 App\MediaServer\Sync\MediaServerSync
+App\MediaServer\Sync\MediaServerSyncPipeline
 App\MediaServer\WatchHistory\MediaServerWatchHistories
 App\MediaServer\WatchHistory\PutBack\WatchPutBackLedgers
 App\MediaTable\OnlinePresets\OnlinePresetTurn
@@ -396,6 +397,7 @@ App\Tasks\Execution\TaskStallDuty
 App\Tasks\Execution\TaskWorkerLauncher
 App\Tasks\Execution\TaskWorkerRunner
 App\Tasks\Execution\WorkerMemoryLimit
+App\Tasks\Jobs\TaskJobLifecycleRepository
 App\Tasks\Scripts\ScriptTaskLoader
 App\Tasks\Scripts\ScriptTaskProbeRun
 App\Tasks\Scripts\ScriptTaskWatchDuty
@@ -606,10 +608,10 @@ App\Web\Setup\AddressCheckCode
 App\Web\Setup\ConnectionStartingPermissions
 App\Web\Setup\FirstScanEstimator
 App\Web\Setup\FirstScanRuns
+App\Web\Setup\NewInstallLanding
 App\Web\Setup\SetupChecklist
 App\Web\Setup\SetupConnections
 App\Web\Setup\SetupSafetyStep
-App\Web\Setup\NewInstallLanding
 App\Web\Setup\SetupSavedSteps
 App\Web\Setup\SetupSecurityStep
 App\Web\Setup\SetupWebhookJobLauncher

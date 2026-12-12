@@ -29,6 +29,12 @@ final class Result
 
     private bool $handled = false;
 
+    /**
+     * The key {@see ResultHandler} gave the Events row its log line made, or null when its line
+     * made none. An outer Result that carries this one as a cause folds that row into its own.
+     */
+    private ?string $eventKey = null;
+
     /** @var self<mixed>|null */
     private ?self $cause = null;
 
@@ -506,9 +512,16 @@ final class Result
         return $this->handled;
     }
 
-    public function markHandled(): void
+    public function markHandled(?string $eventKey = null): void
     {
         $this->handled = true;
+        $this->eventKey ??= $eventKey;
+    }
+
+    /** The key of the Events row this Result's log line made, or null when it made none. */
+    public function eventKey(): ?string
+    {
+        return $this->eventKey;
     }
 
     public function isSuccess(): bool

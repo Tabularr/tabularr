@@ -183,7 +183,11 @@ final class EpisodeOrderPlanTest extends TestCase
         $show = new ServerShow('900', 'plex://show/5d9c', 'Some Show', 2019, '1', 'Library 1', '', [new ShowOrder('tmdbAiring', 'The Movie Database (Aired)')], 'tvdbAiring', null, 3);
         $plan = new EpisodeOrderPlan(1, [$show], 'tmdbAiring', ['900' => [new PlannedEpisode($now, $toCheck, $now, ['1'])]]);
 
-        self::assertSame('Tabularr cannot check whether 1 file shows the right episode in The Movie Database (Aired), because its match waits for a person in Compare Episodes.', $plan->unlistedText());
+        self::assertSame(
+            'Tabularr cannot check whether 1 file shows the right episode in The Movie Database (Aired), because Tabularr is not sure which episode it holds.'
+            . " The Choose Episodes button on the series' card under Episode Matching opens such files.",
+            $plan->unlistedText(),
+        );
     }
 
     /**

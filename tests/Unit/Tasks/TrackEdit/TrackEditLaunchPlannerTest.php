@@ -47,6 +47,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Files\UnreadableMediaFiles;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Tasks\StoredDetailedReads;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Tasks\TrackEditLeftStatesFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -748,7 +749,7 @@ final class TrackEditLaunchPlannerTest extends TestCase
         return new TrackEditLaunchPlanner(
             $mediaFiles,
             $mediaFileScope ?? self::createStub(MediaFileScopeRepository::class),
-            $mediainfo,
+            StoredDetailedReads::on($mediainfo),
             $mediainfoService,
             $registrar ?? self::createStub(LiveFileRegistrar::class),
             $titlePaths,

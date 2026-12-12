@@ -140,9 +140,10 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         $outcomes = $this->runTask([]);
 
         $group = $this->groups['series:' . $this->show];
-        self::assertSame(['Skipped. The order does not hold 2 of 6 files.', 'skipped', 'S02E11 has no place in it. S02E12 waits for your review.', 1, 'themoviedb'], [
-            $group['summary'], $group['result'], $group['detail'], $group['compare'], $group['service'],
+        self::assertSame(['Skipped. The order does not hold 2 of 6 files.', 'skipped', 'S02E11 has no place in it. Tabularr is not sure which episode S02E12 holds.', 1], [
+            $group['summary'], $group['result'], $group['detail'], $group['compare'],
         ]);
+        self::assertArrayNotHasKey('service', $group, 'Compare Episodes opens on no order, so the line keeps none for it.');
         foreach ($outcomes as $outcome) {
             self::assertSame([ItemResolution::Skipped, 'The order does not hold 2 of 6 files'], [$outcome->resolution, $outcome->report?->summary]);
         }
@@ -794,7 +795,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
             $watchHistory = self::createStub(WatchPutBackService::class);
             $watchHistory->method('free')->willReturn(Result::success());
         }
-        $task = new class ($config, $this->logger, $handler, $taskOptions, $this->planner(), $this->renameRepository(), $this->orders(), $this->runs($watchHistory, $broadcaster), $transfer, $sidecars, new FollowingSidecars($sidecars, $transfer, $handler, FixedLongNameConfig::policy('refuse')), $this->plexmatchNumbers(), MediaManagerPorts::pathContexts(), new MediaManagerTitleListings(['sonarr' => $this->sonarrListing()])) extends RenameToEpisodeOrder {
+        $task = new class ($config, $this->logger, $handler, $taskOptions, $this->planner(), $this->renameRepository(), $this->runs($watchHistory, $broadcaster), $transfer, $sidecars, new FollowingSidecars($sidecars, $transfer, $handler, FixedLongNameConfig::policy('refuse')), $this->plexmatchNumbers(), MediaManagerPorts::pathContexts(), new MediaManagerTitleListings(['sonarr' => $this->sonarrListing()])) extends RenameToEpisodeOrder {
             public ?\Closure $afterPlan = null;
 
             #[\Override]

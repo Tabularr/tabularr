@@ -690,6 +690,95 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_file_custom_formats'));
     }
 
+    /**
+     * A Sonarr series read whole deletes the file row of a file Sonarr no longer lists while the
+     * file stays on disk, so the file counts as one Sonarr does not manage again. The file, its item, and the series' identity chain stay, and the title counts
+     * as changed, so the merge after the sync matches it again.
+     */
+    public function testAWholeSonarrReadDropsTheRowOfAFileSonarrNoLongerLists(): void
+    {
+        $service = $this->service('sonarr');
+        $service->syncChangedTitles('sonarr', [$this->titlePath]);
+        $this->seedDroppedFile();
+        $chain = $this->identityChain();
+
+        $stats = $service->syncChangedTitles('sonarr', [$this->titlePath]);
+
+        self::assertSame([1], $this->fileRowIds(), 'The listed file keeps its row and the dropped one loses it.');
+        self::assertSame($chain, $this->identityChain());
+        self::assertContains(1, $stats->getUpdatedTitleIds());
+
+        $this->execute("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (3, 1, 'sonarr', '99', '2000-01-01', '2000-01-01')");
+        $this->fileResponse = [];
+        $this->service('sonarr', seeded: true)->syncChangedTitles('sonarr', [$this->titlePath]);
+        self::assertSame([], $this->fileRowIds(), 'Sonarr lists no file of the series, so no row stays.');
+        self::assertSame($chain, $this->identityChain());
+    }
+
+    /**
+     * A files read that failed deletes no file row, and neither does a read with a file a library
+     * exclusion keeps from being looked up, because the list of the files Sonarr listed may lack it.
+     */
+    public function testAFailedOrPartFilesReadDropsNoFileRow(): void
+    {
+        $service = $this->service('sonarr');
+        $this->seedDroppedFile();
+        $this->filesFail = true;
+        $service->syncChangedTitles('sonarr', [$this->titlePath]);
+        self::assertSame([3], $this->fileRowIds());
+
+        $this->filesFail = false;
+        $this->exclusions = [$this->titlePath . '/*'];
+        $this->service('sonarr', seeded: true)->syncChangedTitles('sonarr', [$this->titlePath]);
+        self::assertSame([3], $this->fileRowIds());
+    }
+
+    /** Radarr's file rows are left as they were, because the rule is Sonarr's. */
+    public function testARadarrReadDropsNoFileRow(): void
+    {
+        $service = $this->service('radarr');
+        $this->seedDroppedFile('radarr');
+        $service->syncChangedTitles('radarr', [$this->titlePath]);
+        self::assertSame([1, 3], $this->fileRowIds());
+    }
+
+    /** A second file of title 1 with a file row of the connection, which the recorded files do not list. */
+    private function seedDroppedFile(string $service = 'sonarr'): void
+    {
+        $this->execute("INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (3, 1, '2000-01-01 00:00:00', '2000-01-01 00:00:00')");
+        $this->execute("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (3, 3, :path, 'Dropped.mkv', 'mkv', 1, 1, '2000-01-01 00:00:00')", [':path' => $this->titlePath . '/Dropped.mkv']);
+        $this->execute("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (3, 1, :service, '99', '2000-01-01', '2000-01-01')", [':service' => $service]);
+    }
+
+    /**
+     * @return list<int> The media file ids that have a file row, in order.
+     * @phpstan-impure
+     */
+    private function fileRowIds(): array
+    {
+        $ids = [];
+        $result = $this->db->query('SELECT media_file_id FROM mediamanager_files ORDER BY media_file_id');
+        if ($result === false) {
+            self::fail($this->db->lastErrorMsg());
+        }
+        while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
+            $ids[] = Cast::toInt($row[0]);
+        }
+
+        return $ids;
+    }
+
+    /** @return array<string, int> The rows of each table of the identity chain and of the files. */
+    private function identityChain(): array
+    {
+        $counts = [];
+        foreach (['media_titles', 'media_volumes', 'media_entries', 'media_items', 'media_files'] as $table) {
+            $counts[$table] = Cast::toInt($this->db->querySingle('SELECT count(*) FROM ' . $table));
+        }
+
+        return $counts;
+    }
+
     /** A successful empty file response keeps the title fresh without inventing matches. */
     public function testEmptyFilePageKeepsItsFreshnessStamp(): void
     {
@@ -901,18 +990,24 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         return Result::successWithInt(0);
     }
 
-    /** Builds real clients and repositories around recorded responses and controlled failures. */
-    private function service(string $product): ServarrSyncService
+    /**
+     * Builds real clients and repositories around recorded responses and controlled failures, and
+     * seeds the database unless an earlier call of the same test did, so a second service starts
+     * with empty response caches.
+     */
+    private function service(string $product, bool $seeded = false): ServarrSyncService
     {
         $this->item = self::fixture($product, 'item-detail')->bodyArray();
         $this->titlePath = Cast::toString($this->item['path']);
-        $files = self::recordedRows($product, 'files');
         $kind = $product === 'sonarr' ? 'series' : 'movie';
-        $this->seedTrackedFile(1, Cast::toString($files[0]['path']), 'Tracked', $kind);
-        $this->execute('UPDATE media_titles SET title_path = :path WHERE id = 1', [':path' => $this->titlePath]);
-        $neighbor = self::recordedRows($product, 'bulk-catalog')[1];
-        $this->seedTrackedFile(2, Cast::toString($neighbor['path']) . '/neighbor.mkv', 'Neighbor', $kind);
-        $this->execute('INSERT INTO connections (id, config_key, name, type) VALUES (1, :key, :name, :type)', [':key' => $product, ':name' => $product, ':type' => $product]);
+        if (!$seeded) {
+            $files = self::recordedRows($product, 'files');
+            $this->seedTrackedFile(1, Cast::toString($files[0]['path']), 'Tracked', $kind);
+            $this->execute('UPDATE media_titles SET title_path = :path WHERE id = 1', [':path' => $this->titlePath]);
+            $neighbor = self::recordedRows($product, 'bulk-catalog')[1];
+            $this->seedTrackedFile(2, Cast::toString($neighbor['path']) . '/neighbor.mkv', 'Neighbor', $kind);
+            $this->execute('INSERT INTO connections (id, config_key, name, type) VALUES (1, :key, :name, :type)', [':key' => $product, ':name' => $product, ':type' => $product]);
+        }
         $fixtures = [];
         foreach (['bulk-catalog', 'item-detail', 'files', 'quality-profile', 'tags'] as $case) {
             $fixture = self::fixture($product, $case);

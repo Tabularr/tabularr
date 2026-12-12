@@ -241,6 +241,11 @@ the reason as its tooltip, in the shape a deleted file already used.
 - The task picker disables a writing task's tile, the dashboard disables Retry on a writing
   job, a schedule of a writing task says it will not run, and an import into a read-only
   destination is refused before anything is previewed.
+- A run that skipped every file because Tabularr may not write to it says so in its closing
+  sentence and its Events row, followed by the reason the files report, such as the Library
+  Access setting, a library set to read only, or a library folder Tabularr cannot write to with
+  the operating system's own words, because the setting alone would send a person after the wrong
+  fix. Files that report several reasons send the reader to each file's row in the run.
 
 ## Tasks outside libraries
 

@@ -870,140 +870,25 @@ describe("set-episode-order", () => {
     });
 
     /**
-     * OWNER-COMPARE-THEN-SET: Compare Episodes opens the dialog on one order with the files that
-     * change shown once the series is read, the sentence that says why it opened, and a Back that
-     * returns to Compare Episodes on the same order.
+     * Set Episode Order changes an order and does nothing else, and nothing opens it from Compare
+     * Episodes any more, so it has no Back to Compare Episodes, no sentence on why Compare Episodes
+     * opened it, and no filter chosen ahead, and closing it draws nothing again.
      */
-    it("opens from Compare Episodes with the changes shown, the reason, and a way back", async () => {
+    it("opens with no filter, reason, or Back, and closes without drawing Compare Episodes", async () => {
         const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
-        void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1", filter: "change", note: "Setting <span class=\"order-name\">A</span> can move watch marks.", back: "/partials/title/9/episode-compare?service=tmdb&order=aired"});
+        void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1"});
         const root = one(9, {wish: "order:a"});
-        root.insertAdjacentHTML("afterbegin", `<div class="callout" data-set-order-why hidden><svg></svg><span></span></div>`);
-        root.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>`);
-        answers = {9: `<div data-set-order-read data-set-order-order="order:a"><button class="segmented-control__item" data-action="set-episode-order.episodes" data-set-order-filter="" aria-pressed="true"></button><button class="segmented-control__item" data-action="set-episode-order.episodes" data-set-order-filter="change" aria-pressed="false"></button><table><tr data-set-order-change="1"></tr><tr data-set-order-change="0"></tr></table></div>`};
-
-        actions["set-episode-order.opened"](root);
-        await settle();
-
-        const why = root.querySelector("[data-set-order-why]");
-        expect([why.hidden, why.lastElementChild.textContent]).toEqual([false, "Setting A can move watch marks."]);
-        // OWNER-ORDER-NAMES-WEIGHT: the order's name in the note is its own element.
-        expect(why.querySelector(".order-name")?.textContent).toBe("A");
-        expect(root.querySelector("[data-set-order-filter='change']").getAttribute("aria-pressed")).toBe("true");
-        expect([...root.querySelectorAll("tr[data-set-order-change]")].map((row) => row.hidden)).toEqual([false, true]);
-        const back = root.querySelector("[data-set-order-to-compare]");
-        expect(back.hidden).toBe(false);
-
-        actions["set-episode-order.to-compare"](back);
-        expect(window.htmx.ajax).toHaveBeenLastCalledWith("GET", "/partials/title/9/episode-compare?service=tmdb&order=aired", {target: "#task-log-modal-anchor", swap: "innerHTML"});
-    });
-
-    /**
-     * ORDER-STAND-IN-AND-PICTURES 5 COMPARE-OPENERS: a Compare Episodes stacked over the Task
-     * Monitor opens the dialog in its own layer, and Back draws Compare Episodes there again, so
-     * the Task Monitor stays open under both.
-     */
-    it("opens in the layer of the Compare Episodes that opened it, and Back returns there", async () => {
-        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
-        void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1", filter: "change", note: "Setting A can move watch marks.", back: "/partials/title/9/episode-compare?service=tmdb&order=aired", into: "#task-monitor-stack-anchor"});
-        expect(window.htmx.ajax).toHaveBeenLastCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({target: "#task-monitor-stack-anchor"}));
-        const root = one(9, {wish: "order:a"});
-        root.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>`);
         answers = {};
 
-        actions["set-episode-order.opened"](root);
-        await settle();
-        actions["set-episode-order.to-compare"](root.querySelector("[data-set-order-to-compare]"));
-
-        expect(window.htmx.ajax).toHaveBeenLastCalledWith("GET", "/partials/title/9/episode-compare?service=tmdb&order=aired", {target: "#task-monitor-stack-anchor", swap: "innerHTML"});
-    });
-
-    /**
-     * COMPARE-EPISODES-EVERY-SERVER-AND-ROWS 2 SET-DIALOG-CLOSES-PAST-COMPARE: the dialog Compare
-     * Episodes opened closes back to Compare Episodes on the same order, by Set Order, Cancel,
-     * Close, Escape, or a click beside it, with the focus on the button that opened it, or on
-     * Compare Episodes itself while a run keeps that button disabled.
-     */
-    it("closes back to the Compare Episodes that opened it, with the focus on its button", async () => {
-        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
-        const back = "/partials/title/9/episode-compare?service=tmdb&order=aired";
-        const compare = (disabled) => `<div id="episode-compare-modal"><div role="dialog"><button data-action="episode-compare.set-in-server" data-set-order-connection="jf-1">Set in Jellyfin</button>`
-            + `<button data-action="episode-compare.set-in-server" data-set-order-connection="plex-1" ${disabled ? "disabled aria-busy=\"true\"" : ""}>Set in Plex</button></div></div>`;
-        for (const disabled of [false, true]) {
-            window.htmx.ajax.mockClear();
-            void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1", filter: "change", note: "Why.", back});
-            const root = one(9, {wish: "order:a"});
-            root.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>`);
-            answers = {};
-            actions["set-episode-order.opened"](root);
-            await settle();
-            answers = {9: compare(disabled)};
-
-            document.getElementById("set-episode-order-modal").remove();
-            await settle();
-            document.getElementById("task-log-modal-anchor").dispatchEvent(new Event("htmx:afterSettle", {bubbles: true}));
-
-            expect(window.htmx.ajax).toHaveBeenLastCalledWith("GET", back, {target: "#task-log-modal-anchor", swap: "innerHTML"});
-            expect(document.activeElement).toBe(disabled ? document.querySelector("#episode-compare-modal [role='dialog']") : document.querySelector("[data-set-order-connection='plex-1']"));
-        }
-    });
-
-    it("draws Compare Episodes once when Back draws it, and not when another dialog takes the place", async () => {
-        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
-        const back = "/partials/title/9/episode-compare?service=tmdb&order=aired";
-        void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1", back});
-        const root = one(9, {wish: "order:a"});
-        root.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>`);
-        answers = {};
         actions["set-episode-order.opened"](root);
         await settle();
         window.htmx.ajax.mockClear();
-        answers = {9: `<div id="episode-compare-modal"></div>`};
-
-        actions["set-episode-order.to-compare"](root.querySelector("[data-set-order-to-compare]"));
-        await settle();
-        expect(window.htmx.ajax.mock.calls.filter(([method]) => method === "GET")).toHaveLength(1);
-
-        void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1", back});
-        const again = one(9, {wish: "order:a"});
-        again.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>`);
-        answers = {};
-        actions["set-episode-order.opened"](again);
-        await settle();
-        window.htmx.ajax.mockClear();
-        document.getElementById("task-log-modal-anchor").innerHTML = `<div id="help-modal"></div>`;
-        await settle();
-        expect(window.htmx.ajax).not.toHaveBeenCalled();
-    });
-
-    it("closes without Compare Episodes when nothing opened it from there", async () => {
-        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
-        void openEpisodeOrder({titles: [9], wish: "order:a"});
-        const root = one(9, {wish: "order:a"});
-        answers = {};
-        actions["set-episode-order.opened"](root);
-        await settle();
-        window.htmx.ajax.mockClear();
-
         document.getElementById("set-episode-order-modal").remove();
         await settle();
 
         expect(window.htmx.ajax).not.toHaveBeenCalled();
-    });
-
-    it("opens with no filter, reason, or Back when nothing else opened it", async () => {
-        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
-        void openEpisodeOrder({titles: [9], wish: "order:a"});
-        const root = one(9, {wish: "order:a"});
-        root.insertAdjacentHTML("afterbegin", `<div class="callout" data-set-order-why hidden><svg></svg><span></span></div>`);
-        root.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-set-order-to-compare hidden>Back</button>`);
-
-        actions["set-episode-order.opened"](root);
-        await settle();
-
-        expect(root.querySelector("[data-set-order-why]").hidden).toBe(true);
-        expect(root.querySelector("[data-set-order-to-compare]").hidden).toBe(true);
         expect(root.dataset.setOrderShowFirst).toBeUndefined();
+        expect(actions["set-episode-order.to-compare"]).toBeUndefined();
     });
 
     /** Reads every series that can be read, though one request fails, and says what it could not read when it is done. */

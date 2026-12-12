@@ -155,7 +155,7 @@ The status bar on the left shows the run's state and how long it has been runnin
 
 While {setting:library_read_only} is *Read Only*, *Retry Failed* and *Retry Deferred* are dimmed for a task that changes files, and *Run for Real* says why it cannot start and leaves the dry run as it is. *Run Info* says why, with a link to the setting. A run that did nothing because every file was busy ends as *Nothing done*.
 
-A run of {task:3b3ffe32} has a line above each series' files that says what the run does with the series, or why it skips it. *Compare Episodes* on that line opens the matches it went by. A card for Plex in the *Run Info* panel says how many episodes get another place there.
+A run of {task:3b3ffe32} has a line above each series' files that says what the run does with the series, or why it skips it. *Compare Episodes* on that line opens the list of the series' files, where you choose the order the run renamed to and see the matches it went by. A card for Plex in the *Run Info* panel says how many episodes get another place there.
 
 A dry run of a rename highlights what changes in each name, as a real run does.
 

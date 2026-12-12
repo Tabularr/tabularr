@@ -11,6 +11,9 @@ use App\Library\EpisodeGuard\HeldEpisode;
 /** What a change of a series' order does on a media server, in every library that holds it. */
 final readonly class EpisodeOrderPlan
 {
+    /** Where a person chooses the episode of a file Tabularr is not sure of. */
+    private const string CHOOSE_EPISODES = 'The Choose Episodes button on the series\' card under Episode Matching opens such files.';
+
     /**
      * @param non-empty-list<ServerShow> $shows The series in each library, the first one asked about.
      * @param string $orderId The order to set, '' for the library's.
@@ -244,7 +247,7 @@ final readonly class EpisodeOrderPlan
             $one = array_sum($unchecked) === 1;
 
             return $lead . ', because ' . match (array_key_first($unchecked)) {
-                HeldEpisode::TO_CHECK   => ($one ? 'its match waits' : 'their matches wait') . ' for a person in Compare Episodes.',
+                HeldEpisode::TO_CHECK   => 'Tabularr is not sure which episode ' . ($one ? 'it holds' : 'they hold') . '. ' . self::CHOOSE_EPISODES,
                 HeldEpisode::BY_NUMBER  => 'Tabularr knows ' . ($one ? 'it only by the episode number in its file name.' : 'them only by the episode numbers in their file names.'),
                 HeldEpisode::UNCOMPARED => 'no match of Tabularr names the episode ' . ($one ? 'ID the order gives it.' : 'IDs the order gives them.'),
                 default                 => 'the order gives ' . ($one ? 'it' : 'them') . ' no episode ID.',
@@ -255,7 +258,7 @@ final readonly class EpisodeOrderPlan
             $one = $files === 1;
             $count = CountFormatter::withNoun($files, 'file', 'files');
             $parts[] = match ($why) {
-                HeldEpisode::TO_CHECK   => $count . ($one ? ' waits' : ' wait') . ' for a person in Compare Episodes',
+                HeldEpisode::TO_CHECK   => 'Tabularr is not sure which episode ' . $count . ($one ? ' holds' : ' hold'),
                 HeldEpisode::BY_NUMBER  => 'Tabularr knows ' . $count . ' only by the episode ' . ($one ? 'number in its file name' : 'numbers in their file names'),
                 HeldEpisode::UNCOMPARED => $count . ($one ? ' is shown under an episode ID' : ' are shown under episode IDs') . ' that no match of Tabularr names',
                 default                 => 'the order gives ' . $count . ' no episode ID',
@@ -265,7 +268,8 @@ final readonly class EpisodeOrderPlan
         $last = array_pop($parts);
 
         // Each part is a clause of its own, so a comma comes before the "and" even between two.
-        return $lead . ': ' . implode(', ', $parts) . ', and ' . $last . '.';
+        return $lead . ': ' . implode(', ', $parts) . ', and ' . $last . '.'
+            . (isset($unchecked[HeldEpisode::TO_CHECK]) ? ' ' . self::CHOOSE_EPISODES : '');
     }
 
     /** How many files are shown wrong, or as no episode, afterward, in any library, each file once. */

@@ -38,6 +38,10 @@ final class MediaDetailControllerTest extends TestCase
     private \App\Web\Repositories\AlbumArtistTextRepository $albumArtistTexts;
     /** @var Stub&\App\Web\Repositories\TitleDetailsRepository */
     private \App\Web\Repositories\TitleDetailsRepository $titleDetails;
+    /** @var Stub&\App\Web\Services\SetEpisodeOrderPreview */
+    private \App\Web\Services\SetEpisodeOrderPreview $orderPreview;
+    /** @var MockObject&\App\Web\Services\EpisodeMatchingPlaces */
+    private \App\Web\Services\EpisodeMatchingPlaces $places;
 
     protected function setUp(): void
     {
@@ -48,6 +52,8 @@ final class MediaDetailControllerTest extends TestCase
         $mediaInfo = self::createStub(\App\MediaInfo\Database\MediaInfoRepository::class);
         $mediaInfo->method('findRecordByMediaFileId')->willReturn(\App\Core\Models\Result::logicFailure('No record.'));
         $this->titleDetails = self::createStub(\App\Web\Repositories\TitleDetailsRepository::class);
+        $this->orderPreview = self::createStub(\App\Web\Services\SetEpisodeOrderPreview::class);
+        $this->places = $this->createMock(\App\Web\Services\EpisodeMatchingPlaces::class);
         $resultHandler = new ResultHandler($this->logger);
         // No stored setting, so every one reads its default.
         $settings = self::createStub(AppSettingsRepository::class);
@@ -72,10 +78,11 @@ final class MediaDetailControllerTest extends TestCase
             $this->makeTitleCommandsRepository(),
             self::createStub(\App\Config\Registry\LibraryRegistry::class),
             \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
-            self::createStub(\App\Web\Services\SetEpisodeOrderPreview::class),
+            $this->orderPreview,
             self::createStub(\App\Web\Repositories\FolderEventsRepository::class),
             self::createStub(\App\Web\Services\MetadataChoicePanels::class),
             $this->albumArtistTexts,
+            $this->places,
         );
     }
 
@@ -152,6 +159,7 @@ final class MediaDetailControllerTest extends TestCase
         ] as $sql) {
             self::assertTrue($this->castDb->exec($sql), $sql);
         }
+        $this->places->method('of')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $request = self::createStub(Request::class);
         $request->method('getBodyParam')->willReturnMap([
             ['files', [], [7, '7', 0, 99]],
@@ -175,6 +183,107 @@ final class MediaDetailControllerTest extends TestCase
     }
 
     /**
+     * The one series of a menu that a media server with episode orders holds carries where its
+     * card stands on Episode Matching, which the Edit submenu opens in place of Set Episode Order in
+     * Media Servers, because one series' order is changed only on its card. Several series carry
+     * none, because their rows set them all at once, and their places are never read.
+     */
+    public function testCopyValuesGiveOneSeriesThePlaceOfItsCardOnEpisodeMatching(): void
+    {
+        $now = "'2026-10-28 00:00:00'";
+        foreach ([
+            "INSERT INTO media_titles (id, title, title_path, kind, release_year, tvdb_id, created_at, updated_at) VALUES (5, 'Severance', '/tv/Severance', 'series', 2022, 371980, $now, $now), (6, 'Pluribus', '/tv/Pluribus', 'series', 2025, 1, $now, $now)",
+            "INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (50, 5, $now, $now), (60, 6, $now, $now)",
+            "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (7, 50, '/tv/Severance/E09.mkv', 'E09.mkv', 'mkv', 1, 1, $now), (8, 60, '/tv/Pluribus/E01.mkv', 'E01.mkv', 'mkv', 1, 1, $now)",
+        ] as $sql) {
+            self::assertTrue($this->castDb->exec($sql), $sql);
+        }
+        $place = \App\Web\Presenters\EpisodeMatchingPlace::of('switch', 'Severance', 2022, '', '371980');
+        $this->orderPreview->method('titlesWithOrders')->willReturnArgument(0);
+        $this->places->expects(self::once())->method('of')->with([5])->willReturn(\App\Core\Models\Result::successWithArray([5 => $place]));
+        $answer = function (array $files): array {
+            $request = self::createStub(Request::class);
+            $request->method('getBodyParam')->willReturnMap([['files', [], $files], ['folders', [], []]]);
+            /** @var array{data: array{titles: list<array<string, mixed>>}} $data */
+            $data = json_decode($this->controller->copyValues($request)->getBody(), true);
+
+            return $data['data']['titles'];
+        };
+
+        self::assertSame([['url' => '/metadata-matches/episodes?view=orders&group=switch&q=tvdb-371980', 'tooltip' => $place->tooltip]], array_column($answer([7]), 'episode_matching'));
+        self::assertSame([], array_column($answer([7, 8]), 'episode_matching'), 'Several series carry no place.');
+    }
+
+    /**
+     * A button that opens a series' card never depends on a media server holding the series, so the
+     * one series of a menu carries its place although no media server holds it, and a movie carries
+     * none, because a movie has no episode order.
+     */
+    public function testCopyValuesGiveOneSeriesThatNoMediaServerHoldsItsPlaceAndAMovieNone(): void
+    {
+        $now = "'2026-10-28 00:00:00'";
+        foreach ([
+            "INSERT INTO media_titles (id, title, title_path, kind, release_year, tvdb_id, created_at, updated_at) VALUES (5, 'Severance', '/tv/Severance', 'series', 2022, 371980, $now, $now), (6, 'Heat', '/movies/Heat', 'movie', 1995, NULL, $now, $now)",
+            "INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (50, 5, $now, $now), (60, 6, $now, $now)",
+            "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (7, 50, '/tv/Severance/E09.mkv', 'E09.mkv', 'mkv', 1, 1, $now), (8, 60, '/movies/Heat/Heat.mkv', 'Heat.mkv', 'mkv', 1, 1, $now)",
+        ] as $sql) {
+            self::assertTrue($this->castDb->exec($sql), $sql);
+        }
+        $place = \App\Web\Presenters\EpisodeMatchingPlace::of('switch', 'Severance', 2022, '', '371980');
+        $this->orderPreview->method('titlesWithOrders')->willReturn([]);
+        $this->places->expects(self::exactly(2))->method('of')->with([5])->willReturn(\App\Core\Models\Result::successWithArray([5 => $place]));
+        $answer = function (array $files): array {
+            $request = self::createStub(Request::class);
+            $request->method('getBodyParam')->willReturnMap([['files', [], $files], ['folders', [], []]]);
+            /** @var array{data: array{titles: list<array<string, mixed>>}} $data */
+            $data = json_decode($this->controller->copyValues($request)->getBody(), true);
+
+            return array_column($data['data']['titles'], 'episode_matching', 'id');
+        };
+
+        self::assertSame([5 => $place->toArray()], $answer([7]));
+        self::assertSame([5 => $place->toArray()], $answer([7, 8]), 'The one series beside a movie carries its place.');
+        self::assertSame([], $answer([8]), 'A movie carries no place.');
+    }
+
+    /**
+     * The title panel's menu reads where a series' card stands on Episode Matching whether or not a
+     * media server holds the series, and never reads it for a movie or an album.
+     */
+    public function testTheTitlePanelReadsThePlaceOfEverySeriesAndOfNoOtherTitle(): void
+    {
+        $kinds = [5 => 'series', 6 => 'movie', 7 => 'album'];
+        $this->orderPreview->method('titlesWithOrders')->willReturn([]);
+        $this->albumArtistTexts->method('ofTitle')->willReturn(\App\Core\Models\Result::logicFailure('No artists.'));
+        $asked = [];
+        $this->places->method('of')->willReturnCallback(static function (array $ids) use (&$asked): \App\Core\Models\Result {
+            $asked[] = $ids;
+
+            return \App\Core\Models\Result::successWithArray([5 => \App\Web\Presenters\EpisodeMatchingPlace::of('switch', 'Severance', 2022, '95396', '')]);
+        });
+        $this->mediaTableService->method('fetchTitleDetail')->willReturnCallback(static fn(int $titleId): \App\Core\Models\Result => \App\Core\Models\Result::successWithArray(['id' => $titleId, 'kind' => $kinds[$titleId] ?? '']));
+        $this->mediaTableService->method('fetchDetail')->willReturnCallback(static fn(int $fileId): \App\Core\Models\Result => \App\Core\Models\Result::successWithArray(['id' => $fileId, 'media_title_id' => $fileId, 'kind' => $kinds[$fileId] ?? '']));
+        $shown = [];
+        $this->viewRenderer->method('render')->willReturnCallback(static function (string $view, array $data = []) use (&$shown): string {
+            if (array_key_exists('titleEpisodeMatching', $data)) {
+                $place = $data['titleEpisodeMatching'];
+                $shown[] = is_array($place) ? array_keys($place) : $place;
+            }
+
+            return 'body';
+        });
+
+        foreach (array_keys($kinds) as $id) {
+            $request = new Request('GET', '/', routeParams: ['id' => (string) $id]);
+            $this->controller->titleDetailFromTitleId($request);
+            $this->controller->titleDetailFromMediaFileId($request);
+        }
+
+        self::assertSame([['url', 'tooltip'], ['url', 'tooltip'], null, null, null, null], $shown);
+        self::assertSame([[5], [5]], $asked);
+    }
+
+    /**
      * A post of a selection of the whole Media table ran out of memory reading the titles of
      * every row, so the answer reads at most the first 2,000 rows of a post that holds more.
      */
@@ -188,6 +297,7 @@ final class MediaDetailControllerTest extends TestCase
             $this->castDb->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ($id, 50, '/tv/Severance/E$id.mkv', 'E$id.mkv', 'mkv', 1, 1, $now)");
         }
         $this->castDb->exec('COMMIT');
+        $this->places->method('of')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $request = self::createStub(Request::class);
         $request->method('getBodyParam')->willReturnMap([
             ['files', [], range(1, 500_000)],
@@ -654,6 +764,7 @@ final class MediaDetailControllerTest extends TestCase
             self::createStub(\App\Web\Repositories\FolderEventsRepository::class),
             self::createStub(\App\Web\Services\MetadataChoicePanels::class),
             self::createStub(\App\Web\Repositories\AlbumArtistTextRepository::class),
+            self::createStub(\App\Web\Services\EpisodeMatchingPlaces::class),
         );
         $request = new Request('GET', '/partials/folder-history', ['path' => '/downloads/Gamma', 'granularity' => 'week']);
         $this->mediaTableService->method('fetchFolderGrowth')
@@ -695,6 +806,7 @@ final class MediaDetailControllerTest extends TestCase
             self::createStub(\App\Web\Repositories\FolderEventsRepository::class),
             self::createStub(\App\Web\Services\MetadataChoicePanels::class),
             self::createStub(\App\Web\Repositories\AlbumArtistTextRepository::class),
+            self::createStub(\App\Web\Services\EpisodeMatchingPlaces::class),
         );
         $this->mediaTableService->method('fetchTitleByPath')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $this->mediaTableService->method('pathExistsInDatabase')->willReturn(\App\Core\Models\Result::successWithArray(['exists' => false]));

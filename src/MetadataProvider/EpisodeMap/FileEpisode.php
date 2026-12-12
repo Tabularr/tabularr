@@ -9,7 +9,13 @@ namespace App\MetadataProvider\EpisodeMap;
  *
  * The name and the date are the media manager's. `$fileName` is read for both where the manager
  * gives neither. `$serverIds` holds the provider's own episode ids a media server matched it to,
- * and `$convertedId` the id the provider answered for another provider's id of it.
+ * and `$convertedId` the id the provider answered for another provider's id of it, the episode TMDB
+ * links to a TheTVDB episode, kept only while that TheTVDB episode is the one the entry's TheTVDB
+ * match is sure of. For a file Sonarr manages it is TMDB's link to the episode Sonarr has it on.
+ *
+ * `$managed` says that Sonarr lists the entry's file on this episode, which is the episode Sonarr's
+ * import put it on, so the episode is sure whatever the file's own name says. See
+ * docs/METADATA_PROVIDERS.md "A file Sonarr manages".
  */
 final readonly class FileEpisode
 {
@@ -29,6 +35,7 @@ final readonly class FileEpisode
         public string $fileName = '',
         public array $serverIds = [],
         public string $convertedId = '',
+        public bool $managed = false,
     ) {}
 
     /** The same episode without the media manager's name and date, so the file's name is read for both. */
@@ -46,6 +53,7 @@ final readonly class FileEpisode
             $this->fileName,
             $this->serverIds,
             $this->convertedId,
+            $this->managed,
         );
     }
 
@@ -68,6 +76,7 @@ final readonly class FileEpisode
             $this->fileName,
             $serverIds,
             $convertedId,
+            $this->managed,
         );
     }
 }

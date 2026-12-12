@@ -6,6 +6,7 @@ namespace App\MetadataProvider\EpisodeMap;
 
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
@@ -20,7 +21,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
-use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Extensions\FileTypeService;
 use App\MediaManager\MediaManagerWinningRow;
@@ -80,6 +80,37 @@ class EpisodeMapRepository
     }
 
     /**
+     * The series whose episode map another matcher built, lowest id first after the given one: each
+     * series that has a provider row its map is built from, as {@see titles()} reads them, whose map
+     * key does not start with the mark of the matcher that runs now, or that has no key yet. A row
+     * that no connection in use holds, or that holds no episodes, is not built, so it is left out too.
+     *
+     * @return Result<list<int>>
+     */
+    public function seriesMatchedBefore(string $keyMark, int $afterTitleId, int $limit): Result
+    {
+        /* sql-identifier: the winning subquery is a static title correlation */
+        return $this->runner->fetchColumnList(
+            'SELECT DISTINCT p.media_title_id
+               FROM metadataprovider_titles p
+               JOIN media_titles mt ON mt.id = p.media_title_id AND mt.kind = :kind
+              WHERE p.media_title_id > :after AND p.episodes_fetched_at IS NOT NULL
+                AND (p.episode_map_key IS NULL OR substr(p.episode_map_key, 1, length(:mark)) <> :mark)
+                AND p.id = ' . MetadataProviderWinningRow::episodesRowIdSql('p.media_title_id', 'p.service') . '
+              ORDER BY p.media_title_id
+              LIMIT :limit',
+            [
+                ':kind'  => [MediaKind::Series->titleKind(), SQLITE3_TEXT],
+                ':after' => [$afterTitleId, SQLITE3_INTEGER],
+                ':mark'  => [$keyMark, SQLITE3_TEXT],
+                ':limit' => [$limit, SQLITE3_INTEGER],
+            ],
+            'series matched by another matcher',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * The provider's episodes of a series, by season, number, and place.
      *
      * @return Result<list<MetadataProviderEpisode>>
@@ -108,7 +139,9 @@ class EpisodeMapRepository
     }
 
     /**
-     * The media entries of a series as the sources beside the metadata providers describe them.
+     * The media entries of a series as the sources beside the metadata providers describe them. An
+     * entry Sonarr has an episode at, whose file Sonarr lists, is one Sonarr manages, see
+     * {@see FileEpisode::$managed}.
      *
      * @return Result<list<FileEpisode>>
      */
@@ -117,7 +150,7 @@ class EpisodeMapRepository
         $bindings = [':media_title_id' => [$titleId, SQLITE3_INTEGER]];
         /* sql-identifier: the winning subquery is a static title correlation */
         $entries = $this->runner->fetchAll(
-            'SELECT me.id, mv.number AS season_number, me.number, me.absolute_number, mme.title, mme.release_date
+            'SELECT me.id, mv.number AS season_number, me.number, me.absolute_number, mme.id AS manager_id, mme.title, mme.release_date
                FROM media_entries me
                JOIN media_volumes mv ON mv.id = me.media_volume_id
                LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
@@ -131,8 +164,9 @@ class EpisodeMapRepository
             return $entries;
         }
         // CROSS JOIN keeps the read inside the title. Without it the planner may start at the live files.
+        /* sql-identifier: listsFile() is literal SQL over a column of this statement */
         $items = $this->runner->fetchAll(
-            'SELECT mei.media_entry_id, mei.media_item_id, mf.filename, mf.file_extension, g.duration
+            'SELECT mei.media_entry_id, mei.media_item_id, mf.filename, mf.file_extension, g.duration, ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
                FROM media_entries me
               CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
                LEFT JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
@@ -151,6 +185,7 @@ class EpisodeMapRepository
         foreach ($items->getValue() as $row) {
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
             $held[$entryId]['items'][RowCast::int($row['media_item_id'] ?? null)] = true;
+            $held[$entryId]['listed'] = ($held[$entryId]['listed'] ?? false) || RowCast::int($row['listed'] ?? null) === 1;
             if (isset($primary[strtolower(RowCast::string($row['file_extension'] ?? null))])) {
                 $held[$entryId]['file'] ??= ['name' => RowCast::string($row['filename'] ?? null), 'seconds' => RowCast::nullableFloat($row['duration'] ?? null)];
             }
@@ -170,6 +205,7 @@ class EpisodeMapRepository
                 $file['seconds'] ?? null,
                 array_keys($held[$entryId]['items'] ?? []),
                 $file['name'] ?? '',
+                managed: ($held[$entryId]['listed'] ?? false) && ($row['manager_id'] ?? null) !== null,
             );
         }, $entries->getValue()), 'Entries read.', LogLevel::Debug);
     }
@@ -214,9 +250,12 @@ class EpisodeMapRepository
     }
 
     /**
-     * The files of these series that Rename in Sonarr covers, by title, as {@see FileNamedOtherwise::ofRows()}
-     * reads them from each live file's matches that wait with Sonarr Differs or that a person
-     * answered, beside Sonarr's name of the episode at the file's number.
+     * The files of these series that the card's warning counts and Rename in Sonarr covers, by
+     * title: each live file Sonarr manages whose file name gives another episode title than Sonarr's
+     * title of the episode Sonarr has the file on, as {@see FileNamedOtherwise::ofRows()} compares
+     * them. It reads the names alone, whatever the file's matches say, because Sonarr's placement is
+     * the check and a name that disagrees with it is out of date. A file Sonarr does not manage keeps
+     * its own name as its evidence, so it is none of them.
      *
      * @param list<int> $titleIds
      * @return Result<array<int, list<FileNamedOtherwise>>>
@@ -226,24 +265,18 @@ class EpisodeMapRepository
         $rows = [];
         foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
             $titles = SqlBoundList::in('me.media_title_id', $chunk, new SqlPlaceholderAllocator());
-            /* sql-identifier: the bound list is a placeholder list of this method, and the winning row subquery a literal built from constants */
+            /* sql-identifier: the bound list is a placeholder list of this method, and the winning row subquery and the connection predicate literals built from constants */
             $read = $this->runner->fetchAll(
-                "SELECT me.media_title_id, mf.id AS media_file_id, mf.file_path, mf.filename, m.state, m.proofs_json,
-                        (SELECT pe.name FROM metadataprovider_entries pe
-                          WHERE pe.media_title_id = me.media_title_id AND pe.service = m.service AND pe.provider_id = m.provider_id
-                            AND " . MetadataProviderWinningRow::connectionIsOn('pe.connection_id') . "
-                          ORDER BY pe.connection_id LIMIT 1) AS chosen_name,
-                        mme.title AS sonarr_title
+                'SELECT me.media_title_id, mf.id AS media_file_id, mf.file_path, mf.filename, mme.title AS sonarr_title
                    FROM media_entries me
                    JOIN media_entry_items mei ON mei.media_entry_id = me.id
                    JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
-                   JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id
-                   JOIN mediamanager_entries mme ON mme.id = " . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . "
-                  WHERE " . $titles->sql . "
-                    AND (m.state = 'person' OR (m.state = 'review' AND instr(COALESCE(m.proofs_json, ''), :differs) > 0))
-                  ORDER BY me.media_title_id, mf.file_path, m.service",
-                $titles->bindings + [':differs' => ['"' . EpisodeProof::SonarrDiffers->label() . '"', SQLITE3_TEXT]],
-                'files named for other episodes than Sonarr has them under, to rename',
+                   LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
+                  WHERE ' . $titles->sql . '
+                    AND EXISTS (SELECT 1 FROM mediamanager_files mmf WHERE mmf.media_file_id = mf.id AND ' . ConnectionInUseSql::predicate('mmf.connection_id') . ')
+                  ORDER BY me.media_title_id, mf.file_path, mei.position',
+                $titles->bindings,
+                'files named for other episodes than Sonarr has them on, to rename',
                 LogCategory::forClass(self::class),
             );
             if ($read->isFailure()) {
@@ -253,63 +286,6 @@ class EpisodeMapRepository
         }
 
         return Result::successWithArray(FileNamedOtherwise::ofRows($rows), 'Files to rename in Sonarr read.', LogLevel::Debug);
-    }
-
-    /**
-     * The episode a person decided each of these files holds, by the file's path as given, for the
-     * files whose episode Sonarr has another one under, as {@see namedOtherwiseFiles()} reads them:
-     * a file that is none of those is left out. Rename Files in Media Manager reads it when it runs,
-     * because Sonarr's name for such a file is the wrong episode's until Sonarr has it under the
-     * chosen one.
-     *
-     * @param list<string> $paths
-     * @return Result<array<string, string>>
-     */
-    public function chosenAmong(array $paths): Result
-    {
-        $byKey = [];
-        foreach ($paths as $path) {
-            $byKey[PathNormalizer::normalize($path)][] = $path;
-        }
-        $titleIds = [];
-        foreach (array_chunk(array_keys($byKey), 500) as $chunk) {
-            $bindings = [];
-            foreach ($chunk as $index => $path) {
-                $bindings[':p' . $index] = [(string) $path, SQLITE3_TEXT];
-            }
-            /* sql-identifier: a run of named placeholders, one per bound path */
-            $rows = $this->runner->fetchAll(
-                'SELECT /* bulk-read-allow: one id per series of at most 500 bound file paths, the files of one rename batch */ DISTINCT me.media_title_id
-                   FROM media_files mf
-                   JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id
-                   JOIN media_entries me ON me.id = mei.media_entry_id
-                  WHERE mf.deleted_at IS NULL AND mf.file_path IN (' . implode(', ', array_keys($bindings)) . ')',
-                $bindings,
-                'series of the files to rename',
-                LogCategory::forClass(self::class),
-            );
-            if ($rows->isFailure()) {
-                return $rows;
-            }
-            array_push($titleIds, ...array_map(static fn(array $row): int => RowCast::int($row['media_title_id'] ?? null), $rows->getValue()));
-        }
-        if ($titleIds === []) {
-            return Result::successWithArray([], 'No series of these files.', LogLevel::Debug);
-        }
-        $named = $this->namedOtherwiseFiles(array_values(array_unique($titleIds)));
-        if ($named->isFailure()) {
-            return $named;
-        }
-        $chosen = [];
-        foreach ($named->getValue() as $files) {
-            foreach ($files as $file) {
-                foreach ($file->chosen === '' ? [] : $byKey[PathNormalizer::normalize($file->path)] ?? [] as $path) {
-                    $chosen[$path] = $file->chosen;
-                }
-            }
-        }
-
-        return Result::successWithArray($chosen, 'Episodes a person chose read.', LogLevel::Debug);
     }
 
     /**
@@ -347,42 +323,43 @@ class EpisodeMapRepository
     }
 
     /**
-     * How many live files of each of these series are named for another episode than the one Sonarr
-     * has them under, with no person's answer yet: a match of the file waits for review with Sonarr
-     * Differs, which {@see EpisodeMatchRun} gives a file whose own name and Sonarr's name name
-     * different episodes. A file counts once, whichever providers' matches say so.
+     * The episodes of each of these series whose file Sonarr does not manage and whose match waits
+     * for a person on any provider, which the card's Choose Episodes button opens Choose Episodes on.
+     * An episode with a live file Sonarr lists is left out, because that file is on the episode
+     * Sonarr has it on.
      *
      * @param list<int> $titleIds
-     * @return Result<array<int, int>> By title, a title with none left out.
+     * @return Result<array<int, list<int>>> By title, a title with none left out.
      */
-    public function namedOtherwise(array $titleIds): Result
+    public function waitingUnmanaged(array $titleIds): Result
     {
-        $counts = [];
+        $waiting = [];
         foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
             $titles = SqlBoundList::in('me.media_title_id', $chunk, new SqlPlaceholderAllocator());
-            /* sql-identifier: the bound list is a placeholder list of this method */
+            /* sql-identifier: the bound list is a placeholder list of this method, and listsFile() and the winning row subquery are literals built from constants */
             $rows = $this->runner->fetchAll(
-                "SELECT me.media_title_id, COUNT(DISTINCT mf.id) AS files
+                "SELECT DISTINCT me.media_title_id, me.id
                    FROM media_entries me
-                   JOIN media_entry_items mei ON mei.media_entry_id = me.id
-                   JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+                   JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.state = 'review'
                   WHERE " . $titles->sql . "
-                    AND EXISTS (SELECT 1 FROM metadataprovider_entry_matches m
-                                 WHERE m.media_entry_id = me.id AND m.state = 'review' AND instr(COALESCE(m.proofs_json, ''), :differs) > 0)
-                  GROUP BY me.media_title_id",
-                $titles->bindings + [':differs' => ['"' . EpisodeProof::SonarrDiffers->label() . '"', SQLITE3_TEXT]],
-                'files named for other episodes than Sonarr has them under',
+                    AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL WHERE mei.media_entry_id = me.id)
+                    AND NOT (" . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . " IS NOT NULL
+                             AND EXISTS (SELECT 1 FROM media_entry_items lei JOIN media_files lmf ON lmf.media_item_id = lei.media_item_id AND lmf.deleted_at IS NULL
+                                          WHERE lei.media_entry_id = me.id AND " . MediaManagerWinningRow::listsFile('lmf.id') . "))
+                  ORDER BY me.media_title_id, me.id",
+                $titles->bindings,
+                'files Sonarr does not manage that wait for a person',
                 LogCategory::forClass(self::class),
             );
             if ($rows->isFailure()) {
                 return $rows;
             }
             foreach ($rows->getValue() as $row) {
-                $counts[RowCast::int($row['media_title_id'] ?? null)] = RowCast::int($row['files'] ?? null);
+                $waiting[RowCast::int($row['media_title_id'] ?? null)][] = RowCast::int($row['id'] ?? null);
             }
         }
 
-        return Result::successWithArray($counts, 'Files named otherwise counted.', LogLevel::Debug);
+        return Result::successWithArray($waiting, 'Files to choose the episodes of read.', LogLevel::Debug);
     }
 
     /**
@@ -419,7 +396,38 @@ class EpisodeMapRepository
     }
 
     /**
-     * What each entry of a series was answered to be on one provider, for another provider's id.
+     * The answers a person gave for files that Sonarr manages, which the episode map set aside, by
+     * entry, for one provider: the provider's episode IDs, none for no episode.
+     *
+     * @return Result<array<int, list<string>>>
+     */
+    public function setAsideAnswers(int $titleId, string $service): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT m.media_entry_id, m.set_aside_answer_json
+               FROM media_entries me
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service AND m.set_aside_answer_json IS NOT NULL
+              WHERE me.media_title_id = :media_title_id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':service' => [$service, SQLITE3_TEXT]],
+            'episode map answers set aside',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $answers = [];
+        foreach ($rows->getValue() as $row) {
+            $answers[RowCast::int($row['media_entry_id'] ?? null)] = array_values(array_filter(Json::decodeArrayOrEmpty(RowCast::string($row['set_aside_answer_json'] ?? null)), is_string(...)));
+        }
+
+        return Result::successWithArray($answers, 'Answers set aside read.', LogLevel::Debug);
+    }
+
+    /**
+     * What each entry of a series was answered to be on one provider, for another provider's id: the
+     * episode TMDB links to a TheTVDB episode. An answer counts only while it is for the episode the
+     * entry's match of the other provider is sure of, so an answer for an episode the entry no longer
+     * holds, as after Sonarr moved its file, is no link until it is asked again.
      *
      * @return Result<array<int, string>> Keyed by entry id, an answer of none left out.
      */
@@ -429,7 +437,10 @@ class EpisodeMapRepository
             "SELECT m.media_entry_id, m.converted_id
                FROM media_entries me
                JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service AND m.converted_id <> ''
-              WHERE me.media_title_id = :media_title_id",
+              WHERE me.media_title_id = :media_title_id
+                AND EXISTS (SELECT 1 FROM metadataprovider_entry_matches o
+                             WHERE o.media_entry_id = me.id AND o.service <> m.service AND o.provider_id = m.converted_from
+                               AND o.joined = 1 AND o.state IN ('sure', 'person'))",
             [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':service' => [$service, SQLITE3_TEXT]],
             'episode map conversions',
             LogCategory::forClass(self::class),
@@ -450,6 +461,11 @@ class EpisodeMapRepository
      * lists one no entry has, and that another provider's map is sure of. A title's entries past
      * {@see SettingsRegistry::EPISODE_ID_CONVERSIONS_PER_TITLE} wait for its next fetch.
      *
+     * Every entry with a file Sonarr manages is asked too, whatever the provider's match of it says,
+     * because the provider's link to the TheTVDB episode Sonarr has the file on is its episode there,
+     * even where a title or a date names another, see {@see EpisodeMatchRun}. That is one request for
+     * each such episode, asked once and again only when Sonarr's episode changes or the answer ages.
+     *
      * @param non-empty-list<int> $titleIds
      * @param list<string> $from The provider types whose episode ids can be converted.
      * @param string $askedBefore An answer older than this is asked again.
@@ -463,14 +479,18 @@ class EpisodeMapRepository
         $allocator = new SqlPlaceholderAllocator();
         $titles = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
         $types = SqlFragment::inList('o.service', $from, $allocator);
+        /* sql-identifier: the bound lists are placeholder lists of this method, and listsFile() and the winning row subquery are literals built from constants */
         $rows = $this->runner->fetchAll(
-            "SELECT m.id, me.media_title_id, p.provider_id AS series_id, o.provider_id AS episode_id
-               FROM media_entries me
-               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service AND m.joined = 0 AND m.state <> 'person'
+            "SELECT m.id, me.media_title_id, p.provider_id AS series_id, o.provider_id AS episode_id, managed
+               FROM (SELECT me.*, (" . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . " IS NOT NULL
+                            AND EXISTS (SELECT 1 FROM media_entry_items lei JOIN media_files lmf ON lmf.media_item_id = lei.media_item_id AND lmf.deleted_at IS NULL
+                                         WHERE lei.media_entry_id = me.id AND " . MediaManagerWinningRow::listsFile('lmf.id') . ")) AS managed
+                       FROM media_entries me WHERE " . $titles->sql . ") me
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service AND m.state <> 'person'
+                AND (m.joined = 0 OR me.managed)
                JOIN metadataprovider_entry_matches o ON o.media_entry_id = me.id AND o.joined = 1 AND o.state IN ('sure', 'person') AND " . $types->sql . "
                JOIN metadataprovider_titles p ON p.media_title_id = me.media_title_id AND p.connection_id = :connection_id
-              WHERE " . $titles->sql . "
-                AND (m.converted_from IS NOT o.provider_id OR m.converted_at < :asked_before)
+              WHERE (m.converted_from IS NOT o.provider_id OR m.converted_at < :asked_before)
                 AND EXISTS (SELECT 1 FROM media_entry_items mei CROSS JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                              WHERE mei.media_entry_id = me.id)
               ORDER BY me.media_title_id, me.id",
@@ -490,12 +510,15 @@ class EpisodeMapRepository
         $free = [];
         foreach ($rows->getValue() as $row) {
             $titleId = RowCast::int($row['media_title_id'] ?? null);
-            $free[$titleId] ??= $this->listsAFreeEpisode($titleId, $service, $connectionId);
-            if ($free[$titleId] instanceof Result) {
-                return $free[$titleId];
+            $managed = RowCast::int($row['managed'] ?? null) === 1;
+            if (!$managed) {
+                $free[$titleId] ??= $this->listsAFreeEpisode($titleId, $service, $connectionId);
+                if ($free[$titleId] instanceof Result) {
+                    return $free[$titleId];
+                }
             }
             $perTitle[$titleId] = ($perTitle[$titleId] ?? 0) + 1;
-            if ($free[$titleId] && $perTitle[$titleId] <= SettingsRegistry::EPISODE_ID_CONVERSIONS_PER_TITLE) {
+            if (($managed || $free[$titleId] === true) && $perTitle[$titleId] <= SettingsRegistry::EPISODE_ID_CONVERSIONS_PER_TITLE) {
                 $due[] = [
                     'matchId'   => RowCast::int($row['id'] ?? null),
                     'seriesId'  => RowCast::string($row['series_id'] ?? null),
@@ -577,7 +600,9 @@ class EpisodeMapRepository
 
     /**
      * Deletes the automatic matches of the series among these whose provider holds no episodes any
-     * longer, with the counts of its orders that were read from them. A person's answers stay.
+     * longer, with the counts of its orders that were read from them. A person's answers stay, and an
+     * answer set aside for a file Sonarr manages becomes the file's answer again, because no match of
+     * Sonarr's episode is left to stand in its place.
      *
      * @param non-empty-list<int> $titleIds
      * @param list<string> $services Every provider type that could hold them.
@@ -618,6 +643,19 @@ class EpisodeMapRepository
             }
             foreach (array_chunk($found->getValue(), 500) as $ids) {
                 $list = SqlFragment::inList('id', $ids, new SqlPlaceholderAllocator());
+                // An answer set aside for a file Sonarr manages is a person's, so it stays as their answer.
+                $kept = $this->runner->execute(
+                    "UPDATE metadataprovider_entry_matches SET state = 'person', provider_id = json_extract(set_aside_answer_json, '$[0]'),
+                            provider_ids_json = CASE WHEN json_array_length(set_aside_answer_json) > 1 THEN set_aside_answer_json END, proofs_json = NULL,
+                            joined = json_array_length(set_aside_answer_json) > 0, set_aside_answer_json = NULL, updated_at = :now
+                      WHERE set_aside_answer_json IS NOT NULL AND json_valid(set_aside_answer_json) AND " . $list->sql,
+                    $list->bindings + [':now' => [DbClock::now(), SQLITE3_TEXT]],
+                    'episode map answers kept',
+                    LogCategory::forClass(self::class),
+                );
+                if ($kept->isFailure()) {
+                    return $kept;
+                }
                 $done = $this->runner->execute("DELETE FROM metadataprovider_entry_matches WHERE state <> 'person' AND " . $list->sql, $list->bindings, 'episode map forget', LogCategory::forClass(self::class));
                 if ($done->isFailure()) {
                     return $done;
@@ -724,13 +762,29 @@ class EpisodeMapRepository
     }
 
     /**
-     * Takes back a person's answers for a series, or for one entry of it. The next rebuild matches
-     * them again.
+     * Takes back a person's answers for a series, or for one entry of it, the answers set aside for
+     * the files Sonarr manages with them. The next rebuild matches them again.
      *
      * @return Result<int>
      */
     public function clearAnswers(int $titleId, string $service, ?int $entryId = null): Result
     {
+        $setAside = $this->runner->execute(
+            'UPDATE metadataprovider_entry_matches SET set_aside_answer_json = NULL, updated_at = :now
+              WHERE service = :service AND set_aside_answer_json IS NOT NULL AND media_entry_id IN (SELECT id FROM media_entries WHERE media_title_id = :media_title_id)'
+                . ($entryId === null ? '' : ' AND media_entry_id = :media_entry_id'),
+            [
+                ':service'        => [$service, SQLITE3_TEXT],
+                ':media_title_id' => [$titleId, SQLITE3_INTEGER],
+                ':now'            => [DbClock::now(), SQLITE3_TEXT],
+            ] + ($entryId === null ? [] : [':media_entry_id' => [$entryId, SQLITE3_INTEGER]]),
+            'episode map answers set aside clear',
+            LogCategory::forClass(self::class),
+        );
+        if ($setAside->isFailure()) {
+            return $setAside;
+        }
+
         return $this->runner->execute(
             "UPDATE metadataprovider_entry_matches SET state = 'none', provider_id = NULL, provider_ids_json = NULL, joined = 0, updated_at = :now
               WHERE service = :service AND state = 'person' AND media_entry_id IN (SELECT id FROM media_entries WHERE media_title_id = :media_title_id)"
@@ -753,7 +807,7 @@ class EpisodeMapRepository
     public function storedMatches(int $titleId): Result
     {
         $rows = $this->runner->fetchAll(
-            'SELECT m.media_entry_id, m.service, m.state, m.provider_id, m.provider_ids_json, m.proofs_json, m.joined, m.converted_from, m.converted_id, m.converted_at
+            'SELECT m.media_entry_id, m.service, m.state, m.provider_id, m.provider_ids_json, m.proofs_json, m.joined, m.converted_from, m.converted_id, m.converted_at, m.set_aside_answer_json
                FROM media_entries me JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id
               WHERE me.media_title_id = :media_title_id',
             [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
@@ -787,8 +841,8 @@ class EpisodeMapRepository
             foreach ($given as $entryId => $rows) {
                 foreach ($step->isFailure() ? [] : $rows as $row) {
                     $step = $this->runner->execute(
-                        'INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, converted_from, converted_id, converted_at, created_at, updated_at)
-                         VALUES (:media_entry_id, :service, :state, :provider_id, :provider_ids_json, :proofs_json, :joined, :converted_from, :converted_id, :converted_at, :now, :now)',
+                        'INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, converted_from, converted_id, converted_at, set_aside_answer_json, created_at, updated_at)
+                         VALUES (:media_entry_id, :service, :state, :provider_id, :provider_ids_json, :proofs_json, :joined, :converted_from, :converted_id, :converted_at, :set_aside_answer_json, :now, :now)',
                         [
                             ':media_entry_id'    => [$entryId, SQLITE3_INTEGER],
                             ':service'           => [RowCast::string($row['service'] ?? null), SQLITE3_TEXT],
@@ -800,6 +854,7 @@ class EpisodeMapRepository
                             ':converted_from'    => self::text(RowCast::nullableString($row['converted_from'] ?? null)),
                             ':converted_id'      => self::text(RowCast::nullableString($row['converted_id'] ?? null)),
                             ':converted_at'      => self::text(RowCast::nullableString($row['converted_at'] ?? null)),
+                            ':set_aside_answer_json' => self::text(RowCast::nullableString($row['set_aside_answer_json'] ?? null)),
                             ':now'               => [DbClock::now(), SQLITE3_TEXT],
                         ],
                         'episode map match carried',
@@ -857,7 +912,7 @@ class EpisodeMapRepository
                     return false;
                 }
                 foreach ($write->matches as $entryId => $match) {
-                    $saved = $this->saveMatch($entryId, $write->title->service, $match, $now);
+                    $saved = $this->saveMatch($entryId, $write->title->service, $match, $now, isset($write->setAside[$entryId]));
                     if ($saved->isFailure()) {
                         $failure = $saved;
 
@@ -879,18 +934,29 @@ class EpisodeMapRepository
         return Result::successWithArray(['written' => $written, 'stale' => array_values($stale)], 'Episode map written.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** @return Result<int> */
-    private function saveMatch(int $entryId, string $service, EpisodeMatch $match, string $now): Result
+    /**
+     * Writes one match. A person's answer is never written over, except for a file Sonarr manages,
+     * whose answer `$setAside` moves to `set_aside_answer_json` as the match takes its place. A
+     * person's answer written back, as for a file Sonarr no longer lists, takes the place of the one
+     * set aside.
+     *
+     * @return Result<int>
+     */
+    private function saveMatch(int $entryId, string $service, EpisodeMatch $match, string $now, bool $setAside = false): Result
     {
         $proofs = EpisodeProof::labelsOf($match->proofs);
-
         return $this->runner->execute(
             "INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at)
              VALUES (:media_entry_id, :service, :state, :provider_id, :provider_ids_json, :proofs_json, :joined, :now, :now)
              ON CONFLICT (media_entry_id, service) DO UPDATE SET state = excluded.state, provider_id = excluded.provider_id,
-                    provider_ids_json = excluded.provider_ids_json, proofs_json = excluded.proofs_json, joined = excluded.joined, updated_at = excluded.updated_at
-              WHERE metadataprovider_entry_matches.state <> 'person'",
+                    provider_ids_json = excluded.provider_ids_json, proofs_json = excluded.proofs_json, joined = excluded.joined, updated_at = excluded.updated_at,
+                    set_aside_answer_json = CASE
+                        WHEN :set_aside = 1 AND metadataprovider_entry_matches.state = 'person' THEN COALESCE(metadataprovider_entry_matches.provider_ids_json, CASE WHEN metadataprovider_entry_matches.provider_id IS NULL THEN '[]' ELSE json_array(metadataprovider_entry_matches.provider_id) END)
+                        WHEN excluded.state = 'person' THEN NULL
+                        ELSE metadataprovider_entry_matches.set_aside_answer_json END
+              WHERE metadataprovider_entry_matches.state <> 'person' OR :set_aside = 1",
             [
+                ':set_aside'         => [$setAside ? 1 : 0, SQLITE3_INTEGER],
                 ':media_entry_id'    => [$entryId, SQLITE3_INTEGER],
                 ':service'           => [$service, SQLITE3_TEXT],
                 ':state'             => [$match->state->value, SQLITE3_TEXT],

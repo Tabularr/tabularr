@@ -130,12 +130,13 @@ The notification appears under Notifications in Home Assistant's sidebar, titled
 
 | The sensor reads | Because |
 |---|---|
-| `ok` | {page:Settings.Status} lists no problem, though it may list a reminder, such as no password set |
+| `ok` | Every check of {page:Settings.Status} ran and it lists no problem, though it may list a reminder, such as no password set |
+| `not_checked` | {page:Settings.Status} lists no problem, but a check could not run, so nobody knows that all is well. The page lists that check in gray |
 | `warning` or `error` | {page:Settings.Status} lists a problem, and this is the worst of them |
 | `unknown` | Tabularr answered without its health, such as `401` when the token is wrong. Home Assistant's log names the status |
 | `unavailable` | Tabularr did not answer, because it is stopped or the address is wrong |
 
-Each of the last three counts as not `ok`, so the alert also fires when Tabularr stops answering. A new install with no password reads `ok`, because no password set is a reminder rather than a problem, as [Uptime monitors](uptime-monitors.md) explains.
+Each row but the first counts as not `ok`, so the alert also fires when a check could not run and when Tabularr stops answering. A new install with no password reads `ok`, because no password set is a reminder rather than a problem, as [Uptime monitors](uptime-monitors.md) explains.
 
 > [!NOTE]
 > **Tabularr can send its own notifications too.** It tells Discord, ntfy, or a script about a failed task or a new health issue, as [Notifications](notifications.md) says. Only a monitor such as this sensor can tell you that Tabularr itself stopped.

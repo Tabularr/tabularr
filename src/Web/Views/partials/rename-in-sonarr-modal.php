@@ -13,14 +13,16 @@ use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * Rename in Sonarr, which an Episode Matching card's Sonarr panel opens: each file of the series
+ * Rename in Sonarr, which the button beside an Episode Matching card's warning of the files named
+ * for other episodes opens, above the card's table: each file of the series
  * named for another episode than the one Sonarr has it under, as a name change, its name now over
  * the one Sonarr would give it, from Sonarr's rename preview. A file whose name Sonarr keeps stays
  * in the list, and the Rename button names how many files Sonarr renames. The dialog is as wide as
- * the longest name, as Bulk Rename is. Where the list is empty, a sentence says why in a compact
+ * the longest name, as Bulk Rename is, and only the list scrolls, filling the height the dialog has,
+ * so the sentence under it and the buttons stay in view. Where the list is empty, a sentence says why in a compact
  * dialog and only Close is left. After Rename, the dialog says the task is queued in place of the
- * list, so the page under it stays as it was, and puts that line in the Sonarr panel of the series'
- * card too, marked as waiting, so the card is drawn again in its place with the new names when a
+ * list, so the page under it stays as it was, and puts that line beside the warning's Rename in
+ * Sonarr on the series' card too, marked as waiting, so the card is drawn again in its place with the new names when a
  * task ends, through the live update that a task ended.
  *
  * @var int $titleId
@@ -42,7 +44,8 @@ $listed = $queued === '' && $preview->emptyText() === '';
                 <?= ModalChrome::close('Close', ['data-action' => 'modal.remove']) ?>
             </div>
         </div>
-        <div class="modal-body modal-body--scrollable">
+        <?php // A list of files scrolls alone and fills the height the dialog has, so the sentence under it and the buttons stay in view with one scrollbar.?>
+        <div class="modal-body <?= $listed ? 'eo-rename__body' : 'modal-body--scrollable' ?>">
             <?php if ($queued !== ''): ?>
                 <?= InlineStatus::html($queued, StatusTone::Success, attributes: ['role' => 'status']) ?>
             <?php elseif ($preview->emptyText() !== ''): ?>
@@ -54,7 +57,7 @@ $listed = $queued === '' && $preview->emptyText() === '';
                         <div class="eo-rename__file" role="listitem"><div class="name-change"><div><?= ViewEscape::name($row->nameNow) ?></div><?php if ($row->newName === ''): ?><div class="name-change__kept"><?= ViewEscape::escape($row->newNameText()) ?></div><?php else: ?><div><?= ViewEscape::name($row->newName) ?></div><?php endif; ?></div></div>
                     <?php endforeach; ?>
                 </div>
-                <p class="eo-rename__watch"><?= ViewEscape::escape(RenameInSonarrPreview::WATCH_FIRST) ?></p>
+                <p class="eo-rename__does"><?= ViewEscape::escape(RenameInSonarrPreview::RENAMES) ?></p>
             <?php endif; ?>
             <?php if ($error !== ''): ?>
                 <?= InlineStatus::error($error) ?>
@@ -72,5 +75,5 @@ $listed = $queued === '' && $preview->emptyText() === '';
     </div>
 </div>
 <?php if ($queued !== ''): ?>
-<div hx-swap-oob="innerHTML:#episode-card-<?= (int) $titleId ?> [data-reach=manager] [data-reach-status]"><?= InlineStatus::html('Rename Files in Media Manager is queued for the files named for other episodes.', StatusTone::Success, small: true, attributes: ['role' => 'status', 'data-order-waiting' => '']) ?></div>
+<div hx-swap-oob="innerHTML:#episode-card-<?= (int) $titleId ?> [data-named-otherwise] [data-reach-status]"><?= InlineStatus::html('Rename Files in Media Manager is queued for the files named for other episodes.', StatusTone::Success, small: true, attributes: ['role' => 'status', 'data-order-waiting' => '']) ?></div>
 <?php endif; ?>

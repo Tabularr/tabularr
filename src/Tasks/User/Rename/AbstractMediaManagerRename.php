@@ -354,6 +354,12 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         }
     }
 
+    /** Whether the batch that ran last renamed a file, in Sonarr or Radarr or in the app. */
+    protected function renamedAny(): bool
+    {
+        return $this->renamedAny;
+    }
+
     #[\Override]
     protected function afterBatch(BatchContext $batch): void
     {

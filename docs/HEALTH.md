@@ -77,7 +77,16 @@ process at any time, and a cached all-clear would hide it until an unrelated set
 The expensive part of the tool check, a `PATH` walk and one version spawn per tool, is cached
 inside `ToolAvailability`, so the badge pays for it once per cache generation, and again when a
 program Tabularr installed changes, because the cache key carries each one's size and time. A
-cached location whose program is gone or empty since counts as no location.
+cached location whose program is gone or empty since counts as no location, and a version check
+is stored under the program's size and time as well as its path, so a program emptied or replaced
+where it was found is checked again. What Tabularr reads of the programs' files stands for
+`SettingsRegistry::TOOL_FILES_CHECK_SECONDS`, because a page asks about the tools dozens of times.
+A program that is there and empty is named as an empty file rather than as not installed, and a
+package whose copy Tabularr installed is named as missing the programs that are gone from it. The
+field of that program on Settings, Media Tools shows the same sentence, through
+`ToolAvailability::emptyProgramSentence()`, so the page that Set Its Location opens agrees with
+Status, and where the system provides the tools that page gives the package manager's command that
+installs the package again, because the command that installs it does nothing for one installed.
 
 ### An issue
 

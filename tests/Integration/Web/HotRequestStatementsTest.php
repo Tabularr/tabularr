@@ -88,6 +88,11 @@ final class HotRequestStatementsTest extends TestCase
      * find, because the request reads the change marks once and gives them to every kept read until
      * it writes, see {@see \App\Core\Database\Changes\ConnectionChangeProbe::holdingMarks()},
      * which took three statements from each kept read after the first.
+     * The media panel of a series rose by five when steady and by six on the second worker, which
+     * checks the plan of a statement the first time it runs it, because its menu opens the series'
+     * card on Episode Matching whether or not a media server holds the series, so it reads where
+     * the card stands: the stored groups with what a read adds to the owed ones, the series' group,
+     * and its IDs, which {@see \App\Web\Services\EpisodeMatchingPlaces::of()} reads.
      *
      * The Folder view reads the files of each folder its block lists with one statement, prepared
      * once and run again for each folder, so its first block, which lists a hundred folders of one
@@ -105,7 +110,7 @@ final class HotRequestStatementsTest extends TestCase
         'metadata matches' => ['steady' => 52, 'secondWorker' => 54],
         'metadata matches menu' => ['steady' => 23, 'secondWorker' => 23],
         'title page' => ['steady' => 86, 'secondWorker' => 90],
-        'media panel' => ['steady' => 21, 'secondWorker' => 28],
+        'media panel' => ['steady' => 26, 'secondWorker' => 34],
         'search' => ['steady' => 14, 'secondWorker' => 17],
     ];
 

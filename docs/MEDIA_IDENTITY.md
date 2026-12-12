@@ -528,7 +528,8 @@ still places files on. The task runs `MovedTitleFold`, in one transaction:
 2. The old title takes the new title's manual tags, with the pushes they owe, its hidden links,
    the rule tags a person removed from it, its kept folder name where it holds none, each part of its
    metadata choices that the old title did not choose, each part of its provider choices that the
-   old title holds none of, and a person's episode matches where it holds none. The parts of a provider choice are the match
+   old title holds none of, and a person's episode matches where it holds none, with the choices set aside
+   while Sonarr manages the file. The parts of a provider choice are the match
    decision, which is a confirmed match or the decision that the provider does not hold the title,
    the episode order, and the hiding from Metadata Matches. The match decision is carried first, and
    the episode order only when the old title's confirmed record is then the one the order was

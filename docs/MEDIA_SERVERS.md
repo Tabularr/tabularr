@@ -362,10 +362,12 @@ check all read it.
 
 Library paths that cannot be read are no answer, never paths that name no server, because
 `LibraryPathCache::getAll()` returns the failure and keeps only a read that worked. A sync then
-fails the connection's pass before it reads the server, so it writes no row and neither clears nor
-records the no-match verdict. The owed reads end, record, and move no row, the folder watch status
-keeps what it found earlier, the no-match health check shows its Not checked row, and a scan leaves
-no media server out.
+ends the connection's pass before it reads the server, as a paused pass ends, so it writes no row,
+neither clears nor records the no-match verdict, and the sync task's result says that Tabularr could
+not read its library paths. The next sync reads the paths again. The owed reads end, record, and
+move no row, the folder watch status turns Unknown, as it does when the server's libraries cannot be
+read, because a status found earlier would read as what Test Connection found, the no-match health
+check shows its Not checked row, and a scan leaves no media server out.
 
 A check mark is the user's permission. The server's own library folders still narrow it, because one
 path can be held only in part by a server: a library path `Videos` can hold `Videos/Movies` on
@@ -1219,7 +1221,7 @@ for Jellyfin and Emby, whose differences [Jellyfin and Emby display orders](#jel
 | `WatchMarkMoves` | Says where the watch marks go in a change. |
 | `EpisodeOrderRunner` | Saves, sets, reads the series once, compares, and puts back, one series after another. A pin in one library saves nothing, because it moves no episode. Each series' line goes to the run's log through the `ResultHandler` as well as to the progress line, and names every file `OrderShown` counts, because the closing line names only the first series of each kind and says that the log names the rest. |
 | `OrderShown` | Says what one read of the server right after the change shows: the files the server's own list of the order puts at another episode or leaves out, which the dialog named before the change and the run counts in its closing message and names in its log, and the files the server did not show as that list gives them yet. Nothing waits for the server, because what it will show is known from its own list before the change. |
-| `OrderFollowUps` | Reads again each series with files that waited, in Finish Media Server Reads at the owed reads' times of `MEDIASERVER_OWED_READ_DELAYS_SECONDS`, 1, 5, and 15 minutes after the change, from `runtime.mediaserver_order_follow_ups` (`OrderFollowUpRepository`). A file the server shows as its list gives it leaves the wait, and a file it still shows otherwise after the last read is named in the series' outcome as a warning and logged with the series' title and year. Jellyfin and Emby number each episode by its file, so `ServerEpisode::isSameAs()` takes an episode they hold under no GUID of TMDB or TheTVDB for the one the list gives at its number where an ID both hold agrees, such as an IMDb ID Jellyfin keeps alone, or where its title names that episode, as the file name Emby shows for a series it matched to nothing does, or where a date within two days agrees and no ID or title names another. The *Shows Now* column of Set Episode Order judges such an episode the same way through `ShownAs::of()`, so the dialog and the follow-up agree. Each read also has the app read the series' titles again, and a run that read a series publishes `ProviderMatchesChangedEvent` with `redraw` for it, as the run that set the order does, so an open Episode Matching page draws the series' card again with what the server shows now. A run of Finish Media Server Reads that leaves a series to read later waits in the queue through `RunWait` until the next read falls due, so the whole wait is one row of the task history. |
+| `OrderFollowUps` | Reads again each series with files that waited, in Finish Media Server Reads at the owed reads' times of `MEDIASERVER_OWED_READ_DELAYS_SECONDS`, 1, 5, and 15 minutes after the change, from `runtime.mediaserver_order_follow_ups` (`OrderFollowUpRepository`). While a read is owed, the Episode Matching card's cell of that series and server, its dialog, and its warning line say the server is still applying the order and when Tabularr reads the series again, and count nothing, because `EpisodeOrderReview::applyingOrders()` reads the owed reads through `OrderFollowUpRepository::nextReads()`. A file the server shows as its list gives it leaves the wait, and a file it still shows otherwise after the last read is named in the series' outcome as a warning and logged with the series' title and year. Jellyfin and Emby number each episode by its file, so `ServerEpisode::isSameAs()` takes an episode they hold under no GUID of TMDB or TheTVDB for the one the list gives at its number where an ID both hold agrees, such as an IMDb ID Jellyfin keeps alone, or where its title names that episode, as the file name Emby shows for a series it matched to nothing does, or where a date within two days agrees and no ID or title names another. The *Shows Now* column of Set Episode Order judges such an episode the same way through `ShownAs::of()`, so the dialog and the follow-up agree. Each read also has the app read the series' titles again, and a run that read a series publishes `ProviderMatchesChangedEvent` with `redraw` for it, as the run that set the order does, so an open Episode Matching page draws the series' card again with what the server shows now. A run of Finish Media Server Reads that leaves a series to read later waits in the queue through `RunWait` until the next read falls due, so the whole wait is one row of the task history. |
 | `OrderChangeRepository` | Keeps the last change of each show in `mediaserver_order_changes`, which Undo writes back. |
 | `OrderOutcome` | Says what a Set did of one series: the watch marks, then what `OrderShown` found. Its `kind` is a warning only for a fault of the run, while its `rowKind()`, the tone Set in Media Servers draws the row in, is a warning also when the server's list puts files at another episode, because a person has to look at those files. |
 | `KeptOrderRepository` | Keeps what the dialog read of each series, and each metadata service listing, in `runtime.db`. |
@@ -1274,9 +1276,11 @@ while another step shows, so Back keeps its scroll and every check and choice.
   series' read to the debug log through `TimedShowOrders`. CODING_STANDARDS "Expensive reads" has the rule,
   and `RequestsReadNoAccountOneByOneTest` refuses a per-account reader on a web request.
 - `ShownAs` judges a file by what the media manager and the sure matches of the episode map say it holds. The merged
-  name is no evidence, because the media server may have given it. A file whose own name names another episode
-  than Sonarr's, which no person decided yet, is Not known, because `HeldEpisode::$disputed` holds the episode
-  its name gives, and *File Holds* names both, such as "The Quicksand Girlfriend or Bo Fight".
+  name is no evidence, because the media server may have given it. A file Sonarr manages holds the episode Sonarr
+  has it on, whatever its own name says, so *File Holds* gives Sonarr's title, and a server that shows the episode
+  an out-of-date name gives shows the wrong episode. A file Sonarr does not manage whose own name names another
+  episode than Sonarr's, which no person decided yet, is Not known, because `HeldEpisode::$disputed` holds the
+  episode its name gives, and *File Holds* gives the file's own title.
 - Plex can show an episode under an older GUID than its service lists. `ServerEpisode::isSameAs()`
   compares the provider IDs then.
 - Plex carries a mark by GUID, season by season, lowest first. A file that takes a GUID a file of a later season
@@ -1306,6 +1310,13 @@ while another step shows, so Back keeps its scroll and every check and choice.
   `KeptShowOrders` refuses `setOrder()` and `refresh()`. The run forgets the kept read of each series
   right before it asks the server to change its order, because the dialog sends the order a kept summary
   names for a series on a page it does not show.
+- A kept read names each file by the path the server gave when it was read, and Plex's fingerprint does not
+  change when a file is renamed, so a rename makes the read match no file of the series. A sync forgets the
+  read of a series when `MediaServerSatelliteWriter::writeFiles()` sees a file of it at a path the read does
+  not hold: `MediaServerKeptReadWatch`, which each `MediaServerSyncRun` carries, reads the paths of the
+  connection's kept reads once, from `KeptOrderRepository::keptPaths()`, and tells each read out of date
+  once. Rename Files in Media Manager forgets the kept reads of the series of every file it renamed, on
+  every connection, through `KeptOrderRepository::forgetSeriesOf()`.
 - A kept summary is what the dialog drew of a series in one order, which counts its filters and sends a
   series from a page it does not show. A summary of Closest Order of Each Series is kept under the provider and the order
   Tabularr counted as the closest when it was drawn (`OrderTarget::summaryKey()`), so a summary drawn

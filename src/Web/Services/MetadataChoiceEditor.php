@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Config\Model\MediaKind;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -48,6 +49,7 @@ readonly class MetadataChoiceEditor
         private MetadataMergeService $merge,
         private CachedTitleArtwork $artwork,
         private OwedProviderFetches $owed,
+        private EpisodeMatchingPlaces $places,
         private ResultHandler $resultHandler,
     ) {}
 
@@ -67,11 +69,14 @@ readonly class MetadataChoiceEditor
             return $changes;
         }
         $first = $titles[(int) array_key_first($titles)];
+        // One series opens its card on Episode Matching, where its order is changed, so only then is
+        // its place read, whether or not a provider Tabularr can use offers an order of it.
+        $places = count($titles) === 1 && $first->kind === MediaKind::Series ? $this->places->of([$first->id])->log($this->resultHandler, __METHOD__) : null;
 
         return Result::successWithObject(new MetadataChoicesDialog(
             array_keys($titles),
             count($titles) === 1 ? $first->caption() : CountFormatter::withNoun(count($titles), 'title', 'titles'),
-            $this->fields->of($titles, $current, $orders),
+            $this->fields->of($titles, $current, $orders, $places?->isSuccess() === true ? $places->getValue()[$first->id] ?? null : null),
             $changes->getValue(),
         ), 'Metadata choices read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }

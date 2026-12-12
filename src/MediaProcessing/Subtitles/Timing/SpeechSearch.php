@@ -35,12 +35,19 @@ final readonly class SpeechSearch
      * @param list<int> $starts The spoken lines' starts in milliseconds, in the order of the cue list.
      * @param list<int> $ends The spoken lines' ends in milliseconds.
      * @param list<int> $positions Each spoken line's position in the cue list.
+     * @param int $unchangedMs How near no change an answer is left as no change, as {@see SpeechAligner::UNCHANGED_MS} says.
+     * @param list<int> $lineStartsMs Every line's start in milliseconds, by its position in the cue
+     *     list, when the lines are on one disc, so {@see parts()} gives a line that is no spoken line
+     *     the part of the spoken line nearest it in time. Empty gives it the part of the next spoken
+     *     line in the file.
      */
     public function __construct(
         private SpeechSignals $signals,
         private array $starts,
         private array $ends,
         private array $positions,
+        private int $unchangedMs = SpeechAligner::UNCHANGED_MS,
+        private array $lineStartsMs = [],
     ) {}
 
     /**
@@ -325,6 +332,7 @@ final readonly class SpeechSearch
             array_map(fn(int $i): int => $this->starts[$i], $order),
             array_map(fn(int $i): int => $this->ends[$i], $order),
             array_map(fn(int $i): int => $this->positions[$i], $order),
+            $this->unchangedMs,
         );
     }
 
@@ -1124,7 +1132,7 @@ final readonly class SpeechSearch
     }
 
     /**
-     * Whether the whole file's best shift is no change, within {@see SpeechAligner::UNCHANGED_MS}
+     * Whether the whole file's best shift is no change, within the window of no change
      * at no speed change and with at least {@see SpeechAligner::UNCHANGED_RATIO}. Another video's
      * subtitle lands its best shift that near no change too rarely to be taken for a right one.
      *
@@ -1133,13 +1141,13 @@ final readonly class SpeechSearch
     private function bestIsNoChange(array $whole): bool
     {
         return $whole['factor'] === 1.0
-            && abs($whole['offsetMs']) <= SpeechAligner::UNCHANGED_MS
+            && abs($whole['offsetMs']) <= $this->unchangedMs
             && $whole['ratio'] >= SpeechAligner::UNCHANGED_RATIO;
     }
 
     /**
      * Whether the answer is one piece at no speed change that moves the lines by at most
-     * {@see SpeechAligner::UNCHANGED_MS}, which is within the error of the speech signal, because
+     * the window of no change, {@see SpeechAligner::UNCHANGED_MS} or a check's narrower one, which is within the error of the speech signal, because
      * the fine step puts a line on the onset of the speech, and a right subtitle shows a line a
      * little before it.
      *
@@ -1149,7 +1157,7 @@ final readonly class SpeechSearch
     {
         return count($pieces) === 1
             && $pieces[0]->factor === 1.0
-            && abs($pieces[0]->offsetMs) <= SpeechAligner::UNCHANGED_MS;
+            && abs($pieces[0]->offsetMs) <= $this->unchangedMs;
     }
 
     /**
@@ -1182,7 +1190,11 @@ final readonly class SpeechSearch
      * The pieces, which count spoken lines, as parts that count the lines of the cue list. A line
      * that is no spoken line belongs to the part of the next spoken line, and to the part before
      * it after the last one, except where spoken lines between two parts were taken out, which
-     * takes out every line between them too.
+     * takes out every line between them too. When every line's start is known, such a line, a sign
+     * or a song shown beside the dialogue, belongs instead to the part of the spoken line nearest
+     * it in time, and is taken out only when the spoken lines on both sides of it in time are,
+     * because an ASS subtitle lists its signs apart from its dialogue, and the next spoken line in
+     * the file can be minutes away from the sign.
      *
      * @param non-empty-list<SpeechPiece> $pieces
      * @return array{list<SubtitleSyncPart>, list<float>} The parts, and each part's ratio.
@@ -1219,6 +1231,9 @@ final readonly class SpeechSearch
             }
             $owner[$position] = $after === null ? $owner[$previous ?? 0] : (isset($pieceAt[$after]) ? $pieces[$pieceAt[$after]] : null);
         }
+        if ($this->lineStartsMs !== []) {
+            $owner = $this->ownersByTime($owner, $pieces, $pieceAt, $spokenAt);
+        }
 
         // Each piece hands over the lines it owns in the order of the file, numbered from 1,
         // and a piece that owns every line is the one part of the whole file.
@@ -1242,6 +1257,58 @@ final readonly class SpeechSearch
         }
 
         return [$parts, $ratios];
+    }
+
+    /**
+     * `$owner` with each line that is no spoken line given the piece of the spoken line nearest it
+     * in time, or of the other spoken line beside it in time when the nearest one is taken out, and
+     * no piece when both are taken out.
+     *
+     * @param array<int, SpeechPiece|null> $owner Each line's piece by its position, or null for a line taken out.
+     * @param non-empty-list<SpeechPiece> $pieces
+     * @param array<int, int> $pieceAt Each spoken line's piece by its position.
+     * @param array<int, int> $spokenAt The spoken lines' positions, as keys.
+     * @return array<int, SpeechPiece|null>
+     */
+    private function ownersByTime(array $owner, array $pieces, array $pieceAt, array $spokenAt): array
+    {
+        $spoken = [];
+        foreach (array_keys($spokenAt) as $position) {
+            $spoken[] = [$this->lineStartsMs[$position] ?? 0, $position];
+        }
+        sort($spoken);
+        $count = count($spoken);
+        foreach (array_keys($owner) as $position) {
+            if (isset($spokenAt[$position]) || $count === 0) {
+                continue;
+            }
+            $at = $this->lineStartsMs[$position] ?? 0;
+            // The first spoken line that starts after this line, so the one before it starts at or before it.
+            $low = 0;
+            $high = $count;
+            while ($low < $high) {
+                $mid = intdiv($low + $high, 2);
+                if ($spoken[$mid][0] <= $at) {
+                    $low = $mid + 1;
+                } else {
+                    $high = $mid;
+                }
+            }
+            $sides = [];
+            foreach ([$low - 1, $low] as $side) {
+                if ($side >= 0 && $side < $count && isset($pieceAt[$spoken[$side][1]])) {
+                    $sides[] = [abs($spoken[$side][0] - $at), $pieceAt[$spoken[$side][1]]];
+                }
+            }
+            if ($sides === []) {
+                $owner[$position] = null;
+                continue;
+            }
+            usort($sides, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
+            $owner[$position] = $pieces[$sides[0][1]];
+        }
+
+        return $owner;
     }
 
     /**

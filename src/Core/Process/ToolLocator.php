@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Core\Process;
 
+use App\Config\SettingsRegistry;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\SystemMonotonicClock;
+
 /**
  * Answers whether a program would run, without running it.
  *
@@ -38,6 +42,28 @@ final class ToolLocator
     private readonly ExecutableSearch $search;
 
     /**
+     * What {@see managedState()} last read, and when, which answers again until
+     * {@see SettingsRegistry::TOOL_FILES_CHECK_SECONDS} have passed.
+     *
+     * @var array{state: string, at: float}|null
+     */
+    private ?array $managedStateRead = null;
+
+    /**
+     * What {@see isStillRunnable()} read of each program, and when, under the same rule.
+     *
+     * @var array<string, array{runnable: bool, at: float}>
+     */
+    private array $runnableReads = [];
+
+    /**
+     * What {@see fileStamp()} read of each program, and when, under the same rule.
+     *
+     * @var array<string, array{stamp: array{size: int, modified: int}|null, at: float}>
+     */
+    private array $stampReads = [];
+
+    /**
      * @param list<string> $wellKnownDirectories Absolute directories, where a `%VAR%`
      *        placeholder is allowed. It defaults to
      *        {@see ExecutableSearch::WINDOWS_WELL_KNOWN_DIRS}, the one declaration of that
@@ -50,12 +76,14 @@ final class ToolLocator
      * depending on what the machine running it has. PHP-DI skips an optional parameter, so
      * production keeps the default list, which is the behavior wanted here. The managed-tools
      * port above is required for the opposite reason: skipping it would disable the probe
-     * rather than fall back to a default.
+     * rather than fall back to a default. The clock is optional for the same reason as the list,
+     * so a test can move it past the time a read of the programs' files stands.
      */
     public function __construct(
         private readonly ToolPathSettings $toolPaths,
         private readonly ManagedToolLocations $managedTools,
         private readonly array $wellKnownDirectories = ExecutableSearch::WINDOWS_WELL_KNOWN_DIRS,
+        private readonly MonotonicClock $clock = new SystemMonotonicClock(),
     ) {
         $this->search = new ExecutableSearch();
     }
@@ -91,8 +119,24 @@ final class ToolLocator
      * The state of the copies Tabularr installed, as each program's path, size and modification
      * time, so a cached answer of where the tools are can be keyed to it and found again as soon
      * as an antivirus empties or deletes one of them, or the copy is installed again.
+     *
+     * A read stands for {@see SettingsRegistry::TOOL_FILES_CHECK_SECONDS}, because every
+     * question about a tool asks for it, and a page asks dozens.
      */
     public function managedState(): string
+    {
+        $now = $this->clock->now();
+        if ($this->managedStateRead !== null && $now - $this->managedStateRead['at'] < SettingsRegistry::TOOL_FILES_CHECK_SECONDS) {
+            return $this->managedStateRead['state'];
+        }
+
+        $state = $this->readManagedState();
+        $this->managedStateRead = ['state' => $state, 'at' => $now];
+
+        return $state;
+    }
+
+    private function readManagedState(): string
     {
         $state = [];
         foreach (ExternalTool::cases() as $tool) {
@@ -110,14 +154,81 @@ final class ToolLocator
     /**
      * Whether a program found earlier is still there to run, which a cached answer is checked
      * against. A copy Tabularr installed must also hold something, because an antivirus can
-     * leave a file of 0 bytes where it removed the program.
+     * leave a file of 0 bytes where it removed the program. A read stands for
+     * {@see SettingsRegistry::TOOL_FILES_CHECK_SECONDS}, as {@see managedState()}'s does.
      */
     public function isStillRunnable(ToolLocation $location): bool
+    {
+        $now = $this->clock->now();
+        $key = $location->source->value . ':' . $location->path;
+        $read = $this->runnableReads[$key] ?? null;
+        if ($read !== null && $now - $read['at'] < SettingsRegistry::TOOL_FILES_CHECK_SECONDS) {
+            return $read['runnable'];
+        }
+
+        // Only the reads that still stand are kept, so a worker that lives for months holds
+        // one entry per program it asked about in the last moment and no more.
+        $this->runnableReads = array_filter(
+            $this->runnableReads,
+            static fn(array $kept): bool => $now - $kept['at'] < SettingsRegistry::TOOL_FILES_CHECK_SECONDS,
+        );
+        $runnable = $this->readStillRunnable($location);
+        $this->runnableReads[$key] = ['runnable' => $runnable, 'at' => $now];
+
+        return $runnable;
+    }
+
+    private function readStillRunnable(ToolLocation $location): bool
     {
         clearstatcache(true, $location->path);
 
         return $this->search->isRunnable($location->path)
             && ($location->source !== ToolSource::Managed || self::holdsSomething($location->path));
+    }
+
+    /**
+     * A program's size and modification time, or null when there is no file to read, which an
+     * answer about the program is stored under, so the answer is asked again once the program
+     * changes, as when an antivirus empties it. A read stands for
+     * {@see SettingsRegistry::TOOL_FILES_CHECK_SECONDS}, as {@see managedState()}'s does.
+     *
+     * @return array{size: int, modified: int}|null
+     */
+    public function fileStamp(string $path): ?array
+    {
+        $now = $this->clock->now();
+        $read = $this->stampReads[$path] ?? null;
+        if ($read !== null && $now - $read['at'] < SettingsRegistry::TOOL_FILES_CHECK_SECONDS) {
+            return $read['stamp'];
+        }
+
+        $this->stampReads = array_filter(
+            $this->stampReads,
+            static fn(array $kept): bool => $now - $kept['at'] < SettingsRegistry::TOOL_FILES_CHECK_SECONDS,
+        );
+        clearstatcache(true, $path);
+        $size = is_file($path) ? @filesize($path) : false;
+        $modified = $size === false ? false : @filemtime($path);
+        $stamp = $size === false || $modified === false ? null : ['size' => $size, 'modified' => $modified];
+        $this->stampReads[$path] = ['stamp' => $stamp, 'at' => $now];
+
+        return $stamp;
+    }
+
+    /**
+     * The program of the copy Tabularr installed of this tool when it is there and empty, or
+     * null. The search passes such a copy by, so this is how the reason the tool cannot run says
+     * that its program is an empty file rather than that nothing was found. A tool with a typed
+     * path is never looked for there, so it has none.
+     */
+    public function emptiedManagedCopy(ExternalTool $tool): ?string
+    {
+        if ($this->toolPaths->configured($tool) !== '') {
+            return null;
+        }
+        $managed = $this->managedTools->pathFor($tool);
+
+        return $managed !== null && is_file($managed) && !self::holdsSomething($managed) ? $managed : null;
     }
 
     /** Whether a file holds anything, which a program an antivirus emptied does not. */

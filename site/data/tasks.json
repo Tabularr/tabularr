@@ -3908,6 +3908,50 @@
             "requires_one_of": [],
             "skips": []
         },
+        "2546dd68": {
+            "label": "Rebuild Episode Matches",
+            "description": "Every series that an earlier version of Tabularr matched to its episodes is matched again, from what Tabularr already stores, so its Episode Matching card shows what this version answers. Tabularr starts it by itself after an update that changed how it matches, and it asks no provider or server anything.",
+            "notice": "",
+            "category": "system",
+            "labels": [],
+            "scope": "system",
+            "class_file": "src/Tasks/System/RebuildEpisodeMatchesSystemTask.php",
+            "launch": {
+                "picker": false,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "system"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": []
+            },
+            "options": [
+                {
+                    "key": "run_time_limit_seconds",
+                    "label": "Time Limit Per Run",
+                    "type": "number",
+                    "description": "The task stops after this long, and the next run matches the rest. 0 means no limit.",
+                    "default": 3600,
+                    "min": 0,
+                    "unit": "seconds"
+                }
+            ],
+            "run_options": [],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": []
+        },
         "2b024fe0": {
             "label": "Fix Embedded Subtitles",
             "description": "The timing, line breaks, SDH placement, and pacing of the SRT tracks inside a video are fixed.",
@@ -4081,7 +4125,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Cleaning",
                     "folded": true
@@ -5469,7 +5513,7 @@
                 },
                 {
                     "reason": "The order does not hold {files}",
-                    "when": "The order does not list the episode of one of the series' files, or a file has no match or waits for your review. *Allow Partial Renames* renames the others."
+                    "when": "The order does not list the episode of one of the series' files, or a file has no match or Tabularr is not sure which episode it holds. *Allow Partial Renames* renames the others."
                 },
                 {
                     "reason": "A file's episodes are not next to each other in the order",
@@ -6834,7 +6878,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Fix Cleaning",
                     "folded": true
@@ -8289,7 +8333,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Text Corrections"
                 },
@@ -16451,10 +16495,6 @@
                     "when": "The file has the shorter name *Shorten Long Paths for Windows* gave it, and *Rename Shortened Files* is off, so Sonarr or Radarr is not asked to rename it."
                 },
                 {
-                    "reason": "A person chose another episode for the file than the one Sonarr has it under, so it keeps its name",
-                    "when": "A person chose, in *Compare Episodes*, another episode for the file than the one Sonarr has it under, and Sonarr's new name names Sonarr's episode, so the file keeps its name until it is moved to the chosen episode with Manage Episodes in Sonarr."
-                },
-                {
                     "reason": "No media manager title could be resolved",
                     "when": "No Sonarr or Radarr connection has a root folder over the title, or the one that does has no title at its folder. Its answer follows the reason."
                 },
@@ -16699,7 +16739,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Text Corrections"
                 },
@@ -17342,7 +17382,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Cleaning",
                     "folded": true

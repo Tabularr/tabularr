@@ -367,6 +367,16 @@ day after any other. [VIRTUAL_SCROLL.md](VIRTUAL_SCROLL.md#files-on-disk) has it
   When a row does not read, `HeldLibraries` answers with a failure rather than no hold, so the
   libraries stay on hold, the held panel says the hold could not be read, and the check shows
   its Not checked row, because a hold read as no hold would let a scan remove what it held back.
+  A record that holds the count of files the removal affects but no live total was cut short
+  while it was written, and `HeldConfigRemoval` reads it as a `HeldRecord` with no live total, so
+  it holds the libraries as a whole record does, and Settings, Status offers the same two answers
+  for it, because the removal they act on is measured again from `config.json` and the tables.
+  Its row gives the count it has and says that the share cannot be given, and either answer ends
+  the hold, because answering it retires the record.
+- A record whose removal `config.json` no longer makes holds nothing, and the held panel says that
+  the hold ends when Tabularr restarts. A start whose `config.json` matches the copy it last
+  synced skips the sync, so that start asks `HeldLibraries::isStale()` and retires such a record
+  itself, whole or without its live total.
 - A scan writes a warning log line, which is an Events row, and adds a clause to
   `ScanOutcomeSentence`, the one line a user reads on the job's history entry. It is first among
   the clauses, because it is the only one describing work the scan refused to do rather than work

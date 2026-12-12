@@ -171,6 +171,8 @@ class LibraryConfigSyncService implements LibraryProjection
 
         /** @var array{mtime: int, hash: string} $signature */
         if (!$force && $storedMtime === (int) $signature['mtime'] && $storedHash === (string) $signature['hash']) {
+            $this->retireStaleHold();
+
             return Result::noOp('Config file and database sync metadata already match.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -2079,6 +2081,22 @@ class LibraryConfigSyncService implements LibraryProjection
             'Config sync stopped: it would soft-delete ' . $assessment->describe() . '.',
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Retires the record of a held removal that config.json no longer makes, for a start that skips
+     * the sync because config.json matches the copy it last synced. A sync would retire it when it
+     * completes, and without this a record left in that state stayed on Settings, Status with
+     * nothing to answer, although the held panel says the hold ends when Tabularr restarts.
+     */
+    private function retireStaleHold(): void
+    {
+        $stale = $this->heldLibraries->isStale()->log($this->resultHandler, __METHOD__);
+        if ($stale->isFailure() || !$stale->getValue()) {
+            return;
+        }
+        $this->clearBlockedRemoval();
+        $this->logger->info('The Bulk Delete Guard no longer holds a removal, because config.json no longer removes a library.', LogCategory::forClass(self::class));
     }
 
     /** Forgets a refused removal once a sync or a save has written the libraries. */

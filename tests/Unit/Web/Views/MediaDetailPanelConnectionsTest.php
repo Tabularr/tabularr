@@ -82,6 +82,26 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         self::assertStringContainsString('data-title-edit-connections="[]"', $none);
     }
 
+    /**
+     * The title commands carry where the series' card stands on Episode Matching, which their Edit
+     * submenu opens in place of setting the series' order, or the sentence that says why there is
+     * none, and a title a media server with episode orders does not hold carries neither.
+     */
+    public function testTheTitleCommandsCarryThePlaceOfTheSeriesCardOnEpisodeMatching(): void
+    {
+        $place = \App\Web\Presenters\EpisodeMatchingPlace::of('needs', 'Show "A"', 2020, '10', '');
+        $why = \App\Web\Presenters\EpisodeMatchingPlace::of('', 'Show', 2020, '10', '');
+        $read = function (string $html): mixed {
+            self::assertSame(1, preg_match('/data-action="title-commands.open"[^>]*data-title-episode-matching="([^"]*)"/', $html, $match));
+
+            return json_decode(html_entity_decode($match[1] ?? '', ENT_QUOTES), true);
+        };
+
+        self::assertSame($place->toArray(), $read($this->renderDetail(['id' => 12, 'title' => 'Show', 'kind' => 'series'], titleEpisodeOrders: true, titleEpisodeMatching: $place->toArray())));
+        self::assertSame(['why' => \App\Web\Presenters\EpisodeMatchingPlace::NOT_LISTED], $read($this->renderDetail(['id' => 12, 'title' => 'Show', 'kind' => 'series'], titleEpisodeOrders: true, titleEpisodeMatching: $why->toArray())));
+        self::assertStringNotContainsString('data-title-episode-matching', $this->renderDetail(['id' => 12, 'title' => 'Show', 'kind' => 'series']));
+    }
+
     /** The options button sits before the title commands, so the commands are the outermost tool. */
     public function testTheTitleCommandsAreTheOutermostTool(): void
     {
@@ -1667,6 +1687,7 @@ final class MediaDetailPanelConnectionsTest extends TestCase
      * @param array<string, mixed> $detail
      * @param list<array{connection_id: int, name: string, type: string}> $titleEditConnections
      * @param array{files: int, volumes: int} $titleFolderCounts
+     * @param array{url: string, tooltip: string}|array{why: string}|null $titleEpisodeMatching
      */
     private function renderDetail(
         array $detail,
@@ -1678,6 +1699,8 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         ?FixedWritePolicy $writePolicy = null,
         ?DateFormatter $dateFormatter = null,
         ?\App\Web\Presenters\MetadataChoicesPanel $metadataChoices = null,
+        bool $titleEpisodeOrders = false,
+        ?array $titleEpisodeMatching = null,
     ): string {
         $prepared = \App\Web\Services\MediaDetailTextLists::fromDetail($detail)->log(new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()), __METHOD__);
         self::assertTrue($prepared->isSuccess());

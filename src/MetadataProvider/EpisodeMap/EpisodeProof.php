@@ -10,6 +10,7 @@ namespace App\MetadataProvider\EpisodeMap;
  * {@see agreeing()} counts the proofs that make a match sure. `Number` is never one of them, since
  * two sources may number different episodes alike, and `Conflict` refutes the match. `SonarrDiffers`
  * is none either, because it says what the merge takes of Sonarr and not why the match holds.
+ * `Sonarr` makes a match sure on its own, see {@see self::Sonarr}.
  */
 enum EpisodeProof: int
 {
@@ -42,9 +43,17 @@ enum EpisodeProof: int
 
     /**
      * The file's own name names this episode, and Sonarr another, so Sonarr's name, date, and plot are
-     * not the entry's. A media server that matched the file agrees with its name.
+     * not the entry's. A media server that matched the file agrees with its name. Only a file Sonarr
+     * does not manage has it, because a file Sonarr manages is on the episode Sonarr has it on.
      */
     case SonarrDiffers = 512;
+
+    /**
+     * Sonarr lists the file on this episode of TheTVDB's aired order, the only order Sonarr numbers
+     * by, so the match is sure: Sonarr's import is where a person checks which episode a file holds,
+     * and a file name that names another episode is out of date.
+     */
+    case Sonarr = 1024;
 
     /** How many agreeing proofs a mask holds. The two name proofs count as one. */
     public static function agreeing(int $mask): int
@@ -55,6 +64,19 @@ enum EpisodeProof: int
         }
 
         return $count;
+    }
+
+    /**
+     * Whether a mask holds a proof of which episode the file is that does not rest on a number: a
+     * name, a similar name, a date, an ID converted from another provider, or Sonarr's placement of
+     * the file, which a person checked when Sonarr imported it. A match on an order
+     * whose numbers its provider does not trust stays sure on one of these, see
+     * `EpisodeMapBuilder::doubted()`, and a media server's cell counts a sure match as proof by the
+     * same five, see `ShownEpisodeRepository::PROVED`.
+     */
+    public static function identifies(int $mask): bool
+    {
+        return ($mask & (self::Name->value | self::Similar->value | self::Date->value | self::ConvertedId->value | self::Sonarr->value)) !== 0;
     }
 
     /**
@@ -94,6 +116,7 @@ enum EpisodeProof: int
             self::Number      => 'Number',
             self::Conflict    => 'Conflict',
             self::SonarrDiffers => 'Sonarr Differs',
+            self::Sonarr      => 'Sonarr',
         };
     }
 

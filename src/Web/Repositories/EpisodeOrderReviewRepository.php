@@ -28,6 +28,7 @@ use App\Library\Extensions\FileTypeService;
 use App\Library\Identity\MediaItemKind;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MediaServer\Support\MediaServerWinningRow;
+use App\MetadataProvider\EpisodeMap\EpisodeProof;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGrouping;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupStore;
@@ -76,6 +77,42 @@ class EpisodeOrderReviewRepository
     public function groupsOf(EpisodeOrderGroupSnapshot $snapshot, array $titleIds): Result
     {
         return $this->store->groupsOf($snapshot, $titleIds);
+    }
+
+    /**
+     * The title, the year, and the TMDB and TheTVDB IDs of each of these series, by the series' ID,
+     * which a link to the series' card on Episode Matching searches by.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, array{title: string, year: int|null, tmdb: string, tvdb: string}>>
+     */
+    public function searchIds(array $titleIds): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithArray([], 'No series to look up.', LogLevel::Debug);
+        }
+        $in = SqlFragment::inList('id', $titleIds, new SqlPlaceholderAllocator());
+        $rows = $this->runner->fetchAll(
+            /* sql-identifier: the id list is bound */
+            'SELECT id, title, release_year, tmdb_id, tvdb_id FROM media_titles WHERE ' . $in->sql,
+            $in->bindings,
+            'series search IDs',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $found = [];
+        foreach ($rows->getValue() as $row) {
+            $found[RowCast::int($row['id'] ?? null)] = [
+                'title' => RowCast::string($row['title'] ?? null),
+                'year'  => RowCast::nullableInt($row['release_year'] ?? null),
+                'tmdb'  => trim(RowCast::string($row['tmdb_id'] ?? null)),
+                'tvdb'  => trim(RowCast::string($row['tvdb_id'] ?? null)),
+            ];
+        }
+
+        return Result::successWithArray($found, 'Series IDs read.', LogLevel::Debug);
     }
 
     /**
@@ -508,6 +545,54 @@ class EpisodeOrderReviewRepository
         }
 
         return Result::successWithArray($toReview, 'Files to review counted.', LogLevel::Debug);
+    }
+
+    /**
+     * How many files on disk of each of these series, the specials left out, have a match of each
+     * provider that waits for a person while only the file's episode number speaks for it: the match
+     * holds the Number proof and no name, similar name, date, or converted ID, see
+     * {@see EpisodeProof::identifies()}, and nothing contradicts it. These are the files that wait
+     * because TheTVDB marks the series' order as randomized, so its numbers prove nothing.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @return Result<array<int, array<string, int>>> By series, then by provider type.
+     */
+    public function filesKnownByNumberAlone(array $titleIds): Result
+    {
+        $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $proof = static fn(EpisodeProof $proof): array => ['"' . $proof->label() . '"', SQLITE3_TEXT];
+        $rows = $this->runner->fetchAll(
+            "SELECT me.media_title_id, m.service, COUNT(DISTINCT me.id) AS files
+               FROM media_entries me
+               JOIN media_volumes mv ON mv.id = me.media_volume_id AND mv.number <> 0
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.state = 'review'
+                AND instr(COALESCE(m.proofs_json, ''), :by_number) > 0
+                AND instr(COALESCE(m.proofs_json, ''), :by_name) = 0 AND instr(COALESCE(m.proofs_json, ''), :by_similar) = 0
+                AND instr(COALESCE(m.proofs_json, ''), :by_date) = 0 AND instr(COALESCE(m.proofs_json, ''), :by_converted) = 0
+                AND instr(COALESCE(m.proofs_json, ''), :by_conflict) = 0
+              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+                                                  WHERE mei.media_entry_id = me.id)
+              GROUP BY me.media_title_id, m.service',
+            $in->bindings + [
+                ':by_number'    => $proof(EpisodeProof::Number),
+                ':by_name'      => $proof(EpisodeProof::Name),
+                ':by_similar'   => $proof(EpisodeProof::Similar),
+                ':by_date'      => $proof(EpisodeProof::Date),
+                ':by_converted' => $proof(EpisodeProof::ConvertedId),
+                ':by_conflict'  => $proof(EpisodeProof::Conflict),
+            ],
+            'episode order files known by number alone',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $known = [];
+        foreach ($rows->getValue() as $row) {
+            $known[RowCast::int($row['media_title_id'] ?? null)][RowCast::string($row['service'] ?? null)] = RowCast::int($row['files'] ?? null);
+        }
+
+        return Result::successWithArray($known, 'Files known by number alone counted.', LogLevel::Debug);
     }
 
     /**

@@ -43,12 +43,13 @@ class HeldEpisodeRepository
 
     /**
      * The episodes of these files and of the others of their series, in each file's order. A series
-     * in two libraries of a media server is two series of the app.
+     * in two libraries of a media server is two series of the app. With `$read` each series is read
+     * once for the request that made it, however often it asks.
      *
      * @param list<string> $paths
      * @return Result<array<string, list<HeldEpisode>>> by path
      */
-    public function atPaths(array $paths): Result
+    public function atPaths(array $paths, ?HeldEpisodesRead $read = null): Result
     {
         $titleIds = [];
         foreach (array_chunk($paths, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
@@ -68,7 +69,7 @@ class HeldEpisodeRepository
         }
         $held = [];
         foreach (array_keys($titleIds) as $titleId) {
-            $of = $this->ofTitle($titleId);
+            $of = $read === null ? $this->ofTitle($titleId) : $read->ofTitle($titleId, $this->ofTitle(...));
             if ($of->isFailure()) {
                 return $of;
             }
@@ -79,18 +80,20 @@ class HeldEpisodeRepository
     }
 
     /**
-     * The episodes of each live file of a series, in the file's order. Where the file's own name
-     * names its episode and Sonarr's names another, Sonarr's name and date are of that other
-     * episode, so they are left out, as the guard leaves them out. Where no person decided yet which
-     * of the two the file holds, it holds Sonarr's episode or the one its name gives, and is not known.
+     * The episodes of each live file of a series, in the file's order. A file Sonarr manages holds
+     * the episode Sonarr has it on and is named by Sonarr's episode title. For a file Sonarr does not
+     * manage, whose own name names its episode where Sonarr's names another, Sonarr's name and date
+     * are of that other episode, so they are left out, as the guard leaves them out, and where no
+     * person chose its episode yet it is not known and named by the episode its file name gives.
      *
      * @return Result<array<string, list<HeldEpisode>>> by path
      */
     private function ofTitle(int $titleId): Result
     {
-        /* sql-identifier: entryWinningIdSubquery() is literal SQL */
+        /* sql-identifier: entryWinningIdSubquery() and listsFile() are literal SQL */
         $files = $this->runner->fetchAll(
-            'SELECT mf.file_path, mei.media_entry_id, mme.title AS manager_name, mme.release_date, mv.number AS season
+            'SELECT mf.file_path, mei.media_entry_id, mme.id AS manager_id, mme.title AS manager_name, mme.release_date, mv.number AS season,
+                    ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
                FROM media_items mi
                JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
                JOIN media_entry_items mei ON mei.media_item_id = mi.id
@@ -129,8 +132,9 @@ class HeldEpisodeRepository
             $manager = $of['sonarrDiffers'] ? ['name' => '', 'date' => ''] : ['name' => RowCast::string($row['manager_name'] ?? null), 'date' => RowCast::string($row['release_date'] ?? null)];
             $names = self::filled([$manager['name'], ...$of['names']]);
             $other = array_values(array_diff($disputed->getValue()[$entryId] ?? [], $names));
+            $managed = ($row['manager_id'] ?? null) !== null && RowCast::int($row['listed'] ?? null) === 1;
             $held[RowCast::string($row['file_path'] ?? null)][] = new HeldEpisode(
-                implode(' or ', self::filled([$names[0] ?? '', ...$other])),
+                $managed ? $names[0] ?? '' : $other[0] ?? $names[0] ?? '',
                 $names,
                 self::filled([$manager['date'], ...$of['dates']]),
                 array_map(self::filled(...), $of['ids']),
@@ -141,6 +145,10 @@ class HeldEpisodeRepository
                 $proved->getValue()[$entryId]['why'] ?? HeldEpisode::TO_CHECK,
                 $proved->getValue()[$entryId]['ids'] ?? [],
                 $proved->getValue()[$entryId]['whyNot'] ?? [],
+                // Sonarr's title stands for the file only where Sonarr manages the file, because a file it does not manage keeps its own name as its evidence.
+                $managed ? RowCast::string($row['manager_name'] ?? null) : null,
+                $entryId,
+                $managed,
             );
         }
 
@@ -152,42 +160,114 @@ class HeldEpisodeRepository
      * {@see ShownEpisodeRepository::KNOWN}: the names and dates of every episode a match names, its
      * ids, and whether a match says Sonarr names another episode than the file's own name.
      *
+     * The provider episodes of the series are read once and each match finds its own among them by
+     * service and provider id, because a join that seeks them for every match can only narrow them
+     * to the series, which then reads every episode of a long series once for each match. A match
+     * whose episodes the providers no longer list still counts, with no name or date.
+     *
      * @return Result<array<int, array{names: list<string>, dates: list<string>, ids: array<string, list<string>>, sonarrDiffers: bool}>> by entry
      */
     private function known(int $titleId): Result
     {
-        $rows = $this->runner->fetchAll(
-            'SELECT m.media_entry_id, m.service, m.provider_id, m.provider_ids_json, m.proofs_json, e.name, e.air_date
+        $matches = $this->runner->fetchAll(
+            'SELECT m.media_entry_id, m.service, m.provider_id, m.provider_ids_json, m.proofs_json
                FROM media_entries me
                JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.provider_id IS NOT NULL AND ' . ShownEpisodeRepository::KNOWN . '
-               LEFT JOIN metadataprovider_entries e ON e.media_title_id = me.media_title_id AND e.service = m.service
-                    AND e.provider_id IN (SELECT ids.value FROM json_each(COALESCE(m.provider_ids_json, json_array(m.provider_id))) ids)
               WHERE me.media_title_id = :title_id',
             [':title_id' => [$titleId, SQLITE3_INTEGER]] + ShownEpisodeRepository::knownBindings(),
             'known episodes of a series',
             LogCategory::forClass(self::class),
         );
-        if ($rows->isFailure()) {
-            return $rows;
+        if ($matches->isFailure()) {
+            return $matches;
+        }
+        $episodes = $this->providerEpisodes($titleId);
+        if ($episodes->isFailure()) {
+            return $episodes;
         }
         $differs = '"' . EpisodeProof::SonarrDiffers->label() . '"';
         $known = [];
-        foreach ($rows->getValue() as $row) {
+        foreach ($matches->getValue() as $row) {
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
-            $scheme = $this->titles->forType(RowCast::string($row['service'] ?? null))?->idScheme()->value ?? '';
-            $more = Json::decodeArrayOrEmpty(RowCast::string($row['provider_ids_json'] ?? null));
+            $service = RowCast::string($row['service'] ?? null);
+            $scheme = $this->titles->forType($service)?->idScheme()->value ?? '';
+            $idsJson = RowCast::nullableString($row['provider_ids_json'] ?? null);
+            $more = Json::decodeArrayOrEmpty($idsJson ?? '');
+            $found = [];
+            foreach (self::listedIds($idsJson, RowCast::string($row['provider_id'] ?? null)) as $id) {
+                $found += $episodes->getValue()[$service][$id] ?? [];
+            }
+            ksort($found);
             $known[$entryId] ??= ['names' => [], 'dates' => [], 'ids' => [], 'sonarrDiffers' => false];
-            $known[$entryId]['names'][] = RowCast::string($row['name'] ?? null);
-            $known[$entryId]['dates'][] = RowCast::string($row['air_date'] ?? null);
-            $known[$entryId]['ids'][$scheme] = [
-                ...$known[$entryId]['ids'][$scheme] ?? [],
-                RowCast::string($row['provider_id'] ?? null),
-                ...array_values(array_map(strval(...), array_filter($more, is_scalar(...)))),
-            ];
+            foreach ($found === [] ? [['name' => '', 'date' => '']] : $found as $episode) {
+                $known[$entryId]['names'][] = $episode['name'];
+                $known[$entryId]['dates'][] = $episode['date'];
+                $known[$entryId]['ids'][$scheme] = [
+                    ...$known[$entryId]['ids'][$scheme] ?? [],
+                    RowCast::string($row['provider_id'] ?? null),
+                    ...array_values(array_map(strval(...), array_filter($more, is_scalar(...)))),
+                ];
+            }
             $known[$entryId]['sonarrDiffers'] = $known[$entryId]['sonarrDiffers'] || str_contains(RowCast::string($row['proofs_json'] ?? null), $differs);
         }
 
         return Result::successWithArray($known, '', LogLevel::Debug);
+    }
+
+    /**
+     * The name and air date of each episode the providers list for a series, by service and provider
+     * id, each keyed by its place in the providers' own order, by absolute number and then as stored,
+     * so the episodes a match names come out in the order the providers number them.
+     *
+     * @return Result<array<string, array<string, array<int, array{name: string, date: string}>>>>
+     */
+    private function providerEpisodes(int $titleId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT service, provider_id, name, air_date
+               FROM metadataprovider_entries
+              WHERE media_title_id = :title_id AND provider_id IS NOT NULL
+              ORDER BY absolute_number, id',
+            [':title_id' => [$titleId, SQLITE3_INTEGER]],
+            'provider episodes of a series',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $episodes = [];
+        foreach ($rows->getValue() as $place => $row) {
+            $episodes[RowCast::string($row['service'] ?? null)][RowCast::string($row['provider_id'] ?? null)][$place] = [
+                'name' => RowCast::string($row['name'] ?? null),
+                'date' => RowCast::string($row['air_date'] ?? null),
+            ];
+        }
+
+        return Result::successWithArray($episodes, '', LogLevel::Debug);
+    }
+
+    /**
+     * The provider ids a match names, each once: the values its list of ids holds where it has one,
+     * and its one provider id otherwise.
+     *
+     * @return list<string>
+     */
+    private static function listedIds(?string $idsJson, string $providerId): array
+    {
+        if ($idsJson === null) {
+            return [$providerId];
+        }
+        $listed = Json::decodeValue($idsJson, $error);
+        $ids = [];
+        foreach (is_array($listed) ? $listed : [$listed] as $id) {
+            if (is_string($id) || is_int($id)) {
+                $ids[(string) $id] = true;
+            } elseif (is_bool($id)) {
+                $ids[$id ? '1' : '0'] = true;
+            }
+        }
+
+        return array_map(strval(...), array_keys($ids));
     }
 
     /**

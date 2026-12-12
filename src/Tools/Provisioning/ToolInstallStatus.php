@@ -24,6 +24,8 @@ final readonly class ToolInstallStatus
      * @param bool $runsManagedCopy Whether every executable that runs is the copy this app
      *                              installed. A custom path or a copy on PATH is another.
      * @param bool $usesManagedCopy Whether any executable that runs is the copy this app installed.
+     * @param list<string> $emptyTools Labels of the executables among `$missingTools` whose program
+     *                                 is there and empty, as an antivirus leaves one it removed.
      */
     public function __construct(
         public ToolPackage $package,
@@ -34,6 +36,7 @@ final readonly class ToolInstallStatus
         public array       $missingTools,
         public bool        $runsManagedCopy = false,
         public bool        $usesManagedCopy = false,
+        public array       $emptyTools = [],
     ) {}
 
     public function state(): ToolInstallState

@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Config\SettingsStoreReader;
 use App\Core\Models\ReaderMessage;
 use App\Core\Process\ExternalTool;
+use App\Core\Process\ToolAvailability;
 use App\Core\Process\ToolLocator;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
@@ -120,7 +121,7 @@ final class SettingsToolsController
             // gets the status line back, because the verdict is then about what they typed
             // rather than about a fallback.
             $located = $this->toolLocator->locateCandidate($tool, $configured);
-            $hintPath = $configured === '' && $located !== null ? $located : '';
+            $hintPath = $configured === '' && $located !== null && !$this->isEmptyFile($located) ? $located : '';
 
             $rows[$key] = [
                 'label'    => $tool->label(),
@@ -204,6 +205,22 @@ final class SettingsToolsController
         // the control gives each of the six rows a second line saying what the first said.
         // Typing brings the line back, because the verdict is then about the path being
         // typed and has to be visible while the hint is not.
+        // An empty program is there and cannot run, as an antivirus leaves one it removed, so the
+        // field names it with the sentence Status shows rather than saying it was found. The copy
+        // Tabularr installed is one too when the search passed it by and found nothing else,
+        // rather than a program that is not on the PATH.
+        $empty = $located !== null
+            ? ($this->isEmptyFile($located) ? $located : null)
+            : ($candidate === '' ? $this->toolLocator->emptiedManagedCopy($tool) : null);
+        if ($empty !== null) {
+            // The path is code, which breaks anywhere under a field, because the path of the copy
+            // Tabularr installed has no space to break at and would run past the box.
+            $escapedPath = ViewEscape::escape($empty);
+            $sentence = str_replace($escapedPath, '<code>' . $escapedPath . '</code>', ViewEscape::escape(ToolAvailability::emptyProgramSentence($tool, $empty)));
+
+            return Callout::html($sentence, CalloutTone::Warning, Icon::StatusWarning, small: true, bodyTag: 'div');
+        }
+
         if ($located !== null && $candidate === '') {
             return '';
         }
@@ -302,7 +319,56 @@ final class SettingsToolsController
             'rows'            => $this->managedToolRows($statuses),
             'anythingMissing' => $this->anythingMissing($statuses),
             'instruction'     => $this->missingToolsInstruction($statuses),
+            'emptyPrograms'   => $this->emptyPrograms($statuses),
+            'reinstallInstruction' => $this->reinstallInstruction($statuses),
         ]));
+    }
+
+    /**
+     * The labels of the programs that are there and empty, which the callout of a platform whose
+     * system provides the tools names, because Advanced hides the fields that name them.
+     *
+     * @param list<ToolInstallStatus> $statuses
+     * @return list<string>
+     */
+    private function emptyPrograms(array $statuses): array
+    {
+        $labels = [];
+        foreach ($statuses as $status) {
+            array_push($labels, ...$status->emptyTools);
+        }
+
+        return $labels;
+    }
+
+    /**
+     * The commands that install again the packages whose every program that does not run is an
+     * empty file, or null when there are none.
+     *
+     * @param list<ToolInstallStatus> $statuses
+     */
+    private function reinstallInstruction(array $statuses): ?InstallInstruction
+    {
+        $emptied = [];
+        foreach ($statuses as $status) {
+            if (!$status->isRunnable() && self::onlyEmptied($status)) {
+                $emptied[] = HostPackage::forToolPackage($status->package);
+            }
+        }
+
+        return $emptied === [] ? null : $this->packageManager->reinstallInstruction($emptied);
+    }
+
+    /** Whether every program of the package that does not run is there and empty, so installing it again fixes it. */
+    private static function onlyEmptied(ToolInstallStatus $status): bool
+    {
+        return $status->missingTools !== [] && array_diff($status->missingTools, $status->emptyTools) === [];
+    }
+
+    /** Whether the program at this path is there and holds nothing. */
+    private function isEmptyFile(string $path): bool
+    {
+        return ($this->toolLocator->fileStamp($path)['size'] ?? null) === 0;
     }
 
     /**
@@ -315,7 +381,9 @@ final class SettingsToolsController
     {
         $missing = [];
         foreach ($statuses as $status) {
-            if (!$status->isRunnable()) {
+            // A package whose programs are only emptied is installed, so the command that
+            // installs it would do nothing, and reinstallInstruction() names it instead.
+            if (!$status->isRunnable() && !self::onlyEmptied($status)) {
                 $missing[] = HostPackage::forToolPackage($status->package);
             }
         }
@@ -458,7 +526,8 @@ final class SettingsToolsController
                 'size'             => $this->byteFormatter->format($status->downloadBytes),
                 'runnable'         => $status->isRunnable(),
                 'resolvedPath'     => $status->resolvedPath ?? '',
-                'missing'          => implode(', ', $status->missingTools),
+                'missing'          => implode(', ', array_values(array_diff($status->missingTools, $status->emptyTools))),
+                'empty'            => $status->emptyTools,
                 'providedBySystem' => $status->isProvidedBySystem(),
                 'runsManagedCopy'  => $status->runsManagedCopy,
                 'runningVersion'   => $status->runningVersion(),

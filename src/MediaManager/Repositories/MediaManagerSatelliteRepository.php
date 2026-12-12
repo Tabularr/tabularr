@@ -945,6 +945,58 @@ class MediaManagerSatelliteRepository
     }
 
     /**
+     * Deletes the file rows of one connection for the live files of a title that the connection
+     * no longer lists, after a read of the title that listed `$listedFileIds` whole. A file whose
+     * record Sonarr dropped while the file stays on disk is then one Sonarr does not manage, so its
+     * own file name is its evidence again. Only `mediamanager_files` rows go, and the file's
+     * `media_files` row and the title's identity chain stay.
+     *
+     * @param list<int> $listedFileIds The media file ids of the files the connection listed.
+     * @return Result<list<int>> The media file ids whose rows were deleted.
+     */
+    public function deleteFileRowsOfTitleExcept(int $mediaTitleId, int $connectionId, array $listedFileIds): Result
+    {
+        $bindings = [':title_id' => [$mediaTitleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]];
+        $keep = '';
+        if ($listedFileIds !== []) {
+            $in = SqlFragment::placeholders(array_values(array_unique($listedFileIds)), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $bindings += $in->bindings;
+            $keep = ' AND mmf.media_file_id NOT IN (' . $in->sql . ')';
+        }
+        /* sql-identifier: the listed ids are a run of bound placeholders */
+        $found = $this->sqliteStatementRunner->fetchAll(
+            'SELECT mmf.media_file_id AS media_file_id
+               FROM mediamanager_files mmf
+               JOIN media_files mf ON mf.id = mmf.media_file_id AND mf.deleted_at IS NULL
+               JOIN media_items mi ON mi.id = mf.media_item_id
+              WHERE mi.media_title_id = :title_id AND mmf.connection_id = :connection_id' . $keep,
+            $bindings,
+            'deleteFileRowsOfTitleExcept read',
+            LogCategory::forClass(self::class),
+        );
+        if ($found->isFailure()) {
+            return Result::databaseFailure($found->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $dropped = array_values(array_map(static fn(array $row): int => RowCast::int($row['media_file_id'] ?? null), $found->getValue()));
+        if ($dropped === []) {
+            return Result::successWithArray([], 'The connection lists every file of the title it has a row for.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $ids = SqlFragment::placeholders($dropped, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        /* sql-identifier: the dropped ids are a run of bound placeholders */
+        $deleted = $this->sqliteStatementRunner->execute(
+            'DELETE FROM mediamanager_files WHERE connection_id = :connection_id AND media_file_id IN (' . $ids->sql . ')',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER]] + $ids->bindings,
+            'deleteFileRowsOfTitleExcept',
+            LogCategory::forClass(self::class),
+        );
+        if ($deleted->isFailure()) {
+            return Result::databaseFailure($deleted->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray($dropped, sprintf('Deleted the rows of %d file(s) the connection no longer lists.', count($dropped)), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Writes one entry's row for a connection, interning its overview in the caller's
      * transaction. Returns null when any step failed, which it has logged. A row whose values
      * all equal the stored ones is not written, so a repeat read keeps its stamps and answers 0.

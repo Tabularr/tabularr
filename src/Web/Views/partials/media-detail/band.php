@@ -53,6 +53,7 @@ use App\Web\Presenters\ViewEscape;
  * @var list<string> $tracksSummary
  * @var array<string, mixed> $detail
  * @var bool $titleEpisodeOrders Whether a media server with episode orders holds the title as a series.
+ * @var array{url: string, tooltip: string}|array{why: string}|null $titleEpisodeMatching Where the series' card stands on Episode Matching, which the Edit submenu opens.
  * @var list<array{connection_id: int, name: string, type: string}> $titleEditConnections
  * @var array{files: int, volumes: int} $titleFolderCounts
  * @var string $titleCommandsSummary
@@ -212,6 +213,7 @@ use App\Web\Presenters\ViewEscape;
                                 data-title-file-count="<?= (int) $titleFolderCounts['files'] ?>"
                                 data-title-edit-connections="<?= ViewEscape::jsonAttribute($titleEditConnections) ?>"
                                 data-title-episode-orders="<?= $titleEpisodeOrders ? '1' : '0' ?>"
+                                <?= $titleEpisodeMatching !== null ? 'data-title-episode-matching="' . ViewEscape::jsonAttribute($titleEpisodeMatching) . '"' : '' ?>
                                 data-title-matches="<?= ($kind ?? null) === MediaKind::Movie || ($kind ?? null) === MediaKind::Series ? '1' : '0' ?>"
                                 data-file-view="<?= $isFileView ? '1' : '0' ?>"
                                 <?= $titleWriteRefusal === WriteRefusal::LibraryReadOnly || $titleWriteRefusal === WriteRefusal::LibraryNotWritable ? 'data-read-only="1"' : '' ?>

@@ -3,7 +3,7 @@
  * `openMetadataChoices` and `initMetadataChoices`.
  *
  * The server renders the dialog into the ctx dialog's anchor and answers What Changes as a field is
- * touched. A chosen episode order sets its provider as the first source. A save answers no HTML, and its `metadataChoicesSaved` trigger closes the dialog, refreshes
+ * touched. A save answers no HTML, and its `metadataChoicesSaved` trigger closes the dialog, refreshes
  * the detail panel, and fetches the titles' images again past the browser's cache.
  */
 
@@ -41,30 +41,6 @@ function useDefaults() {
             radio.dispatchEvent(new Event("change", {bubbles: true}));
         }
     });
-}
-
-/**
- * Puts the provider of a chosen episode order first, and the source before it back when the order is
- * taken back. A first source a person changes after the order stays.
- *
- * @param {Event} event
- */
-function followOrder(event) {
-    const input = event.target;
-    const form = input instanceof HTMLInputElement && input.name === "episode_order" ? input.closest("#metadata-choices-form") : null;
-    const first = getComboboxFromElement(/** @type {HTMLElement|null} */ (form?.querySelector('[data-metadata-choice="first_source"]')));
-    if (!(input instanceof HTMLInputElement) || !(form instanceof HTMLElement) || !first) {
-        return;
-    }
-    const provider = input.value.includes("|") ? input.value.split("|")[0] : "";
-    const set = form.dataset.orderFirstSource ?? "";
-    if (provider === "" && set === "") {
-        return;
-    }
-    const before = set !== "" && first.getValue() === set ? form.dataset.firstSourceBefore ?? "" : String(first.getValue());
-    form.dataset.firstSourceBefore = before;
-    form.dataset.orderFirstSource = provider;
-    first.setValue(provider !== "" ? provider : before);
 }
 
 /**
@@ -119,7 +95,6 @@ function say(event, message) {
  */
 export function initMetadataChoices(page) {
     load = page.load;
-    document.body.addEventListener("change", followOrder);
     document.body.addEventListener("metadataChoicesSaved", (event) => {
         const detail = /** @type {CustomEvent} */ (event).detail || {};
         const ids = Array.isArray(detail.titleIds) ? detail.titleIds.map(Number) : [];

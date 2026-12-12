@@ -26,6 +26,10 @@ final class DescriptionsStandUnderTheLabelTest extends TestCase
      * @var array<string, array<string, string>>
      */
     private const array HINTS = [
+        'partials/ctx-dialog-metadata-choices.php' => [
+            '<?= ViewEscape::escape($field[\'shown\'][\'why\'])' => 'Why there is no button to the card that changes the value.',
+            '<?= MetadataChoicesDialog::defaultsNoteHtml()' => 'Where the default of each value is set.',
+        ],
         'partials/ctx-dialog-release-info.php' => ['<?= ViewEscape::escape($fieldHelp[$name])' => 'The format of the value.'],
         'partials/metadata-choice-field.php' => ['<?= $lineHtml ?>' => 'What the choice resolves to.'],
         'partials/opening-rule-modal.php' => ['</p>' => 'The extensions of the chosen group.'],

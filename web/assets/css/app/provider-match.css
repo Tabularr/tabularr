@@ -755,12 +755,15 @@
     background: var(--accent-bg-muted);
 }
 
+/* A button or a badge that wraps under the name starts where a sentence under the head starts:
+   the name's line is as tall as the head's one line, and the gap between the head's lines is the
+   panel's gap between the head and its sentence. */
 .pm-reach__head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2) var(--space-3);
+    gap: var(--space-3);
     min-height: var(--ctl-height-sm);
 }
 
@@ -768,6 +771,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
+    min-height: var(--ctl-height-sm);
     margin: 0;
     color: var(--text-emphasis);
     font-weight: 600;
@@ -788,12 +792,12 @@
     max-height: 20px;
 }
 
-/* The Sonarr panel's two buttons take more than a narrow panel's width, so they wrap to a second line. */
+/* A panel's state and its buttons wrap to a second line in a panel too narrow for them beside its name. */
 .pm-reach__state {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-3);
+    gap: var(--space-3);
 }
 
 .pm-reach__panel[data-reach="files"] .pm-reach__head {

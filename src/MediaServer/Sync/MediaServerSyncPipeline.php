@@ -25,6 +25,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\FolderRoots;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\Library\Identity\MusicTagIdentityRefiner;
 use App\Library\Libraries\LibraryPathCache;
 use App\Library\Merge\DeferredMerge;
@@ -346,7 +347,7 @@ final class MediaServerSyncPipeline
             // never reaches that gate.
             $policy = $this->libraryPathPolicy(__METHOD__);
             if ($policy === null) {
-                $out[$connection->id] = $this->unreadPaths($connection, $service);
+                $out[$connection->id] = $this->unreadPaths($connection);
                 continue;
             }
             $allowedScope = $policy->filterScope($connectionId, $scopePaths);
@@ -1838,6 +1839,12 @@ final class MediaServerSyncPipeline
         bool                  $fenced = false,
         array                 $feedItemIds = [],
     ): ?MediaServerSyncRun {
+        // A connection saved without its API key is not a server that failed, so the pass ends
+        // here as a paused one ends, and the sync task says what is missing and where to add it.
+        if (trim($connection->apiKey) === '' && $connection->requiresApiKey()) {
+            $this->pauseForMissingKey($stats, $connection);
+            return null;
+        }
         $connectionId ??= $this->resolveConnectionId($connection);
         if ($connectionId < 1) {
             $stats->incrementPagesFailed();
@@ -1858,11 +1865,11 @@ final class MediaServerSyncPipeline
         $namesConnection = count($this->connectionRegistry->getEnabledConnections($service->value)) > 1;
 
         // Library paths that cannot be read are not paths that name no server, so the pass
-        // fails here, before it reads the server, writes a row, or judges the match.
+        // ends here, before it reads the server, writes a row, or judges the match, with the
+        // sentence the sync task shows for it.
         $servedPaths = $this->servedPaths($connectionId);
         if ($servedPaths === null) {
-            $stats->incrementPagesFailed();
-            $this->logger->error(self::unreadPathsMessage($connection, $service), LogCategory::forClass(self::class));
+            $this->pauseForUnreadPaths($stats, $connection);
             return null;
         }
 
@@ -1964,19 +1971,41 @@ final class MediaServerSyncPipeline
     }
 
     /** The stats of a pass that did not run because the library paths could not be read. */
-    private function unreadPaths(Connection $connection, MediaServerService $service): MediaServerSyncStats
+    private function unreadPaths(Connection $connection): MediaServerSyncStats
     {
         $stats = new MediaServerSyncStats();
-        $stats->incrementPagesFailed();
-        $this->logger->error(self::unreadPathsMessage($connection, $service), LogCategory::forClass(self::class));
+        $this->pauseForUnreadPaths($stats, $connection);
 
         return $stats;
     }
 
-    /** What the log says about a pass that did not run because the library paths could not be read. */
-    private static function unreadPathsMessage(Connection $connection, MediaServerService $service): string
+    /**
+     * Ends a pass whose library paths could not be read before it reads anything, as a paused
+     * one ends, so the sync task says why the server was not read rather than that it could not
+     * be read completely, and the next sync, which reads the paths again, reads it.
+     */
+    private function pauseForUnreadPaths(MediaServerSyncStats $stats, Connection $connection): void
     {
-        return 'Tabularr could not read its library paths, so it did not sync ' . LogText::name($service->label()) . ' connection ' . $connection->id . '.';
+        $why = sprintf('Tabularr could not read its library paths, so it did not read %s this time.', $connection->name);
+        $stats->pause($why);
+        $this->logger->error($why, LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Ends the pass of a connection that has no API key before it asks the server, as a paused
+     * one ends, so the sync task names the missing key and where to add it rather than saying the
+     * server could not be read completely. The line is a warning, because the connection cannot
+     * be read until a person adds the key.
+     */
+    private function pauseForMissingKey(MediaServerSyncStats $stats, Connection $connection): void
+    {
+        $why = sprintf(
+            '%s has no API key, so Tabularr did not read it. Add its API key to the connection on the %s page.',
+            $connection->name,
+            SettingsPath::Connections->value,
+        );
+        $stats->pause($why);
+        $this->logger->warning($why, LogCategory::forClass(self::class));
     }
 
     /**

@@ -70,7 +70,7 @@ final class PlexmatchControllerTest extends TestCase
     public function testRenameInSonarrListsTheNamesSonarrWouldGive(): void
     {
         $folder = '/tv/Some Show/Season 01/';
-        $this->named = [new FileNamedOtherwise(1, 102, $folder . 'S01E02 - Bo Fight.mkv', 'S01E02 - Bo Fight.mkv', ''), new FileNamedOtherwise(1, 103, $folder . 'S01E03 - Kept.mkv', 'S01E03 - Kept.mkv', '')];
+        $this->named = [new FileNamedOtherwise(1, 102, $folder . 'S01E02 - Bo Fight.mkv', 'S01E02 - Bo Fight.mkv'), new FileNamedOtherwise(1, 103, $folder . 'S01E03 - Kept.mkv', 'S01E03 - Kept.mkv')];
         $this->sonarrNames = [$folder . 'S01E02 - Bo Fight.mkv' => MediaManagerFileRename::rename(9, $folder . 'S01E02 - Bo Fight.mkv', $folder . 'S01E02 - The Quicksand Girlfriend.mkv')];
 
         $body = $this->controller(null)->renameInSonarr(new Request('GET', '/partials/title/1/rename-in-sonarr', [], [], [], ['id' => '1']))->getBody();
@@ -80,7 +80,8 @@ final class PlexmatchControllerTest extends TestCase
         self::assertStringNotContainsString('<table', $body);
         self::assertStringContainsString('<div class="name-change"><div><bdi>S01E02 - Bo Fight.mkv</bdi></div><div><bdi>S01E02 - The Quicksand Girlfriend.mkv</bdi></div></div>', $body);
         self::assertStringContainsString('<div class="name-change"><div><bdi>S01E03 - Kept.mkv</bdi></div><div class="name-change__kept">Sonarr keeps this name</div></div>', $body);
-        self::assertStringContainsString(ViewEscape::escape(RenameInSonarrPreview::WATCH_FIRST), $body);
+        self::assertStringContainsString('<p class="eo-rename__does">' . ViewEscape::escape(RenameInSonarrPreview::RENAMES) . '</p>', $body);
+        self::assertStringNotContainsString('watching', $body, 'Sonarr has each file on its episode, so the dialog never asks a person to watch one.');
         self::assertStringContainsString('>Rename 1 File</button>', $body);
         self::assertStringContainsString('&quot;file_ids&quot;:&quot;102&quot;', $body);
         self::assertStringContainsString('>Cancel</button>', $body);
@@ -88,13 +89,11 @@ final class PlexmatchControllerTest extends TestCase
 
     public function testRenameInSonarrWithNothingToRenameSaysWhyAndOffersOnlyClose(): void
     {
-        $old = '/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv';
-        $this->named = [new FileNamedOtherwise(1, 102, $old, 'S01E02 - Bo Fight.mkv', 'Bo Fight')];
-        $this->sonarrNames = [$old => MediaManagerFileRename::rename(9, $old, '/tv/Some Show/Season 01/S01E02 - The Quicksand Girlfriend.mkv')];
+        $this->named = [];
 
         $body = $this->controller(null)->renameInSonarr(new Request('GET', '/partials/title/1/rename-in-sonarr', [], [], [], ['id' => '1']))->getBody();
 
-        self::assertStringContainsString(ViewEscape::escape(RenameInSonarrPreview::MOVE_FIRST), $body);
+        self::assertStringContainsString(ViewEscape::escape(RenameInSonarrPreview::NONE), $body);
         self::assertStringContainsString('modal-size--md', $body, 'A sentence alone is a compact dialog.');
         self::assertStringNotContainsString('modal-size--elastic', $body);
         self::assertStringNotContainsString('data-row-action="rename-in-sonarr"', $body, 'No Rename button.');
@@ -103,31 +102,31 @@ final class PlexmatchControllerTest extends TestCase
 
     public function testRenameInSonarrsRenameQueuesTheTaskOnTheListedFiles(): void
     {
-        $this->named = [new FileNamedOtherwise(1, 102, '/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv', 'S01E02 - Bo Fight.mkv', '')];
+        $this->named = [new FileNamedOtherwise(1, 102, '/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv', 'S01E02 - Bo Fight.mkv')];
         $this->sonarrNames = ['/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv' => MediaManagerFileRename::rename(9, '/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv', '/tv/Some Show/Season 01/S01E02 - The Quicksand Girlfriend.mkv')];
 
         $body = $this->controller(null)->startRenameInSonarr(new Request('POST', '/ui/title/1/rename-in-sonarr', [], [], ['file_ids' => '102,999'], ['id' => '1']))->getBody();
 
         self::assertStringContainsString('Rename Files in Media Manager is queued for 1 file.', $body);
-        self::assertStringContainsString('Tabularr left out 1 file of the list, because it changed in Sonarr or in Compare Episodes since the list was drawn.', $body, 'The dialog never queues fewer files than it listed without saying so, because the list is no longer shown.');
+        self::assertStringContainsString('Tabularr left out 1 file of the list, because it changed in Sonarr since the list was drawn.', $body, 'The dialog never queues fewer files than it listed without saying so, because the list is no longer shown.');
         self::assertStringContainsString('modal-size--md', $body);
         self::assertStringNotContainsString('name-change', $body);
         self::assertSame([['task_key' => (new TaskRegistry())->keyFor(RenameFilesInMediaManager::class), 'media_file_ids' => [102], 'trigger_source' => 'manual']], $this->launched);
     }
 
     /**
-     * The answer that the rename is queued also puts that line in the Sonarr panel of the series'
-     * card, marked as waiting, so the card is drawn again in its place when the task ends, through
+     * The answer that the rename is queued also puts that line beside the warning's Rename in Sonarr
+     * on the series' card, marked as waiting, so the card is drawn again in its place when the task ends, through
      * the live update that a task ended, and shows the names the rename gave.
      */
     public function testRenameInSonarrsQueuedRenameMarksTheCardAsWaiting(): void
     {
-        $this->named = [new FileNamedOtherwise(1, 102, '/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv', 'S01E02 - Bo Fight.mkv', '')];
+        $this->named = [new FileNamedOtherwise(1, 102, '/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv', 'S01E02 - Bo Fight.mkv')];
         $this->sonarrNames = ['/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv' => MediaManagerFileRename::rename(9, '/tv/Some Show/Season 01/S01E02 - Bo Fight.mkv', '/tv/Some Show/Season 01/S01E02 - The Quicksand Girlfriend.mkv')];
 
         $body = $this->controller(null)->startRenameInSonarr(new Request('POST', '/ui/title/1/rename-in-sonarr', [], [], ['file_ids' => '102'], ['id' => '1']))->getBody();
 
-        self::assertMatchesRegularExpression('~<div hx-swap-oob="innerHTML:#episode-card-1 \[data-reach=manager\] \[data-reach-status\]"><div class="inline-status inline-status--sm inline-status--success"[^>]*data-order-waiting[^>]*>.*?Rename Files in Media Manager is queued for the files named for other episodes\..*?</div></div>~s', $body);
+        self::assertMatchesRegularExpression('~<div hx-swap-oob="innerHTML:#episode-card-1 \[data-named-otherwise\] \[data-reach-status\]"><div class="inline-status inline-status--sm inline-status--success"[^>]*data-order-waiting[^>]*>.*?Rename Files in Media Manager is queued for the files named for other episodes\..*?</div></div>~s', $body);
     }
 
     public function testRenameInSonarrThatQueuedNothingLeavesTheCardAsItIs(): void

@@ -37,7 +37,7 @@ final class EpisodeRenameStopWords
 
         return match ($stop->state) {
             EpisodeRenameState::NotHeld      => 'This order has no episode for a file of this series.',
-            EpisodeRenameState::Review       => 'A file of this series waits for your review in Compare Episodes.',
+            EpisodeRenameState::Review       => 'Tabularr is not sure which episode a file of this series holds.',
             EpisodeRenameState::Apart        => 'A file holds episodes that are not next to each other in this order.',
             EpisodeRenameState::Conflict     => $number !== '' ? 'Two files would both be ' . $number . ' in this order.' : 'Two files would take one number in this order.',
             EpisodeRenameState::NoNumber     => 'A file\'s name holds no episode number the rename can change.',

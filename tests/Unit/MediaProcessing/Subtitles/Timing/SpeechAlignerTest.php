@@ -337,6 +337,37 @@ final class SpeechAlignerTest extends TestCase
         self::assertSame($second + 1, $alignment->parts[1]->firstLine());
     }
 
+    /**
+     * The cues that share some time with another cue, which a check whose verdict New Subtitles
+     * shows leaves out, as a sign shown over the dialogue. Cues that only touch end to start share
+     * no time, and a cue held inside a longer one overlaps it.
+     */
+    public function testFindsTheCuesThatShareTimeWithAnother(): void
+    {
+        $cues = self::cues([
+            [0, 1_000, 'Hello'],
+            [500, 1_500, 'SIGN'],
+            [2_000, 3_000, 'There'],
+            [3_000, 4_000, 'Now'],
+            [5_000, 9_000, 'A long line'],
+            [6_000, 7_000, 'Inside it'],
+            [10_000, 11_000, 'Alone'],
+        ]);
+
+        self::assertSame([0 => true, 1 => true, 4 => true, 5 => true], self::sorted(SpeechAligner::overlapping($cues)));
+    }
+
+    /**
+     * @param array<int, true> $positions
+     * @return array<int, true>
+     */
+    private static function sorted(array $positions): array
+    {
+        ksort($positions);
+
+        return $positions;
+    }
+
     public function testLeavesOutTheCuesOfAnAssDrawing(): void
     {
         $lines = self::program();
@@ -365,6 +396,49 @@ final class SpeechAlignerTest extends TestCase
 
         self::assertSame(count($lines), $alignment->spokenLines);
         self::assertCount(1, $alignment->parts);
+    }
+
+    /**
+     * An ASS subtitle lists its typeset signs after its dialogue, and its last line in the file
+     * can start after the video ends, as a chapter note does. The search takes that line out, and
+     * every sign listed after it went with it, so Keep Every Line placed each sign after the line
+     * before it in the file, minutes from where it was shown (guest 1214, 2026-12-12: a sign of
+     * S03E14 at 2:21 written at 22:43). A sign now takes the part of the spoken line nearest it in
+     * time, so an in-sync subtitle's signs are all covered and stay where they are.
+     */
+    public function testASignListedAfterTheDialogueTakesThePartOfTheSpokenLineNearestItInTime(): void
+    {
+        $lines = self::program();
+        $end = intdiv(strlen(self::profile()), 100) * 1_000;
+        $lines[] = [$end + 5_000, $end + 7_000, 'A chapter note past the end'];
+        $last = $lines[count($lines) - 2][1];
+        for ($at = 15_000, $sign = 1; $at < $last; $at += 30_000, $sign++) {
+            $lines[] = [$at, $at + 4_000, '{\pos(320,40)}Sign ' . $sign];
+        }
+
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($lines), null, true, SpeechAligner::VERDICT_UNCHANGED_MS);
+
+        self::assertCount(1, $alignment->parts);
+        self::assertTrue($alignment->parts[0]->movesNothing());
+        self::assertSame([count(self::program()) + 1], $alignment->removedLines(), 'only the line past the end is taken out');
+    }
+
+    /**
+     * An ASS Comment event is shown by no player, so it is no spoken line: one past the end of the
+     * video, such as the OP, ED, and TS chapter markers of the lab's anime, moves with the spoken line
+     * nearest it rather than being taken out and placed after another line.
+     */
+    public function testAnAssCommentEventIsNoSpokenLine(): void
+    {
+        $lines = self::program();
+        $end = intdiv(strlen(self::profile()), 100) * 1_000;
+        $cues = self::cues($lines)->cues;
+        $cues[] = (new CueFactory(new CueAnalyzer()))->create(count($cues), $end + 1_000, $end + 3_000, 'ED')->asComment();
+
+        $alignment = (new SpeechAligner())->align(self::profile(), new CueList($cues), null, true, SpeechAligner::VERDICT_UNCHANGED_MS);
+
+        self::assertSame(count($lines), $alignment->spokenLines);
+        self::assertSame([], $alignment->removedLines());
     }
 
     /**

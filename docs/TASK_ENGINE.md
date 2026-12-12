@@ -532,6 +532,13 @@ file in work is finished and no other is started, and the files that were not re
 recorded as "Not reached before the run was canceled". The job's row is read at most once a
 second, because a run over a whole library asks between every two of its files.
 
+A worker the signal ended never cleans up after the file it was writing, so its unfinished output
+stays in the hidden `.tmp/` folder beside that file. Cancel therefore asks `EndedOutputTemps` to
+remove the outputs that `runtime.temp_files` records for the worker once it finds that worker
+gone, and the sweep of orphaned runs does the same for each run it ends because its worker is
+gone, so a canceled run's "Canceled before any file was modified." stays true. FILE_TRANSFER.md
+"Abandoned temp files" says which files it removes and which it leaves.
+
 `TaskLifecycleService::runForReal()` takes a dry run that waits or works as well as one that
 finished, and refuses one whose stop was already asked. For a dry run that has not finished it
 launches the real run first, with the dry run's whole scope, plan and options and
@@ -813,6 +820,10 @@ checks that need no plan and keeps the presets, the IDs of the files it named, a
 its folders on the job under `TrackEditPlanAtStart::OPTION`. `BatchTaskAdapter` asks a processor
 that implements `PlansAtRunStartInterface` for the plan when the job carries none, and a refusal
 only the plan finds fails the run with its reason, which the task log and the Tasks page show.
+
+An Edit Tracks plan made from a fast MediaInfo read carries `fast_read` on its entry, and the
+worker never applies such an entry, because a detailed read can change the track it names.
+docs/MEDIAINFO_PARSE_SPEED.md "Tasks that need Detailed MediaInfo" has the rule.
 
 ### A task over a share that does not answer
 
@@ -1178,7 +1189,7 @@ state is staged. A task may also stage an output it is unsure of with auto-accep
 |---|---|
 | `staged_outputs` | One row per staged original in the main database, because staged output is user work in progress. It holds the run, the original's size and modified time at staging, each output with its probe, the report, and the total bytes. |
 | `StagedOutputHolder` | Holds the verified outputs and writes the row. |
-| `TempDirectorySweeper`, `OrphanedOutputTempSweeper` | Consult `staged_outputs` before deleting under `.tmp/`, because a staged output outlives its run and the sweep age. |
+| `TempDirectorySweeper`, `EndedOutputTemps`, `OrphanedOutputTempSweeper` | Consult `staged_outputs` before deleting under `.tmp/`, because a staged output outlives its run and the sweep age. |
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | A plan-driven user task hidden from the modal, launched by Accept. It checks the original still has its recorded size and modified time, ends every player conversion still reading an output, installs through `StagedOutputInstaller`, which leaves the output waiting when the install fails, writes the original task's processed-file row for a replacement, and for the installed file too when that task declares `outputIsProcessed`, resolves the staging run's file to changed and deletes the row. It carries the staging run's push choices. |
 | [Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md) | `ask-connections-to-rescan` | `eb7dd9e5` | `AskConnectionsToRescan` |
 | Reject | Ends every player conversion still reading an output, writes the row to `staged_output_rejections`, keyed by run and file, then moves the outputs to the trash, recording each as a `rejected` copy in `task_trash_copies`. With no trash to move to, it deletes them and keeps no snapshot. With Skip on later runs checked, it writes a `task_processed_files` row with status `rejected`. |
@@ -1711,6 +1722,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Read Detailed MediaInfo](../site/content/manual/system-tasks/read-detailed-mediainfo.md) | `read-detailed-mediainfo` | `344efb6d` | `ReadDetailedMediaInfoSystemTask` |
 | [Read Missing MediaInfo](../site/content/manual/system-tasks/read-missing-mediainfo.md) | `read-missing-mediainfo` | `a3596770` | `MediaInfoSyncSystemTask` |
 | [Read New Subtitles](../site/content/manual/system-tasks/read-new-subtitles.md) | `read-new-subtitles` | `ea79ef4f` | `ReadNewSubtitlesSystemTask` |
+| [Rebuild Episode Matches](../site/content/manual/system-tasks/rebuild-episode-matches.md) | `rebuild-episode-matches` | `2546dd68` | `RebuildEpisodeMatchesSystemTask` |
 | [Rebuild Music Credits](../site/content/manual/system-tasks/rebuild-music-credits.md) | `rebuild-music-credits` | `e6bac94b` | `RebuildMusicCreditsSystemTask` |
 | [Rebuild Title Metadata](../site/content/manual/system-tasks/rebuild-title-metadata.md) | `rebuild-title-metadata` | `ea85805a` | `RebuildTitleMetadataSystemTask` |
 | [Record Trash Drives](../site/content/manual/system-tasks/record-trash-drives.md) | `record-trash-drives` | `07c478db` | `FindTrashFoldersSystemTask` |

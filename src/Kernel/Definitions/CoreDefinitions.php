@@ -58,6 +58,7 @@ use App\Core\Files\DeviceIdentity;
 use App\Core\Files\DirectoryWriteAccess;
 use App\Core\Files\DirectoryWriteProbe;
 use App\Core\Files\DirectoryWriteProbeRepository;
+use App\Core\Files\EndedOutputTemps;
 use App\Core\Files\FilePermissions;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FolderAccessAdvice;
@@ -314,6 +315,7 @@ final class CoreDefinitions
             OutputTempPathProvider::class => autowire(),
             TempFileRegistry::class       => autowire(),
             OrphanedOutputTempSweeper::class => autowire(),
+            EndedOutputTemps::class          => autowire(),
             // The temp files a staged output holds, which both sweepers leave alone. The
             // port lives in Core and the `staged_outputs` table in the task domain.
             HeldOutputTemps::class => \DI\get(StagedOutputRepository::class),
@@ -392,6 +394,7 @@ final class CoreDefinitions
                         self::resolve($container, \App\MediaServer\NfoReads\NfoReadDuty::class),
                         self::resolve($container, \App\Tasks\System\ConnectionDataClearDuty::class),
                         self::resolve($container, \App\Tasks\System\FetchOtherOrdersCatchUpDuty::class),
+                        self::resolve($container, \App\Tasks\System\RebuildEpisodeMatchesDuty::class),
                         self::resolve($container, \App\Web\Setup\SetupTriggerUrlDuty::class),
                         self::resolve($container, \App\Tasks\SubtitleChecks\SubtitleDownloadDuty::class),
                         self::resolve($container, \App\Tasks\SubtitleChecks\ReadNewSubtitlesDuty::class),

@@ -10,6 +10,11 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Services\WorkFolderService;
+use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\Models\MediaInfoAudio;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Models\MediaInfoVideo;
+use App\MediaInfo\Services\MediaInfoService;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\LaunchOptionSanitizer;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -25,6 +30,7 @@ use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\Plans\TrackEditPlan;
+use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
 use App\Tasks\TrackEdit\TrackEditPlanAtStart;
 use App\Tasks\User\Convert\EditTracks;
 use PHPUnit\Framework\TestCase;
@@ -35,6 +41,7 @@ use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\BuildsTrackEditLaunchPlanners;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolAvailabilityFactory;
 
 /**
@@ -47,6 +54,7 @@ use Tests\Support\ToolAvailabilityFactory;
 final class TaskHandlerDelayedTrackEditTest extends TestCase
 {
     use BuildsTrackEditLaunchPlanners;
+    use CreatesTemporaryDirectories;
 
     /** @var array<mixed>|null */
     private ?array $created = null;
@@ -81,7 +89,63 @@ final class TaskHandlerDelayedTrackEditTest extends TestCase
         self::assertNull($this->created);
     }
 
-    private function handler(TaskPresetRepository $presets): TaskHandler
+    /**
+     * A launch nobody started by hand, such as Sonarr's at an import, runs a waiting file's
+     * Detailed MediaInfo read itself, so the launch reads it first and plans the file from it. A
+     * person's launch leaves the read to the run's check, and its plan of a fast-read file is
+     * marked, so the run never applies it.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith(['sonarr', true])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['manual', false])]
+    public function testALaunchThatReadsTheDetailItselfPlansFromIt(string $origin, bool $reads): void
+    {
+        $root = $this->createTemporaryDirectory('fast-plan');
+        $path = $root . '/movie.mkv';
+        file_put_contents($path, 'video');
+        $state = new class {
+            public bool $fast = true;
+            public int $readsDone = 0;
+        };
+        $mediainfo = self::createStub(MediaInfoRepository::class);
+        $mediainfo->method('findLiveMediaFileByPath')->willReturn(['id' => 1, 'file_path' => $path, 'original_language' => 'en']);
+        $mediainfo->method('findRecordByMediaFileId')->willReturnCallback(static function () use ($state): Result {
+            return Result::successWithObject(new MediaInfoRecord(
+                videoTracks: [new MediaInfoVideo(streamOrder: 0, trackId: 0, uniqueId: '1000', format: 'AVC', default: true)],
+                audioTracks: [new MediaInfoAudio(streamOrder: 1, streamKindOrder: 0, trackId: 1, uniqueId: '1001', format: 'DTS', formatCommercialIfAny: $state->fast ? null : 'DTS-HD Master Audio', language: 'en', default: true, forced: false, channels: 8)],
+            ));
+        });
+        $mediainfo->method('fastReadTracks')->willReturnCallback(static function () use ($state): Result {
+            return $state->fast
+                ? Result::successWithArray(['audio' => [['format' => 'DTS', 'format_commercial_if_any' => '', 'channel_layout' => '', 'service_kind' => '']], 'video' => [], 'unreadable' => false])
+                : Result::success('The file holds no fast read.');
+        });
+        $service = self::createStub(MediaInfoService::class);
+        $service->method('bringStoredUpToDate')->willReturn(Result::successWithBool(false));
+        $service->method('readDetailed')->willReturnCallback(static function () use ($state): Result {
+            $state->fast = false;
+            $state->readsDone++;
+
+            return Result::successWithBool(true);
+        });
+        $logger = new SpyLogger();
+        $planner = $this->trackEditLaunchPlanner(self::createStub(MediaFileRepository::class), $logger, $mediainfo, $service);
+
+        $result = $this->handler(self::presets([self::preset(['version' => 2, 'audio' => ['names' => ['mode' => 'language_name']]])]), $planner, $root)
+            ->launch(['preset_ids' => [7], 'target_paths' => [$path], 'trigger_source' => $origin, 'origin' => $origin]);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame($reads ? 1 : 0, $state->readsDone);
+        self::assertIsArray($this->created);
+        $plan = $this->created['plan'];
+        self::assertIsArray($plan);
+        $entries = $plan['entries'] ?? null;
+        self::assertIsArray($entries);
+        $entry = $entries[0] ?? null;
+        self::assertIsArray($entry);
+        self::assertSame(!$reads, $entry['fast_read'] ?? false, 'Only a plan made from the fast read is marked.');
+    }
+
+    private function handler(TaskPresetRepository $presets, ?TrackEditLaunchPlanner $planner = null, string $root = 'D:/Media'): TaskHandler
     {
         $logger = new SpyLogger();
         $registry = self::createStub(TaskRegistry::class);
@@ -100,6 +164,7 @@ final class TaskHandlerDelayedTrackEditTest extends TestCase
         ));
         $repo = self::createStub(TaskJobRepository::class);
         $repo->method('countActiveByTaskKey')->willReturn(Result::successWithInt(0));
+        $repo->method('getById')->willReturn(Result::fileNotFoundFailure('The job is not read back here.'));
         $lifecycle = self::createStub(TaskJobLifecycleRepository::class);
         $lifecycle->method('reconcileOrphanedActiveJobs')->willReturn(Result::successWithInt(0));
         $lifecycle->method('createJob')->willReturnCallback(function (array $payload): Result {
@@ -135,11 +200,11 @@ final class TaskHandlerDelayedTrackEditTest extends TestCase
             new TaskToolPreflight(ToolAvailabilityFactory::configured()),
             new TaskConnectionPreflight(StubConnectionRegistry::allScanProviders()->providers()),
             TaskFirstScanGateFactory::none(),
-            LibraryPathGuardFactory::withRoots(['D:/Media']),
+            LibraryPathGuardFactory::withRoots([$root]),
             FixedWritePolicy::readAndWrite(),
             new LaunchOptionSanitizer($logger),
             self::createStub(WorkFolderService::class),
-            $this->trackEditLaunchPlanner(self::createStub(MediaFileRepository::class), $logger),
+            $planner ?? $this->trackEditLaunchPlanner(self::createStub(MediaFileRepository::class), $logger),
         );
     }
 

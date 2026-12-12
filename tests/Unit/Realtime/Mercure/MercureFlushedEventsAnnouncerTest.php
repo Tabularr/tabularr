@@ -36,7 +36,7 @@ final class MercureFlushedEventsAnnouncerTest extends TestCase
         $buffer->write(new LogRecord(LogLevel::Warning, 'Scan hit a snag.', 't', 's', 1, 'LibraryScanSystemTask'));
 
         $repository = self::createStub(EventRepository::class);
-        $repository->method('insertBatch')->willReturn(Result::successWithInt(1, 'Events inserted.', LogLevel::Debug));
+        $repository->method('land')->willReturn(Result::successWithArray([1], 'Events inserted.', LogLevel::Debug));
 
         $publisher = $this->createMock(MercurePublisher::class);
         $publisher->expects(self::once())

@@ -32,6 +32,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechTrackChoice;
 use App\MediaProcessing\Subtitles\Speech\SpeechTrackReason;
 use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Speech\SpeechCheckExamples;
 use Tests\Support\Speech\SpeechProgram;
@@ -310,6 +311,52 @@ final class SpeechChecksTest extends TestCase
         self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
 
         self::assertSame(SpeechCheckKind::InSync, $this->checks->known([$subject])[$subject->key()]->check->kind());
+    }
+
+    /**
+     * A subtitle moved by half a second either way is never shown in sync on New Subtitles. The
+     * check left an answer within 500 ms of no change as no change, so such a subtitle read as in
+     * sync, and it now leaves only an answer within {@see SpeechAligner::VERDICT_UNCHANGED_MS} so.
+     *
+     * @return iterable<string, array{int, SpeechCheckKind}>
+     */
+    public static function shiftsOfHalfASecond(): iterable
+    {
+        yield 'half a second late' => [500, SpeechCheckKind::Late];
+        yield 'half a second early' => [-500, SpeechCheckKind::Early];
+    }
+
+    #[DataProvider('shiftsOfHalfASecond')]
+    public function testASubtitleMovedByHalfASecondIsNeverInSync(int $shiftMs, SpeechCheckKind $kind): void
+    {
+        $subject = $this->subtitle(SpeechProgram::srt($shiftMs));
+        self::assertTrue($this->checks->ask($subject)->isSuccess());
+        $this->keepProgram();
+
+        self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
+
+        $check = $this->checks->known([$subject])[$subject->key()]->check;
+        self::assertSame($kind, $check->kind());
+        self::assertEqualsWithDelta(-$shiftMs, $check->offsetMs(), 250);
+    }
+
+    /**
+     * Sync to Audio writes the change of the check a person's task asks for, which is the check
+     * New Subtitles shows, so a subtitle the row shows half a second early or late is moved by the
+     * sync. The task's check left an answer within 500 ms of no change as no change, so the row
+     * said Lines 0.5 s early and the sync moved no line.
+     */
+    #[DataProvider('shiftsOfHalfASecond')]
+    public function testATaskAPersonStartedChecksAsNewSubtitlesDoes(int $shiftMs, SpeechCheckKind $kind): void
+    {
+        $this->keepProgram();
+        $cues = CueListLoaderFactory::real()->fromText(SpeechProgram::srt($shiftMs), 'srt', 'program.en.srt')->getValue();
+
+        $check = $this->checks->checkCues(7, $cues, null)->getValue();
+
+        self::assertNotNull($check);
+        self::assertSame($kind, $check->kind());
+        self::assertEqualsWithDelta(-$shiftMs, $check->offsetMs(), 250);
     }
 
     public function testAVideoWithOnlyADubIsSettledWithTheReason(): void

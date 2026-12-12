@@ -339,10 +339,18 @@ class SpeechChecks
             && SubtitleComparisonService::fileStamp($subject->filePath) !== $subject->fileStamp;
     }
 
-    /** @param list<SubtitleSpeed>|null $speeds */
+    /**
+     * The check of cues against a profile, the same for the verdict New Subtitles shows and for a
+     * task a person started, whose change Sync to Audio writes. It lines up only the cues that
+     * overlap no other cue and leaves a change as no change only within
+     * {@see SpeechAligner::VERDICT_UNCHANGED_MS}, so a subtitle half a second early or late is never
+     * shown in sync, and a sync moves every subtitle the check shows early or late.
+     *
+     * @param list<SubtitleSpeed>|null $speeds
+     */
     private function align(SpeechProfile $profile, CueList $cues, ?array $speeds = null): SpeechCheck
     {
-        $alignment = $this->aligner->align($profile->forAligner(), $cues, $speeds);
+        $alignment = $this->aligner->align($profile->forAligner(), $cues, $speeds, speechLinesOnly: true, unchangedMs: SpeechAligner::VERDICT_UNCHANGED_MS);
         $last = 0;
         foreach ($cues->cues as $cue) {
             $last = max($last, $cue->startMs);

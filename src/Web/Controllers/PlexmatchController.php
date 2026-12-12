@@ -111,8 +111,8 @@ final class PlexmatchController
     }
 
     /**
-     * GET /partials/title/{id}/rename-in-sonarr, the dialog the Sonarr panel's Rename in Sonarr
-     * opens, with the names Sonarr would give the files named for other episodes.
+     * GET /partials/title/{id}/rename-in-sonarr, the dialog that Rename in Sonarr, beside a card's
+     * warning of the files named for other episodes, opens, with the names Sonarr would give them.
      */
     public function renameInSonarr(Request $request): Response
     {
@@ -149,7 +149,7 @@ final class PlexmatchController
                 'titleId' => $titleId,
                 'preview' => RenameInSonarrPreview::none(),
                 'queued'  => 'Rename Files in Media Manager is queued for ' . CountFormatter::withNoun($queued, 'file', 'files') . '.'
-                    . ($left > 0 ? ' Tabularr left out ' . CountFormatter::withNoun($left, 'file', 'files') . ' of the list, because ' . ($left === 1 ? 'it' : 'they') . ' changed in Sonarr or in Compare Episodes since the list was drawn.' : ''),
+                    . ($left > 0 ? ' Tabularr left out ' . CountFormatter::withNoun($left, 'file', 'files') . ' of the list, because ' . ($left === 1 ? 'it' : 'they') . ' changed in Sonarr since the list was drawn.' : ''),
             ]));
         }
         $this->logger->notice('Rename in Sonarr was not queued title=' . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));

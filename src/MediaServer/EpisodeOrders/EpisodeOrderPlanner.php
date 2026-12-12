@@ -16,6 +16,7 @@ use App\Core\Utils\SentenceEnd;
 use App\Core\Utils\SettingsPath;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\Library\EpisodeGuard\HeldEpisodeRepository;
+use App\Library\EpisodeGuard\HeldEpisodesRead;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -171,14 +172,16 @@ final class EpisodeOrderPlanner
      * `shownNow` says anything. It reads the server's episodes of each library and no listing of an
      * order, so a kept read answers it whatever order the dialog drew the series in. Each file of the
      * series on disk that no episode of the server holds, a special left out, is counted as not held,
-     * because the server shows no episode for it.
+     * because the server shows no episode for it. The episodes the files hold are read once for all
+     * the libraries, and once for the request where `$read` is the request's.
      *
      * @param non-empty-list<ServerShow> $shows
      * @return Result<EpisodeOrderPlan>
      */
-    public function shownNow(OrderServer $server, OrderTarget $target, array $shows): Result
+    public function shownNow(OrderServer $server, OrderTarget $target, array $shows, ?HeldEpisodesRead $read = null): Result
     {
         $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
+        $read ??= new HeldEpisodesRead();
         $planned = [];
         $onDisk = [];
         $onServer = [];
@@ -189,7 +192,7 @@ final class EpisodeOrderPlanner
             }
             $paths = array_merge(...array_map(static fn(ServerEpisode $episode): array => $episode->paths, $episodes->getValue()));
             $local = array_values(array_unique(array_map(PathNormalizer::normalize(...), array_filter(array_map($mapper->toLocal(...), $paths), is_string(...)))));
-            $held = $this->held->atPaths($local);
+            $held = $this->held->atPaths($local, $read);
             if ($held->isFailure()) {
                 return $held;
             }

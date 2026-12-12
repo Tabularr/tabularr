@@ -29,9 +29,9 @@ use Tests\Support\MediaManager\MediaManagerPorts;
 
 /**
  * Rename in Sonarr lists the names Sonarr's own rename preview gives the files named for other
- * episodes, keeps in the list a file whose name Sonarr keeps, leaves out a file a person decided
- * holds another episode until Sonarr has it there, and starts Rename Files in Media Manager on the
- * listed files alone.
+ * episodes, keeps in the list a file whose name Sonarr keeps, and starts Rename Files in Media
+ * Manager on the listed files alone. Sonarr has each file on its episode, so a person's answer
+ * holds no file back.
  */
 final class RenameInSonarrTest extends TestCase
 {
@@ -61,20 +61,6 @@ final class RenameInSonarrTest extends TestCase
             array_map(static fn(RenameInSonarrRow $row): array => [$row->fileId, $row->nameNow, $row->newNameText()], $preview->rows),
         );
         self::assertSame([[102], 'Rename 1 File', ''], [$preview->renamedIds(), $preview->buttonLabel(), $preview->emptyText()]);
-    }
-
-    /**
-     * A file a person decided holds the episode its name gives waits while Sonarr still has it under
-     * another episode, and is listed once Sonarr has it there, which the name Sonarr gives it tells.
-     */
-    public function testAFileDecidedToHoldAnotherEpisodeWaitsUntilSonarrHasItThere(): void
-    {
-        $this->files = [self::file(102, 'S01E02 - Bo Fight.mkv', chosen: 'Bo Fight')];
-        $this->plan = [self::FOLDER . 'S01E02 - Bo Fight.mkv' => MediaManagerFileRename::rename(9, self::FOLDER . 'S01E02 - Bo Fight.mkv', self::FOLDER . 'S01E02 - The Quicksand Girlfriend.mkv')];
-        self::assertSame([[], RenameInSonarrPreview::MOVE_FIRST, ''], [$this->preview()->rows, $this->preview()->emptyText(), $this->preview()->buttonLabel()]);
-
-        $this->plan = [self::FOLDER . 'S01E02 - Bo Fight.mkv' => MediaManagerFileRename::rename(9, self::FOLDER . 'S01E02 - Bo Fight.mkv', self::FOLDER . 'S01E10 - Bo Fight.mkv')];
-        self::assertSame([102], $this->preview()->renamedIds(), 'Moved in Manage Episodes, the file takes the number of its episode.');
     }
 
     public function testASonarrThatDoesNotAnswerLeavesNothingToRename(): void
@@ -111,25 +97,6 @@ final class RenameInSonarrTest extends TestCase
         self::assertSame([], $this->launched, 'Nothing is renamed in a Sonarr that no longer holds the series.');
     }
 
-    /**
-     * A second tab listed a file before a person decided, in this tab, that it holds another episode
-     * than the one Sonarr has it under. Its Rename names the file, and the file is left, because
-     * Sonarr would give it the name of the wrong episode, as the dialog drawn now would not list it.
-     */
-    public function testRenameLeavesAFileTheListOfAnotherTabHeldBeforeAPersonDecided(): void
-    {
-        $this->files = [self::file(102, 'S01E02 - Bo Fight.mkv', chosen: 'Bo Fight'), self::file(104, 'S01E04 - Pilot Light.mkv')];
-        $this->plan = [
-            self::FOLDER . 'S01E02 - Bo Fight.mkv'    => MediaManagerFileRename::rename(9, self::FOLDER . 'S01E02 - Bo Fight.mkv', self::FOLDER . 'S01E02 - The Quicksand Girlfriend.mkv'),
-            self::FOLDER . 'S01E04 - Pilot Light.mkv' => MediaManagerFileRename::rename(10, self::FOLDER . 'S01E04 - Pilot Light.mkv', self::FOLDER . 'S01E04 - Spooky Endings.mkv'),
-        ];
-
-        $started = $this->service()->start(1, [102, 104]);
-        self::assertTrue($started->isSuccess());
-        self::assertSame([[104]], array_map(static fn(array $launch): mixed => $launch['media_file_ids'], $this->launched), 'Only the file Sonarr would name for its own episode is renamed.');
-        self::assertSame(['queued' => [104], 'left' => 1], $started->getValue(), 'The dialog is told that a file of its list was left out.');
-    }
-
     private function preview(): RenameInSonarrPreview
     {
         $preview = $this->service()->preview(1);
@@ -163,8 +130,8 @@ final class RenameInSonarrTest extends TestCase
         return new RenameInSonarr($map, $paths, MediaManagerPorts::servarrTitles($commands, $logger), MediaManagerPorts::servarrRenamers($commands), $handler, new TaskRegistry(), new ResultHandler($logger));
     }
 
-    private static function file(int $id, string $name, string $chosen = ''): FileNamedOtherwise
+    private static function file(int $id, string $name): FileNamedOtherwise
     {
-        return new FileNamedOtherwise(1, $id, self::FOLDER . $name, $name, $chosen);
+        return new FileNamedOtherwise(1, $id, self::FOLDER . $name, $name);
     }
 }

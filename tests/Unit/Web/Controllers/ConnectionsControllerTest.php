@@ -384,6 +384,33 @@ final class ConnectionsControllerTest extends TestCase
         self::assertStringNotContainsString('plex-secret', $response->getBody());
     }
 
+    /**
+     * A library list that could not be read reaches the page and the table it swaps in as unread,
+     * so the Bound To column says so rather than that nothing is bound.
+     */
+    public function testThePageAndItsTableSayWhenTheLibraryPathsWereNotRead(): void
+    {
+        $this->connectionRegistry->method('getConnections')->willReturn([
+            new Connection('sonarr_main', 'Sonarr', 'sonarr', true, 'host', 8989, false, '', 'k', ''),
+        ]);
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::databaseFailure('no such table: library_path_media_servers'));
+        $unread = [];
+        $this->viewRenderer->method('render')->willReturnCallback(
+            static function (string $view, array $data) use (&$unread): string {
+                if (array_key_exists('libraries_unread', $data)) {
+                    $unread[$view] = $data['libraries_unread'];
+                }
+
+                return '';
+            },
+        );
+
+        $this->controller->connections($this->mockRequest());
+        $this->controller->list($this->mockRequest());
+
+        self::assertSame(['pages/settings/connections.php' => true, 'partials/settings/connections/table.php' => true], $unread);
+    }
+
     /** The page and the table it swaps in say whether a key is stored, and carry none. */
     public function testThePageAndItsTableCarryNoStoredKey(): void
     {

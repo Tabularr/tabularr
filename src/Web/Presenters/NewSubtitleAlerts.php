@@ -102,7 +102,7 @@ final readonly class NewSubtitleAlerts
         $foundBy = [];
         $kind = $speech?->kind();
         $speechAlert = $speech !== null && $kind !== null && NewSubtitleAlertKind::speechShows($facts, $speech)
-            ? new NewSubtitleAlert(SpeechCheckWords::label($speech), SpeechCheckWords::sentence($speech), $kind->hasChange() ? BadgeTone::Warning : BadgeTone::Neutral, step: SubtitleAction::SpeechSync, speech: true)
+            ? new NewSubtitleAlert(SpeechCheckWords::label($speech), self::speechSentence($speech), $kind->hasChange() ? BadgeTone::Warning : BadgeTone::Neutral, step: SubtitleAction::SpeechSync, speech: true)
             : null;
         foreach ($facts->facts() as $fact) {
             $sentences[] = $fact['sentence'];
@@ -150,7 +150,7 @@ final readonly class NewSubtitleAlerts
             : null;
         $alerts = self::withSameSpeedShared($alerts, $foundBy, $facts, $speech);
         if ($speech !== null && $kind !== null && $kind !== SpeechCheckKind::Waiting) {
-            $sentences[] = SpeechCheckWords::sentence($speech);
+            $sentences[] = self::speechSentence($speech);
         }
 
         if ($notChecked !== null) {
@@ -159,6 +159,16 @@ final readonly class NewSubtitleAlerts
         $alerts = self::withLinedUp($alerts, $linedUp, $reasonSentence !== '');
 
         return new self($alerts, implode(' ', $sentences), $facts->read, $reasonSentence, NewSubtitleAlertKind::maskOf($reason, $facts, $speech), $kind === SpeechCheckKind::Waiting);
+    }
+
+    /**
+     * What the check against the audio found, and, for a subtitle it found in sync, that Sync to
+     * Audio leaves lines less than a quarter of a second early as they are, which the person reads
+     * before opening it.
+     */
+    private static function speechSentence(SpeechCheck $speech): string
+    {
+        return trim(SpeechCheckWords::sentence($speech) . ' ' . SpeechCheckWords::syncLeavesIt($speech));
     }
 
     /**

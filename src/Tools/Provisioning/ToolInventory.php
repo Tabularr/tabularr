@@ -62,6 +62,7 @@ final class ToolInventory
         $download = $this->catalog->for($package);
 
         $missing = [];
+        $empty = [];
         $resolved = null;
         $managed = true;
         $anyManaged = false;
@@ -69,6 +70,9 @@ final class ToolInventory
             $location = $this->availability->location($tool);
             if ($location === null) {
                 $missing[] = $tool->label();
+                if ($this->availability->emptyProgram($tool) !== null) {
+                    $empty[] = $tool->label();
+                }
                 continue;
             }
 
@@ -91,6 +95,7 @@ final class ToolInventory
             missingTools: $missing,
             runsManagedCopy: $resolved !== null && $managed,
             usesManagedCopy: $anyManaged,
+            emptyTools: $empty,
         );
     }
 

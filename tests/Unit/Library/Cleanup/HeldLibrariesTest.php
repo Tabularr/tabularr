@@ -13,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\HeldConfigRemoval;
 use App\Library\Cleanup\HeldLibraries;
+use App\Library\Cleanup\HeldRecord;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Libraries\LibraryRepository;
 use PHPUnit\Framework\TestCase;
@@ -31,6 +32,25 @@ final class HeldLibrariesTest extends TestCase
 
         self::assertTrue($held->isHeld()->isFailure(), 'A write of the libraries waits rather than goes on while nobody knows whether a removal is held.');
         self::assertTrue($held->current()->isFailure(), 'Settings, Status says the hold could not be read rather than that nothing is held.');
+    }
+
+    /**
+     * The sync writes the record one row at a time, so a start stopped between the two counts
+     * leaves the count of the files the removal takes without the live total. That record still
+     * holds the libraries, and it reads as a record with no live total rather than as no hold.
+     */
+    public function testARecordWithoutItsLiveTotalIsAHeldRecordWithNoTotal(): void
+    {
+        $settings = self::createStub(AppSettingsRepository::class);
+        $settings->method('getByKey')->willReturnCallback(static fn(string $key): Result => Result::successWithArray(
+            $key === HeldConfigRemoval::KEY_AFFECTED ? ['key' => $key, 'value' => 900] : [],
+        ));
+
+        $record = (new HeldConfigRemoval($settings, new ResultHandler(self::createStub(LoggerInterface::class))))->record()->getValue();
+
+        self::assertInstanceOf(HeldRecord::class, $record);
+        self::assertSame([900, null], [$record->affected, $record->liveTotal]);
+        self::assertNull($record->assessment(), 'With no live total there is no share to measure.');
     }
 
     public function testNoRecordIsNoHold(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Timing;
 
+use App\MediaProcessing\Subtitles\Cues\Cue;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 
 /**
@@ -131,6 +132,14 @@ final class SpeechAligner
      * too little speech to be sure of.
      */
     public const int UNCHANGED_MS = 500;
+
+    /**
+     * How near no change an answer is left as no change for a check whose verdict New Subtitles
+     * shows. A subtitle in sync measures up to about 200 ms early, because the fine step puts a
+     * line on the onset of the speech, and one moved by half a second measures at least about
+     * 300 ms, so a window midway between keeps the first in sync and never the second.
+     */
+    public const int VERDICT_UNCHANGED_MS = 250;
 
     /**
      * The most of a subtitle's lines, as a share, that the parts of an answer may put out of the
@@ -289,17 +298,21 @@ final class SpeechAligner
      * @param string $profile One byte for each hundredth of a second, as {@see SpeechSignals} reads it.
      * @param list<SubtitleSpeed>|null $speeds The speeds to try, as a person chose them, or null for
      *     {@see speedsFor()}. No change is always tried, and Custom never is, because it has no factor of its own.
+     * @param bool $speechLinesOnly Whether only the lines that overlap no other line in time are lined up, as {@see check()} asks.
+     * @param int $unchangedMs How near no change an answer is left as no change, {@see UNCHANGED_MS} unless {@see check()} asks for less.
      */
-    public function align(string $profile, CueList $cues, ?array $speeds = null): SpeechAlignment
+    public function align(string $profile, CueList $cues, ?array $speeds = null, bool $speechLinesOnly = false, int $unchangedMs = self::UNCHANGED_MS): SpeechAlignment
     {
         $starts = [];
         $ends = [];
         $positions = [];
+        $overlapping = $speechLinesOnly ? self::overlapping($cues) : [];
         foreach ($cues->cues as $position => $cue) {
             // A sign, a karaoke line, or a drawing is no speech, and a subtitle with effects can
             // hold thousands of them. The commands of a drawing are left as a cue's text when its
-            // tags are taken out, so they are told by their shape too.
-            if (DialogueCues::textKey($cue) === '' || preg_match(self::EFFECT_TAG, $cue->markup) === 1 || preg_match(self::DRAWING, $cue->text) === 1) {
+            // tags are taken out, so they are told by their shape too. An ASS Comment event is
+            // shown by no player, so it moves with the spoken line nearest it in time.
+            if (!$cue->shown || DialogueCues::textKey($cue) === '' || preg_match(self::EFFECT_TAG, $cue->markup) === 1 || preg_match(self::DRAWING, $cue->text) === 1 || isset($overlapping[$position])) {
                 continue;
             }
             $starts[] = $cue->startMs;
@@ -347,7 +360,10 @@ final class SpeechAligner
             return SpeechAlignment::refused($lineCount, SpeechRefusal::CoversTooLittle, $spoken, $coverage, 0.0, self::ONE_PIECE_RATIO, $speeds, 0.0, 0.0, 0, 1.0);
         }
 
-        $search = new SpeechSearch(SpeechSignals::fromProfile($profile), $starts, $ends, $positions);
+        // On one disc, a line that is no spoken line takes the part of the spoken line nearest it in
+        // time, so a sign an ASS subtitle lists after its dialogue moves with the lines it is shown with.
+        $lineStartsMs = $breaks === [] ? array_map(static fn(Cue $cue): int => $cue->startMs, $cues->cues) : [];
+        $search = new SpeechSearch(SpeechSignals::fromProfile($profile), $starts, $ends, $positions, $unchangedMs, array_values($lineStartsMs));
         $alignment = $search->answer($lineCount, $breaks, $coverage, $speeds);
         if ($alignment->isRefused() || count($alignment->parts) < 2) {
             return $alignment;
@@ -359,6 +375,34 @@ final class SpeechAligner
         $crossing = $change === null ? 0 : SpeechJoins::crossingLines($change, $cues);
 
         return $crossing > self::MAX_CROSSING_SHARE * $lineCount ? $mended->crossing($crossing) : $mended;
+    }
+
+    /**
+     * The positions of the cues that share some time with another cue. A plain subtitle that
+     * shows a sign or a song beside the dialogue does so in a cue that overlaps it, so the cues
+     * that overlap no other are the lines that are spoken, and a check judged by them alone is
+     * not led astray by the timing of the rest.
+     *
+     * @return array<int, true>
+     */
+    public static function overlapping(CueList $cues): array
+    {
+        $order = [];
+        foreach ($cues->cues as $position => $cue) {
+            $order[] = [$cue->startMs, max($cue->startMs, $cue->endMs), $position];
+        }
+        sort($order);
+        $overlapping = [];
+        $furthestEnd = PHP_INT_MIN;
+        foreach ($order as $at => [$start, $end, $position]) {
+            $next = $order[$at + 1] ?? null;
+            if ($start < $furthestEnd || ($next !== null && $next[0] < $end)) {
+                $overlapping[$position] = true;
+            }
+            $furthestEnd = max($furthestEnd, $end);
+        }
+
+        return $overlapping;
     }
 
     /**
