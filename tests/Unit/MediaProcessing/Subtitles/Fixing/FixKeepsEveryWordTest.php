@@ -337,6 +337,8 @@ final class FixKeepsEveryWordTest extends TestCase
         yield 'a block before an italic tag and right-to-left words' => ['2.5{\\xshad2}<i> كيف there'];
         yield 'a block before an italic tag and a bold tag' => ['Hello{\\i1}<i> </b> world'];
         yield 'a code closed by nothing before a block' => ["x 1,000{\\t(0,500,\\frz360) {\\yshad2}1,000 now"];
+        yield 'a block before an italic tag and a number with a leading dot' => ['42{\\an8}<i> .5 now</i>'];
+        yield 'a block before an italic tag and a number after an ellipsis' => ['42{\\an8}<i> ...3:30 now</i>'];
     }
 
     #[DataProvider('wordsApartAcrossMarkup')]

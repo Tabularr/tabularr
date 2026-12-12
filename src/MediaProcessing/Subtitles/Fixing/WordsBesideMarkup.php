@@ -35,10 +35,11 @@ final class WordsBesideMarkup
     private const string WORD_BEFORE = '/(?<=[\p{L}\p{N}\p{M}.,!?;:)\]…])(?<!\\\\[Nnh])\z/u';
 
     /**
-     * Text that starts right after markup with a word: a letter, a digit, an opening bracket, or
-     * a quotation mark, but not a line break code or a hard space.
+     * Text that starts right after markup with a word: a letter, a digit, an opening bracket, a
+     * quotation mark, or a number written with a leading dot or an ellipsis, as `.45` and
+     * `...3:30` are, but not a line break code or a hard space.
      */
-    private const string WORD_AFTER = '/\A(?!\\\\[Nnh])[\p{L}\p{N}(\["\'¿¡«“„]/u';
+    private const string WORD_AFTER = '/\A(?!\\\\[Nnh])(?:[\p{L}\p{N}(\["\'¿¡«“„]|\.+\d)/u';
 
     /**
      * The text after a rule's change, or the text before it when the change joins two words as
