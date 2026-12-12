@@ -2647,10 +2647,12 @@ class ServarrSyncService implements MediaManagerScanSync
             $stats->recordChangedFile($fileId, $mediaTitleId);
         }
         if ($dropped->getValue() !== []) {
+            $one = count($dropped->getValue()) === 1;
             $this->logger->info(sprintf(
-                'Sonarr no longer lists %s in %s, so Tabularr no longer counts them as files Sonarr manages.',
+                'Sonarr no longer lists %s in %s, so Tabularr no longer counts %s.',
                 CountFormatter::withNoun(count($dropped->getValue()), 'file', 'files'),
                 LogText::name($folderName),
+                $one ? 'it as a file Sonarr manages' : 'them as files Sonarr manages',
             ), LogCategory::forClass(self::class));
         }
     }
