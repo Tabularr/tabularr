@@ -151,6 +151,22 @@ final class ServerShowsWrongRowTest extends TestCase
     }
 
     /**
+     * Found on guest 1212 with Frasier: a number that ends the file name's title names the part the
+     * other title gives in parentheses, as "Maris Returns 1" names "Maris Returns (1)", by the rule
+     * the matcher reads a file's own title by, so both read Same and the file is not one Sonarr names
+     * otherwise. Another number is still another episode.
+     */
+    public function testANumberThatEndsTheFileTitleIsThePartTheOtherTitleGives(): void
+    {
+        $row = static fn(string $file, string $other): ServerShowsWrongRow => new ServerShowsWrongRow('S11E07', $file, $other, $other, 'Not known', 'TV');
+
+        self::assertSame([true, true, false], [$row('Maris Returns 1', 'Maris Returns (1)')->sonarrSame(), $row('Maris Returns 1', 'Maris Returns (1)')->serverSame(), $row('Maris Returns 1', 'Maris Returns (1)')->sonarrDiffers()]);
+        self::assertTrue($row('Maris Returns (1)', 'Maris Returns 1')->sonarrSame());
+        self::assertSame([false, true], [$row('Maris Returns 1', 'Maris Returns (2)')->sonarrSame(), $row('Maris Returns 1', 'Maris Returns (2)')->sonarrDiffers()]);
+        self::assertFalse($row('Engineering Disasters 2', 'Engineering Disasters 3')->sonarrSame());
+    }
+
+    /**
      * A file name with no episode title says so in faded text, and nothing then reads Same. A series
      * Sonarr has no record of has no Sonarr column.
      */

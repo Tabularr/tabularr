@@ -175,10 +175,10 @@ final readonly class EpisodeOrderReviewRow
      * Episodes on those files. A series no media server counts a file of as not known has no such
      * count, so '' is all a sentence can add then.
      */
-    public const string WHERE_TO_CHOOSE = 'A media server\'s not known count on this card lists those files, and its dialog has a Choose Episodes button.';
+    public const string WHERE_TO_CHOOSE = 'A media server\'s not known count on this card lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.';
 
     /** {@see WHERE_TO_CHOOSE} for the series' Order tab, whose table opens no dialog, so it names the card. */
-    public const string WHERE_TO_CHOOSE_ON_THE_CARD = 'A media server\'s not known count on the series\' card under Episode Matching lists those files, and its dialog has a Choose Episodes button.';
+    public const string WHERE_TO_CHOOSE_ON_THE_CARD = 'A media server\'s not known count on the series\' card under Episode Matching lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.';
 
     /**
      * The line of the Order tab that says why Tabularr is not sure of TVDB's episodes of the series'

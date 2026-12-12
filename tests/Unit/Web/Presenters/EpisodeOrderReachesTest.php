@@ -91,7 +91,7 @@ final class EpisodeOrderReachesTest extends TestCase
         );
         $counted = self::row([self::tvdb(new EpisodeOrderScore(10, 0, 0, 0, null, 10))], servers: [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex', unknown: 10)], randomized: true);
         self::assertStringStartsWith(
-            'TVDB lists this series in a random order, so Tabularr is not sure which episode any file holds in TVDB\'s orders. A media server\'s not known count on this card lists those files, and its dialog has a Choose Episodes button.',
+            'TVDB lists this series in a random order, so Tabularr is not sure which episode any file holds in TVDB\'s orders. A media server\'s not known count on this card lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.',
             (string) $counted->reason(),
             'A server that counts the files as not known is where the card sends a person to choose them.',
         );
@@ -729,7 +729,7 @@ final class EpisodeOrderReachesTest extends TestCase
         $notKnown = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex', unknown: 2)];
         $panels = self::row($waiting, [self::tabularr(0), self::plex(0, [0])], $notKnown)->reaches(0, new DateFormatter());
         foreach (self::WAITING_SENTENCES as $name => $sentence) {
-            self::assertSame($sentence . ', because Tabularr is not sure which episode some files hold. A media server\'s not known count on this card lists those files, and its dialog has a Choose Episodes button.', self::named($panels, $name)->why, $name);
+            self::assertSame($sentence . ', because Tabularr is not sure which episode some files hold. A media server\'s not known count on this card lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.', self::named($panels, $name)->why, $name);
             self::assertStringNotContainsString('Compare Episodes', self::named($panels, $name)->why, $name);
             self::assertNull(self::named($panels, $name)->action, $name . ' gets no new button.');
         }

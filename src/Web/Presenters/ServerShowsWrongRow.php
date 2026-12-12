@@ -138,9 +138,28 @@ final readonly class ServerShowsWrongRow
         return $this->sonarr !== null && $this->fileTitle !== '' && !EpisodeName::read($this->sonarr)->generic && !self::same($this->fileTitle, $this->sonarr);
     }
 
+    /**
+     * Whether two episode titles name one episode, by {@see EpisodeMatchRun::sameEpisodeName()}, or
+     * where one ends in a number that names the part the other gives in parentheses, as "Maris
+     * Returns 1" names "Maris Returns (1)", by the rule the matcher reads a file's own title by.
+     */
     private static function same(string $fileTitle, string $title): bool
     {
-        return $fileTitle !== '' && $title !== '' && EpisodeMatchRun::sameEpisodeName($fileTitle, $title);
+        if ($fileTitle === '' || $title === '') {
+            return false;
+        }
+
+        return EpisodeMatchRun::sameEpisodeName($fileTitle, $title) || self::partOf($fileTitle, $title) || self::partOf($title, $fileTitle);
+    }
+
+    /** Whether `$numbered` ends in the number of the part `$parted` gives in parentheses. */
+    private static function partOf(string $numbered, string $parted): bool
+    {
+        $number = EpisodeName::read($numbered);
+        $part = EpisodeName::read($parted);
+
+        return $number->part === null && $part->part !== null
+            && preg_match('/^(.+\D)(\d)$/', $number->key, $match) === 1 && $match[1] . '#' . $match[2] === $part->key;
     }
 
     /**

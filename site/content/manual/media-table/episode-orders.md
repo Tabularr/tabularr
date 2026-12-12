@@ -186,7 +186,7 @@ A media server's count in a card's season table, such as "21 wrong", "1 missing"
 | *Library* | The server's library that shows the file, when the series is in more than one |
 | Shown in Plex as, Shown in Jellyfin as, or Shown in Emby as | *Wrong episode*, *Missing*, *Not known*, or, under *All Files*, *Right episode* |
 
-*Same* compares the titles as Tabularr compares episode titles everywhere, so capital letters make no difference. A title in the *Sonarr* column or the server's column therefore always means that Sonarr or the server names another episode than the file name does, and a file that is right in both reads *Same* and *Same*. When those columns disagree with the file names, put the file names right first.
+*Same* compares the titles as Tabularr compares episode titles everywhere, so capital letters make no difference, and a number that ends a title names the part another title gives in parentheses, as "Maris Returns 1" names "Maris Returns (1)". A title in the *Sonarr* column or the server's column therefore always means that Sonarr or the server names another episode than the file name does, and a file that is right in both reads *Same* and *Same*. When those columns disagree with the file names, put the file names right first.
 
 The buttons above the table switch between *Files with a Problem*, where the dialog opens, which lists each file the server shows as the wrong episode, as no episode, or as an episode Tabularr cannot tell, and *All Files*, which lists every file of the series the server holds. Each button counts its files. A file whose episode Tabularr does not know for sure is *Not known* even where the server shows the episode its file name gives.
 
