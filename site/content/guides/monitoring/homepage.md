@@ -77,6 +77,8 @@ Paste the block into services.yaml, with the addresses from [Choose the address]
               remap:
                 - value: ok
                   to: OK
+                - value: not_checked
+                  to: Not checked
                 - value: warning
                   to: Warning
                 - value: error

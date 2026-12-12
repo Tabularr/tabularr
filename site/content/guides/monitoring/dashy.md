@@ -73,6 +73,8 @@ Paste the block under `sections:` in conf.yml, with the addresses from [Choose t
               remap:
                 - value: ok
                   to: OK
+                - value: not_checked
+                  to: Not checked
                 - value: warning
                   to: Warning
                 - value: error

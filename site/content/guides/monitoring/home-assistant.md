@@ -79,7 +79,7 @@ rest:
 YAML reads the spaces at the start of each line as structure, so a line indented under another belongs to it. Paste the block as it is, and indent with spaces rather than tabs. A line that is one space off makes Home Assistant refuse the whole file, and the next step's check names the line.
 <!-- /fold -->
 
-The sensor asks Tabularr for its health every 60 seconds and reads `ok`, `warning`, or `error`. It keeps the list of issues {page:Settings.Status} shows as its `issues` attribute.
+The sensor asks Tabularr for its health every 60 seconds and reads `ok`, `not_checked`, `warning`, or `error`. It reads `not_checked` when a check of {page:Settings.Status} could not run and no problem was found, so the automation below tells you about that too, because nobody knows then that all is well. It keeps the list of issues {page:Settings.Status} shows as its `issues` attribute.
 
 ## Add the automations
 
