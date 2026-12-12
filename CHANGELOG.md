@@ -2802,6 +2802,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A tooltip closes when a live update changes what it describes.** A tooltip open over an
+  Episode Matching cell went on showing the old words after the cell changed in place, such as
+  "still applying the new order" over "15 missing". It now closes, and the next hover shows the new
+  words.
 - **Library — A media server that stops answering after Set Episode Order no longer leaves its card
   saying Updating.** Tabularr kept reading such a server again every 10 minutes for good, so its
   Episode Matching card said the server was still applying the order long after the change. The
