@@ -80,6 +80,30 @@ final class BazarrSpeechSyncTest extends TestCase
         self::assertSame([], $this->sync(true)->after([$this->row(2, SpeechCheckExamples::late(2000))], $this->listings()));
     }
 
+    /**
+     * A row a person marked checked, or ignored, is theirs, so the sync never rewrites its
+     * subtitle, which would put the row back on the page, as a check kept from before an update
+     * and checked again after it would.
+     */
+    public function testASubtitleWhoseRowAPersonCheckedOrIgnoredIsLeftAsItIs(): void
+    {
+        $check = SpeechCheckExamples::late(2000);
+
+        self::assertSame([], $this->sync(true)->after([$this->row(1, $check)], $this->listings(checkedAt: '2026-12-09 11:00:00')));
+        self::assertSame([], $this->sync(true)->after([$this->row(1, $check)], $this->listings(ignoredAt: '2026-12-09 11:00:00')));
+        self::assertSame([], $this->launched);
+    }
+
+    /**
+     * A row listed again after its check was asked for holds a subtitle that changed since, such
+     * as one Tabularr retimed, so the check is about the file as it was and the sync leaves it.
+     */
+    public function testASubtitleListedAgainAfterItsCheckWasAskedIsLeftAsItIs(): void
+    {
+        self::assertSame([], $this->sync(true)->after([$this->row(1, SpeechCheckExamples::late(2000))], $this->listings(listedAt: '2026-12-09 10:00:01')));
+        self::assertSame([], $this->launched);
+    }
+
     private function sync(bool $write): BazarrSpeechSync
     {
         $config = self::createStub(Config::class);
@@ -102,7 +126,7 @@ final class BazarrSpeechSyncTest extends TestCase
     }
 
     /** @return array<int, NewSubtitleListing> Row 1 came from Bazarr and row 2 from a scan. */
-    private function listings(): array
+    private function listings(string $listedAt = '2026-12-09 10:00:00', ?string $checkedAt = null, ?string $ignoredAt = null): array
     {
         $listing = static fn(int $id, NewSubtitleSource $source): NewSubtitleListing => new NewSubtitleListing(
             $id,
@@ -112,14 +136,15 @@ final class BazarrSpeechSyncTest extends TestCase
             '/m/a.en.srt',
             $source,
             NewSubtitleReason::New,
-            '2026-12-09 10:00:00',
-            null,
+            $listedAt,
+            $checkedAt,
             3,
             'Film',
             2012,
             'movie',
             null,
             null,
+            ignoredAt: $ignoredAt,
         );
 
         return [1 => $listing(1, NewSubtitleSource::Bazarr), 2 => $listing(2, NewSubtitleSource::Scan)];

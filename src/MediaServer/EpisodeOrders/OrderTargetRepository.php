@@ -199,9 +199,15 @@ class OrderTargetRepository
                 ? (count($groups) === 1 ? $groups[0] : null)
                 : array_find($stored->getValue(), static fn(StoredEpisodeOrder $one): bool => ($one->orderId !== '' ? $one->orderId : $one->order->value) === $key);
             if ($found !== null) {
+                $members = array_values(array_filter($found->members()->members, static fn(array $member): bool => $member['id'] !== ''));
+                $titles = array_any($members, static fn(array $member): bool => $member['name'] === '') ? $this->heldTitles($titleId, $service) : Result::successWithArray([], '', LogLevel::Debug);
+                if ($titles->isFailure()) {
+                    return $titles;
+                }
+
                 return Result::successWithArray(array_map(
-                    static fn(array $member): ServerEpisode => new ServerEpisode('', $member['season'], $member['number'], $scheme->value . '://' . $member['id'], $member['name'], $member['date'], [$scheme->value => [$member['id']]]),
-                    array_values(array_filter($found->members()->members, static fn(array $member): bool => $member['id'] !== '')),
+                    static fn(array $member): ServerEpisode => new ServerEpisode('', $member['season'], $member['number'], $scheme->value . '://' . $member['id'], $member['name'] !== '' ? $member['name'] : $titles->getValue()[$member['id']] ?? '', $member['date'], [$scheme->value => [$member['id']]]),
+                    $members,
                 ), '', LogLevel::Debug);
             }
         }
@@ -234,6 +240,38 @@ class OrderTargetRepository
             'Tabularr has no list of the episodes in ' . $provider . ' ' . LogText::name($order->name) . ' order for this series, so it cannot tell which episode ' . $label . ' shows for each file in that order.' . $action,
             LogLevel::Notice,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The episode title Tabularr holds for each of a series' episodes of a provider, by the
+     * provider's episode id, which names an episode a stored order lists without a title, because an
+     * episode keeps its id and its title in every order of the provider. It reads nothing from the
+     * provider.
+     *
+     * @return Result<array<string, string>>
+     */
+    private function heldTitles(int $titleId, string $service): Result
+    {
+        /* sql-identifier: the winning row is literal SQL over literal aliases */
+        $rows = $this->runner->fetchAll(
+            'SELECT e.provider_id, e.name
+               FROM metadataprovider_titles p
+               JOIN metadataprovider_entries e ON e.media_title_id = p.media_title_id AND e.connection_id = p.connection_id
+              WHERE p.id = ' . MetadataProviderWinningRow::episodesRowIdSql(':media_title_id', ':service') . '
+                AND LENGTH(e.provider_id) > 0 AND LENGTH(e.name) > 0',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':service' => [$service, SQLITE3_TEXT]],
+            'provider episode titles held',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $titles = [];
+        foreach ($rows->getValue() as $row) {
+            $titles[RowCast::string($row['provider_id'] ?? null)] = RowCast::string($row['name'] ?? null);
+        }
+
+        return Result::successWithArray($titles, '', LogLevel::Debug);
     }
 
     /**

@@ -29,6 +29,28 @@ final class OrderServerFactory
     }
 
     /**
+     * The server as only the kept read of a series answers for it, through {@see kept()} with
+     * `$keptOnly`, which asks the server nothing. It needs no address or key, so a connection
+     * Tabularr cannot reach still counts what was read of it, as a sync's count does. Null when
+     * the connection is turned off or its type has no orders.
+     */
+    public function forKeptRead(Connection $connection): ?OrderServer
+    {
+        $service = $this->orders->forType($connection->type);
+
+        return $service === null || !$connection->enabled ? null : new OrderServer($service, $connection, $this->connections->buildConnectionBaseUrl($connection));
+    }
+
+    /** The connection with this key that is turned on and whose server has orders, whether or not Tabularr can reach it. */
+    public function keptReadConnection(string $key): ?Connection
+    {
+        return array_find(
+            $this->connections->getEnabledConnections(),
+            fn(Connection $connection): bool => $connection->id === $key && $this->orders->forType($connection->type) !== null,
+        );
+    }
+
+    /**
      * The server as the Set Episode Order in Media Servers dialog reads one series of it: from the series'
      * kept read where it holds what is asked, and from the server otherwise.
      *

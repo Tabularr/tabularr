@@ -16,6 +16,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
 use App\MediaServer\EpisodeOrders\KeptOrderRead;
 use App\MediaServer\EpisodeOrders\KeptOrderRepository;
@@ -33,6 +34,8 @@ use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowRefresh;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\OrderPreview;
 
 /**
@@ -104,6 +107,12 @@ class SetEpisodeOrderPreview
     public function connection(string $key): ?Connection
     {
         return array_find($this->servers->connections(), static fn(Connection $connection): bool => $connection->id === $key);
+    }
+
+    /** The connection with this key that is turned on and whose server has orders, for {@see keptShownNow()}, which needs no address or key. */
+    public function keptConnection(string $key): ?Connection
+    {
+        return $this->servers->keptReadConnection($key);
     }
 
     /**
@@ -189,6 +198,77 @@ class SetEpisodeOrderPreview
         }
 
         return Result::successWithArray($previews, '', LogLevel::Debug);
+    }
+
+    /**
+     * What the server shows of the series by the read the dialog kept, as a card's cell and panel
+     * count it, or null where no read is kept, it holds no episode of the series, or a sync stored a
+     * change to one of the series' episodes there after it, because the newer read is the count.
+     */
+    public function keptShows(Connection $connection, int $titleId): ?EpisodeServerShows
+    {
+        $rowId = $this->connections->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
+        if ($rowId->isFailure()) {
+            return null;
+        }
+        $states = $this->kept->states($rowId->getValue(), [$titleId])->log($this->resultHandler, __METHOD__);
+        $state = $states->isSuccess() ? $states->getValue()[$titleId] ?? null : null;
+        $synced = $state === null ? null : $this->kept->syncedAt($rowId->getValue(), $titleId)->log($this->resultHandler, __METHOD__);
+        if ($state === null || $synced === null || $synced->isFailure() || $synced->getValue() > $state->readAt) {
+            return null;
+        }
+        $plan = $this->keptShownNow($connection, $titleId);
+
+        return $plan === null ? null : EpisodeServerShows::ofKeptRead($plan, $connection->name, OrderServer::labelOf($connection), $rowId->getValue(), $connection->type, $this->review->readsHints($connection->type));
+    }
+
+    /**
+     * The row of a card drawn on its own, with each media server whose newest read of the series is
+     * the one the dialog kept counted from that read, so the season table's cell and the server's
+     * panel under it read one count. A server whose kept read is older than a sync's change, or gives
+     * no count, keeps what the sync stored.
+     */
+    public function withKeptReads(EpisodeOrderReviewRow $row): EpisodeOrderReviewRow
+    {
+        if ($row->keptReads === []) {
+            return $row;
+        }
+        $kept = [];
+        foreach ($row->usedBy as $user) {
+            $connection = in_array($user->connectionId, $row->keptReads, true) && $user->connectionKey !== '' ? $this->keptConnection($user->connectionKey) : null;
+            $shows = $connection === null ? null : $this->keptShows($connection, $row->titleId);
+            if ($shows !== null) {
+                $kept[$user->connectionId] = $shows;
+            }
+        }
+
+        return $row->withKeptShows($kept);
+    }
+
+    /**
+     * What the server shows of each file of the series now, from the read the dialog kept alone, so
+     * the server is asked nothing: the server's episodes of the series, each judged against the
+     * episode Tabularr knows its file holds, as a plan that lists no order. Null when no read of the
+     * series is kept, or the kept read lacks the server's episodes. A connection without an address
+     * or a key still counts, because nothing is asked of its server.
+     */
+    public function keptShownNow(Connection $connection, int $titleId): ?EpisodeOrderPlan
+    {
+        $server = $this->servers->forKeptRead($connection);
+        $targets = $server === null ? null : $this->targets->targets($connection, [$titleId])->log($this->resultHandler, __METHOD__);
+        $target = $targets !== null && $targets->isSuccess() ? $targets->getValue()[0] ?? null : null;
+        $rowId = $this->connections->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
+        $kept = $target === null || $rowId->isFailure() ? null : $this->kept->find($rowId->getValue(), $titleId)->log($this->resultHandler, __METHOD__);
+        $keptRead = $kept !== null && $kept->isSuccess() ? $kept->getValue() : null;
+        if ($server === null || $target === null || $keptRead === null || $rowId->isFailure()) {
+            return null;
+        }
+        $orders = $this->servers->kept($server, $this->kept, $this->resultHandler, $rowId->getValue(), $keptRead, time(), keptOnly: true);
+        $through = $this->servers->through($server, $orders);
+        $shows = $this->planner->shows($through, $target)->log($this->resultHandler, __METHOD__);
+        $plan = $shows->isFailure() ? null : $this->planner->shownNow($through, $target, $shows->getValue())->log($this->resultHandler, __METHOD__);
+
+        return $plan === null || $plan->isFailure() || $orders->lacked() ? null : $plan->getValue();
     }
 
     /**
@@ -427,13 +507,16 @@ class SetEpisodeOrderPreview
     /**
      * @param non-empty-list<ServerShow> $shows
      * @param int $readAt When Plex was asked about the series.
-     * @param bool $kept Whether the answer is a kept read of an earlier open.
+     * @param bool $kept Whether the answer is a kept read of an earlier open. A read of the server
+     *                   now plans a Jellyfin or Emby series from the provider's order as the provider
+     *                   lists it now, see {@see EpisodeOrderPlanner::plan()}, and a kept read from the
+     *                   copy that read fetched, so drawing a kept read asks no provider.
      */
     private function preview(OrderServer $server, OrderTarget $target, array $shows, ?string $orderId, string $problem, int $readAt, bool $kept): OrderPreview
     {
         $plan = null;
         if ($orderId !== null) {
-            $planned = $this->planner->plan($server, $target, $shows, $orderId)->log($this->resultHandler, __METHOD__);
+            $planned = $this->planner->plan($server, $target, $shows, $orderId, fresh: !$kept)->log($this->resultHandler, __METHOD__);
             $plan = $planned->isSuccess() ? $planned->getValue() : null;
             $problem = $planned->isFailure() ? ReaderMessage::of($planned) : $problem;
         }
@@ -446,6 +529,7 @@ class SetEpisodeOrderPreview
         $wish = $bestId === '' || $target->provider() !== ExternalIdScheme::Tmdb ? '' : OrderWish::forOrder($bestId)->toString();
         $best = $wish === '' ? null : array_find($lines->isSuccess() ? $lines->getValue() : [], static fn(EpisodeOrderLine $line): bool => $line->plexWish(ExternalIdScheme::Tmdb) === $wish);
         $fits = $best?->score !== null && $best->score->fits();
+        $shows = array_map(static fn(ServerShow $show): ServerShow => $show->withKnownNames(self::groupNames($lines->isSuccess() ? $lines->getValue() : [])), $shows);
 
         return new OrderPreview(
             $target->titleId,
@@ -461,5 +545,26 @@ class SetEpisodeOrderPreview
             $server->typeLabel(),
             $target->goesOn(),
         );
+    }
+
+    /**
+     * The name a card's season table gives each TMDB episode group of the series, by the id a server
+     * gives the group, so the dialog names a group the server lists without a name, or no longer
+     * lists, as the card does. TMDB's lines come before TVDB's, so the first line of an id names it.
+     *
+     * @param list<EpisodeOrderLine> $lines
+     * @return array<string, string>
+     */
+    private static function groupNames(array $lines): array
+    {
+        $names = [];
+        foreach ($lines as $line) {
+            $id = $line->plexOrderId(ExternalIdScheme::Tmdb);
+            if (str_starts_with($id, ServerShow::GROUP_PREFIX)) {
+                $names[$id] ??= $line->name();
+            }
+        }
+
+        return $names;
     }
 }

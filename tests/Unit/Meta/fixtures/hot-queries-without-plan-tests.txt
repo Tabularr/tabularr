@@ -33,7 +33,6 @@ App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysisReposito
 App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRepository
 App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository
 App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsRepository
-App\MediaServer\EpisodeOrders\KeptOrderRepository
 App\MediaServer\EpisodeOrders\OrderChangeRepository
 App\MediaServer\EpisodeOrders\OrderTargetRepository
 App\MediaServer\Repositories\MediaServerAnotherWorkRepository

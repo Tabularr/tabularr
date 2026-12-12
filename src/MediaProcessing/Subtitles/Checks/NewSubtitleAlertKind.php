@@ -8,6 +8,7 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTimingKind;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 
 /**
  * A kind of alert a row of New Subtitles can show, which the page's Alerts filter chooses, so a
@@ -128,7 +129,8 @@ enum NewSubtitleAlertKind: string
      * is Not Read, and the row is No Alerts when it waits for no reason and no fact asks for a
      * look, which is when the row draws the green check. A check against the audio that found
      * the lines out of sync is Audio Sync, and so is one that could not line them up, which
-     * confirmed nothing and so takes the green check away.
+     * confirmed nothing and so takes the green check away. A check that waits is no kind yet,
+     * but it takes the green check away too, because it may still find a change.
      */
     public static function maskOf(NewSubtitleReason $reason, SubtitleRowFacts $facts, ?SpeechCheck $speech = null): int
     {
@@ -146,6 +148,10 @@ enum NewSubtitleAlertKind: string
 
         if (self::speechShows($facts, $speech)) {
             $mask |= self::Speech->bit();
+            $quiet = false;
+        }
+        if ($speech !== null && $speech->kind() === SpeechCheckKind::Waiting) {
+            // A check that waits may still find a change, so the row is not No Alerts yet.
             $quiet = false;
         }
 

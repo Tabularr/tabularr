@@ -195,7 +195,7 @@ A site's name may be followed by `id`, and by a dash, a colon, or an equals sign
 
 The line above the titles says how many it finds, and the pages below follow it, while the view's name keeps the count of the whole view and the *Matches* list and the top bar keep their own counts. The text stays in the address with the view, so a reload, *Back*, and the pages keep it, and *All*, *Movies*, and *Series* keep it too. A link whose address holds a search opens the view already searched, as the button on a series' [Order tab](episode-orders.md#on-the-order-tab) does. A view you open from the *Matches* list starts with no search.
 
-In *Episode Matching* and *Media Server Matching* the search keeps the series of the group or the half you are on, and *Export Table as CSV* there saves what the search keeps, so the file holds what the page shows.
+In *Episode Matching* and *Media Server Matching* the search keeps the series of the group or the half you are on, and *Export Table as CSV* there saves what the search keeps, so the file holds what the page shows. The file is named after the area and the view you are on, such as `episode-no-match-wrong-order.csv` or `media-server-no-match-no-perfect-match.csv`, and its *Group* column names the group or the half of each row.
 
 Capital and small letters count as the same only for the letters A to Z, so `amelie` finds a title named “Amelie”, but `AMÉLIE` does not find “Amélie”. Clear the field to list the whole view again.
 

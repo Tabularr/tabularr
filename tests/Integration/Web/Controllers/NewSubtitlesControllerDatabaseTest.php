@@ -15,6 +15,7 @@ use App\MediaProcessing\Subtitles\Facts\EmbeddedTrackCueRead;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskWorkerLauncher;
 use App\Tasks\System\MarkNewSubtitlesCheckedSystemTask;
@@ -50,7 +51,9 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         foreach (['en', 'fr'] as $language) {
             file_put_contents($this->libraryPath . '/Example/episode.' . $language . '.srt', "1\n00:00:01,000 --> 00:00:02,000\nHello.\n");
         }
-        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr', 'new_subtitles.list_embedded' => '1']);
+        // No check against the audio is asked for by itself, because a check that waits keeps a
+        // row from the green check, and these rows are about what the read of the text finds.
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr', 'new_subtitles.list_embedded' => '1', SpeechCheckSetting::KEY => SpeechCheckSetting::WhenAsked->value]);
         // The timing comparison has its own test, NewSubtitlesComparisonDatabaseTest, so here
         // every subtitle has nothing to compare with, which shows as a note beside the check.
         $this->replaceService(SubtitleComparisonService::class, new FixedSubtitleComparisons(SubtitleComparison::noReference(time())));

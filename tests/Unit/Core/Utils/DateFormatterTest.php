@@ -43,6 +43,25 @@ final class DateFormatterTest extends TestCase
     }
 
     /**
+     * The day a source dates something, such as a media server an episode, is `YYYY-MM-DD` in every
+     * date format and zone, whether the source stored the day alone, as Plex does, or the day's
+     * midnight, as Jellyfin and Emby do, so a CSV file writes every such day alike. A value that
+     * names no day is ''.
+     */
+    public function testADatedDayIsWrittenAsItsDateWhateverTheSourceStored(): void
+    {
+        $dates = new DateFormatter(DateFormatter::FORMAT_RELATIVE, 'America/Los_Angeles');
+
+        self::assertSame('2016-10-17', $dates->isoDay('2016-10-17 00:00:00'));
+        self::assertSame('2016-10-17', $dates->isoDay('2016-10-17T00:00:00.0000000Z'));
+        self::assertSame('2020-07-09', $dates->isoDay('2020-07-09'));
+        self::assertSame('', $dates->isoDay(null));
+        self::assertSame('', $dates->isoDay(''));
+        self::assertSame('', $dates->isoDay('2020-02-30'));
+        self::assertSame('', $dates->isoDay('soon'));
+    }
+
+    /**
      * A calendar day, such as an episode's air date, follows the date format of Settings: ISO
      * writes the date, Local Format the locale's date with no time, and Relative counts the days
      * from today in the configured zone. A day is never moved into another zone.

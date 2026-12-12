@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
+use App\Core\Logging\LogText;
+use App\Core\Utils\CountFormatter;
+
 /** What a change of a series' order does on a media server, in every library that holds it. */
 final readonly class EpisodeOrderPlan
 {
@@ -11,12 +14,21 @@ final readonly class EpisodeOrderPlan
      * @param non-empty-list<ServerShow> $shows The series in each library, the first one asked about.
      * @param string $orderId The order to set, '' for the library's.
      * @param array<array-key, list<PlannedEpisode>> $episodes By the server's id of the show.
+     * @param string $listedBy On a server that numbers each episode by its file, the provider whose
+     *                         order says which episode each number names, such as TVDB, '' elsewhere.
+     * @param string $notFetched Why Tabularr could not fetch that order from the provider just now,
+     *                           so it tells no file's place in it, '' when it could.
+     * @param int $notHeld The files of the series on disk, specials left out, that no episode of the
+     *                     server holds, which only a plan of what the server shows now counts.
      */
     public function __construct(
         public int $titleId,
         public array $shows,
         public string $orderId,
         public array $episodes,
+        public string $listedBy = '',
+        public string $notFetched = '',
+        public int $notHeld = 0,
     ) {}
 
     public function show(): ServerShow
@@ -121,6 +133,62 @@ final readonly class EpisodeOrderPlan
         }
 
         return false;
+    }
+
+    /** How many files of every library Tabularr cannot tell the place of in the order, each file once, see {@see PlannedEpisode::$unlisted}. */
+    public function unlisted(): int
+    {
+        return $this->files(static fn(PlannedEpisode $episode): bool => $episode->unlisted);
+    }
+
+    /**
+     * On a server that numbers each episode by its file, how many files of every library are not known
+     * afterward although the provider's order lists an episode at their number, because Tabularr
+     * cannot match that episode to the one the file holds, each file once. A server that lists its own
+     * order, as Plex does, is read again after the change, which says how it shows each file, so 0.
+     */
+    public function unmatchable(): int
+    {
+        if ($this->listedBy === '') {
+            return 0;
+        }
+
+        return $this->files(static fn(PlannedEpisode $episode): bool => !$episode->unlisted && $episode->result === OrderResult::Unknown);
+    }
+
+    /**
+     * The sentences that say how many files Tabularr cannot tell about in the order and why, '' for
+     * none, so they count every file the chip of not known files counts. The first names the files
+     * the order lists no episode for, such as "Tabularr cannot tell where 30 files go in TVDB's DVD
+     * order, because TVDB lists no episode for them in that order.". A Jellyfin or Emby server
+     * numbers each file by its name and reads the episode at that number from the provider, so where
+     * the provider's order lists none, the server may show no episode or one it reads elsewhere, and
+     * Tabularr says neither. The second names the files whose episode at their number Tabularr cannot
+     * match to the one the file holds, because neither its title nor an ID agrees or contradicts.
+     */
+    public function unlistedText(): string
+    {
+        $count = $this->unlisted();
+        $unmatchable = $this->unmatchable();
+        if ($count === 0 && $unmatchable === 0) {
+            return '';
+        }
+        $provider = $this->listedBy !== '' ? $this->listedBy : 'the provider';
+        $order = ($this->listedBy !== '' ? $this->listedBy . '\'s ' : 'the ') . LogText::name($this->show()->orderName($this->orderId)) . ' order';
+        $sentences = [];
+        if ($count > 0) {
+            $why = $this->notFetched !== ''
+                ? 'Tabularr could not fetch that order from ' . $provider . '. ' . $this->notFetched
+                : $provider . ' lists no episode for ' . ($count === 1 ? 'it' : 'them') . ' in that order.';
+            $sentences[] = 'Tabularr cannot tell where ' . CountFormatter::withNoun($count, 'file goes', 'files go') . ' in ' . $order . ', because ' . $why;
+        }
+        if ($unmatchable > 0) {
+            $sentences[] = 'Tabularr cannot tell whether ' . CountFormatter::withNoun($unmatchable, 'file shows', 'files show') . ' the right episode in ' . $order
+                . ', because Tabularr cannot match the episode at ' . ($unmatchable === 1 ? 'its number' : 'their numbers') . ' in that order to the episode '
+                . ($unmatchable === 1 ? 'the file holds.' : 'each file holds.');
+        }
+
+        return implode(' ', $sentences);
     }
 
     /** How many files are shown wrong, or as no episode, afterward, in any library, each file once. */

@@ -8,13 +8,17 @@ use App\Config\Registry\ProviderAvailability;
 use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Connections\Plex\Support\PlexItemMapper;
 use App\Connections\Registry\Connection;
+use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
+use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
+use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\MetadataProviderTitles;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -96,6 +100,33 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
 
         self::assertTrue($order('dvd', 'd2', 'e3'));
         self::assertSame('TMDB has more than one DVD order for this series, so Tabularr cannot tell which of them Jellyfin shows. Choose another order.', $guids('dvd'), 'Two DVD groups: which one Jellyfin shows is not known.');
+    }
+
+    /**
+     * A stored order that lists an episode without its title, as a TVDB order did in the lab, takes
+     * the episode title Tabularr holds for that episode of the provider, so the dialog's Will Show
+     * column of a Jellyfin or Emby server writes episode titles, as Plex's does.
+     * An episode whose title no one gives keeps none, so the column writes its number, as Plex's
+     * column does for an episode Plex lists without a title.
+     */
+    public function testAStoredOrderWithoutEpisodeTitlesTakesTheTitlesTabularrHolds(): void
+    {
+        $this->providers = true;
+        $now = self::NOW;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'tmdb-1', 'TMDB', 'themoviedb'), (5, 'jellyfin-1', 'Den', 'jellyfin')");
+        $this->exec("INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, seasons_json, at_number, at_another, needs_review, without_match, fetched_at, created_at, updated_at, members_json)
+            VALUES (1, 3, 'themoviedb', 'dvd', 'd1', 'DVD', '{\"1\":2}', 2, 0, 0, 0, '{$now}', '{$now}', '{$now}', '[[1,1,null,\"e1\",\"\",null],[1,2,null,\"e2\",\"\",null]]')");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fit, episodes_fetched_at, created_at, updated_at) VALUES
+            (1, 3, 'themoviedb', '30', 'source_id', '{$now}', 'aired', 1, '{$now}', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, position, provider_id, name, air_date, fetched_at, created_at, updated_at) VALUES
+            (1, 3, 'themoviedb', 1, 1, 0, 'e1', 'Pilot', '2015-01-16', '{$now}', '{$now}', '{$now}')");
+        $jellyfin = new Connection('jellyfin-1', 'Den', 'jellyfin', true, '127.0.0.1', 8096, false, '', 'key', '');
+        $show = new ServerShow('j1', 'j1', 'Some Show', 2019, 'lib', 'Series', '', JellyfinFamilyItemMapper::offeredOrders(false), '', null, 1, numbersByFile: true);
+
+        $listed = $this->targets()->listing($jellyfin, 1, $show, 'dvd');
+
+        self::assertTrue($listed->isSuccess(), $listed->getMessage());
+        self::assertSame(['Pilot', 'S01E02'], array_map(static fn(ServerEpisode $episode): string => $episode->shownName(), $listed->getValue()));
     }
 
     /**
@@ -192,6 +223,79 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         $this->counted('themoviedb', 'aired', '', 2);
         $this->counted('themoviedb', 'alternate', '638e16530e64af00deabedd4', 3);
         self::assertSame('tmdbGroup-638e16530e64af00deabedd4', $this->best($plex, $show));
+    }
+
+    /**
+     * Jellyfin and Emby list no order, so Set Episode Order counts their files from the provider's
+     * order, and the copy Tabularr stores can be old or hold a part of the order. A plan for the
+     * dialog's read of the server or for a run fetches the order again first, and counts from what
+     * the provider lists now, while a plan drawn from what the dialog kept fetches nothing (lab guest
+     * 1159, 2026-12-11: the stored TVDB DVD order of 19-2 held season 4 alone).
+     */
+    public function testAPlanOnAServerThatNumbersByFileCountsFromAFreshCopyOfTheProvidersOrder(): void
+    {
+        $this->byFileSeries();
+        $asked = [];
+        $fetch = self::createStub(EpisodeOrderFetch::class);
+        $fetch->method('fetch')->willReturnCallback(function (int $titleId, mixed $notRead = null, ?ExternalIdScheme $only = null) use (&$asked): Result {
+            $asked[] = [$titleId, $only];
+            $this->exec("UPDATE metadataprovider_episode_orders SET members_json = '[[1,1,null,\"v1\",\"One\",null],[1,2,null,\"v2\",\"Two\",null]]'");
+
+            return Result::successWithArray(['TVDB']);
+        });
+        $this->providerOrders = $fetch;
+
+        $kept = $this->dvdPlan(fresh: false);
+        self::assertSame([], $asked, 'A plan drawn from what the dialog kept asks the provider nothing.');
+        self::assertSame(['S01E02', 'S02E01', 'S02E02'], self::unlistedFiles($kept));
+
+        $fresh = $this->dvdPlan(fresh: true);
+        self::assertSame([[1, ExternalIdScheme::Tvdb]], $asked, 'The provider the server reads the series from is asked once.');
+        self::assertSame('tvdb://v2', $fresh->of()[1]->then?->guid, 'S01E02 is counted from the order TVDB lists now.');
+        self::assertSame(['S02E01', 'S02E02'], self::unlistedFiles($fresh));
+        self::assertSame("Tabularr cannot tell where 2 files go in TVDB's DVD order, because TVDB lists no episode for them in that order.", $fresh->unlistedText());
+    }
+
+    /** An order Tabularr could not fetch again tells no file's place, whatever an older copy says, and says why. */
+    public function testAPlanWhoseOrderCouldNotBeFetchedAgainTellsNoFilesPlace(): void
+    {
+        $this->byFileSeries();
+        $fetch = self::createStub(EpisodeOrderFetch::class);
+        $fetch->method('fetch')->willReturn(Result::dependencyFailure('TVDB did not answer.'));
+        $this->providerOrders = $fetch;
+
+        $plan = $this->dvdPlan(fresh: true);
+
+        self::assertSame(['S01E01', 'S01E02', 'S02E01', 'S02E02'], self::unlistedFiles($plan));
+        self::assertSame("Tabularr cannot tell where 4 files go in TVDB's DVD order, because Tabularr could not fetch that order from TVDB. TVDB did not answer.", $plan->unlistedText());
+    }
+
+    /** The series on a server that numbers each file by its name, read from TVDB, whose stored DVD order lists S01E01 alone. */
+    private function byFileSeries(): void
+    {
+        $this->readFrom(2, 'plex', 'tvdb_id');
+        $this->orders->numbersByFile = true;
+        $this->orders->offered = JellyfinFamilyItemMapper::offeredOrders(false);
+        $now = self::NOW;
+        $this->exec("INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, seasons_json, at_number, at_another, needs_review, without_match, fetched_at, created_at, updated_at, members_json)
+            VALUES (1, 4, 'thetvdb', 'dvd', '', 'DVD', '{\"1\":1}', 1, 0, 0, 0, '{$now}', '{$now}', '{$now}', '[[1,1,null,\"v1\",\"One\",null]]')");
+    }
+
+    private function dvdPlan(bool $fresh): EpisodeOrderPlan
+    {
+        $target = $this->targets()->targets($this->connection(), [1])->getValue()[0];
+        $shows = $this->planner()->shows($this->orderServer(), $target);
+        self::assertTrue($shows->isSuccess(), $shows->getMessage());
+        $plan = $this->planner()->plan($this->orderServer(), $target, $shows->getValue(), 'dvd', $fresh);
+        self::assertTrue($plan->isSuccess(), $plan->getMessage());
+
+        return $plan->getValue();
+    }
+
+    /** @return list<string> the files of the plan Tabularr cannot tell the place of, by number */
+    private static function unlistedFiles(EpisodeOrderPlan $plan): array
+    {
+        return array_values(array_map(static fn(PlannedEpisode $episode): string => $episode->now->code(), array_filter($plan->all(), static fn(PlannedEpisode $episode): bool => $episode->unlisted)));
     }
 
     /**

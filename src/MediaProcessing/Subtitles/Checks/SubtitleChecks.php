@@ -1289,7 +1289,10 @@ class SubtitleChecks
 
     /**
      * Puts the checked subtitle files of the videos that changed back on the list, except one
-     * already checked on `$video` when a video is given.
+     * already checked on `$video` when a video is given. For Video Changed, a subtitle file that
+     * still waits, and that nobody ignored, is listed again with the reason it waits for, so it
+     * is read again against the new video. The answer counts only the checked subtitles that
+     * wait again.
      *
      * While the media item holds one live video or none, every checked subtitle of the item is
      * a subtitle of the video that changed. While it holds more, as two versions of a film do,
@@ -1307,7 +1310,14 @@ class SubtitleChecks
         if ($tracked->isFailure()) {
             return $tracked;
         }
-        $checked = array_values(array_filter($tracked->getValue(), static fn(NewSubtitle $row): bool => !$row->isWaiting() && !$row->isTrack() && $row->fileLive));
+        // A subtitle that still waits when its video changed is listed again too, because the
+        // alerts kept for it were read against the old video, and a check against the audio is
+        // asked for under the new one only when the row is read again.
+        $relists = $reason === NewSubtitleReason::VideoChanged;
+        $checked = array_values(array_filter(
+            $tracked->getValue(),
+            static fn(NewSubtitle $row): bool => !$row->isTrack() && $row->fileLive && (!$row->isWaiting() || ($relists && $row->ignoredAt === null)),
+        ));
         if ($checked === []) {
             return Result::successWithInt(0, 'The media item holds no checked subtitle.', LogLevel::Debug)->withCategory(self::category());
         }
@@ -1324,7 +1334,10 @@ class SubtitleChecks
                 return Result::successWithInt(0, 'The checked subtitles of the media item belong to another of its videos.', LogLevel::Debug)->withCategory(self::category());
             }
         }
-        if ($video !== null) {
+        // The edges tell whether a checked subtitle's check was made on this video, which a
+        // subtitle that still waits has none of, so they are read only for a checked one.
+        $anyChecked = array_filter($checked, static fn(NewSubtitle $row): bool => !$row->isWaiting()) !== [];
+        if ($video !== null && $anyChecked) {
             $withHash = $this->withEdgeHash($video);
             if ($withHash->isFailure()) {
                 return $withHash;
@@ -1334,7 +1347,12 @@ class SubtitleChecks
         $now = DbClock::now();
         $reopen = [];
         $repoint = [];
+        $relisted = [];
         foreach ($checked as $row) {
+            if ($row->isWaiting()) {
+                $relisted[] = $row;
+                continue;
+            }
             if ($video !== null) {
                 $onVideo = $this->repository->findCheck($row->subtitleHash, false, (string) $video->edgeHash, $video->size);
                 if ($onVideo->isFailure()) {
@@ -1351,7 +1369,7 @@ class SubtitleChecks
             $reopen[] = $row;
         }
 
-        return $this->repository->atomically(function () use ($reopen, $repoint, $reason, $now): Result {
+        return $this->repository->atomically(function () use ($reopen, $repoint, $relisted, $reason, $now): Result {
             foreach ($repoint as [$row, $check]) {
                 // A check made while the row was on another item, as before a video and its
                 // subtitle were renamed together to another episode, comes to the row's item.
@@ -1370,6 +1388,12 @@ class SubtitleChecks
             }
             foreach ($reopen as $row) {
                 $saved = $this->repository->updateNewSubtitle($row->id, NewSubtitleRow::of($row)->waiting($reason, $now));
+                if ($saved->isFailure()) {
+                    return $saved;
+                }
+            }
+            foreach ($relisted as $row) {
+                $saved = $this->repository->updateNewSubtitle($row->id, NewSubtitleRow::of($row)->listedAgain($now));
                 if ($saved->isFailure()) {
                     return $saved;
                 }

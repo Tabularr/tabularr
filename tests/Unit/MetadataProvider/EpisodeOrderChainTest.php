@@ -8,6 +8,7 @@ use App\Config\Model\Library;
 use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
 use App\MetadataProvider\EpisodeOrderChain;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -49,6 +50,7 @@ final class EpisodeOrderChainTest extends LibraryMutationDatabaseTest
             new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory),
             FixedLibraryRegistry::withPaths([new LibraryPath('/anime', 'series', 1, null, false, episodeOrder: 'absolute')]),
             new MetadataProviderTitlesRegistry([]),
+            new EpisodeOrderRepository($this->main, $this->logger, $this->factory),
         );
         $order = static fn(EpisodeOrderChain $chain, ?string $order): ?string => ($chain->resolve('themoviedb', [1], libraryOrder: $order)->getValue()[1] ?? null)?->requestKey();
 
@@ -171,6 +173,46 @@ final class EpisodeOrderChainTest extends LibraryMutationDatabaseTest
         self::assertSame(['dvd', 'library', 'dvd'], $this->resolved('dvd', ExternalIdScheme::Tvdb));
     }
 
+    /**
+     * A source never moves a series to an order that has none of its files at their own episode
+     * numbers. Plex set to TheTVDB's Absolute asks TMDB for its Absolute from Aired, which here holds
+     * no file at its number, so the steps after Plex answer, while TheTVDB's own Absolute, which has
+     * files at their numbers, still answers from Plex. An order not counted yet still answers.
+     */
+    public function testASourceDoesNotMoveTheSeriesToAnOrderWithNoFileAtItsNumber(): void
+    {
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'tmdb-3', 'TMDB', 'themoviedb')");
+        $this->serverOrder('absolute', 'TheTVDB (Absolute)', null);
+        self::assertSame(['absolute', 'media_server', 'absolute'], $this->resolved('dvd'), 'An order whose files were not counted yet answers.');
+
+        $this->storedOrder('absolute', '', 'Absolute from Aired', same: 0, other: 12);
+        self::assertSame(['dvd', 'library', 'dvd'], $this->resolved('dvd'));
+        self::assertSame(['aired', 'default', 'aired'], $this->resolved());
+
+        $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 3, at_another = 9');
+        self::assertSame(['absolute', 'media_server', 'absolute'], $this->resolved('dvd'), 'One file at its number is enough.');
+        $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 0, at_another = 12');
+
+        $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, episode_order, created_at, updated_at) VALUES (1, 1, 'sonarr', 'absolute', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertSame(['dvd', 'library', 'dvd'], $this->resolved('dvd'), 'Sonarr\'s Absolute holds none of the files either.');
+        $this->exec('DELETE FROM mediamanager_titles');
+
+        $this->exec('DELETE FROM mediaserver_titles');
+        $this->serverOrder('alternate', 'The Movie Database (g-abs)', 'g-abs');
+        $this->storedOrder('absolute', 'g-abs', 'Absolute Order', same: 0, other: 12);
+        self::assertSame(['dvd', 'library', 'dvd'], $this->resolved('dvd'), 'A TMDB group a server names by its id is passed over too.');
+
+        $choices = new MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory);
+        self::assertTrue($choices->chooseOrder(1, 'themoviedb', new MetadataProviderEpisodeOrder(EpisodeOrder::Absolute, 'Absolute Order', 'g-abs'))->isSuccess());
+        self::assertSame(['absolute', 'user', 'id:g-abs'], $this->resolved('dvd'), 'A person\'s own choice is theirs.');
+    }
+
+    private function storedOrder(string $order, string $id, string $name, int $same, int $other): void
+    {
+        $this->exec("INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, seasons_json, at_number, at_another, needs_review, without_match, fetched_at, created_at, updated_at, members_json)
+            VALUES (1, 3, 'themoviedb', '{$order}', '{$id}', '{$name}', '{\"1\":12}', {$same}, {$other}, 0, 0, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "', '[]')");
+    }
+
     private function serverOrder(string $order, string $name, ?string $group): void
     {
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, episode_order, remote_episode_order_name, episode_order_group, created_at, updated_at)
@@ -203,6 +245,7 @@ final class EpisodeOrderChainTest extends LibraryMutationDatabaseTest
             new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory),
             $libraries,
             new MetadataProviderTitlesRegistry([FakeMetadataProviderTitles::TYPE => $titles]),
+            new EpisodeOrderRepository($this->main, $this->logger, $this->factory),
         );
         $result = $chain->resolve('themoviedb', [1]);
         self::assertTrue($result->isSuccess(), $result->getMessage());

@@ -36,7 +36,8 @@ use stdClass;
  * {@see ServerShow::$numbersByFile}: an order changes which of the provider's episodes a file's
  * number names, the episode items keep their ids, and their watch marks stay. Neither server lists
  * what an order holds, so {@see inOrder()} has no answer, and the planner reads the provider's
- * order Tabularr stores. See docs/MEDIA_SERVERS.md "Episode orders".
+ * order Tabularr stores, which it fetches again from the provider first for the dialog's read of
+ * the server and for a run. See docs/MEDIA_SERVERS.md "Episode orders".
  */
 final class JellyfinFamilyShowOrders implements MediaServerShowOrders
 {
@@ -150,7 +151,10 @@ final class JellyfinFamilyShowOrders implements MediaServerShowOrders
 
     /**
      * Neither server lists a series in an order, because each numbers an episode by its file, so the
-     * planner reads the provider's order Tabularr stores instead and never asks this.
+     * planner reads the provider's order instead, fetched again for the dialog's read of the server
+     * and for a run, and never asks this. Where that order lists no episode at a file's number, the
+     * plan says that Tabularr cannot tell where the file goes, because the server may still show it
+     * right from another source.
      */
     #[Override]
     public function inOrder(Connection $connection, string $baseUrl, ServerShow $show, string $orderId): Result
@@ -278,7 +282,8 @@ final class JellyfinFamilyShowOrders implements MediaServerShowOrders
     /**
      * An episode as the server shows it. Its GUID names the provider's episode it shows, by TMDB's ID
      * where it holds one and else by TheTVDB's, so an episode the server matched to nothing has a
-     * local one.
+     * local one. Either server numbers each episode by its file, so an IMDb ID alone, or the title
+     * it shows at its number, still tells which episode that is.
      *
      * @param array<array-key, mixed> $row
      */
@@ -312,6 +317,7 @@ final class JellyfinFamilyShowOrders implements MediaServerShowOrders
             $date === null ? null : substr($date, 0, 10),
             $ids,
             array_values(array_unique(array_filter($paths, static fn(string $path): bool => $path !== ''))),
+            byFile: true,
         );
     }
 

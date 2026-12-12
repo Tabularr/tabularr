@@ -236,9 +236,24 @@ final readonly class TaskMonitorSidePanel
         }
         if ($job->notBefore !== null && $job->notBefore !== '' && $formatter !== null
             && ($job->status === 'queued' || $job->targetSummary !== null)) {
-            $parts[] = 'Starts ' . $formatter->absolute($job->notBefore);
+            $parts[] = 'Starts ' . self::startText($job->notBefore, $formatter);
         }
         return implode(' ', $parts);
+    }
+
+    /**
+     * When a delayed run starts, in the app's date format, as the line a waiting run writes to its
+     * log reads, such as "at 9:01 PM" for a start later today and "Dec 12, 2026 at 6:00 AM" for one
+     * on another day. A start that cannot be read keeps the stored text.
+     */
+    private static function startText(string $notBefore, DateFormatter $formatter): string
+    {
+        $at = $formatter->dateAndTime($notBefore);
+        if ($at === null) {
+            return $formatter->absolute($notBefore);
+        }
+
+        return ($at['date'] === ($formatter->dateAndTime(time())['date'] ?? '') ? '' : $at['date'] . ' ') . 'at ' . $at['time'];
     }
 
     /** How a run started and from where, such as "Started manually by Scan Libraries". */

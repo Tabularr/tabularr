@@ -73,8 +73,9 @@ final readonly class ShowOrder
         $id = trim($id);
         $name = trim($name);
         $own = trim((string) preg_replace('/\ADeprecated\s*[-\x{2013}\x{2014}:]\s*/iu', '', $name));
-        $own = $own !== '' ? $own : $id;
+        // The mark is stripped only from a name that holds it, so an order listed without a name is not marked.
         $stopped = $stopped || $own !== $name;
+        $own = $own !== '' ? $own : $id;
 
         return new self($id, $stopped ? self::DEPRECATED_MARK . $own : $own, $tmdb, $stopped, $tvdb, $tmdbGroup);
     }

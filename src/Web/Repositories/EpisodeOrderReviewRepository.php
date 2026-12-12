@@ -41,6 +41,14 @@ use App\Web\Services\MediaServerOrderAnswer;
  */
 class EpisodeOrderReviewRepository
 {
+    /**
+     * The start of the key {@see serverGroups()} keeps the halves under. It names the rule the
+     * halves were split by, so halves a worker stored under an earlier rule, which judged a server
+     * by one library and took an order not read yet for one that lacks files, are never read again,
+     * and their row ages out of `runtime.cache_shared_counts`.
+     */
+    public const string SERVER_GROUPS_KEY = 'server-order-groups-by-library:';
+
     private readonly SqliteStatementRunner $runner;
 
     public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory, private readonly EpisodeOrderGroupStore $store, private readonly SharedCounts $kept)
@@ -86,7 +94,7 @@ class EpisodeOrderReviewRepository
      * episode is in, `switch` for Wrong Order and `needs` for the other, keyed by the series' id,
      * which {@see \App\Web\Services\MediaServerOrderAnswer} decides from {@see serverOrderFacts()}.
      * The Matches list counts it on every page of Metadata Matches, so it is kept until a table it
-     * read changes, with the kinds that are on in its key.
+     * read changes, with the kinds that are on in its key, see {@see SERVER_GROUPS_KEY}.
      *
      * @param list<string> $kinds The kinds of wrong file that are on, as `shown_episode` holds them.
      * @param list<string> $orderListServers The media server types that show a series in an order chosen from a list.
@@ -94,7 +102,7 @@ class EpisodeOrderReviewRepository
      */
     public function serverGroups(array $kinds, string $tmdb, string $tvdb, array $orderListServers): Result
     {
-        $read = $this->kept->remember('server-order-groups:' . implode(',', $kinds), function () use ($kinds, $tmdb, $tvdb, $orderListServers): Result {
+        $read = $this->kept->remember(self::SERVER_GROUPS_KEY . implode(',', $kinds), function () use ($kinds, $tmdb, $tvdb, $orderListServers): Result {
             $facts = $this->serverOrderFacts($kinds, $tmdb, $tvdb);
             if ($facts->isFailure()) {
                 return $facts;
@@ -120,15 +128,15 @@ class EpisodeOrderReviewRepository
     /**
      * What Media Server: No Match splits its series by: each series a media server shows a file of
      * as the wrong episode, of the kinds that are on, hidden files and servers that are off left out,
-     * with each such server's order, the orders it offers, and the provider it reads the episodes
-     * from, whether one of its wrong files is no special, every order of TMDB and TVDB that has every
+     * with each such server's order in each library that holds the series, the orders it offers, and
+     * the provider it reads the episodes from, whether one of its wrong files is no special, every order of TMDB and TVDB that has every
      * file of the series at its episode number, and how many episode groups of each kind TMDB has
      * for the series. {@see \App\Web\Services\MediaServerOrderAnswer} decides the half from it.
      *
      * Every column it reads has a change count, so {@see serverGroups()} keeps the halves.
      *
      * @param list<string> $kinds The kinds of wrong file that are on, as `shown_episode` holds them.
-     * @return Result<array<int, array{servers: list<array{service: string, own: string, kind: string, library: string, list: string, readsFrom: string, regular: bool}>, fitting: list<array{provider: string, kind: string, group: string}>, tmdbGroups: array<string, int>}>>
+     * @return Result<array<int, array{servers: list<array{connectionId: int, service: string, own: string, kind: string, library: string, list: string, readsFrom: string, regular: bool}>, fitting: list<array{provider: string, kind: string, group: string}>, tmdbGroups: array<string, int>}>>
      */
     public function serverOrderFacts(array $kinds, string $tmdb, string $tvdb): Result
     {
@@ -174,7 +182,7 @@ class EpisodeOrderReviewRepository
      *
      * @param non-empty-list<int> $ids
      * @param array<int, array<int, bool>> $regular Whether a server shows a file of the series that is no special wrong, by series and connection.
-     * @return Result<array<int, array{servers: list<array{service: string, own: string, kind: string, library: string, list: string, readsFrom: string, regular: bool}>, fitting: list<array{provider: string, kind: string, group: string}>, tmdbGroups: array<string, int>}>>
+     * @return Result<array<int, array{servers: list<array{connectionId: int, service: string, own: string, kind: string, library: string, list: string, readsFrom: string, regular: bool}>, fitting: list<array{provider: string, kind: string, group: string}>, tmdbGroups: array<string, int>}>>
      */
     private function orderFactsOf(array $ids, array $regular, string $tmdb, string $tvdb): Result
     {
@@ -196,7 +204,54 @@ class EpisodeOrderReviewRepository
         if ($servers->isFailure()) {
             return $servers;
         }
-        // The stored order of each provider's row, as the grouping reads the row, through counted columns alone, so the halves are kept.
+        $fits = $this->fittingOf($ids, $tmdb, $tvdb);
+        if ($fits->isFailure()) {
+            return $fits;
+        }
+        ['fitting' => $fitting, 'tmdbGroups' => $tmdbGroups] = $fits->getValue();
+        $shownBy = [];
+        $held = [];
+        foreach ($servers->getValue() as $row) {
+            $id = RowCast::int($row['media_title_id'] ?? null);
+            $connectionId = RowCast::int($row['connection_id'] ?? null);
+            if (!isset($regular[$id][$connectionId])) {
+                continue;
+            }
+            $held[$id][$connectionId] = true;
+            $shownBy[$id][] = [
+                'connectionId' => $connectionId,
+                'service'   => RowCast::string($row['service'] ?? null),
+                'own'       => RowCast::string($row['remote_episode_order'] ?? null),
+                'kind'      => RowCast::string($row['episode_order'] ?? null),
+                'library'   => RowCast::string($row['library_order'] ?? null),
+                'list'      => RowCast::string($row['remote_episode_orders_json'] ?? null),
+                'readsFrom' => RowCast::string($row['reads_from'] ?? null),
+                'regular'   => $regular[$id][$connectionId],
+            ];
+        }
+        $facts = [];
+        foreach ($ids as $id) {
+            // A server that shows a file of the series wrong but holds no item of it Tabularr reads still shows the series, with no order it offers.
+            foreach (array_diff_key($regular[$id] ?? [], $held[$id] ?? []) as $connectionId => $special) {
+                $shownBy[$id][] = ['connectionId' => $connectionId, 'service' => '', 'own' => '', 'kind' => '', 'library' => '', 'list' => '', 'readsFrom' => '', 'regular' => $special];
+            }
+            $facts[$id] = ['servers' => $shownBy[$id] ?? [], 'fitting' => $fitting[$id] ?? [], 'tmdbGroups' => $tmdbGroups[$id] ?? []];
+        }
+
+        return Result::successWithArray($facts, 'What the media servers show wrong read.', LogLevel::Debug);
+    }
+
+    /**
+     * The orders of TMDB and TVDB that have every file of each series at its episode number, the
+     * stored order of each provider's row as the grouping reads the row and each other stored order
+     * of a provider that holds the series, and how many episode groups of each kind TMDB has for
+     * each series. It reads counted columns alone, so the halves are kept.
+     *
+     * @param non-empty-list<int> $ids
+     * @return Result<array{fitting: array<int, list<array{provider: string, kind: string, group: string}>>, tmdbGroups: array<int, array<string, int>>}>
+     */
+    private function fittingOf(array $ids, string $tmdb, string $tvdb): Result
+    {
         $titles = SqlBoundList::in('mt.id', $ids, new SqlPlaceholderAllocator());
         /* sql-identifier: episodesFirstRowIdSql() is literal SQL over the literal alias mt and bound service placeholders */
         $rows = $this->runner->fetchAll(
@@ -226,7 +281,6 @@ class EpisodeOrderReviewRepository
         }
         $fitting = [];
         $tmdbGroups = [];
-        $shownBy = [];
         $held = [];
         foreach ($rows->getValue() as $row) {
             $id = RowCast::int($row['id'] ?? null);
@@ -254,33 +308,8 @@ class EpisodeOrderReviewRepository
                 $fitting[$id][] = ['provider' => $provider, 'kind' => $kind, 'group' => $group];
             }
         }
-        foreach ($servers->getValue() as $row) {
-            $id = RowCast::int($row['media_title_id'] ?? null);
-            $connectionId = RowCast::int($row['connection_id'] ?? null);
-            if (!isset($regular[$id][$connectionId])) {
-                continue;
-            }
-            $shownBy[$id][] = [
-                'service'   => RowCast::string($row['service'] ?? null),
-                'own'       => RowCast::string($row['remote_episode_order'] ?? null),
-                'kind'      => RowCast::string($row['episode_order'] ?? null),
-                'library'   => RowCast::string($row['library_order'] ?? null),
-                'list'      => RowCast::string($row['remote_episode_orders_json'] ?? null),
-                'readsFrom' => RowCast::string($row['reads_from'] ?? null),
-                'regular'   => $regular[$id][$connectionId],
-            ];
-            unset($regular[$id][$connectionId]);
-        }
-        $facts = [];
-        foreach ($ids as $id) {
-            // A server that shows a file of the series wrong but holds no item of it Tabularr reads still shows the series, with no order it offers.
-            foreach ($regular[$id] ?? [] as $special) {
-                $shownBy[$id][] = ['service' => '', 'own' => '', 'kind' => '', 'library' => '', 'list' => '', 'readsFrom' => '', 'regular' => $special];
-            }
-            $facts[$id] = ['servers' => $shownBy[$id] ?? [], 'fitting' => $fitting[$id] ?? [], 'tmdbGroups' => $tmdbGroups[$id] ?? []];
-        }
 
-        return Result::successWithArray($facts, 'What the media servers show wrong read.', LogLevel::Debug);
+        return Result::successWithArray(['fitting' => $fitting, 'tmdbGroups' => $tmdbGroups], 'Fitting orders read.', LogLevel::Debug);
     }
 
     /**
@@ -509,7 +538,9 @@ class EpisodeOrderReviewRepository
      * library reads NFO files, the provider it reads the show's episodes from, TMDB when one of its
      * episodes carries a TMDB ID, else TVDB when one carries a TheTVDB ID, else '', and the newest
      * Set Episode Order run that sets it there. A server that holds a series in two libraries
-     * answers once, for its first row. `tabularr` holds, for TMDB and for TheTVDB by provider type, when a
+     * answers once, for the library that Media Server: No Match judges it by, which
+     * {@see MediaServerOrderAnswer::judgedRow()} picks, so the card names the order that puts the
+     * series in its half. `tabularr` holds, for TMDB and for TheTVDB by provider type, when a
      * person last set the series' order of that provider and when its rows of that provider last
      * changed, which tells a fetch that failed from one that waits. A
      * series no app holds is left out.
@@ -518,9 +549,10 @@ class EpisodeOrderReviewRepository
      * @param string $tmdb The provider type of TMDB.
      * @param string $tvdb The provider type of TheTVDB.
      * @param string $setOrderTask The task key of Set Episode Order in Media Servers.
+     * @param list<string> $orderListServers The media server types that show a series in an order chosen from a list, such as Plex.
      * @return Result<array<int, array{manager?: array{service: string, order: string, name: string, connectionId: int, slug: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, key: string, remoteId: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array<string, array{chosenAt: string, changedAt: string}>}>>
      */
-    public function appOrders(array $titleIds, string $tmdb, string $tvdb, string $setOrderTask): Result
+    public function appOrders(array $titleIds, string $tmdb, string $tvdb, string $setOrderTask, array $orderListServers = []): Result
     {
         $in = SqlBoundList::in('mt.id', $titleIds, new SqlPlaceholderAllocator());
         /* sql-identifier: the winning row subquery is a literal built from constants */
@@ -590,14 +622,17 @@ class EpisodeOrderReviewRepository
                 'slug'    => RowCast::string($row['slug'] ?? null),
             ];
         }
-        $seen = [];
+        $items = [];
         foreach ($servers->getValue() as $row) {
+            $items[RowCast::int($row['media_title_id'] ?? null)][RowCast::int($row['connection_id'] ?? null)][] = $row;
+        }
+        $judged = $this->judgedItems($items, $tmdb, $tvdb, $orderListServers);
+        if ($judged->isFailure()) {
+            return $judged;
+        }
+        foreach ($judged->getValue() as $row) {
             $titleId = RowCast::int($row['media_title_id'] ?? null);
             $connectionId = RowCast::int($row['connection_id'] ?? null);
-            if (isset($seen[$titleId][$connectionId])) {
-                continue;
-            }
-            $seen[$titleId][$connectionId] = true;
             $out[$titleId]['servers'][] = [
                 'connectionId' => $connectionId,
                 'name'         => RowCast::string($row['name'] ?? null),
@@ -615,6 +650,41 @@ class EpisodeOrderReviewRepository
         }
 
         return Result::successWithArray($out, 'Orders of the apps read.', LogLevel::Debug);
+    }
+
+    /**
+     * The one item of each server that holds a series, in the order read: the only one, or of a
+     * server that holds the series in several libraries, the one {@see MediaServerOrderAnswer::judgedRow()}
+     * judges the series by, which reads the orders that have every file of those series alone.
+     *
+     * @param array<int, array<int, non-empty-list<array<string, mixed>>>> $items The rows read, by series and connection.
+     * @param list<string> $orderListServers
+     * @return Result<list<array<string, mixed>>>
+     */
+    private function judgedItems(array $items, string $tmdb, string $tvdb, array $orderListServers): Result
+    {
+        $several = array_keys(array_filter($items, static fn(array $byServer): bool => array_any($byServer, static fn(array $rows): bool => count($rows) > 1)));
+        $fits = $several === [] ? Result::successWithArray(['fitting' => [], 'tmdbGroups' => []]) : $this->fittingOf($several, $tmdb, $tvdb);
+        if ($fits->isFailure()) {
+            return $fits;
+        }
+        ['fitting' => $fitting, 'tmdbGroups' => $tmdbGroups] = $fits->getValue();
+        $out = [];
+        foreach ($items as $titleId => $byServer) {
+            foreach ($byServer as $rows) {
+                $shapes = array_map(static fn(array $row): array => [
+                    'service'   => RowCast::string($row['service'] ?? null),
+                    'own'       => RowCast::string($row['remote_episode_order'] ?? null),
+                    'kind'      => RowCast::string($row['episode_order'] ?? null),
+                    'library'   => RowCast::string($row['library_order'] ?? null),
+                    'list'      => RowCast::string($row['remote_episode_orders_json'] ?? null),
+                    'readsFrom' => RowCast::string($row['reads_from'] ?? null),
+                ], $rows);
+                $out[] = $rows[count($rows) > 1 ? MediaServerOrderAnswer::judgedRow($shapes, $fitting[$titleId] ?? [], $tmdbGroups[$titleId] ?? [], $orderListServers) : 0];
+            }
+        }
+
+        return Result::successWithArray($out, 'Items of the servers picked.', LogLevel::Debug);
     }
 
     /** The newest runs of Set Episode Order in Media Servers read, which only a Set this many runs back can be missed by. */

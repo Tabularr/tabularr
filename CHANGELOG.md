@@ -552,6 +552,31 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Connections — A sync that would release every title of a connection releases none.** When
+  Sonarr, Radarr, or Lidarr lists none of the titles Tabularr holds for it, as after a wrong path
+  mapping, Tabularr keeps all of them as managed by that connection and says why in the log and on
+  the Events page. The titles one sync releases are released together or not at all.
+- **Library — Tabularr never moves a series to an episode order with no file at its number.** A
+  scan, a sync, or a media server's order passes over an order that has none of the series' files
+  at the same episode number, and the series keeps the order it has. Aired is never passed over.
+- **UI — Media Server Matching judges a series by every library of a Plex server that holds it.** A
+  series that Plex holds in two libraries is judged by every row, and a series whose order Tabularr
+  has not read from the server yet counts as unknown rather than as not shown.
+- **UI — Set Episode Order counts Jellyfin and Emby from a fresh copy of the order.** The forecast,
+  the message after the run, and the warnings that follow read the provider's order again, and
+  where Tabularr cannot tell where a file goes, because the order lists no episode for it, or cannot
+  match the episode the order lists to the one the file holds, they say so. The *Will Show* column
+  of the dialog writes episode titles.
+- **UI — Write .plexmatch Files says why it wrote nothing.** The task checks each series before it
+  writes, and when no file gets a line, its row in the task monitor says why, for example that each
+  number a line would give belongs to another file. The series' card on Episode Matching then keeps
+  its *Write .plexmatch Files* button off, with that reason as its tooltip, until a sync of the Plex
+  server changes the series or you say which episode a file holds.
+- **UI — A New Subtitles row whose check against the audio waits has no green check.** While the
+  check waits, the row shows that it is checking and is not under *No Alerts* in the Alerts filter,
+  because the check can still find something.
+- **Processing — Sync Subtitles from Bazarr to the Audio changes only a subtitle that still waits.**
+  It leaves a subtitle you checked or ignored, and one listed again after its check was asked for.
 - **Docs — The website's pictures show this version's screens.** Twenty-six pictures on
   tabularr.com were taken again in both themes: the task icons of Run Task, the selection band, the
   task monitor, File History, and Staged Files, the Metadata line of the media panel, the Plex
@@ -588,6 +613,9 @@ All notable changes to this project are documented here. The format follows
   is in Audio Languages to Keep.*, and a note names the codecs, formats, and channel limits that keep
   a track, Keep Forced Subtitles for a forced subtitle, and Remove Undetermined for a track with no
   language. Only a track no setting names still says that no removal option names it.
+- **UI — Remove Audio Tracks says a kept track's channels and the channel limit as two facts.** The
+  note reads *it has 6 channels, and Minimum Channels to Keep is 6*, and a mono track's note says
+  *it has 1 channel*.
 - **UI — Convert Embedded ASS to SRT and Convert Embedded VTT to SRT say which subtitles they pick
   only to clean.** With Clean Subtitles After Conversion on, a note says *Tabularr picked subtitle 2
   (English, SRT) to clean beside the conversion*, and a video with nothing to convert says Tabularr
@@ -2622,6 +2650,39 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Set Episode Order no longer warns about episodes Jellyfin or Emby shows right.** An episode
+  that Jellyfin holds with only an IMDb ID, or that Emby holds with no ID, now counts as the episode
+  the order lists when its ID, its title, or its air date agrees, so the warning 15 minutes after the
+  change names only files the server shows otherwise, and the dialog's *Shows Now* says the same.
+- **UI — A media server's cell on an Episode Matching card says All correct only when it is.** The
+  cell said *All correct* where the server showed files as no episode or Tabularr could not tell
+  which episode it showed. It now counts them, as *N wrong*, *N missing*, or *N not known*, and the
+  server's panel under the table reads the same count, so the cell and the panel never disagree.
+- **UI — Write .plexmatch Files says plainly why it wrote no file.** Where each line would take a
+  number that another file has, the card's tooltip and the task's row say "No .plexmatch file was
+  written, because each line would give a file an episode number that another file already has."
+- **Tasks — A queued run says when it starts in the app's time format.** The card of a queued run,
+  such as Finish Media Server Reads, said "Starts 2026-12-11 21:01:26", and now says "Starts at 9:01
+  PM", as its log line does.
+- **UI — A media server's cell on an Episode Matching card says what Set Episode Order read.** After
+  Set Episode Order in Media Servers read a series, the cell of the order the server shows it in
+  said *Not read yet* until the next sync. It now counts from that read, as *All correct*, *N wrong*,
+  or *N missing*, for Plex, Jellyfin, and Emby alike.
+- **UI — Set Episode Order keeps a line for each series in its stored log.** The log of a run
+  named only its totals, and its warnings named a series by its server's GUID instead of its title.
+- **UI — Order Now names the order a media server shows.** It could show a key such as
+  `tmdbAiring` instead of the order's name.
+- **UI — The message after Set in Plex names both Matches areas.** It names the page of Media
+  Server Matching where the series is listed, the same way it names the page of Episode Matching.
+- **UI — The CSV files of Media Server Matching and Episode Matching are written the same way.** The
+  Media Server CSV has a Group column and writes its dates in one format, the Compare CSV writes its
+  Aired dates as days, and the file names of both areas are made the same way.
+- **Tasks — Finish Media Server Reads makes one task history row for each run.** It made a row
+  every minute while media servers had not shown a series in its new order yet, and now waits in one
+  run for the next read.
+- **Processing — A waiting subtitle whose video changes is read again.** A New Subtitles row that
+  still waited kept the alerts of the old video, so the Alerts filter could list it under Audio
+  Sync. The row is now listed again and checked against the new video, as a checked row is.
 - **Docs — The guide to episode names says where a media server's wrong episodes are listed, and that
   Plex still lists TVDB's orders.** Names and episode numbers in each app said that *Episode
   Matching* lists the series a media server shows wrong, which *Media Server Matching* lists, and
@@ -2630,7 +2691,9 @@ All notable changes to this project are documented here. The format follows
 - **Processing — A check against the audio kept from before an update meets the rule on parts that cross.**
   A check kept from before Sync to Audio refused answers whose parts cross could still offer such an
   answer. The update checks every kept answer that moves the lines in several parts again, from the
-  audio Tabularr already read where it kept it, and the New Subtitles row waits for that check.
+  audio Tabularr already read where it kept it, and the New Subtitles row waits for that check. It
+  forgets a kept answer whose video or subtitle file changed since, instead of checking it again,
+  makes all its changes or none, and the checks it leaves waiting finish in one run.
 - **UI — Sync to Audio writes a refused answer's times as unchanged.** The New Start and New End of
   an answer that moves no line were in the color of a change.
 - **UI — A Delete and Blacklist that Bazarr refuses says Bazarr's answer in plain words.** The toast

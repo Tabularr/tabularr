@@ -37,9 +37,9 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * the lines up as a note in the neutral color, which takes the green check away, because such a
  * check confirmed nothing. It stands after the timing alerts and before the others, in the order
  * the Alerts filter lists the kinds. A subtitle the speech found in sync says so in the check's
- * tooltip, a check that waits shows no alert, because the row says that it waits, and a check
- * that found no change shows none beside May be forced, which already says that the subtitle has
- * too few lines.
+ * tooltip. A check that waits shows no alert, because the row says that it waits, but it takes
+ * the green check away, because it may still find a change. A check that found no change shows
+ * none beside May be forced, which already says that the subtitle has too few lines.
  */
 final readonly class NewSubtitleAlerts
 {
@@ -49,6 +49,7 @@ final readonly class NewSubtitleAlerts
      * @param bool $read Whether the subtitle's cues were read, which a row that says Not read yet was not.
      * @param string $reason The whole sentence of why the row waits again, or empty for a new subtitle.
      * @param int $kinds The kinds of alert the row shows, as the bits {@see NewSubtitleAlertKind::maskOf()} gives, which the Alerts filter finds the row by.
+     * @param bool $speechWaits Whether the row's check against the audio waits, which keeps the green check away.
      */
     private function __construct(
         public array $alerts,
@@ -56,6 +57,7 @@ final readonly class NewSubtitleAlerts
         public bool $read,
         public string $reason = '',
         public int $kinds = 0,
+        public bool $speechWaits = false,
     ) {}
 
     public static function of(NewSubtitleReason $reason, SubtitleRowFacts $facts, ?SpeechCheck $speech = null): self
@@ -108,7 +110,7 @@ final readonly class NewSubtitleAlerts
             $sentences[] = SpeechCheckWords::sentence($speech);
         }
 
-        return new self(self::withLinedUp($alerts, $linedUp, $reasonSentence !== ''), implode(' ', $sentences), $facts->read, $reasonSentence, NewSubtitleAlertKind::maskOf($reason, $facts, $speech));
+        return new self(self::withLinedUp($alerts, $linedUp, $reasonSentence !== ''), implode(' ', $sentences), $facts->read, $reasonSentence, NewSubtitleAlertKind::maskOf($reason, $facts, $speech), $kind === SpeechCheckKind::Waiting);
     }
 
     /** Whether a fact of the kind is about the timing: the timing against the video, or a comparison with another subtitle. */
@@ -215,10 +217,13 @@ final readonly class NewSubtitleAlerts
      * Whether the column shows the green check, because nothing asks for a look. A plain note,
      * such as a timing comparison that is not sure, shows beside the check, but a note of a check
      * against the speech does not, because a check that could not line the lines up confirmed
-     * nothing.
+     * nothing, and neither does a check that waits, because it may still find a change.
      */
     public function isQuiet(): bool
     {
+        if ($this->speechWaits) {
+            return false;
+        }
         foreach ($this->alerts as $alert) {
             if ($alert->asksForALook() || $alert->speech) {
                 return false;

@@ -61,6 +61,12 @@ final class NewSubtitleAlertKindTest extends TestCase
         self::assertSame([NewSubtitleAlertKind::NoAlerts], NewSubtitleAlertKind::fromMask(NewSubtitleAlertKind::maskOf(NewSubtitleReason::New, $fits, SpeechCheckExamples::late(40))), 'A check in sync keeps the green check.');
     }
 
+    /** A check that waits is not Speech yet, and the row is not No Alerts either, because the check may still find a change. */
+    public function testARowWhoseSpeechCheckWaitsIsNotNoAlerts(): void
+    {
+        self::assertSame([], NewSubtitleAlertKind::fromMask(NewSubtitleAlertKind::maskOf(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::waiting())));
+    }
+
     /** @return array<string, array{NewSubtitleReason, SubtitleRowFacts, list<NewSubtitleAlertKind>}> */
     public static function everyAlertProvider(): array
     {

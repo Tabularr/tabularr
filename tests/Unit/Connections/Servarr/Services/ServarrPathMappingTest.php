@@ -117,6 +117,7 @@ final class ServarrPathMappingTest extends TestCase
         $titleRepository = $this->createMock(MediaManagerTitleRepository::class);
 
         $titleRepository->method('release')->willReturn(Result::successWithBool(false));
+        $titleRepository->method('heldTitleIds')->willReturn(Result::successWithArray([]));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->expects(self::atLeastOnce())
             ->method('upsertTitle')
@@ -145,6 +146,7 @@ final class ServarrPathMappingTest extends TestCase
         $titleRepository = $this->createMock(MediaManagerTitleRepository::class);
 
         $titleRepository->method('release')->willReturn(Result::successWithBool(false));
+        $titleRepository->method('heldTitleIds')->willReturn(Result::successWithArray([]));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(true));
         $titleRepository->expects(self::never())->method('upsertTitle');
 
@@ -827,6 +829,7 @@ final class ServarrPathMappingTest extends TestCase
         if ($titleRepository === null) {
             $mock = self::createStub(MediaManagerTitleRepository::class);
             $mock->method('release')->willReturn(Result::successWithBool(false));
+            $mock->method('heldTitleIds')->willReturn(Result::successWithArray([]));
             $mock->method('holdsTitle')->willReturn(Result::successWithBool(false));
             $mock->method('upsertTitle')->willReturn(Result::successWithBool(true, '', LogLevel::Debug)->withCategory('test'));
             $titleRepository = $mock;

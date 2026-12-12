@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
+use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\EpisodeOrderRunner;
+use App\MediaServer\EpisodeOrders\OrderOutcome;
+use App\MediaServer\EpisodeOrders\OrderResult;
+use App\MediaServer\EpisodeOrders\OrderShown;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
@@ -66,6 +70,92 @@ final class EpisodeOrderPlanTest extends TestCase
         self::assertSame(1, $plan->notRight());
     }
 
+    /**
+     * Jellyfin and Emby number each file by its name and read the episode at that number from the
+     * provider, so a file whose number the provider's order lists no episode at may still show right
+     * there. Tabularr cannot tell, and says so rather than that the file leaves the order (lab guest
+     * 1159, 2026-12-11: TVDB's DVD order of 19-2 lists season 4 alone, the run said 30 files move,
+     * and Jellyfin showed every file right).
+     */
+    public function testAFileTheProvidersOrderListsNoEpisodeForIsNotKnownOnAServerThatNumbersByFile(): void
+    {
+        $listed = self::file('1', '/tv/Show/S04E01.mkv', 'A', 'A', 'A', byFile: true);
+        $unlisted = [self::unlisted('2', '/tv/Show/S01E01.mkv'), self::unlisted('3', '/tv/Show/S01E02.mkv')];
+        $plan = new EpisodeOrderPlan(1, [self::jellyfin()], 'dvd', ['j1' => [$listed, ...$unlisted]], 'TVDB');
+
+        self::assertSame([OrderResult::StaysRight, OrderResult::Unknown, OrderResult::Unknown], array_map(static fn(PlannedEpisode $episode): OrderResult => $episode->result, $plan->all()));
+        self::assertSame(0, $plan->notRight(), 'No file is said to move or to leave the order.');
+        self::assertSame(2, $plan->unlisted());
+        self::assertFalse($unlisted[0]->changes(), 'Whether the server shows another episode for it is not known.');
+        self::assertSame("Tabularr cannot tell where 2 files go in TVDB's DVD order, because TVDB lists no episode for them in that order.", $plan->unlistedText());
+
+        $shown = OrderShown::of('Jellyfin', $plan->all(), [$listed->now, ...array_map(static fn(PlannedEpisode $episode): \App\MediaServer\EpisodeOrders\ServerEpisode => $episode->now, $unlisted)], $plan->unlistedText());
+        $outcome = OrderOutcome::of(null, false)->withShown($shown);
+        self::assertSame("Tabularr cannot tell where 2 files go in TVDB's DVD order, because TVDB lists no episode for them in that order.", $outcome->text, 'The run says the same, and never that the files move.');
+        self::assertSame($outcome->text, $outcome->briefText);
+        self::assertSame($outcome->text, $outcome->kept(), 'A later read keeps it beside what it finds.');
+        self::assertSame('', $outcome->rowKind(), 'It is no warning, because the server may show every file right.');
+
+        $one = new EpisodeOrderPlan(1, [self::jellyfin()], 'dvd', ['j1' => [$unlisted[0]]], 'TVDB', 'TVDB did not answer.');
+        self::assertSame("Tabularr cannot tell where 1 file goes in TVDB's DVD order, because Tabularr could not fetch that order from TVDB. TVDB did not answer.", $one->unlistedText());
+    }
+
+    /**
+     * A file whose number the order lists an episode at, but whose episode Tabularr cannot match to
+     * the one listed, is not known too, and the note says so beside the files the order lists no
+     * episode for, so it counts what the chip of not known files counts (lab guest 1165,
+     * 2026-12-11: 12 Monkeys in TVDB's DVD order said 1 file and the chip said 2).
+     */
+    public function testTheNoteCountsEveryFileThatIsNotKnown(): void
+    {
+        $unmatched = new PlannedEpisode(
+            new ServerEpisode('4', 4, 10, 'tvdb://4', 'Deep Water', '2019-01-02', ['tvdb' => ['4']], ['/tv/Show/S04E10.mkv']),
+            null,
+            new ServerEpisode('', 4, 10, 'tvdb://8799175', 'Landfall', '2019-01-03', ['tvdb' => ['8799175']]),
+            ['4'],
+            true,
+        );
+        $plan = new EpisodeOrderPlan(1, [self::jellyfin()], 'dvd', ['j1' => [self::unlisted('2', '/tv/Show/S01E01.mkv'), $unmatched]], 'TVDB');
+
+        self::assertSame(OrderResult::Unknown, $unmatched->result);
+        self::assertSame(2, $plan->files(static fn(PlannedEpisode $episode): bool => $episode->result === OrderResult::Unknown), 'The chip counts 2.');
+        self::assertSame(
+            "Tabularr cannot tell where 1 file goes in TVDB's DVD order, because TVDB lists no episode for it in that order. "
+            . "Tabularr cannot tell whether 1 file shows the right episode in TVDB's DVD order, because Tabularr cannot match the episode at its number in that order to the episode the file holds.",
+            $plan->unlistedText(),
+        );
+
+        $alone = new EpisodeOrderPlan(1, [self::jellyfin()], 'dvd', ['j1' => [$unmatched]], 'TVDB');
+        self::assertSame("Tabularr cannot tell whether 1 file shows the right episode in TVDB's DVD order, because Tabularr cannot match the episode at its number in that order to the episode the file holds.", $alone->unlistedText());
+    }
+
+    /** Plex lists its own order, so a file its list holds no episode for is shown as none, as Plex shows it. */
+    public function testAFileThePlexListHoldsNoEpisodeForBecomesUnmatched(): void
+    {
+        $file = self::unlisted('1', '/tv/Show/S01E01.mkv', byFile: false);
+        $plan = new EpisodeOrderPlan(1, [self::show('900', '1')], 'tvdbDvd', ['900' => [$file]]);
+
+        self::assertSame(OrderResult::BecomesUnmatched, $file->result);
+        self::assertSame('', $plan->unlistedText());
+    }
+
+    /** A file the server shows right now whose number the order lists no episode at. */
+    private static function unlisted(string $id, string $path, bool $byFile = true): PlannedEpisode
+    {
+        return new PlannedEpisode(
+            new ServerEpisode($id, 1, (int) $id, 'tvdb://' . $id, 'Deep Water', '2019-01-02', ['tvdb' => [$id]], [$path]),
+            new HeldEpisode('Deep Water', ['Deep Water'], ['2019-01-02'], ['tvdb' => [$id]]),
+            null,
+            [$id],
+            $byFile,
+        );
+    }
+
+    private static function jellyfin(): ServerShow
+    {
+        return new ServerShow('j1', 'j1', 'Some Show', 2014, 'lib', 'Series', '', JellyfinFamilyItemMapper::offeredOrders(false), '', null, 3, numbersByFile: true);
+    }
+
     /** @param array<array-key, list<PlannedEpisode>> $episodes */
     private static function plan(array $episodes): EpisodeOrderPlan
     {
@@ -73,7 +163,7 @@ final class EpisodeOrderPlanTest extends TestCase
     }
 
     /** A file at $path that holds $holds, which the server shows as $now and would show as $then. */
-    private static function file(string $id, string $path, string $holds, string $now, string $then): PlannedEpisode
+    private static function file(string $id, string $path, string $holds, string $now, string $then, bool $byFile = false): PlannedEpisode
     {
         $names = ['A' => 'Deep Water', 'B' => 'Home Port', 'C' => 'Landfall', 'X' => 'Something Else'];
 
@@ -82,6 +172,7 @@ final class EpisodeOrderPlanTest extends TestCase
             new HeldEpisode($names[$holds], [$names[$holds]], ['2021-06-01'], ['tmdb' => [$holds]]),
             new ServerEpisode('', 1, (int) $id, 'plex://' . $then, $names[$then], '2019-01-0' . (ord($then) % 9 + 1), ['tmdb' => [$then]]),
             [$id],
+            $byFile,
         );
     }
 

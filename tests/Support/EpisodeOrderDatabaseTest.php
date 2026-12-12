@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionDataClearRepository;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeChangePurge;
 use App\Core\Database\Schema\RuntimeSchema;
+use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
@@ -33,6 +34,7 @@ use App\MediaServer\Sync\MediaServerSyncRequest;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedgers;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
 use App\MediaServer\WatchHistory\WatchHistoryStore;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\Web\Services\EpisodeOrderReview;
@@ -81,9 +83,18 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
 
     protected ?SettableMonotonicClock $monotonic = null;
 
+    /** The fetch of a provider's orders a plan for the dialog's read or for a run makes, which by default has nothing to fetch. */
+    protected ?EpisodeOrderFetch $providerOrders = null;
+
     protected function planner(): EpisodeOrderPlanner
     {
-        return new EpisodeOrderPlanner(new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()), $this->targets(), new ResultHandler($this->logger));
+        if ($this->providerOrders === null) {
+            $fetch = self::createStub(EpisodeOrderFetch::class);
+            $fetch->method('fetch')->willReturn(Result::invalidArgumentFailure('Neither TMDB nor TVDB has orders of this series to fetch.'));
+            $this->providerOrders = $fetch;
+        }
+
+        return new EpisodeOrderPlanner(new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()), $this->targets(), new ResultHandler($this->logger), $this->providerOrders);
     }
 
     protected function targets(): OrderTargetRepository

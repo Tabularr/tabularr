@@ -26,6 +26,13 @@ final class ShownAsTest extends TestCase
         yield 'nothing is known of the file' => [ShownAs::Unknown, null, self::episode('Landfall', '2021-01-01', [])];
         yield 'the server matched it to nothing' => [ShownAs::Unmatched, $deep, new ServerEpisode('1', 1, 1, 'local://1', 'Episode 1')];
         yield 'the order has nothing at the number' => [ShownAs::Unmatched, $deep, null];
+        // The dialog's Shows Now judges a Jellyfin or Emby episode with no GUID of a provider as the
+        // follow-up read does, so the two agree (lab guest 1165, 2026-12-11: 19-2 S04E01 "Not matched").
+        $swimming = new HeldEpisode('Swimming', ['Swimming'], ['2017-08-07'], ['tvdb' => ['6142001'], 'imdb' => ['tt6806392']]);
+        yield 'Jellyfin shows the title with an IMDb ID alone' => [ShownAs::Right, $swimming, new ServerEpisode('jf-1', 4, 1, 'local://jf-1', 'Swimming', null, ['imdb' => ['tt6806392']], byFile: true)];
+        yield 'Jellyfin shows the IMDb ID with another title' => [ShownAs::Right, $swimming, new ServerEpisode('jf-1', 4, 1, 'local://jf-1', 'Episode 1', null, ['imdb' => ['tt6806392']], byFile: true)];
+        yield 'Emby shows the file name that names it' => [ShownAs::Right, $swimming, new ServerEpisode('em-1', 4, 1, 'local://em-1', '19-2 (2014) - S04E01 - [AMZN CMv2][WEBDL-1080p][EAC3 2.0][x265] - Swimming -QOQ', byFile: true)];
+        yield 'Jellyfin shows another title and IMDb ID' => [ShownAs::Unknown, $swimming, new ServerEpisode('jf-1', 4, 1, 'local://jf-1', 'Driveby', null, ['imdb' => ['tt6806406']], byFile: true)];
     }
 
     #[DataProvider('shown')]

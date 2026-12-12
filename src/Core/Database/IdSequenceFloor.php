@@ -80,6 +80,7 @@ final class IdSequenceFloor
             'mediaserver_provider_requests'               => ['title_id'],
             'mediaserver_order_reads'                         => ['media_title_id'],
             'mediaserver_order_follow_ups'                    => ['media_title_id'],
+            'mediaserver_plexmatch_no_lines'                  => ['media_title_id'],
             'cache_title_set_positions'                       => ['title_id'],
         ],
         'libraries' => [
@@ -105,6 +106,7 @@ final class IdSequenceFloor
             'mediaserver_order_reads'                  => ['connection_id'],
             'mediaserver_order_listings'               => ['connection_id'],
             'mediaserver_order_follow_ups'             => ['connection_id'],
+            'mediaserver_plexmatch_no_lines'           => ['connection_id'],
         ],
         'triggers' => [
             'trigger_receipts' => ['trigger_id'],

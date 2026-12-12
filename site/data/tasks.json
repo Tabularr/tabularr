@@ -2228,6 +2228,26 @@
                     "when": "No file has a sure episode at another number, so a file would hold no line. The details say why."
                 },
                 {
+                    "reason": "No .plexmatch file was written, because each line would give a file an episode number that another file already has",
+                    "when": "Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it, because Plex already shows it right, or because it gets no line itself. Plex takes two files at one number for two versions of one episode."
+                },
+                {
+                    "reason": "No .plexmatch file was written. Each file that is not right by its file name has no sure episode in {order}",
+                    "when": "Tabularr is not sure which episode each file holds that is not right by its file name. Compare, on the Order tab of the series, is where you say which it is."
+                },
+                {
+                    "reason": "No .plexmatch file was written. Each file that would need a line holds several episodes, and a line names only one",
+                    "when": "Each file that would need a line holds several episodes, and a line names only one."
+                },
+                {
+                    "reason": "No .plexmatch file was written. Plex's list of {order} has the episode of each file it shows wrong at no number or at more than one",
+                    "when": "Plex's own list of the order it shows the series in has the episode of each file Plex shows wrong at no number or at more than one, so a line could not say which."
+                },
+                {
+                    "reason": "No .plexmatch file was written. Every file is right by its file name",
+                    "when": "Every file has its episode number in its file name already."
+                },
+                {
                     "reason": "Its .plexmatch was written by someone else",
                     "when": "The file holds something other than what Tabularr wrote, such as a line added by hand or by Sonarr, and stays as it is."
                 },
@@ -10868,6 +10888,26 @@
                 {
                     "reason": "No file gets a line",
                     "when": "No file has a sure episode at another number, so a file would hold no line. The details say why."
+                },
+                {
+                    "reason": "No .plexmatch file was written, because each line would give a file an episode number that another file already has",
+                    "when": "Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it, because Plex already shows it right, or because it gets no line itself. Plex takes two files at one number for two versions of one episode."
+                },
+                {
+                    "reason": "No .plexmatch file was written. Each file that is not right by its file name has no sure episode in {order}",
+                    "when": "Tabularr is not sure which episode each file holds that is not right by its file name. Compare, on the Order tab of the series, is where you say which it is."
+                },
+                {
+                    "reason": "No .plexmatch file was written. Each file that would need a line holds several episodes, and a line names only one",
+                    "when": "Each file that would need a line holds several episodes, and a line names only one."
+                },
+                {
+                    "reason": "No .plexmatch file was written. Plex's list of {order} has the episode of each file it shows wrong at no number or at more than one",
+                    "when": "Plex's own list of the order it shows the series in has the episode of each file Plex shows wrong at no number or at more than one, so a line could not say which."
+                },
+                {
+                    "reason": "No .plexmatch file was written. Every file is right by its file name",
+                    "when": "Every file has its episode number in its file name already."
                 },
                 {
                     "reason": "Its .plexmatch was written by someone else",

@@ -617,6 +617,34 @@ class EpisodeOrderRepository
         );
     }
 
+    /**
+     * The orders of these series for one provider with how their files fit each, from the same
+     * connection {@see ordersOf()} reads, in the order they were stored, which
+     * {@see \App\MetadataProvider\EpisodeOrderChain} reads to pass over a source's order that has
+     * no file at its own number. It reads no member and asks no server, because the chain runs on
+     * a page load.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<StoredEpisodeOrder>>
+     */
+    public function countedOf(array $titleIds, string $service): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithArray([], 'No series given.', LogLevel::Debug);
+        }
+        $in = SqlFragment::inList('o.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+
+        return $this->read(
+            'SELECT ' . self::COLUMNS . "
+               FROM metadataprovider_episode_orders o
+              WHERE " . $in->sql . ' AND o.service = :service AND ' . self::ANSWERED . "
+                AND o.connection_id = (SELECT MIN(x.connection_id) FROM metadataprovider_episode_orders x WHERE x.media_title_id = o.media_title_id AND x.service = o.service AND x.seasons_json <> '{}'
+                                       AND " . MetadataProviderWinningRow::connectionIsOn('x.connection_id') . ')
+              ORDER BY o.media_title_id, o.id',
+            $in->bindings + [':service' => [$service, SQLITE3_TEXT]],
+        );
+    }
+
     /** 1 when a media server in use lists the order for the series, else 0, as SQL over `o`. */
     private static function serverOffers(ExternalIdScheme $scheme): string
     {
