@@ -1,0 +1,30 @@
+/* Name change: a file's name now over the name it gets, as one set.
+
+   The set's first child is the name now, drawn muted, and its second child is the new name,
+   drawn emphasized. A name never wraps and every space in it shows, so a long name runs on and
+   the list around the sets scrolls across. Bulk Rename and Rename in Sonarr draw their rows with
+   it. A feature colors the names of its own states, such as a row left out of a rename, with its
+   own class on the child, and a child after the second, such as Bulk Rename's name editor, keeps
+   its own look. `__kept` in the new name's place says that the name stays, muted as a name that
+   does not change. */
+
+.name-change {
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.name-change > :is(:first-child, :nth-child(2)) {
+    white-space: pre;
+}
+
+.name-change > :first-child {
+    color: var(--text-muted);
+}
+
+.name-change > :nth-child(2) {
+    color: var(--text-emphasis);
+}
+
+.name-change > .name-change__kept {
+    color: var(--text-muted);
+}

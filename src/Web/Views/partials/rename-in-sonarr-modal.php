@@ -14,10 +14,11 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * Rename in Sonarr, which an Episode Matching card's Sonarr panel opens: each file of the series
- * named for another episode than the one Sonarr has it under, with its name now and the one Sonarr
- * would give it, from Sonarr's rename preview. A file whose name Sonarr keeps stays in the list,
- * and the Rename button names how many files Sonarr renames. Where the list is empty, a sentence
- * says why and only Close is left. After Rename, the dialog says the task is queued in place of the
+ * named for another episode than the one Sonarr has it under, as a name change, its name now over
+ * the one Sonarr would give it, from Sonarr's rename preview. A file whose name Sonarr keeps stays
+ * in the list, and the Rename button names how many files Sonarr renames. The dialog is as wide as
+ * the longest name, as Bulk Rename is. Where the list is empty, a sentence says why in a compact
+ * dialog and only Close is left. After Rename, the dialog says the task is queued in place of the
  * list, so the page under it stays as it was.
  *
  * @var int $titleId
@@ -28,9 +29,10 @@ use App\Web\Presenters\ViewEscape;
 $queued ??= '';
 $error ??= '';
 $button = $queued === '' ? $preview->buttonLabel() : '';
+$listed = $queued === '' && $preview->emptyText() === '';
 ?>
 <div class="modal-backdrop" id="rename-in-sonarr-modal" data-modal-dismiss="removeModal" data-on-mount="modal.escape">
-    <div class="modal-content modal-size--wide" role="dialog" aria-modal="true" aria-labelledby="rename-in-sonarr-title">
+    <div class="modal-content <?= $listed ? 'modal-size--elastic' : 'modal-size--md' ?>" role="dialog" aria-modal="true" aria-labelledby="rename-in-sonarr-title">
         <div class="modal-header">
             <?= ModalChrome::title(HelpDialog::RenameInSonarr->title(), Icon::EpisodeWayRename, 'rename-in-sonarr-title') ?>
             <div class="modal-header__actions">
@@ -44,19 +46,11 @@ $button = $queued === '' ? $preview->buttonLabel() : '';
             <?php elseif ($preview->emptyText() !== ''): ?>
                 <p class="eo-rename__empty"><?= ViewEscape::escape($preview->emptyText()) ?></p>
             <?php else: ?>
-                <div class="data-table-stack">
-                    <table class="data-table data-table--sticky">
-                        <thead><tr><th>Name Now</th><th>New Name</th></tr></thead>
-                        <tbody>
-                        <?php foreach ($preview->rows as $row): ?>
-                            <?php /** @var RenameInSonarrRow $row */ ?>
-                            <tr>
-                                <td class="data-table__main eo-rename__name"><?= ViewEscape::name($row->nameNow) ?></td>
-                                <td class="eo-rename__name<?= $row->newName === '' ? ' data-table__muted' : '' ?>"><?= $row->newName === '' ? ViewEscape::escape($row->newNameText()) : ViewEscape::name($row->newName) ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                        </tbody>
-                    </table>
+                <div class="card card--flush eo-rename__list" role="list" aria-label="Files">
+                    <?php foreach ($preview->rows as $row): ?>
+                        <?php /** @var RenameInSonarrRow $row */ ?>
+                        <div class="eo-rename__file" role="listitem"><div class="name-change"><div><?= ViewEscape::name($row->nameNow) ?></div><?php if ($row->newName === ''): ?><div class="name-change__kept"><?= ViewEscape::escape($row->newNameText()) ?></div><?php else: ?><div><?= ViewEscape::name($row->newName) ?></div><?php endif; ?></div></div>
+                    <?php endforeach; ?>
                 </div>
                 <p class="eo-rename__watch"><?= ViewEscape::escape(RenameInSonarrPreview::WATCH_FIRST) ?></p>
             <?php endif; ?>

@@ -221,16 +221,37 @@
 
 /* Rename in Sonarr: each file's name now beside the one Sonarr would give it. A file name breaks
    inside its column, so a long one stays in view whole. */
-.eo-rename__name {
-    width: 50%;
-    overflow-wrap: anywhere;
+/* Rename in Sonarr's files, each its name now over its new name as a name change, in a flush
+   card that scrolls down a long list and across a name longer than the widest dialog, as Bulk
+   Rename's list does. Its height leaves the window room for the dialog's header, the sentence
+   under the list, and the buttons, so both of its scroll bars and the sentence stay in view.
+   Each row is a Bulk Rename row without its checkbox and number. */
+.eo-rename__list {
+    max-height: max(8rem, calc(100dvh - 22rem));
+    overflow: auto;
 }
 
-/* The sentence under the list, and the one that stands in its place when the list is empty. */
+.eo-rename__file {
+    padding: var(--space-3) var(--space-6) var(--space-3) var(--space-5);
+    font-size: var(--text-xs);
+    line-height: 1.45;
+}
+
+.eo-rename__file + .eo-rename__file {
+    border-top: 1px solid var(--border-muted);
+}
+
+/* The sentence under the list, and the one that stands in its place when the list is empty.
+   The one under the list wraps at the list's width rather than widening the dialog. */
 .eo-rename__watch,
 .eo-rename__empty {
     margin: var(--space-5) 0 0;
     color: var(--text-muted);
+}
+
+.eo-rename__watch {
+    width: 0;
+    min-width: 100%;
 }
 
 .eo-rename__empty {
