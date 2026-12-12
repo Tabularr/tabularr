@@ -65,12 +65,12 @@ class SameShowCheck
         if ($kept->isFailure() || $kept->getValue() === '') {
             return false;
         }
-        $name = LogText::name($connection->name !== '' ? $connection->name : $connection->id);
+        $server = $connection->name !== '' ? $connection->name : $connection->id;
         $series = '"' . LogText::name((string) ($data['title'] ?? '')) . '"';
         $same = $this->listsKnownEpisodes($orders, $connection, $baseUrl, $titleId, $data['remote_id'], $guid);
         if ($same->isFailure()) {
             // The sync goes on and the next one asks again, so this is no failure of the sync.
-            Result::success('Tabularr could not tell whether ' . $name . ' gave ' . $series . ' a new GUID of the same show, so it keeps the GUID it held: ' . ReaderMessage::of($same), LogLevel::Info)
+            Result::success('Tabularr could not tell whether ' . LogText::name($server) . ' gave ' . $series . ' a new GUID of the same show, so it keeps the GUID it held: ' . ReaderMessage::of($same), LogLevel::Info)
                 ->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
 
             return false;
@@ -90,7 +90,7 @@ class SameShowCheck
         if ($taken->isFailure() || $taken->getValue() === 0) {
             return false;
         }
-        Result::success($name . ' gave ' . $series . ' a new GUID of the same show, because the list of its order holds the episodes of its files Tabularr knows, so Tabularr took the new GUID, title, and year.', LogLevel::Info)
+        Result::success(LogText::name($server) . ' gave ' . $series . ' a new GUID of the same show, because the list of its order holds the episodes of its files Tabularr knows, so Tabularr took the new GUID, title, and year.', LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
 
         return true;
