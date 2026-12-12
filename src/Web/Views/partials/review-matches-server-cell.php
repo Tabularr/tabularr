@@ -33,7 +33,7 @@ $opens = ($serverShows['wrong'] || $applying) && $serverOpens && $serverShows['c
 $server = $serverShows['type'] === '' ? 'the media server' : $serverShows['type'];
 $tip = $applying ? ($serverShows['tip'] ?? '') : 'Shows the files ' . $server . ' shows wrong, and what puts them right.';
 // The dialog of this cell tells the page when it read the server, and the cell then asks for the count of that read.
-$follows = $serverShows['connection'] !== '' && $seasonTitleId > 0;
+$follows = $serverShows['connection'] !== '' && $serverOpens && $seasonTitleId > 0;
 $trigger = ($kept ? 'load' : '') . ($follows ? ($kept ? ', ' : '') . EpisodeServerShows::readEvent($seasonTitleId, $serverShows['connection']) . ' from:body' : '');
 $wrongUrl = '/partials/title/' . $seasonTitleId . '/server-shows-wrong?' . http_build_query(['connection' => $serverShows['connection']], '', '&', PHP_QUERY_RFC3986);
 ?>
