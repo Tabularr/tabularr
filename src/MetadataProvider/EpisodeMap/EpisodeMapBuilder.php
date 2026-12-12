@@ -26,7 +26,7 @@ use App\MetadataProvider\Models\MetadataProviderEpisode;
 class EpisodeMapBuilder
 {
     /** Raised with any change to what the matcher answers, so every map is built again as its title merges. */
-    public const int VERSION = 9;
+    public const int VERSION = 10;
 
     /** How often a title another merge wrote meanwhile is read and compared again. */
     private const int ATTEMPTS = 5;
@@ -132,10 +132,34 @@ class EpisodeMapBuilder
         if ($stored->isFailure()) {
             return Result::databaseFailure($stored->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
+        $setAsideAnswers = $this->repository->setAsideAnswers($title->mediaTitleId, $title->service);
+        if ($setAsideAnswers->isFailure()) {
+            return Result::databaseFailure($setAsideAnswers->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        // A person's answer for a file Sonarr manages counts for nothing and is set aside, because the
+        // file is on the episode Sonarr has it on, and an answer set aside counts again once Sonarr no
+        // longer lists the file.
+        $managed = [];
+        foreach ($files as $file) {
+            if ($file->managed) {
+                $managed[$file->entryId] = true;
+            }
+        }
         $answers = [];
+        $setAside = [];
         foreach ($stored->getValue() as $entryId => $match) {
-            if ($match->state === EpisodeMatchState::Person) {
+            if ($match->state !== EpisodeMatchState::Person) {
+                continue;
+            }
+            if (isset($managed[$entryId])) {
+                $setAside[$entryId] = true;
+            } else {
                 $answers[$entryId] = $match->providerIds;
+            }
+        }
+        foreach ($setAsideAnswers->getValue() as $entryId => $ids) {
+            if (!isset($managed[$entryId]) && !isset($answers[$entryId])) {
+                $answers[$entryId] = $ids;
             }
         }
         $conversions = $this->repository->conversions($title->mediaTitleId, $title->service);
@@ -148,18 +172,20 @@ class EpisodeMapBuilder
         ), $files);
         // The doubted order is added only where it is set, so every other title keeps the key it has.
         // Its words name the rule that doubts it, so a series built by an earlier rule is matched again.
-        $key = hash('xxh128', serialize([self::VERSION, $title->absolute, $title->names, $files, $episodes, $answers, ...($title->orderDoubted ? ['order doubted, numbers only'] : [])]));
+        $key = hash('xxh128', serialize([self::VERSION, $title->absolute, $title->sonarrOrder, $title->names, $files, $episodes, $answers, $setAside, ...($title->orderDoubted ? ['order doubted, numbers only'] : [])]));
         if ($key === $title->mapKey && $title->counted && count($stored->getValue()) === count($files)) {
             return null;
         }
-        $matches = (new EpisodeMatchRun($files, $episodes, $title->names, $title->absolute, $answers))->run();
+        $matches = (new EpisodeMatchRun($files, $episodes, $title->names, $title->absolute, $answers, $title->sonarrOrder))->run();
         if ($title->orderDoubted) {
             $matches = array_map(self::doubted(...), $matches);
         }
         $changed = [];
         foreach ($matches as $entryId => $match) {
             $held = $stored->getValue()[$entryId] ?? null;
-            if ($match->state !== EpisodeMatchState::Person && ($held === null || !$match->equals($held))) {
+            // A person's answer is stored already, unless it was set aside and counts again now.
+            $written = $match->state !== EpisodeMatchState::Person || $held?->state !== EpisodeMatchState::Person;
+            if ($written && ($held === null || !$match->equals($held))) {
                 $changed[$entryId] = $match;
             }
         }
@@ -178,6 +204,7 @@ class EpisodeMapBuilder
             $title->orderDoubted ? $score->toReview() : $score->review,
             $score->newestFits,
             $score->specials,
+            $setAside,
         );
     }
 

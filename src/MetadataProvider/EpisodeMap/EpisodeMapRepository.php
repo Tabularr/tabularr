@@ -108,7 +108,9 @@ class EpisodeMapRepository
     }
 
     /**
-     * The media entries of a series as the sources beside the metadata providers describe them.
+     * The media entries of a series as the sources beside the metadata providers describe them. An
+     * entry Sonarr has an episode at, whose file Sonarr lists, is one Sonarr manages, see
+     * {@see FileEpisode::$managed}.
      *
      * @return Result<list<FileEpisode>>
      */
@@ -117,7 +119,7 @@ class EpisodeMapRepository
         $bindings = [':media_title_id' => [$titleId, SQLITE3_INTEGER]];
         /* sql-identifier: the winning subquery is a static title correlation */
         $entries = $this->runner->fetchAll(
-            'SELECT me.id, mv.number AS season_number, me.number, me.absolute_number, mme.title, mme.release_date
+            'SELECT me.id, mv.number AS season_number, me.number, me.absolute_number, mme.id AS manager_id, mme.title, mme.release_date
                FROM media_entries me
                JOIN media_volumes mv ON mv.id = me.media_volume_id
                LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
@@ -132,7 +134,7 @@ class EpisodeMapRepository
         }
         // CROSS JOIN keeps the read inside the title. Without it the planner may start at the live files.
         $items = $this->runner->fetchAll(
-            'SELECT mei.media_entry_id, mei.media_item_id, mf.filename, mf.file_extension, g.duration
+            'SELECT mei.media_entry_id, mei.media_item_id, mf.filename, mf.file_extension, g.duration, ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
                FROM media_entries me
               CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
                LEFT JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
@@ -152,7 +154,7 @@ class EpisodeMapRepository
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
             $held[$entryId]['items'][RowCast::int($row['media_item_id'] ?? null)] = true;
             if (isset($primary[strtolower(RowCast::string($row['file_extension'] ?? null))])) {
-                $held[$entryId]['file'] ??= ['name' => RowCast::string($row['filename'] ?? null), 'seconds' => RowCast::nullableFloat($row['duration'] ?? null)];
+                $held[$entryId]['file'] ??= ['name' => RowCast::string($row['filename'] ?? null), 'seconds' => RowCast::nullableFloat($row['duration'] ?? null), 'listed' => RowCast::int($row['listed'] ?? null) === 1];
             }
         }
 
@@ -170,6 +172,7 @@ class EpisodeMapRepository
                 $file['seconds'] ?? null,
                 array_keys($held[$entryId]['items'] ?? []),
                 $file['name'] ?? '',
+                managed: ($file['listed'] ?? false) && ($row['manager_id'] ?? null) !== null,
             );
         }, $entries->getValue()), 'Entries read.', LogLevel::Debug);
     }
@@ -419,6 +422,34 @@ class EpisodeMapRepository
     }
 
     /**
+     * The answers a person gave for files that Sonarr manages, which the episode map set aside, by
+     * entry, for one provider: the provider's episode IDs, none for no episode.
+     *
+     * @return Result<array<int, list<string>>>
+     */
+    public function setAsideAnswers(int $titleId, string $service): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT m.media_entry_id, m.set_aside_answer_json
+               FROM media_entries me
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service AND m.set_aside_answer_json IS NOT NULL
+              WHERE me.media_title_id = :media_title_id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':service' => [$service, SQLITE3_TEXT]],
+            'episode map answers set aside',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $answers = [];
+        foreach ($rows->getValue() as $row) {
+            $answers[RowCast::int($row['media_entry_id'] ?? null)] = array_values(array_filter(Json::decodeArrayOrEmpty(RowCast::string($row['set_aside_answer_json'] ?? null)), is_string(...)));
+        }
+
+        return Result::successWithArray($answers, 'Answers set aside read.', LogLevel::Debug);
+    }
+
+    /**
      * What each entry of a series was answered to be on one provider, for another provider's id.
      *
      * @return Result<array<int, string>> Keyed by entry id, an answer of none left out.
@@ -577,7 +608,9 @@ class EpisodeMapRepository
 
     /**
      * Deletes the automatic matches of the series among these whose provider holds no episodes any
-     * longer, with the counts of its orders that were read from them. A person's answers stay.
+     * longer, with the counts of its orders that were read from them. A person's answers stay, and an
+     * answer set aside for a file Sonarr manages becomes the file's answer again, because no match of
+     * Sonarr's episode is left to stand in its place.
      *
      * @param non-empty-list<int> $titleIds
      * @param list<string> $services Every provider type that could hold them.
@@ -618,6 +651,19 @@ class EpisodeMapRepository
             }
             foreach (array_chunk($found->getValue(), 500) as $ids) {
                 $list = SqlFragment::inList('id', $ids, new SqlPlaceholderAllocator());
+                // An answer set aside for a file Sonarr manages is a person's, so it stays as their answer.
+                $kept = $this->runner->execute(
+                    "UPDATE metadataprovider_entry_matches SET state = 'person', provider_id = json_extract(set_aside_answer_json, '$[0]'),
+                            provider_ids_json = CASE WHEN json_array_length(set_aside_answer_json) > 1 THEN set_aside_answer_json END, proofs_json = NULL,
+                            joined = json_array_length(set_aside_answer_json) > 0, set_aside_answer_json = NULL, updated_at = :now
+                      WHERE set_aside_answer_json IS NOT NULL AND json_valid(set_aside_answer_json) AND " . $list->sql,
+                    $list->bindings + [':now' => [DbClock::now(), SQLITE3_TEXT]],
+                    'episode map answers kept',
+                    LogCategory::forClass(self::class),
+                );
+                if ($kept->isFailure()) {
+                    return $kept;
+                }
                 $done = $this->runner->execute("DELETE FROM metadataprovider_entry_matches WHERE state <> 'person' AND " . $list->sql, $list->bindings, 'episode map forget', LogCategory::forClass(self::class));
                 if ($done->isFailure()) {
                     return $done;
@@ -724,13 +770,29 @@ class EpisodeMapRepository
     }
 
     /**
-     * Takes back a person's answers for a series, or for one entry of it. The next rebuild matches
-     * them again.
+     * Takes back a person's answers for a series, or for one entry of it, the answers set aside for
+     * the files Sonarr manages with them. The next rebuild matches them again.
      *
      * @return Result<int>
      */
     public function clearAnswers(int $titleId, string $service, ?int $entryId = null): Result
     {
+        $setAside = $this->runner->execute(
+            'UPDATE metadataprovider_entry_matches SET set_aside_answer_json = NULL, updated_at = :now
+              WHERE service = :service AND set_aside_answer_json IS NOT NULL AND media_entry_id IN (SELECT id FROM media_entries WHERE media_title_id = :media_title_id)'
+                . ($entryId === null ? '' : ' AND media_entry_id = :media_entry_id'),
+            [
+                ':service'        => [$service, SQLITE3_TEXT],
+                ':media_title_id' => [$titleId, SQLITE3_INTEGER],
+                ':now'            => [DbClock::now(), SQLITE3_TEXT],
+            ] + ($entryId === null ? [] : [':media_entry_id' => [$entryId, SQLITE3_INTEGER]]),
+            'episode map answers set aside clear',
+            LogCategory::forClass(self::class),
+        );
+        if ($setAside->isFailure()) {
+            return $setAside;
+        }
+
         return $this->runner->execute(
             "UPDATE metadataprovider_entry_matches SET state = 'none', provider_id = NULL, provider_ids_json = NULL, joined = 0, updated_at = :now
               WHERE service = :service AND state = 'person' AND media_entry_id IN (SELECT id FROM media_entries WHERE media_title_id = :media_title_id)"
@@ -753,7 +815,7 @@ class EpisodeMapRepository
     public function storedMatches(int $titleId): Result
     {
         $rows = $this->runner->fetchAll(
-            'SELECT m.media_entry_id, m.service, m.state, m.provider_id, m.provider_ids_json, m.proofs_json, m.joined, m.converted_from, m.converted_id, m.converted_at
+            'SELECT m.media_entry_id, m.service, m.state, m.provider_id, m.provider_ids_json, m.proofs_json, m.joined, m.converted_from, m.converted_id, m.converted_at, m.set_aside_answer_json
                FROM media_entries me JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id
               WHERE me.media_title_id = :media_title_id',
             [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
@@ -787,8 +849,8 @@ class EpisodeMapRepository
             foreach ($given as $entryId => $rows) {
                 foreach ($step->isFailure() ? [] : $rows as $row) {
                     $step = $this->runner->execute(
-                        'INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, converted_from, converted_id, converted_at, created_at, updated_at)
-                         VALUES (:media_entry_id, :service, :state, :provider_id, :provider_ids_json, :proofs_json, :joined, :converted_from, :converted_id, :converted_at, :now, :now)',
+                        'INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, converted_from, converted_id, converted_at, set_aside_answer_json, created_at, updated_at)
+                         VALUES (:media_entry_id, :service, :state, :provider_id, :provider_ids_json, :proofs_json, :joined, :converted_from, :converted_id, :converted_at, :set_aside_answer_json, :now, :now)',
                         [
                             ':media_entry_id'    => [$entryId, SQLITE3_INTEGER],
                             ':service'           => [RowCast::string($row['service'] ?? null), SQLITE3_TEXT],
@@ -800,6 +862,7 @@ class EpisodeMapRepository
                             ':converted_from'    => self::text(RowCast::nullableString($row['converted_from'] ?? null)),
                             ':converted_id'      => self::text(RowCast::nullableString($row['converted_id'] ?? null)),
                             ':converted_at'      => self::text(RowCast::nullableString($row['converted_at'] ?? null)),
+                            ':set_aside_answer_json' => self::text(RowCast::nullableString($row['set_aside_answer_json'] ?? null)),
                             ':now'               => [DbClock::now(), SQLITE3_TEXT],
                         ],
                         'episode map match carried',
@@ -857,7 +920,7 @@ class EpisodeMapRepository
                     return false;
                 }
                 foreach ($write->matches as $entryId => $match) {
-                    $saved = $this->saveMatch($entryId, $write->title->service, $match, $now);
+                    $saved = $this->saveMatch($entryId, $write->title->service, $match, $now, isset($write->setAside[$entryId]));
                     if ($saved->isFailure()) {
                         $failure = $saved;
 
@@ -879,18 +942,29 @@ class EpisodeMapRepository
         return Result::successWithArray(['written' => $written, 'stale' => array_values($stale)], 'Episode map written.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** @return Result<int> */
-    private function saveMatch(int $entryId, string $service, EpisodeMatch $match, string $now): Result
+    /**
+     * Writes one match. A person's answer is never written over, except for a file Sonarr manages,
+     * whose answer `$setAside` moves to `set_aside_answer_json` as the match takes its place. A
+     * person's answer written back, as for a file Sonarr no longer lists, takes the place of the one
+     * set aside.
+     *
+     * @return Result<int>
+     */
+    private function saveMatch(int $entryId, string $service, EpisodeMatch $match, string $now, bool $setAside = false): Result
     {
         $proofs = EpisodeProof::labelsOf($match->proofs);
-
         return $this->runner->execute(
             "INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at)
              VALUES (:media_entry_id, :service, :state, :provider_id, :provider_ids_json, :proofs_json, :joined, :now, :now)
              ON CONFLICT (media_entry_id, service) DO UPDATE SET state = excluded.state, provider_id = excluded.provider_id,
-                    provider_ids_json = excluded.provider_ids_json, proofs_json = excluded.proofs_json, joined = excluded.joined, updated_at = excluded.updated_at
-              WHERE metadataprovider_entry_matches.state <> 'person'",
+                    provider_ids_json = excluded.provider_ids_json, proofs_json = excluded.proofs_json, joined = excluded.joined, updated_at = excluded.updated_at,
+                    set_aside_answer_json = CASE
+                        WHEN :set_aside = 1 AND metadataprovider_entry_matches.state = 'person' THEN COALESCE(metadataprovider_entry_matches.provider_ids_json, CASE WHEN metadataprovider_entry_matches.provider_id IS NULL THEN '[]' ELSE json_array(metadataprovider_entry_matches.provider_id) END)
+                        WHEN excluded.state = 'person' THEN NULL
+                        ELSE metadataprovider_entry_matches.set_aside_answer_json END
+              WHERE metadataprovider_entry_matches.state <> 'person' OR :set_aside = 1",
             [
+                ':set_aside'         => [$setAside ? 1 : 0, SQLITE3_INTEGER],
                 ':media_entry_id'    => [$entryId, SQLITE3_INTEGER],
                 ':service'           => [$service, SQLITE3_TEXT],
                 ':state'             => [$match->state->value, SQLITE3_TEXT],

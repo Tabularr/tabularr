@@ -45,10 +45,12 @@ class ShownEpisodeRepository
      * The match `m` says which episode the file holds: it is sure and joined, or it waits for review
      * while the file's own name names the episode exactly and nothing refutes it. Two files whose
      * names name the same episode both wait for review, and a server that shows either as another
-     * episode still shows it wrong. A file whose own name names another episode than Sonarr's, and
-     * which waits for review with Sonarr Differs, is not known until a person decides, because only
-     * watching it tells which of the two it holds, so the guard marks no server wrong for it
-     * meanwhile, and a server's cell on an Episode Matching card counts it as not known. Set Episode
+     * episode still shows it wrong. A file Sonarr does not manage, whose own name names another
+     * episode than the one Sonarr has at its number, and which waits for review with Sonarr Differs,
+     * is not known until a person chooses its episode, because nothing but its name speaks for either,
+     * so the guard marks no server wrong for it meanwhile, and a server's cell on an Episode Matching
+     * card counts it as not known. A file Sonarr manages never waits so, because it is on the episode
+     * Sonarr has it on, see `EpisodeMatchRun::bySonarr()`. Set Episode
      * Order reads what a file holds by the same rule, see {@see HeldEpisodeRepository}, so its window
      * and this guard judge a file alike. A server's cell asks more than this rule before it counts a
      * file shown right, see {@see PROVED}.
@@ -64,14 +66,16 @@ class ShownEpisodeRepository
 
     /**
      * The match `m` proves which episode the file holds, for a media server's cell on an Episode
-     * Matching card: a person said so, or the match is sure by a name, a similar name, a date, or a
-     * converted ID. A match that is sure by the file's own episode number alone, or by that number
+     * Matching card: a person said so, or the match is sure by a name, a similar name, a date, a
+     * converted ID, or Sonarr's placement of the file, which a person checked when Sonarr imported it,
+     * see {@see EpisodeProof::Sonarr}. A match that is sure by the file's own episode number alone, or by that number
      * and a server's ID, is not proof, because the server took its ID from the same file name, so a
      * server that shows the file at that number only agrees with the file name. A match that waits
      * for review is not proof either. Such a match still numbers the file everywhere else.
      */
     public const string PROVED = "(m.joined = 1 AND (m.state = 'person' OR (m.state = 'sure' AND (instr(COALESCE(m.proofs_json, ''), :proved_name) > 0
-        OR instr(COALESCE(m.proofs_json, ''), :proved_similar) > 0 OR instr(COALESCE(m.proofs_json, ''), :proved_date) > 0 OR instr(COALESCE(m.proofs_json, ''), :proved_converted) > 0))))";
+        OR instr(COALESCE(m.proofs_json, ''), :proved_similar) > 0 OR instr(COALESCE(m.proofs_json, ''), :proved_date) > 0 OR instr(COALESCE(m.proofs_json, ''), :proved_converted) > 0
+        OR instr(COALESCE(m.proofs_json, ''), :proved_sonarr) > 0))))";
 
     /**
      * The name of the episode a file holds, for the On Disk column of Hidden Files: the episode of
@@ -861,6 +865,7 @@ class ShownEpisodeRepository
             ':proved_similar'   => ['"' . EpisodeProof::Similar->label() . '"', SQLITE3_TEXT],
             ':proved_date'      => ['"' . EpisodeProof::Date->label() . '"', SQLITE3_TEXT],
             ':proved_converted' => ['"' . EpisodeProof::ConvertedId->label() . '"', SQLITE3_TEXT],
+            ':proved_sonarr'    => ['"' . EpisodeProof::Sonarr->label() . '"', SQLITE3_TEXT],
         ];
     }
 
