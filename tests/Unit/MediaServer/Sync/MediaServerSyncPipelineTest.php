@@ -21,6 +21,7 @@ use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\Library\Identity\ChangedRows;
 use App\Library\Libraries\LibraryPathCache;
 use App\Library\Merge\MetadataMergeService;
@@ -1753,6 +1754,34 @@ final class MediaServerSyncPipelineTest extends TestCase
 
         self::assertSame([1, []], [$stats->getPagesFailed(), $adapter->walked]);
         self::assertSame(self::UNREAD_PATHS, $stats->pausedBecause(), 'The sync task says why the server was not read.');
+    }
+
+    /**
+     * A media server connection saved without its API key is not a server that failed, so the pass
+     * ends before it asks the server, and the sync task says that the connection has no API key and
+     * where to add it, rather than that the server could not be read completely.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('mediaServerTypes')]
+    public function testAConnectionWithNoApiKeyIsNotReadAndSaysWhereToAddTheKey(string $type, string $name): void
+    {
+        $adapter = new FakeMediaServerSyncAdapter([$this->library('1', MediaKind::Movie)], types: [$type]);
+        $connection = new Connection($type . '_main', $name, $type, true, 'media.local', 8096, false, '', '', '');
+
+        $stats = $this->pipeline()->syncConnection($adapter, $connection, new stdClass(), null, true, false, null, MusicSectionMode::Include);
+
+        self::assertSame([1, []], [$stats->getPagesFailed(), $adapter->walked], 'Nothing is asked of the server.');
+        self::assertSame(
+            $name . ' has no API key, so Tabularr did not read it. Add its API key to the connection on the ' . SettingsPath::Connections->value . ' page.',
+            $stats->pausedBecause(),
+        );
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function mediaServerTypes(): iterable
+    {
+        yield 'Plex' => ['plex', 'Plex'];
+        yield 'Jellyfin' => ['jellyfin', 'Jellyfin'];
+        yield 'Emby' => ['emby', 'Emby'];
     }
 
     /** The sentence the sync task shows for a pass whose library paths could not be read. */

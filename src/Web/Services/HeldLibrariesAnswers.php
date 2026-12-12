@@ -38,7 +38,7 @@ class HeldLibrariesAnswers
     /** What to show, or null when no removal is held. It counts files, so a page asks once. */
     public function panel(): ?HeldLibrariesPanel
     {
-        $record = $this->record->assessment()->log($this->resultHandler, __METHOD__);
+        $record = $this->record->record()->log($this->resultHandler, __METHOD__);
         if ($record->isFailure()) {
             return new HeldLibrariesPanel(null, 'Whether libraries are on hold could not be read. ' . ReaderMessage::of($record));
         }

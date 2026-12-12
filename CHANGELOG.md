@@ -2754,6 +2754,24 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A scan sizes its progress by each metadata provider's fetches.** A scan now counts
+  the titles each metadata provider will fetch before that provider's pass and sizes the progress bar
+  by them, and a scan that takes up the merge an interrupted scan left sizes the memory of the
+  scanning process by the files in the library. Both were built and tested but never turned on in an
+  installed Tabularr.
+- **Settings — Status offers Keep and Remove for a held removal whose record lost its file total.**
+  When Tabularr stopped while it wrote down a removal the Bulk Delete Guard holds, Status said it
+  could not check whether libraries were on hold and offered only Open Events, so the libraries
+  stayed on hold. Status now shows the hold with Keep Held Libraries and Remove Held Libraries, and
+  either one ends it. A start also ends a hold whose removal config.json no longer makes, as the page
+  already said it would.
+- **Settings — The Connections page says when it could not read the library paths.** The Bound To
+  column said Not bound for every media manager and media server when the library paths could not be
+  read. It now says Could not read, and its tooltip says why and where to look.
+- **Tasks — A media server sync names a missing API key.** A Plex, Jellyfin, or Emby connection
+  saved without its API key ended Get Latest with "1 server could not be read completely", which
+  blamed the server. The task now says that the connection has no API key and that it is added on the
+  Settings → Connections page.
 - **Processing — The audio check no longer finds a subtitle half a second off in sync.** The check
   left any answer within half a second of no change as no change, so New Subtitles showed a subtitle
   half a second early or late in sync, and a sign or a song shown beside the dialogue swayed it, so a
