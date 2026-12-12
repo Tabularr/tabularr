@@ -7,8 +7,8 @@ namespace Tests\Unit\Web\Views;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\Web\Presenters\EpisodeCompareServer;
 use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderPanelAction;
 use App\Web\Presenters\EpisodeOrderReach;
-use App\Web\Presenters\EpisodeOrderWayAction;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
@@ -138,7 +138,7 @@ final class EpisodeCompareFooterViewTest extends TestCase
 
     private static function server(string $name, string $type, string $connection, string $state, string $why = '', string $wish = '', bool $failed = false): EpisodeCompareServer
     {
-        $action = $state === EpisodeOrderReach::ACTION ? EpisodeOrderWayAction::SetInPlex : null;
+        $action = $state === EpisodeOrderReach::ACTION ? EpisodeOrderPanelAction::SetInPlex : null;
 
         return new EpisodeCompareServer(new EpisodeOrderReach(EpisodeOrderReach::SERVER, $name, $state, $why, $action, strtolower($type), $wish, connection: $connection, typeLabel: $type), $failed);
     }

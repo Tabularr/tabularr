@@ -107,6 +107,8 @@ final class EpisodeOrderScoreTest extends TestCase
 
         self::assertEquals($members, EpisodeOrderMembers::fromJson(EpisodeOrder::Aired, $members->toJson(true)));
         self::assertSame('[[1,2,null,"7"]]', $members->toJson(false));
+        self::assertSame('[[1,2,null,"7"]]', $members->toJson(false, ['7' => true]), 'An episode whose title is held elsewhere keeps no name.');
+        self::assertSame('[[1,2,null,"7","Salt and Copper","2024-01-02"]]', $members->toJson(false, ['8' => true]), 'One whose title is held nowhere keeps it.');
         self::assertSame([1 => 1], $members->seasons());
     }
 

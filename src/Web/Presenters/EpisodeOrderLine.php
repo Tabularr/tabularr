@@ -43,6 +43,9 @@ final readonly class EpisodeOrderLine
      * @param array<int, int> $seasons The episodes each season lists.
      * @param string $inPlexNow Whether Plex shows the series in this order now, {@see PLEX_CURRENT}
      *                          or {@see PLEX_LIBRARY}, or '' for another order or no Plex.
+     * @param int $seriesToReview The series' files whose match of this order's provider waits for a
+     *                            person, at their own number or not, which the counts a merge stores
+     *                            do not keep apart.
      */
     public function __construct(
         public string $service,
@@ -55,6 +58,7 @@ final readonly class EpisodeOrderLine
         public string $offered = '',
         public bool $best = false,
         public string $inPlexNow = '',
+        public int $seriesToReview = 0,
     ) {}
 
     /**
@@ -104,6 +108,12 @@ final readonly class EpisodeOrderLine
             . '. What a series already has stays, but episodes added and changes made at TVDB after that day do not reach a series pinned to TVDB\'s order.';
     }
 
+    /** The same line with the series' files whose match of its provider waits for a person. */
+    public function withSeriesToReview(int $seriesToReview): self
+    {
+        return clone($this, ['seriesToReview' => $seriesToReview]);
+    }
+
     public function withScore(EpisodeOrderScore $score): self
     {
         return clone($this, ['score' => $score]);
@@ -149,12 +159,30 @@ final readonly class EpisodeOrderLine
     }
 
     /**
-     * Whether every file is at its own episode number in the order, the files still to check at
-     * theirs included, which is false while the order is not counted or holds no file.
+     * Whether every file is known to be at its own episode number in the order, as
+     * {@see EpisodeOrderScore::fits()} says, so no file of the order waits for a person to check
+     * it, at its own number or not. It is false while the order is not counted or holds no file.
+     * A panel says Not needed only where this is true.
      */
     public function fitsEvery(): bool
     {
+        return $this->score !== null && $this->score->fits() && $this->score->reviewAtNumber === 0 && $this->seriesToReview === 0;
+    }
+
+    /**
+     * Whether every file would be at its own episode number in the order once the files still to
+     * check are checked and stand where their matches put them: none is at another number and
+     * none is missing. It is false while the order is not counted or holds no file.
+     */
+    public function fitsOnceChecked(): bool
+    {
         return $this->score !== null && $this->total() > 0 && $this->score->other === 0 && $this->score->missing === 0;
+    }
+
+    /** Whether files of the order wait for a person while the order fits once they are checked. */
+    public function waitsForAPerson(): bool
+    {
+        return $this->fitsOnceChecked() && !$this->fitsEvery();
     }
 
     public function total(): int

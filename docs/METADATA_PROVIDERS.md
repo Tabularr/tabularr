@@ -1294,7 +1294,9 @@ one of them is matched again, and two files with the same answer are both that e
 order with its provider in `service`, with the place of every episode in it and the counts of the
 series' files there. A place is a season, a number, an absolute number, and the provider's episode
 ID, so an order is scored through the episode map of its own provider with no name or date of its
-own. Only the Aired row keeps names and dates.
+own. The Aired row keeps the names and dates of its episodes, and another row keeps them only for an
+episode whose title Tabularr holds nowhere else, such as one TheTVDB lists in a DVD order alone,
+because a Jellyfin or Emby server that shows that order names the episode by it.
 
 | Count | The file's episode |
 |---|---|
@@ -1521,7 +1523,13 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   without that ID holds only what the manager's lookup by the folder's TVDB ID knows of a series it
   does not hold, as a library scan writes after a person deleted the series in Sonarr, so the card
   and the task read the series as free. A series manager whose row gives no episode order, such as
-  Sonarr 4, numbers the series in TVDB's aired order, the only one it knows.
+  Sonarr 4, numbers the series in TVDB's aired order, the only one it knows. Where the files panel
+  would offer the rename, `EpisodeRenameOnCard` plans the series through
+  `RenameToEpisodeOrder::planAlone()`, the plan a run of the task with its own options makes, so
+  the panel is Not possible with the cause `EpisodeRenameStopWords` gives where the run would leave
+  every file as it is, such as two files that would take one number, and otherwise counts the files
+  the run renames. It plans only a card open on the order Tabularr numbers the series by, and reads
+  the library, the map, and the series' folders, never a server or a media manager.
 - Set in Tabularr in the Tabularr panel, offered on an order of TMDB and of TheTVDB alike, saves
   the order as the series' Episode Order through `MetadataChoiceEditor::save()`, the Metadata Choices
   dialog's own save, which `EpisodeOrderChoices` calls, and draws the card again open on its order
@@ -1532,12 +1540,24 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   when the list is loaded again. A card pressed on while closed puts its Undo over the card.
 - What each media server shows of the series is
   `ShownEpisodeRepository::seriesOnServers()`, counted per connection with the same judged servers
-  and kinds as Media Server Matching, so the two never disagree on a wrong file. It leaves the
-  specials out of the files, as the season table does, so a panel's count is the table's. A server
-  that holds no TMDB, TVDB, or IMDb ID for any episode of the series, as Emby does for a series it
-  shows by its file names alone, is one the guard does not judge, so its files the guard marks
-  nothing on count under `unknown`, and its cell says how many are not known rather than All
-  correct.
+  as Media Server Matching, so the two never disagree on a wrong file. It counts every kind whatever
+  Shows Another Episode and Not Matched in Settings say, and the files a person hid, because those
+  settings and Hide choose what the lists and the notifications show and never what a server
+  shows. It leaves the specials out of the files, as the season table does, so a panel's count is
+  the table's. A file the guard marks nothing on counts under `unknown`, and the cell says how
+  many are not known rather than All correct, where the server holds no TMDB, TVDB, or IMDb ID for
+  any episode of the series, as Emby does for a series it shows by its file names alone, or where
+  no match proves which episode the file holds.
+- A match proves the episode a file holds for a server's cell by `ShownEpisodeRepository::PROVED`:
+  it is a person's answer, or it is Sure and joined with a Name, Similar Name, Date, or Converted
+  ID proof. A match that waits for a person proves nothing, and neither does a Sure match whose
+  proofs are only the file's number, or that and a server's ID, because the server read the same
+  number from the same file name, so comparing the two checks nothing. Such a match still numbers
+  the file everywhere else: in Compare Episodes, in an order's columns, in a panel's Not needed,
+  and in Rename Files to Episode Order. `HeldEpisode::$unproved` carries the same rule to the
+  dialog a cell opens, which lists those files as Not known with a sentence for each reason, and
+  `PlexmatchSeriesRepository` counts them for the `.plexmatch` tasks, which write no file and say
+  why while Plex shows no file wrong but some are not known (`PlexmatchRefusal::NotKnown`).
 - The season table of each row has a row for On Disk, each counted TMDB order, and each counted
   TheTVDB order, or TheTVDB's one order of its title row where none is stored, and each row names the
   keys of the comparison picker it answers to. Beside the seasons it says how many files each order
@@ -1602,7 +1622,10 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   draws itself again through its own `hx-trigger`. A run of Set Episode Order in Media Servers names the
   series it set with `redraw`, and the dialog raises `episode-order-cards-redraw` when its run
   ends, and both draw those cards again the same way, so no action and no live update takes a card
-  off the page or loads the list again. Episode: Set by You says the
+  off the page or loads the list again. The tab that started the run raises
+  `episode-order-run-started` with its series when it queues the run, and draws their cards only
+  when the dialog says the run ended, so its live update and its task's end draw nothing of them
+  there and each card is fetched once. Episode: Set by You says the
   same of each order a person set, from `PersonOrderChoice::fetchState()`.
 - The result of a Set in Tabularr is a toast beside the Undo in the Tabularr panel rather than a
   line on the card. In Plex says only whether Plex offers the
@@ -1630,6 +1653,61 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   order, one another file holds too, and the answer merges the series at once. The list of a sure
   match opens when a person asks to change it. A merge that fails puts the matches back, and the
   dialog says why each request of it failed.
+
+### The rules of an Episode Matching card
+
+Every change to the card, its panels, its dialogs, and the tasks they start keeps each of these
+rules. They are the law of the card, and none is reopened.
+
+- Matching serves every metadata provider, every kind of order each one has, and every media
+  server, Plex, Jellyfin, and Emby alike. Tabularr stays settable to any order a provider lists,
+  TheTVDB's Aired order included, and an order a server lists stays settable for as long as the
+  server lists it, whatever its date.
+- A series' order changes on a card in two steps and no other way: a click on the order's name in
+  the season table, then an action in a panel under the table.
+- A panel under the season table is about its card's order only. It never names another order,
+  never carries a button that sets or writes another order, never repeats what the season table or
+  a warning above it already shows, counts included, because the table and the warning say it
+  once, and offers no button for an order a server already shows, because that order is set there,
+  so the panel says so and offers nothing for it.
+- Set Episode Order changes an order and does nothing else, so nothing opens it on the order a
+  server shows the series in now to show what is wrong.
+- What is wrong on a server is shown by its wrong, missing, or not known cell in the season table,
+  such as 21 wrong or 1 missing, and by the server's line in the warning above the table when the
+  table has no row for the order the server shows. Each opens a dialog, such as Files Jellyfin Shows
+  Wrong, that lists each file the server shows as the wrong episode, as no episode, or as an
+  episode Tabularr cannot tell, with what the server shows for it and a sentence of what puts the
+  files right where Tabularr knows. It reads that one series on that one server when a person opens it, changes
+  nothing, and has no button but Close. `SetEpisodeOrderController::serverShowsWrong()` draws it.
+- The panels are the actions of one order, not remedies to try, so nothing in the card's area or
+  in Set Episode Order ranks a panel as the best or names a panel's action after a way or a fix. A
+  panel of the clicked order and its action, `EpisodeOrderPanelAction`, are named for what they
+  are. `EpisodeMatchingCardWordsTest` reads the card's and the dialog's code, styles, scripts,
+  tests, this doc, and the manual pages on episode orders, and fails on a word of the old model.
+- `EpisodeOrderCardRulesTest` draws the panels of every order of many cards, and the cards
+  themselves, and fails when a panel names another order, carries a button for another order or for
+  the order its server already shows, repeats a count the card shows, or when a panel, a cell, or a
+  line of the warning opens Set Episode Order on the order a server already shows.
+- A server's cell says All correct only when the server shows every file on disk as the right
+  episode and a match proves the episode of each, and what Tabularr cannot tell is Not known,
+  never right and never wrong. The panel of the order the server shows says Done only where the
+  cell says All correct.
+- A panel says Not needed only where every file of its order is at its own number and none waits
+  for a person, as `EpisodeOrderLine::fitsEvery()` and `EpisodeOrderScore::fits()` say. The
+  counts a merge stores do not keep a review at its own number apart, so the card passes each
+  line the series' files to review of its provider, `EpisodeOrderReviewRepository::filesToReview()`.
+  While files wait, the Files on Disk, `.plexmatch` Files, and provider panels say Not known and
+  why, with no count, and `fitsOnceChecked()` keeps the old question for the card's note that
+  names the order matching every file once the files are checked.
+- A task fails rather than give a result the person would not want, so a correct result matters
+  and a smaller count does not.
+- Tabularr never reads every account or every item of a server on a page load or a preview,
+  because those reads are slow.
+- The page stays where the person left it. A dialog, a task's live update, and a result change only
+  what changed, and a dialog closes back to the same card, scroll, and open folds.
+- Text a person reads is understood on first reading and says only what the person needs there.
+- Tabularr never marks a match Sure on the file names alone, and never renames a file under Sonarr
+  by itself.
 
 ### Stored groups
 
@@ -1681,8 +1759,8 @@ Media Server: No Match, lists each series that a server whose rows Tabularr judg
 `ShownEpisodeRepository::JUDGED` says, shows with a file at the wrong episode or at none, of a kind
 whose switch is on, and draws the series as its Episode Matching card, because fixing a server
 means finding the order the server should show the series in. The card's server columns count the
-wrong files, a click on a count opens Set Episode Order with those files marked, and Set in Plex,
-Jellyfin, and Emby set the order. A file a person hid does not count, and Hidden lists it with
+wrong files, a click on a count opens the dialog of the files the server shows wrong, which lists them and changes
+nothing, and Set in Plex, Jellyfin, and Emby in the panels of the order clicked set the order. A file a person hid does not count, and Hidden lists it with
 Unhide.
 
 - A switch inside the page parts the series in two halves, which

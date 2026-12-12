@@ -68,6 +68,10 @@ final readonly class EpisodeOrderReviewRow
      *                            which no person decided yet, so the card warns of them.
      * @param int $toRename The series' files Rename in Sonarr covers, whose names it may change, so
      *                      the card's Sonarr panel stands under the order Sonarr uses while any is left.
+     * @param string $renameStop Why Rename Files to Episode Order would leave every file of the series
+     *                           as it is, in the panel's words, '' where it would rename or was not planned.
+     * @param int|null $renameFiles How many files Rename Files to Episode Order would rename, or null
+     *                              where the card did not plan the rename.
      */
     public function __construct(
         public int $titleId,
@@ -105,6 +109,8 @@ final readonly class EpisodeOrderReviewRow
         public array $keptReads = [],
         public int $namedOtherwise = 0,
         public int $toRename = 0,
+        public string $renameStop = '',
+        public ?int $renameFiles = null,
     ) {}
 
     /**
@@ -273,12 +279,18 @@ final readonly class EpisodeOrderReviewRow
             $this->group === EpisodeOrderGroup::NotFetched => $this->fetchFailure !== '' ? 'The last fetch of its episodes failed' : '',
             $best?->score === null => 'Not counted yet',
             $best->total() === 0 => 'Only specials on disk',
-            $this->group === EpisodeOrderGroup::Switch => $fitting === null ? '' : OrderNamedText::of(OrderNamedText::name($fitting->name()), ' matches every file'),
+            $this->group === EpisodeOrderGroup::Switch => $fitting === null || !$fitting->fitsEvery() ? '' : OrderNamedText::of(OrderNamedText::name($fitting->name()), ' matches every file'),
             $this->group !== EpisodeOrderGroup::Needs => '',
             !$this->ordersFetched => 'The next scan fetches the other episode orders',
-            $best->fitsEvery() => OrderNamedText::of(OrderNamedText::name($best->name()), ' matches every file once ' . ($best->score->toReview() === 1 ? 'one file is checked' : CountFormatter::format($best->score->toReview()) . ' files are checked')),
+            $best->waitsForAPerson() => OrderNamedText::of(OrderNamedText::name($best->name()), ' matches every file once ' . (self::toCheck($best) === 1 ? 'one file is checked' : CountFormatter::format(self::toCheck($best)) . ' files are checked')),
             default => '',
         });
+    }
+
+    /** The files of an order still to check, by its own count or, where that is stored without them, by its provider's. */
+    private static function toCheck(EpisodeOrderLine $line): int
+    {
+        return max($line->score?->toReview() ?? 0, $line->seriesToReview);
     }
 
     /** Whether {@see detailText()} names the order that matches every file, which a card's season table shows. */
@@ -287,8 +299,8 @@ final readonly class EpisodeOrderReviewRow
         $best = $this->counted();
 
         return $best?->score !== null && $best->total() > 0 && match ($this->group) {
-            EpisodeOrderGroup::Switch => $this->fitting($best) !== null,
-            EpisodeOrderGroup::Needs => $this->ordersFetched && $best->fitsEvery(),
+            EpisodeOrderGroup::Switch => $this->fitting($best)?->fitsEvery() === true,
+            EpisodeOrderGroup::Needs => $this->ordersFetched && $best->waitsForAPerson(),
             default => false,
         };
     }
@@ -349,9 +361,9 @@ final readonly class EpisodeOrderReviewRow
      * of the series' files as the wrong episode or as none, where the order it uses has no row or its
      * column is not drawn, in the words of that server's panel, such as "Plex shows 1 file as the
      * wrong episode", with the key of the server's connection and the name of its type, which the
-     * card's line opens that server's Set Episode Order with. A server Tabularr reads no order of has
+     * card's line opens the dialog of the files that server shows wrong with. A server Tabularr reads no order of has
      * no key, and its line opens nothing. A server whose only wrong files are specials says so in a
-     * sentence of its own, which opens nothing either, because no order fixes a special, and Fix Match
+     * sentence of its own, which opens nothing either, because no order puts a special right, and Fix Match
      * or Identify, which that sentence names, has no place in the table.
      *
      * @return list<array{text: string, connection: string, type: string}>
@@ -613,9 +625,9 @@ final readonly class EpisodeOrderReviewRow
      * What a media server's cell on the row of its order says: how many files it shows as the wrong
      * episode and how many as none, each a value of its own, such as "20 wrong" and "1 missing", which
      * the view puts on lines of their own, with the key
-     * of the server's connection and its type, which the cell opens that server's Set Episode Order
+     * of the server's connection and its type, which the cell opens the dialog of the files that server shows wrong
      * with. A server whose only wrong files are specials says how many, which opens nothing, because no
-     * order fixes a special. A server that shows every file right says All correct, and one Tabularr
+     * order puts a special right. A server that shows every file right says All correct, and one Tabularr
      * holds no read of says Not read yet. Each value holds non-breaking spaces, so a number never
      * stands apart from its word and no value wraps inside itself, except that the specials' value
      * wraps before "wrong", because "1 special wrong" is wider than the column and would otherwise
@@ -774,6 +786,15 @@ final readonly class EpisodeOrderReviewRow
     }
 
     /**
+     * The same row with what a run of Rename Files to Episode Order would do with the series: why it
+     * would leave every file as it is, '' where it would rename, and how many files it would rename.
+     */
+    public function withRename(string $stop, int $files): self
+    {
+        return clone($this, ['renameStop' => $stop, 'renameFiles' => $files]);
+    }
+
+    /**
      * The panels of the order on line `$card`, one for each place it has to reach.
      *
      * @return list<EpisodeOrderReach>
@@ -844,10 +865,13 @@ final readonly class EpisodeOrderReviewRow
         return $counted[0] ?? null;
     }
 
-    /** The order of either provider that has every file at its own number, `$best` first, or null. */
+    /**
+     * The order of either provider that has every file at its own number once the files still to
+     * check are checked, `$best` first, or null.
+     */
     private function fitting(EpisodeOrderLine $best): ?EpisodeOrderLine
     {
-        return $best->fitsEvery() ? $best : array_find($this->lines, static fn(EpisodeOrderLine $line): bool => $line->fitsEvery());
+        return $best->fitsOnceChecked() ? $best : array_find($this->lines, static fn(EpisodeOrderLine $line): bool => $line->fitsOnceChecked());
     }
 
     /**

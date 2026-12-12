@@ -47,9 +47,11 @@ class ShownEpisodeRepository
      * names name the same episode both wait for review, and a server that shows either as another
      * episode still shows it wrong. A file whose own name names another episode than Sonarr's, and
      * which waits for review with Sonarr Differs, is not known until a person decides, because only
-     * watching it tells which of the two it holds, so no server shows it wrong meanwhile. Set Episode
+     * watching it tells which of the two it holds, so the guard marks no server wrong for it
+     * meanwhile, and a server's cell on an Episode Matching card counts it as not known. Set Episode
      * Order reads what a file holds by the same rule, see {@see HeldEpisodeRepository}, so its window
-     * and this guard judge a file alike.
+     * and this guard judge a file alike. A server's cell asks more than this rule before it counts a
+     * file shown right, see {@see PROVED}.
      */
     public const string KNOWN = "((m.joined = 1 AND m.state IN ('sure', 'person')) OR (m.state = 'review' AND instr(COALESCE(m.proofs_json, ''), :known_name) > 0 AND instr(COALESCE(m.proofs_json, ''), :known_conflict) = 0 AND instr(COALESCE(m.proofs_json, ''), :known_differs) = 0))";
 
@@ -59,6 +61,17 @@ class ShownEpisodeRepository
      * providers and the media servers are seldom alike enough for a name to settle it.
      */
     private const string SURE_SPECIAL = "(m.joined = 1 AND m.state IN ('sure', 'person'))";
+
+    /**
+     * The match `m` proves which episode the file holds, for a media server's cell on an Episode
+     * Matching card: a person said so, or the match is sure by a name, a similar name, a date, or a
+     * converted ID. A match that is sure by the file's own episode number alone, or by that number
+     * and a server's ID, is not proof, because the server took its ID from the same file name, so a
+     * server that shows the file at that number only agrees with the file name. A match that waits
+     * for review is not proof either. Such a match still numbers the file everywhere else.
+     */
+    public const string PROVED = "(m.joined = 1 AND (m.state = 'person' OR (m.state = 'sure' AND (instr(COALESCE(m.proofs_json, ''), :proved_name) > 0
+        OR instr(COALESCE(m.proofs_json, ''), :proved_similar) > 0 OR instr(COALESCE(m.proofs_json, ''), :proved_date) > 0 OR instr(COALESCE(m.proofs_json, ''), :proved_converted) > 0))))";
 
     /**
      * The name of the episode a file holds, for the On Disk column of Hidden Files: the episode of
@@ -658,11 +671,13 @@ class ShownEpisodeRepository
 
     /**
      * What each media server that is judged now shows of each of these series: how many of the
-     * series' episodes it holds, and how many of them it shows as another episode or as none,
-     * hidden ones left out and only the kinds a person turned on counted. The specials are left out of
+     * series' episodes it holds, how many of them it shows as another episode or as none, and how
+     * many Tabularr cannot tell. Every kind counts, whatever Settings turns on, and so does a file a
+     * person hid, because those settings and Hide choose what the lists and the notifications name,
+     * and the count says what the server shows. The specials are left out of
      * those counts, because the season table of Episode Matching counts the files on disk without them
      * and a server's panel there names the same count, and the specials it shows as another episode
-     * are counted apart, because no episode order fixes one. Each episode counts once
+     * are counted apart, because no episode order puts one right. Each episode counts once
      * for a server that holds the series in two libraries. A server that holds only specials of a
      * series is named with no file counted, because Tabularr read it. A series no such server holds
      * is left out, and so is a server that holds no series row of its own for the series that
@@ -674,13 +689,14 @@ class ShownEpisodeRepository
      * A server that holds no episode ID of any file of a series, as Emby does whose metadata fetchers
      * are off and which shows each file by its file name, tells nothing of which episode it shows,
      * and the wrong episode guard judges none of its files, so each file it shows is counted as one
-     * whose episode Tabularr cannot tell. Plex and Jellyfin are counted alike.
+     * whose episode Tabularr cannot tell. Plex and Jellyfin are counted alike. A file it does not
+     * show wrong whose episode no match proves ({@see PROVED}) is counted so too, because Tabularr
+     * does not know which episode it holds, so it cannot tell whether the server shows it right.
      *
      * @param list<int> $titleIds
-     * @param list<ShownEpisodeKind> $kinds The kinds of wrong file counted.
      * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials: int, unknown: int}>>> By series, the servers by name.
      */
-    public function seriesOnServers(array $titleIds, array $kinds): Result
+    public function seriesOnServers(array $titleIds): Result
     {
         if ($titleIds === []) {
             return Result::successWithArray([], 'No series asked about.', LogLevel::Debug);
@@ -688,18 +704,18 @@ class ShownEpisodeRepository
         $allocator = new SqlPlaceholderAllocator();
         $in = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
         $of = SqlBoundList::in('ox.media_title_id', $titleIds, $allocator);
-        $counted = array_map(static fn(ShownEpisodeKind $kind): string => $kind->value, $kinds);
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: JUDGED and NAMES_AN_EPISODE are literal constants of this class, and the series are bound lists */
+            /* sql-identifier: JUDGED, NAMES_AN_EPISODE, and PROVED are literal constants of this class, and the series are bound lists */
             /* bulk-read-allow: one row per series and media server, a page of series at a time */
             'WITH identified(media_title_id, connection_id) AS MATERIALIZED (
                 SELECT DISTINCT ox.media_title_id, ix.connection_id FROM media_entries ox CROSS JOIN mediaserver_entries ix ON ix.media_entry_id = ox.id
                  WHERE ' . $of->sql . ' AND ' . self::NAMES_AN_EPISODE . ')
              SELECT me.media_title_id, c.id AS connection_id, c.name, c.type, COUNT(DISTINCT CASE WHEN mv.number <> 0 THEN me.id END) AS files,
-                    COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode = :another AND s.shown_episode_hidden_at IS NULL THEN me.id END) AS another,
-                    COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode = :unmatched AND s.shown_episode_hidden_at IS NULL THEN me.id END) AS unmatched,
-                    COUNT(DISTINCT CASE WHEN mv.number = 0 AND s.shown_episode = :another AND s.shown_episode_hidden_at IS NULL THEN me.id END) AS specials,
-                    COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode IS NULL AND (me.media_title_id, c.id) NOT IN (SELECT media_title_id, connection_id FROM identified) THEN me.id END) AS unknown
+                    COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode = :another THEN me.id END) AS another,
+                    COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode = :unmatched THEN me.id END) AS unmatched,
+                    COUNT(DISTINCT CASE WHEN mv.number = 0 AND s.shown_episode = :another THEN me.id END) AS specials,
+                    COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode IS NULL AND ((me.media_title_id, c.id) NOT IN (SELECT media_title_id, connection_id FROM identified)
+                        OR NOT EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE m.media_entry_id = me.id AND m.provider_id IS NOT NULL AND ' . self::PROVED . ')) THEN me.id END) AS unknown
                FROM media_entries me
               CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
                JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
@@ -708,9 +724,9 @@ class ShownEpisodeRepository
                 AND EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = c.id AND t.matched_another_work = 0)
               GROUP BY me.media_title_id, c.id, c.name, c.type
               ORDER BY me.media_title_id, c.name COLLATE NOCASE, c.id',
-            $in->bindings + $of->bindings + [
-                ':another'   => [in_array(ShownEpisodeKind::Another->value, $counted, true) ? ShownEpisodeKind::Another->value : '', SQLITE3_TEXT],
-                ':unmatched' => [in_array(ShownEpisodeKind::Unmatched->value, $counted, true) ? ShownEpisodeKind::Unmatched->value : '', SQLITE3_TEXT],
+            $in->bindings + $of->bindings + self::provedBindings() + [
+                ':another'   => [ShownEpisodeKind::Another->value, SQLITE3_TEXT],
+                ':unmatched' => [ShownEpisodeKind::Unmatched->value, SQLITE3_TEXT],
             ],
             'what media servers show of series',
             LogCategory::forClass(self::class),
@@ -814,6 +830,17 @@ class ShownEpisodeRepository
             ':known_name'     => ['"' . EpisodeProof::Name->label() . '"', SQLITE3_TEXT],
             ':known_conflict' => ['"' . EpisodeProof::Conflict->label() . '"', SQLITE3_TEXT],
             ':known_differs'  => ['"' . EpisodeProof::SonarrDiffers->label() . '"', SQLITE3_TEXT],
+        ];
+    }
+
+    /** @return array<string, array{string, int}> The bindings of {@see PROVED}. */
+    public static function provedBindings(): array
+    {
+        return [
+            ':proved_name'      => ['"' . EpisodeProof::Name->label() . '"', SQLITE3_TEXT],
+            ':proved_similar'   => ['"' . EpisodeProof::Similar->label() . '"', SQLITE3_TEXT],
+            ':proved_date'      => ['"' . EpisodeProof::Date->label() . '"', SQLITE3_TEXT],
+            ':proved_converted' => ['"' . EpisodeProof::ConvertedId->label() . '"', SQLITE3_TEXT],
         ];
     }
 

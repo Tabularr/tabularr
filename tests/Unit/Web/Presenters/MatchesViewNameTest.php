@@ -101,4 +101,18 @@ final class MatchesViewNameTest extends TestCase
         self::assertStringNotContainsString('Episode Matching', implode(' ', $servers));
         self::assertStringNotContainsString('media server', $episodes[MatchesViewName::NO_MATCH]);
     }
+
+    /**
+     * 519 25 NO-PERFECT-MATCH-DEFINITION-UNREAD: a series whose order on a server Tabularr has not
+     * read counts as not known, so it is under No Perfect Match, and the definition says so, in the
+     * legend and in the manual's table of Media Server Matching alike.
+     */
+    public function testNoPerfectMatchOfMediaServerMatchingIncludesAnOrderNotReadYet(): void
+    {
+        $meaning = array_column(MatchesViewName::legend(MatchesArea::Servers), 'meaning', 'term')[EpisodeOrderGroup::Needs->label()];
+
+        self::assertStringEndsWith(', or Tabularr has not read which order the server shows the series in yet.', $meaning);
+        $manual = (string) file_get_contents(dirname(__DIR__, 4) . '/site/content/manual/media-table/metadata-matches.md');
+        self::assertStringContainsString('| *No Perfect Match* | ' . $meaning . ' |', $manual, 'The manual defines it in the same words.');
+    }
 }

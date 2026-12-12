@@ -130,7 +130,7 @@ final class MatchesViewName
             MatchesArea::Servers => [
                 self::NO_MATCH                      => 'A media server shows some files of the series as the wrong episode, or as no episode. The page has two halves, Wrong Order and No Perfect Match.',
                 EpisodeOrderGroup::Switch->label() => 'The server shows the series in an order that does not match every file, and it offers another order that matches every file.',
-                EpisodeOrderGroup::Needs->label()  => 'The order the server shows the series in matches every file already, no order the server offers matches every file, or the server shows only specials wrong.',
+                EpisodeOrderGroup::Needs->label()  => 'The order the server shows the series in matches every file already, no order the server offers matches every file, the server shows only specials wrong, or Tabularr has not read which order the server shows the series in yet.',
             ],
             MatchesArea::Compare => [
                 'Only on'           => 'The site the name ends with has the title, and the other site has no record of it.',

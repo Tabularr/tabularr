@@ -23,6 +23,8 @@ final readonly class PlexmatchFacts
      * @param bool $currentIsTmdb Whether the order Plex shows the series in is one of TMDB's, whose numbers a line holds.
      * @param bool $unread Whether an order Plex lists, or the stored members of the order it shows the series in, are not counted.
      * @param int $shownWrong How many files the Plex libraries that hold the series show as the wrong episode or as no episode.
+     * @param int $notKnown How many of the other files those libraries hold Tabularr cannot tell, as the In Plex cell of an
+     *                      Episode Matching card counts them, because no match proves which episode the file holds.
      */
     public function __construct(
         public int $places,
@@ -33,5 +35,6 @@ final readonly class PlexmatchFacts
         public bool $currentIsTmdb,
         public bool $unread,
         public int $shownWrong = 0,
+        public int $notKnown = 0,
     ) {}
 }

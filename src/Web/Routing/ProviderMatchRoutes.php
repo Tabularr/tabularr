@@ -56,6 +56,7 @@ final class ProviderMatchRoutes
         $router->get('/partials/title/{id}/set-episode-order', fn(Request $request): Response => $set->series($request));
         $router->get('/partials/title/{id}/set-episode-order/would-show', fn(Request $request): Response => $set->wouldShow($request));
         $router->get('/partials/title/{id}/set-episode-order/shows-now', fn(Request $request): Response => $set->showsNow($request));
+        $router->get('/partials/title/{id}/server-shows-wrong', fn(Request $request): Response => $set->serverShowsWrong($request));
         $router->get('/partials/set-episode-order/rows', fn(Request $request): Response => $set->rows($request));
         $router->get('/partials/set-episode-order/pager', fn(Request $request): Response => $set->pager($request));
         $router->post('/ui/set-episode-order/check', fn(Request $request): Response => $set->check($request));

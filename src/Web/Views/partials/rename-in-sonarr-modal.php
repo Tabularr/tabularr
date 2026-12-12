@@ -19,7 +19,9 @@ use App\Web\Presenters\ViewEscape;
  * in the list, and the Rename button names how many files Sonarr renames. The dialog is as wide as
  * the longest name, as Bulk Rename is. Where the list is empty, a sentence says why in a compact
  * dialog and only Close is left. After Rename, the dialog says the task is queued in place of the
- * list, so the page under it stays as it was.
+ * list, so the page under it stays as it was, and puts that line in the Sonarr panel of the series'
+ * card too, marked as waiting, so the card is drawn again in its place with the new names when a
+ * task ends, through the live update that a task ended.
  *
  * @var int $titleId
  * @var RenameInSonarrPreview $preview
@@ -34,7 +36,7 @@ $listed = $queued === '' && $preview->emptyText() === '';
 <div class="modal-backdrop" id="rename-in-sonarr-modal" data-modal-dismiss="removeModal" data-on-mount="modal.escape">
     <div class="modal-content <?= $listed ? 'modal-size--elastic' : 'modal-size--md' ?>" role="dialog" aria-modal="true" aria-labelledby="rename-in-sonarr-title">
         <div class="modal-header">
-            <?= ModalChrome::title(HelpDialog::RenameInSonarr->title(), Icon::EpisodeWayRename, 'rename-in-sonarr-title') ?>
+            <?= ModalChrome::title(HelpDialog::RenameInSonarr->title(), Icon::EpisodeFilesOnDisk, 'rename-in-sonarr-title') ?>
             <div class="modal-header__actions">
                 <?= ModalChrome::help(HelpDialog::RenameInSonarr, $helpTopics ?? null) ?>
                 <?= ModalChrome::close('Close', ['data-action' => 'modal.remove']) ?>
@@ -69,3 +71,6 @@ $listed = $queued === '' && $preview->emptyText() === '';
         </div>
     </div>
 </div>
+<?php if ($queued !== ''): ?>
+<div hx-swap-oob="innerHTML:#episode-card-<?= (int) $titleId ?> [data-reach=manager] [data-reach-status]"><?= InlineStatus::html('Rename Files in Media Manager is queued for the files named for other episodes.', StatusTone::Success, small: true, attributes: ['role' => 'status', 'data-order-waiting' => '']) ?></div>
+<?php endif; ?>

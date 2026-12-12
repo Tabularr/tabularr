@@ -112,6 +112,75 @@ final class FixKeepsEveryWordTest extends TestCase
         self::assertSame([$fixed], $this->fixedCues([$cue], self::textOptions(restyle: false)));
     }
 
+    /**
+     * A brace repaired between two words, whose override block or tag a player draws with no
+     * width, and the cue Repair Text Errors makes of it, which keeps the words apart.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function bracesBetweenWords(): iterable
+    {
+        yield 'an override tag closed right after a word keeps the space after its codes' => ['now{\\an8 go home', 'now{\\an8} go home'];
+        yield 'an override tag closed right after a comma keeps the space after its codes' => ['Wait,{\\an8 there you are', 'Wait,{\\an8} there you are'];
+        yield 'an override tag closed after a word and a space needs no second space' => ['Go {\\an8 now please', 'Go {\\an8}now please'];
+        yield 'a closing brace before an override block between two words leaves a space' => ['Hello}{\\i1}world', 'Hello {\\i1}world'];
+        yield 'a closing brace after a tag between two words leaves a space' => ['Hello<i>}world</i>', 'Hello<i> world</i>'];
+        yield 'an opening brace before a tag between two words leaves a space' => ['Hello{<i>world</i>', 'Hello <i>world</i>'];
+        yield 'an opening right-to-left brace between two words leaves a space' => ['שלום}{\\i1}עולם', 'שלום {\\i1}עולם'];
+        yield 'an empty pair of brackets between two words leaves a space' => ['Hello[ ]there', 'Hello there'];
+        yield 'an empty pair of right-to-left parentheses between two words leaves a space' => ['שלום( )עולם', 'שלום עולם'];
+        yield 'a brace that closes an empty parenthesis between two words leaves a space' => ['Hello( }there', 'Hello there'];
+    }
+
+    #[DataProvider('bracesBetweenWords')]
+    public function testRepairTextErrorsKeepsTwoWordsApartAroundARepairedBrace(string $cue, string $fixed): void
+    {
+        self::assertSame([$fixed], $this->fixedCues([$cue], self::textOptions(restyle: false)));
+    }
+
+    /**
+     * A cue holding a half-written tag, an `<i` or a `</i` with no `>` of its own, before a later
+     * `>`. A rule that removes or moves what stands between the two, as the restyle's removal of
+     * an underline or a font tag, the space it writes before a bracket, or the repair of a stray
+     * brace does, would join them into one tag, which a player hides with every letter inside it.
+     * Each cue is one a fuzz test of hostile cues found, in both modes.
+     *
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function halfWrittenTags(): iterable
+    {
+        $cues = [
+            'the restyle removes an underline tag inside it' => '<u> <i( {\\i0} go {\\i0} > {\\an8} now',
+            'the restyle removes a font tag and a bold tag inside it' => '</i <font color="red"> 42حالك <b> >',
+            'a space written before a bracket completes it' => '<i[ there > there עולם',
+            'the restyle removes an underline tag before its end' => '</i <u>>שלום كيفמה كيفHeyman שלום',
+            'an underline tag removed inside italics' => '<i> <i <u> > كيف</i> كيف كيف حالك',
+            'a right-to-left mark before it and a parenthesis moved' => "\u{200F}</i( [Ça > مرحبا",
+            'a font tag removed before its end' => '</i -</font>> עולם Heyman now42',
+            'a font tag removed before a run of words' => '<i <font color="red">Heyman Ça مرحبا > Speed עולם -',
+            'a bold tag removed between it and its end' => "< </i</b>>\ngo> <u>",
+            'a stray brace before it and a bold tag inside it' => '}{<i </b>[> there ,',
+            'a right-to-left embedding before it' => "\"מה\u{202B} \"... <i[> מה",
+            'two of them before underline tags' => 'עולם </i </i </u> <u> </u> Heyman Γεια >',
+            'a bold tag and a bracket inside it' => '</i <b> (Γεια ] Hello >',
+            'a line break and an underline tag inside it' => "</i\n- <u>. ♪ > <i> Hello",
+            'a stray brace repaired inside it' => '} )xمرحبا كيف<i} >',
+        ];
+        foreach ([false, true] as $restyle) {
+            foreach ($cues as $label => $cue) {
+                yield $label . ($restyle ? ', with the restyle' : ', repairs only') => [$cue, $restyle];
+            }
+        }
+    }
+
+    #[DataProvider('halfWrittenTags')]
+    public function testNoRepairOrRestyleJoinsAHalfWrittenTagIntoOneThatHidesLetters(string $cue, bool $restyle): void
+    {
+        $fixed = implode("\n", $this->fixedCues([$cue], self::textOptions($restyle)));
+
+        self::assertSame([], self::lettersLost($cue, $fixed), $cue . ' => ' . $fixed);
+    }
+
     public function testRestyleKeepsEveryRowOfARepeatedLine(): void
     {
         self::assertSame(['No! No! No!'], $this->fixedCues(["No!\nNo!\nNo!"], self::textOptions(restyle: true)));
@@ -175,15 +244,49 @@ final class FixKeepsEveryWordTest extends TestCase
 
     /**
      * The words a player shows of a cue's markup. An escape code reads as its character, an
-     * override block or a tag shows nothing, and the codes of an override tag that nothing closes
-     * are no words.
+     * override block or a tag shows nothing and takes no width, so two words it stands between
+     * read as one, and the codes of an override tag that nothing closes are no words.
      */
     private static function wordsOnScreen(string $markup): int
     {
         $text = html_entity_decode($markup, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $text = (string) preg_replace(['/\{[^}]*\}|<[^>]*>/u', '/\\\\[a-z]+[^\s\\\\{}]*/iu'], ' ', $text);
+        $text = (string) preg_replace(['/\{[^}]*\}|<[^>]*>/u', '/\\\\[a-z]+[^\s\\\\{}]*/iu'], ['', ' '], $text);
 
         return (int) preg_match_all('/[\p{L}\p{N}]+/u', $text);
+    }
+
+    /**
+     * The letters and digits a player shows of one markup that the other does not show, in either
+     * case, because the restyle may change the case of a letter. A player hides an override block
+     * and an italic, bold, underline, strikeout, or font tag, with whatever its `<` and `>` hold,
+     * and shows a `<` that starts no such tag as it is written.
+     *
+     * @return list<string>
+     */
+    private static function lettersLost(string $before, string $after): array
+    {
+        $left = self::lettersShown($after);
+        $lost = [];
+        foreach (self::lettersShown($before) as $letter) {
+            $at = array_search($letter, $left, true);
+            if ($at === false) {
+                $lost[] = $letter;
+            } else {
+                unset($left[$at]);
+            }
+        }
+
+        return $lost;
+    }
+
+    /** @return list<string> */
+    private static function lettersShown(string $markup): array
+    {
+        $text = html_entity_decode($markup, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = (string) preg_replace(['/\{[^}]*\}|<\/?(?:[ibus]|font)(?:\s[^<>]*)?>/iu', '/\\\\[a-z]+[^\s\\\\{}]*/iu'], ['', ' '], $text);
+        preg_match_all('/[\p{L}\p{N}]/u', mb_strtolower($text), $letters);
+
+        return $letters[0];
     }
 
     /** How many rows of a cue's markup hold only a dialogue dash. */

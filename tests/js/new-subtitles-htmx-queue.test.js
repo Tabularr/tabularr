@@ -132,4 +132,65 @@ describe("new-subtitles with the shipped htmx", () => {
         expect(document.getElementById("new-subtitle-1")?.textContent).toBe("one");
         expect(document.getElementById("new-subtitle-2")).toBeNull();
     });
+
+    describe("the keyboard focus on a row drawn again on its own", () => {
+        /**
+         * A row with its buttons in their places, Delete and Blacklist turned off or on.
+         *
+         * @param {string} id
+         * @param {{oob?: boolean, offers?: boolean, checked?: boolean}} [state]
+         */
+        const row = (id, {oob = false, offers = false, checked = false} = {}) => `<div class="ns-row${checked ? " is-checked" : ""}" id="new-subtitle-${id}"${oob ? ' hx-swap-oob="outerHTML"' : ""} data-new-subtitle-row data-id="${id}">`
+            + `<input type="checkbox" class="ns-select" value="${id}"><span class="ns-actions">`
+            + `<button type="button" data-row-action="blacklist"${offers ? "" : ' aria-disabled="true"'}>Delete and Blacklist</button>`
+            + '<button type="button" data-action="new-subtitles.review" data-row-action="review">Review</button>'
+            + '<button type="button" data-row-action="trash">Move to Trash</button>'
+            + (checked ? '<button type="button" data-row-action="stop-ignoring">Stop Ignoring</button>' : '<button type="button" data-row-action="mark-checked">Checked</button>')
+            + "</span></div>";
+
+        it("keeps the focus on the same button of a row a live update draws again, as Bazarr's history read turns its Delete and Blacklist on", async () => {
+            resetFactsForTests();
+            sent.length = 0;
+            document.body.innerHTML = `<div id="new-subtitles">${content("2026-12-03 12:00:00", row("1") + row("2").replace("data-id=\"2\"", "data-id=\"2\" data-unread"))}</div>`;
+            const blacklist = /** @type {HTMLElement} */ (document.querySelector('#new-subtitle-2 [data-row-action="blacklist"]'));
+            blacklist.focus();
+            expect(document.activeElement).toBe(blacklist);
+
+            readUnreadRows();
+            unanswered("POST").forEach((request) => request.answer(row("2", {oob: true, offers: true})));
+            await settle();
+
+            const drawn = document.querySelector('#new-subtitle-2 [data-row-action="blacklist"]');
+            expect(drawn).not.toBe(blacklist);
+            expect(drawn?.hasAttribute("aria-disabled")).toBe(false);
+            expect(document.activeElement).toBe(drawn);
+        });
+
+        it("puts the focus on the button in the same place when the row drawn again no longer has the one that held it", async () => {
+            resetFactsForTests();
+            sent.length = 0;
+            document.body.innerHTML = `<div id="new-subtitles">${content("2026-12-03 12:00:00", row("1") + row("2").replace("data-id=\"2\"", "data-id=\"2\" data-unread"))}</div>`;
+            /** @type {HTMLElement} */ (document.querySelector('#new-subtitle-2 [data-row-action="mark-checked"]')).focus();
+
+            readUnreadRows();
+            unanswered("POST").forEach((request) => request.answer(row("2", {oob: true, checked: true})));
+            await settle();
+
+            expect(document.activeElement).toBe(document.querySelector('#new-subtitle-2 [data-row-action="stop-ignoring"]'));
+        });
+
+        it("leaves the focus where it is when a live update draws another row again", async () => {
+            resetFactsForTests();
+            sent.length = 0;
+            document.body.innerHTML = `<div id="new-subtitles">${content("2026-12-03 12:00:00", row("1") + row("2").replace("data-id=\"2\"", "data-id=\"2\" data-unread"))}</div>`;
+            const review = /** @type {HTMLElement} */ (document.querySelector('#new-subtitle-1 [data-row-action="review"]'));
+            review.focus();
+
+            readUnreadRows();
+            unanswered("POST").forEach((request) => request.answer(row("2", {oob: true, offers: true})));
+            await settle();
+
+            expect(document.activeElement).toBe(review);
+        });
+    });
 });

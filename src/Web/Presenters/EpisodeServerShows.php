@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\CountFormatter;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ShownAs;
@@ -77,9 +78,23 @@ final readonly class EpisodeServerShows
             $readsHints,
             $typeLabel,
             $counted(ShownAs::Another, true),
-            $counted(ShownAs::Unknown, false),
+            $shownNow->files(static fn(PlannedEpisode $episode): bool => !$special($episode) && self::notKnown($episode)),
             $shownNow->notHeld,
         );
+    }
+
+    /**
+     * Whether a file the server does not show wrong is not known, as {@see ShownEpisodeRepository::seriesOnServers()}
+     * counts it: the server tells too little, or no match proves which episode the file holds, so a
+     * file shown at the number its file name gives is not counted right on that alone.
+     */
+    private static function notKnown(PlannedEpisode $episode): bool
+    {
+        return match ($episode->shownNow) {
+            ShownAs::Another, ShownAs::Unmatched => false,
+            ShownAs::Unknown => true,
+            ShownAs::Right => $episode->held === null || $episode->held->unproved !== '',
+        };
     }
 
     /** Whether every file the server shows wrong is a special, and it shows every other file right. */
@@ -90,7 +105,7 @@ final readonly class EpisodeServerShows
 
     /**
      * What the server shows where every file it shows wrong is a special, after its name: how many,
-     * that no order fixes them, because Tabularr counts no special in an episode order, and the
+     * that no order puts them right, because Tabularr counts no special in an episode order, and the
      * server's own control that matches the series again, which its type's descriptor names, such as
      * Fix Match in Plex and Identify in Jellyfin and Emby.
      */
@@ -100,7 +115,7 @@ final readonly class EpisodeServerShows
         $them = $this->specials === 1 ? 'it' : 'them';
         $control = ConnectionTypes::find($this->service)->rematchControl ?? 'Identify';
 
-        return 'shows ' . CountFormatter::withNoun($this->specials, 'special', 'specials') . ' as the wrong episode. Tabularr counts no special in an episode order, so no order fixes ' . $them . ', and ' . $control . ' on the series in ' . $type . ' matches ' . $them . ' again';
+        return 'shows ' . CountFormatter::withNoun($this->specials, 'special', 'specials') . ' as the wrong episode. Tabularr counts no special in an episode order, so no order puts ' . $them . ' right, and ' . $control . ' on the series in ' . $type . ' matches ' . $them . ' again';
     }
 
     /** The files the server shows as another episode or as none. */

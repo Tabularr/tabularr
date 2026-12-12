@@ -37,6 +37,27 @@ final class EpisodeOrderLineTest extends TestCase
         );
     }
 
+    /**
+     * Claims audit 2026-12-12, finding 2: an order has every file at its own number only where no
+     * file of it waits for a person, as EpisodeOrderScore::fits() and docs/METADATA_PROVIDERS.md
+     * "How the files fit an order" say, at its own number or not, and where the stored counts do not
+     * keep the reviews at their number apart, the series' files to review of the provider tell.
+     */
+    public function testAnOrderWithFilesStillToReviewDoesNotMatchEveryFile(): void
+    {
+        $control = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired', [], new EpisodeOrderScore(10, 0, 0, 0, null), true);
+        self::assertTrue($control->fitsEvery(), 'The control: ten files at their own numbers fit.');
+
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired', [], new EpisodeOrderScore(8, 0, 2, 0, null), true);
+        self::assertFalse((new EpisodeOrderScore(8, 0, 2, 0, null))->fits(), 'EpisodeOrderScore itself says the order does not fit.');
+        self::assertFalse($line->fitsEvery(), 'Two of the ten files are for a person to say, so nobody knows every file has its own episode number.');
+        self::assertTrue($line->fitsOnceChecked() && $line->waitsForAPerson(), 'Once they are checked where their matches put them, every file is at its own number.');
+
+        self::assertFalse(self::line(new EpisodeOrderScore(10, 0, 0, 0, null, 2))->fitsEvery(), 'Two files to review stand at their own numbers.');
+        self::assertFalse($control->withSeriesToReview(3)->fitsEvery(), 'The stored counts keep no review at its number, and the provider still has three files to review.');
+        self::assertTrue($control->withSeriesToReview(0)->fitsEvery());
+    }
+
     public function testAnOrderThatDoesNotFitCountsItsReviewsAtTheirNumberApart(): void
     {
         $line = self::line(new EpisodeOrderScore(8, 2, 1, 1, false, 1));
