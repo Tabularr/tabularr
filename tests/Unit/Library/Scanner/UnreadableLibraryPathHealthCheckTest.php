@@ -13,6 +13,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Scanner\UnreadableLibraryPathHealthCheck;
 use App\Library\Scanner\UnreadableScanPathRepository;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /**
  * Settings / Status' answer to "is anything wrong?" for a library the app cannot read.
@@ -24,6 +25,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class UnreadableLibraryPathHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     /** The ordinary install says nothing. A status page that always speaks is ignored. */
     public function testNoRecordedPathsRaisesNothing(): void
     {
@@ -92,11 +95,8 @@ final class UnreadableLibraryPathHealthCheckTest extends TestCase
         self::assertStringNotContainsString('/mnt/tank/media/show-4', $issues[0]->message);
     }
 
-    /**
-     * "I could not tell" is not a fault to report. Reporting it would make the health
-     * list itself the thing that needs debugging. See the HealthCheck contract.
-     */
-    public function testAFailedReadReportsNothingRatherThanAFault(): void
+    /** A read that fails gives the muted row that says what could not be checked, so Status never says No problems detected. */
+    public function testAFailedReadSaysTheFoldersWereNotChecked(): void
     {
         $repository = self::createStub(UnreadableScanPathRepository::class);
         $repository->method('listPaths')->willReturn(
@@ -105,7 +105,7 @@ final class UnreadableLibraryPathHealthCheckTest extends TestCase
 
         $check = new UnreadableLibraryPathHealthCheck($repository, $this->resultHandler());
 
-        self::assertSame([], $check->issues());
+        self::assertNotChecked($check->issues(), UnreadableLibraryPathHealthCheck::KEY);
     }
 
     /** On the Windows service a local folder the scan could not open names Setup as the fix. */

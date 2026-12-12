@@ -46,9 +46,13 @@ final class WatchLimitHealthCheck implements HealthCheck
     #[Override]
     public function issues(): array
     {
+        $paths = $this->libraries->getInotifyEnabledPaths();
+        if ($paths === []) {
+            return [];
+        }
         $read = $this->record->read()->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
-            return [];
+            return [HealthIssue::notChecked(self::KEY, 'Could not check library monitoring', 'the record of the folders library monitoring watches', 'every monitored library path is watched')];
         }
         $rows = WatchScopeRecord::byNormalizedPath($read->getValue());
 
@@ -58,7 +62,7 @@ final class WatchLimitHealthCheck implements HealthCheck
         $complete = true;
         /** @var list<WatchPathMeasure> $unwatched */
         $unwatched = [];
-        foreach ($this->libraries->getInotifyEnabledPaths() as $entry) {
+        foreach ($paths as $entry) {
             $measure = $rows[PathNormalizer::normalize($entry['path'])] ?? null;
             if ($measure === null || $measure->state === WatchPathState::Off) {
                 continue;

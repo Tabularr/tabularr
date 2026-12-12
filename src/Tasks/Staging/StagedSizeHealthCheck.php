@@ -41,7 +41,10 @@ final class StagedSizeHealthCheck implements HealthCheck
         }
 
         $total = $this->stagedOutputs->totalBytes()->log($this->resultHandler, __METHOD__);
-        if ($total->isFailure() || $total->getValue() <= $thresholdGb * self::BYTES_PER_GB) {
+        if ($total->isFailure()) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check the size of the staged files', 'the size of the staged files', 'they are larger than your warning size')];
+        }
+        if ($total->getValue() <= $thresholdGb * self::BYTES_PER_GB) {
             return [];
         }
 

@@ -353,7 +353,8 @@
                                                 "health": {
                                                     "status": "ok",
                                                     "issues": 0,
-                                                    "reminders": 0
+                                                    "reminders": 0,
+                                                    "notChecked": 0
                                                 },
                                                 "update": {
                                                     "state": "up_to_date",
@@ -11043,10 +11044,11 @@
                         "type": "string",
                         "enum": [
                             "ok",
+                            "not_checked",
                             "warning",
                             "error"
                         ],
-                        "description": "The worst severity among the problems, or `ok` when there is none. A `reminder`, such as no password set, is no problem and never sets it."
+                        "description": "The worst severity among the problems. With no problem it is `not_checked` while a check could not read what it looks at, so nobody knows that all is well, and `ok` otherwise. A `reminder`, such as no password set, is no problem and never sets it."
                     },
                     "issues": {
                         "type": "array",
@@ -11074,10 +11076,11 @@
                         "type": "string",
                         "enum": [
                             "reminder",
+                            "not_checked",
                             "warning",
                             "error"
                         ],
-                        "description": "`warning` when one feature does not work as it should, `error` when the installation itself is in a bad state, and `reminder` for a choice a person may keep on purpose, such as no password set, which is no problem."
+                        "description": "`warning` when one feature does not work as it should, `error` when the installation itself is in a bad state, `reminder` for a choice a person may keep on purpose, such as no password set, which is no problem, and `not_checked` when a check could not read what it looks at, so it cannot rule its fault out."
                     },
                     "title": {
                         "type": "string"
@@ -11314,14 +11317,16 @@
                         "required": [
                             "status",
                             "issues",
-                            "reminders"
+                            "reminders",
+                            "notChecked"
                         ],
-                        "description": "`GET /system/health` in three numbers.",
+                        "description": "`GET /system/health` in four numbers.",
                         "properties": {
                             "status": {
                                 "type": "string",
                                 "enum": [
                                     "ok",
+                                    "not_checked",
                                     "warning",
                                     "error"
                                 ]
@@ -11333,6 +11338,10 @@
                             "reminders": {
                                 "type": "integer",
                                 "description": "The reminders Settings → Status lists, such as no password set, which name a choice a person may keep and leave the status at `ok`."
+                            },
+                            "notChecked": {
+                                "type": "integer",
+                                "description": "The checks Settings → Status lists as not checked, because they could not read what they look at. They are no problem, but they keep the status from reading `ok`."
                             }
                         }
                     },

@@ -2700,6 +2700,24 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Diagnostics — Settings → Status says No problems detected only when every check answered.**
+  A check that could not read what it looks at, such as the record of lost connections or of failed
+  tasks, now shows a gray row that says what Tabularr could not check, where the page said No
+  problems detected with nothing in the top bar. The top bar keeps a gray badge for such a row, and
+  the page says how many items you dismissed are hidden.
+- **Tasks — Install External Tools puts back a tool whose program is gone.** A copy of FFmpeg,
+  MediaInfo, or MKVToolNix that Tabularr installed counted as up to date while its version file was
+  there, so a program an antivirus removed was never put back. The task now installs the copy again
+  when one of its programs is missing.
+- **Tasks — A subtitle the audio could not line up is counted as blocked.** With the Sync Method
+  Against the Audio, Sync Subtitle Files and Sync Embedded Subtitles counted a subtitle the audio did
+  not line up, one with no video to listen to, and one whose read was stopped as a file that needed
+  nothing. They are now listed as files the task could not sync, and so is a file Check Subtitle
+  Languages could not judge every subtitle of.
+- **Tasks — File Filters no longer leave out a file only because of a fast MediaInfo read.** A filter
+  on a value a fast read can store differently, such as DTS-HD Master Audio stored as DTS, now makes
+  such a file wait for its Detailed MediaInfo, and the run lists it as waiting, where it was excluded
+  by the filter.
 - **Processing — Fix keeps two words apart when it repairs a brace between them.** An override tag
   that nothing closes right after a word, as in `now{\an8 go`, a stray brace beside a tag, and an empty
   pair of brackets between two words, as in `Hello[ ]there`, now leave the space that parted the words,

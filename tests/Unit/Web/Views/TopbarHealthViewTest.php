@@ -93,6 +93,33 @@ final class TopbarHealthViewTest extends TestCase
         self::assertStringStartsWith('2 problems found and 1 reminder. See Settings', $title);
     }
 
+    /**
+     * Claims audit 2026-12-12, finding 6: a check that could not read what it looks at found no
+     * problem, but nothing was found to be fine either, so the badge stays on screen in a muted gray.
+     */
+    public function testACheckThatCouldNotRunKeepsAMutedBadge(): void
+    {
+        $notChecked = HealthIssue::notChecked('connections.unavailable', 'Could not check the connections', 'the record', 'a connection stopped answering');
+        $xpath = $this->xpath($this->render([$notChecked]));
+
+        self::assertSame(1, $this->queryCount($xpath, '//a[@id="topbar-health"][contains(@class, "topbar-health--not-checked")]'));
+        self::assertSame('1', $xpath->evaluate('string(//a[@id="topbar-health"]//span[contains(@class, "topbar-health-count")])'));
+        self::assertSame('Could not check the connections', $xpath->evaluate('string(//a[@id="topbar-health"]/@data-tooltip)'));
+        $spoken = $xpath->evaluate('string(//a[@id="topbar-health"]//span[contains(@class, "sr-only")])');
+        self::assertIsString($spoken);
+        self::assertStringStartsWith('Something not checked. Open Settings', trim($spoken));
+
+        $beside = $this->xpath($this->render([
+            new HealthIssue('tool.ffmpeg', HealthSeverity::Warning, 'FFmpeg was not found', 'msg'),
+            $notChecked,
+            new HealthIssue('security.authentication_off', HealthSeverity::Reminder, 'No password is set', 'msg'),
+        ]));
+        self::assertSame('1', $beside->evaluate('string(//a[@id="topbar-health"]//span[contains(@class, "topbar-health-count")])'));
+        $title = $beside->evaluate('string(//a[@id="topbar-health"]/@data-tooltip)');
+        self::assertIsString($title);
+        self::assertStringStartsWith('1 problem found and 1 reminder and 1 thing not checked. See Settings', $title);
+    }
+
     public function testOobBadgeKeepsTheSwapAttributeWhenIssuesRemain(): void
     {
         $xpath = $this->xpath($this->render([

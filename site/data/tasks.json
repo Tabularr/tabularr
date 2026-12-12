@@ -2832,7 +2832,7 @@
                 },
                 {
                     "reason": "The text matches its language tag in every subtitle the check could judge",
-                    "when": "The text of each subtitle the check could judge is in the language of its tag, and the lines below the result name the subtitles it could not judge and why."
+                    "when": "The text of each subtitle the check could judge is in the language of its tag, and the lines below the result name the subtitles it could not judge and why. Nobody knows whether those match their tags."
                 },
                 {
                     "reason": "The check could not judge the language of any subtitle",
@@ -14142,7 +14142,11 @@
                 },
                 {
                     "reason": "No track synced to the audio",
-                    "when": "The *Sync Method* is Against the Audio, and no selected track lines up clearly with the audio, has enough spoken lines, or needs a change. The details list each track with its reason."
+                    "when": "The *Sync Method* is Against the Audio, no selected track changed, and the audio could not line up at least one of them, because it does not line the track up clearly, the track has too few spoken lines, or the read of the audio was stopped. Nobody knows whether that track is in sync. The details list each track with its reason."
+                },
+                {
+                    "reason": "Every track is already in sync with the audio",
+                    "when": "The *Sync Method* is Against the Audio, and the audio found every selected track that holds cues already in sync. The details list each track."
                 },
                 {
                     "reason": "Not named by the plan",
@@ -19353,7 +19357,7 @@
                 },
                 {
                     "reason": "Not synced to the audio, because {reason}",
-                    "when": "The *Sync Method* is Against the Audio, and the audio does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film's original language. The file is left as it was."
+                    "when": "The *Sync Method* is Against the Audio, and the audio does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film's original language. The file is left as it was, and nobody knows whether it is in sync."
                 },
                 {
                     "reason": "Already in sync with the audio",
@@ -19361,7 +19365,7 @@
                 },
                 {
                     "reason": "No video to listen to",
-                    "when": "The *Sync Method* is Against the Audio, and Tabularr holds no video for the subtitle file to listen to."
+                    "when": "The *Sync Method* is Against the Audio, and Tabularr holds no video for the subtitle file to listen to, or could not read which video it belongs to."
                 },
                 {
                     "reason": "The read of the audio was stopped",

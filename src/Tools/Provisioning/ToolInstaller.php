@@ -62,17 +62,27 @@ final class ToolInstaller
         return $version;
     }
 
-    /** Whether the installed copy is the one this download describes. */
+    /**
+     * Whether the installed copy is the one this download describes and still holds every
+     * program the download names.
+     *
+     * The marker says which release was installed, and only the files say whether it is still
+     * there, so both are read. An antivirus that quarantines a fresh ffmpeg leaves the marker in
+     * place, and a copy judged by the marker alone would be called up to date and never put back,
+     * while the tools card of Settings, which looks for the program, says it is missing.
+     */
     public function isCurrent(ToolDownload $download): bool
     {
-        return $this->installedVersion($download->package) === $download->version;
+        return $this->installedVersion($download->package) === $download->version
+            && $this->missingExecutables($download, ManagedToolPaths::packageDir($download->package)) === [];
     }
 
     /**
      * Installs or re-installs one package.
      *
-     * Returns a no-op rather than a failure when the pinned version is already installed,
-     * so a caller that always asks for all three need not know which are present.
+     * Returns a no-op rather than a failure when the pinned version is already installed with
+     * every program it names, so a caller that always asks for all three need not know which
+     * are present. A copy whose program is gone is installed again.
      *
      * @param null|callable(int, int): void $onProgress  (bytesReceived, bytesExpected)
      * @return Result<null>

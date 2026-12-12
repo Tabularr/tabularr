@@ -100,7 +100,10 @@ final class SettingsStatusControllerHealthTest extends TestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(['task.failures' => '101'], $this->dismissals->fingerprints(NoticeKind::Health));
         self::assertStringContainsString('id="health"', $response->getBody());
-        self::assertStringContainsString('No problems detected', $response->getBody());
+        // The dismissed item is still there, so the section says it is hidden rather than that no
+        // problem was detected.
+        self::assertStringNotContainsString('No problems detected', $response->getBody());
+        self::assertStringContainsString('No problems are listed, because the 1 item you dismissed is hidden.', $response->getBody());
         self::assertStringContainsString('id="topbar-health"', $response->getBody());
         self::assertStringContainsString('hx-swap-oob="true"', $response->getBody());
         self::assertStringContainsString('hidden', $response->getBody());

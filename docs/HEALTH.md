@@ -62,8 +62,11 @@ A check runs on the request path behind the badge, so it is cheap and never thro
 
 - It may stat files and run a bounded indexed query on an open connection.
 - It may not spawn a process, open a socket, walk a table, or probe a share.
-- A check that cannot tell returns no issues, so the health list never becomes the thing
-  that needs debugging.
+- A check whose own read fails returns one muted row, which `HealthIssue::notChecked()`
+  builds, and never an empty list. The row says what Tabularr could not read and which fault it
+  therefore cannot rule out, and it links to Settings → Events, where the failed read is a row.
+  A check returns no issues only when it read its source and found nothing, or when it has
+  nothing to look at, such as the connections check while no connection is set up.
 
 The aggregate is computed on every call and never cached. A boot error can be written by any
 process at any time, and a cached all-clear would hide it until an unrelated settings save.
@@ -73,7 +76,7 @@ inside `ToolAvailability`, so the badge pays for it once per cache generation.
 ### An issue
 
 A `HealthIssue` is one fault phrased for the person who has to fix it: a stable `key` such
-as `tool.ffmpeg`, a `HealthSeverity` of warning or error, a title, a message saying what
+as `tool.ffmpeg`, a `HealthSeverity`, a title, a message saying what
 breaks and how to fix it, and an optional link to where the fix is made. A link to another
 site, such as a release's notes, opens in a new tab, and the row's title and icon say so.
 
@@ -87,6 +90,19 @@ reminder. A reminder is dismissable, because keeping the choice is the person's 
 `AuthenticationDisabledHealthCheck` and `UpdateAvailableHealthCheck` are the two reminders. The
 second stands while the last update check found a newer release, with the new version as its
 fingerprint, so a dismissal holds until a check finds a newer one and an installed update clears it.
+
+A fourth severity, not checked, is the row of a check that could not read what it looks at,
+which `HealthIssue::notChecked()` builds with the check's own key and `.not_checked` after it. It
+says what Tabularr could not read and which fault it cannot rule out, links to Settings → Events,
+and goes away once the read works again. It is no problem, so no Health Alert target is sent it,
+but nothing was found to be fine either: Settings → Status lists it in a muted gray row and its
+header counts it apart, the top bar keeps a gray badge while it is the only row, and the API's
+`status` reads `not_checked` while no problem outranks it.
+
+Settings → Status says "No problems detected." only when every check answered, found nothing,
+and no current issue is hidden by a dismissal. `SystemHealthService::report()` counts the
+dismissed issues, and while any is hidden the header says how many and an empty list says that
+the items you dismissed are hidden, because a dismissed issue is still there.
 
 An issue may carry `commands`, the shell commands its fix runs, one per line. Settings →
 Status shows them under the message for copying, and the API leaves them out, because the

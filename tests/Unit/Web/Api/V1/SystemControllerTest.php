@@ -157,6 +157,25 @@ final class SystemControllerTest extends TestCase
         OpenApiResponseValidator::assertMatches($response, '/system/health', 'GET');
     }
 
+    /**
+     * Claims audit 2026-12-12, finding 6: a check that could not read what it looks at keeps the
+     * status from reading `ok`, because nobody knows then that all is well, and a problem still
+     * outranks it.
+     */
+    public function testACheckThatCouldNotRunIsNotOk(): void
+    {
+        $notChecked = HealthIssue::notChecked('connections.unavailable', 'Could not check the connections', 'the record', 'a connection stopped answering');
+        $response = $this->controller(self::createStub(ApiAuthGuard::class), [$notChecked])->health(new Request('GET', '/api/v1/system/health'));
+
+        $data = $this->data($response);
+        self::assertSame('not_checked', $data['status'] ?? null);
+        OpenApiResponseValidator::assertMatches($response, '/system/health', 'GET');
+
+        $warning = new HealthIssue('tool.ffmpeg', HealthSeverity::Warning, 'FFmpeg is missing', 'Install FFmpeg.');
+        $both = $this->controller(self::createStub(ApiAuthGuard::class), [$warning, $notChecked])->health(new Request('GET', '/api/v1/system/health'));
+        self::assertSame('warning', $this->data($both)['status'] ?? null);
+    }
+
     public function testTheSummaryNeedsSystemRead(): void
     {
         $guard = self::createStub(ApiAuthGuard::class);

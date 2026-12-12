@@ -34,7 +34,7 @@ final class ScriptChangedHealthCheck implements HealthCheck
     {
         $all = $this->targets->all()->log($this->resultHandler, __METHOD__);
         if ($all->isFailure()) {
-            return [];
+            return [HealthIssue::notChecked(self::KEY, 'Could not check the notification scripts', 'the notification targets', 'a script was turned off because it changed')];
         }
         $changed = array_values(array_filter($all->getValue(), static fn(NotificationTarget $target): bool => $target->isOffForChangedScript()));
         if ($changed === []) {

@@ -78,8 +78,7 @@ final class LibraryWritabilityHealthCheck implements HealthCheck
 
         $recordsResult = $this->probes->all()->log($this->resultHandler, __METHOD__);
         if ($recordsResult->isFailure()) {
-            // A record that cannot be read is not a fault to report. See HealthCheck.
-            return [];
+            return [HealthIssue::notChecked(self::KEY, 'Could not check whether the libraries can be written', 'the results of its write tests', 'it can write to the libraries')];
         }
 
         $reportable = $this->reportablePaths();

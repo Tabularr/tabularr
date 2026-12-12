@@ -42,8 +42,7 @@ final class RefusedScanHealthCheck implements HealthCheck
     {
         $stored = $this->settings->getByKey(MissingFilesGuard::STATE_KEY)->log($this->resultHandler, __METHOD__);
         if ($stored->isFailure()) {
-            // A record that cannot be read is not a fault to report. See HealthCheck.
-            return [];
+            return [HealthIssue::notChecked(self::KEY, 'Could not check for stopped scans', 'the record of the scans that stopped before marking files missing', 'a scan stopped before marking files missing')];
         }
         $value = $stored->getValue()['value'] ?? [];
         $refusals = MissingFilesGuardState::fromStored(is_array($value) ? $value : [])->refusals;
