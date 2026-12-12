@@ -129,6 +129,8 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
   stored, and a toggle owes a merge of every title the connection holds. A read of a connection's
   own rows, as the Sources tab makes, passes `everyConnection`. METADATA_SOURCES.md
   [A connection that is off](METADATA_SOURCES.md#a-connection-that-is-off) has the whole rule.
+  `MediaManagerWinningRow::listsFile()` asks the same of a file, which matching reads to tell a file Sonarr
+  manages, and so holds the episode Sonarr has it on, from one it does not.
 - The rows mirror the manager and a sync refills them. A deleted key that is added again as another
   type loses them through `MediaManagerConnectionPurge`, and a connection that is deleted or cleared
   through `MediaManagerDataPurge`, see CONNECTIONS.md [Deleting a connection's data](CONNECTIONS.md#deleting-a-connections-data).

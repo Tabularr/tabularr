@@ -1276,9 +1276,11 @@ while another step shows, so Back keeps its scroll and every check and choice.
   series' read to the debug log through `TimedShowOrders`. CODING_STANDARDS "Expensive reads" has the rule,
   and `RequestsReadNoAccountOneByOneTest` refuses a per-account reader on a web request.
 - `ShownAs` judges a file by what the media manager and the sure matches of the episode map say it holds. The merged
-  name is no evidence, because the media server may have given it. A file whose own name names another episode
-  than Sonarr's, which no person decided yet, is Not known, because `HeldEpisode::$disputed` holds the episode
-  its name gives, and *File Holds* names both, such as "The Quicksand Girlfriend or Bo Fight".
+  name is no evidence, because the media server may have given it. A file Sonarr manages holds the episode Sonarr
+  has it on, whatever its own name says, so *File Holds* gives Sonarr's title, and a server that shows the episode
+  an out-of-date name gives shows the wrong episode. A file Sonarr does not manage whose own name names another
+  episode than Sonarr's, which no person decided yet, is Not known, because `HeldEpisode::$disputed` holds the
+  episode its name gives, and *File Holds* gives the file's own title.
 - Plex can show an episode under an older GUID than its service lists. `ServerEpisode::isSameAs()`
   compares the provider IDs then.
 - Plex carries a mark by GUID, season by season, lowest first. A file that takes a GUID a file of a later season
