@@ -620,8 +620,9 @@ nothing to say leaves it out. An entry keeps the category lead every other entry
 The GitHub release's text is the release's own block of `CHANGELOG.md` and three fixed parts, so
 nothing is written a second time. `tools/prepare-release.php` writes it to `POST.md` from the tagged
 commit, with each paragraph and bullet on one line, because GitHub shows a line end as a break. The
-release is published as a normal release and not a pre-release, and its title carries the word beta
-until 1.0.
+release is published as a normal release and not a pre-release, and its title is Tabularr and the
+version as the release is named, such as `Tabularr 0.2.0-beta`, so it carries the word beta until
+1.0.
 
 | Part | Source |
 |---|---|
@@ -630,8 +631,9 @@ until 1.0.
 | Highlights | The titles in `site/content/changelog/<version>.md` |
 | Fixes | The titles of Fixed and Security, left out when the post would pass the 125,000 characters GitHub takes. The link to the changelog stands either way |
 | Thanks | One line by hand, with the names `git shortlog -sn <last tag>..<this tag>` lists beside the maintainer's. Left out when there are none |
-| Downloads and checksums | The published files, with `SHA256SUMS` |
+| Downloads and checksums | The published files, with `SHA256SUMS`, and a row for the container image after Arch Linux when the release pushes it. The row names the image with the release's tag and links the Install with Docker guide, and the checksums say that `SHA256SUMS` does not list the image |
 | License and no warranty | The text below, which README and the download page carry too. `LicenseDeclarationTest` holds the three together |
+| Full Changelog | GitHub's comparison of this release's tag with the tag of the release before it, the newest dated block below this one in `CHANGELOG.md`, as the last line, the way GitHub's own release notes end. The first release has none |
 
 ```markdown
 <summary>
@@ -662,7 +664,7 @@ The [install guides](https://tabularr.com/guides) have the steps for each.
 
 ## Checksums
 
-Each file's SHA-256 is in `SHA256SUMS`.
+Each file's SHA-256 is in `SHA256SUMS`. The container image is not a file, so `SHA256SUMS` does not list it.
 
 ## License and no warranty
 
@@ -671,4 +673,6 @@ version 3 or later, with the additional terms in NOTICE. It comes with no warran
 the law allows.
 
 Tabularr can rename, change, and delete files. Keep backups of anything you cannot replace.
+
+**Full Changelog**: https://github.com/tabularr/tabularr/compare/v<previous version>...v<version>
 ```

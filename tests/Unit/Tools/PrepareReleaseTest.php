@@ -685,7 +685,7 @@ final class PrepareReleaseTest extends TestCase
         $inputs = new ReleaseInputs($this->facts(builders: $builders), [$this->folder]);
         self::assertSame([], $inputs->problems);
         self::assertArrayHasKey('frankenphp-mac-arm64-sources.tar', new ReleaseWriter($this->facts(builders: $builders), $inputs->found, '2026-12-01', false)->files());
-        self::assertStringContainsString('| Sources of the macOS runtime | [frankenphp-mac-arm64-sources.tar](', ReleasePost::text($this->facts(builders: $builders), self::CHANGELOG, self::HIGHLIGHTS));
+        self::assertStringContainsString('| Sources of the macOS runtime | [frankenphp-mac-arm64-sources.tar](', ReleasePost::text($this->facts(builders: $builders), self::CHANGELOG, self::HIGHLIGHTS, image: true));
     }
 
     /** A dry run takes a stand-in without its proof, and still needs a file. */
@@ -739,7 +739,8 @@ final class PrepareReleaseTest extends TestCase
         self::assertStringNotContainsString("\r", $steps);
         self::assertStringNotContainsString('dry run', (string) file_get_contents($out . '/STEPS.md'));
         self::assertSame('The post.', file_get_contents($out . '/' . ReleasePost::FILE));
-        self::assertStringContainsString('with the title `Tabularr 0.2.0 beta` and the text of `POST.md`', (string) file_get_contents($out . '/STEPS.md'));
+        // The title writes the version as the release is named, as the websites do.
+        self::assertStringContainsString('with the title `Tabularr 0.2.0-beta` and the text of `POST.md`', (string) file_get_contents($out . '/STEPS.md'));
     }
 
     /** openSUSE's steps import the key from the host, which an empty address says is not there. */
@@ -1147,7 +1148,7 @@ final class PrepareReleaseTest extends TestCase
         $facts = ReleaseFacts::fromGit('0.2.0-beta', $git);
 
         self::assertInstanceOf(ReleaseFacts::class, $facts, is_string($facts) ? $facts : '');
-        self::assertSame([self::VERSION, self::COMMIT, 'beta', '0.2.0 beta', self::RECIPE, ['linux-x86_64' => 'abc', 'linux-aarch64' => ''], 'the keys', 'the list'], [$facts->version, $facts->commit, $facts->channel, $facts->label(), $facts->recipe, $facts->runtimes, $facts->keys, $facts->caList]);
+        self::assertSame([self::VERSION, self::COMMIT, 'beta', 'Tabularr 0.2.0-beta', self::RECIPE, ['linux-x86_64' => 'abc', 'linux-aarch64' => ''], 'the keys', 'the list'], [$facts->version, $facts->commit, $facts->channel, $facts->title(), $facts->recipe, $facts->runtimes, $facts->keys, $facts->caList]);
         self::assertSame(
             ['runtime-windows' => ['name' => '', 'sha256' => ''], 'runtime-macos' => ['name' => 'frankenphp-1-mac', 'sha256' => str_repeat('b', 64)], 'runtime-sources' => ['name' => 'frankenphp-1-sources.tar', 'sha256' => str_repeat('c', 64)]],
             $facts->builders,
@@ -1224,7 +1225,7 @@ final class PrepareReleaseTest extends TestCase
     /** The post holds the release's own block, with the wrapped lines joined and the other blocks left out. */
     public function testTheReleasePostIsTheReleasesOwnBlock(): void
     {
-        $post = ReleasePost::text($this->facts(), self::CHANGELOG, self::HIGHLIGHTS);
+        $post = ReleasePost::text($this->facts(), self::CHANGELOG, self::HIGHLIGHTS, image: true);
         $address = 'https://github.com/tabularr/tabularr/releases/download/v0.2.0-beta/';
         $deb = ReleaseFile::Deb->fileName(self::VERSION);
 
@@ -1242,7 +1243,19 @@ final class PrepareReleaseTest extends TestCase
         self::assertStringContainsString("| Windows runtime, to build the packages | [frankenphp-9.9.9-windows-x86_64.zip]({$address}frankenphp-9.9.9-windows-x86_64.zip) |\n", $post);
         self::assertStringContainsString("| Licenses of what these files hold | [THIRD-PARTY-NOTICES.txt]({$address}THIRD-PARTY-NOTICES.txt) |\n", $post);
         self::assertSame(count(ReleaseFile::cases()) + count(self::builders()) + 1, substr_count($post, $address));
-        self::assertStringEndsWith("Keep backups of anything you cannot replace.\n", $post);
+        $arch = ReleaseFile::Arch->fileName(self::VERSION);
+        self::assertStringContainsString(
+            "| Arch Linux | [{$arch}]({$address}{$arch}) |\n"
+            . "| Docker and Podman | [ghcr.io/tabularr/tabularr:0.2.0-beta](https://tabularr.com/guides/getting-started/install-with-docker) |\n"
+            . '| macOS, as Homebrew installs it | [',
+            $post,
+        );
+        self::assertStringContainsString("## Checksums\n\nEach file's SHA-256 is in `SHA256SUMS`. The container image is not a file, so `SHA256SUMS` does not list it.\n", $post);
+        self::assertStringEndsWith(
+            "Keep backups of anything you cannot replace.\n\n"
+            . "**Full Changelog**: https://github.com/tabularr/tabularr/compare/v0.1.0-beta...v0.2.0-beta\n",
+            $post,
+        );
         self::assertStringNotContainsString('Older', $post);
         self::assertStringNotContainsString('A refactor', $post);
     }
@@ -1252,8 +1265,8 @@ final class PrepareReleaseTest extends TestCase
     {
         $doc = (string) file_get_contents(self::REPOSITORY . '/docs/VERSIONING.md');
         self::assertSame(1, preg_match('/^## The release post\n.*?^```markdown\n(.*?)^```$/ms', $doc, $template));
-        $flat = static fn(string $text): string => (string) preg_replace('/\s+/', ' ', str_replace('0.2.0-beta', '<version>', $text));
-        $post = $flat(ReleasePost::text($this->facts(), self::CHANGELOG, self::HIGHLIGHTS));
+        $flat = static fn(string $text): string => (string) preg_replace('/\s+/', ' ', str_replace(['0.2.0-beta', '0.1.0-beta'], ['<version>', '<previous version>'], $text));
+        $post = $flat(ReleasePost::text($this->facts(), self::CHANGELOG, self::HIGHLIGHTS, image: true));
         $fixed = array_filter(
             explode("\n\n", trim($template[1] ?? '')),
             static fn(string $part): bool => preg_match('/^(?:- )?<|^\| System/', $part) !== 1,
@@ -1270,11 +1283,11 @@ final class PrepareReleaseTest extends TestCase
         $entry = '- **Tasks — ' . str_repeat('A long title ', 8) . "stays.** Its note.\n";
         $changelog = static fn(string $summary, int $fixes): string => "## [0.2.0-beta] - 2026-12-01\n\n{$summary}\n\n### Fixed\n\n" . str_repeat($entry, $fixes);
 
-        $kept = ReleasePost::text($this->facts(), $changelog('The summary.', 1000), self::HIGHLIGHTS);
+        $kept = ReleasePost::text($this->facts(), $changelog('The summary.', 1000), self::HIGHLIGHTS, image: true);
         self::assertSame(1000, substr_count($kept, "\n- A long title "));
         self::assertLessThanOrEqual(ReleasePost::LONGEST, strlen($kept));
 
-        $short = ReleasePost::text($this->facts(), $changelog('The summary.', 1300), self::HIGHLIGHTS);
+        $short = ReleasePost::text($this->facts(), $changelog('The summary.', 1300), self::HIGHLIGHTS, image: true);
         self::assertStringNotContainsString('## Fixes', $short);
         self::assertStringNotContainsString('A long title', $short);
         self::assertStringContainsString("## Highlights\n\n- A new thing", $short);
@@ -1282,14 +1295,38 @@ final class PrepareReleaseTest extends TestCase
 
         $this->expectException(UnexpectedValueException::class);
         $this->expectExceptionMessage('and GitHub takes 125000 characters.');
-        ReleasePost::text($this->facts(), $changelog(str_repeat('word ', 30_000), 1), self::HIGHLIGHTS);
+        ReleasePost::text($this->facts(), $changelog(str_repeat('word ', 30_000), 1), self::HIGHLIGHTS, image: true);
     }
 
     public function testAReleasePostWithNothingToFixOrDoLeavesThoseOut(): void
     {
-        $post = ReleasePost::text($this->facts(), "## [0.2.0-beta] - 2026-12-01\n\nThe summary.\n\n### Added\n\n- **UI — A new thing.**\n", "---\nhighlights: []\n---\n");
+        $post = ReleasePost::text($this->facts(), "## [0.2.0-beta] - 2026-12-01\n\nThe summary.\n\n### Added\n\n- **UI — A new thing.**\n", "---\nhighlights: []\n---\n", image: true);
 
         self::assertStringContainsString("without one.\n\n[Every change", $post);
+        self::assertStringNotContainsString('Full Changelog', $post, 'The first release has no release before it to compare with.');
+    }
+
+    /** A release that pushes no container image has no row for one, and its checksums name only the files. */
+    public function testAReleaseWithoutTheImageHasNoRowForIt(): void
+    {
+        $post = ReleasePost::text($this->facts(), self::CHANGELOG, self::HIGHLIGHTS, image: false);
+
+        self::assertStringNotContainsString('Docker and Podman', $post);
+        self::assertStringNotContainsString('ghcr.io', $post);
+        self::assertStringContainsString("## Checksums\n\nEach file's SHA-256 is in `SHA256SUMS`.\n", $post);
+    }
+
+    /** The comparison starts at the newest dated release below this one, whatever lies between. */
+    public function testTheFullChangelogComparesWithTheReleaseBefore(): void
+    {
+        $changelog = "## [Unreleased]\n\n## [0.3.0-beta] - 2027-01-02\n\nThe summary.\n\n"
+            . "## [0.2.1-beta] - 2026-12-20\n\nEarlier.\n\n## [0.2.0-beta] - 2026-12-01\n\nOlder.\n";
+        $facts = new ReleaseFacts('0.3.0-beta', '0.3.0.1-beta', str_repeat('a', 40), 'beta', '{}', []);
+
+        self::assertStringEndsWith(
+            "\n\n**Full Changelog**: https://github.com/tabularr/tabularr/compare/v0.2.1-beta...v0.3.0-beta\n",
+            ReleasePost::text($facts, $changelog, "---\nhighlights: []\n---\n", image: true),
+        );
     }
 
     #[DataProvider('incompletePosts')]
@@ -1298,7 +1335,7 @@ final class PrepareReleaseTest extends TestCase
         $this->expectException(UnexpectedValueException::class);
         $this->expectExceptionMessage($problem);
 
-        ReleasePost::text($this->facts(), $changelog, $highlights);
+        ReleasePost::text($this->facts(), $changelog, $highlights, image: true);
     }
 
     /** @return iterable<string, array{string, string, string}> */
@@ -1312,8 +1349,8 @@ final class PrepareReleaseTest extends TestCase
 
     public function testAStableReleaseAndAPatchReadAsTheyAre(): void
     {
-        self::assertSame('1.0.0', new ReleaseFacts('1.0.0', '1.0.0.1', '', 'stable', '', [])->label());
-        self::assertSame('0.1.2 beta', new ReleaseFacts('0.1.2-beta', '0.1.2.1-beta', '', 'beta', '', [])->label());
+        self::assertSame('Tabularr 1.0.0', new ReleaseFacts('1.0.0', '1.0.0.1', '', 'stable', '', [])->title());
+        self::assertSame('Tabularr 0.1.2-beta', new ReleaseFacts('0.1.2-beta', '0.1.2.1-beta', '', 'beta', '', [])->title());
     }
 
     public function testATarsMissingEntryIsNull(): void

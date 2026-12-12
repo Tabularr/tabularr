@@ -71,15 +71,13 @@ final readonly class ReleaseFacts
     }
 
     /**
-     * The release as the title of its GitHub release writes it, such as `0.1.0 beta`. It keeps all
-     * three numbers, so a fix release such as 0.1.1 never reads like the release it fixes. The
-     * websites write the release as it is named, such as `0.1.0-beta`, instead.
+     * The title of the GitHub release, such as `Tabularr 0.2.0-beta`. It writes the version as the
+     * release is named, as the websites do, so a fix release such as 0.1.1 never reads like the
+     * release it fixes.
      */
-    public function label(): string
+    public function title(): string
     {
-        [$core, $channel] = explode('-', $this->release . '-', 3);
-
-        return trim($core . ' ' . $channel);
+        return AppVersion::NAME . ' ' . $this->release;
     }
 
     /**
@@ -2141,7 +2139,7 @@ final readonly class ReleaseWriter
     private function steps(string $upload): string
     {
         $release = $this->facts->release;
-        $title = AppVersion::NAME . ' ' . $this->facts->label();
+        $title = $this->facts->title();
         $post = ReleasePost::FILE;
         $image = AppVersion::IMAGE;
         // The packages' own spelling, which sorts a beta before its release.
@@ -2279,17 +2277,30 @@ final readonly class ReleasePost
 
     private function __construct() {}
 
+    /** What the container image's row in Downloads says. */
+    private const string IMAGE_SYSTEM = 'Docker and Podman';
+
+    /** The guide the image's row links, under `AppVersion::WEBSITE`. */
+    private const string IMAGE_GUIDE = '/guides/getting-started/install-with-docker';
+
     /**
      * @param string $changelog  `CHANGELOG.md` of the tagged commit.
      * @param string $highlights The release's highlights file under `site/content/changelog/`.
+     * @param bool   $image      Whether the release pushes the container image, which it does when
+     *                           both the amd64 and the arm64 image are among its inputs. The image
+     *                           is no file of the release, so its row names the image with the
+     *                           release's tag and links the guide that installs it.
      */
-    public static function text(ReleaseFacts $facts, string $changelog, string $highlights): string
+    public static function text(ReleaseFacts $facts, string $changelog, string $highlights, bool $image): string
     {
         $sections = self::sections($facts->release, str_replace("\r\n", "\n", $changelog));
         $downloads = '';
         foreach (ReleaseFile::cases() as $file) {
             $name = $file->fileName($facts->version);
             $downloads .= self::download(self::SYSTEMS[$file->value], $name, $facts);
+            if ($file === ReleaseFile::Arch && $image) {
+                $downloads .= '| ' . self::IMAGE_SYSTEM . ' | [' . AppVersion::IMAGE . ':' . $facts->release . '](' . AppVersion::WEBSITE . self::IMAGE_GUIDE . ") |\n";
+            }
         }
         foreach ($facts->builders as $kind => ['name' => $name]) {
             $downloads .= self::download(BuilderFiles::system($kind), $name, $facts);
@@ -2309,18 +2320,37 @@ final readonly class ReleasePost
             '[Every change in this version](' . AppVersion::CHANGELOG_URL . '/' . $facts->release . ')',
             "## Downloads\n\n| System | File |\n|---|---|\n" . rtrim($downloads),
             'The [install guides](' . AppVersion::WEBSITE . '/guides) have the steps for each.',
-            "## Checksums\n\nEach file's SHA-256 is in `" . ReleaseFile::CHECKSUMS . '`.',
+            "## Checksums\n\nEach file's SHA-256 is in `" . ReleaseFile::CHECKSUMS . '`.'
+                . ($image ? ' The container image is not a file, so `' . ReleaseFile::CHECKSUMS . '` does not list it.' : ''),
             '## License and no warranty',
             ...LicenseText::PARAGRAPHS,
         ], static fn(string $part): bool => $part !== '')) . "\n";
-        $post = $compose($fixes);
+        $compare = self::compare($facts->release, str_replace("\r\n", "\n", $changelog));
+        $post = $compose($fixes) . $compare;
         // The link to the whole changelog stands either way.
-        $post = strlen($post) > self::LONGEST ? $compose([]) : $post;
+        $post = strlen($post) > self::LONGEST ? $compose([]) . $compare : $post;
         if (strlen($post) > self::LONGEST) {
             throw new UnexpectedValueException('The release post is ' . strlen($post) . ' bytes without its list of fixes, and GitHub takes ' . self::LONGEST . ' characters. Shorten the summary, Before You Update, or the highlights.');
         }
 
         return $post;
+    }
+
+    /**
+     * The post's last line, which links GitHub's comparison of this release's tag with the tag of the
+     * newest dated release below it in `CHANGELOG.md`, as GitHub's own release notes end. The first
+     * release has none before it, so its post has no such line.
+     */
+    private static function compare(string $release, string $changelog): string
+    {
+        $heading = '/^## \[([^\]]+)\] - \d{4}-\d{2}-\d{2}$/m';
+        if (preg_match_all($heading, $changelog, $versions) === false) {
+            return '';
+        }
+        $at = array_search($release, $versions[1], true);
+        $before = $at === false ? null : $versions[1][$at + 1] ?? null;
+
+        return $before === null ? '' : "\n**Full Changelog**: " . AppVersion::REPOSITORY_URL . "/compare/v{$before}...v{$release}\n";
     }
 
     /** One row of Downloads. */
