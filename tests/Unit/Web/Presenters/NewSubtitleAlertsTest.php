@@ -16,8 +16,10 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleLineCounts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleLineGap;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTextLanguage;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
 use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
 use App\Web\Presenters\BadgeTone;
@@ -450,6 +452,80 @@ final class NewSubtitleAlertsTest extends TestCase
 
         self::assertFalse($alerts->isQuiet());
         self::assertNotContains(NewSubtitleAlertKind::NoAlerts, NewSubtitleAlertKind::fromMask($alerts->kinds));
+    }
+
+    /**
+     * The owner's case: the end of the last cue, the comparison with the subtitle already in the
+     * library, and the check against the audio all find the speed 23.976 to 25, so the row shows
+     * one chip that names each check in its tooltip. The chip opens Basic Sync with the
+     * comparison's change, Review still marks Basic Sync and Sync to Audio, and the Alerts filter
+     * still finds the row under Timing and Speech.
+     */
+    public function testThreeChecksThatFindTheSameSpeedShowOneChipThatNamesEachCheck(): void
+    {
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::sped(true), self::speechAt(SubtitleSpeed::FilmToPal));
+
+        self::assertSame([[
+            'Speed 23.976 to 25',
+            'Three checks find that this subtitle was timed for 23.976 frames per second while the video runs at 25: where its last cue ends, a comparison with the English subtitle already in the library, and a check against the speech in the English audio.',
+            BadgeTone::Warning,
+            SubtitleSpeed::FilmToPal,
+        ]], self::shown($alerts));
+        self::assertSame(SubtitleAction::Sync, $alerts->alerts[0]->step);
+        self::assertFalse($alerts->alerts[0]->speech);
+        self::assertTrue($alerts->alerts[0]->opensBasicSync());
+        self::assertSame([SubtitleAction::Sync, SubtitleAction::SpeechSync], $alerts->steps());
+        self::assertSame(['Speed 23.976 to 25'], array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $alerts->asking()));
+        self::assertSame([NewSubtitleAlertKind::Timing, NewSubtitleAlertKind::Speech], NewSubtitleAlertKind::fromMask($alerts->kinds));
+        self::assertFalse($alerts->isQuiet());
+    }
+
+    /**
+     * Where the audio finds another speed than the end of the last cue and the comparison, the
+     * two that agree share one chip and the audio keeps its own, marked with the wave.
+     */
+    public function testACheckThatFindsAnotherSpeedKeepsItsOwnChip(): void
+    {
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::sped(true), self::speechAt(SubtitleSpeed::CinemaToPal));
+
+        self::assertSame(['Speed 23.976 to 25', 'Speed 24 to 25'], array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $alerts->alerts));
+        self::assertSame('Two checks find that this subtitle was timed for 23.976 frames per second while the video runs at 25: where its last cue ends and a comparison with the English subtitle already in the library.', $alerts->alerts[0]->sentence);
+        self::assertSame('The subtitle was timed for a copy of this video at 24 frames a second.', $alerts->alerts[1]->sentence);
+        self::assertTrue($alerts->alerts[1]->speech);
+        self::assertSame(SubtitleAction::SpeechSync, $alerts->alerts[1]->step);
+        self::assertSame([NewSubtitleAlertKind::Timing, NewSubtitleAlertKind::Speech], NewSubtitleAlertKind::fromMask($alerts->kinds));
+    }
+
+    /** The end of the last cue alone keeps its own chip, its own sentence, and its Basic Sync speed. */
+    public function testTheLengthCheckAloneKeepsItsOwnSentence(): void
+    {
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::sped(false));
+
+        self::assertCount(1, $alerts->alerts);
+        self::assertSame('Speed 23.976 to 25', $alerts->alerts[0]->label);
+        self::assertStringStartsWith('The last cue ends ', $alerts->alerts[0]->sentence);
+        self::assertSame(SubtitleSpeed::FilmToPal, $alerts->alerts[0]->speed);
+        self::assertSame([SubtitleAction::Sync], $alerts->steps());
+    }
+
+    /**
+     * The facts of a subtitle timed for 23.976 frames per second on a video of 25, whose last cue
+     * ends after the video, and, when `$compared`, whose comparison with the subtitle already in
+     * the library finds the same speed.
+     */
+    private static function sped(bool $compared): SubtitleRowFacts
+    {
+        $comparison = $compared
+            ? SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, 0, SubtitleSpeed::FilmToPal, 412, 450, 430, 0.85), 'the English subtitle already in the library', 'file:41', 5)
+            : null;
+
+        return SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, (int) (self::EPISODE_MS * 25 / 23.976), 0, '', ''), self::EPISODE_MS, 25.0, comparison: $comparison);
+    }
+
+    /** A check against the audio that found the lines timed at this speed. */
+    private static function speechAt(SubtitleSpeed $speed): SpeechCheck
+    {
+        return SpeechCheckExamples::lined([SubtitleSyncPart::everyLine($speed->factor(1.0), 0)]);
     }
 
     private static function comparison(int $offsetMs): SubtitleComparison

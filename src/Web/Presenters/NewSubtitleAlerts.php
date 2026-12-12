@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\ListWords;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
@@ -40,9 +41,23 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * tooltip. A check that waits shows no alert, because the row says that it waits, but it takes
  * the green check away, because it may still find a change. A check that found no change shows
  * none beside May be forced, which already says that the subtitle has too few lines.
+ *
+ * Where two or three of the checks of the timing, the end of the last cue, the comparison with
+ * another subtitle, and the check against the audio, find the same speed change, the row shows
+ * it once, as {@see withSameSpeedShared()} draws it, and the Alerts filter still finds the row
+ * under each kind of check that found it.
  */
 final readonly class NewSubtitleAlerts
 {
+    /** The check of the end of the last cue against the length of the video. */
+    private const string BY_LENGTH = 'length';
+
+    /** The comparison with another subtitle of the video. */
+    private const string BY_COMPARISON = 'comparison';
+
+    /** The check against the audio of the video. */
+    private const string BY_SPEECH = 'speech';
+
     /**
      * @param list<NewSubtitleAlert> $alerts What the column shows, in its order: why the row waits again first, when it does.
      * @param string $measured What was measured, the check's tooltip when no alert is shown.
@@ -69,6 +84,9 @@ final readonly class NewSubtitleAlerts
         }
         $sentences = [];
         $linedUp = '';
+        // The check that found each timing and speech alert, by the alert's place in the list,
+        // so alerts that name the same speed change can share one chip.
+        $foundBy = [];
         $kind = $speech?->kind();
         $speechAlert = $speech !== null && $kind !== null && NewSubtitleAlertKind::speechShows($facts, $speech)
             ? new NewSubtitleAlert(SpeechCheckWords::label($speech), SpeechCheckWords::sentence($speech), $kind->hasChange() ? BadgeTone::Warning : BadgeTone::Neutral, step: SubtitleAction::SpeechSync, speech: true)
@@ -78,6 +96,7 @@ final readonly class NewSubtitleAlerts
             // The speech alert stands with the timing alerts, before the alerts about the lines
             // and the text, in the order the Alerts filter lists the kinds.
             if ($speechAlert !== null && !self::isTiming($fact['kind'])) {
+                $foundBy[count($alerts)] = self::BY_SPEECH;
                 $alerts[] = $speechAlert;
                 $speechAlert = null;
             }
@@ -91,6 +110,9 @@ final readonly class NewSubtitleAlerts
                     $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Info, step: $step, check: $check, inEditSubtitles: $facts->sentenceInEditSubtitles($fact['kind']));
                 }
             } elseif ($fact['warns']) {
+                if (self::isTiming($fact['kind'])) {
+                    $foundBy[count($alerts)] = $fact['kind'] === SubtitleRowFacts::COMPARE_KIND ? self::BY_COMPARISON : self::BY_LENGTH;
+                }
                 $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Warning, SubtitleSpeed::tryFrom((string) $fact['speed']), $fact['offset'], $step, labelValues: self::labelValuesOf($fact['kind'], $facts), inEditSubtitles: $facts->sentenceInEditSubtitles($fact['kind']));
             } elseif ($fact['pending']) {
                 $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Muted);
@@ -104,13 +126,89 @@ final readonly class NewSubtitleAlerts
             }
         }
         if ($speechAlert !== null) {
+            $foundBy[count($alerts)] = self::BY_SPEECH;
             $alerts[] = $speechAlert;
         }
+        $alerts = self::withSameSpeedShared($alerts, $foundBy, $facts, $speech);
         if ($speech !== null && $kind !== null && $kind !== SpeechCheckKind::Waiting) {
             $sentences[] = SpeechCheckWords::sentence($speech);
         }
 
         return new self(self::withLinedUp($alerts, $linedUp, $reasonSentence !== ''), implode(' ', $sentences), $facts->read, $reasonSentence, NewSubtitleAlertKind::maskOf($reason, $facts, $speech), $kind === SpeechCheckKind::Waiting);
+    }
+
+    /**
+     * The alerts with every set of timing and speech alerts that name the same speed change, such
+     * as Speed 23.976 to 25 from the end of the last cue, the comparison, and the audio, drawn as
+     * one alert where the first of them stands. Its tooltip names each check that found the
+     * change in one sentence. It opens the step the first check that is not the audio's opens,
+     * which is Basic Sync, with the speed and offset of the first of them that fills one in, and
+     * it keeps Sync to Audio among its steps when the audio found the change, so Review marks
+     * both. Alerts that name different changes keep a chip each.
+     *
+     * @param list<NewSubtitleAlert> $alerts
+     * @param array<int, string> $foundBy the check that found each timing and speech alert, by its place in `$alerts`
+     * @return list<NewSubtitleAlert>
+     */
+    private static function withSameSpeedShared(array $alerts, array $foundBy, SubtitleRowFacts $facts, ?SpeechCheck $speech): array
+    {
+        $bySpeed = [];
+        foreach ($foundBy as $i => $check) {
+            $speed = self::speedNamedBy($alerts[$i]);
+            if ($speed !== null) {
+                $bySpeed[$speed->value][] = $i;
+            }
+        }
+        foreach ($bySpeed as $value => $places) {
+            if (count($places) < 2) {
+                continue;
+            }
+            $rates = SubtitleSpeed::from($value)->rates() ?? ['', ''];
+            $checks = [];
+            $step = null;
+            $steps = [];
+            $sync = null;
+            foreach ($places as $i) {
+                $alert = $alerts[$i];
+                $checks[] = match ($foundBy[$i]) {
+                    self::BY_LENGTH => 'where its last cue ends',
+                    self::BY_COMPARISON => 'a comparison with ' . ($facts->comparison->referenceName ?? 'another subtitle of the video'),
+                    default => 'a check against the speech in ' . ($speech === null ? 'the audio' : SpeechCheckWords::audio($speech)),
+                };
+                if ($foundBy[$i] !== self::BY_SPEECH) {
+                    $step ??= $alert->step;
+                }
+                if ($alert->step !== null) {
+                    $steps[] = $alert->step;
+                }
+                if ($sync === null && $alert->opensBasicSync()) {
+                    $sync = $alert;
+                }
+            }
+            $also = array_values(array_unique(array_filter($steps, static fn(SubtitleAction $other): bool => $other !== $step), SORT_REGULAR));
+            $sentence = (count($checks) === 2 ? 'Two' : 'Three') . ' checks find that this subtitle was timed for ' . $rates[0] . ' frames per second while the video runs at ' . $rates[1] . ': ' . ListWords::joined($checks) . '.';
+            $alerts[$places[0]] = new NewSubtitleAlert($alerts[$places[0]]->label, $sentence, BadgeTone::Warning, $sync?->speed, $sync?->offsetMs, $step, alsoSteps: $also);
+            foreach (array_slice($places, 1) as $i) {
+                unset($alerts[$i]);
+            }
+        }
+
+        return array_values($alerts);
+    }
+
+    /** The speed change a warning alert's label names, as Speed 23.976 to 25 names 23.976 to 25, or null for any other alert. */
+    private static function speedNamedBy(NewSubtitleAlert $alert): ?SubtitleSpeed
+    {
+        if ($alert->tone !== BadgeTone::Warning) {
+            return null;
+        }
+        foreach (SubtitleSpeed::cases() as $speed) {
+            if ($speed->rates() !== null && $alert->label === 'Speed ' . $speed->label()) {
+                return $speed;
+            }
+        }
+
+        return null;
     }
 
     /** Whether a fact of the kind is about the timing: the timing against the video, or a comparison with another subtitle. */
@@ -166,7 +264,10 @@ final readonly class NewSubtitleAlerts
      */
     public function steps(): array
     {
-        $named = array_map(static fn(NewSubtitleAlert $alert): ?SubtitleAction => $alert->step, $this->alerts);
+        $named = [];
+        foreach ($this->alerts as $alert) {
+            $named = [...$named, $alert->step, ...$alert->alsoSteps];
+        }
 
         return array_values(array_filter(SubtitleAction::cases(), static fn(SubtitleAction $action): bool => in_array($action, $named, true)));
     }
@@ -205,7 +306,7 @@ final readonly class NewSubtitleAlerts
                 continue;
             }
             if ($alert->asksForALook()) {
-                $alerts[$i] = new NewSubtitleAlert($alert->label, $alert->sentence . ' ' . $linedUp, $alert->tone, $alert->speed, $alert->offsetMs, $alert->step, $alert->speech, $alert->check, $alert->labelValues, $alert->inEditSubtitles === null ? null : $alert->inEditSubtitles . ' ' . $linedUp);
+                $alerts[$i] = new NewSubtitleAlert($alert->label, $alert->sentence . ' ' . $linedUp, $alert->tone, $alert->speed, $alert->offsetMs, $alert->step, $alert->speech, $alert->check, $alert->labelValues, $alert->inEditSubtitles === null ? null : $alert->inEditSubtitles . ' ' . $linedUp, $alert->alsoSteps);
                 break;
             }
         }
