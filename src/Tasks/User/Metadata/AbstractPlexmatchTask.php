@@ -71,6 +71,9 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     #[SkipReason(when: 'Every file stands at its own number in the order Plex shows the series in, so no file needs a line.')]
     private const string EVERY_FILE_AT_ITS_NUMBER = 'No .plexmatch file was written. Every file is at its own episode number in {order}, the order Plex uses';
 
+    #[SkipReason(when: 'Every file stands at its own number in the order Plex shows the series in, and Plex shows none of them wrong, but no match proves the episode of some files, so Tabularr cannot tell whether Plex shows them right, as the In Plex cell of the series\' card under Episode Matching says Not known.', blocked: true)]
+    private const string FILES_NOT_KNOWN = 'No .plexmatch file was written. Tabularr cannot tell whether Plex shows every file as the right episode in {order}, the order Plex uses, because no match proves the episode of some files';
+
     #[SkipReason(when: 'Plex shows the series in an order that is not TMDB\'s, and a line holds TMDB\'s numbers. Set The Movie Database, or one of its groups, on the series in Plex first.', blocked: true)]
     private const string NOT_TMDB_ORDER = 'Plex shows the series in {order}, which is not an order of TMDB\'s';
 
@@ -252,6 +255,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
             PlexmatchRefusal::NotInPlex              => TaskSkip::of(self::NOT_IN_PLEX),
             PlexmatchRefusal::ReadsNfo               => TaskSkip::of(self::READS_NFO),
             PlexmatchRefusal::OrderFits              => TaskSkip::of(self::EVERY_FILE_AT_ITS_NUMBER, order: $result->orderName),
+            PlexmatchRefusal::NotKnown               => TaskSkip::of(self::FILES_NOT_KNOWN, order: $result->orderName)->withDetail(FileReportDetail::text('Choose the episode of each such file in Compare Episodes, which a button on the series\' card under Episode Matching opens.')),
             PlexmatchRefusal::NotTmdbOrder           => TaskSkip::of(self::NOT_TMDB_ORDER, order: $result->orderName !== '' ? $result->orderName : 'no order'),
             PlexmatchRefusal::OrdersDiffer           => TaskSkip::of(self::ORDERS_DIFFER),
             PlexmatchRefusal::OrdersUnread           => TaskSkip::of(self::ORDERS_UNREAD)->withDetail(FileReportDetail::text('Run Get Latest from TMDB, or choose Fetch Other Orders on the card of the series under Episode Matching.')),

@@ -183,7 +183,7 @@ final class ShownEpisodeRepositoryTest extends LibraryMutationDatabaseTest
      */
     public function testWhatTheServersShowOfASeriesIsCountedFromTheIndexAlone(): void
     {
-        $plans = $this->plansOf(fn() => $this->repository()->seriesOnServers([1, 2, 3], ShownEpisodeKind::cases()));
+        $plans = $this->plansOf(fn() => $this->repository()->seriesOnServers([1, 2, 3]));
 
         self::assertStringContainsString('USING COVERING INDEX idx_mediaserver_entries_media_entry', $plans);
     }

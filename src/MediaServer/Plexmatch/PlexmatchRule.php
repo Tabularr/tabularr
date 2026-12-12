@@ -27,6 +27,7 @@ final class PlexmatchRule
             $facts->places === 0         => PlexmatchDecision::refused(PlexmatchRefusal::NotInPlex),
             $facts->readsNfo             => PlexmatchDecision::refused(PlexmatchRefusal::ReadsNfo),
             $facts->ordersDiffer         => PlexmatchDecision::refused(PlexmatchRefusal::OrdersDiffer),
+            $facts->currentFits === true && $facts->shownWrong === 0 && $facts->notKnown > 0 => PlexmatchDecision::refused(PlexmatchRefusal::NotKnown, $facts->currentName),
             $facts->currentFits === true && $facts->shownWrong === 0 => PlexmatchDecision::refused(PlexmatchRefusal::OrderFits, $facts->currentName),
             $facts->currentFits === true => null,
             !$facts->currentIsTmdb       => PlexmatchDecision::refused(PlexmatchRefusal::NotTmdbOrder, $facts->currentName),

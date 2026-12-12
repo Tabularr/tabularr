@@ -32,6 +32,7 @@ use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesViewName;
 use App\Web\Services\EpisodeOrderChoices;
 use App\Web\Services\EpisodeOrderReview;
+use App\Web\Services\EpisodeRenameOnCard;
 use App\Web\Services\NextEpisodeWarning;
 use App\Web\Services\ProviderMatchesNotifier;
 use App\Web\Services\SetEpisodeOrderPreview;
@@ -59,6 +60,7 @@ final class EpisodeOrderController
         private readonly DateFormatterFactory $dates,
         private readonly ProviderMatchesNotifier $matchesChanged,
         private readonly SetEpisodeOrderPreview $keptReads,
+        private readonly EpisodeRenameOnCard $renameOnCard,
     ) {}
 
     /**
@@ -242,12 +244,12 @@ final class EpisodeOrderController
     }
 
     /**
-     * Where on a card of Metadata Matches a person pressed Set in Tabularr: `way` for the button in
+     * Where on a card of Metadata Matches a person pressed Set in Tabularr: `panel` for the button in
      * the Tabularr panel, or '' for anywhere else, such as Compare Episodes.
      */
     private static function pressedAt(Request $request): string
     {
-        return $request->getStringInput('at') === 'way' ? 'way' : '';
+        return $request->getStringInput('at') === 'panel' ? 'panel' : '';
     }
 
     /**
@@ -270,9 +272,11 @@ final class EpisodeOrderController
 
         $viewGroup = $request->getStringQuery('view_group');
 
+        $cardOrder = $request->getStringQuery('card_order');
+
         return Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
-            'row' => $this->keptReads->withKeptReads($row->getValue()),
-            'cardOrder' => $request->getStringQuery('card_order'),
+            'row' => $this->renameOnCard->forCard($this->keptReads->withKeptReads($row->getValue()), $cardOrder),
+            'cardOrder' => $cardOrder,
             'viewGroup' => $viewGroup,
             'serverNow' => $this->serverHalfNow($titleId, $viewGroup),
         ]));
@@ -303,7 +307,7 @@ final class EpisodeOrderController
         }
 
         return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
-            'row' => $this->keptReads->withKeptReads($row->getValue()),
+            'row' => $this->renameOnCard->forCard($this->keptReads->withKeptReads($row->getValue()), $cardOrder),
             'cardOrder' => $cardOrder,
             'viewGroup' => $viewGroup,
             'serverNow' => $this->serverHalfNow($titleId, $viewGroup),

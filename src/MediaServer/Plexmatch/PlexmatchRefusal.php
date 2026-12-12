@@ -11,6 +11,7 @@ enum PlexmatchRefusal: string
     case NotInPlex = 'not_in_plex';
     case ReadsNfo = 'reads_nfo';
     case OrderFits = 'order_fits';
+    case NotKnown = 'not_known';
     case NotTmdbOrder = 'not_tmdb_order';
     case OrdersDiffer = 'orders_differ';
     case OrdersUnread = 'orders_unread';

@@ -31,7 +31,6 @@ use App\MediaServer\Plexmatch\PlexmatchState;
 use App\MediaServer\Plexmatch\PlexmatchText;
 use App\MediaServer\WatchHistory\WatchState;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
-use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
@@ -74,7 +73,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     /** The Plex reader of the .plexmatch hints a test writes, or null where none reads them. */
     private ?FakePlexmatchReader $sharedReader = null;
 
-    /** The series' Episode Matching row, which the dialog reads what fixes the files from. */
+    /** The series' Episode Matching row, which the dialog of the files a server shows wrong reads its sentence from. */
     private ?EpisodeOrderReviewRow $row = null;
 
     /** @var list<EpisodeOrderLine> The series' orders as its card's season table lists them. */
@@ -97,7 +96,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
     /**
      * OWNER-COMPARE-THEN-SET item 2: one series opened without an order, as from the Order tab or a
-     * card's way out, starts on its Closest order rather than on Choose, where Tabularr counted one.
+     * card's panel, starts on its Closest order rather than on Choose, where Tabularr counted one.
      */
     public function testOneSeriesWithACountedOrderOpensOnItsClosestOrder(): void
     {
@@ -331,23 +330,101 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     }
 
     /**
-     * EPISODE-MATCHING-WRONG-FILE-DIALOG item 1: an Episode Matching card's line opens the series on
-     * the order the server shows it in now, which the dialog reads as `now`, so the New Order menu
-     * stands on that order, Set Order has nothing to do, and the list says what the server shows of
-     * each file.
+     * The series drawn on the order the server shows it in now has nothing for Set Order to do, so
+     * it lists no episode and says nothing of the files the server shows wrong, and its New Order
+     * menu carries no tag for another order, because Set Episode Order changes an order and does
+     * nothing else.
      */
-    public function testASeriesOpensOnTheOrderTheServerShowsItInNow(): void
+    public function testASeriesOnTheOrderTheServerShowsItInNowListsNothingToSet(): void
     {
         $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
         $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
         $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', true, tmdbService: 'themoviedb', usedBy: [$plex]);
 
         $html = $this->series(['wish' => 'now']);
-        self::assertStringContainsString('data-set-order-now>', $html);
         self::assertStringContainsString('data-set-order-blocked', $html, 'Set Order has nothing to do on the order shown now.');
-        self::assertStringContainsString('<th>Plex Shows</th><th>Shown As</th>', $html);
-        self::assertStringContainsString('&quot;value&quot;:&quot;' . $dvd->plexWish(ExternalIdScheme::Tmdb) . '&quot;', $html);
-        self::assertMatchesRegularExpression('~&quot;value&quot;:&quot;' . preg_quote($dvd->plexWish(ExternalIdScheme::Tmdb), '~') . '&quot;,&quot;label&quot;:&quot;[^&]*&quot;,&quot;badge&quot;:&quot;Fixes These Files&quot;~', $html, 'What fixes the files comes from the Episode Matching row of the series, as a tag in the New Order menu.');
+        self::assertStringNotContainsString('Shown As', $html);
+        self::assertStringNotContainsString('<table', $html);
+        self::assertStringNotContainsString('&quot;badge&quot;', $html);
+    }
+
+    /**
+     * The dialog of the files a server shows wrong, which a card's server cell and the server's line in its warning open, lists
+     * each file the server shows wrong in the order it shows the series in now, with what the server
+     * shows for it and what puts the files right, and it changes nothing: it has only Close, no
+     * button that sets an order or starts a task, and it reads this one series on this one server.
+     */
+    public function testTheDialogOfTheFilesAServerShowsWrongListsThemAndChangesNothing(): void
+    {
+        $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
+        $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', true, tmdbService: 'themoviedb', usedBy: [$plex]);
+
+        $html = $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']))->getBody();
+
+        self::assertStringContainsString('>Files Plex Shows Wrong<', $html);
+        self::assertStringContainsString('<th>File</th><th>File Holds</th><th>Plex Shows</th><th>Shown As</th>', $html);
+        self::assertSame(3, substr_count($html, '>Not known</span>'));
+        self::assertStringContainsString('<td title="Not matched" data-title-value><bdi>Not matched</bdi></td>', $html);
+        self::assertSame(1, substr_count($html, '>Missing</span>'));
+        self::assertStringContainsString('Setting TMDB DVD in Plex shows these files as the right episode.', $html);
+        self::assertStringNotContainsString('Set Order', $html);
+        self::assertStringNotContainsString('hx-post', $html);
+        self::assertStringNotContainsString('data-action="set-episode-order', $html);
+        self::assertSame([], $this->launched, 'Nothing is queued.');
+        self::assertSame([], $this->server->reads, 'No account is read.');
+    }
+
+    /**
+     * Claims audit 2026-12-12, findings 1 and 10: a file whose episode no match proves is Not known
+     * in the dialog, as the server's cell counts it, and a sentence under the list says why and where
+     * a person settles it: its match waits for a person, or Tabularr knows it only by the episode
+     * number in its file name, which the server read too. A file a name proves gets neither.
+     */
+    public function testTheDialogSaysWhyItCannotTellTheEpisodeOfAFile(): void
+    {
+        $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
+        $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', true, tmdbService: 'themoviedb', usedBy: [$plex]);
+        $dialog = fn(): string => $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']))->getBody();
+
+        $html = $dialog();
+        self::assertStringContainsString('data-server-shows-to-check', $html, 'No file has a match, so each waits for a person.');
+        self::assertStringContainsString('because their matches wait for a person. Choose each file&#039;s episode in Compare Episodes', $html);
+        self::assertStringNotContainsString('data-server-shows-by-number', $html);
+
+        foreach ([1010, 1020, 2010, 2020] as $entry) {
+            $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, joined, proofs_json, created_at, updated_at)
+                VALUES ({$entry}, 'themoviedb', 'sure', '{$entry}', 1, '[\"Server ID\",\"Number\"]', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        $html = $dialog();
+        self::assertStringContainsString('data-server-shows-by-number', $html, 'A server ID and the number prove nothing the server did not read itself.');
+        self::assertStringContainsString('Tabularr knows some of these files only by the episode number in their file names, which Plex read too.', $html);
+        self::assertStringNotContainsString('data-server-shows-to-check', $html);
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Name\",\"Number\"]'");
+        $html = $dialog();
+        self::assertStringNotContainsString('data-server-shows-by-number', $html, 'A name proves the episode.');
+        self::assertStringNotContainsString('data-server-shows-to-check', $html);
+    }
+
+    /** A connection Tabularr no longer has says so in the dialog, which still closes. */
+    public function testTheDialogOfTheFilesAServerShowsWrongOnAConnectionTabularrNoLongerHasSaysSo(): void
+    {
+        $html = $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'gone']))->getBody();
+
+        self::assertStringContainsString('That series is no longer on the media server.', $html);
+        self::assertStringContainsString('class="modal-close" aria-label="Close" data-action="modal.remove"', $html, 'The header closes it.');
+    }
+
+    /** Set Episode Order opens only to change an order, so a dialog asked for the order shown now opens on the Closest order. */
+    public function testTheDialogNeverOpensOnTheOrderTheServerShowsNow(): void
+    {
+        $html = $this->dialog(['titles' => '1', 'wish' => 'now', 'connection' => 'plex-1']);
+
+        self::assertStringNotContainsString('wish=now', $html);
+        self::assertStringNotContainsString('&quot;now&quot;', $html);
+        self::assertStringNotContainsString('"now"', $html);
     }
 
     /**
@@ -485,7 +562,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertSame($reads, $this->orders->reads, 'The kept read answers without asking the server again.');
         self::assertStringNotContainsString("Not\u{a0}read\u{a0}yet", $cell);
         self::assertStringContainsString("2\u{a0}missing<br>3\u{a0}not\u{a0}known", $cell, 'm519j item 2: Plex shows S02E02 as no episode and holds no episode of S03E01-E02, and the titles it shows name no episode Tabularr knows of the other files.');
-        self::assertStringContainsString('data-set-order-connection="plex-1"', $cell, 'The count opens the server\'s Set Episode Order, as a card\'s count does.');
+        self::assertStringContainsString('hx-get="/partials/title/1/server-shows-wrong?connection=plex-1"', $cell, 'The count opens the dialog of the files the server shows wrong, as a card\'s count does.');
 
         $this->key = '';
         $this->address = '';
@@ -552,7 +629,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         self::assertStringNotContainsString("Not\u{a0}read\u{a0}yet", $cell);
         self::assertStringContainsString("1\u{a0}missing<br>3\u{a0}not\u{a0}known", $cell, 'Jellyfin shows S02E02 as no episode, and its connection maps no path to a file on disk, so Tabularr cannot tell the episode of the others.');
-        self::assertStringContainsString('data-set-order-connection="jellyfin-1"', $cell);
+        self::assertStringContainsString('hx-get="/partials/title/1/server-shows-wrong?connection=jellyfin-1"', $cell);
 
         $this->key = '';
         self::assertStringContainsString("1\u{a0}missing", $this->controller()->showsNow(self::routed('GET', $query))->getBody(), 'A Jellyfin connection without a key counts what was read too.');

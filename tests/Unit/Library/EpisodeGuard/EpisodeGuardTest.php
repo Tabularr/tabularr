@@ -38,7 +38,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
             $this->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, title, release_date, created_at, updated_at) VALUES ({$id}, 1, 'sonarr', '{$name}', '{$date}', '" . self::NOW . "', '" . self::NOW . "')");
             $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
                 VALUES (1, 3, 'themoviedb', 1, {$number}, '{$number}', '{$name}', '{$date}', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
-            $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, joined, created_at, updated_at) VALUES ({$id}, 'themoviedb', 'sure', '{$number}', 1, '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, joined, proofs_json, created_at, updated_at) VALUES ({$id}, 'themoviedb', 'sure', '{$number}', 1, '[\"Name\",\"Date\"]', '" . self::NOW . "', '" . self::NOW . "')");
         }
         $this->server(101, "'plex://episode/1'", 'The Amber Gate', "'2024-01-01'", '1');
         $this->server(102, "'plex://episode/4'", 'Landfall', "'2024-01-22'", '4');
@@ -130,7 +130,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame(1, $this->check(specials: true));
         self::assertSame([101 => null, 102 => 'another', 103 => 'unmatched'], $this->marks());
         self::assertSame(['Salt and Copper', 'Landfall'], array_map(static fn($row): array => [$row->holds, $row->shows], $this->repository()->page([ShownEpisodeKind::Another], -1, 0)->getValue())[0]);
-        self::assertSame(1, $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1][0]['specials']);
+        self::assertSame(1, $this->repository()->seriesOnServers([1])->getValue()[1][0]['specials']);
         self::assertSame(2, $this->repository()->assignEvents(ShownEpisodeKind::cases(), '9999-12-31 00:00:00', static fn(): string => 'event-1')->getValue(), 'The special and the regular episode get an event.');
         self::assertSame([['eventId' => 'event-1', 'another' => 1, 'unmatched' => 1]], array_map(static fn(array $one): array => array_intersect_key($one, array_flip(['eventId', 'another', 'unmatched'])), $this->repository()->unannounced(ShownEpisodeKind::cases())->getValue()), 'The event counts the special among the files shown as another episode.');
 
@@ -184,7 +184,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
 
     public function testAFileNoMapIsSureOfIsNotMarked(): void
     {
-        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review'");
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review', proofs_json = '[\"Number\"]'");
 
         self::assertSame(0, $this->check());
     }
@@ -350,9 +350,10 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
 
     /**
      * Each server that shows a series counts its files of that series and the ones it shows wrong
-     * by kind, for the line under each series of Episodes: only the kinds given, a hidden file
-     * left out of the wrong ones but not of the files, an episode a server holds in two libraries
-     * once, and a server that is off nowhere.
+     * by kind, for a card's season table: every kind, whatever Settings turns on, a file a person
+     * hid as what the server shows, because Settings and Hide choose only what the lists and the
+     * notifications name, an episode a server holds in two libraries once, and a server that is off
+     * nowhere.
      */
     public function testEachServerOfASeriesCountsItsFilesAndTheOnesItShowsWrong(): void
     {
@@ -371,15 +372,13 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame([1 => [
             ['connectionId' => 5, 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0, 'specials' => 0, 'unknown' => 1],
             ['connectionId' => 2, 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1, 'specials' => 0, 'unknown' => 0],
-        ]], $repository->seriesOnServers([1, 2], ShownEpisodeKind::cases())->getValue(), 'Emby is off, series 2 no server holds, and Jellyfin holds no episode ID of the series, so the file it does not show wrong is not known.');
-        self::assertSame(0, $repository->seriesOnServers([1], [ShownEpisodeKind::Another])->getValue()[1][1]['unmatched'], 'A kind that is off counts no file.');
-
+        ]], $repository->seriesOnServers([1, 2])->getValue(), 'Emby is off, series 2 no server holds, and Jellyfin holds no episode ID of the series, so the file it does not show wrong is not known.');
         self::assertSame(1, $repository->hide([ShownEpisodeKind::Unmatched], null, 1)->getValue());
-        self::assertSame(['files' => 3, 'another' => 1, 'unmatched' => 0], array_intersect_key(
-            $repository->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1][1],
+        self::assertSame(['files' => 3, 'another' => 1, 'unmatched' => 1], array_intersect_key(
+            $repository->seriesOnServers([1])->getValue()[1][1],
             ['files' => 0, 'another' => 0, 'unmatched' => 0],
-        ), 'A hidden file is still shown by the server, but not counted wrong.');
-        self::assertSame([], $repository->seriesOnServers([], ShownEpisodeKind::cases())->getValue());
+        ), 'A hidden file is still shown wrong by the server, so it is still counted wrong.');
+        self::assertSame([], $repository->seriesOnServers([])->getValue());
     }
 
     /**
@@ -405,7 +404,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE mediaserver_entries SET tvdb_id = 7 WHERE remote_id = 'j101'");
         $this->check();
 
-        $servers = array_column($this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1], null, 'name');
+        $servers = array_column($this->repository()->seriesOnServers([1])->getValue()[1], null, 'name');
 
         self::assertSame(['Emby' => 3, 'Jellyfin' => 0, 'Plex' => 3], array_map(static fn(array $server): int => $server['unknown'], $servers));
         self::assertSame([], $this->rows('SELECT id FROM mediaserver_entries WHERE shown_episode IS NOT NULL AND connection_id IN (2, 6)'), 'The guard still marks none of the files shown by name alone.');
@@ -428,7 +427,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
             (101, 5, 'jellyfin', 'tv', 'j101', 'another', '{$now}', '{$now}'),
             (102, 6, 'emby', 'tv', 'e102', 'another', '{$now}', '{$now}')");
 
-        self::assertSame(['Plex'], array_column($this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1] ?? [], 'name'));
+        self::assertSame(['Plex'], array_column($this->repository()->seriesOnServers([1])->getValue()[1] ?? [], 'name'));
     }
 
     /**
@@ -444,13 +443,14 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (105, 10, 1, 1, '{$now}', '{$now}')");
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (105, 2, 'plex', '8', 'p105', '{$now}', '{$now}')");
 
-        self::assertSame(3, $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1][0]['files']);
+        self::assertSame(3, $this->repository()->seriesOnServers([1])->getValue()[1][0]['files']);
     }
 
     /**
      * EPISODE-MATCHING-DIALOG-ROWS 6: the specials a server shows as the wrong episode are counted
-     * apart from its files, so a card can say that no order fixes them, and a server whose only wrong
-     * files are specials still names the series. A hidden one is left out.
+     * apart from its files, so a card can say that no order puts them right, and a server whose only wrong
+     * files are specials still names the series. A hidden one still counts, because the server
+     * still shows it wrong, and Hide chooses only what the lists and the notifications name.
      */
     public function testAServerCountsTheSpecialsItShowsWrongApart(): void
     {
@@ -464,11 +464,11 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
             (105, 2, 'plex', '8', 'p105', 'another', '{$now}', '{$now}'),
             (106, 2, 'plex', '8', 'p106', 'another', '{$now}', '{$now}'),
             (105, 5, 'jellyfin', 'tv', 'j105', 'another', '{$now}', '{$now}')");
-        $servers = $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1];
+        $servers = $this->repository()->seriesOnServers([1])->getValue()[1];
 
         self::assertSame(['Jellyfin' => [0, 0, 1], 'Plex' => [3, 1, 2]], array_column(array_map(static fn(array $one): array => [$one['name'], [$one['files'], $one['another'], $one['specials']]], $servers), 1, 0));
         $this->exec("UPDATE mediaserver_entries SET shown_episode_hidden_at = '{$now}' WHERE remote_id = 'p106'");
-        self::assertSame(1, $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1][1]['specials']);
+        self::assertSame(2, $this->repository()->seriesOnServers([1])->getValue()[1][1]['specials']);
     }
 
     /**
@@ -485,7 +485,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '{$now}', '{$now}')");
         $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (105, 10, 1, 1, '{$now}', '{$now}')");
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (105, 5, 'jellyfin', 'tv', 'j105', '{$now}', '{$now}')");
-        $servers = $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1];
+        $servers = $this->repository()->seriesOnServers([1])->getValue()[1];
 
         self::assertSame([0, 0, 0, 0], array_values(array_intersect_key($servers[0], array_flip(['files', 'another', 'unmatched', 'specials']))));
         self::assertSame('Jellyfin', $servers[0]['name']);

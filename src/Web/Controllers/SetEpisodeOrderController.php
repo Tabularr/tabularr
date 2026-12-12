@@ -32,11 +32,11 @@ use App\Web\Http\ContentDisposition;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\EmptyState;
-use App\Web\Presenters\EpisodeOrderFix;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\OrderPrediction;
 use App\Web\Presenters\OrderPreview;
+use App\Web\Presenters\ServerShowsRightSentence;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\SetEpisodeOrderPreview;
@@ -89,7 +89,10 @@ final class SetEpisodeOrderController
         $connections = $this->preview->connections($titleIds);
         $connection = array_find($connections, static fn(Connection $of): bool => $of->id === $request->getStringInput('connection')) ?? $connections[0] ?? null;
         $targets = $connection === null ? [] : $this->targets($connection, $titleIds);
-        $wish = OrderWish::of($request->getStringInput('wish'))?->toString() ?? self::defaultWish($mode, $targets);
+        // The dialog opens only to change an order, so it never opens on the order the server shows
+        // now, and what the server shows wrong has a dialog of its own.
+        $asked = OrderWish::of($request->getStringInput('wish'));
+        $wish = ($asked?->kind === OrderWishKind::Now ? null : $asked)?->toString() ?? self::defaultWish($mode, $targets);
         $kept = $connection !== null && count($targets) > 1 ? $this->preview->keptSummaries($connection, $targets, $wish) : [];
 
         return Response::html($this->viewRenderer->render('partials/set-episode-order/dialog.php', [
@@ -128,9 +131,7 @@ final class SetEpisodeOrderController
     }
 
     /**
-     * GET /partials/title/{id}/set-episode-order, one series in the order chosen. On the order the
-     * server shows the series in now, where the server shows files as the wrong episode, the series
-     * comes with what fixes them, read from the series' Episode Matching row.
+     * GET /partials/title/{id}/set-episode-order, one series in the order chosen.
      */
     public function series(Request $request): Response
     {
@@ -149,7 +150,6 @@ final class SetEpisodeOrderController
             'allowed'       => $connection?->allows(ConnectionChange::EpisodeOrders) ?? false,
             'dateFormatter' => $dates,
             'now'           => time(),
-            'fix'           => $row ? null : $this->fix($preview, $key, $dates),
             'hintsElsewhere' => $row || $connection === null ? null : $this->hintsElsewhere($preview, $connection),
             'fetchOrders'   => !$row && $this->ordersUnfetched($preview),
             // One series' strip holds the Media Server menu, which lists the servers that hold the series.
@@ -212,16 +212,47 @@ final class SetEpisodeOrderController
     }
 
     /**
-     * What fixes the files the server shows as the wrong episode, where the dialog shows the order
-     * the server shows the series in now and the server shows some, else null.
+     * The sentence that says what has the server show its wrong files as the right episode, read
+     * from the series' Episode Matching row where the server shows some files wrong now, else ''.
      */
-    private function fix(OrderPreview $preview, string $connection, DateFormatter $dates): ?EpisodeOrderFix
+    private function rightSentence(OrderPreview $preview, string $connection, DateFormatter $dates): string
     {
-        $wrong = $preview->showsOrderNow() ? $preview->shownWrongCount() : 0;
+        $wrong = $preview->problem === '' ? $preview->shownWrongCount() : 0;
         $found = $wrong === 0 ? null : $this->review->rowFor($preview->titleId)->log($this->resultHandler, __METHOD__);
         $row = $found !== null && $found->isSuccess() ? $found->getValue() : null;
 
-        return $row === null ? null : EpisodeOrderFix::of($row, $connection, $dates);
+        return $row === null ? '' : ServerShowsRightSentence::of($row, $connection, $dates);
+    }
+
+    /**
+     * GET /partials/title/{id}/server-shows-wrong?connection=, the dialog of the files a media
+     * server shows wrong, such as Files Jellyfin Shows Wrong: each file the media server shows as
+     * the wrong episode, as no episode, or as an episode Tabularr cannot tell, in
+     * the order it shows the series in now, with what it shows for the file, and in a sentence what
+     * puts the files right where Tabularr knows. It reads this one series on this one server when a
+     * person opens it, and it changes nothing and sets no order, because Set Episode Order only
+     * changes an order. The server's cell in a card's season table and the server's line in the
+     * card's warning open it.
+     */
+    public function serverShowsWrong(Request $request): Response
+    {
+        $titleId = $request->getRouteId() ?? 0;
+        $key = $request->getStringQuery('connection');
+        $connection = $this->preview->connection($key);
+        $read = $connection === null
+            ? Result::invalidArgumentFailure('That series is no longer on the media server.')->withCategory(LogCategory::forClass(self::class))
+            : $this->preview->read($connection, $titleId, OrderWish::of(OrderWishKind::Now->value))->log($this->resultHandler, __METHOD__);
+        $preview = $read->isSuccess() ? $read->getValue() : new OrderPreview($titleId, '', [], null, ReaderMessage::of($read), null);
+        $type = $connection === null ? 'the media server' : OrderServer::labelOf($connection);
+        $right = $this->rightSentence($preview, $key, $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')));
+
+        return Response::html($this->viewRenderer->render('partials/server-shows-wrong-modal.php', [
+            'preview'    => $preview,
+            'serverName' => $connection->name ?? '',
+            'typeLabel'  => $type,
+            'art'        => $connection === null ? null : $this->titleArt->forTitle($titleId, facts: [$connection->name]),
+            'rightText'  => $right,
+        ]));
     }
 
     /**

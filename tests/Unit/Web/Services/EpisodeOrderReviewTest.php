@@ -857,7 +857,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(EpisodeOrderLine::OFFERED, $row->lines[1]->offered);
         self::assertTrue($row->lines[1]->inUse);
         self::assertSame(['Wrong Order', 'TMDB g1 matches every file'], [$row->label(), $row->detail()]);
-        self::assertSame('', $row->note(), 'The way out says what Plex cannot do.');
+        self::assertSame('', $row->note(), 'The panel says what Plex cannot do.');
         self::assertStringContainsString('does not list this order', array_find($row->reaches(0, new DateFormatter()), static fn(EpisodeOrderReach $panel): bool => $panel->name === 'Plex')->why ?? '');
         self::assertSame([1, 2], $row->seasonTable()['seasons']);
         self::assertSame([1, 1], $row->seasonTable()['rows'][0]['cells']);
@@ -1382,8 +1382,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         self::assertSame([
             ['Plex', 'Set in Plex…', EpisodeOrderReach::ACTION, 'order:tmdbAiring'],
-            // m519j item 2: Den holds an episode of one file on disk alone, so it is not done, and its panel opens Set Episode Order on the order it shows now.
-            ['Den', 'Set in Jellyfin…', EpisodeOrderReach::IN_USE, 'now'],
+            // Den shows the series in this order, so its panel says so and offers nothing to set, as no panel offers a button for an order a server already shows.
+            ['Den', 'Set in Jellyfin…', EpisodeOrderReach::IN_USE, ''],
         ], $servers('aired:'));
         self::assertSame([
             ['Plex', 'Set in Plex…', EpisodeOrderReach::NOT_POSSIBLE, ''],

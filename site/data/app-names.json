@@ -2629,6 +2629,9 @@
         "schedule": {
             "label": "Add Schedule"
         },
+        "server-shows-wrong": {
+            "label": "Files a Media Server Shows Wrong"
+        },
         "set-episode-order": {
             "label": "Set Episode Order in Media Servers"
         },
@@ -2902,10 +2905,10 @@
         "edit-item": "fa-pen",
         "edit-subtitles": "fa-closed-captioning",
         "edit-tracks": "fa-sliders",
+        "episode-files-on-disk": "fa-i-cursor",
         "episode-order": "fa-list-ol",
+        "episode-plexmatch-files": "fa-file-code",
         "episode-type": "fa-list-ol",
-        "episode-way-plexmatch": "fa-file-code",
-        "episode-way-rename": "fa-i-cursor",
         "error-alert": "fa-triangle-exclamation",
         "events-page": "fa-timeline",
         "exit-setup": "fa-arrow-right-from-bracket",
@@ -3728,8 +3731,6 @@
         "trash",
         "{} Fetch Other Orders",
         "{} More",
-        "{} Rename Files to Episode Order",
-        "{} Write .plexmatch Files",
         "× No Color",
         "× No Icon"
     ],

@@ -476,6 +476,41 @@ class EpisodeOrderReviewRepository
     }
 
     /**
+     * How many files on disk of each of these series, the specials left out, have a match of each
+     * provider that waits for a person to check it. A file to review stands nowhere for sure in any
+     * order of that provider, even where it stands at its own number, so no order of the provider
+     * has every file at its own number while one waits.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @return Result<array<int, array<string, int>>> By series, then by provider type.
+     */
+    public function filesToReview(array $titleIds): Result
+    {
+        $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $rows = $this->runner->fetchAll(
+            "SELECT me.media_title_id, m.service, COUNT(DISTINCT me.id) AS files
+               FROM media_entries me
+               JOIN media_volumes mv ON mv.id = me.media_volume_id AND mv.number <> 0
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.state = 'review'
+              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+                                                  WHERE mei.media_entry_id = me.id)
+              GROUP BY me.media_title_id, m.service',
+            $in->bindings,
+            'episode order files to review',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $toReview = [];
+        foreach ($rows->getValue() as $row) {
+            $toReview[RowCast::int($row['media_title_id'] ?? null)][RowCast::string($row['service'] ?? null)] = RowCast::int($row['files'] ?? null);
+        }
+
+        return Result::successWithArray($toReview, 'Files to review counted.', LogLevel::Debug);
+    }
+
+    /**
      * The files of these series by season, and how many of a provider's episodes each season of the
      * order its rows hold lists.
      *

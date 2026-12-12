@@ -391,6 +391,8 @@ class EpisodeOrderReview
             // The files named for other episodes than Sonarr's only add a warning and the Sonarr panel to a card, so a failed read draws the cards without them.
             $namedOtherwise = $this->map->namedOtherwise($ids)->log($this->resultHandler, __METHOD__);
             $toRename = $this->map->namedOtherwiseFiles($ids)->log($this->resultHandler, __METHOD__);
+            // The files to review keep a panel from saying Not needed, so a failed read is logged and every order is counted as one with files to review.
+            $toReview = $this->review->filesToReview($ids)->log($this->resultHandler, __METHOD__);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
@@ -414,6 +416,7 @@ class EpisodeOrderReview
                     $keptReads[$titleId] ?? [],
                     $namedOtherwise->isSuccess() ? $namedOtherwise->getValue()[$titleId] ?? 0 : 0,
                     $toRename->isSuccess() ? count($toRename->getValue()[$titleId] ?? []) : 0,
+                    $toReview->isSuccess() ? $toReview->getValue()[$titleId] ?? [] : null,
                 );
             }
         }
@@ -1126,12 +1129,17 @@ class EpisodeOrderReview
      * @param list<int> $keptReads The connections whose only read of the series is the one Set Episode Order kept.
      * @param int $namedOtherwise The series' files named for other episodes than the ones Sonarr has them under, which no person decided.
      * @param int $toRename The series' files Rename in Sonarr covers, {@see FileNamedOtherwise}.
+     * @param array<string, int>|null $toReview The series' files to review by provider type, or null
+     *                                         where they could not be read, which counts one for each.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = [], int $namedOtherwise = 0, int $toRename = 0): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = [], int $namedOtherwise = 0, int $toRename = 0, ?array $toReview = []): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
-        $shown = $this->lines($row, $orders, $listed);
+        $shown = array_map(
+            static fn(EpisodeOrderLine $line): EpisodeOrderLine => $line->withSeriesToReview($toReview === null ? 1 : $toReview[$line->service] ?? 0),
+            $this->lines($row, $orders, $listed),
+        );
         ksort($onDisk);
         $order = RowCast::string($row['remote_episode_order_name'] ?? null);
         $newestFits = RowCast::nullableInt($row['newest_episode_fits'] ?? null);

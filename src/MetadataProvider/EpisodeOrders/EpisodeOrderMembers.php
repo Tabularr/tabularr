@@ -12,7 +12,8 @@ use App\MetadataProvider\Models\MetadataProviderEpisode;
 /**
  * The episodes of one order by their places in it, as `metadataprovider_episode_orders` stores
  * them: `[season, number, absolute, id]`, with the name and the date after the id where the row
- * keeps them.
+ * keeps them, which an Aired row does for each episode and any other row for an episode whose title
+ * Tabularr holds nowhere else.
  */
 final readonly class EpisodeOrderMembers
 {
@@ -54,10 +55,15 @@ final readonly class EpisodeOrderMembers
         return new self($order === EpisodeOrder::Absolute, $members);
     }
 
-    /** The members as stored, with the names and the dates where `$named`. */
-    public function toJson(bool $named): string
+    /**
+     * The members as stored, with the names and the dates where `$named`, and else with those of a
+     * member whose id is not among `$titled`, the episodes Tabularr holds a title of elsewhere.
+     *
+     * @param array<array-key, true>|null $titled By episode id, which PHP keys as an int where it is numeric. Null to keep no name.
+     */
+    public function toJson(bool $named, ?array $titled = null): string
     {
-        return Json::encodeValue(array_map(static fn(array $member): array => $named
+        return Json::encodeValue(array_map(static fn(array $member): array => $named || ($titled !== null && $member['name'] !== '' && !isset($titled[$member['id']]))
             ? [$member['season'], $member['number'], $member['absolute'], $member['id'], $member['name'], $member['date']]
             : [$member['season'], $member['number'], $member['absolute'], $member['id']], $this->members)) ?? '[]';
     }

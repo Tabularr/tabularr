@@ -43,7 +43,9 @@
  * still being fetched or set in Plex marks its spinner with `data-order-waiting`, and each such
  * card is drawn again in its own place when the run ends or a task ends, the body event
  * `task-run-ended` that app/mercure raises, open on the order it was open on, which its `hx-vals`
- * holds as `card_order`. The card is a live region, so the answer patches it in place and the
+ * holds as `card_order`. In the tab that started the run, the dialog draws the card of each series
+ * the run set once when it says the run ended, so the run's live update and its task's end leave
+ * that card alone, and the card is fetched once. The card is a live region, so the answer patches it in place and the
  * element that held the focus stays. The first card on the screen keeps its place, and a card moves
  * to the view it now belongs to only when the list is loaded again.
  * Until then it says where its series now belongs, from the group of its view, which its `hx-vals`
@@ -62,6 +64,44 @@ export const CARDS_EVENT = "episode-order-cards-redraw";
 
 /** The body event a Hide or an Unhide that took rows off the page raises. */
 export const REFILL_EVENT = "review-matches-refill";
+
+/**
+ * The body event Set Episode Order in Media Servers raises in its own tab when it queues a run,
+ * naming the series the run sets. The dialog raises {@link CARDS_EVENT} for them when the run ends.
+ */
+export const RUN_STARTED_EVENT = "episode-order-run-started";
+
+/**
+ * How many runs this tab started that set each series and whose end the dialog has not said yet,
+ * by title ID. The card of such a series is drawn once, when the dialog says the run ended, so the
+ * run's live update and the end of its task draw nothing of it, and each card is fetched once.
+ *
+ * @type {Map<string, number>}
+ */
+const drawnAtRunEnd = new Map();
+
+/**
+ * @param {Array<number|string>} titleIds
+ * @param {number} step 1 when a run starts, -1 when it ends.
+ */
+function countRuns(titleIds, step) {
+    for (const key of titleIds.map((id) => String(Number(id)))) {
+        const runs = (drawnAtRunEnd.get(key) ?? 0) + step;
+        if (runs > 0) {
+            drawnAtRunEnd.set(key, runs);
+        } else {
+            drawnAtRunEnd.delete(key);
+        }
+    }
+}
+
+/**
+ * @param {Array<number|string>} titleIds
+ * @returns {Array<number|string>} The titles whose card no run of this tab draws at its end.
+ */
+function notDrawnAtRunEnd(titleIds) {
+    return titleIds.filter((id) => !drawnAtRunEnd.has(String(Number(id))));
+}
 
 /**
  * @typedef {{ajax: (verb: string, url: string, options: object) => Promise<void>}} HtmxAjax
@@ -414,8 +454,9 @@ export function dropDecidedCards(event) {
     }
     if (detail.redraw === true) {
         const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
-        if (htmx && titleIds.some((id) => box.querySelector(`[data-match-title="${Number(id)}"]`) !== null)) {
-            redrawTitles(htmx, titleIds);
+        const drawn = notDrawnAtRunEnd(titleIds);
+        if (htmx && drawn.some((id) => box.querySelector(`[data-match-title="${Number(id)}"]`) !== null)) {
+            redrawTitles(htmx, drawn);
         }
         return;
     }
@@ -520,7 +561,7 @@ document.addEventListener("task-run-ended", () => {
     if (!htmx) {
         return;
     }
-    const waiting = episodeCards().filter((card) => card.querySelector("[data-order-waiting]") !== null);
+    const waiting = episodeCards(notDrawnAtRunEnd(episodeCards().map((card) => card.dataset.matchTitle ?? ""))).filter((card) => card.querySelector("[data-order-waiting]") !== null);
     for (const card of waiting) {
         void redrawCard(htmx, card);
     }
@@ -529,9 +570,14 @@ document.addEventListener("task-run-ended", () => {
     }
 });
 
+document.addEventListener(RUN_STARTED_EVENT, (event) => {
+    countRuns(event instanceof CustomEvent && Array.isArray(event.detail?.titleIds) ? event.detail.titleIds : [], 1);
+});
+
 document.addEventListener(CARDS_EVENT, (event) => {
     const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
     const titleIds = event instanceof CustomEvent && Array.isArray(event.detail?.titleIds) ? event.detail.titleIds : [];
+    countRuns(titleIds, -1);
     if (htmx) {
         redrawTitles(htmx, titleIds);
     }

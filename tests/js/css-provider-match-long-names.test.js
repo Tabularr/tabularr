@@ -45,9 +45,9 @@ describe("a provider's record name on Metadata Matches", () => {
     });
 });
 
-describe("an episode order's name in a way out on Episode Matching", () => {
-    it("breaks a word with no spaces in the way's heading, so the heading never runs under its buttons or past the card", () => {
-        const name = declared(".pm-way__name");
+describe("the file name of a file without an episode number on Episode Matching", () => {
+    it("breaks a word with no spaces, so the name never runs past the card", () => {
+        const name = declared(".pm-unnumbered__name");
 
         expect(name["overflow-wrap"]).toBe("anywhere");
     });

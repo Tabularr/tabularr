@@ -38,15 +38,17 @@ class WrongEpisodeReview
     }
 
     /**
-     * What each media server shows of each of these series, counting the kinds that are on, for
-     * the line under each series on Metadata Matches' Episode Matching area.
+     * What each media server shows of each of these series, for the season table's cells of an
+     * Episode Matching card and the panels under it. Every kind counts, whatever Settings turns on,
+     * and so does a file a person hid, because those choose what the lists and the notifications
+     * name, while a cell says what the server shows.
      *
      * @param list<int> $titleIds
      * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials: int, unknown: int}>>> By series.
      */
     public function seriesOnServers(array $titleIds): Result
     {
-        return $this->shown->seriesOnServers($titleIds, $this->kinds());
+        return $this->shown->seriesOnServers($titleIds);
     }
 
     /**
