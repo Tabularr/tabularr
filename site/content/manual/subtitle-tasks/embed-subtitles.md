@@ -22,9 +22,9 @@ The task reads each file's language and type from its name, as `Show - S01E01.en
 
 ## How it works
 
-A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library is read from the disk.
-
 <!-- task:summary 22da6dcb -->
+
+A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library is read from the disk.
 
 1. It takes each MKV and MP4 of the run. Another container is skipped unless *Convert Video to MKV* is on.
 2. It finds the subtitle files beside the video that share its name and have an extension of *Subtitle Formats to Embed*. A VobSub `.idx` is embedded with its `.sub`.
