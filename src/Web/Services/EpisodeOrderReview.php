@@ -387,7 +387,6 @@ class EpisodeOrderReview
             $plexmatchOff = $this->plexmatchOff($ids);
             $keptReads = $this->keptReads($apps->isSuccess() ? $apps->getValue() : []);
             // The files named for other episodes than Sonarr's only add a warning and the Sonarr panel to a card, so a failed read draws the cards without them.
-            $namedOtherwise = $this->map->namedOtherwise($ids)->log($this->resultHandler, __METHOD__);
             $toRename = $this->map->namedOtherwiseFiles($ids)->log($this->resultHandler, __METHOD__);
             // The files to review keep a panel from saying Not needed, so a failed read is logged and every order is counted as one with files to review.
             $toReview = $this->review->filesToReview($ids)->log($this->resultHandler, __METHOD__);
@@ -414,7 +413,7 @@ class EpisodeOrderReview
                     $hints[$titleId] ?? '',
                     $plexmatchOff[$titleId] ?? '',
                     $keptReads[$titleId] ?? [],
-                    $namedOtherwise->isSuccess() ? $namedOtherwise->getValue()[$titleId] ?? 0 : 0,
+                    $toRename->isSuccess() ? count($toRename->getValue()[$titleId] ?? []) : 0,
                     $toRename->isSuccess() ? count($toRename->getValue()[$titleId] ?? []) : 0,
                     $toReview->isSuccess() ? $toReview->getValue()[$titleId] ?? [] : null,
                     $byNumber->isSuccess() ? $byNumber->getValue()[$titleId] ?? [] : null,
@@ -1095,8 +1094,8 @@ class EpisodeOrderReview
      * @param string $hintsOrder The Plex order of the hints of the `.plexmatch` Tabularr wrote for the series, '' for none.
      * @param string $plexmatchOff Why the last run of Write .plexmatch Files found no line for the series, '' for none.
      * @param list<int> $keptReads The connections whose only read of the series is the one Set Episode Order kept.
-     * @param int $namedOtherwise The series' files named for other episodes than the ones Sonarr has them under, which no person decided.
-     * @param int $toRename The series' files Rename in Sonarr covers, {@see FileNamedOtherwise}.
+     * @param int $namedOtherwise The series' files named for other episodes than the ones Sonarr has them under, {@see FileNamedOtherwise}.
+     * @param int $toRename The series' files Rename in Sonarr covers, which are the same files.
      * @param array<string, int>|null $toReview The series' files to review by provider type, or null
      *                                         where they could not be read, which counts one for each.
      * @param array<string, int>|null $byNumber The series' files to review that only their episode number

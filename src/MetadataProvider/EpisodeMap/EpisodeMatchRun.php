@@ -1060,15 +1060,17 @@ final class EpisodeMatchRun
 
     /**
      * The words a file name gives after its number, without the release's tags, its group, and the
-     * extension, as "Bo Fight" of `Happy Endings - S01E02 - [Bluray-1080p] - Bo Fight -GROUP.mkv`. An
-     * absolute number or a year that stands before the title on its own, as `S18E44 - 987 - A Dream
-     * Encounter!` and `S01E004 - 1982 - The Chopper` have, is no part of it.
+     * extension, as "Bo Fight" of `Happy Endings - S01E02 - [Bluray-1080p] - Bo Fight -GROUP.mkv`. The
+     * group follows a dash with no space after it, and its name may hold an underscore, a dash, or a
+     * second word, as `-Koten_Gars`, `-F-R`, and `-cYpHer HONE` do. An absolute number or a year that
+     * stands before the title on its own, as `S18E44 - 987 - A Dream Encounter!` and
+     * `S01E004 - 1982 - The Chopper` have, is no part of it.
      */
     public static function titleText(string $fileName): string
     {
         $tail = self::withoutRelease(preg_split('/s\d{1,4}e\d{1,4}(?:[-e]+\d{1,4})*/i', $fileName, 2)[1] ?? '');
         $tail = preg_replace('/\.\w{2,4}$/', '', rtrim($tail)) ?? $tail;
-        $tail = preg_replace('/\s-[\p{L}\p{N}]+$/u', '', rtrim($tail)) ?? $tail;
+        $tail = preg_replace('/\s-[\p{L}\p{N}][^\s]*(?:\s[\p{L}\p{N}][^\s]*)?$/u', '', rtrim($tail)) ?? $tail;
 
         return trim(preg_replace('/^[\s._-]*(?:\d{1,4}\s+-\s+(?:[\s._-]*-\s+)?)?/', '', $tail) ?? $tail);
     }

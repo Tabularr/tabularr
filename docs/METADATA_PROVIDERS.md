@@ -1111,26 +1111,38 @@ aside. A file whose name names nothing, and a media server alone, never overrule
 numbers a file without a name in the order of its library, which is TMDB's after December 3, 2026,
 and may be another than the file's.
 
-Such a match is never Sure where the file's own name is unlike the name Sonarr gives its episode,
-because Sonarr names a file when it imports it and never renames it on its own. The name is then out
-of date after TVDB renamed or reordered its episodes, or Sonarr filed the file under the wrong
-episode, and only watching the file tells which. `EpisodeMatchRun::overrule()` returns those entries
+Such a match is never Sure where the file's own name is unlike the name Sonarr gives its episode.
+Sonarr names a file when it imports it and never renames it on its own, so the name is out of date
+after TVDB renamed or reordered its episodes, and Rename in Sonarr gives the file the name of the
+episode Sonarr has it on. `EpisodeMatchRun::overrule()` returns those entries
 as `$disputed`, and their match is a review until a person answers it in Choose Episodes. Mojo
 Swoptops keeps its Sure matches, because each file's name is Sonarr's own name of its episode and only
 Sonarr's date of it differs. An undecided match counts as Not known everywhere: the guard's
 `ShownEpisodeRepository::KNOWN` leaves out a review with `Sonarr Differs`, and `HeldEpisodeRepository`
 names both episodes, so neither a card nor Set Episode Order judges the file by a name no one has
-checked. `EpisodeMapRepository::namedOtherwise()` counts those files for the warning on a series'
-card, and `playable()` gives Compare Episodes and Choose Episodes the file their Play button opens.
+checked. `playable()` gives Compare Episodes and Choose Episodes the file their Play button opens.
 
-`EpisodeMapRepository::namedOtherwiseFiles()` gives Rename in Sonarr, the dialog that the button beside the
-card's warning of files named for other episodes opens, the files whose names it may change, as `FileNamedOtherwise`: a file no person decided, a file
-a person said holds Sonarr's episode, and a file a person said holds another episode, which carries
-that episode's name. Tabularr does not store which file Sonarr holds under each episode, so
-`RenameInSonarr` asks Sonarr's rename preview when the dialog opens and lists a file of another
-episode only where the name Sonarr gives it, or the name it keeps, names that episode, because Sonarr
-has it there only once a person moved it in Manage Episodes. Rename starts Rename Files in Media
-Manager on the listed files by `media_file_ids`, and nothing on a page load asks Sonarr.
+`EpisodeMapRepository::namedOtherwiseFiles()` gives the card's warning of files named for other
+episodes its count, and Rename in Sonarr, the dialog the button beside that warning opens, its files,
+as `FileNamedOtherwise`. It reads the names alone, whatever the file's matches say, because the
+episode Sonarr has a file on is the check: each live file Sonarr manages, which a `mediamanager_files`
+row of a connection in use says, whose file name's episode title, by `EpisodeMatchRun::titleText()`,
+disagrees with Sonarr's titles of the episodes the file holds, by `EpisodeTitleAgreement`. That one
+comparison also gives the Same chips and the rename sentence of the dialog of the files a media server
+shows wrong, so a cell that reads Same never stands beside an offer to rename. Two titles disagree
+when their words differ. Letter case, punctuation, colons, spacing, and accents do not count, because
+Sonarr's naming writes a colon as a spaced dash or a dash between dots, "&", "+", and "and" read alike
+between the titles of a file of several episodes, and a part number reads alike in parentheses, after
+"Part", or alone. A title cut short agrees with the title it starts, with "..." at its end or none,
+because Tabularr's file name shortener writes "..." and Sonarr's {Episode Title:N} cuts a title. A file
+whose name gives no title, an episode Sonarr gives no title, and a file Sonarr does not manage are
+never counted. `RenameInSonarr` asks Sonarr's rename preview when the dialog opens and lists each
+file with the name Sonarr gives it, or keeps. Rename starts Rename Files in Media Manager on the
+listed files by `media_file_ids`, and nothing on a page load asks Sonarr. When a run of that task
+renamed a file, `KeptOrderRepository::forgetSeriesOf()` forgets every media server's kept read of the
+file's series, because the read names the files by their old names, and a media server sync forgets a
+kept read through `MediaServerKeptReadWatch` when it sees a file of the series at a path the read does
+not hold, as after Sonarr renamed the file on its own.
 
 A file's own episode title, the words after its number with the release's tags taken off, decides
 its match where it names exactly one of the provider's episodes, by the same name or one at least

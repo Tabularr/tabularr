@@ -116,7 +116,8 @@ final class ServerShowsWrongRowTest extends TestCase
         $html = self::dialog($preview);
         self::assertStringContainsString('<thead><tr><th>File</th><th>Title in Filename</th><th>Sonarr</th><th>Plex</th><th>Shown in Plex as</th></tr></thead>', $html);
         self::assertStringNotContainsString(' or ', strip_tags((string) preg_replace('~<div class="callout.*~s', '', $html)), 'No cell joins names with or.');
-        self::assertStringContainsString('The file names and Sonarr name different episodes for some of these files, so Tabularr cannot tell which episode they hold. Rename them in Sonarr first.', $html);
+        self::assertStringContainsString(ServerShowsWrongRow::OUT_OF_DATE, $html);
+        self::assertStringNotContainsString('cannot tell', $html, 'Sonarr has the file on its episode, so Tabularr knows which one the file holds.');
         self::assertStringContainsString('hx-get="/partials/title/1/rename-in-sonarr" hx-target="#task-log-modal-anchor" hx-swap="innerHTML"', $html);
         self::assertStringNotContainsString('data-server-shows-to-check', $html, 'A file Sonarr names otherwise is renamed first, so no sentence sends it to Choose Episodes.');
         self::assertStringNotContainsString('wait for a person', $html);
@@ -164,6 +165,43 @@ final class ServerShowsWrongRowTest extends TestCase
         self::assertTrue($row('Maris Returns (1)', 'Maris Returns 1')->sonarrSame());
         self::assertSame([false, true], [$row('Maris Returns 1', 'Maris Returns (2)')->sonarrSame(), $row('Maris Returns 1', 'Maris Returns (2)')->sonarrDiffers()]);
         self::assertFalse($row('Engineering Disasters 2', 'Engineering Disasters 3')->sonarrSame());
+    }
+
+    /**
+     * Found on 2026-12-12: the Same chips and the sentence that ends in Rename in Sonarr compared the
+     * titles by how alike they were, so a title one word off from Sonarr's read Same beside the card's
+     * offer to rename it, and a generic title of Sonarr's, such as "Episode 1", never differed. They
+     * compare by the rule Rename in Sonarr counts the files by: the words count, and letter case,
+     * punctuation, spacing, and a title cut short do not.
+     */
+    public function testTheSameChipsAndTheRenameSentenceCompareTitlesByTheRuleRenameInSonarrCountsBy(): void
+    {
+        $row = static fn(string $file, string $sonarr, string $shows): ServerShowsWrongRow => new ServerShowsWrongRow('S01E01', $file, $sonarr, $shows, 'Wrong episode', 'TV');
+        $marks = static fn(ServerShowsWrongRow $row): array => [$row->sonarrSame(), $row->serverSame(), $row->sonarrDiffers()];
+
+        self::assertSame([false, false, true], $marks($row('The Quicksand Girlfriends', 'The Quicksand Girlfriend', 'The Quicksand Girlfriend')));
+        self::assertSame([true, true, false], $marks($row('Star Trek - The Cage', 'Star Trek: The Cage', 'STAR TREK THE CAGE')));
+        self::assertSame([true, true, false], $marks($row('The Unbearable Lightness of...', 'The Unbearable Lightness of Being Leonard', 'The Unbearable Lightness of Being Leonard')));
+        self::assertSame([false, false, true], $marks($row('Pilot', 'Episode 1', 'Episode 1')));
+    }
+
+    /**
+     * A file of two episodes is listed once, and Sonarr's column says Same where the file name gives
+     * Sonarr's titles of both episodes, joined as Sonarr joins them.
+     */
+    public function testAFileOfTwoEpisodesIsComparedWithSonarrsTitlesOfBoth(): void
+    {
+        $show = new ServerShow('70', 'plex://show/1', 'Some Show', 2024, '7', 'TV', 'tmdbAiring', [], '', null, 1);
+        $path = ['/tv/Some Show - S01E01-E02 - Gold + Silver.mkv'];
+        $gold = new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'Copper', ids: ['tmdb' => ['9']], paths: $path);
+        $silver = new ServerEpisode('e2', 1, 2, 'plex://episode/2', 'Silver', ids: ['tmdb' => ['2']], paths: $path);
+        $plan = new EpisodeOrderPlan(1, [$show], 'tmdbAiring', ['70' => [
+            new PlannedEpisode($gold, new HeldEpisode('Gold', ['Gold'], [], ['tmdb' => ['1']], 1, provedIds: ['tmdb' => ['1']], sonarrName: 'Gold', entryId: 1010), $gold, []),
+            new PlannedEpisode($silver, new HeldEpisode('Silver', ['Silver'], [], ['tmdb' => ['2']], 1, provedIds: ['tmdb' => ['2']], sonarrName: 'Silver', entryId: 1011), $silver, []),
+        ]]);
+
+        $rows = ServerShowsWrongRow::allOf(new OrderPreview(1, 'Some Show', [$show], 'tmdbAiring', '', $plan));
+        self::assertSame([['Gold + Silver', 'Gold', true, false]], array_map(static fn(ServerShowsWrongRow $row): array => [$row->fileTitle, $row->sonarr, $row->sonarrSame(), $row->sonarrDiffers()], $rows));
     }
 
     /**

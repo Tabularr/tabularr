@@ -1109,6 +1109,7 @@ final class MediaServerSyncPipelineTest extends TestCase
             new \App\Library\Files\MediaWriteTransaction($database, $logger, $factory),
             new ResultHandler($logger),
             $logger,
+            new \Tests\Support\MediaServer\NoKeptOrderReads(),
         );
         $adapter = self::createStub(\App\MediaServer\Sync\MediaServerSyncAdapter::class);
         $adapter->method('openWalk')->willReturn(new stdClass());
@@ -1198,6 +1199,7 @@ final class MediaServerSyncPipelineTest extends TestCase
             new \App\Library\Files\MediaWriteTransaction($this->mainDatabase(), $logger, new SqliteRunnerFactory()),
             new ResultHandler($logger),
             $logger,
+            new \Tests\Support\MediaServer\NoKeptOrderReads(),
         );
         $adapter = self::createStub(\App\MediaServer\Sync\MediaServerSyncAdapter::class);
         $adapter->method('openWalk')->willReturn(new stdClass());

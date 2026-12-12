@@ -16,7 +16,6 @@ use App\MediaManager\MediaManagerTitles;
 use App\MediaManager\Models\MediaManagerRenameAdjustments;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
-use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
 use App\MetadataProvider\EpisodeMap\FileNamedOtherwise;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -30,10 +29,9 @@ use App\Web\Presenters\RenameInSonarrRow;
  * episodes than the ones it has them under, read from Sonarr's own rename preview, and Rename Files
  * in Media Manager started on those files alone.
  *
- * A file a person decided holds another episode than Sonarr's is listed only once Sonarr has it
- * under that episode, which the name Sonarr gives it tells, because a person moves it there in
- * Sonarr's Manage Episodes, and renaming it before would give it the name of the wrong episode.
- * Opening the dialog asks Sonarr once, and a page asks it nothing.
+ * Sonarr's placement of each file is the check, so every file whose name is out of date is listed
+ * with the name Sonarr gives its episode, whatever a person answered about it. Opening the dialog
+ * asks Sonarr once, and a page asks it nothing.
  */
 final readonly class RenameInSonarr
 {
@@ -84,10 +82,6 @@ final readonly class RenameInSonarr
         foreach ($files->getValue() as $file) {
             $rename = $plan->getValue()[$file->path] ?? null;
             $newName = $rename === null ? '' : ($rename->skipReason === null ? basename(str_replace('\\', '/', $rename->newPath)) : '');
-            // A file a person decided holds another episode waits until Sonarr has it there, which the name Sonarr gives it says.
-            if ($file->chosen !== '' && !EpisodeMatchRun::sameEpisodeName($file->chosen, EpisodeMatchRun::titleText($newName !== '' ? $newName : $file->fileName))) {
-                continue;
-            }
             $rows[] = new RenameInSonarrRow($file->fileId, $file->fileName, $newName, $rename !== null ? $rename->skipReason ?? '' : '');
         }
 
@@ -97,11 +91,9 @@ final readonly class RenameInSonarr
     /**
      * Starts Rename Files in Media Manager on these files of the series, among those the dialog
      * would list now, never on another file of it. It asks Sonarr again, because the list the
-     * person saw can be older than a decision made since in another tab, and a file decided to hold
-     * another episode than the one Sonarr has it under would take the name of the wrong episode.
-     * The task checks each file again when it runs, because it may wait in the queue, see
-     * {@see RenameFilesInMediaManager}. The answer holds the files queued and how many of the
-     * files asked for were left out, so the dialog can say so, because it no longer shows its list.
+     * person saw can be older than a change made in Sonarr since. The answer holds the files queued
+     * and how many of the files asked for were left out, so the dialog can say so, because it no
+     * longer shows its list.
      *
      * @param list<int> $fileIds
      * @return Result<array{queued: list<int>, left: int}>
