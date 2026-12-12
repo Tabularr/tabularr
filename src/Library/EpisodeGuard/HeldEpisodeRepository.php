@@ -88,7 +88,7 @@ class HeldEpisodeRepository
      *
      * @return Result<array<string, list<HeldEpisode>>> by path
      */
-    private function ofTitle(int $titleId): Result
+    public function ofTitle(int $titleId): Result
     {
         /* sql-identifier: entryWinningIdSubquery() and listsFile() are literal SQL */
         $files = $this->runner->fetchAll(
