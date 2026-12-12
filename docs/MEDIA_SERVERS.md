@@ -1311,10 +1311,12 @@ while another step shows, so Back keeps its scroll and every check and choice.
   never keeps a change, and never offers an Undo, under another show. `EpisodeOrderPlanner::shows()`
   asks `OrderTarget::stillHolds()` of each show it reads, which compares the TMDB and TVDB IDs the
   server gives the show now with the ones the sync stored on the series' item in
-  `mediaserver_entries` (`OrderTargetRepository::rows()`). One ID that agrees keeps the item, and IDs
-  that all differ refuse the series, which the run's row says. Where no ID can be compared, Plex's GUID
-  tells it, because Plex gives an item matched again the GUID of the other show, while Jellyfin and
-  Emby number episodes by their files and give a show no GUID of its own, so their IDs alone tell it.
+  `mediaserver_entries` (`OrderTargetRepository::rows()`). A Plex show whose GUID is now another
+  `plex://` GUID was matched again, even while its IDs agree, because Plex 1.43 on the lab kept the
+  TMDB and TVDB IDs of the show before until it read the new show's metadata. Otherwise one ID that
+  agrees keeps the item, and IDs that all differ refuse the series, which the run's row says.
+  Jellyfin and Emby number episodes by their files and give a show no GUID of its own, so their IDs
+  alone tell it.
   The read the dialog keeps stores the IDs too (`KeptOrderJson`), so the dialog and the run agree.
 
 ### Jellyfin and Emby display orders

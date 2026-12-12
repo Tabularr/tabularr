@@ -38,10 +38,12 @@ final readonly class OrderTarget
 
     /**
      * Whether the server's show is still the item Tabularr holds under this series, rather than an
-     * item a person matched to another show since the last read. An ID of TMDB or TheTVDB that both
-     * hold and that agrees keeps it, and IDs that both hold and that all differ say it moved, as the
-     * rule of an item that matched another work reads them. Where no ID can be compared, a Plex show
-     * keeps it while its GUID is the one stored, because Plex gives an item matched again a new GUID.
+     * item a person matched to another show since the last read. A Plex show whose GUID is now
+     * another GUID of the same agent was matched again, whatever its IDs say, because Plex keeps the
+     * IDs of the show before until it reads the new show's metadata. Otherwise an ID of TMDB or
+     * TheTVDB that both hold and that agrees keeps it, as when a provider merged one ID of a show
+     * into another, and IDs that both hold and that all differ say it moved, as the rule of an item that matched
+     * another work reads them. Where no ID can be compared, a GUID that changed says it moved.
      * Jellyfin and Emby give an item no GUID of its own, so there the IDs alone tell it. A show the
      * last read stored nothing of, as another library's item of the same show, says nothing.
      */
@@ -50,6 +52,10 @@ final readonly class OrderTarget
         $stored = $this->items[$show->remoteId] ?? null;
         if ($stored === null) {
             return true;
+        }
+        $known = !$show->numbersByFile && $stored['guid'] !== '' && $show->guid !== '';
+        if ($known && $stored['guid'] !== $show->guid && self::agentOf($stored['guid']) === self::agentOf($show->guid)) {
+            return false;
         }
         $compared = false;
         foreach ($stored['ids'] as $scheme => $id) {
@@ -62,11 +68,16 @@ final readonly class OrderTarget
             }
             $compared = true;
         }
-        if ($compared) {
-            return false;
-        }
 
-        return $show->numbersByFile || $stored['guid'] === '' || $show->guid === '' || $stored['guid'] === $show->guid;
+        return !$compared && (!$known || $stored['guid'] === $show->guid);
+    }
+
+    /** The agent a GUID names, such as `plex` for `plex://show/...`, or the whole GUID where it names none. */
+    private static function agentOf(string $guid): string
+    {
+        $at = strpos($guid, '://');
+
+        return $at === false ? $guid : substr($guid, 0, $at);
     }
 
     /** Whether a provider says the series goes on, so new episodes still come. */
