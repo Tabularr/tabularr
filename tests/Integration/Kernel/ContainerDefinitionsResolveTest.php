@@ -277,7 +277,7 @@ final class ContainerDefinitionsResolveTest extends TestCase
     /**
      * Optional collaborators found null in production by the test above that belong to other
      * work, each with what wiring it would change. Wiring one turns on a step that has never run in
-     * production, which the owner of that code measures first. An entry here is removed when its
+     * production, so it is measured before it is wired. An entry here is removed when its
      * definition names the parameter.
      *
      * @return array<string, string>
