@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Config\Model\MediaKind;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -68,8 +69,9 @@ readonly class MetadataChoiceEditor
             return $changes;
         }
         $first = $titles[(int) array_key_first($titles)];
-        // One series opens its card on Episode Matching, where its order is changed, so only then is its place read.
-        $places = count($titles) === 1 && isset($orders[$first->id]) ? $this->places->of([$first->id])->log($this->resultHandler, __METHOD__) : null;
+        // One series opens its card on Episode Matching, where its order is changed, so only then is
+        // its place read, whether or not a provider Tabularr can use offers an order of it.
+        $places = count($titles) === 1 && $first->kind === MediaKind::Series ? $this->places->of([$first->id])->log($this->resultHandler, __METHOD__) : null;
 
         return Result::successWithObject(new MetadataChoicesDialog(
             array_keys($titles),

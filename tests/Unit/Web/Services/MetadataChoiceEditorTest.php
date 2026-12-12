@@ -140,7 +140,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
 
     public function testOneSeriesShowsItsFieldsAndWhereEachDefaultComesFrom(): void
     {
-        $dialog = $this->editor()->dialog([1]);
+        $dialog = $this->editor(place: EpisodeMatchingPlace::of('', 'Show', 2020, '10', ''))->dialog([1]);
         self::assertTrue($dialog->isSuccess(), $dialog->getMessage());
         $shown = $dialog->getValue();
 
@@ -419,6 +419,25 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame(['', EpisodeMatchingPlace::NOT_LISTED], [$unlisted['url'] ?? null, $unlisted['why'] ?? null]);
     }
 
+    /**
+     * The button that opens a series' card depends on Episode Matching listing the series and on
+     * nothing else, so one series that a view lists shows its Episode Order row with Open in
+     * Episode Matching although no provider Tabularr can use offers an order of it, and one that no
+     * view lists and no provider holds keeps the dialog it had.
+     */
+    public function testOneSeriesThatAViewListsOpensItsCardThoughNoProviderOffersAnOrder(): void
+    {
+        $fields = $this->editor()->dialog([1])->getValue()->fields;
+
+        self::assertSame(['first_source', 'episode_order', 'language', 'certification_country', 'original_title'], array_column($fields, 'part'));
+        $shown = $fields[1]['shown'] ?? [];
+        self::assertSame(['', '/metadata-matches/episodes?view=orders&group=needs&q=tmdb-10', ''], [$shown['name'] ?? null, $shown['url'] ?? null, $shown['why'] ?? null]);
+
+        $unlisted = $this->editor(place: EpisodeMatchingPlace::of('', 'Show', 2020, '10', ''))->dialog([1])->getValue()->fields;
+        self::assertSame(['first_source', 'language', 'certification_country', 'original_title'], array_column($unlisted, 'part'));
+        self::assertNotContains('episode_order', array_column($this->editor()->dialog([2])->getValue()->fields, 'part'), 'A movie has no episodes.');
+    }
+
     public function testASavedOrderPutsItsProviderFirstAndFetchesTheSeriesAgain(): void
     {
         $this->offerOrders(1);
@@ -504,7 +523,8 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
     public function testALibraryPathsChoicesAreTheDefaultsOfItsTitles(): void
     {
         $this->paths = [new LibraryPath('/tv', 'series', 1, null, false, metadataSource: 'themoviedb', providerLanguage: 'ja-JP', useOriginalTitle: true)];
-        $shown = $this->editor()->dialog([1])->getValue();
+        // No view lists the series, so it shows no Episode Order row beside these fields.
+        $shown = $this->editor(place: EpisodeMatchingPlace::of('', 'Show', 2020, '10', ''))->dialog([1])->getValue();
 
         self::assertSame(
             [

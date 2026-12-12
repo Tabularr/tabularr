@@ -1696,11 +1696,12 @@ rules. They are the law of the card, and none is reopened.
   the season table, then an action in a panel under the table.
 - Outside its card nothing sets one series' order. The Edit submenu of the title panel's menu and of
   the right-click menu of one series' rows, the Metadata Choices dialog of one series, and each
-  card of Compare: Different Seasons offer Open in Episode Matching instead, which opens the view of
-  the group the series is in with the series found by its TMDB ID, else its TheTVDB ID, else its
-  title and year, as `EpisodeMatchingPlace` builds it from the groups `EpisodeMatchingPlaces` reads,
-  the ones the views read. A series in no group a view lists gets the sentence
-  `EpisodeMatchingPlace::NOT_LISTED` in the button's place. The Metadata Choices routes refuse an
+  card of Compare: Different Seasons offer Open in Episode Matching instead, for every series and
+  whether or not a media server holds it, because the button depends on Episode Matching alone. It
+  opens the view of the group the series is in with the series found by its TMDB ID, else its
+  TheTVDB ID, else its title and year, as `EpisodeMatchingPlace` builds it from the groups
+  `EpisodeMatchingPlaces` reads, the ones the views read. A series in no group a view lists gets the
+  sentence `EpisodeMatchingPlace::NOT_LISTED` in the button's place. The Metadata Choices routes refuse an
   episode order posted for one title, and the dialog shows that series' order as text, with the
   chosen order as the field's value, which Set in Tabularr reads to put an order back on Undo. What
   sets many series at once stays: Set Episode Order… and Undo All… on a group's toolbar, Undo…

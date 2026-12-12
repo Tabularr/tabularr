@@ -2758,6 +2758,35 @@ describe('the title rows of a right-click menu', () => {
         expect(document.querySelector('#set-episode-order-modal')).toBeNull();
     });
 
+    /**
+     * A button that opens a series' card never depends on a media server holding the series, so the
+     * one series of a menu that no media server holds opens its card too.
+     */
+    it('opens the card of one series that no media server holds', async () => {
+        const place = {url: '/metadata-matches/episodes?view=orders&group=switch&q=tmdb-95396', tooltip: 'Opens Episode: No Match'};
+        answer({rows: [episode], titles: [{...severance, episode_orders: false, episode_matching: place}], member: 'Episode'});
+
+        showContextMenu(20, 20, [7], 'E09.mkv');
+        await vi.waitFor(() => expect(document.querySelector('[data-title-slot]')).toBeNull());
+
+        const edit = submenuLabels('Edit');
+        expect(edit).toContain('Open in Episode Matching');
+        expect(edit).not.toContain('Set Episode Order in Media Servers…');
+        expect(/** @type {HTMLElement} */ (document.querySelector('[data-action="open-episode-matching"]')).dataset.url).toBe(place.url);
+    });
+
+    /** Of two series, one a media server holds, neither is the menu's one series, so neither row shows. */
+    it('offers no episode order row for two series when a media server holds only one', async () => {
+        answer({rows: [episode], titles: [{...severance, episode_orders: true}, {...severance, id: 51, name: 'Pluribus', episode_orders: false}], member: 'Episode'});
+
+        showContextMenu(20, 20, [7], 'E09.mkv');
+        await vi.waitFor(() => expect(document.querySelector('[data-title-slot]')).toBeNull());
+
+        const edit = submenuLabels('Edit');
+        expect(edit).not.toContain('Open in Episode Matching');
+        expect(edit).not.toContain('Set Episode Order in Media Servers…');
+    });
+
     /** A series that no view of Episode Matching lists gets no row, and a note says why. */
     it('says why one series that Episode Matching does not list has no Open in Episode Matching', async () => {
         const why = 'Episode Matching does not list this series yet, because Tabularr has not compared its files with the episode orders of TMDB and TVDB.';
