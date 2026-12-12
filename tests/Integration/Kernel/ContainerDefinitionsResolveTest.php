@@ -276,17 +276,17 @@ final class ContainerDefinitionsResolveTest extends TestCase
 
     /**
      * Optional collaborators found null in production by the test above that belong to other
-     * work, each with the private OPEN_PICKS row that names it. Wiring one turns on a step that
-     * has never run in production, which its owner measures first. An entry here is removed when
-     * its definition names the parameter.
+     * work, each with what wiring it would change. Wiring one turns on a step that has never run in
+     * production, which the owner of that code measures first. An entry here is removed when its
+     * definition names the parameter.
      *
      * @return array<string, string>
      */
     private function leftForTheirOwners(): array
     {
         return [
-            'App\Library\Scanner\ScanEnrichmentRunner::$metadataProviderDueTitles' => '549-REVIEW-STATUS-FIXES-AND-FOLDER-VALUES 1',
-            'App\Library\Scanner\ScanEnrichmentRunner::$mediaFileScopeRepository' => '549-REVIEW-STATUS-FIXES-AND-FOLDER-VALUES 1',
+            'App\Library\Scanner\ScanEnrichmentRunner::$metadataProviderDueTitles' => 'A scan would size its progress bar by each metadata provider\'s fetches before that pass, which no install has done yet.',
+            'App\Library\Scanner\ScanEnrichmentRunner::$mediaFileScopeRepository' => 'A scan that takes up an interrupted scan\'s merge would count the library\'s files when it sizes the memory of the scanning process, which no install has done yet.',
         ];
     }
 
