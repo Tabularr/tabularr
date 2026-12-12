@@ -35,7 +35,8 @@ use App\Web\Presenters\ViewEscape;
  * all, as Emby shows each file by its file name. Last comes what puts the files the server shows
  * wrong right, where Tabularr knows, naming only those files where the list holds files that are not
  * known too, and the title says which of the two the list holds. An empty list says the server shows
- * every file right only where the read found every file on disk on the server. It reads this one
+ * every file right only where the read found every file on disk on the server, and the title then says
+ * the same, or that files are missing, so the title never says the opposite of the body. It reads this one
  * series on this one server when it opens, changes nothing, and closes from its header like every
  * dialog that only shows something, because only Set Episode Order changes an order, and a card
  * changes one through the panels under its season table. Its buttons only open another dialog.
@@ -55,7 +56,9 @@ $several = count(array_unique(array_map(static fn(ServerShowsWrongRow $row): str
 // Sonarr's column stands where Sonarr has a record of some file, because a series Sonarr does not manage has nothing to compare there.
 $managed = array_any($all, static fn(ServerShowsWrongRow $row): bool => $row->sonarr !== null);
 $server = $serverName !== '' ? $serverName : $typeLabel;
-$title = ServerShowsWrongRow::title($rows, $typeLabel);
+$title = ServerShowsWrongRow::title($rows, $typeLabel, $preview);
+// The title's icon says the same as the title: a check where the server shows every file right, a warning otherwise.
+$titleIcon = $rows === [] && $preview->problem === '' && $preview->plan !== null && $preview->plan->notHeld === 0 ? Icon::StatusSuccess : Icon::StatusWarning;
 $unknown = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->shownAs === ServerShowsWrongRow::NOT_KNOWN && $row->why === '');
 // A Not known file with no other reason is one the server shows by no episode ID, as Emby shows each file by its file name.
 $noIds = count(array_filter($rows, static fn(ServerShowsWrongRow $row): bool => $row->shownAs === ServerShowsWrongRow::NOT_KNOWN && $row->why === ''));
@@ -87,13 +90,13 @@ $same = Badge::html('Same', BadgeTone::Muted, small: true, attributes: ['data-sa
     <div class="modal-content modal-size--wide" role="dialog" aria-modal="true" aria-labelledby="server-shows-wrong-title">
         <?php if ($art !== null): ?>
             <?php
-            $artTitleHtml = ModalChrome::title($title, Icon::StatusWarning, 'server-shows-wrong-title');
+            $artTitleHtml = ModalChrome::title($title, $titleIcon, 'server-shows-wrong-title');
             $artActionsHtml = ModalChrome::help(HelpDialog::ServerShowsWrong, $helpTopics ?? null) . ModalChrome::close('Close', ['data-action' => 'modal.remove']);
             require __DIR__ . '/modal-art-header.php';
             ?>
         <?php else: ?>
             <div class="modal-header">
-                <?= ModalChrome::title($title, Icon::StatusWarning, 'server-shows-wrong-title') ?>
+                <?= ModalChrome::title($title, $titleIcon, 'server-shows-wrong-title') ?>
                 <div class="modal-header__actions">
                     <?= ModalChrome::help(HelpDialog::ServerShowsWrong, $helpTopics ?? null) ?>
                     <?= ModalChrome::close('Close', ['data-action' => 'modal.remove']) ?>

@@ -175,7 +175,7 @@ A warning on a series' card says how many of its files are named for other episo
 
 ### Files a media server shows wrong
 
-A media server's count in a card's season table, such as "21 wrong", "1 missing", or "13 not known", and the server's line in the blue note under the series' title open a dialog named for the server, such as "Files Jellyfin Shows Wrong", or "Files Tabularr Cannot Check in Jellyfin" when every file it lists is *Not known*. It lists the files in the order the server shows the series in now, and the file's name is what everything else is compared with:
+A media server's count in a card's season table, such as "21 wrong", "1 missing", or "13 not known", and the server's line in the blue note under the series' title open a dialog named for the server, such as "Files Jellyfin Shows Wrong", or "Files Tabularr Cannot Check in Jellyfin" when every file it lists is *Not known*. When the server shows every file right by the time the dialog reads it, the dialog is titled "Jellyfin Shows Every File Right", when the server holds no episode of some files on disk and shows every other file right, "Files Missing in Jellyfin", and when the server could not be read, "What Jellyfin Shows". It lists the files in the order the server shows the series in now, and the file's name is what everything else is compared with:
 
 | Column | What it says |
 |---|---|

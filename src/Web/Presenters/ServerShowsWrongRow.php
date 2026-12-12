@@ -163,15 +163,25 @@ final readonly class ServerShowsWrongRow
     }
 
     /**
-     * The dialog's title, which says what its list holds: the files the server shows as the wrong
-     * episode or as none, such as Files Plex Shows Wrong, the files whose episode Tabularr cannot
-     * check there, or both, because a file that is not known is not one the server is known to show
-     * wrong.
+     * The dialog's title, which is true in every state the dialog opens in. While the list holds
+     * files it says what they are: the files the server shows as the wrong episode or as none, such
+     * as Files Plex Shows Wrong, the files whose episode Tabularr cannot check there, or both,
+     * because a file that is not known is not one the server is known to show wrong. With no file
+     * listed it says what the body says: that the server shows every file right, such as Plex Shows
+     * Every File Right, or, where the server holds no episode of some files on disk, Files Missing in
+     * Plex, and where the read failed only What Plex Shows, because nothing is known then.
      *
-     * @param list<self> $rows
+     * @param list<self> $rows The files with a problem, {@see listOf()}.
      */
-    public static function title(array $rows, string $typeLabel): string
+    public static function title(array $rows, string $typeLabel, ?OrderPreview $preview = null): string
     {
+        if ($rows === [] && $preview !== null) {
+            return match (true) {
+                $preview->problem !== '' || $preview->plan === null => 'What ' . $typeLabel . ' Shows',
+                $preview->plan->notHeld > 0                         => 'Files Missing in ' . $typeLabel,
+                default                                             => $typeLabel . ' Shows Every File Right',
+            };
+        }
         $wrong = array_any($rows, static fn(self $row): bool => $row->shownAs !== self::NOT_KNOWN);
         $notKnown = array_any($rows, static fn(self $row): bool => $row->shownAs === self::NOT_KNOWN);
 

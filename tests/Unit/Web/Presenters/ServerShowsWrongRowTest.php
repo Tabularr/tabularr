@@ -180,10 +180,34 @@ final class ServerShowsWrongRowTest extends TestCase
         self::assertStringNotContainsString('<th>Sonarr</th>', $html, 'Sonarr has no record of any file, so its column, which would compare nothing, is left out.');
     }
 
-    private static function dialog(OrderPreview $preview, string $shownOrder = ''): string
+    /**
+     * Found by 553 on Great Pretender: the dialog kept the title Files Plex Shows Wrong while its body
+     * said Plex shows every file right. Its title is true in every state it opens in: it names the
+     * problem files while there are some, says the server shows every file right, or names the files
+     * on disk it holds no episode of, and only says what the server shows where the read failed, the
+     * same for Plex, Jellyfin, and Emby.
+     */
+    public function testTheTitleIsTrueInEveryStateTheDialogOpensIn(): void
+    {
+        $right = self::preview(new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'The Amber Gate', ids: ['tmdb' => ['1']], paths: ['/tv/S01E01.mkv']));
+        $title = static fn(OrderPreview $preview, string $type): string => (string) preg_replace('~^.*id="server-shows-wrong-title">(?:<i[^>]*></i>)?([^<]*)</h2>.*$~s', '$1', self::dialog($preview, '', $type));
+
+        foreach (['Plex', 'Jellyfin', 'Emby'] as $type) {
+            self::assertSame($type . ' Shows Every File Right', $title($right, $type));
+        }
+        self::assertStringContainsString('Plex now shows every file of this series as the right episode.', self::dialog($right));
+        self::assertStringNotContainsString('fa-triangle-exclamation', self::dialog($right), 'No warning icon stands beside a title that says nothing is wrong.');
+        self::assertNotNull($right->plan);
+        $missing = new OrderPreview(1, 'Some Show', $right->shows, 'tmdbAiring', '', new EpisodeOrderPlan(1, $right->shows, 'tmdbAiring', $right->plan->episodes, notHeld: 2));
+        self::assertSame('Files Missing in Jellyfin', $title($missing, 'Jellyfin'));
+        self::assertSame('What Emby Shows', $title(new OrderPreview(1, '', [], null, 'Emby did not answer.', null), 'Emby'));
+        self::assertSame('Files Tabularr Cannot Check in Plex', $title(self::preview(new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'Episode 1', ids: ['tmdb' => ['77']], paths: ['/tv/S01E01.mkv'])), 'Plex'), 'A list of problem files keeps the title that names them.');
+    }
+
+    private static function dialog(OrderPreview $preview, string $shownOrder = '', string $type = 'Plex'): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/server-shows-wrong-modal.php', [
-            'preview' => $preview, 'serverName' => 'Plex', 'typeLabel' => 'Plex', 'art' => null, 'rightText' => '', 'shownOrder' => $shownOrder,
+            'preview' => $preview, 'serverName' => $type, 'typeLabel' => $type, 'art' => null, 'rightText' => '', 'shownOrder' => $shownOrder,
         ]);
     }
 

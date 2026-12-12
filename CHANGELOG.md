@@ -2741,6 +2741,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The dialog of a media server's count says when nothing is wrong.** It opens with a title
+  such as Plex Shows Every File Right, Files Missing in Plex, or What Plex Shows when it lists no
+  file, where it used to say Files Plex Shows Wrong above a sentence that Plex shows every file right.
 - **Settings — Media Tools names a media tool program that is an empty file, as Status does.** When
   an antivirus left a program as an empty file, the Media Tools page said it was found, or not on the
   PATH, and the install command it gave does nothing for a package already installed. The program's
