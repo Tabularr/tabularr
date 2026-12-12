@@ -2797,6 +2797,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A library scan leaves a person's file in a `.tmp` folder.** A scan deleted a file a
+  day old in a folder named `.tmp` when its file name held eight letters and digits the way Tabularr
+  names an unfinished output, such as `Show - S01E02.7be41a0c.mp4`, even when Tabularr had not
+  written it. A scan now deletes only the unfinished output of a file in the folder that holds the
+  `.tmp` folder, and leaves every other file where it is.
 - **Processing — Sync to Audio and New Subtitles check a subtitle whose every line shares time with
   another.** A subtitle in two languages, one that keeps each original line as a Comment event, or one
   with a credit on screen over the whole video was refused as having no spoken lines, at any shift. Such

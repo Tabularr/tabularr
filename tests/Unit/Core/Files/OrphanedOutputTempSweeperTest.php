@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Files;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FittedFileName;
 use App\Core\Files\HeldOutputTemps;
 use App\Core\Files\OrphanedOutputTempSweeper;
 use App\Core\Files\TempDirectoryNames;
@@ -49,6 +50,8 @@ final class OrphanedOutputTempSweeperTest extends TestCase
         $this->library = $this->createTemporaryDirectory('orphan') . '/orphan';
         $this->tmp = TempDirectoryNames::outputTempDirectoryFor($this->library);
         mkdir($this->tmp, 0777, true);
+        // The file whose output `Movie.a1b2c3d4.mkv` is, beside the `.tmp` folder as a task leaves it.
+        file_put_contents($this->library . '/Movie.mkv', 'the source');
     }
 
     protected function tearDown(): void
@@ -68,6 +71,70 @@ final class OrphanedOutputTempSweeperTest extends TestCase
         foreach ($theirs as $path) {
             self::assertFileExists($path);
         }
+    }
+
+    /**
+     * A person's file whose name holds eight hex characters the way Tabularr names its outputs is
+     * no output of Tabularr's when no file beside the `.tmp` folder has the name it would be the
+     * output of, so it stays however old it is.
+     */
+    public function testAPersonsLookAlikeFileWhoseNameIsNoOutputOfAFileBesideTheTmpFolderStays(): void
+    {
+        $age = 400 * SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS;
+        file_put_contents($this->library . '/Show - S01E03.mkv', 'another episode');
+        $theirs = [
+            $this->aged('Show - S01E02.7be41a0c.mp4', $age),
+            $this->aged('Movie 2.a1b2c3d4.mkv', $age),
+            $this->aged('Mov.a1b2c3d4.mkv', $age),
+            $this->aged('Show - S01E03.mkv.7be41a0c.part', $age),
+        ];
+
+        self::assertSame(0, $this->sweeper()->sweep([$this->tmp]));
+        foreach ($theirs as $path) {
+            self::assertFileExists($path);
+        }
+    }
+
+    /**
+     * A leftover is Tabularr's when its name is the output name of a file in the folder that holds
+     * the `.tmp` folder: the file's name without its extension, eight hex characters, and the
+     * output's extension, which a conversion changes, or the file's whole name and eight hex
+     * characters, which a copy to another disk is staged under.
+     */
+    #[DataProvider('leftoverOutputs')]
+    public function testALeftoverOutputOfAFileBesideTheTmpFolderGoes(string $source, string $leftover): void
+    {
+        file_put_contents($this->library . DIRECTORY_SEPARATOR . $source, 'the source');
+        $orphan = $this->aged($leftover, SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS + 60);
+        $theirs = $this->aged('Holiday.7be41a0c.mp4', SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS + 60);
+
+        self::assertSame(1, $this->sweeper()->sweep([$this->tmp]));
+        self::assertFileDoesNotExist($orphan);
+        self::assertFileExists($theirs);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function leftoverOutputs(): iterable
+    {
+        yield 'a conversion to another container' => ['Show - S01E02.mkv', 'Show - S01E02.7be41a0c.mp4'];
+        yield 'a source with a dot in its name' => ['Movie.2020.mkv', 'Movie.2020.a1b2c3d4.mkv'];
+        yield 'a subtitle file' => ['Movie.2020.en.srt', 'Movie.2020.en.a1b2c3d4.srt'];
+        yield 'a source with no extension' => ['Notes', 'Notes.a1b2c3d4'];
+        yield 'a copy staged to another disk' => ['Show - S01E02.mkv', 'Show - S01E02.mkv.7be41a0c'];
+        yield 'a source whose own name holds eight hex characters' => ['Clip.deadbeef.mkv', 'Clip.deadbeef.a1b2c3d4.mkv'];
+        $long = str_repeat('é', 125);
+        yield 'a source whose output name was cut to fit' => [$long . '.mkv', FittedFileName::fit('', $long, '.a1b2c3d4.mkv')];
+    }
+
+    /** A folder of that name beside the `.tmp` folder is no file a task writes an output of. */
+    public function testALookAlikeOfAFolderBesideTheTmpFolderStays(): void
+    {
+        mkdir($this->library . '/Season 1');
+        $theirs = $this->aged('Season 1.7be41a0c.mp4', 400 * SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS);
+
+        self::assertSame(0, $this->sweeper()->sweep([$this->tmp]));
+        self::assertFileExists($theirs);
+        rmdir($this->library . '/Season 1');
     }
 
     public function testADayOldUnrecordedFileIsRemovedAndTheEmptyDirectoryGoesWithIt(): void
@@ -92,6 +159,7 @@ final class OrphanedOutputTempSweeperTest extends TestCase
         $folder = $this->longShareFolder($this->library, $relative);
         $localTmp = $this->library . '/' . $relative . '/.tmp';
         mkdir($localTmp);
+        file_put_contents($this->library . '/' . $relative . '/Movie.mkv', 'the source');
         file_put_contents($localTmp . '/Movie.a1b2c3d4.mkv', 'half a remux');
         touch($localTmp . '/Movie.a1b2c3d4.mkv', time() - SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS - 60);
 
