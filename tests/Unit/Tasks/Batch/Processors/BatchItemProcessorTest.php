@@ -518,6 +518,43 @@ final class BatchItemProcessorTest extends TestCase
     }
 
     /**
+     * A file a filter lets in only by what a fast read stored waits too, such as a filter that keeps
+     * every track but DTS-HD Master Audio and a DTS track a fast read did not open, because the task
+     * would otherwise act on a file the filter is there to keep out.
+     */
+    public function testAFileAFilterLetsInOnlyByAFastReadWaitsForItsDetailedMediaInfo(): void
+    {
+        $file = $this->createTemporaryFile('bip', 'bip.tmp');
+        try {
+            $runOptions = self::createStub(RunOptions::class);
+            $runOptions->method('isCheckFileUse')->willReturn(false);
+            $runOptions->method('getFilters')->willReturn(['mediainfo:Audio.Format_Commercial_IfAny!=DTS-HD Master Audio']);
+            $runOptions->method('isStartedByPersonOrSchedule')->willReturn(true);
+            $service = self::createStub(MediaInfoService::class);
+            $service->method('getMediaInfoWithInMemoryFallback')->willReturn(Result::successWithObject(new MediaInfoRecord(audioTracks: [new MediaInfoAudio(format: 'DTS')])));
+            $service->method('bringStoredUpToDate')->willReturn(Result::successWithBool(false));
+            $repository = self::createStub(MediaInfoRepository::class);
+            $repository->method('fastReadTracks')->willReturn(Result::successWithArray([
+                'audio' => [['format' => 'DTS', 'format_commercial_if_any' => '', 'channel_layout' => '', 'service_kind' => '']],
+                'video' => [],
+                'unreadable' => false,
+            ]));
+            $config = self::createStub(Config::class);
+            $config->method('settingString')->willReturn('after');
+            $check = new DetailedMediaInfoCheck($config, $runOptions, $repository, $service, new ResultHandler($this->silentLogger()), $this->silentLogger());
+            $filters = new FilterEvaluator($runOptions, $service, $this->silentLogger(), new ResultHandler($this->silentLogger()), new LanguageMatcher(new LanguageUtils()));
+
+            $outcome = $this->runCheckItem($runOptions, [], $file, detailedMediaInfoCheck: $check, filterEvaluator: $filters);
+
+            self::assertInstanceOf(ProcessOutcome::class, $outcome, 'Only a fast read says the track is not DTS-HD Master Audio, so the task may not act on the file yet.');
+            self::assertTrue($outcome->isDeferred());
+            self::assertSame(DetailedMediaInfoCheck::STILL_BEING_READ, $outcome->report?->summary);
+        } finally {
+            @unlink($file);
+        }
+    }
+
+    /**
      * A run nobody watches reads the file in detail when a filter on a fast-read field fails it,
      * and the filters then judge the detailed row: a file that passes goes on, and one that still
      * fails is excluded.

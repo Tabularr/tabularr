@@ -2469,6 +2469,11 @@
                     "text": "Adds files",
                     "tone": "neutral",
                     "title": "Writes new files and leaves the files it reads as they are."
+                },
+                {
+                    "text": "Detailed MediaInfo",
+                    "tone": "muted",
+                    "title": "Waits for a file's Detailed MediaInfo before it picks the tracks to extract by their codec or their role, such as commentary, because a fast read can get those wrong."
                 }
             ],
             "scope": "user",
@@ -9321,6 +9326,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Detailed MediaInfo",
+                    "tone": "muted",
+                    "title": "Waits for a file's Detailed MediaInfo before it removes a track by its codec or its role, such as commentary, because a fast read can get those wrong."
                 }
             ],
             "scope": "user",
