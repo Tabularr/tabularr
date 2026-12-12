@@ -2710,10 +2710,10 @@ All notable changes to this project are documented here. The format follows
   there, so a program an antivirus removed was never put back. The task now installs the copy again
   when one of its programs is missing.
 - **Tasks — A subtitle the audio could not line up is counted as blocked.** With the Sync Method
-  Against the Audio, Sync Subtitle Files and Sync Embedded Subtitles counted a subtitle the audio did
-  not line up, one with no video to listen to, and one whose read was stopped as a file that needed
-  nothing. They are now listed as files the task could not sync, and so is a file Check Subtitle
-  Languages could not judge every subtitle of.
+  Against the Audio, Retime Subtitle Files and Retime Embedded Subtitles counted a subtitle the audio
+  did not line up, one with no video to listen to, and one whose read was stopped as a skipped file
+  that needed nothing. The task monitor now lists each under Blocked, and Check Actual Subtitle
+  Language does the same for a file it could not judge every subtitle of.
 - **Tasks — File Filters no longer leave out a file only because of a fast MediaInfo read.** A filter
   on a value a fast read can store differently, such as DTS-HD Master Audio stored as DTS, now makes
   such a file wait for its Detailed MediaInfo, and the run lists it as waiting, where it was excluded
