@@ -51,7 +51,7 @@ final class EventFlusherTest extends TestCase
     public function testEmptyDrainDoesNothing(): void
     {
         $repository = $this->createMock(EventRepository::class);
-        $repository->expects(self::never())->method('insertBatch');
+        $repository->expects(self::never())->method('land');
         $announcer = $this->createMock(FlushedEventsAnnouncer::class);
         $announcer->expects(self::never())->method('announceFlushed');
 
@@ -74,8 +74,8 @@ final class EventFlusherTest extends TestCase
 
         $repository = $this->createMock(EventRepository::class);
         $repository->expects(self::once())
-            ->method('insertBatch')
-            ->willReturn(Result::successWithInt(1, 'Events inserted.', LogLevel::Debug));
+            ->method('land')
+            ->willReturn(Result::successWithArray([1], 'Events inserted.', LogLevel::Debug));
 
         $announcer = $this->createMock(FlushedEventsAnnouncer::class);
         $announcer->expects(self::once())
@@ -102,7 +102,7 @@ final class EventFlusherTest extends TestCase
         $buffer->write(new LogRecord(LogLevel::Warning, 'first', 't', 's', 1));
 
         $repository = self::createStub(EventRepository::class);
-        $repository->method('insertBatch')->willReturn(Result::databaseFailure('disk full'));
+        $repository->method('land')->willReturn(Result::databaseFailure('disk full'));
 
         $announcer = $this->createMock(FlushedEventsAnnouncer::class);
         $announcer->expects(self::never())->method('announceFlushed');
@@ -134,7 +134,7 @@ final class EventFlusherTest extends TestCase
      * flush tries to insert, which fails, which writes a warning: a feedback loop that
      * fills the events table with its own failure to fill the events table.
      *
-     * The stub writes into the buffer from inside `insertBatch`, which is where a real
+     * The stub writes into the buffer from inside `land`, which is where a real
      * repository's warnings come from, and the assertion is that the entry never
      * arrives. The second half matters just as much: suppression is lifted in a
      * `finally`, so ordinary warnings after the flush still become events.
@@ -145,12 +145,12 @@ final class EventFlusherTest extends TestCase
         $buffer->write(new LogRecord(LogLevel::Warning, 'the real event', 't', 's', 1));
 
         $repository = self::createStub(EventRepository::class);
-        $repository->method('insertBatch')->willReturnCallback(
+        $repository->method('land')->willReturnCallback(
             static function () use ($buffer): Result {
                 // What a repository warning looks like from the buffer's side.
                 $buffer->write(new LogRecord(LogLevel::Warning, 'insert complained', 't', 's', 1));
 
-                return Result::successWithInt(1, 'Events inserted.', LogLevel::Debug);
+                return Result::successWithArray([1], 'Events inserted.', LogLevel::Debug);
             },
         );
 
@@ -191,11 +191,11 @@ final class EventFlusherTest extends TestCase
 
         $cutoff = null;
         $repository = self::createStub(EventRepository::class);
-        $repository->method('insertBatch')->willReturnCallback(
+        $repository->method('land')->willReturnCallback(
             static function (array $entries, string $given) use (&$cutoff): Result {
                 $cutoff = $given;
 
-                return Result::successWithInt(1, 'ok', LogLevel::Debug);
+                return Result::successWithArray([1], 'ok', LogLevel::Debug);
             },
         );
 
@@ -234,7 +234,7 @@ final class EventFlusherTest extends TestCase
         $call = 0;
         $repository = $this->createMock(EventRepository::class);
         $repository->expects(self::exactly(2))
-            ->method('insertBatch')
+            ->method('land')
             ->willReturnCallback(function (array $entries) use ($buffer, &$secondMessages, &$call) {
                 $call++;
                 if ($call === 1) {
@@ -246,7 +246,7 @@ final class EventFlusherTest extends TestCase
                         1,
                         'MercureTransport',
                     ));
-                    return Result::successWithInt(count($entries), 'Events inserted.', LogLevel::Debug);
+                    return Result::successWithArray(range(1, count($entries)), 'Events inserted.', LogLevel::Debug);
                 }
                 $messages = [];
                 foreach ($entries as $entry) {
@@ -254,7 +254,7 @@ final class EventFlusherTest extends TestCase
                     $messages[] = $entry->message;
                 }
                 $secondMessages = $messages;
-                return Result::successWithInt(count($entries), 'Events inserted.', LogLevel::Debug);
+                return Result::successWithArray(range(1, count($entries)), 'Events inserted.', LogLevel::Debug);
             });
 
         $announcer = self::createStub(FlushedEventsAnnouncer::class);
@@ -288,9 +288,9 @@ final class EventFlusherTest extends TestCase
         );
         $repository = $this->createMock(EventRepository::class);
         $repository->expects(self::once())
-            ->method('insertBatch')
+            ->method('land')
             ->with(self::callback(static fn(array $entries): bool => count($entries) === 1 && $entries[0] instanceof EventEntry && $entries[0]->message === 'Dropped 2 notifications.'))
-            ->willReturn(Result::successWithInt(1, 'Events inserted.', LogLevel::Debug));
+            ->willReturn(Result::successWithArray([1], 'Events inserted.', LogLevel::Debug));
         $announcer = self::createStub(FlushedEventsAnnouncer::class);
         $announcer->method('announceFlushed')->willReturn(Result::success('published.', LogLevel::Debug));
 
@@ -352,7 +352,7 @@ final class EventFlusherTest extends TestCase
         $calls = 0;
         $repository = self::createStub(EventRepository::class);
         $repository->method('connectionIsFree')->willReturn(true);
-        $repository->method('insertBatch')->willReturnCallback(
+        $repository->method('land')->willReturnCallback(
             static function (array $entries) use (&$written, &$calls): Result {
                 $calls++;
                 if ($calls === 1) {
@@ -362,7 +362,7 @@ final class EventFlusherTest extends TestCase
                     $written[] = $entry instanceof EventEntry ? $entry->message : '';
                 }
 
-                return Result::successWithInt(count($entries), 'ok', LogLevel::Debug);
+                return Result::successWithArray(range(1, count($entries)), 'ok', LogLevel::Debug);
             },
         );
         $logger = $this->createMock(LoggerInterface::class);
@@ -584,7 +584,7 @@ final class EventFlusherTest extends TestCase
         $buffer = new EventBuffer();
         $repository = self::createStub(EventRepository::class);
         $repository->method('connectionIsFree')->willReturn(true);
-        $repository->method('insertBatch')->willReturn(Result::databaseFailure('database is locked'));
+        $repository->method('land')->willReturn(Result::databaseFailure('database is locked'));
         $flusher = $this->flusher($buffer, $repository, self::createStub(OutboxFlush::class), new SettableMonotonicClock());
 
         $buffer->write(new LogRecord(LogLevel::Warning, 'First warning', 't', 's', 1));
