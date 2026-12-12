@@ -60,6 +60,22 @@ final class SpeechCheckWords
     }
 
     /**
+     * What New Subtitles says beside a check that found the lines early or late by half a second
+     * or less, before a person opens Sync to Audio, or '' for any other check. Sync to Audio leaves
+     * an answer within {@see SpeechAligner::UNCHANGED_MS} of no change as it is, so it would move
+     * none of these lines, while the check New Subtitles shows names a shift from
+     * {@see SpeechAligner::VERDICT_UNCHANGED_MS} on.
+     */
+    public static function syncLeavesIt(SpeechCheck $check): string
+    {
+        $kind = $check->kind();
+
+        return ($kind === SpeechCheckKind::Early || $kind === SpeechCheckKind::Late) && abs($check->offsetMs()) <= SpeechAligner::UNCHANGED_MS
+            ? 'Sync to Audio does not move lines that are half a second or less off, so move them with Basic Sync.'
+            : '';
+    }
+
+    /**
      * Why a check found no change to write, as a clause, such as "the audio does not line it up
      * clearly", for a refusal's callout and for the reason a task leaves a file as it was.
      */

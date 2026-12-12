@@ -592,8 +592,12 @@ another part's line comes after, and the offset and factor ranges above.
   by half a second either way at least about 300 ms, so the check shows the first in sync and the
   second late or early. The check a person's task asks for through `SpeechChecks::checkCues()`,
   whose change Sync to Audio writes, keeps every spoken line and `SpeechAligner::UNCHANGED_MS`,
-  500 ms, so a verdict of late or early by less than half a second can come with a sync that moves
-  no line.
+  500 ms, so a verdict of late or early by half a second or less comes with a sync that moves no
+  line. `SpeechCheckWords::syncLeavesIt()` says so on the New Subtitles row, after the check's own
+  sentence, before the person opens Sync to Audio. Lining up only the speech lines within 250 ms in
+  Sync to Audio too was measured on real episodes and did not pass every case, because a subtitle a
+  quarter of a second early measures inside the window and is never moved (private
+  `verify/session-555-after-0-2-0-task-fixes-2026-12-12` "Item 1").
 
 - A line that no part covers is taken out, unless Keep Every Line placed it as a line of its own
   after the line before it (`SubtitleSyncChange::keeping()`, `isPlaced()`). It starts where the
