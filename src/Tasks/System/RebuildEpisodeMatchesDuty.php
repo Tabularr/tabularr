@@ -17,7 +17,7 @@ use App\Tasks\Jobs\TaskJobRepository;
 use Override;
 
 /**
- * Starts Match Episodes Again by itself while a series has an episode map that an earlier version of
+ * Starts Rebuild Episode Matches by itself while a series has an episode map that an earlier version of
  * the matcher built, which every series has after an update that raised
  * {@see EpisodeMapBuilder::VERSION}, so nobody has to start it.
  *
@@ -30,7 +30,7 @@ use Override;
  * An update restarts the background runner, which looks at once, and the other two are found within
  * that wait.
  */
-final class MatchEpisodesAgainDuty implements BackgroundDuty
+final class RebuildEpisodeMatchesDuty implements BackgroundDuty
 {
     private const int TICK_SECONDS = 60;
 
@@ -58,7 +58,7 @@ final class MatchEpisodesAgainDuty implements BackgroundDuty
     #[Override]
     public function name(): string
     {
-        return 'match-episodes-again';
+        return 'rebuild-episode-matches';
     }
 
     #[Override]
@@ -90,7 +90,7 @@ final class MatchEpisodesAgainDuty implements BackgroundDuty
         if ($scan->isFailure() || $scan->getValue()) {
             return Result::noOp();
         }
-        $taskKey = $this->taskRegistry->keyFor(MatchEpisodesAgainSystemTask::class);
+        $taskKey = $this->taskRegistry->keyFor(RebuildEpisodeMatchesSystemTask::class);
         $active = $this->jobs->countActiveByTaskKey($taskKey)->log($this->handler, __METHOD__);
         if ($active->isFailure() || $active->getValue() > 0) {
             return Result::noOp();

@@ -392,7 +392,7 @@ final class CoreDefinitions
                         self::resolve($container, \App\MediaServer\NfoReads\NfoReadDuty::class),
                         self::resolve($container, \App\Tasks\System\ConnectionDataClearDuty::class),
                         self::resolve($container, \App\Tasks\System\FetchOtherOrdersCatchUpDuty::class),
-                        self::resolve($container, \App\Tasks\System\MatchEpisodesAgainDuty::class),
+                        self::resolve($container, \App\Tasks\System\RebuildEpisodeMatchesDuty::class),
                         self::resolve($container, \App\Web\Setup\SetupTriggerUrlDuty::class),
                         self::resolve($container, \App\Tasks\SubtitleChecks\SubtitleDownloadDuty::class),
                         self::resolve($container, \App\Tasks\SubtitleChecks\ReadNewSubtitlesDuty::class),

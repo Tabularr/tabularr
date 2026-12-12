@@ -13,18 +13,18 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\Jobs\TaskJobRepository;
-use App\Tasks\System\MatchEpisodesAgainDuty;
-use App\Tasks\System\MatchEpisodesAgainSystemTask;
+use App\Tasks\System\RebuildEpisodeMatchesDuty;
+use App\Tasks\System\RebuildEpisodeMatchesSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
 
 /**
- * While a series has a map an earlier matcher built, the duty starts Match Episodes Again by itself,
+ * While a series has a map an earlier matcher built, the duty starts Rebuild Episode Matches by itself,
  * one run at a time, a while after the last one ended, and never while a library scan runs or waits.
  * Once no series waits it looks only once an hour.
  */
-final class MatchEpisodesAgainDutyTest extends TestCase
+final class RebuildEpisodeMatchesDutyTest extends TestCase
 {
     use AssertsResults;
 
@@ -47,11 +47,11 @@ final class MatchEpisodesAgainDutyTest extends TestCase
         $clock = new SettableMonotonicClock();
         $duty = $this->duty($clock);
 
-        self::assertSame('match-episodes-again', $duty->name());
+        self::assertSame('rebuild-episode-matches', $duty->name());
         $first = $duty->tick();
         self::assertTrue($first->isSuccess() && !$first->isNoOp());
         self::assertSame([[
-            'task_key'       => (new TaskRegistry())->keyFor(MatchEpisodesAgainSystemTask::class),
+            'task_key'       => (new TaskRegistry())->keyFor(RebuildEpisodeMatchesSystemTask::class),
             'target_paths'   => [],
             'trigger_source' => 'auto',
             'target_summary' => 'Every series an earlier version of Tabularr matched, once after the update.',
@@ -88,9 +88,9 @@ final class MatchEpisodesAgainDutyTest extends TestCase
         $duty = $this->duty($clock);
 
         self::assertNoOp($duty->tick(), 'A new install, or one every series of which this matcher built, has nothing to match again.');
-        self::assertSame(MatchEpisodesAgainDuty::SETTLED_SECONDS, $duty->secondsUntilNextTick());
+        self::assertSame(RebuildEpisodeMatchesDuty::SETTLED_SECONDS, $duty->secondsUntilNextTick());
 
-        $clock->advance(MatchEpisodesAgainDuty::SETTLED_SECONDS - 1);
+        $clock->advance(RebuildEpisodeMatchesDuty::SETTLED_SECONDS - 1);
         $this->waiting = true;
         self::assertNoOp($duty->tick());
         self::assertCount(1, $this->asked, 'It does not look again before the hour is over.');
@@ -101,7 +101,7 @@ final class MatchEpisodesAgainDutyTest extends TestCase
         self::assertSame(60, $duty->secondsUntilNextTick(), 'While a series waits it looks every minute.');
     }
 
-    private function duty(SettableMonotonicClock $clock): MatchEpisodesAgainDuty
+    private function duty(SettableMonotonicClock $clock): RebuildEpisodeMatchesDuty
     {
         $maps = self::createStub(EpisodeMapRepository::class);
         $maps->method('seriesMatchedBefore')->willReturnCallback(function (string $mark, int $after, int $limit): Result {
@@ -119,9 +119,9 @@ final class MatchEpisodesAgainDutyTest extends TestCase
         });
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('countActiveByTaskKey')->willReturnCallback(fn(): Result => Result::successWithInt($this->active));
-        $jobs->method('countFinishedWithinSeconds')->willReturnCallback(fn(string $key, int $seconds): Result => Result::successWithInt($seconds === MatchEpisodesAgainDuty::REST_SECONDS ? $this->recent : 0));
+        $jobs->method('countFinishedWithinSeconds')->willReturnCallback(fn(string $key, int $seconds): Result => Result::successWithInt($seconds === RebuildEpisodeMatchesDuty::REST_SECONDS ? $this->recent : 0));
 
-        return new MatchEpisodesAgainDuty(
+        return new RebuildEpisodeMatchesDuty(
             $maps,
             new EpisodeMapBuilder($maps),
             $scans,

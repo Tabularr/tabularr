@@ -123,6 +123,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Read Detailed MediaInfo'                       => Triggerable::Yes,
         'Read Missing MediaInfo'                        => null,
         'Read New Subtitles'                            => null,
+        'Rebuild Episode Matches'                       => null,
         'Rebuild Frame Count Metadata'                  => Triggerable::Yes,
         'Rebuild Music Credits'                         => Triggerable::WorksOnAFixedTarget,
         'Rebuild Title Metadata'                        => Triggerable::WorksOnAFixedTarget,

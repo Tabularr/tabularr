@@ -334,7 +334,7 @@ class TaskRegistry implements TaskLabels
      * seconds after each arrives, and a run that waited behind a long task would leave the page
      * without its alerts for as long as that task runs. Read Audio for Subtitle Checks reads one
      * video at a time for a subtitle sync a person may be waiting on, and a run that waited behind a long
-     * task would leave the sync waiting as long. Match Episodes Again is work Tabularr starts by
+     * task would leave the sync waiting as long. Rebuild Episode Matches is work Tabularr starts by
      * itself after an update, and a place it held would make the first task a person starts after
      * the update wait for it.
      *
@@ -346,7 +346,7 @@ class TaskRegistry implements TaskLabels
             $this->keyFor(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class),
             $this->keyFor(\App\Tasks\System\ReadNewSubtitlesSystemTask::class),
             $this->keyFor(\App\Tasks\System\ReadSpeechProfilesSystemTask::class),
-            $this->keyFor(\App\Tasks\System\MatchEpisodesAgainSystemTask::class),
+            $this->keyFor(\App\Tasks\System\RebuildEpisodeMatchesSystemTask::class),
         ];
     }
 
@@ -1912,12 +1912,12 @@ class TaskRegistry implements TaskLabels
             fixedTarget: 'every series of the library',
         );
 
-        // Match Episodes Again, which the background runner starts by itself after an update that
+        // Rebuild Episode Matches, which the background runner starts by itself after an update that
         // changed how Tabularr matches files to episodes, until every series is matched again.
         $definitions[] = new TaskDefinition(
             '2546dd68',
-            \App\Tasks\System\MatchEpisodesAgainSystemTask::class,
-            'Match Episodes Again',
+            \App\Tasks\System\RebuildEpisodeMatchesSystemTask::class,
+            'Rebuild Episode Matches',
             'Every series that an earlier version of Tabularr matched to its episodes is matched again, from what Tabularr already stores, so its Episode Matching card shows what this version answers. Tabularr starts it by itself after an update that changed how it matches, and it asks no provider or server anything.',
             false,
             false,
@@ -1926,8 +1926,8 @@ class TaskRegistry implements TaskLabels
             [
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long, and the next run matches the rest. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
-            ['run_time_limit_seconds' => SettingsRegistry::MATCH_EPISODES_AGAIN_RUN_TIME_LIMIT_SECONDS],
-            'fa-arrows-rotate',
+            ['run_time_limit_seconds' => SettingsRegistry::REBUILD_EPISODE_MATCHES_RUN_TIME_LIMIT_SECONDS],
+            'fa-code-compare',
             'system',
             showInTaskPicker: false,
             writesFiles: false,

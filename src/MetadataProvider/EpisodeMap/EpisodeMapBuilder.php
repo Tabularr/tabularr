@@ -24,14 +24,14 @@ use App\MetadataProvider\Models\MetadataProviderEpisode;
  * those its map was built from is left as it is, through a key over all of them.
  *
  * The key starts with {@see keyMark()}, which names the version of the matcher that built the map,
- * so a map an older matcher built is found by its key alone and Match Episodes Again builds it
- * again after an update, see {@see \App\Tasks\System\MatchEpisodesAgainSystemTask}.
+ * so a map an older matcher built is found by its key alone and Rebuild Episode Matches builds it
+ * again after an update, see {@see \App\Tasks\System\RebuildEpisodeMatchesSystemTask}.
  */
 class EpisodeMapBuilder
 {
     /**
      * Raised with any change to what the matcher answers, so every map is built again: as its title
-     * merges, and by Match Episodes Again in the background after the update.
+     * merges, and by Rebuild Episode Matches in the background after the update.
      */
     public const int VERSION = 9;
 

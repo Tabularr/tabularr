@@ -30,7 +30,7 @@ use Override;
  * Matches every series again whose episode map an earlier version of the matcher built, which is
  * every series after an update that raised {@see EpisodeMapBuilder::VERSION}, so its Episode
  * Matching card, its media server cells, its warnings, and the Bulk Delete Guard show what the
- * matcher of this version answers. {@see MatchEpisodesAgainDuty} starts it by itself.
+ * matcher of this version answers. {@see RebuildEpisodeMatchesDuty} starts it by itself.
  *
  * A map's key starts with the version of the matcher that built it, see
  * {@see EpisodeMapBuilder::keyMark()}, so the series to match again are found by their keys, and a
@@ -39,7 +39,8 @@ use Override;
  * next run where it ended, and why a run with nothing to do ends at once.
  *
  * It works from what Tabularr stores and asks no provider or server anything. It takes
- * {@see SettingsRegistry::MATCH_EPISODES_AGAIN_SERIES_PER_STEP} series at a time: it builds each
+ * {@see SettingsRegistry::REBUILD_EPISODE_MATCHES_SERIES_PER_STEP} series at a time, which a test
+ * makes smaller: it builds each
  * series' map again, which tells how many of its matches changed, and then merges the series as a
  * scan merges a series, so the change reaches its episodes' details, its next episode, the episodes
  * the Bulk Delete Guard holds, and the rows of open pages. Each step is a few short writes, so a
@@ -47,7 +48,7 @@ use Override;
  * as soon as a library scan runs or waits, so the scan has the database to itself and the next run
  * goes on after it.
  */
-class MatchEpisodesAgainSystemTask implements ExecutableTask
+class RebuildEpisodeMatchesSystemTask implements ExecutableTask
 {
     public function __construct(
         private readonly EpisodeMapRepository $maps,
@@ -58,6 +59,7 @@ class MatchEpisodesAgainSystemTask implements ExecutableTask
         private readonly ChangedRowsAnnouncer $announcer,
         private readonly MercurePublisher $mercure,
         private readonly ResultHandler $resultHandler,
+        private readonly int $seriesPerStep = SettingsRegistry::REBUILD_EPISODE_MATCHES_SERIES_PER_STEP,
     ) {}
 
     /** @return Result<null> */
@@ -88,7 +90,7 @@ class MatchEpisodesAgainSystemTask implements ExecutableTask
         $changes = new ChangedRows();
         $done = $changedSeries = $changedMatches = $merged = 0;
         $stopped = '';
-        foreach (array_chunk($series, SettingsRegistry::MATCH_EPISODES_AGAIN_SERIES_PER_STEP) as $step) {
+        foreach (array_chunk($series, max(1, $this->seriesPerStep)) as $step) {
             $stopped = $this->stopReason($reporter);
             if ($stopped !== '') {
                 break;
@@ -126,7 +128,7 @@ class MatchEpisodesAgainSystemTask implements ExecutableTask
         }
         $counts = self::counts($done, $changedMatches, $changedSeries);
         if ($stopped === 'canceled') {
-            $reporter->emit('canceled', 100, sprintf('Match Episodes Again was stopped after %s of %s: %s', CountFormatter::format($done), CountFormatter::withNoun($total, 'series', 'series'), $counts), null, 'info');
+            $reporter->emit('canceled', 100, sprintf('Rebuild Episode Matches was stopped after %s of %s: %s', CountFormatter::format($done), CountFormatter::withNoun($total, 'series', 'series'), $counts), null, 'info');
 
             return Result::noOp('Canceled by user.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
@@ -183,7 +185,7 @@ class MatchEpisodesAgainSystemTask implements ExecutableTask
                 CountFormatter::withNoun($total, 'series', 'series'),
                 $done === 1 ? 'was' : 'were',
             ),
-            'Match Episodes Again',
+            'Rebuild Episode Matches',
             $failure,
         ), null, 'error');
 

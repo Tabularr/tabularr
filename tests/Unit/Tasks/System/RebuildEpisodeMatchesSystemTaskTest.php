@@ -19,13 +19,13 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\System\ChangedRowsAnnouncer;
-use App\Tasks\System\MatchEpisodesAgainSystemTask;
+use App\Tasks\System\RebuildEpisodeMatchesSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
- * Match Episodes Again against the real schema: after an update that changed the matcher, every
+ * Rebuild Episode Matches against the real schema: after an update that changed the matcher, every
  * series an earlier matcher built is matched again from what Tabularr stores, its counts and its
  * episodes' details follow as after a merge, a series the current matcher built is left alone, a
  * library scan or Stop ends a run that the next one takes up where it ended, and a second run finds
@@ -34,7 +34,7 @@ use Tests\Support\Tasks\TaskKeys;
  * Three series, each with three files at S01E01 to S01E03 and a TMDB order that lists the same
  * three episodes by the same titles.
  */
-final class MatchEpisodesAgainSystemTaskTest extends LibraryMutationDatabaseTest
+final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseTest
 {
     private const string NOW = '2026-12-12 12:00:00';
 
@@ -153,7 +153,7 @@ final class MatchEpisodesAgainSystemTaskTest extends LibraryMutationDatabaseTest
         $stopped = $this->execute(new EpisodeMapBuilder($this->repository()), 1);
 
         self::assertTrue($stopped->isNoOp());
-        self::assertSame('Match Episodes Again was stopped after 0 of 3 series: 0 series were matched again, and no match changed.', end($this->lines));
+        self::assertSame('Rebuild Episode Matches was stopped after 0 of 3 series: 0 series were matched again, and no match changed.', end($this->lines));
         self::assertSame([1, 2, 3], $this->repository()->seriesMatchedBefore('v' . EpisodeMapBuilder::VERSION . ':', 0, 10)->getValue());
     }
 
@@ -233,7 +233,7 @@ final class MatchEpisodesAgainSystemTaskTest extends LibraryMutationDatabaseTest
         $reporter->method('isCancelRequested')->willReturnCallback(fn(): bool => $this->cancel);
         $mercure = self::createStub(MercurePublisher::class);
         $mercure->method('publishEvent')->willReturn(Result::success());
-        $task = new MatchEpisodesAgainSystemTask(
+        $task = new RebuildEpisodeMatchesSystemTask(
             $this->repository(),
             $builder,
             $this->mergeService($builder),
@@ -245,7 +245,7 @@ final class MatchEpisodesAgainSystemTaskTest extends LibraryMutationDatabaseTest
             $perStep,
         );
 
-        return $task->execute(new TaskExecutionContext(7, TaskKeys::of(MatchEpisodesAgainSystemTask::class), [], [], null), $reporter);
+        return $task->execute(new TaskExecutionContext(7, TaskKeys::of(RebuildEpisodeMatchesSystemTask::class), [], [], null), $reporter);
     }
 
     /** @return array<int, list<array{entry: int, state: string, provider: string}>> Each series' matches. */
