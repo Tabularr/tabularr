@@ -6,6 +6,7 @@ namespace Tests\Unit\Library\EpisodeGuard;
 
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\Library\EpisodeGuard\HeldEpisodeRepository;
+use App\Library\EpisodeGuard\HeldEpisodesRead;
 use App\Library\EpisodeGuard\ShownEpisode;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
@@ -261,6 +262,61 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
         $this->orders->listed['plex://bo'] = ['date' => '2011-04-20', 'ids' => ['tmdb' => ['T2']]];
 
         self::assertSame(ShownAs::Right, $this->fileTwo($this->plan())->shownThen, 'Neighbors and Neighbours, & and and, name one episode.');
+    }
+
+    /**
+     * 562-LONG-SERIES-CARD-SPEED: a file of two episodes holds both, named and dated in the order the
+     * providers number them whatever order the match lists them in, and each of its ids counts.
+     */
+    public function testAFileOfTwoEpisodesHoldsBothInTheProvidersOrder(): void
+    {
+        $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at)
+            VALUES (1020, 'themoviedb', 'sure', 'T11', '[\"T11\",\"T10\"]', '[\"Name\",\"Sonarr Differs\"]', 1, '" . self::NOW . "', '" . self::NOW . "')");
+
+        $held = self::assertSucceeded($this->repository()->atPaths(['/tv/Some Show/S01E02.mkv']))['/tv/Some Show/S01E02.mkv'][0];
+
+        self::assertSame(['Bo Fight', 'Barefoot Pedaler'], $held->names);
+        self::assertSame(['2011-05-18'], $held->dates);
+        self::assertSame(['tmdb' => ['T11', 'T10']], $held->ids);
+    }
+
+    /** A match of an episode the providers no longer list keeps its id, with no name or date. */
+    public function testAMatchOfAnEpisodeTheProvidersNoLongerListKeepsItsId(): void
+    {
+        $this->knows('T99', '["Name","Sonarr Differs"]');
+
+        $held = self::assertSucceeded($this->repository()->atPaths(['/tv/Some Show/S01E02.mkv']))['/tv/Some Show/S01E02.mkv'][0];
+
+        self::assertSame([[], [], ['tmdb' => ['T99']]], [$held->names, $held->dates, $held->ids]);
+    }
+
+    /**
+     * 562-LONG-SERIES-CARD-SPEED: a card counts what each media server shows of its series from the
+     * server's kept read, and reads the episodes the series' files hold once, though the server shows
+     * the series in two libraries and a second server counts it too, because each read of a long
+     * series cost as much as the card. What each server shows stays what it was.
+     */
+    public function testACardReadsTheEpisodesItsSeriesFilesHoldOnceForEveryLibraryAndServer(): void
+    {
+        $this->knows('T2', '["Server ID","Name","Date","Place","Number"]');
+        $this->orders->items = ['900' => '1', '901' => '2'];
+        $this->orders->shown['901'] = [$this->shows('5301', 1, 1, 'plex://a', 'S01E01.mkv')];
+        $server = $this->orderServers()->create($this->connection());
+        self::assertNotNull($server);
+        $target = new OrderTarget(1, 'Some Show', ['900', '901']);
+        $shows = self::assertSucceeded($this->planner()->shows($server, $target));
+        self::assertCount(2, $shows);
+        $alone = self::assertSucceeded($this->planner()->shownNow($server, $target, $shows));
+
+        $read = new HeldEpisodesRead();
+        [$plans, $runs] = $this->db->countingStatements(fn(): array => [
+            self::assertSucceeded($this->planner()->shownNow($server, $target, $shows, $read)),
+            self::assertSucceeded($this->planner()->shownNow($server, $target, $shows, $read)),
+        ]);
+
+        $known = array_sum(array_filter($runs, static fn(string $sql): bool => str_contains($sql, ':known_name'), ARRAY_FILTER_USE_KEY));
+        self::assertSame(1, $known, 'The known episodes of the series are read once for both libraries and both servers.');
+        self::assertEquals([$alone, $alone], $plans);
     }
 
     /** Sonarr lists the file S01E02 on the episode at its number, on a connection that is in use. */

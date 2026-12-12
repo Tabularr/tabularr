@@ -2787,6 +2787,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Performance — An Episode Matching card of a long series opens at once.** The card of a long
+  series that Set Episode Order had read from a media server took seconds to open, and longer for
+  each library and each media server that showed the series, because Tabularr read every episode the
+  providers list for the series once for each episode its files hold. It now reads them once for the
+  card, so the card of a series with 2,700 episodes opens in a fraction of a second and shows what
+  it showed before.
 - **Processing — Sync to Audio moves every subtitle New Subtitles shows early or late, and keeps the
   signs with their lines.** Sync to Audio checked a subtitle with every spoken line and half a second
   of room, so a row that read Lines 0.3 s early led to a sync that moved no line, and a subtitle with
