@@ -18,6 +18,8 @@ final readonly class EpisodeOrderPlan
      *                         order says which episode each number names, such as TVDB, '' elsewhere.
      * @param string $notFetched Why Tabularr could not fetch that order from the provider just now,
      *                           so it tells no file's place in it, '' when it could.
+     * @param int $notHeld The files of the series on disk, specials left out, that no episode of the
+     *                     server holds, which only a plan of what the server shows now counts.
      */
     public function __construct(
         public int $titleId,
@@ -26,6 +28,7 @@ final readonly class EpisodeOrderPlan
         public array $episodes,
         public string $listedBy = '',
         public string $notFetched = '',
+        public int $notHeld = 0,
     ) {}
 
     public function show(): ServerShow

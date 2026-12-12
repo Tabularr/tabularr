@@ -421,6 +421,35 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
+     * m519j item 2: a server's cell said All correct while the server showed files wrong, on 24 after
+     * Plex unmatched 180 episodes and on 19-2's TVDB DVD row, whose Jellyfin cell said All correct
+     * while 30 of its 38 files were Not known in Set Episode Order. The cell says All correct only
+     * where the server shows every file on disk as the right episode. It counts the files it shows as
+     * no episode and the files it holds no episode of as missing, and the files whose episode
+     * Tabularr cannot tell as not known, as the dialog says Not known, on Plex, Jellyfin, and Emby alike.
+     */
+    public function testACellSaysAllCorrectOnlyWhereTheServerShowsEveryFileRight(): void
+    {
+        $lines = [self::line('DVD', 'dvd:', [1 => 38], new EpisodeOrderScore(38, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED)];
+        $plex = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex_main');
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den');
+        $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [0], true, connectionKey: 'emby_attic');
+        $row = self::row(EpisodeOrderGroup::Switch, [1 => 38], $lines, [
+            new EpisodeServerShows(2, 'Plex Main', 'plex', 20, 0, 2, true, 'Plex', notHeld: 18),
+            new EpisodeServerShows(7, 'Den', 'jellyfin', 38, 0, 0, false, 'Jellyfin', unknown: 30),
+            new EpisodeServerShows(8, 'Attic', 'emby', 38, 3, 0, false, 'Emby', unknown: 1),
+        ], usedBy: [$plex, $jellyfin, $emby]);
+        $table = $row->seasonTable();
+        $wrong = static fn(array $values, string $connection, string $type): array => ['values' => $values, 'connection' => $connection, 'type' => $type, 'wrong' => true];
+
+        $dvd = array_values(array_filter($table['rows'], static fn(array $line): bool => ($line['plexShows'] ?? null) !== null))[0] ?? self::fail('no row of the order the servers use');
+        self::assertSame($wrong(["20\u{a0}missing"], 'plex_main', 'Plex'), $dvd['plexShows'], 'Plex shows 2 files as no episode and holds no episode of 18 others.');
+        self::assertSame([$wrong(["30\u{a0}not\u{a0}known"], 'jellyfin_den', 'Jellyfin'), $wrong(["3\u{a0}wrong", "1\u{a0}not\u{a0}known"], 'emby_attic', 'Emby')], $dvd['displayShows']);
+        self::assertSame("Den shows 8 files as the right episode, and Tabularr cannot tell which episode it shows for the other 30", 'Den ' . $row->servers[1]->sentence());
+        self::assertSame('Plex Main shows 2 files as no episode and holds no episode of 18 files', 'Plex Main ' . $row->servers[0]->sentence());
+    }
+
+    /**
      * A server whose only wrong files are specials says how many in its cell, and the words after
      * the count wrap at their space, because the column is narrow and "1 special wrong" kept whole
      * by non-breaking spaces would break inside a word. The number still never stands apart from

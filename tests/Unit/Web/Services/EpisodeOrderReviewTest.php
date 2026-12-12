@@ -952,6 +952,10 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $noLines = new \App\MediaServer\Plexmatch\PlexmatchNoLineRepository($this->main, $this->logger, $this->factory);
         self::assertTrue($noLines->remember(1, ['plex-2'], \App\MediaServer\Plexmatch\PlexmatchNoLine::Unsure, 'The Movie Database (Aired)')->isSuccess());
         self::assertSame('No .plexmatch file was written. Each file that is not right by its file name has no sure episode in The Movie Database (Aired).', $row()->plexmatchOff);
+        foreach ([\App\MediaServer\Plexmatch\PlexmatchNoLine::Taken, \App\MediaServer\Plexmatch\PlexmatchNoLine::TakenShownRight] as $taken) {
+            self::assertTrue($noLines->remember(1, ['plex-2'], $taken, 'The Movie Database (Aired)')->isSuccess());
+            self::assertSame('No .plexmatch file was written, because each line would give a file an episode number that another file already has.', $row()->plexmatchOff, 'm519j item 4: the tooltip says the run\'s sentence and ends with a period.');
+        }
 
         $this->exec("UPDATE mediaserver_entries SET shown_episode = 'another'");
         self::assertSame('', $row()->plexmatchOff, 'A sync changed what Plex shows of the series, so a run may find a line now.');
@@ -974,7 +978,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame([2], $row()->keptReads);
 
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1101, 2, 'plex', '7', 'e1', '" . self::NOW . "', '" . self::NOW . "')");
-        self::assertSame([], $row()->keptReads, 'A sync counted the series there, so its own count stands.');
+        self::assertSame([2], $row()->keptReads, 'm519j item 2: a sync counted the series there too, and the cell still asks for the kept read\'s count, which stands where the kept read is newer.');
     }
 
     public function testARowSaysWhichOrderPlexShowsAndWhichTabularrUses(): void
@@ -1346,7 +1350,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         self::assertSame([
             ['Plex', 'Set in Plex…', EpisodeOrderReach::ACTION, 'order:tmdbAiring'],
-            ['Den', 'Set in Jellyfin…', EpisodeOrderReach::DONE, ''],
+            // m519j item 2: Den holds an episode of one file on disk alone, so it is not done, and its panel opens Set Episode Order on the order it shows now.
+            ['Den', 'Set in Jellyfin…', EpisodeOrderReach::IN_USE, 'now'],
         ], $servers('aired:'));
         self::assertSame([
             ['Plex', 'Set in Plex…', EpisodeOrderReach::NOT_POSSIBLE, ''],

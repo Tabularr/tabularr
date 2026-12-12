@@ -205,7 +205,7 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     public function testThePlexmatchButtonIsOffWithTheReasonOfTheRunThatFoundNoLine(): void
     {
-        $off = 'No .plexmatch file was written. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself.';
+        $off = 'No .plexmatch file was written, because each line would give a file an episode number that another file already has.';
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
         $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 1, 0, true, 'Plex');
         $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true);
@@ -215,7 +215,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         ]);
 
         $html = $render($off);
-        self::assertMatchesRegularExpression('~data-reach="plexmatch">.*?<button type="button" class="btn btn--sm" aria-disabled="true" data-tooltip="No \.plexmatch file was written\. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself\.">Write \.plexmatch Files</button>~s', $html);
+        self::assertMatchesRegularExpression('~data-reach="plexmatch">.*?<button type="button" class="btn btn--sm" aria-disabled="true" data-tooltip="No \.plexmatch file was written, because each line would give a file an episode number that another file already has\.">Write \.plexmatch Files</button>~s', $html);
         self::assertStringNotContainsString('episode-ways/write-plexmatch', $html, 'The button that is off starts nothing.');
         self::assertStringContainsString('hx-post="/ui/title/5/episode-ways/write-plexmatch"', $render(''), 'With nothing remembered, the button starts the task.');
     }
@@ -240,7 +240,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringNotContainsString('shows-now', $unread);
 
         $read = $render(true);
-        self::assertStringNotContainsString("Not\u{a0}read\u{a0}yet", $read);
+        self::assertSame(2, substr_count($read, "Not\u{a0}read\u{a0}yet"), 'Each cell shows what a sync stored, here nothing, until the count of the kept read takes its place.');
         self::assertStringContainsString('hx-get="/partials/title/5/set-episode-order/shows-now?connection=plex_main&amp;opens=1" hx-trigger="load" hx-swap="outerHTML"', $read);
         self::assertStringContainsString('hx-get="/partials/title/5/set-episode-order/shows-now?connection=jellyfin_den&amp;opens=1" hx-trigger="load" hx-swap="outerHTML"', $read);
     }
@@ -322,7 +322,8 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $open = $card('themoviedb|alternate:g1');
         self::assertStringNotContainsString('pm-reach__fact', $open, 'No panel repeats the count the table shows (m507a item 4).');
-        self::assertStringNotContainsString('as the wrong episode', $open);
+        self::assertStringContainsString('Plex Main shows this series in this order.', $open);
+        self::assertStringNotContainsString('as the wrong episode.', $open, 'The panel repeats no count the table shows, in its sentence either.');
         self::assertMatchesRegularExpression('~data-season-name="TMDB Seasons">.*?' . preg_quote($plexCell . "\n", '~') . '\s*' . preg_quote($jellyfinCell, '~') . '~s', $open, 'Each server says what it shows in its own column, on the row of the order it uses.');
         $closed = $card('');
         self::assertStringNotContainsString('pm-reach__fact', $closed, 'A closed card has no panels.');
@@ -484,8 +485,10 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|alternate:g1']);
 
-        self::assertMatchesRegularExpression('~<span class="badge"[^>]*>In use</span>~', $html);
+        self::assertDoesNotMatchRegularExpression("~<span class=\"badge[^\"]*\"[^>]*>3\u{a0}wrong</span>~", $html, 'The panel shows no badge with the count the cell shows.');
+        self::assertStringNotContainsString('>In use<', $html, 'Nor does it say In use beside the count.');
         self::assertStringContainsString('Plex Main shows this series in this order.', $html);
+        self::assertStringNotContainsString('It shows 3 files', $html);
         self::assertStringNotContainsString('Check in Plex', $html);
         self::assertStringNotContainsString('Refresh Metadata', $html);
         self::assertStringNotContainsString('>Done<', $html);

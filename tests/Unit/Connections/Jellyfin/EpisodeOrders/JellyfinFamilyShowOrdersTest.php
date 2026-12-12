@@ -137,9 +137,9 @@ final class JellyfinFamilyShowOrdersTest extends TestCase
         $episodes = self::assertSucceeded($this->orders()->episodes($this->connection('jellyfin'), self::BASE, $show));
 
         self::assertEquals([
-            new ServerEpisode('e1', 1, 1, 'tmdb://501', 'Pilot', '2019-04-02', ['tmdb' => ['501'], 'tvdb' => ['701']], ['/media/Lanternfish/S01E01.mkv']),
-            new ServerEpisode('e2', 1, 2, 'tvdb://702', 'Deep Water', null, ['tvdb' => ['702']], ['/media/Lanternfish/S01E02.mkv', '/media/Lanternfish/S01E02 - 4K.mkv']),
-            new ServerEpisode('e3', 1, 3, 'local://e3', 'Episode 3', null, [], []),
+            new ServerEpisode('e1', 1, 1, 'tmdb://501', 'Pilot', '2019-04-02', ['tmdb' => ['501'], 'tvdb' => ['701']], ['/media/Lanternfish/S01E01.mkv'], true),
+            new ServerEpisode('e2', 1, 2, 'tvdb://702', 'Deep Water', null, ['tvdb' => ['702']], ['/media/Lanternfish/S01E02.mkv', '/media/Lanternfish/S01E02 - 4K.mkv'], true),
+            new ServerEpisode('e3', 1, 3, 'local://e3', 'Episode 3', null, [], [], true),
         ], $episodes);
         self::assertStringStartsWith('GET ' . self::BASE . '/Shows/s1/Episodes?UserId=admin&Fields=ProviderIds', $this->requests[1]);
         self::assertTrue($episodes[0]->matched());

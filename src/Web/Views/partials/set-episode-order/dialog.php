@@ -171,8 +171,8 @@ $commit = match ($mode) {
                         </div>
                     </div>
                     <p class="field-help" data-set-order-untouched hidden><?= $several
-                        ? 'Watch history stays as it is, because no file of the chosen series becomes a different episode.'
-                        : 'Watch history stays as it is, because no file becomes a different episode.' ?></p>
+                        ? 'Watch history stays as it is, because each file of the chosen series keeps its own watch marks.'
+                        : 'Watch history stays as it is, because each file keeps its own watch marks.' ?></p>
                     <?php if ($several): ?></div><?php endif; ?>
                 <?php endif; ?>
                 <?php if ($mode === SetEpisodeOrderController::PIN): ?>

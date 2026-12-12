@@ -180,6 +180,7 @@ class OrderFollowUpRepository
                 'number' => $file->then->number,
                 'guid'   => $file->then->guid,
                 'title'  => $file->then->title,
+                'date'   => $file->then->date,
                 'ids'    => $file->then->ids,
             ],
         ], $waiting);
@@ -206,7 +207,9 @@ class OrderFollowUpRepository
             foreach (is_array($then['ids'] ?? null) ? $then['ids'] : [] as $scheme => $list) {
                 $ids[(string) $scheme] = array_values(array_filter(is_array($list) ? $list : [], is_string(...)));
             }
-            $files[] = new OrderWaitingFile($row['remoteId'], new ServerEpisode('', $then['season'], $then['number'], $then['guid'], $then['title'], ids: $ids), $row['label']);
+            // A row kept before the date was stored reads back with none.
+            $date = is_string($then['date'] ?? null) ? $then['date'] : null;
+            $files[] = new OrderWaitingFile($row['remoteId'], new ServerEpisode('', $then['season'], $then['number'], $then['guid'], $then['title'], $date, $ids), $row['label']);
         }
 
         return $files;

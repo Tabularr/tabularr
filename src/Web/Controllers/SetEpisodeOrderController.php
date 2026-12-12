@@ -34,7 +34,6 @@ use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderFix;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReviewRow;
-use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\OrderPrediction;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ViewEscape;
@@ -206,27 +205,25 @@ final class SetEpisodeOrderController
 
     /**
      * GET /partials/title/{id}/set-episode-order/shows-now, the cell of a media server in a season
-     * table, on the row of the order it shows the series in, for a server no sync read the series'
-     * episodes of: how many files it shows as the wrong episode and as none, or All correct, counted
-     * from the read the Set dialog kept, or Not read yet where none is kept. A card is a preview,
-     * which asks a server nothing, so a connection without an address or a key still counts, as a
-     * sync's count does, and only one that is turned off counts nothing. With `opens=1` a count
-     * opens that server's Set Episode Order, as a card's does.
+     * table, on the row of the order it shows the series in, for a server whose newest read of the
+     * series is the one the Set dialog kept: how many files it shows as the wrong episode, how many
+     * are missing, and how many Tabularr cannot tell, or All correct, counted from that read. Where
+     * no read is kept, or it holds no episode of the series, the answer is empty with code 204, so
+     * the cell keeps what it shows. A card is a preview, which asks a server nothing, so a connection
+     * without an address or a key still counts, as a sync's count does, and only one that is turned
+     * off counts nothing. With `opens=1` a count opens that server's Set Episode Order, as a card's does.
      */
     public function showsNow(Request $request): Response
     {
         $titleId = $request->getRouteId() ?? 0;
         $connection = $this->preview->keptConnection($request->getStringQuery('connection'));
-        $shows = null;
-        $type = '';
-        if ($connection !== null) {
-            $type = OrderServer::labelOf($connection);
-            $shownNow = $this->preview->keptShownNow($connection, $titleId);
-            $shows = $shownNow === null ? null : EpisodeServerShows::ofKeptRead($shownNow, $connection->name, $type);
+        $shows = $connection === null ? null : $this->preview->keptShows($connection, $titleId);
+        if ($connection === null || $shows === null) {
+            return Response::html('', 204);
         }
 
         return Response::html($this->viewRenderer->render('partials/review-matches-server-cell.php', [
-            'serverShows'   => EpisodeOrderReviewRow::shownCell($shows, $connection->id ?? '', $type),
+            'serverShows'   => EpisodeOrderReviewRow::shownCell($shows, $connection->id, $shows->typeLabel),
             'serverOpens'   => $request->getStringQuery('opens') === '1',
             'seasonTitleId' => $titleId,
         ]));

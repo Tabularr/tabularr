@@ -128,6 +128,7 @@ final class KeptOrderJson
             'date'     => $episode->date,
             'ids'      => $episode->ids === [] ? new \stdClass() : $episode->ids,
             'paths'    => $episode->paths,
+            'byFile'   => $episode->byFile,
         ], $episodes);
     }
 
@@ -155,6 +156,8 @@ final class KeptOrderJson
                 Cast::toStringOrNull($row['date'] ?? null),
                 $ids,
                 Cast::toStringList($row['paths'] ?? []),
+                // A read kept before the field was stored counts as a server's own list.
+                ($row['byFile'] ?? false) === true,
             );
         }
 
