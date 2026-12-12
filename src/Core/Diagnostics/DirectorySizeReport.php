@@ -32,9 +32,9 @@ use App\Core\Utils\StoredJsonProblem;
  * Clean Up Tabularr Data task, and everything that reads a size reads it from here, labeled
  * with when it was taken.
  *
- * It is best-effort in both directions. An unreadable or malformed file reads as never
- * measured rather than an error, because a missing measurement is normal on a fresh install
- * that has not run the task yet.
+ * It is best-effort in both directions. An unreadable, empty, or malformed file reads as no
+ * measurement rather than an error, and `$problem` says why, so a reader can tell it from a
+ * report that was never written, which is normal on a fresh install that has not run the task yet.
  */
 final class DirectorySizeReport
 {
@@ -92,6 +92,9 @@ final class DirectorySizeReport
             return null;
         }
         if ($raw === '') {
+            // The writer truncates the file before it writes, so an empty one is a write that did not finish.
+            $problem = 'Folder size report at ' . $path . ' is empty; read as no measurement.';
+
             return null;
         }
 
