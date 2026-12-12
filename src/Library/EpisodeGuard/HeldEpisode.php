@@ -44,6 +44,12 @@ final readonly class HeldEpisode
      * @param array<string, string> $whyNot Why the match of each scheme that proves nothing does not,
      *                                      {@see TO_CHECK} or {@see BY_NUMBER}, by scheme, a scheme the
      *                                      file has no match of left out.
+     * @param string|null $sonarrName The episode title of the episode Sonarr has the file under, kept even
+     *                                where it names another episode than the file's own name, which the
+     *                                dialog of the files a media server shows wrong shows beside the file
+     *                                name's title, '' where Sonarr gives the episode no title, and null
+     *                                where Sonarr has no record of the file.
+     * @param int $entryId The media entry of the episode, which Choose Episodes opens on.
      */
     public function __construct(
         public string $name,
@@ -57,6 +63,8 @@ final readonly class HeldEpisode
         public string $unproved = '',
         public array $provedIds = [],
         public array $whyNot = [],
+        public ?string $sonarrName = null,
+        public int $entryId = 0,
     ) {}
 
     /**

@@ -364,7 +364,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']))->getBody();
 
         self::assertStringContainsString('>Files Plex Shows Wrong or Tabularr Cannot Check<', $html, 'The list holds three files that are not known, which Plex is not known to show wrong.');
-        self::assertStringContainsString('<th>File</th><th>File Holds</th><th>Plex Shows</th><th>Shown As</th>', $html);
+        self::assertStringContainsString('<th>File</th><th>Title in Filename</th><th>Sonarr</th><th>Plex</th><th>Shown in Plex as</th>', $html);
         self::assertSame(3, substr_count($html, '>Not known</span>'));
         self::assertStringContainsString('<td title="Not matched" data-title-value><bdi>Not matched</bdi></td>', $html);
         self::assertSame(1, substr_count($html, '>Missing</span>'));
@@ -373,15 +373,17 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringNotContainsString('Set Order', $html);
         self::assertStringNotContainsString('hx-post', $html);
         self::assertStringNotContainsString('data-action="set-episode-order', $html);
+        self::assertSame(0, preg_match('~hx-get="(?!/partials/title/1/(choose-episodes|rename-in-sonarr)[?"])~', $html), 'A button only opens Choose Episodes or Rename in Sonarr.');
         self::assertSame([], $this->launched, 'Nothing is queued.');
         self::assertSame([], $this->server->reads, 'No account is read.');
     }
 
     /**
      * Claims audit 2026-12-12, findings 1 and 10: a file whose episode no match proves is Not known
-     * in the dialog, as the server's cell counts it, and a sentence under the list says why and where
-     * a person settles it: its match waits for a person, or Tabularr knows it only by the episode
-     * number in its file name, which the server read too. A file a name proves gets neither.
+     * in the dialog, as the server's cell counts it, and a sentence under the list says why, in plain
+     * words, and ends in Choose Episodes, which opens on those files: Tabularr is not sure which
+     * episode it holds, or Tabularr knows it only by the episode number in its file name, which the
+     * server read too. No text says a file waits for a person. A file a name proves gets neither.
      */
     public function testTheDialogSaysWhyItCannotTellTheEpisodeOfAFile(): void
     {
@@ -392,7 +394,10 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         $html = $dialog();
         self::assertStringContainsString('data-server-shows-to-check', $html, 'No file has a match, so each waits for a person.');
-        self::assertStringContainsString('because their matches wait for a person. Choose each file&#039;s episode in Compare Episodes', $html);
+        self::assertStringContainsString('Tabularr is not sure which episode some of these files hold, so it cannot check which episode Plex shows for them.', $html);
+        self::assertStringContainsString('hx-get="/partials/title/1/choose-episodes?service=&amp;order=&amp;entries=1010%2C1020%2C2010"', $html, 'Plex shows the series in an order with no row on the card, so Choose Episodes opens on no order, on the three files Tabularr is not sure of.');
+        self::assertStringNotContainsString('wait for a person', $html);
+        self::assertStringNotContainsString('Compare Episodes', $html);
         self::assertStringNotContainsString('data-server-shows-by-number', $html);
 
         foreach ([1010, 1020, 2010, 2020] as $entry) {
@@ -401,7 +406,8 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         }
         $html = $dialog();
         self::assertStringContainsString('data-server-shows-by-number', $html, 'A server ID and the number prove nothing the server did not read itself.');
-        self::assertStringContainsString('Tabularr knows some of these files only by the episode number in their file names, which Plex read too.', $html);
+        self::assertStringContainsString('Tabularr knows some of these files only by the episode number in their file names, which Plex read too, so it cannot check which episode Plex shows for them.', $html);
+        self::assertSame(1, substr_count($html, '>Choose Episodes…</button>'));
         self::assertStringNotContainsString('data-server-shows-to-check', $html);
 
         $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Name\",\"Number\"]'");

@@ -37,7 +37,7 @@ A series is renamed completely or not at all, because a series half in one order
 <!-- task:summary 3b3ffe32 -->
 
 1. Before anything changes, the run plans every series and saves the watch history of those it will rename.
-2. For each file it takes the episode of the order's provider that Tabularr matched it to. *Compare Episodes* on the series' card under *Episode Matching* in {page:ReviewMatches} shows the matches, and you can correct one there.
+2. For each file it takes the episode of the order's provider that Tabularr matched it to. *Compare Episodes* on the series' card under *Episode Matching* in {page:ReviewMatches} shows the matches, and *Choose Episodes*, which the dialog of a media server's not known count on that card opens, is where you correct one.
 3. It gives the file the number that episode has in the order. A file holding two episodes is renamed only when both sit next to each other in the order.
 4. It checks the whole series first:
    - Every file has a place.

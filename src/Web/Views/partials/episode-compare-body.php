@@ -20,33 +20,48 @@ use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * The side by side list: the order, the filter by how a file fits, and every file with its episode
- * there. A file has a list of what it may be, Tabularr's own combo box, which `app/episode-compare`
- * fills with the order's episodes from `#eo-free` when it is first pressed or reached by the
- * keyboard, because every list would hold the same hundreds. The list of a sure
- * match waits in a template until Change is chosen. A file a person answered has a list for each
- * further episode it holds, and Add an Episode gives it one more, so a file that holds two episodes
- * is answered with both. Each list sends the file's whole answer. A file's name and its proofs
- * each stay on one line that ends in an ellipsis, with the whole text in the cell's tooltip,
- * because a person needs to see that a file has proofs, and reads them only when they ask.
+ * The side by side list of Compare Episodes and of Choose Episodes: the order, the filter by how a
+ * file fits, and every file with its episode there. Compare Episodes compares only, so each file's
+ * episode is plain text and nothing on the list chooses, and it can save the list as a CSV file.
+ * Choose Episodes, `$choosing`, is the same list with what chooses: each file has a list of what it
+ * may be, Tabularr's own combo box, which `app/episode-compare` fills with the order's episodes from
+ * `#eo-free` when it is first pressed or reached by the keyboard, because every list would hold the
+ * same hundreds. The list of a sure match waits in a template until Change is chosen. A file a
+ * person answered has a list for each further episode it holds, and Add an Episode gives it one
+ * more, so a file that holds two episodes is answered with both. Each list sends the file's whole
+ * answer. Choose Episodes opens on the files a dialog of the files a media server shows wrong named,
+ * `$entries`, and lists only those. A file's name and its proofs each stay on one line that ends in
+ * an ellipsis, with the whole text in the cell's tooltip, because a person needs to see that a file
+ * has proofs, and reads them only when they ask.
  *
  * A file named for another episode than the one Sonarr has it under, which no person decided yet,
- * is under Sonarr Differs, the proof its Proofs column shows, beside the filters by fit. The
- * filter pressed stays through `$fit` when an answer draws the list again. Its list offers first the episode its name
- * gives and Sonarr's, each under its heading, and a Play button before its number opens the
- * file in the player, so a person can watch it and decide here. The filter pressed stays when the list is drawn again after an answer.
+ * is under Sonarr Differs, the proof its Proofs column shows, beside the filters by fit. The filter
+ * pressed stays through `$fit` when an answer draws the list again. In Choose Episodes its list
+ * offers first the episode its name gives and Sonarr's, each under its heading, and in both a Play
+ * button before its number opens the file in the player, so a person can watch it.
  *
  * The order's box is Tabularr's own combo box, which lists each order of the series by its name
- * alone, because the card's table shows the counts, the closest order, and who uses each one. The
- * dialog opens blank: the box is empty and waits for the person to choose an order, and until then
- * no file, no filter, and no export shows, so nothing chooses an order for the person. Choosing an
- * order asks for the body again with that order, and it changes only the dialog.
+ * alone, because the card's table shows the counts, the closest order, and who uses each one.
+ * Compare Episodes opens blank: the box is empty and waits for the person to choose an order, and
+ * until then no file, no filter, and no export shows, so nothing chooses an order for the person.
+ * Choose Episodes opens on the order the dialog that opened it lists, and blank where that order has
+ * no row on the card. Choosing an order asks for the body again with that order, and it changes
+ * only the dialog.
  *
  * @var int $titleId
  * @var string|null $fit The filter the list opens on after an answer drew it again, a fit's value or `named`, or null or '' for All.
+ * @var bool|null $choosing Whether the list is Choose Episodes, which chooses, rather than Compare Episodes, which only compares.
+ * @var list<int>|null $entries The files Choose Episodes lists, by media entry, or null or none for every file.
  * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool} $compared
  */
 
+$isChoosing = isset($choosing) && $choosing === true;
+$entries = isset($entries) && is_array($entries) ? array_values(array_filter($entries, is_int(...))) : [];
+if ($entries !== []) {
+    $compared['rows'] = array_values(array_filter($compared['rows'], static fn(EpisodeCompareRow $row): bool => in_array($row->entryId, $entries, true)));
+}
+$entryList = implode(',', $entries);
+$bodyUrl = '/partials/title/' . (int) $titleId . ($isChoosing ? '/choose-episodes?' . http_build_query(['body' => '1', 'entries' => $entryList], '', '&', PHP_QUERY_RFC3986) : '/episode-compare?body=1');
 $counts = array_count_values(array_map(static fn(EpisodeCompareRow $row): string => $row->filter()->value ?? '', $compared['rows']));
 $filters = [['', 'All', count($compared['rows'])]];
 foreach ([EpisodeOrderFit::Other, EpisodeOrderFit::Review, EpisodeOrderFit::Missing] as $filterFit) {
@@ -79,8 +94,8 @@ $orderCombo = [
     ], $compared['lines']),
 ];
 $query = http_build_query(['service' => $compared['service'], 'order' => $compared['value']], '', '&', PHP_QUERY_RFC3986);
-$vals = Json::encodeValue(['service' => $compared['service'], 'order' => $compared['value']]) ?? '{}';
-$entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => $compared['service'], 'order' => $compared['value'], 'entry_id' => $entryId]) ?? '{}';
+$vals = Json::encodeValue(['service' => $compared['service'], 'order' => $compared['value'], 'entries' => $entryList]) ?? '{}';
+$entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => $compared['service'], 'order' => $compared['value'], 'entry_id' => $entryId, 'entries' => $entryList]) ?? '{}';
 /**
  * A file's list of what it may be, as Tabularr's combo box: it posts its episode as one of the
  * file's `provider_ids[]`, with the file's other lists, and searches the order's episodes once
@@ -105,21 +120,23 @@ $freeEpisodes = [
 ?>
 <div class="list-toolbar eo-toolbar">
     <div id="eo-order-pick" class="eo-order-pick" data-combo="<?= ViewEscape::jsonAttribute($orderCombo) ?>"
-         hx-get="/partials/title/<?= (int) $titleId ?>/episode-compare?body=1" hx-trigger="change" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-include="#eo-order-pick input[name='pick']"></div>
+         hx-get="<?= ViewEscape::escape($bodyUrl) ?>" hx-trigger="change" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-include="#eo-order-pick input[name='pick']"></div>
     <?php if ($chosen): ?>
     <div class="segmented-control segmented-control--sm" role="group" aria-label="Episodes">
         <?php foreach ($filters as $index => [$value, $label, $count]): ?>
             <button type="button" class="segmented-control__item" aria-pressed="<?= $value === $fitNow ? 'true' : 'false' ?>" data-action="episode-compare.filter" data-fit="<?= ViewEscape::escape($value) ?>"><?= ViewEscape::escape($label) ?><span class="segmented-control__count"><?= ViewEscape::escape(CountFormatter::format($count)) ?></span></button>
         <?php endforeach; ?>
     </div>
+    <?php if (!$isChoosing): ?>
     <div class="list-toolbar__end">
         <a class="btn btn--sm" href="/ui/title/<?= (int) $titleId ?>/episode-compare.csv?<?= ViewEscape::escape($query) ?>" download="episodes-<?= (int) $titleId ?>.csv" data-action="episode-compare.export"><?= Icon::Export->html() ?> Export Table as CSV</a>
     </div>
     <?php endif; ?>
+    <?php endif; ?>
 </div>
 <?= InlineStatus::html('', attributes: ['id' => 'episode-compare-status', 'role' => 'alert']) ?>
 <?php if (!$chosen): ?>
-    <?= EmptyState::line('Choose an order to see each file of this series with the episode Tabularr matched it to in that order.', Icon::CompareVersions) ?>
+    <?= EmptyState::line($isChoosing ? 'Choose an order to choose the episode of each of these files in that order.' : 'Choose an order to see each file of this series with the episode Tabularr matched it to in that order.', Icon::CompareVersions) ?>
     <?php return; ?>
 <?php endif; ?>
 <div class="data-table-stack data-table-stack--wide">
@@ -143,6 +160,16 @@ $freeEpisodes = [
                 <td class="data-table__main eo-name"<?= $fileTitle ?>><span class="eo-clip"><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></td>
             <?php endif; ?>
             <?php if ($shown['date']): ?><td class="data-table__muted data-table__end eo-date<?= $row->date === '' ? ' data-table__blank' : '' ?>" data-label="Aired"><?= ViewEscape::escape($row->date) ?></td><?php endif; ?>
+            <?php if (!$isChoosing): ?>
+                <?php // Compare Episodes compares only, so a file's episode is text, with each further episode a person said it holds on a line of its own.?>
+                <?php $noEpisode = $row->orderNumber === '' && $row->orderName === ''; ?>
+                <td class="eo-episode<?= $noEpisode ? ' data-table__muted' : '' ?>" data-label="<?= ViewEscape::escape($compared['provider']) ?>">
+                    <span class="eo-sure-name"><?php if ($noEpisode): ?>No episode<?php else: ?><?= ViewEscape::escape($row->orderNumber) ?><?= $row->orderNumber !== '' && $row->orderName !== '' ? "\u{00A0}" : '' ?><?= $row->orderName !== '' ? ViewEscape::name($row->orderName) : '' ?><?php endif; ?></span>
+                    <?php foreach ($row->further as $option): ?>
+                        <br><span class="eo-sure-name"><?= ViewEscape::name($option['label']) ?></span>
+                    <?php endforeach; ?>
+                </td>
+            <?php else: ?>
             <td class="eo-episode<?= $row->state === EpisodeMatchState::Sure ? '' : ' eo-episode--choice' ?>" data-label="<?= ViewEscape::escape($compared['provider']) ?>">
                 <?php if ($row->state === EpisodeMatchState::Sure): ?>
                     <span class="eo-sure">
@@ -171,6 +198,7 @@ $freeEpisodes = [
                     </template>
                 <?php endif; ?>
             </td>
+            <?php endif; ?>
             <?php if ($shown['orderDate']): ?><td class="data-table__muted eo-date<?= $row->orderDate === '' ? ' data-table__blank' : '' ?>" data-label="Aired"><?= ViewEscape::escape($row->orderDate) ?></td><?php endif; ?>
             <td class="data-table__end"><span class="parts eo-state"><?= LineParts::htmlOf([Badge::html($row->stateLabel(), $row->stateTone(), small: true), $row->note() === '' ? '' : '<span class="eo-note">' . ViewEscape::escape($row->note()) . '</span>']) ?></span></td>
             <?php if ($shown['proofs']): ?><td class="data-table__muted eo-proofs<?= $row->proofs === [] ? ' data-table__blank' : '' ?>" data-label="Proofs"<?php if ($row->proofs !== []): ?><?= ValueTitle::attribute(implode(', ', $row->proofs)) ?><?php endif; ?>><span class="eo-clip"><?= ViewEscape::escape(implode(', ', $row->proofs)) ?></span></td><?php endif; ?>
@@ -179,6 +207,7 @@ $freeEpisodes = [
     </tbody>
 </table>
 </div>
+<?php if ($isChoosing): ?>
 <div id="eo-free" hidden data-episodes="<?= ViewEscape::jsonAttribute($freeEpisodes) ?>"></div>
 <p class="eo-hint">
     An episode you choose here is yours and stands until you clear it. A file that held it is matched again.
@@ -187,3 +216,4 @@ $freeEpisodes = [
         <button type="button" class="btn btn--link" hx-post="/ui/title/<?= (int) $titleId ?>/episode-match/clear" hx-vals="<?= ViewEscape::escape($vals) ?>" hx-target="#episode-compare-body" hx-swap="innerHTML">Clear My Choices</button>
     <?php endif; ?>
 </p>
+<?php endif; ?>

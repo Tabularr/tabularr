@@ -162,7 +162,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     #[SkipReason(when: 'The series has no match on the provider Tabularr numbers it by, or the order was not fetched for it. What is missing follows the reason.', blocked: true)]
     private const string NO_ORDER = 'The series has no such order';
 
-    #[SkipReason(when: 'The order does not list the episode of one of the series\' files, or a file has no match or waits for your review. *Allow Partial Renames* renames the others.', blocked: true)]
+    #[SkipReason(when: 'The order does not list the episode of one of the series\' files, or a file has no match or Tabularr is not sure which episode it holds. *Allow Partial Renames* renames the others.', blocked: true)]
     private const string ORDER_LACKS = 'The order does not hold {files}';
 
     #[SkipReason(when: 'A file of the series holds two or more episodes that are not next to each other in the order, which no name can say.', blocked: true)]
@@ -849,7 +849,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         $sentences = [];
         foreach ([
             [EpisodeRenameState::NotHeld, '%s has no place in it.', '%s have no place in it.'],
-            [EpisodeRenameState::Review, '%s waits for your review.', '%s wait for your review.'],
+            [EpisodeRenameState::Review, 'Tabularr is not sure which episode %s holds.', 'Tabularr is not sure which episodes %s hold.'],
         ] as [$state, $one, $many]) {
             $count = count($plan->inState($state));
             if ($count > 0) {

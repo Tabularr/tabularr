@@ -1,12 +1,14 @@
 /**
- * The side by side list of a series in one episode order: the filter by how a file fits, which
- * hides rows already drawn, the episodes a file's list gains when it is opened, the list of a sure
- * match, which takes the place of its episode when Change is chosen, and the further list Add an
- * Episode gives a file that holds more than one episode. A request that fails says why in the
- * dialog and leaves its list as it was.
+ * The side by side list of a series in one episode order, in Compare Episodes and in Choose
+ * Episodes: the filter by how a file fits, which hides rows already drawn, and, in Choose Episodes,
+ * the episodes a file's list gains when it is opened, the list of a sure match, which takes the
+ * place of its episode when Change is chosen, and the further list Add an Episode gives a file that
+ * holds more than one episode. A request that fails says why in the dialog and leaves its list as
+ * it was. The toggle of the dialog of the files a media server shows wrong, between Files with a
+ * Problem and All Files, hides rows the same way.
  *
- * Compare Episodes changes no order, so nothing here sets one, and nothing is drawn again when a
- * task ends: it has no footer, and it closes from its header.
+ * Neither dialog changes an order, so nothing here sets one, and nothing is drawn again when a
+ * task ends: each has no footer, and closes from its header.
  */
 import {registerActions} from "app/actions";
 import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
@@ -16,6 +18,8 @@ import {toast} from "app/toast";
 
 /**
  * Shows the rows of one fit, the files named otherwise than Sonarr has them under, or every row.
+ * The dialog of the files a media server shows wrong marks its rows `problem` or `right`, so its
+ * Files with a Problem shows the first and All Files every row.
  *
  * @param {HTMLElement} button
  */
@@ -158,9 +162,10 @@ export function showFailure(event) {
     if (!(elt instanceof HTMLElement)) {
         return;
     }
-    const dialog = elt.closest("#episode-compare-modal");
+    const dialog = elt.closest("#episode-compare-modal, #choose-episodes-modal");
+    const asked = elt.getAttribute("hx-get") ?? "";
     // A lost sign-in goes to its page by itself.
-    if (xhr?.status === 401 || (!dialog && !(elt.getAttribute("hx-get") ?? "").includes("/episode-compare"))) {
+    if (xhr?.status === 401 || (!dialog && !asked.includes("/episode-compare") && !asked.includes("/choose-episodes"))) {
         return;
     }
     const message = failureText(String(xhr?.responseText ?? ""), Number(xhr?.status ?? 0));
@@ -288,7 +293,7 @@ function entryOf(list) {
 document.addEventListener("htmx:beforeRequest", (event) => {
     const elt = /** @type {CustomEvent} */ (event).detail?.elt;
     if (elt instanceof HTMLElement) {
-        setInlineStatus(elt.closest("#episode-compare-modal")?.querySelector("#episode-compare-status") ?? null, "");
+        setInlineStatus(elt.closest("#episode-compare-modal, #choose-episodes-modal")?.querySelector("#episode-compare-status") ?? null, "");
     }
 });
 
@@ -305,6 +310,7 @@ for (const name of ["mousedown", "focusin"]) {
 
 registerActions({
     "episode-compare.filter": (button) => filterRows(button),
+    "server-shows-wrong.filter": (button) => filterRows(button),
     "episode-compare.change": (button) => showChoices(button),
     "episode-compare.add": (button) => addEpisode(button),
     "episode-compare.export": (link, event) => void exportList(link, event),
