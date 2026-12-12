@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;
@@ -42,12 +43,9 @@ class OrderFollowUps
      * not show it in the new order yet when the run read it right after the change. A lab Plex,
      * Jellyfin, and Emby showed 17 of 18 changes at that first read and the last at the read 5
      * seconds after it (2026-12-12). The last of these is the first owed read of Finish Media Server
-     * Reads, {@see \App\Config\SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS}.
+     * Reads, {@see SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS}.
      */
     public const array SOON_READ_SECONDS = [5, 15, 30, 60];
-
-    /** How long past the run's last read the first owed read is held, so Finish Media Server Reads makes it only where the run stopped. */
-    private const int HOLD_GRACE_SECONDS = 30;
 
     public function __construct(
         private readonly OrderFollowUpRepository $followUps,
@@ -125,7 +123,7 @@ class OrderFollowUps
                     $this->followUps->forget($followUp->connectionId, $followUp->titleId)->log($this->resultHandler, __METHOD__);
                     continue;
                 }
-                if ($this->settle($created->name(), $followUp, $followUp->waiting, null)) {
+                if ($this->settle($connection, $followUp, $followUp->waiting, null)) {
                     $ended[] = $followUp->titleId;
                 }
             }
@@ -182,7 +180,7 @@ class OrderFollowUps
             return [];
         }
         $last = count(self::SOON_READ_SECONDS) - 1;
-        $this->followUps->holdFirstRead($rowId->getValue(), array_keys($step), (int) $now() + self::SOON_READ_SECONDS[$last] + self::HOLD_GRACE_SECONDS)
+        $this->followUps->holdFirstRead($rowId->getValue(), array_keys($step), (int) $now() + self::SOON_READ_SECONDS[$last] + SettingsRegistry::MEDIASERVER_ORDER_FOLLOW_UP_HOLD_SECONDS)
             ->log($this->resultHandler, __METHOD__);
         $say('Waiting for ' . LogText::name($connection->name) . ' to show the new order of ' . CountFormatter::withNoun(count($step), 'series', 'series') . '.');
         $done = [];
@@ -252,7 +250,7 @@ class OrderFollowUps
                 $read[] = $followUp;
                 $done[] = $followUp->titleId;
                 Result::success(
-                    $server->name() . ' shows ' . self::seriesName($first, $followUp) . ' in the new order ' . CountFormatter::withNoun($after[$followUp->titleId] ?? 0, 'second', 'seconds') . ' after the change.',
+                    LogText::name($server->connection->name) . ' shows ' . self::seriesName($first, $followUp) . ' in the new order ' . CountFormatter::withNoun($after[$followUp->titleId] ?? 0, 'second', 'seconds') . ' after the change.',
                     LogLevel::Info,
                 )->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
             }
@@ -311,7 +309,7 @@ class OrderFollowUps
             // A failed read is no answer, so the series waits for the next one, and the last one ends it as it was.
             $still = Result::successWithArray($followUp->waiting, '', LogLevel::Debug);
         }
-        $this->settle($server->name(), $followUp, $still->getValue(), $first);
+        $this->settle($server->connection, $followUp, $still->getValue(), $first);
 
         return $still->getValue() === [];
     }
@@ -321,13 +319,14 @@ class OrderFollowUps
      * owed read, and the last read, or a read that finds none waiting, ends the follow-up, naming the
      * files that still wait as a warning.
      *
-     * @param string $label The connection's name, as {@see OrderServer::name()} gives it.
+     * @param Connection $connection The connection of the server the follow-up reads.
      * @param list<OrderWaitingFile> $waiting
      * @param OrderTarget|null $target The series as Tabularr knows it, or null where it was not read.
      * @return bool Whether the follow-up ended.
      */
-    private function settle(string $label, OrderFollowUp $followUp, array $waiting, ?OrderTarget $target): bool
+    private function settle(Connection $connection, OrderFollowUp $followUp, array $waiting, ?OrderTarget $target): bool
     {
+        $label = LogText::name($connection->name);
         $last = $followUp->reads + 1 >= OrderFollowUpRepository::readsOwed();
         if ($waiting !== [] && !$last) {
             $this->followUps->read($followUp, $waiting)->log($this->resultHandler, __METHOD__);
@@ -343,7 +342,7 @@ class OrderFollowUps
         }
         $this->note($followUp, (new OrderShown($label, [], $waiting))->stillText(), OrderOutcome::WARNING);
         Result::success(
-            $label . ' still shows ' . CountFormatter::withNoun(count($waiting), 'file', 'files') . ' of ' . self::seriesName($target, $followUp)
+            LogText::name($connection->name) . ' still shows ' . CountFormatter::withNoun(count($waiting), 'file', 'files') . ' of ' . self::seriesName($target, $followUp)
             . SentenceEnd::of(' otherwise than its list of the order Tabularr set: ' . implode(', ', array_map(static fn(OrderWaitingFile $file): string => LogText::name($file->label), $waiting))),
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);

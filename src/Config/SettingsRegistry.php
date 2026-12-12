@@ -4654,6 +4654,14 @@ final class SettingsRegistry
     public const array MEDIASERVER_OWED_READ_DELAYS_SECONDS = [60, 240, 600];
 
     /**
+     * How long past the last of its own reads Set Episode Order holds the first owed read of a series
+     * whose server was still applying the new order, in seconds, so Finish Media Server Reads makes
+     * that read only where the run stopped first, see
+     * {@see \App\MediaServer\EpisodeOrders\OrderFollowUps::readSoon()}.
+     */
+    public const int MEDIASERVER_ORDER_FOLLOW_UP_HOLD_SECONDS = 30;
+
+    /**
      * How many scans of its library a media server may finish without listing a waiting file
      * before the app takes that as the server's answer that it holds no such file. A file
      * waits on scans when the server neither watches its folders nor is asked to scan, or when

@@ -230,7 +230,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
     }
 
     /**
-     * The owner, 2026-12-12: the run keeps going while the server is still applying the new order and
+     * The run keeps going while the server is still applying the new order and
      * reads the series again soon after the change, so the closing line and the toast say no more that
      * Tabularr reads the series again once a read found the server showing every file. A dry run reads nothing.
      */

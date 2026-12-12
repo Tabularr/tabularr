@@ -160,8 +160,8 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
     }
 
     /**
-     * The owner, 2026-12-12: the Updating spinner clears as soon as the server is done, not at the first
-     * owed read a minute later. Set Episode Order reads the series again 5 seconds after its change, and a
+     * The Updating spinner clears as soon as the server is done, not at the first owed read a minute
+     * later. Set Episode Order reads the series again 5 seconds after its change, and a
      * server done by then ends the wait at that read, which has every open page draw the card again.
      */
     public function testASeriesTheServerShowsBy5SecondsEndsItsWaitAtTheReadThen(): void
