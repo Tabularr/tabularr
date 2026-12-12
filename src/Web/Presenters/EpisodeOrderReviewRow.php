@@ -8,7 +8,6 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ListWords;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
-use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\NextEpisode\NextEpisode;
 
 /** One series on Metadata Matches' Episode Matching area. */
@@ -480,9 +479,7 @@ final readonly class EpisodeOrderReviewRow
      * Tabularr can set it to, Not offered, or '' while no sync stored the orders it offers. Where
      * more than one Plex server holds the series, each of them leads `displayServers` with a column
      * headed by its name, whose cells say whether it lists the order, Not updated for one of TVDB's,
-     * and In Plex is not drawn, because two Plex servers can list different orders. A row whose order no Plex
-     * offers but a Jellyfin or Emby server does carries that server's order in `wish` and the
-     * server's connection in `wishConnection`, so a click on its name opens that server's Set.
+     * and In Plex is not drawn, because two Plex servers can list different orders.
      * Each media server says what it shows of the series in its own column, on the row of the order
      * it uses, in place of whether it offers that order: Plex in `plexShows`, and each Jellyfin and
      * Emby server in `displayShows`, in the order of `displayServers`, each null on every other row.
@@ -495,7 +492,7 @@ final readonly class EpisodeOrderReviewRow
      * `own` are its two parts, "TMDB" and "Aired", which a card's table shows apart so a long name
      * in a right-to-left script is cut at its own end.
      *
-     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, wishConnection: string, wishServer: string, fit: string, fits: bool, inPlex: string, plexNow: string, inDisplay: list<string>, plexShows: array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null, displayShows: list<array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null>, usedBy: list<EpisodeOrderUser>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>, plexColumn: bool, displayServers: list<array{label: string, name: string, tip: string}>}
+     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, fit: string, fits: bool, inPlex: string, plexNow: string, inDisplay: list<string>, plexShows: array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null, displayShows: list<array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null>, usedBy: list<EpisodeOrderUser>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>, plexColumn: bool, displayServers: list<array{label: string, name: string, tip: string}>}
      */
     public function seasonTable(): array
     {
@@ -511,7 +508,7 @@ final readonly class EpisodeOrderReviewRow
         $apart = $this->plexApart();
         $columned = $apart ? [...array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER)), ...$display] : $display;
         $celled = $this->celledServers();
-        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'wishConnection' => '', 'wishServer' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'inDisplay' => array_fill(0, count($columned), ''), 'plexShows' => null, 'displayShows' => array_fill(0, count($columned), null), 'usedBy' => $usedBy(null), 'tvdb' => false, 'inUse' => false, 'service' => '', 'value' => '']];
+        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'inDisplay' => array_fill(0, count($columned), ''), 'plexShows' => null, 'displayShows' => array_fill(0, count($columned), null), 'usedBy' => $usedBy(null), 'tvdb' => false, 'inUse' => false, 'service' => '', 'value' => '']];
         $tvdbPick = array_find($this->tvdbLines(), static fn(EpisodeOrderLine $line): bool => $line->value === self::TMDB_AIRED) ?? $this->tvdbLine();
         $tmdbBest = $this->best() === null ? null
             : array_find($this->tmdbLines(), static fn(EpisodeOrderLine $line): bool => $line->best)
@@ -529,8 +526,6 @@ final readonly class EpisodeOrderReviewRow
                 $keys[] = 'best';
             }
             $fitting = $line->score?->fitting() ?? 0;
-            $plexWish = $this->plexWish($line);
-            $setter = $plexWish !== '' ? null : array_find($display, static fn(EpisodeOrderUser $server): bool => isset($server->wishes[$index]));
             $rows[] = [
                 'label'   => $line->name(),
                 'provider' => $line->provider,
@@ -538,9 +533,6 @@ final readonly class EpisodeOrderReviewRow
                 'keys'    => $keys,
                 'best'    => $line->best,
                 'cells'   => self::cells($line->seasons, $seasons),
-                'wish'    => $setter === null ? $plexWish : $setter->wishes[$index],
-                'wishConnection' => $setter->connectionKey ?? '',
-                'wishServer' => $setter === null ? '' : ($setter->typeLabel !== '' ? $setter->typeLabel : $setter->name),
                 'fit'     => $line->score === null ? '' : CountFormatter::format($fitting) . ' of ' . CountFormatter::format($line->total()),
                 'fits'    => $line->total() > 0 && $fitting === $line->total(),
                 'inPlex'  => match (true) {
@@ -684,19 +676,6 @@ final readonly class EpisodeOrderReviewRow
             EpisodeOrderLine::OFFERED_UNKNOWN => 'After a refresh',
             default                           => '',
         };
-    }
-
-    /**
-     * The order Set Episode Order in Media Servers opens with to set a line's order, '' where the series is
-     * in no Plex that offers orders or Plex does not list the order for it.
-     */
-    private function plexWish(EpisodeOrderLine $line): string
-    {
-        if ($this->serverOrder === '' || $line->offered === EpisodeOrderLine::NOT_OFFERED) {
-            return '';
-        }
-
-        return $line->plexWish($this->isTvdb($line) ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb);
     }
 
     /** Whether the line is one of TVDB's orders rather than TMDB's. */

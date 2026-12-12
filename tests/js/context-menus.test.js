@@ -2697,9 +2697,11 @@ describe('the title rows of a right-click menu', () => {
     });
 
     /**
-     * Set Episode Order in Plex acts on the series behind the rows, so it sits with the title
-     * rows under the Edit submenu's divider in the menu of a file, a folder, and a mixed
-     * selection, and never on the menu's own level. Pin to TheTVDB joins it for several series.
+     * The episode order rows act on the series behind the rows, so they sit with the title rows
+     * under the Edit submenu's divider in the menu of a file, a folder, and a mixed selection, and
+     * never on the menu's own level. Several series get Set Episode Order in Media Servers and Pin
+     * to TVDB, which set them all at once. One series gets Open in Episode Matching instead, which
+     * opens its card there, because one series' order is changed only on its card.
      */
     it.each([
         ['a file', () => showContextMenu(20, 20, [7], 'E09.mkv'), [severance]],
@@ -2711,20 +2713,62 @@ describe('the title rows of a right-click menu', () => {
             [{id: 8, path: '/library/Severance (2022)/Season 01/E10.mkv'}],
             [{path: '/library/Severance (2022)'}],
         ), [severance, {...severance, id: 51, name: 'Pluribus'}]],
-    ])('puts Set Episode Order in Media Servers in the Edit submenu of %s', async (_name, open, titles) => {
-        answer({rows: [episode], titles: titles.map((title) => ({...title, episode_orders: true})), member: 'Episode'});
+    ])('puts the episode order rows in the Edit submenu of %s', async (_name, open, titles) => {
+        const place = {url: '/metadata-matches/episodes?view=orders&group=fits&q=tmdb-95396', tooltip: 'Opens Episode: Matched on the Metadata Matches page'};
+        answer({rows: [episode], titles: titles.map((title) => ({...title, episode_orders: true, ...(titles.length === 1 ? {episode_matching: place} : {})})), member: 'Episode'});
 
         open();
         await vi.waitFor(() => expect(document.querySelector('[data-title-slot]')).toBeNull());
 
         const edit = submenuLabels('Edit');
         const divider = edit.indexOf('--');
-        expect(edit.slice(divider + 1)).toContain('Set Episode Order in Media Servers…');
-        expect(edit.indexOf('Set Episode Order in Media Servers…')).toBeGreaterThan(edit.indexOf('Title Metadata Choices…'));
-        expect(edit.includes('Pin to TVDB…')).toBe(titles.length > 1);
+        const several = titles.length > 1;
+        const first = several ? 'Set Episode Order in Media Servers…' : 'Open in Episode Matching';
+        expect(edit.slice(divider + 1)).toContain(first);
+        expect(edit.indexOf(first)).toBeGreaterThan(edit.indexOf('Title Metadata Choices…'));
+        expect(edit.includes('Set Episode Order in Media Servers…')).toBe(several);
+        expect(edit.includes('Pin to TVDB…')).toBe(several);
+        expect(edit.includes('Open in Episode Matching')).toBe(!several);
         const topLevel = Array.from(document.querySelectorAll('.ctx-menu > [data-action]')).map((node) => node.getAttribute('data-action'));
         expect(topLevel).not.toContain('set-episode-order');
         expect(topLevel).not.toContain('pin-episode-order');
+        expect(topLevel).not.toContain('open-episode-matching');
+        if (!several) {
+            const row = /** @type {HTMLElement} */ (document.querySelector('[data-action="open-episode-matching"]'));
+            expect(row.dataset.url).toBe(place.url);
+            expect(row.dataset.tooltip).toBe(place.tooltip);
+        }
+    });
+
+    /** Open in Episode Matching opens the view that lists the series, with the series found, in the same tab. */
+    it('opens the card of one series on Episode Matching and no Set Episode Order', async () => {
+        const assign = vi.fn();
+        vi.stubGlobal('location', {...window.location, assign});
+        const place = {url: '/metadata-matches/episodes?view=orders&group=switch&q=tmdb-95396', tooltip: 'Opens Episode: No Match'};
+        answer({rows: [episode], titles: [{...severance, episode_orders: true, episode_matching: place}], member: 'Episode'});
+
+        showContextMenu(20, 20, [7], 'E09.mkv');
+        await vi.waitFor(() => expect(document.querySelector('[data-action="open-episode-matching"]')).not.toBeNull());
+        /** @type {HTMLElement} */ (document.querySelector('[data-action="open-episode-matching"]')).click();
+
+        expect(assign).toHaveBeenCalledWith(place.url);
+        expect(document.querySelector('#set-episode-order-modal')).toBeNull();
+        vi.unstubAllGlobals();
+    });
+
+    /** A series that no view of Episode Matching lists gets no row, and a note says why. */
+    it('says why one series that Episode Matching does not list has no Open in Episode Matching', async () => {
+        const why = 'Episode Matching does not list this series yet, because Tabularr has not compared its files with the episode orders of TMDB and TVDB.';
+        answer({rows: [episode], titles: [{...severance, episode_orders: true, episode_matching: {why}}], member: 'Episode'});
+
+        showContextMenu(20, 20, [7], 'E09.mkv');
+        await vi.waitFor(() => expect(document.querySelector('[data-title-slot]')).toBeNull());
+
+        const edit = submenuLabels('Edit');
+        expect(edit).not.toContain('Open in Episode Matching');
+        expect(edit).not.toContain('Set Episode Order in Media Servers…');
+        const note = Array.from(document.querySelectorAll('.ctx-submenu .menu-note')).map((node) => node.textContent);
+        expect(note).toContain(why);
     });
 
     /**

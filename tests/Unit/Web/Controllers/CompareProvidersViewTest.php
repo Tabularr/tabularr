@@ -16,6 +16,7 @@ use App\Web\Presenters\CompareFigures;
 use App\Web\Presenters\CompareRecordRow;
 use App\Web\Presenters\CompareSeasonsRow;
 use App\Web\Presenters\CompareTitleRow;
+use App\Web\Presenters\EpisodeMatchingPlace;
 use App\Web\Presenters\MatchesFigures;
 use App\Web\Presenters\MatchesMenu;
 use App\Web\Presenters\MatchesOverviewModel;
@@ -239,6 +240,32 @@ final class CompareProvidersViewTest extends TestCase
         self::assertStringContainsString('Tabularr reads only TVDB&#039;s aired order', $body, 'The TMDB side says what it cannot tell.');
         self::assertStringContainsString('<a class="pm-link" href="https://www.themoviedb.org/tv/64441" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 64441" data-tooltip="Opens TMDB 64441 in a new tab">TMDB</a>', $body);
         self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/312964" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 312964" data-tooltip="Opens TVDB 312964 in a new tab">TVDB</a>', $body);
+    }
+
+    /**
+     * A series of Different Seasons opens its card on Episode Matching, where its order is changed,
+     * from Open in Episode Matching beside its site buttons, in the same tab, and no order's name
+     * in its table opens anything. A series no view of Episode Matching lists says why under its
+     * IDs, and a page whose places could not be read shows the tables alone.
+     */
+    public function testADifferentSeasonsSeriesOpensItsCardOnEpisodeMatching(): void
+    {
+        $row = static fn(?EpisodeMatchingPlace $place): CompareSeasonsRow => (new CompareSeasonsRow(5, 'Elena of Avalor', 2016, '', '64441', '', '312964', '', 'https://www.themoviedb.org/tv/64441/edit', '', [], [1 => 26], 'Aired', [1 => 25], 'Aired'))->withOnDisk([1 => 25], $place);
+        $place = EpisodeMatchingPlace::of('switch', 'Elena of Avalor', 2016, '64441', '312964');
+
+        $body = $this->area(['seasons' => [$row($place)], 'total' => 1], ['view' => 'compare-seasons', 'has' => 'tmdb']);
+        self::assertMatchesRegularExpression('~<div class="pm-row-actions">\s*<a class="btn btn--sm" href="/metadata-matches/episodes\?view=orders&amp;group=switch&amp;q=tmdb-64441" data-tooltip="Opens Episode: No Match \(Wrong Order\) on the Metadata Matches page, with this series found by its TMDB ID, where its card changes its episode order"><i [^>]*></i>Open in Episode Matching</a>\s*<a class="btn btn--sm" href="https://www.themoviedb.org/tv/64441/edit" target="_blank"~', $body);
+        self::assertStringNotContainsString('set-episode-order.open-dialog', $body);
+        self::assertStringNotContainsString('data-set-order-', $body);
+        self::assertStringNotContainsString('pm-seasons__pick', $body, 'No order\'s name is a button.');
+
+        $unlisted = $this->area(['seasons' => [$row(EpisodeMatchingPlace::of('uncounted', 'Elena of Avalor', 2016, '64441', ''))], 'total' => 1], ['view' => 'compare-seasons', 'has' => 'tmdb']);
+        self::assertStringNotContainsString('Open in Episode Matching', $unlisted);
+        self::assertStringContainsString(EpisodeMatchingPlace::NOT_LISTED, $unlisted);
+
+        $unread = $this->area(['seasons' => [$row(null)], 'total' => 1], ['view' => 'compare-seasons', 'has' => 'tmdb']);
+        self::assertStringNotContainsString('Open in Episode Matching', $unread);
+        self::assertStringNotContainsString(EpisodeMatchingPlace::NOT_LISTED, $unread);
     }
 
     /** UI text says match, matches, or matched about an episode order, never fit or fits. */

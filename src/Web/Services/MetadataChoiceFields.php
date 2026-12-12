@@ -21,6 +21,8 @@ use App\Library\MetadataChoices\ResolvedMetadataChoices;
 use App\MediaManager\MediaManagerTitleKinds;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\EpisodeOrderSource;
+use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
+use App\Web\Presenters\EpisodeMatchingPlace;
 use App\Web\Presenters\MetadataChoicesDialog;
 use App\Web\Presenters\MetadataSourceName;
 use App\Web\Presenters\OptionName;
@@ -51,27 +53,33 @@ final readonly class MetadataChoiceFields
     ) {}
 
     /**
+     * The fields of the dialog. The Episode Order of one series is no field a person sets, because a
+     * series' order is changed only on its card on Episode Matching: it shows the order Tabularr
+     * numbers the series by as text, with the place of the card, which the dialog opens in place of a
+     * list of orders. A selection of several titles keeps the field, which sets one order for all.
+     *
      * @param array<int, MetadataChoiceTitle> $titles
      * @param array<int, MetadataChoices> $current
      * @param array<int, EpisodeOrderState> $orders
+     * @param EpisodeMatchingPlace|null $place Where the card of the one series stands on Episode Matching, or null when it could not be read.
      * @return list<ChoiceField>
      */
-    public function of(array $titles, array $current, array $orders): array
+    public function of(array $titles, array $current, array $orders, ?EpisodeMatchingPlace $place = null): array
     {
         $selection = count($titles) > 1;
         $fields = [];
         foreach ($this->parts($titles, $current, $orders) as $part) {
+            $first = (int) array_key_first($titles);
+            if (!$selection && $part === MetadataChoicePart::EpisodeOrder) {
+                $fields[] = $this->orderShown($titles[$first], $orders[$first] ?? null, $current[$first] ?? new MetadataChoices(), $place);
+                continue;
+            }
             $options = [
                 ...($selection ? [['value' => MetadataChoicesDialog::NO_CHANGE, 'label' => 'No Change']] : []),
                 ['value' => MetadataChoicesDialog::NO_CHOICE, 'label' => 'Use Default'],
-                ...($part === MetadataChoicePart::EpisodeOrder ? self::orderOptions($orders, $selection) : $this->options($part, $titles, $current)),
+                ...($part === MetadataChoicePart::EpisodeOrder ? self::orderOptions() : $this->options($part, $titles, $current)),
             ];
-            $first = (int) array_key_first($titles);
-            $value = match (true) {
-                $selection                                  => MetadataChoicesDialog::NO_CHANGE,
-                $part === MetadataChoicePart::EpisodeOrder  => EpisodeOrderState::valueOf($this->shownOrder($orders[$first] ?? null, $current[$first] ?? new MetadataChoices(), $titles[$first]->path)),
-                default                                     => self::value($part, $current[$first] ?? new MetadataChoices()),
-            };
+            $value = $selection ? MetadataChoicesDialog::NO_CHANGE : self::value($part, $current[$first] ?? new MetadataChoices());
             $fields[] = [
                 'part'        => $part->value,
                 'label'       => $part->fieldLabel(),
@@ -97,17 +105,11 @@ final readonly class MetadataChoiceFields
     public function line(MetadataChoicePart $part, array $titles, array $current, MetadataChoicePatch $patch, array $orders = []): string
     {
         if ($part === MetadataChoicePart::EpisodeOrder) {
-            return count($titles) === 1
-                ? $this->orderLine($titles[(int) array_key_first($titles)], $current, $patch, $orders)
-                : $this->ordersLine($titles, $current, $patch, $orders);
+            // One series shows its order as text, whose line is the one {@see orderShown()} draws once.
+            return count($titles) === 1 ? '' : $this->ordersLine($titles, $current, $patch, $orders);
         }
         if (count($titles) === 1) {
             $title = $titles[(int) array_key_first($titles)];
-            if ($part === MetadataChoicePart::FirstSource && $this->firstFollowsOrder($title, $current, $patch, $orders)) {
-                $default = MetadataSourceName::of($this->defaultFirst($title), $title->kind);
-
-                return 'Set with the episode order.' . ($default === '' ? '' : ' Choose <span class="option-name">Use Default</span> to keep ' . ViewEscape::escape($default) . "'s names.");
-            }
             $chosen = $patch->applied($current[$title->id] ?? new MetadataChoices(), $title->kind);
             $default = $this->defaultOf($part, $title);
 
@@ -268,78 +270,72 @@ final readonly class MetadataChoiceFields
         };
     }
 
-    /** The order the dialog shows of a series, the first source's that has one chosen. */
-    public function shownOrder(?EpisodeOrderState $state, MetadataChoices $choices, string $titlePath): ?EpisodeOrderPick
-    {
-        return $state?->shown($this->orders->sources($this->resolvedFor($choices, $titlePath)));
-    }
-
     private function resolvedFor(MetadataChoices $choices, string $titlePath): ResolvedMetadataChoices
     {
         return $this->resolver->resolved($choices->over($this->resolver->pathChoices($titlePath)));
     }
 
     /**
-     * One series' orders grouped by provider, or the orders any provider may have for a selection.
+     * The orders any provider may have, which a selection's field offers.
      *
-     * @param array<int, EpisodeOrderState> $orders
-     * @return list<array{value: string, label: string, group?: string}>
+     * @return list<array{value: string, label: string}>
      */
-    private static function orderOptions(array $orders, bool $selection): array
+    private static function orderOptions(): array
     {
-        if ($selection) {
-            return array_map(static fn(EpisodeOrder $order): array => ['value' => $order->value, 'label' => $order->label()], [EpisodeOrder::Aired, EpisodeOrder::Dvd, EpisodeOrder::Absolute]);
-        }
-        $options = [];
-        foreach ($orders as $state) {
-            foreach ($state->offered as $service => $offered) {
-                $provider = MetadataSourceName::of($service, null);
-                foreach ($offered as $order) {
-                    $options[] = ['value' => EpisodeOrderState::valueOf(new EpisodeOrderPick($service, $order)), 'label' => $provider . ': ' . $order->name, 'group' => $provider];
-                }
-            }
-        }
-
-        return $options;
+        return array_map(static fn(EpisodeOrder $order): array => ['value' => $order->value, 'label' => $order->label()], [EpisodeOrder::Aired, EpisodeOrder::Dvd, EpisodeOrder::Absolute]);
     }
 
     /**
-     * Whether the first source a person set is the chosen order's provider, which the order set with it.
+     * The Episode Order of one series: the order Tabularr numbers it by as text, the one a person
+     * chose or else the one Tabularr chose itself, with where that came from in the words the tooltip
+     * of Tabularr's icon on Episode Matching gives, and the place of the series' card there. Its
+     * value is the chosen order, which the dialog does not post, and which Set in Tabularr on the
+     * card reads to put the order back on Undo.
      *
-     * @param array<int, MetadataChoices> $current
-     * @param array<int, EpisodeOrderState> $orders
+     * @return ChoiceField
      */
-    private function firstFollowsOrder(MetadataChoiceTitle $title, array $current, MetadataChoicePatch $patch, array $orders): bool
+    private function orderShown(MetadataChoiceTitle $title, ?EpisodeOrderState $state, MetadataChoices $choices, ?EpisodeMatchingPlace $place): array
     {
-        $pick = $patch->sets(MetadataChoicePart::EpisodeOrder) ? ($orders[$title->id] ?? null)?->pick($patch->episodeOrder ?? '', []) : null;
+        $chosen = $state?->shown($this->orders->sources($this->resolvedFor($choices, $title->path)));
 
-        return $pick !== null && $patch->firstSource?->value === $pick->service && ($current[$title->id] ?? null)?->firstSource?->value !== $pick->service;
+        return [
+            'part'        => MetadataChoicePart::EpisodeOrder->value,
+            'label'       => MetadataChoicePart::EpisodeOrder->fieldLabel(),
+            'description' => self::description(MetadataChoicePart::EpisodeOrder, $title->kind),
+            'options'     => [],
+            'value'       => EpisodeOrderState::valueOf($chosen),
+            'searchable'  => false,
+            'segmented'   => false,
+            'line'        => '',
+            'shown'       => [
+                'text'    => $this->usedOrderHtml($title, $state, $chosen, $choices),
+                'url'     => $place->url ?? '',
+                'tooltip' => $place->tooltip ?? '',
+                'why'     => $place->why ?? '',
+            ],
+        ];
     }
 
-    /**
-     * @param array<int, MetadataChoices> $current
-     * @param array<int, EpisodeOrderState> $orders
-     */
-    private function orderLine(MetadataChoiceTitle $title, array $current, MetadataChoicePatch $patch, array $orders): string
+    /** The order Tabularr numbers one series by, as markup, such as "TMDB: Aired (matches Sonarr)". */
+    private function usedOrderHtml(MetadataChoiceTitle $title, ?EpisodeOrderState $state, ?EpisodeOrderPick $chosen, MetadataChoices $choices): string
     {
-        $state = $orders[$title->id] ?? null;
-        $choices = $current[$title->id] ?? new MetadataChoices();
-        if ($state === null) {
-            return '';
+        $sources = $this->orders->sources($this->resolvedFor($choices, $title->path));
+        if ($chosen !== null) {
+            return OptionName::html(MetadataSourceName::of($chosen->service, null) . ': ' . $chosen->order->name) . ' (' . ViewEscape::escape(EpisodeOrderSource::User->tag()) . ')';
         }
-        $automatic = $this->orders->automatic($title->id, $state, $this->orders->sources($this->resolvedFor($choices, $title->path)))->log($this->resultHandler, __METHOD__);
-        $order = $automatic->isSuccess() ? $automatic->getValue() : null;
-        if ($order === null) {
-            return '';
+        $automatic = $state === null ? null : $this->orders->automatic($title->id, $state, $sources)->log($this->resultHandler, __METHOD__);
+        $order = $automatic?->isSuccess() === true ? $automatic->getValue() : null;
+        if ($state === null || $order === null) {
+            return ViewEscape::escape('Tabularr has no episode order of this series yet.');
         }
-        // The words the tooltip of Tabularr's icon on Episode Matching gives where the order came from.
-        $default = OptionName::html($order->name !== '' ? $order->name : $order->order->label()) . match ($order->source) {
+        $service = array_find($sources, static fn(string $source): bool => isset($state->offered[$source])) ?? '';
+        $offered = MetadataProviderEpisodeOrder::select($state->offered[$service] ?? [], $order);
+        $name = $offered->name ?? ($order->name !== '' ? $order->name : $order->order->label());
+
+        return OptionName::html(($service === '' ? '' : MetadataSourceName::of($service, null) . ': ') . $name) . match ($order->source) {
             EpisodeOrderSource::User, EpisodeOrderSource::Default => '',
             default => ' (' . ViewEscape::escape($order->source->tag($order->providerOrderId !== '', MetadataSourceName::of(MetadataSource::SERVARR, $title->kind))) . ')',
         };
-        $value = $patch->sets(MetadataChoicePart::EpisodeOrder) ? $patch->episodeOrder ?? '' : EpisodeOrderState::valueOf($this->shownOrder($state, $choices, $title->path));
-
-        return $value === '' ? self::defaultInUse('The series', $default) : 'The default is ' . $default . '.';
     }
 
     /**
@@ -398,12 +394,6 @@ final readonly class MetadataChoiceFields
         }
 
         return $this->installDefault($part, $title->kind);
-    }
-
-    /** The source that goes first for a title with no first source of its own, or ''. */
-    private function defaultFirst(MetadataChoiceTitle $title): string
-    {
-        return $this->resolver->pathChoices($title->path)->firstSource->value ?? $this->sources($title->kind)[0] ?? '';
     }
 
     /**

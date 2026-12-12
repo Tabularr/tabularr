@@ -149,9 +149,6 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
         self::assertSame([['label' => 'In Jellyfin', 'name' => 'Den', 'tip' => 'Whether Den offers each order under Display order'], ['label' => 'In Emby', 'name' => 'Attic', 'tip' => 'Whether Attic offers each order under Display order']], $table['displayServers']);
         self::assertSame([['', ''], ['Offered', ''], ['Not offered', ''], ['Offered', '']], array_column($table['rows'], 'inDisplay'), 'Emby has stored no orders yet, so its cells stay empty.');
-        self::assertSame(['', 'library', '', 'order:absolute'], array_column($table['rows'], 'wish'));
-        self::assertSame(['', 'jellyfin_den', '', 'jellyfin_den'], array_column($table['rows'], 'wishConnection'));
-        self::assertSame(['', 'Jellyfin', '', 'Jellyfin'], array_column($table['rows'], 'wishServer'));
     }
 
     /**
@@ -323,8 +320,6 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $rows = self::row(EpisodeOrderGroup::Switch, [1 => 3], [$listed, $gone])->seasonTable()['rows'];
 
         self::assertSame(['', 'Not updated', 'Not offered'], array_column($rows, 'inPlex'));
-        self::assertNotSame('', $rows[1]['wish'], 'An order Plex lists opens Set Episode Order in Plex.');
-        self::assertSame('', $rows[2]['wish'], 'An order Plex does not list opens nothing.');
 
         $dates = new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC');
         self::assertSame('Plex still offers this order but has gotten no new data from TVDB since 2026-12-03, so episodes added and changes made at TVDB after that day do not reach Plex in this order.', EpisodeOrderLine::tvdbInPlexTooltip($dates));
@@ -333,21 +328,22 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * Each order of the season table that Plex can set opens Set Episode Order in Plex with that
-     * order chosen, so a person can pick an order other than the best fit. On Disk, an order Plex
-     * does not list, and every order of a series no Plex offers orders for open nothing.
+     * No row of the season table names an order a media server could be set to, because a series'
+     * order is changed only by clicking its name on the card and choosing an action in a panel
+     * below, which the card's own panels and EpisodeOrderReaches decide.
      */
-    public function testEachOrderOfTheSeasonTableThatPlexCanSetOpensTheDialogInIt(): void
+    public function testNoRowOfTheSeasonTableNamesAnOrderToSetOnAServer(): void
     {
         $lines = [
             self::line('Seasons', 'alternate:5eb730', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED),
             self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(8, 2, 0, 0, null), offered: EpisodeOrderLine::OFFERED_UNKNOWN),
-            self::line('Netflix', 'alternate:61c0f2', [1 => 10], new EpisodeOrderScore(5, 5, 0, 0, null), offered: EpisodeOrderLine::NOT_OFFERED),
             new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 10], null, true),
         ];
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [0, 1], true, wishes: [0 => 'library', 1 => 'order:absolute'], connectionKey: 'jellyfin_den');
 
-        self::assertSame(['', 'order:tmdbGroup-5eb730', 'order:tmdbAiring', '', 'order:tvdbDvd'], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 10], $lines)->seasonTable()['rows'], 'wish'));
-        self::assertSame(['', '', '', '', ''], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 10], $lines, serverOrder: '')->seasonTable()['rows'], 'wish'));
+        foreach (self::row(EpisodeOrderGroup::Switch, [1 => 10], $lines, usedBy: [$jellyfin])->seasonTable()['rows'] as $row) {
+            self::assertSame([], array_intersect(['wish', 'wishConnection', 'wishServer'], array_keys($row)), $row['label']);
+        }
     }
 
     /** A server that shows files wrong says how many, by kind. */

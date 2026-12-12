@@ -98,24 +98,12 @@ describe("an episode order", () => {
         return {source, order};
     }
 
-    it("puts its provider first, and the source before it back when it is taken back", () => {
+    it("leaves the first source as it is, because one series' order is set on its card on Episode Matching", () => {
         const {source, order} = fields("servarr");
 
         order.setValue("themoviedb|alternate:g1");
-        expect(source.getValue()).toBe("themoviedb");
-        order.setValue("thetvdb|aired:");
-        expect(source.getValue()).toBe("thetvdb");
-        order.setValue("");
         expect(source.getValue()).toBe("servarr");
-    });
-
-    it("leaves a first source a person chose after it", () => {
-        const {source, order} = fields("");
-
-        order.setValue("themoviedb|aired:");
-        source.setValue("servarr");
         order.setValue("");
-
         expect(source.getValue()).toBe("servarr");
     });
 

@@ -110,6 +110,10 @@ function choose(menu, selector) {
     menu.querySelector(selector).dispatchEvent(new MouseEvent("click", {bubbles: true, cancelable: true}));
 }
 
+
+/** Where a series' card stands on Episode Matching, as the band's button and the menu's read of the rows carry it. */
+const PLACE = {url: "/metadata-matches/episodes?view=orders&group=needs&q=tmdb-3719", tooltip: "Opens Episode: No Match (No Perfect Match) on the Metadata Matches page"};
+
 describe("media detail title tags", () => {
     it("opens the overflow popup for keyboard users and keeps its tag links clickable", () => {
         document.body.innerHTML = `<div class="title-tag-lane">
@@ -170,19 +174,20 @@ describe("media detail title tags", () => {
         const readOnly = name === "with a read only library" ? ' data-read-only="1"' : "";
         const titles = {
             ok: true,
-            data: {rows: [], member: "Episode", titles: [{id: 42, episode_orders: true, edit_connections: [{connection_id: 4, name: "Sonarr 4K"}]}]},
+            data: {rows: [], member: "Episode", titles: [{id: 42, episode_orders: true, episode_matching: PLACE, edit_connections: [{connection_id: 4, name: "Sonarr 4K"}]}]},
         };
         vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(titles), {headers: {"Content-Type": "application/json"}})));
         document.body.innerHTML = `<div id="media-table-wrapper"><table><tbody><tr class="folder-row" data-path="/media/Series/Show (2020)" data-title-scope="1"${readOnly}><td class="folder-name">Show (2020)</td></tr></tbody></table></div>`
             + titleButton({
                 "data-title-edit-connections": '[{"connection_id":4,"name":"Sonarr 4K","type":"sonarr"}]',
                 "data-title-episode-orders": "1",
+                "data-title-episode-matching": JSON.stringify(PLACE),
                 ...(readOnly === "" ? {} : {"data-read-only": "1"}),
             });
 
         showFolderContextMenu(20, 20, "/media/Series/Show (2020)", "Show (2020)");
         const table = /** @type {HTMLElement} */ (document.querySelector(".ctx-menu"));
-        await vi.waitFor(() => expect(table.textContent).toContain("Set Episode Order in Media Servers…"));
+        await vi.waitFor(() => expect(table.textContent).toContain("Open in Episode Matching"));
         const expected = menuShape(table).map((row) => row
             .replace("Move to Folder…", "Move Title…")
             .replace("Move to Trash", "Delete Title…"));
@@ -193,20 +198,43 @@ describe("media detail title tags", () => {
         expect(band).toEqual(expected);
     });
 
-    it("puts Set Episode Order in Media Servers last in the Edit submenu of a series, under the divider", () => {
-        document.body.innerHTML = titleButton({"data-title-episode-orders": "1", "data-title-edit-connections": "[]"});
+    /**
+     * One series' order is changed only on its card on Episode Matching, so the Edit submenu of a
+     * series ends in Open in Episode Matching, which opens the card in the same tab, and offers no
+     * Set Episode Order in Media Servers.
+     */
+    it("puts Open in Episode Matching last in the Edit submenu of a series, under the divider, and opens the card", () => {
+        const assign = vi.fn();
+        vi.stubGlobal("location", {...window.location, assign});
+        document.body.innerHTML = titleButton({"data-title-episode-orders": "1", "data-title-episode-matching": JSON.stringify(PLACE), "data-title-edit-connections": "[]"});
 
         const menu = openMenu();
 
-        expect(rowLabels(menu)).not.toContain("Set Episode Order in Media Servers…");
+        expect(rowLabels(menu)).not.toContain("Open in Episode Matching");
         expect(submenuLabels(menu, "Edit")).toEqual([
-            "Tracks", "Subtitles", "Release Info", "Title Metadata Choices…", "Title Tags…", "Set Episode Order in Media Servers…",
+            "Tracks", "Subtitles", "Release Info", "Title Metadata Choices…", "Title Tags…", "Open in Episode Matching",
         ]);
         const shape = menuShape(menu);
         expect(shape.slice(shape.indexOf("Edit") + 1, shape.indexOf("History"))).toEqual([
             "    Tracks", "    Subtitles", "    Release Info", "    ---",
-            "    Title Metadata Choices…", "    Title Tags…", "    Set Episode Order in Media Servers…",
+            "    Title Metadata Choices…", "    Title Tags…", "    Open in Episode Matching",
         ]);
+        const row = /** @type {HTMLElement} */ (menu.querySelector('[data-action="open-episode-matching"]'));
+        expect(row.dataset.tooltip).toBe(PLACE.tooltip);
+        row.click();
+        expect(assign).toHaveBeenCalledWith(PLACE.url);
+        vi.unstubAllGlobals();
+    });
+
+    it("says why a series that Episode Matching does not list has no Open in Episode Matching", () => {
+        const why = "Episode Matching does not list this series yet, because Tabularr has not compared its files with the episode orders of TMDB and TVDB.";
+        document.body.innerHTML = titleButton({"data-title-episode-orders": "1", "data-title-episode-matching": JSON.stringify({why}), "data-title-edit-connections": "[]"});
+
+        const menu = openMenu();
+
+        expect(submenuLabels(menu, "Edit")).not.toContain("Open in Episode Matching");
+        expect(submenuLabels(menu, "Edit")).not.toContain("Set Episode Order in Media Servers…");
+        expect(Array.from(menu.querySelectorAll(".ctx-submenu .menu-note")).map((note) => note.textContent)).toContain(why);
     });
 
     it("offers Metadata Matches in the Edit submenu of a movie or a series", () => {

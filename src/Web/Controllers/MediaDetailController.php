@@ -54,6 +54,7 @@ use App\Web\Repositories\MediaFolderFile;
 use App\Web\Repositories\MediaTitleCommandsRepository;
 use App\Web\Repositories\TitleCastRepository;
 use App\Web\Repositories\TitleDetailsRepository;
+use App\Web\Services\EpisodeMatchingPlaces;
 use App\Web\Services\MediaDetailTextLists;
 use App\Web\Services\MediaTableService;
 use App\Web\Services\MetadataChoicePanels;
@@ -94,6 +95,7 @@ class MediaDetailController
         private readonly FolderEventsRepository $folderEventsRepository,
         private readonly MetadataChoicePanels $metadataChoicePanels,
         private readonly AlbumArtistTextRepository $albumArtistTexts,
+        private readonly EpisodeMatchingPlaces $episodeMatching,
     ) {}
 
     public function titleDetailFromMediaFileId(Request $request): Response
@@ -114,13 +116,15 @@ class MediaDetailController
             return Response::json(['ok' => true, 'data' => $payload]);
         }
 
+        $orders = $this->hasEpisodeOrders($payload);
         $html = $this->viewRenderer->render('partials/media-detail-panel.php', [
             'detail'             => $payload,
             'detailTextLists'    => $this->detailTextLists($payload),
             'filePanels'         => $this->filePanels($mediaFileId, $payload),
             'titleTagLaneHtml'   => $this->titleTagLaneHtml($payload),
             'titleEditConnections' => $this->titleEditConnections($payload),
-            'titleEpisodeOrders' => $this->hasEpisodeOrders($payload),
+            'titleEpisodeOrders' => $orders,
+            'titleEpisodeMatching' => $orders ? $this->episodeMatchingPlace($payload) : null,
             'titleFolderCounts'  => $this->titleFolderCounts($payload),
             'libraryFolders'     => $this->libraryFolders($payload),
             'albumArtists'       => $this->albumArtists(self::mediaTitleId($payload), Cast::toString($payload['kind'] ?? '')),
@@ -224,13 +228,15 @@ class MediaDetailController
         if ($folderSummary?->volume !== null && $folderSummary->path !== $titlePath && Cast::toString($detail['kind'] ?? '') === MediaKind::Series->titleKind()) {
             $detail = $this->mediaTableService->withSeasonArtwork($detail, $titleId, $folderSummary->volume);
         }
+        $orders = $this->hasEpisodeOrders($detail);
         $html = $this->viewRenderer->render('partials/media-detail-panel.php', [
             'detail'             => $detail,
             'folderSummary'      => $folderSummary,
             'detailTextLists'    => $this->detailTextLists($detail),
             'titleTagLaneHtml'   => $this->titleTagLaneHtml($detail),
             'titleEditConnections' => $this->titleEditConnections($detail),
-            'titleEpisodeOrders' => $this->hasEpisodeOrders($detail),
+            'titleEpisodeOrders' => $orders,
+            'titleEpisodeMatching' => $orders ? $this->episodeMatchingPlace($detail) : null,
             'titleFolderCounts'  => $this->titleFolderCounts($detail),
             'libraryFolders'     => $this->libraryFolders($detail),
             'albumArtists'       => $this->albumArtists(self::mediaTitleId($detail), Cast::toString($detail['kind'] ?? '')),
@@ -436,8 +442,12 @@ class MediaDetailController
             return Response::json(['ok' => false, 'error' => 'The titles of these rows could not be read.'], 500);
         }
         $connections = count($titleIds) === 1 ? [$titleIds[0] => $this->editConnections($titleIds[0])] : [];
+        $withOrders = $this->orderPreview->titlesWithOrders($titleIds);
+        // The one series of a menu opens its card on Episode Matching, where its order is changed, so
+        // only then is its place read. A failed read leaves the row out.
+        $places = count($withOrders) === 1 ? $this->episodeMatching->of($withOrders)->log($this->resultHandler, __METHOD__) : null;
 
-        return Response::json(['ok' => true, 'data' => MediaCopyValues::payload($rows, $titles->getValue(), $connections, $this->orderPreview->titlesWithOrders($titleIds))]);
+        return Response::json(['ok' => true, 'data' => MediaCopyValues::payload($rows, $titles->getValue(), $connections, $withOrders, $places?->isSuccess() === true ? $places->getValue() : [])]);
     }
 
     /** The Tags pane: the title's tags grouped by where they come from, on its first open. */
@@ -753,6 +763,21 @@ class MediaDetailController
         $titleId = self::mediaTitleId($detail);
 
         return $titleId > 0 && $this->orderPreview->titlesWithOrders([$titleId]) !== [];
+    }
+
+    /**
+     * Where the card of the series stands on Episode Matching, which the title panel's menu opens
+     * in place of setting its order, or null for a title whose place could not be read.
+     *
+     * @param array<string, mixed> $detail
+     * @return array{url: string, tooltip: string}|array{why: string}|null
+     */
+    private function episodeMatchingPlace(array $detail): ?array
+    {
+        $titleId = self::mediaTitleId($detail);
+        $places = $this->episodeMatching->of([$titleId])->log($this->resultHandler, __METHOD__);
+
+        return $places->isSuccess() ? ($places->getValue()[$titleId] ?? null)?->toArray() : null;
     }
 
     /**
