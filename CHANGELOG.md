@@ -2719,7 +2719,9 @@ All notable changes to this project are documented here. The format follows
   than the one that tells Tabularr its episode, even by the same episode title, now counts as not known,
   as it does for the .plexmatch tasks and the dialog of the files a server shows wrong. That dialog is
   named Files Tabularr Cannot Check in Plex when it lists only such files, says why Tabularr cannot
-  check each, and its last sentence names only the files it was worked out for.
+  check each, and its last sentence names only the files it was worked out for. Where only such files
+  could make a server show fewer files right after Set in Plex or Rename Files to Episode Order, the
+  panel's warning says that it may.
 - **UI — An Episode Matching card's panels no longer repeat the note above them.** Where the blue note
   says that files of an order wait for you, the Files on Disk, .plexmatch Files, and provider panels of
   that order no longer say it again, and a card drawn again asks for its order and group once.

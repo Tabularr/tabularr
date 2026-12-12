@@ -247,14 +247,12 @@ final class EpisodeOrderReaches
                 return $panel($no[0], $no[1]);
             }
             $would = $server->name . ' would show ' . self::atNumber($line) . ' as the right episode.';
-            $right = $shows?->right();
-            $fewer = $right !== null && ($line->score?->fitting() ?? 0) < $right;
             $reach = $failed !== ''
                 ? $panel(EpisodeOrderReach::ACTION, $failed, EpisodeOrderPanelAction::SetInPlex, $wish)
                 : $panel(EpisodeOrderReach::ACTION, $would, EpisodeOrderPanelAction::SetInPlex, $wish, $server->connectionKey !== '');
 
             $warn = implode(' ', array_filter([
-                $fewer ? $server->name . ' would show fewer files as the right episode in this order than it shows now.' : '',
+                self::fewerInOrder($shows, $line, $server->name),
                 $tvdb && !in_array($row->status, ['', self::ENDED], true) ? EpisodeOrderLine::tvdbContinuingCost($dates) : '',
                 self::hintsOfAnother($row->hintsOrder, $line->plexOrderId($tvdb ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb)),
             ], static fn(string $part): bool => $part !== ''));
@@ -368,7 +366,6 @@ final class EpisodeOrderReaches
                 return $panel($no[0], $no[1]);
             }
             $failed = $server->line === $card && $server->state === EpisodeOrderUser::FAILED ? $server->why : '';
-            $right = $shows?->right();
             $reach = $failed !== ''
                 ? $panel(EpisodeOrderReach::ACTION, $failed, EpisodeOrderPanelAction::SetInPlex, $wish)
                 : $panel(EpisodeOrderReach::ACTION, $server->name . ' would show ' . self::atNumber($line) . ' as the right episode.', EpisodeOrderPanelAction::SetInPlex, $wish)->predicting($server->connectionKey !== '');
@@ -378,9 +375,9 @@ final class EpisodeOrderReaches
                 return $reach->withWarn('In Absolute, Emby moves the watched marks of later seasons to other files and hides some files as duplicates.');
             }
 
-            return $right !== null && ($line->score?->fitting() ?? 0) < $right
-                ? $reach->withWarn($server->name . ' would show fewer files as the right episode in this order than it shows now.')
-                : $reach;
+            $fewer = self::fewerInOrder($shows, $line, $server->name);
+
+            return $fewer !== '' ? $reach->withWarn($fewer) : $reach;
         }
 
         return $panel(EpisodeOrderReach::NOT_POSSIBLE, match (true) {
@@ -527,13 +524,49 @@ final class EpisodeOrderReaches
         $other = $row->renameFiles ?? $line->score->other ?? 0;
         $rename = $panel(EpisodeOrderReach::ACTION, $other > 0 ? 'The rename gives ' . CountFormatter::withNoun($other, 'file', 'files') . ' the episode numbers of this order.' : 'The rename gives the files the episode numbers of this order.', EpisodeOrderPanelAction::Rename);
         $fewer = self::fewerAfterRename($row, $card, $line);
-        if ($fewer === []) {
+        $warn = implode(' ', array_filter([
+            $fewer['would'] === [] ? '' : ListWords::joined($fewer['would']) . ' would show fewer files as the right episode after the rename.',
+            $fewer['may'] === [] ? '' : ListWords::joined($fewer['may']) . ' may show fewer files as the right episode after the rename, because Tabularr cannot tell which episode ' . (count($fewer['may']) === 1 ? 'it shows' : 'they show') . ' for some files.',
+        ], static fn(string $part): bool => $part !== ''));
+        if ($warn === '') {
             return $rename;
         }
 
-        return $rename->withWarn(count($fewer) === 1
-            ? $fewer[0] . ' would show fewer files as the right episode after the rename. Set this order in it too.'
-            : ListWords::joined($fewer) . ' would show fewer files as the right episode after the rename. Set this order in them too.');
+        return $rename->withWarn($warn . (count($fewer['would']) + count($fewer['may']) === 1 ? ' Set this order in it too.' : ' Set this order in them too.'));
+    }
+
+    /**
+     * The warning that a server would show fewer files as the right episode in the card's order
+     * than it shows now, or '' where it would not. A file Tabularr cannot check is neither right nor
+     * wrong, so where only such files could make it fewer, the warning says that it may, and why,
+     * because nothing checked that it would not.
+     */
+    private static function fewerInOrder(?EpisodeServerShows $shows, EpisodeOrderLine $line, string $name): string
+    {
+        return match (self::fewer($shows, $line)) {
+            'would' => $name . ' would show fewer files as the right episode in this order than it shows now.',
+            'may'   => $name . ' may show fewer files as the right episode in this order than it shows now, because Tabularr cannot tell which episode it shows for some files.',
+            default => '',
+        };
+    }
+
+    /**
+     * Whether a server that shows the files as `$shows` counts would show fewer of them right in an
+     * order with the line's files at their own number: 'would' where the files it shows right now
+     * outnumber them, 'may' where only the files Tabularr cannot check could, and '' otherwise.
+     */
+    private static function fewer(?EpisodeServerShows $shows, EpisodeOrderLine $line): string
+    {
+        if ($shows === null) {
+            return '';
+        }
+        $after = $line->score?->fitting() ?? 0;
+
+        return match (true) {
+            $shows->right() > $after                   => 'would',
+            $shows->right() + $shows->unknown > $after => 'may',
+            default                                    => '',
+        };
     }
 
     /**
@@ -567,24 +600,28 @@ final class EpisodeOrderReaches
      * order. A file the server shows right now and the rename gives a new number is right in the
      * server only where the two orders number its episode alike, so a server that shows more files
      * right now than the card's order has at their number would show fewer, as Set in Plex's warning
-     * counts it.
+     * counts it, and one where only the files Tabularr cannot check could outnumber them may.
      *
-     * @return list<string>
+     * @return array{would: list<string>, may: list<string>}
      */
     private static function fewerAfterRename(EpisodeOrderReviewRow $row, int $card, EpisodeOrderLine $line): array
     {
-        $names = [];
+        $would = [];
+        $may = [];
         foreach (self::servers($row) as $server) {
             $shows = self::shows($row, $server);
-            if ($server->line === null || $server->line === $card || $shows === null) {
+            if ($server->line === null || $server->line === $card || $shows === null || in_array($server->name, [...$would, ...$may], true)) {
                 continue;
             }
-            if ($shows->right() > ($line->score?->fitting() ?? 0)) {
-                $names[] = $server->name;
+            $fewer = self::fewer($shows, $line);
+            if ($fewer === 'would') {
+                $would[] = $server->name;
+            } elseif ($fewer === 'may') {
+                $may[] = $server->name;
             }
         }
 
-        return array_values(array_unique($names));
+        return ['would' => $would, 'may' => $may];
     }
 
     /**

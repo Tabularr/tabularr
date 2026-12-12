@@ -802,6 +802,23 @@ final class EpisodeOrderReachesTest extends TestCase
     }
 
     /**
+     * A server's files Tabularr cannot check are neither right nor wrong, so where only they could
+     * make the server show fewer files right after a set or a rename, the warning says that it may,
+     * and why, rather than saying nothing, because nothing checked that it would not.
+     */
+    public function testAWarningSaysAServerMayShowFewerFilesRightWhereTabularrCannotCheckThem(): void
+    {
+        $lines = [self::aired(best: true), self::dvd(new EpisodeOrderScore(5, 5, 0, 0, null))];
+        $notKnown = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex', unknown: 10)];
+
+        $files = self::named(self::row($lines, [self::tabularr(1), self::plex(0, [0, 1])], $notKnown)->reaches(1, new DateFormatter()), 'Files on Disk');
+        self::assertSame('Plex Main may show fewer files as the right episode after the rename, because Tabularr cannot tell which episode it shows for some files. Set this order in it too.', $files->warn);
+
+        $plex = self::named(self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(1), self::plex(0, [0, 1])], $notKnown)->reaches(1, new DateFormatter()), 'Plex Main');
+        self::assertSame('Plex Main may show fewer files as the right episode in this order than it shows now, because Tabularr cannot tell which episode it shows for some files.', $plex->warn);
+    }
+
+    /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.4: where Plex has not listed TMDB's orders for the series
      * yet, its panel offers Tabularr's own refresh of the series in Plex, and says what a person
      * does in Plex only where Tabularr cannot ask, because it knows no connection for the server.

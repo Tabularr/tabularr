@@ -1509,7 +1509,9 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   and a panel with a button says what pressing it would do, from the score of the order's
   `EpisodeOrderLine`. No panel repeats what the season table shows: how many files a media server
   shows as the wrong episode is the server's cell, which opens its Set Episode Order, and a Plex
-  panel warns when the order would show fewer files right than Plex shows now. A server that shows
+  panel warns when the order would show fewer files right than Plex shows now, or may where only
+  the files Tabularr cannot check could make it fewer (`EpisodeOrderReaches::fewer()`), as Files
+  on Disk does before Rename Files to Episode Order. A server that shows
   the series in the card's order with files wrong says In use and that the server shows the series
   in this order, and the panel of a TVDB order Plex uses adds what Plex gets
   from TVDB, as its Done panel does. Such a panel offers no Set of another order, even one the
