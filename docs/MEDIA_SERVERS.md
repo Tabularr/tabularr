@@ -1308,6 +1308,13 @@ while another step shows, so Back keeps its scroll and every check and choice.
   `KeptShowOrders` refuses `setOrder()` and `refresh()`. The run forgets the kept read of each series
   right before it asks the server to change its order, because the dialog sends the order a kept summary
   names for a series on a page it does not show.
+- A kept read names each file by the path the server gave when it was read, and Plex's fingerprint does not
+  change when a file is renamed, so a rename makes the read match no file of the series. A sync forgets the
+  read of a series when `MediaServerSatelliteWriter::writeFiles()` sees a file of it at a path the read does
+  not hold: `MediaServerKeptReadWatch`, which each `MediaServerSyncRun` carries, reads the paths of the
+  connection's kept reads once, from `KeptOrderRepository::keptPaths()`, and tells each read out of date
+  once. Rename Files in Media Manager forgets the kept reads of the series of every file it renamed, on
+  every connection, through `KeptOrderRepository::forgetSeriesOf()`.
 - A kept summary is what the dialog drew of a series in one order, which counts its filters and sends a
   series from a page it does not show. A summary of Closest Order of Each Series is kept under the provider and the order
   Tabularr counted as the closest when it was drawn (`OrderTarget::summaryKey()`), so a summary drawn
