@@ -237,21 +237,9 @@ All notable changes to this project are documented here. The format follows
   Last 5 Years and counts back from this year, and a filter preset saved from it and never changed
   takes the new name and rule when Tabularr updates.
 
-- **UI — Compare Episodes sets the order in every media server that holds the series.** The
-  footer of Compare Episodes has Set in Plex, Set in Jellyfin, or Set in Emby for each connected
-  media server that holds the series, as the series' Episode Matching card offers them. Each button
-  opens Set Episode Order in Media Servers on that server with the compared order chosen, and its
-  Back button comes back to Compare Episodes. A button shows the state the card shows: a spinner
-  while Tabularr sets the order, pressed when the server shows the series in the order already,
-  ready again with the reason when a Set failed, and off with the reason when the server does not
-  offer the order, and pointing at a button says why. A ready Set says the card's warning beside
-  the buttons, and when a Set ends, the footer of an open Compare Episodes shows how it ended. Each
-  order in the box that picks the order carries the icons of the apps that use it, as the card's
-  Used By column does, at the end of its row in the open list and at the right end of the box for
-  the order compared, so the line beside the buttons says only what the icons cannot. Plex's Set
-  in Compare Episodes now opens the same dialog as the card rather than setting the order at once.
-  The box that picks the order and each file's lists of episodes are Tabularr's own lists rather
-  than the browser's, and a file's list has a search field over the order's episodes.
+- **UI — The lists of Compare Episodes are Tabularr's own.** The box that picks the order and each
+  file's lists of episodes are Tabularr's own lists rather than the browser's, and a file's list has
+  a search field over the order's episodes.
 - **Settings — Specials Shown as Another Episode lists the specials a media server shows wrong.**
   The new setting in the Title Matching section of Settings, Metadata lists each special that Plex,
   Jellyfin, or Emby shows as another episode, as Shows Another Episode does for a regular episode,
@@ -365,14 +353,6 @@ All notable changes to this project are documented here. The format follows
   development mode is on, `development.tmdb_base_url` in `config.json` names the address that
   TMDB's requests and its connection test go to, so a test machine can confirm a match and watch
   Plex take the new text without TMDB's key or network. Any other install ignores it.
-- **UI — Compare Episodes ends in Set in Tabularr and Set in Plex.** The foot of *Compare
-  Episodes* holds *Close*, *Set in Tabularr*, which numbers the series by the order compared and
-  turns into *Undo* once pressed, and *Set in Plex*. *Set in Plex* sets the order at once when Plex
-  would show every file as the list does and no watch mark can move, and otherwise opens *Set
-  Episode Order in Plex* on that order with the files that change shown, the reason it opened, and
-  *Back* to the comparison. An order Plex does not offer for the series leaves *Set in Plex* off,
-  with the reason beside it. A *Compare Episodes* opened from the *Task Monitor* opens *Set Episode
-  Order in Plex* over it and goes *Back* there, so the *Task Monitor* stays open under both.
 - **UI — Set in Tabularr lists every series whose episode order you set.** A view of that name
   under *Episode Matching* on *Metadata Matches* lists each series whose order a person set in
   Tabularr, the newest first, with *Undo* on each, and every *Use in Tabularr* button is named *Set
@@ -586,6 +566,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Compare Episodes opens on no order and changes no order.** It opens with an empty order
+  box from every button, the one beside Hide on an Episode Matching card and the one in the Task
+  Monitor included, lists each order by its name alone, and shows the files once you choose an
+  order. It has no footer and closes from its header, because an order is changed on the series'
+  card, by clicking the order's name and choosing an action in a panel below the table.
+- **UI — Rename in Sonarr stands beside the warning of files named for other episodes.** The
+  warning on an Episode Matching card has Rename in Sonarr beside it whenever it shows, and the
+  Sonarr panel below the table offers only Open in Sonarr.
+- **UI — Clicking an order on an Episode Matching card changes nothing above its table.** The
+  Compare Episodes button, its tooltip, and the warning keep their words whichever order you click,
+  and only that order's row and the panels below the table change.
+- **UI — A panel's first button stands where another panel's first line of text stands.** On an
+  Episode Matching card, a panel that starts with a button, such as Open in Sonarr or Rename Files to
+  Episode Order, puts it at the same distance below the heading as a panel that starts with text.
 - **Processing — For Every New Subtitle checks every new subtitle against the audio.** A subtitle
   that the timing check lined up with another subtitle of its video is checked too, whether Bazarr,
   another app, a task, or you brought it, because the other subtitle can be off as well. A video
@@ -635,9 +629,8 @@ All notable changes to this project are documented here. The format follows
   series Sonarr holds now or that Sonarr does not answer for. Once the series is deleted in Sonarr,
   the next Scan & Update turns the button on, where the task used to skip the series for good.
 - **UI — An Episode Matching card warns of files named for other episodes than Sonarr has them
-  under.** Compare Episodes beside the warning opens on those files under Sonarr Differs, where each
-  file has a Play button and its list starts with the episode its file name names and Sonarr's
-  episode.
+  under.** Rename in Sonarr beside the warning shows the names Sonarr would give those files and
+  renames them in Sonarr.
 - **UI — The toast of a failed Bazarr request names its subtitle.** When Delete and Blacklist or Ask
   Bazarr to Sync did not end as asked, the toast said why but not which subtitle it was about, so two
   failures at once raised two toasts with the same sentence. Each toast now names the subtitle by its
@@ -1472,8 +1465,7 @@ All notable changes to this project are documented here. The format follows
   server. Clicking an order's name in its season table gives that row a highlight and shows what
   the order would do in Tabularr, on each media server, in the .plexmatch files, in the files on
   disk, and on TMDB or TVDB, each place saying Done, Not needed, or Not possible with its reason, or
-  offering the button that does it. Clicking the name again closes them. Compare Episodes compares
-  that order. This replaces the list under the card in 0.1.0-beta, which mixed several orders and
+  offering the button that does it. Clicking the name again closes them. This replaces the list under the card in 0.1.0-beta, which mixed several orders and
   ranked one of them first, and the menus on the names of the orders. The order Tabularr uses is no longer in bold, because its
   icon in Used By marks it, and the On Disk row is the only bold row of the table, because every
   order is compared with it.
@@ -3264,7 +3256,7 @@ All notable changes to this project are documented here. The format follows
   there, and the .plexmatch Files panel offers Write .plexmatch Files for the clicked order. A
   server being set to another order now says it is being set to another order, without its name,
   and the warning before Set in Plex says it empties the .plexmatch file Tabularr wrote for the
-  series. Compare Episodes offers no Set of another order either.
+  series.
 - **UI — A date and its time stay on one line.** The time a connection became unavailable, in a
   New Subtitles tooltip, on the Status page, and in a task's message, no longer breaks between the
   date and the time or inside the date.

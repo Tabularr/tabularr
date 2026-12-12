@@ -14,7 +14,6 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\TitlePage;
-use App\Core\Utils\DateFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
@@ -67,7 +66,6 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
 use App\Tasks\User\Metadata\AbstractPlexmatchTask;
 use App\Web\Presenters\EpisodeCompareRow;
-use App\Web\Presenters\EpisodeCompareServer;
 use App\Web\Presenters\EpisodeOrderFailureText;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
@@ -835,19 +833,13 @@ class EpisodeOrderReview
     /**
      * The side by side list of a series in one order: every file with its episode there.
      *
-     * `servers` holds the button of each media server that holds the series, drawn from the panel
-     * the series' Episode Matching card shows for that server on the order compared, so Compare
-     * Episodes offers Set in Plex, Set in Jellyfin, and Set in Emby as the card does, with the
-     * card's states. `$dates` words the dates those panels name, such as the day Plex stopped
-     * offering TVDB's orders. `usedBy` holds, for every order the box offers, keyed as the box's
-     * values are, the apps that use it, as the card's Used By column shows them on that order's
-     * row, so each order in the box carries their icons. `usedInTabularr` says whether Tabularr
-     * numbers the series by the order compared, which the line's own mark does not, because each
-     * provider's title row holds an order of its own.
+     * The list starts blank, because nothing chooses an order for the person: asked for no order,
+     * or for an order the series does not have, it holds every order of the series to choose from
+     * and no file, with an empty service and value. Only an order the person chose fills it.
      *
-     * @return Result<array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, usedInTabularr: bool, servers: list<EpisodeCompareServer>, usedBy: array<string, list<EpisodeOrderUser>>}>
+     * @return Result<array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool}>
      */
-    public function compare(int $titleId, string $service, string $value, ?DateFormatter $dates = null): Result
+    public function compare(int $titleId, string $service, string $value): Result
     {
         $found = $this->review->find($this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb), $this->orderListServers(), $titleId);
         $lines = $this->linesFor($titleId);
@@ -855,11 +847,15 @@ class EpisodeOrderReview
             return Result::databaseFailure('The episode orders could not be read.')->withCategory(LogCategory::forClass(self::class));
         }
         $row = $found->getValue();
-        $line = array_find($lines->getValue(), static fn(EpisodeOrderLine $line): bool => $line->service === $service && $line->value === $value)
-            ?? array_find($lines->getValue(), static fn(EpisodeOrderLine $line): bool => $line->service === $service && $line->best)
-            ?? $lines->getValue()[0] ?? null;
-        if (!is_array($row) || $line === null) {
+        if (!is_array($row) || $lines->getValue() === []) {
             return Result::invalidArgumentFailure('The series holds no episode order to compare.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        $line = array_find($lines->getValue(), static fn(EpisodeOrderLine $line): bool => $line->service === $service && $line->value === $value);
+        $title = RowCast::string($row['title'] ?? null);
+        if ($line === null) {
+            return Result::successWithArray([
+                'title' => $title, 'service' => '', 'provider' => '', 'value' => '', 'lines' => $lines->getValue(), 'rows' => [], 'free' => [], 'held' => [], 'answered' => false,
+            ], 'No order is chosen to compare yet.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $members = $this->members($titleId, $line->service, $line->value);
         $files = $this->map->files($titleId);
@@ -870,15 +866,9 @@ class EpisodeOrderReview
         // A file to play only adds a button, so a failed read draws the list without them.
         $playable = $this->map->playable($titleId)->log($this->resultHandler, __METHOD__);
         [$rows, $free, $held] = $this->compareRows($files->getValue(), $matches->getValue(), $members->getValue(), $playable->isSuccess() ? $playable->getValue() : []);
-        $card = $this->rowsOf([$row], $this->service(ExternalIdScheme::Tmdb));
-        if ($card->isFailure()) {
-            return $card;
-        }
-        $cardRow = $card->getValue()[0] ?? null;
-        $cardLine = $cardRow?->lineOf($line->service . '|' . $line->value);
 
         return Result::successWithArray([
-            'title'    => RowCast::string($row['title'] ?? null),
+            'title'    => $title,
             'service'  => $line->service,
             'provider' => $line->provider,
             'value'    => $line->value,
@@ -886,33 +876,8 @@ class EpisodeOrderReview
             'rows'     => $rows,
             'free'     => $free,
             'held'     => $held,
-            'answered'  => array_any($rows, static fn(EpisodeCompareRow $compared): bool => $compared->state === EpisodeMatchState::Person),
-            // Each provider's line of the order its title row holds is in use, and Tabularr numbers
-            // the series by one provider's.
-            'usedInTabularr' => $line->inUse && ($line->service === $this->service(ExternalIdScheme::Tvdb)) === self::numberedByTvdb($row),
-            'servers'   => $cardRow === null || $cardLine === null ? [] : EpisodeCompareServer::listOf($cardRow, $cardLine, $dates ?? new DateFormatter()),
-            'usedBy'    => self::usersOfEachOrder($cardRow, $lines->getValue()),
+            'answered' => array_any($rows, static fn(EpisodeCompareRow $compared): bool => $compared->state === EpisodeMatchState::Person),
         ], 'Episodes compared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * The apps that use each order of the series, as the card's Used By column shows them on the
-     * order's row, keyed by the order's service and value, as the order box of Compare Episodes
-     * names its choices. An order the card has no row for has no apps.
-     *
-     * @param list<EpisodeOrderLine> $lines
-     * @return array<string, list<EpisodeOrderUser>>
-     */
-    private static function usersOfEachOrder(?EpisodeOrderReviewRow $cardRow, array $lines): array
-    {
-        $users = [];
-        foreach ($lines as $line) {
-            $key = $line->service . '|' . $line->value;
-            $cardLine = $cardRow?->lineOf($key);
-            $users[$key] = $cardRow === null || $cardLine === null ? [] : array_values(array_filter($cardRow->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line === $cardLine));
-        }
-
-        return $users;
     }
 
     /**

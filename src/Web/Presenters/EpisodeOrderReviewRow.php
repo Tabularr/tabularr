@@ -67,7 +67,7 @@ final readonly class EpisodeOrderReviewRow
      * @param int $namedOtherwise The series' files named for another episode than the one Sonarr has them under,
      *                            which no person decided yet, so the card warns of them.
      * @param int $toRename The series' files Rename in Sonarr covers, whose names it may change, so
-     *                      the card's Sonarr panel stands under the order Sonarr uses while any is left.
+     *                      the card's Sonarr panel, with Open in Sonarr, stands under the order Sonarr uses while any is left.
      * @param string $renameStop Why Rename Files to Episode Order would leave every file of the series
      *                           as it is, in the panel's words, '' where it would rename or was not planned.
      * @param int|null $renameFiles How many files Rename Files to Episode Order would rename, or null

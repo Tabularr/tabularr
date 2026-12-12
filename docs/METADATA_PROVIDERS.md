@@ -1123,8 +1123,8 @@ names both episodes, so neither a card nor Set Episode Order judges the file by 
 checked. `EpisodeMapRepository::namedOtherwise()` counts those files for the warning on a series'
 card, and `playable()` gives Compare Episodes the file its Play button opens.
 
-`EpisodeMapRepository::namedOtherwiseFiles()` gives Rename in Sonarr, the dialog of the card's Sonarr
-panel, the files whose names it may change, as `FileNamedOtherwise`: a file no person decided, a file
+`EpisodeMapRepository::namedOtherwiseFiles()` gives Rename in Sonarr, the dialog that the button beside the
+card's warning of files named for other episodes opens, the files whose names it may change, as `FileNamedOtherwise`: a file no person decided, a file
 a person said holds Sonarr's episode, and a file a person said holds another episode, which carries
 that episode's name. Tabularr does not store which file Sonarr holds under each episode, so
 `RenameInSonarr` asks Sonarr's rename preview when the dialog opens and lists a file of another
@@ -1405,7 +1405,7 @@ because a Jellyfin or Emby server that shows that order names the episode by it.
   the provider's ID scheme. `StoredEpisodeOrder::byFit()` sorts orders counted now by the same rule,
   so the stored list and the one counted now agree.
 - Closest is the order of either provider with the most files at their own number, which
-  `EpisodeOrderReviewRow::closestOf()` chooses for a card, the Order tab, and Compare Episodes from
+  `EpisodeOrderReviewRow::closestOf()` chooses for a card and the Order tab from
   the same lines. Among orders with as many, it is first the one Tabularr or the media manager already
   uses, then one that every media server holding the series can show, then the one with the fewest
   files to review or without a match, and then the aired order. A Plex server can show an order it
@@ -1421,12 +1421,9 @@ because a Jellyfin or Emby server that shows that order names the episode by it.
   `mediaserver_titles.remote_episode_orders_json` with TMDB's ID for each. A show Plex has not
   refreshed lists none of TMDB's. `episode_order_read_at` says when Tabularr last read the order
   Plex shows the show in, written apart from the row's values so a sync that reads the same order
-  journals no change. Compare Episodes asks no media server anything when it opens: its footer
-  offers the Set of each media server that holds the show, from the panels of the show's Episode
-  Matching card (`EpisodeCompareServer`), so it offers Set in Plex, Set in Jellyfin, and Set in Emby
-  in the card's states, and each opens Set Episode Order in Media Servers on its server, which
-  reads the show again where the server says it changed. Nothing in
-  Compare Episodes sets an order on a media server.
+  journals no change. Compare Episodes asks no media server anything and changes no order, in
+  Tabularr or on a server: it has no footer, because an order is changed on the
+  series' card, by clicking the order's name and choosing an action in a panel below the table.
 - The 180 days reach the orders of both providers, because TVDB's rows take the rules TMDB's terms
   set, as [How long provider data is kept](#how-long-provider-data-is-kept) says.
 
@@ -1566,8 +1563,9 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   TheTVDB order, or TheTVDB's one order of its title row where none is stored, and each row names the
   keys of the comparison picker it answers to. Beside the seasons it says how many files each order
   has at the same episode number and, where a Plex server holds the series, whether Plex offers it. The name of each order is
-  the button that opens the card on it, and Compare Episodes compares the card's order, or the
-  closest on a closed card. `app/review-matches-seasons` marks
+  the button that opens the card on it, which changes only that order's row and the panels below
+  the table, so the Compare Episodes button, its tooltip, and the warning above keep their words,
+  and Compare Episodes opens on no order. `app/review-matches-seasons` marks
   the seasons where the second choice differs from the first without a request once both sides are
   chosen, because both pickers start blank, and keeps only a chosen pair in the browser. Against On Disk, a season differs only where it holds more files than the order
   lists, because a missing file is no difference in the order. The same module marks a table's box

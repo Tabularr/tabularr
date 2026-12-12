@@ -9,10 +9,9 @@ use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
+use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeCompareRow;
-use App\Web\Presenters\EpisodeCompareServer;
 use App\Web\Presenters\EpisodeOrderLine;
-use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\LineParts;
 use App\Web\Presenters\OptionName;
@@ -33,21 +32,19 @@ use App\Web\Presenters\ViewEscape;
  *
  * A file named for another episode than the one Sonarr has it under, which no person decided yet,
  * is under Sonarr Differs, the proof its Proofs column shows, beside the filters by fit. The
- * card's warning opens the list on it through `$fit`. Its list offers first the episode its name
+ * filter pressed stays through `$fit` when an answer draws the list again. Its list offers first the episode its name
  * gives and Sonarr's, each under its heading, and a Play button before its number opens the
  * file in the player, so a person can watch it and decide here. The filter pressed stays when the list is drawn again after an answer.
  *
- * The order's box is Tabularr's own combo box, because a browser's list cannot show a picture: every
- * order in its open list carries at the end of its row the marks of the apps that use it, as the
- * card's Used By column shows them, and the box shows the chosen order's before its chevron, so the
- * footer need not say who uses it. Each mark says in its tooltip why that app uses the order, as
- * on the card. Choosing an order asks for the body again with that order. Set in Tabularr and each media server's Set stand in the dialog's footer, which a body
- * drawn again for another order replaces out of band, so its buttons always act on the order shown.
+ * The order's box is Tabularr's own combo box, which lists each order of the series by its name
+ * alone, because the card's table shows the counts, the closest order, and who uses each one. The
+ * dialog opens blank: the box is empty and waits for the person to choose an order, and until then
+ * no file, no filter, and no export shows, so nothing chooses an order for the person. Choosing an
+ * order asks for the body again with that order, and it changes only the dialog.
  *
  * @var int $titleId
- * @var bool $bodyOnly Whether the body is drawn again inside the open dialog.
- * @var string|null $fit The filter the list opens on, a fit's value or `named`, or null or '' for All.
- * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, usedInTabularr: bool, servers: list<EpisodeCompareServer>, usedBy?: array<string, list<EpisodeOrderUser>>} $compared
+ * @var string|null $fit The filter the list opens on after an answer drew it again, a fit's value or `named`, or null or '' for All.
+ * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool} $compared
  */
 
 $counts = array_count_values(array_map(static fn(EpisodeCompareRow $row): string => $row->filter()->value ?? '', $compared['rows']));
@@ -68,25 +65,17 @@ $shown = [
     'orderDate' => array_any($compared['rows'], static fn(EpisodeCompareRow $row): bool => $row->orderDate !== ''),
     'proofs'    => array_any($compared['rows'], static fn(EpisodeCompareRow $row): bool => $row->proofs !== []),
 ];
-$usedBy = $compared['usedBy'] ?? [];
-// The marks of the apps that use an order, as the card's Used By column draws them.
-$marksHtml = static function (EpisodeOrderUser ...$users): string {
-    $marks = '';
-    foreach ($users as $user) {
-        $marks .= '<span class="pm-users__app" data-tooltip="' . ViewEscape::escape($user->why) . '">' . $user->appIconHtml() . '</span>';
-    }
-
-    return $marks === '' ? '' : '<span class="pm-users">' . $marks . '</span>';
-};
+// Nothing is chosen until the person chooses an order in the box.
+$chosen = $compared['value'] !== '';
 $orderCombo = [
-    'name'      => 'pick',
-    'value'     => $compared['service'] . '|' . $compared['value'],
-    'className' => 'combobox--sm',
-    'ariaLabel' => 'Episode Order',
-    'options'   => array_map(static fn(EpisodeOrderLine $line): array => [
-        'value'     => $line->service . '|' . $line->value,
-        'label'     => $line->name() . ': ' . $line->sentence(),
-        'marksHtml' => $marksHtml(...($usedBy[$line->service . '|' . $line->value] ?? [])),
+    'name'        => 'pick',
+    'value'       => $chosen ? $compared['service'] . '|' . $compared['value'] : '',
+    'className'   => 'combobox--sm',
+    'ariaLabel'   => 'Episode Order',
+    'placeholder' => 'Choose an Order',
+    'options'     => array_map(static fn(EpisodeOrderLine $line): array => [
+        'value' => $line->service . '|' . $line->value,
+        'label' => $line->name(),
     ], $compared['lines']),
 ];
 $query = http_build_query(['service' => $compared['service'], 'order' => $compared['value']], '', '&', PHP_QUERY_RFC3986);
@@ -117,6 +106,7 @@ $freeEpisodes = [
 <div class="list-toolbar eo-toolbar">
     <div id="eo-order-pick" class="eo-order-pick" data-combo="<?= ViewEscape::jsonAttribute($orderCombo) ?>"
          hx-get="/partials/title/<?= (int) $titleId ?>/episode-compare?body=1" hx-trigger="change" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-include="#eo-order-pick input[name='pick']"></div>
+    <?php if ($chosen): ?>
     <div class="segmented-control segmented-control--sm" role="group" aria-label="Episodes">
         <?php foreach ($filters as $index => [$value, $label, $count]): ?>
             <button type="button" class="segmented-control__item" aria-pressed="<?= $value === $fitNow ? 'true' : 'false' ?>" data-action="episode-compare.filter" data-fit="<?= ViewEscape::escape($value) ?>"><?= ViewEscape::escape($label) ?><span class="segmented-control__count"><?= ViewEscape::escape(CountFormatter::format($count)) ?></span></button>
@@ -125,8 +115,13 @@ $freeEpisodes = [
     <div class="list-toolbar__end">
         <a class="btn btn--sm" href="/ui/title/<?= (int) $titleId ?>/episode-compare.csv?<?= ViewEscape::escape($query) ?>" download="episodes-<?= (int) $titleId ?>.csv" data-action="episode-compare.export"><?= Icon::Export->html() ?> Export Table as CSV</a>
     </div>
+    <?php endif; ?>
 </div>
 <?= InlineStatus::html('', attributes: ['id' => 'episode-compare-status', 'role' => 'alert']) ?>
+<?php if (!$chosen): ?>
+    <?= EmptyState::line('Choose an order to see each file of this series with the episode Tabularr matched it to in that order.', Icon::CompareVersions) ?>
+    <?php return; ?>
+<?php endif; ?>
 <div class="data-table-stack data-table-stack--wide">
 <table class="data-table data-table--sticky data-table--stack eo-compare">
     <thead><tr>
@@ -192,7 +187,3 @@ $freeEpisodes = [
         <button type="button" class="btn btn--link" hx-post="/ui/title/<?= (int) $titleId ?>/episode-match/clear" hx-vals="<?= ViewEscape::escape($vals) ?>" hx-target="#episode-compare-body" hx-swap="innerHTML">Clear My Choices</button>
     <?php endif; ?>
 </p>
-<?php if ($bodyOnly ?? false): ?>
-    <?php $footerOob = true; ?>
-    <?php require __DIR__ . '/episode-compare-footer.php'; ?>
-<?php endif; ?>

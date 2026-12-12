@@ -593,14 +593,15 @@ final class EpisodeOrderReaches
     /**
      * The panel of the media manager that names the series' files, Sonarr, under the order it numbers
      * them by, while files of the series are named for other episodes than the ones it has them
-     * under. It holds only its two actions, Rename in Sonarr and Open in Sonarr, because the warning
-     * and the season table say the rest, and it stands under no other order, as every panel is about
-     * its card's order alone.
+     * under. It holds only Open in Sonarr, because the warning above the table opens Rename in Sonarr,
+     * which a panel never repeats, and the warning and the season table say the rest. With no address
+     * of the series in Sonarr it would offer nothing, so it does not stand, and it stands under no
+     * other order, as every panel is about its card's order alone.
      */
     private static function manager(EpisodeOrderReviewRow $row, int $card): ?EpisodeOrderReach
     {
         $manager = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind === '' && $user->logo !== EpisodeOrderUser::TABULARR);
-        if ($manager === null || $manager->line !== $card || $row->toRename < 1) {
+        if ($manager === null || $manager->line !== $card || $row->toRename < 1 || $manager->url === '') {
             return null;
         }
 
@@ -608,7 +609,7 @@ final class EpisodeOrderReaches
             EpisodeOrderReach::MANAGER,
             $manager->connectionName !== '' ? $manager->connectionName : $manager->name,
             EpisodeOrderReach::ACTION,
-            action: EpisodeOrderPanelAction::RenameInManager,
+            action: EpisodeOrderPanelAction::OpenInManager,
             logo: $manager->logo,
             url: $manager->url,
             typeLabel: $manager->name,

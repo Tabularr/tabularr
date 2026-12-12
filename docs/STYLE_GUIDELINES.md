@@ -1517,8 +1517,8 @@ chevron, as the media toolbar's Filters and Libraries and the task dashboard's h
 do. `setMark()` draws the same with a badge after the value, for a state no option names, as
 the toolbar's Columns does while the preset has unsaved changes. An option's `badge` says what it is,
 as Removes Tracks on a track preset, and its `mark` draws a state of the moment before it, as Modified
-in Edit Tracks. An option's `marksHtml` is markup its caller built and escaped, such as the icons of
-the apps that use an episode order in Compare Episodes: the list draws it at the end of the option's
+in Edit Tracks. An option's `marksHtml` is markup its caller built and escaped, such as icons that
+show a state of the option: the list draws it at the end of the option's
 row, and the field draws the chosen option's before the chevron, with the text stopping short of it
 and a press on it opening the list. `searchable` gives the list a
 search box, and `searchAbove` shows it only while the list holds more options than that, which
