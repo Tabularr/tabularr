@@ -72,7 +72,6 @@ final class ToolStatusRowHeadingTest extends TestCase
         self::assertSame(['6.1 MB', 'Project page'], array_map(static fn(\DOMElement $child): string => trim($child->textContent), $this->children($links)));
     }
 
-    /** @param list<array<string, mixed>> $rows */
     /**
      * A program that is there but empty is not missing, so its row says it is an empty file, and
      * a program that is missing beside it is still named as not found.
@@ -85,6 +84,7 @@ final class ToolStatusRowHeadingTest extends TestCase
         self::assertNotFalse($found);
         $lines = [];
         foreach ($found as $line) {
+            self::assertInstanceOf(\DOMElement::class, $line);
             $lines[] = trim($line->textContent);
         }
         self::assertSame([
@@ -93,6 +93,7 @@ final class ToolStatusRowHeadingTest extends TestCase
         ], $lines);
     }
 
+    /** @param list<array<string, mixed>> $rows */
     private function render(array $rows): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/settings-managed-tools.php', [
