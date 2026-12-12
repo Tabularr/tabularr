@@ -266,7 +266,8 @@ final class MediaDetailControllerTest extends TestCase
         $shown = [];
         $this->viewRenderer->method('render')->willReturnCallback(static function (string $view, array $data = []) use (&$shown): string {
             if (array_key_exists('titleEpisodeMatching', $data)) {
-                $shown[] = $data['titleEpisodeMatching'] === null ? null : array_keys($data['titleEpisodeMatching']);
+                $place = $data['titleEpisodeMatching'];
+                $shown[] = is_array($place) ? array_keys($place) : $place;
             }
 
             return 'body';
