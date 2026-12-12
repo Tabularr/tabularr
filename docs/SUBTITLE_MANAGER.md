@@ -243,6 +243,10 @@ refuses is listed under "Can't be processed" with the gate's reason.
   `CueTextTransformer::withRepairedBraces()` turns a brace that opens no ASS tag into the bracket
   that closes it, or removes it with its words kept, and closes an ASS tag left open right after
   its codes, and `withoutNewDashRows()` drops a line a repair left holding only a dialogue dash.
+  It reads a code whose name holds a number, such as the color `\1c&HFFFFFF&` or the
+  transparency `\4a&H00&`, as a code, and it reads the rows of a cue apart only outside override
+  blocks, so a block that a wrap split over two rows, such as `{\pos(320,` with `50)}` on the next
+  row, stays a block rather than losing its brace and showing its values.
   A repair between two words keeps them apart, because a player draws a tag or an override block
   with no width: the tag closed after a word keeps the space after its codes, as in
   `now{\an8} go`, and a brace or an empty pair of brackets removed between two words, even
@@ -261,6 +265,12 @@ refuses is listed under "Can't be processed" with the gate's reason.
   longer reads, so each spacing pattern passes through `OverrideCodes::skipping()`. The font tag
   rule removes a tag that ends at its own `>`, so a bare `<font>` or a `<font` that no `>` of its
   own closes never takes the words up to a later tag's `>` with it.
+  Two words that only markup and a space stand between stay apart, because a player shows the
+  space and not the markup: every change also passes through `WordsBesideMarkup::keep()`, which
+  refuses one that leaves more words touching an override block or a tag on both sides than the
+  cue had, as removing the space of `Hello{\an8} [laughs]` would. The rule that moves a space out
+  of a tag runs before the one that removes spaces inside it, so the space of `Hello<i> world`
+  moves before the tag rather than going.
   `FixKeepsEveryWordTest` runs Fix over the subtitle fixtures and counts the words a player shows
   before and after each repair. Only Subtitle Cleaning, Remove Translator Notes, Remove Chinese
   Characters, and the options whose names say they remove text may remove words.

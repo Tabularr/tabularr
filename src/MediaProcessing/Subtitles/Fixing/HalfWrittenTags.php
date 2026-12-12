@@ -35,8 +35,11 @@ final class HalfWrittenTags
     /** An override block a player hides whole, as in `{\an8}`. */
     private const string OVERRIDE_BLOCK = '/\{[^{}]*\}/u';
 
-    /** The codes of an override tag that nothing closes, each a backslash and a name with what follows it up to a space. */
-    private const string OVERRIDE_CODE = '/\\\\[a-z]+[^\s\\\\{}]*/iu';
+    /**
+     * The codes of an override tag that nothing closes, each a backslash and a name with what
+     * follows it up to a space, where the name may start with the number of a color, as in `\4a&H00&`.
+     */
+    private const string OVERRIDE_CODE = '/\\\\[1-4]?[a-z]+[^\s\\\\{}]*/iu';
 
     /** An attribute a font tag holds, as in color="red", whose letters are no text a player shows. */
     private const string FONT_ATTRIBUTE = '/\s+[a-z-]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'<>]+)/iu';

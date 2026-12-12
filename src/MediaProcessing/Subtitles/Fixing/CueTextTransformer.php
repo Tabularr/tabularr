@@ -32,10 +32,19 @@ final class CueTextTransformer
 {
     /**
      * An ASS override tag that nothing closes, as in {\an8 Where are you: the brace and the run of
-     * codes after it, each a backslash and a name with its value, when no closing brace follows on
-     * the row, and the spaces that part the codes from the words.
+     * codes after it, each a backslash and a name with its value, when no closing brace follows
+     * before the next opening brace, and the spaces that part the codes from the words. A code's
+     * name may start with the number of the color it sets, as `\4a&H00&` does, and its values in
+     * parentheses may hold a row break, as a wrap at a comma leaves `{\pos(320,` and `50)}`.
      */
-    private const string UNCLOSED_OVERRIDE_TAG = '/\{((?:\\\\[a-z]+(?:\([^(){}\n]*\)|&H[0-9a-f]+&?|-?[\d.]+)?)+)(?![^{}\n]*\})(\h*)/i';
+    private const string UNCLOSED_OVERRIDE_TAG = '/\{((?:\\\\[1-4]?[a-z]+(?:\([^(){}]*\)|&H[0-9a-f]+&?|-?[\d.]+)?)+)(?![^{}]*\})(\h*)/i';
+
+    /**
+     * A row break outside every override block that opens with a code, which the brace repair
+     * parts the rows of a cue at. A block a later row closes, as `{\pos(320,` and `50)}` are, is
+     * one block that a player hides across the break, so its braces are no stray braces.
+     */
+    private const string ROW_BREAK_OUTSIDE_BLOCKS = '/\{\\\\[^{}]*\}(*SKIP)(*FAIL)|\n/u';
 
     /**
      * The override blocks and tags at one end of a text, which a player draws with no width, so
@@ -149,15 +158,17 @@ final class CueTextTransformer
         $text = $this->applyReplacements($line, $text, [
             '/(<\/(?:i|b)>)([.?!;,])(?=\s|$)/im' => '$2$1'], FixRule::PunctuationInsideTag, $config, $rules, 'remove_empty_tags');
 
+        // A space before an opening tag and after a closing tag that a word touches. It runs before
+        // the spaces inside a tag are removed, so the space of Hello<i> there moves out of the tag
+        // rather than staying, where removing it would join the words.
+        $text = $this->applyReplacements($line, $text, [
+            '/(?<=\S)(?<!\})(<(?:i|b)>)/ium' => ' $1',
+            '/(<\/(?:i|b)>)(?=\S)/ium'       => '$1 '], FixRule::SpaceAroundTags, $config, $rules);
+
         // Fix extra spaces in tags
         $text = $this->applyReplacements($line, $text, [
             '/(\[|\{|\(|<(?:i|b)>) /im'   => '$1',
             '/ (\]|\}|\)|<\/(?:i|b)>)/im' => '$1'], FixRule::SpaceInsideBrackets, $config, $rules, 'fix_extra_spaces_in_tags');
-
-        // Add space before/after tags
-        $text = $this->applyReplacements($line, $text, [
-            '/(?<=\S)(?<!\})(<(?:i|b)>)/ium' => ' $1',
-            '/(<\/(?:i|b)>)(?=\S)/ium'       => '$1 '], FixRule::SpaceAroundTags, $config, $rules);
 
         // A space before and after a bracket or a parenthesis, and none inside an override code,
         // where a space would change the code, as in {\pos (320,50)}.
@@ -262,8 +273,9 @@ final class CueTextTransformer
      * Applies one rule when its option is on, and records the rule when it changed the text.
      * Each rewrite's change passes through {@see BracketBalance}, so no rule leaves a bracket or a
      * parenthesis open that the source closed, or closes one the source left open, through
-     * {@see HalfWrittenTags}, so no rule joins a half-written tag into one that hides letters, and
-     * through {@see self::withoutNewDashRows()}, so no rule leaves a dialogue row holding only its dash.
+     * {@see HalfWrittenTags}, so no rule joins a half-written tag into one that hides letters, through
+     * {@see WordsBesideMarkup}, so no rule joins two words that only markup and a space stood between,
+     * and through {@see self::withoutNewDashRows()}, so no rule leaves a dialogue row holding only its dash.
      *
      * @param list<\Closure(string): string> $rewrites
      * @param array<string, true> $rules
@@ -282,7 +294,7 @@ final class CueTextTransformer
         }
         $origText = $text;
         foreach ($rewrites as $rewrite) {
-            $text = self::withoutNewDashRows($text, HalfWrittenTags::keep($text, BracketBalance::keep($text, $rewrite($text))));
+            $text = self::withoutNewDashRows($text, WordsBesideMarkup::keep($text, HalfWrittenTags::keep($text, BracketBalance::keep($text, $rewrite($text)))));
         }
         if ($text !== $origText) {
             $rules[$rule->value] = true;
@@ -375,7 +387,8 @@ final class CueTextTransformer
      * {sighs), is that bracket typed with the wrong key, so it becomes the bracket, and a closing
      * brace that ends a bracket or a parenthesis the row opened, as in [Heyman}, becomes the
      * closing bracket. Any other brace that pairs with none on its row is removed, and the words
-     * around it stay. A block the source closed stays as it is, because a player hides it already.
+     * around it stay. A block the source closed stays as it is, because a player hides it already,
+     * and that holds for a block that opens with a code and closes on a later row.
      * A player draws a block or a tag with no width, so a repair between two words leaves the
      * space that parted them, as in now{\an8} go, where the source read now{\an8 go.
      */
@@ -395,7 +408,7 @@ final class CueTextTransformer
             flags: PREG_OFFSET_CAPTURE,
         ) ?? $text;
 
-        return implode("\n", array_map(self::rowWithRepairedBraces(...), explode("\n", $text)));
+        return implode("\n", array_map(self::rowWithRepairedBraces(...), preg_split(self::ROW_BREAK_OUTSIDE_BLOCKS, $text) ?: [$text]));
     }
 
     /** One row with its stray braces repaired, as {@see self::withRepairedBraces()} describes. */
@@ -640,7 +653,7 @@ final class CueTextTransformer
                         $text = $this->outputFixedOpenSymbols($text, $openPunctuation);
                     }
             }
-            $text = HalfWrittenTags::keep($symbolBefore, self::withoutNewDashRows($symbolBefore, $text));
+            $text = WordsBesideMarkup::keep($symbolBefore, HalfWrittenTags::keep($symbolBefore, self::withoutNewDashRows($symbolBefore, $text)));
             if ($text !== $symbolBefore) {
                 $rules[$rule->value] = true;
             }
