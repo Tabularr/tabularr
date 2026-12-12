@@ -929,8 +929,8 @@ TheTVDB's official order fit 42 of the 43 Filipino series TMDB's did not, and 52
 sample of 1,000, measured 2026-11-14, so TheTVDB ranks ahead of TMDB in the shipped source order
 and no TMDB episode group is picked on its own. The detail panel's Order tab shows the order,
 its source, and where the files stand in it, in the season table of the series' card on Metadata
-Matches, and choosing another order, of TMDB or of TheTVDB, in Metadata Choices or with Set in
-Tabularr on that card, queues the owed pass of each provider whose order moved, which fetches the
+Matches, and choosing another order, of TMDB or of TheTVDB, with Set in Tabularr on that card, or
+for a selection of series in Metadata Choices, queues the owed pass of each provider whose order moved, which fetches the
 series again in its order.
 
 ### The order Tabularr numbers a series by
@@ -1115,13 +1115,13 @@ Such a match is never Sure where the file's own name is unlike the name Sonarr g
 because Sonarr names a file when it imports it and never renames it on its own. The name is then out
 of date after TVDB renamed or reordered its episodes, or Sonarr filed the file under the wrong
 episode, and only watching the file tells which. `EpisodeMatchRun::overrule()` returns those entries
-as `$disputed`, and their match is a review until a person answers it in Compare Episodes. Mojo
+as `$disputed`, and their match is a review until a person answers it in Choose Episodes. Mojo
 Swoptops keeps its Sure matches, because each file's name is Sonarr's own name of its episode and only
 Sonarr's date of it differs. An undecided match counts as Not known everywhere: the guard's
 `ShownEpisodeRepository::KNOWN` leaves out a review with `Sonarr Differs`, and `HeldEpisodeRepository`
 names both episodes, so neither a card nor Set Episode Order judges the file by a name no one has
 checked. `EpisodeMapRepository::namedOtherwise()` counts those files for the warning on a series'
-card, and `playable()` gives Compare Episodes the file its Play button opens.
+card, and `playable()` gives Compare Episodes and Choose Episodes the file their Play button opens.
 
 `EpisodeMapRepository::namedOtherwiseFiles()` gives Rename in Sonarr, the dialog that the button beside the
 card's warning of files named for other episodes opens, the files whose names it may change, as `FileNamedOtherwise`: a file no person decided, a file
@@ -1155,7 +1155,7 @@ name letter for letter in at least three words and its match is not a review, be
 British Bake Off names its weeks alike every season, and a title such as "Botanical Week" names too
 little to point at another season's week. The pass never takes the episode from a file that holds
 it, and a title whose neighbors point to none of its episodes, or to two, stays without a match for
-a person to answer in Compare Episodes.
+a person to answer in Choose Episodes.
 
 A file's name can hold the title of another episode by chance, as `Show - S01E03 - Pilot Program.mkv`
 does beside an episode named "Pilot", and two checks keep Sonarr's episode for such a file. Sonarr's
@@ -1428,9 +1428,13 @@ because a Jellyfin or Emby server that shows that order names the episode by it.
   `mediaserver_titles.remote_episode_orders_json` with TMDB's ID for each. A show Plex has not
   refreshed lists none of TMDB's. `episode_order_read_at` says when Tabularr last read the order
   Plex shows the show in, written apart from the row's values so a sync that reads the same order
-  journals no change. Compare Episodes asks no media server anything and changes no order, in
-  Tabularr or on a server: it has no footer, because an order is changed on the
+  journals no change. Compare Episodes asks no media server anything, compares only, and changes
+  no order, in Tabularr or on a server: it has no footer, because an order is changed on the
   series' card, by clicking the order's name and choosing an action in a panel below the table.
+  Choosing the episode a file holds is Choose Episodes' work, a dialog of its own that the buttons
+  under the list of the files a media server shows wrong open on the files Tabularr is not sure of,
+  in the order that server shows. It keeps a person's answer as Compare Episodes kept it before,
+  through `EpisodeOrderReview::answer()`, and changes no order either.
 - The 180 days reach the orders of both providers, because TVDB's rows take the rules TMDB's terms
   set, as [How long provider data is kept](#how-long-provider-data-is-kept) says.
 
@@ -1674,6 +1678,18 @@ rules. They are the law of the card, and none is reopened.
   server lists it, whatever its date.
 - A series' order changes on a card in two steps and no other way: a click on the order's name in
   the season table, then an action in a panel under the table.
+- Outside its card nothing sets one series' order. The Edit submenu of the title panel's menu and of
+  the right-click menu of one series' rows, the Metadata Choices dialog of one series, and each
+  card of Compare: Different Seasons offer Open in Episode Matching instead, which opens the view of
+  the group the series is in with the series found by its TMDB ID, else its TheTVDB ID, else its
+  title and year, as `EpisodeMatchingPlace` builds it from the groups `EpisodeMatchingPlaces` reads,
+  the ones the views read. A series in no group a view lists gets the sentence
+  `EpisodeMatchingPlace::NOT_LISTED` in the button's place. The Metadata Choices routes refuse an
+  episode order posted for one title, and the dialog shows that series' order as text, with the
+  chosen order as the field's value, which Set in Tabularr reads to put an order back on Undo. What
+  sets many series at once stays: Set Episode Order… and Undo All… on a group's toolbar, Undo…
+  under Set in Media Servers, the right-click menu of several series, Metadata Choices of a
+  selection, and the tasks.
 - A panel under the season table is about its card's order only. It never names another order,
   never carries a button that sets or writes another order, never repeats what the season table or
   a warning above it already shows, counts included, because the table and the warning say it

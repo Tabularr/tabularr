@@ -109,7 +109,7 @@ final class PlexmatchControllerTest extends TestCase
         $body = $this->controller(null)->startRenameInSonarr(new Request('POST', '/ui/title/1/rename-in-sonarr', [], [], ['file_ids' => '102,999'], ['id' => '1']))->getBody();
 
         self::assertStringContainsString('Rename Files in Media Manager is queued for 1 file.', $body);
-        self::assertStringContainsString('Tabularr left out 1 file of the list, because it changed in Sonarr or in Compare Episodes since the list was drawn.', $body, 'The dialog never queues fewer files than it listed without saying so, because the list is no longer shown.');
+        self::assertStringContainsString('Tabularr left out 1 file of the list, because it changed in Sonarr or in Choose Episodes since the list was drawn.', $body, 'The dialog never queues fewer files than it listed without saying so, because the list is no longer shown.');
         self::assertStringContainsString('modal-size--md', $body);
         self::assertStringNotContainsString('name-change', $body);
         self::assertSame([['task_key' => (new TaskRegistry())->keyFor(RenameFilesInMediaManager::class), 'media_file_ids' => [102], 'trigger_source' => 'manual']], $this->launched);

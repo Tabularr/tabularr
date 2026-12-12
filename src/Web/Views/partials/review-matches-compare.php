@@ -16,6 +16,7 @@ use App\Web\Presenters\CompareSeasonsRow;
 use App\Web\Presenters\CompareSide;
 use App\Web\Presenters\CompareTitleRow;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\EpisodeMatchingPlace;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\MatchesMenu;
 use App\Web\Presenters\MatchesNote;
@@ -46,6 +47,10 @@ use App\Web\Presenters\ViewEscape;
  * tooltip, because below 1,200 pixels the buttons in a table show only their icons.
  *
  * Nothing on the page asks TMDB or TheTVDB anything: every row is read from what a scan keeps.
+ *
+ * A series of Different Seasons has Open in Episode Matching beside its site buttons, which opens its
+ * card on Episode Matching in the same tab, because a series' episode order is changed only there,
+ * and a series no view of Episode Matching lists says why under its IDs instead.
  *
  * @var array{titles: list<CompareTitleRow>, records: list<CompareRecordRow>, seasons: list<CompareSeasonsRow>, names: array{other: int, none: int}, undecided: int, total: int, whole?: int, page: int, pages: int, available: bool, error: string, hasType?: string, lacksType?: string} $review
  * @var ReviewMatchesQuery $query
@@ -322,8 +327,14 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
                             <?= SiteIdLink::siteOnly('TMDB', $row->tmdbId, $row->tmdbUrl) ?>
                             <?= SiteIdLink::siteOnly('TVDB', $row->tvdbId, $row->tvdbUrl) ?>
                         </p>
+                        <?php if ($row->place !== null && !$row->place->listed()): ?>
+                            <?= InlineStatus::html($row->place->why, StatusTone::Neutral, small: true) ?>
+                        <?php endif; ?>
                     </div>
                     <div class="pm-row-actions">
+                        <?php if ($row->place?->listed() === true): ?>
+                            <a class="btn btn--sm" href="<?= ViewEscape::escape($row->place->url) ?>" data-tooltip="<?= ViewEscape::escape($row->place->tooltip) ?>"><?= Icon::EpisodeOrder->html('button-icon') ?><?= ViewEscape::escape(EpisodeMatchingPlace::LABEL) ?></a>
+                        <?php endif; ?>
                         <?= $siteButton('TMDB\'s Episode Groups', Icon::OpenOnSite, $row->groupsUrl, fold: false) ?>
                         <?= $siteButton('TVDB\'s Seasons', Icon::OpenOnSite, $row->seasonsUrl, fold: false) ?>
                     </div>

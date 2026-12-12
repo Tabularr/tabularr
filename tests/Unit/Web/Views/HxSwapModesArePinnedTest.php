@@ -380,6 +380,11 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/scan-button.php' => [
             ['id=scan-libraries-btn', 'none'],
         ],
+        'partials/server-shows-wrong-modal.php' => [
+            // Rename in Sonarr and Choose Episodes each open their dialog in the place of this one, which changes nothing.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
+        ],
         'partials/set-episode-order/series.php' => [
             ['hx-target=closest [data-set-order-refresh]', 'innerHTML'],
         ],

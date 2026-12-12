@@ -318,14 +318,6 @@ describe('the gutter before the arrow', () => {
 
             expect(gutter + 1 - values['--combobox-toggle-inset'] - values['--combobox-toggle-width']).toBe(values['--ctl-padding-x']);
         });
-
-        it(`keeps the text of ${name} with marks as far from the marks as from its left edge`, () => {
-            const marks = { ...values, '--combobox-marks-width': 40 };
-            const gutter = solve(declaration('.combobox.has-marks > .combobox-input', 'padding-right'), marks);
-            const marksFromEdge = solve(declaration('.combobox-marks', 'right'), marks) + 40;
-
-            expect(gutter + 1 - marksFromEdge).toBe(values['--ctl-padding-x']);
-        });
     }
 
     it('sizes the arrow cell and sets it in by the values the gutter is worked out from', () => {

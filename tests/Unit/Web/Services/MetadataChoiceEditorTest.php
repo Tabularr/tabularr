@@ -15,6 +15,7 @@ use App\Connections\Registry\ConnectionDataClearRepository;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Cache\CachePaths;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -50,9 +51,11 @@ use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Web\Presenters\EpisodeMatchingPlace;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\MetadataChoicesPanel;
 use App\Web\Repositories\MetadataChoiceTitleRepository;
+use App\Web\Services\EpisodeMatchingPlaces;
 use App\Web\Services\EpisodeOrderChoices;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\LibraryScanService;
@@ -344,7 +347,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         $this->offerOrders(1);
         $this->exec("CREATE TRIGGER refuse_orders BEFORE INSERT ON metadataprovider_title_choices BEGIN SELECT RAISE(ABORT, 'refused'); END");
 
-        $saved = $this->save([1], new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder], null, null, null, 'themoviedb|alternate:g1'));
+        $saved = $this->save([1, 3], new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder], null, null, null, 'absolute'));
 
         self::assertSame([true, 'Metadata choices saved. The episode order of 1 series could not be saved.'], [$saved->warns, $saved->message]);
         self::assertSame([['title' => 'Show on TMDB']], $this->rows('SELECT title FROM media_titles WHERE id = 1'), 'The first source it set is merged.');
@@ -383,72 +386,66 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame("TMDB is this title's first source and has no match for it, so Radarr's values show.", $panel->emptyText());
     }
 
-    public function testASeriesOffersEachProvidersOrdersAndNamesTheDefaults(): void
+    /**
+     * One series' order is changed only on its card on Episode Matching, so its Episode Order is no
+     * field: it shows the order Tabularr numbers the series by, with where that came from, beside
+     * Open in Episode Matching, and a series no view lists says why in the button's place.
+     */
+    public function testOneSeriesShowsItsOrderBesideOpenInEpisodeMatching(): void
     {
         $this->offerOrders(1);
         $field = $this->editor()->dialog([1])->getValue()->fields[1];
 
         self::assertSame('episode_order', $field['part']);
-        self::assertSame(
-            ['' => 'Use Default', 'themoviedb|aired:' => 'TMDB: Aired', 'themoviedb|absolute:a1' => 'TMDB: Absolute', 'themoviedb|alternate:g1' => 'TMDB: Seasons'],
-            array_column($field['options'], 'label', 'value'),
-        );
-        self::assertSame('', $field['value']);
-        self::assertMatchesRegularExpression('~^The series uses the default, which is <span class="option-name">Aired</span>( \(matches [A-Za-z ]+\))?\.$~', $field['line'], 'The order that is the default stands out.');
+        self::assertSame([], $field['options'], 'One series offers no order to choose.');
+        self::assertSame('', $field['line']);
+        $shown = $field['shown'] ?? null;
+        self::assertNotNull($shown);
+        self::assertSame('TMDB Aired', $shown['name']);
+        self::assertMatchesRegularExpression('~^(matches [A-Za-z ]+)?$~', $shown['from']);
+        self::assertSame(['/metadata-matches/episodes?view=orders&group=needs&q=tmdb-10', ''], [$shown['url'], $shown['why']]);
+        self::assertStringStartsWith('Opens Episode: No Match (No Perfect Match) on the Metadata Matches page, with this series found by its TMDB ID', $shown['tooltip']);
 
         // OWNER-ORDER-TAG-FROM-SONARR: Sonarr's series type names only the kind of order its files are in.
         $this->exec("UPDATE mediamanager_titles SET episode_order = 'official' WHERE media_title_id = 1");
-        self::assertSame('The series uses the default, which is <span class="option-name">Aired</span> (matches Sonarr).', $this->editor()->dialog([1])->getValue()->fields[1]['line']);
+        $sonarr = $this->editor()->dialog([1])->getValue()->fields[1]['shown'] ?? [];
+        self::assertSame(['TMDB Aired', 'matches Sonarr'], [$sonarr['name'] ?? null, $sonarr['from'] ?? null]);
         self::assertNotContains('episode_order', array_column($this->editor()->dialog([2])->getValue()->fields, 'part'), 'A movie has no episodes.');
-    }
+        $lines = $this->editor()->changes([1], new MetadataChoicePatch([MetadataChoicePart::CertificationCountry], null, null, 'MX'))->getValue()->fieldLines;
+        self::assertArrayHasKey('certification_country', $lines);
+        self::assertArrayNotHasKey('episode_order', $lines, 'The shown order has no line to draw again.');
 
-    public function testAnOrderSaysHowTheFilesFitAndThatItSetTheFirstSource(): void
-    {
-        $this->offerOrders(1);
-        $patch = new MetadataChoicePatch([MetadataChoicePart::FirstSource, MetadataChoicePart::EpisodeOrder], MetadataSource::from('themoviedb'), null, null, 'themoviedb|alternate:g1');
-
-        self::assertSame([
-            'The title becomes Show on TMDB. Now it is Show.',
-            "TMDB's Seasons has 2 of 3 episodes at your files' numbers.",
-            '2 episode titles come from TMDB in place of Sonarr. Show Episodes',
-            "TMDB has no title for 1 episode, so Sonarr's stays.",
-            'Saving asks TMDB for the series again, 2 requests.',
-            'Rename Files, Rename Title Folders to Match Media Manager, and templates use the new title from their next run.',
-        ], $this->said([1], $patch));
-        $lines = $this->editor()->changes([1], $patch)->getValue()->fieldLines;
-        self::assertSame("Set with the episode order. Choose Use Default to keep Sonarr's names.", strip_tags($lines['first_source']));
-        self::assertStringStartsWith('The default is Aired', strip_tags($lines['episode_order']));
-
-        $absolute = new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder], null, null, null, 'themoviedb|absolute:a1');
-        self::assertContains("How many of your files TMDB's Absolute has at the same episode number is known after the save.", $this->said([1], $absolute));
-        self::assertSame(['Nothing yet.'], $this->said([1], new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder], null, null, null, 'themoviedb|dvd:none')), 'An order no provider offers changes nothing.');
+        $unlisted = $this->editor(place: EpisodeMatchingPlace::of('uncounted', 'Show', 2020, '10', ''))->dialog([1])->getValue()->fields[1]['shown'] ?? [];
+        self::assertSame(['', EpisodeMatchingPlace::NOT_LISTED], [$unlisted['url'] ?? null, $unlisted['why'] ?? null]);
     }
 
     public function testASavedOrderPutsItsProviderFirstAndFetchesTheSeriesAgain(): void
     {
         $this->offerOrders(1);
-        $saved = $this->save([1], new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder], null, null, null, 'themoviedb|alternate:g1'));
+        $saved = $this->save([1, 3], new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder], null, null, null, 'absolute'));
 
         self::assertTrue($saved->artwork);
-        self::assertSame([['media_title_id' => 1, 'service' => 'themoviedb', 'episode_order_group' => 'g1']], $this->chosenOrders());
+        self::assertSame([['media_title_id' => 1, 'service' => 'themoviedb', 'episode_order_group' => 'a1']], $this->chosenOrders());
         self::assertSame([['first_source' => 'themoviedb']], $this->rows('SELECT first_source FROM media_title_metadata_choices'));
         self::assertSame([['folders' => ['/lib'], 'gates' => 'fetch-owed-themoviedb']], $this->launched);
-        self::assertSame('First Source: TMDB, Episode Order: TMDB Seasons', $this->panel(1, MediaKind::Series)?->chosen);
-        self::assertSame('themoviedb|alternate:g1', $this->editor()->dialog([1])->getValue()->fields[1]['value']);
+        self::assertSame('First Source: TMDB, Episode Order: TMDB Absolute', $this->panel(1, MediaKind::Series)?->chosen);
+        $field = $this->editor()->dialog([1])->getValue()->fields[1];
+        self::assertSame(['TMDB Absolute', 'your choice'], [($field['shown'] ?? [])['name'] ?? null, ($field['shown'] ?? [])['from'] ?? null]);
+        self::assertSame('themoviedb|absolute:a1', $field['value'], 'The chosen order is the value Set in Tabularr reads for its Undo.');
 
         $this->launched = [];
-        $same = new MetadataChoicePatch([MetadataChoicePart::FirstSource, MetadataChoicePart::EpisodeOrder], null, null, null, 'themoviedb|alternate:g1');
-        self::assertSame([1], $this->save([1], $same)->titleIds, 'The first source goes back, and the order stays.');
+        $same = new MetadataChoicePatch([MetadataChoicePart::FirstSource, MetadataChoicePart::EpisodeOrder], null, null, null, 'absolute');
+        self::assertSame([1], $this->save([1, 3], $same)->titleIds, 'The first source goes back, and the order stays.');
         self::assertCount(1, $this->chosenOrders());
         self::assertSame([], $this->launched);
-        self::assertSame('Episode Order: TMDB Seasons', $this->panel(1, MediaKind::Series)?->chosen, 'An order alone is named too.');
+        self::assertSame('Episode Order: TMDB Absolute', $this->panel(1, MediaKind::Series)?->chosen, 'An order alone is named too.');
 
-        $this->save([1], new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder]));
+        $this->save([1, 3], new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder]));
         self::assertSame([], $this->chosenOrders());
         self::assertCount(1, $this->launched, 'The series is fetched in the default order again.');
     }
 
-    /** The Order tab may choose an order per provider, and a field left as it is takes none back. */
+    /** A series may have an order of each provider, and a save of another field takes none back. */
     public function testAnotherFieldLeavesAnOrderOfASecondProvider(): void
     {
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (4, 'tvdb-4', 'TheTVDB', 'thetvdb')");
@@ -460,13 +457,11 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         foreach (['themoviedb', 'thetvdb'] as $service) {
             self::assertTrue($choices->chooseOrder(1, $service, new MetadataProviderEpisodeOrder(EpisodeOrder::Alternate, 'Seasons', 'g1'))->isSuccess());
         }
-        $shown = $this->editor()->dialog([1])->getValue()->fields[1]['value'];
-        self::assertContains($shown, ['themoviedb|alternate:g1', 'thetvdb|alternate:g1']);
 
-        $this->save([1], new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder, MetadataChoicePart::Language], null, 'ja', null, $shown));
+        $this->save([1], new MetadataChoicePatch([MetadataChoicePart::Language], null, 'ja'));
         self::assertCount(2, $this->chosenOrders());
 
-        $this->save([1], new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder], null, null, null, 'themoviedb|absolute:a1'));
+        $this->save([1, 3], new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder], null, null, null, 'absolute'));
         self::assertSame(['a1'], array_column($this->chosenOrders(), 'episode_order_group'), 'A new order takes the other provider\'s back.');
     }
 
@@ -479,7 +474,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         $this->provider(7, '70', 'Plain on TMDB');
         $this->exec("UPDATE metadataprovider_titles SET episode_orders_json = '[{\"order\":\"aired\",\"name\":\"Aired\",\"id\":\"\"}]' WHERE media_title_id = 7");
         $this->offerOrders(6);
-        $this->save([6], new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder], null, null, null, 'absolute'));
+        $this->save([6, 3], new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder], null, null, null, 'absolute'));
         $this->launched = [];
         $ids = [1, 2, 6, 7];
 
@@ -501,7 +496,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame([['media_title_id' => 1, 'first_source' => 'themoviedb'], ['media_title_id' => 6, 'first_source' => 'themoviedb']], $this->rows('SELECT media_title_id, first_source FROM media_title_metadata_choices ORDER BY media_title_id'));
 
         $explicit = new MetadataChoicePatch([MetadataChoicePart::FirstSource, MetadataChoicePart::EpisodeOrder], null, null, null, 'aired');
-        $this->save([1], $explicit);
+        $this->save([1, 3], $explicit);
         self::assertSame([['media_title_id' => 6]], $this->rows('SELECT media_title_id FROM media_title_metadata_choices'), 'A first source a person set wins over the order.');
     }
 
@@ -664,8 +659,10 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
     }
 
     /** @param Result<mixed>|null $launch What a launched scan answers. */
-    private function editor(?Result $launch = null): MetadataChoiceEditor
+    private function editor(?Result $launch = null, ?EpisodeMatchingPlace $place = null): MetadataChoiceEditor
     {
+        $places = self::createStub(EpisodeMatchingPlaces::class);
+        $places->method('of')->willReturnCallback(static fn(array $ids): Result => Result::successWithArray(array_fill_keys(Cast::toPositiveIntList($ids), $place ?? EpisodeMatchingPlace::of('needs', 'Show', 2020, '10', ''))));
         $tasks = self::createStub(TaskHandler::class);
         $tasks->method('launch')->willReturnCallback(function (array $payload) use ($launch): Result {
             $this->launched[] = ['folders' => $payload['target_paths'], 'gates' => $payload['scan_gates']];
@@ -689,6 +686,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
             $this->merge(),
             new CachedTitleArtwork($this->logger, $resolver, new ArtworkCacheStore($this->config(), $this->logger)),
             $this->owedFetches($tasks),
+            $places,
             $handler,
         );
     }

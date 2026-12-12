@@ -1980,6 +1980,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
     {
         $held = self::createStub(\App\Library\Cleanup\HeldLibraries::class);
         $held->method('isHeld')->willReturn(Result::successWithBool(false));
+        $held->method('isStale')->willReturn(Result::successWithBool(false));
 
         return new LibraryConfigSyncService(
             $this->config,

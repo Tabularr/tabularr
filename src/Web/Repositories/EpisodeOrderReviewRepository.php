@@ -80,6 +80,42 @@ class EpisodeOrderReviewRepository
     }
 
     /**
+     * The title, the year, and the TMDB and TheTVDB IDs of each of these series, by the series' ID,
+     * which a link to the series' card on Episode Matching searches by.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, array{title: string, year: int|null, tmdb: string, tvdb: string}>>
+     */
+    public function searchIds(array $titleIds): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithArray([], 'No series to look up.', LogLevel::Debug);
+        }
+        $in = SqlFragment::inList('id', $titleIds, new SqlPlaceholderAllocator());
+        $rows = $this->runner->fetchAll(
+            /* sql-identifier: the id list is bound */
+            'SELECT id, title, release_year, tmdb_id, tvdb_id FROM media_titles WHERE ' . $in->sql,
+            $in->bindings,
+            'series search IDs',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $found = [];
+        foreach ($rows->getValue() as $row) {
+            $found[RowCast::int($row['id'] ?? null)] = [
+                'title' => RowCast::string($row['title'] ?? null),
+                'year'  => RowCast::nullableInt($row['release_year'] ?? null),
+                'tmdb'  => trim(RowCast::string($row['tmdb_id'] ?? null)),
+                'tvdb'  => trim(RowCast::string($row['tvdb_id'] ?? null)),
+            ];
+        }
+
+        return Result::successWithArray($found, 'Series IDs read.', LogLevel::Debug);
+    }
+
+    /**
      * How many series each group holds, from the stored groups, which an index counts, so the top
      * bar and the overview never group the library.
      *

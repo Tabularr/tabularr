@@ -8,7 +8,6 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ListWords;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
-use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\NextEpisode\NextEpisode;
 
 /** One series on Metadata Matches' Episode Matching area. */
@@ -184,12 +183,46 @@ final readonly class EpisodeOrderReviewRow
         return $this->orderRandomized && $this->tvdbByNumberAlone > 0;
     }
 
-    /** The line that says why TheTVDB's episodes wait for a person, or ''. */
+    /**
+     * Where a card sends a person to choose the episodes of the files Tabularr is not sure of: a
+     * media server's not known count on the card, whose dialog has the button that opens Choose
+     * Episodes on those files. A series no media server counts a file of as not known has no such
+     * count, so '' is all a sentence can add then.
+     */
+    public const string WHERE_TO_CHOOSE = 'A media server\'s not known count on this card lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.';
+
+    /** {@see WHERE_TO_CHOOSE} for the series' Order tab, whose table opens no dialog, so it names the card. */
+    public const string WHERE_TO_CHOOSE_ON_THE_CARD = 'A media server\'s not known count on the series\' card under Episode Matching lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.';
+
+    /**
+     * The line of the Order tab that says why Tabularr is not sure of TVDB's episodes of some of the
+     * series' files, and where a person chooses them, or ''.
+     */
     public function orderDoubt(): string
     {
         return $this->randomOrderWaits()
-            ? 'TVDB marks the episode order of this series as randomized, so Tabularr asks you to check each episode before it trusts the order.'
+            ? self::joinedSentences('TVDB marks the episode order of this series as randomized, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches.', $this->notKnownOnAServer() ? self::WHERE_TO_CHOOSE_ON_THE_CARD : '')
             : '';
+    }
+
+    /**
+     * Whether a media server counts a file of the series as not known, so its count opens the
+     * dialog whose Choose Episodes button a sentence about the files Tabularr is not sure of names.
+     */
+    public function notKnownOnAServer(): bool
+    {
+        return array_any($this->servers, static fn(EpisodeServerShows $server): bool => $server->unknown > 0);
+    }
+
+    /** Where a card's sentence sends a person to choose episodes, {@see WHERE_TO_CHOOSE}, or '' where no count lists the files. */
+    public function whereToChoose(): string
+    {
+        return $this->notKnownOnAServer() ? self::WHERE_TO_CHOOSE : '';
+    }
+
+    private static function joinedSentences(string ...$sentences): string
+    {
+        return implode(' ', array_filter($sentences, static fn(string $sentence): bool => $sentence !== ''));
     }
 
     /** Closest, the order of TMDB or TVDB that {@see closestOf()} chose, or null when none is counted. */
@@ -495,9 +528,7 @@ final readonly class EpisodeOrderReviewRow
      * Tabularr can set it to, Not offered, or '' while no sync stored the orders it offers. Where
      * more than one Plex server holds the series, each of them leads `displayServers` with a column
      * headed by its name, whose cells say whether it lists the order, Not updated for one of TVDB's,
-     * and In Plex is not drawn, because two Plex servers can list different orders. A row whose order no Plex
-     * offers but a Jellyfin or Emby server does carries that server's order in `wish` and the
-     * server's connection in `wishConnection`, so a click on its name opens that server's Set.
+     * and In Plex is not drawn, because two Plex servers can list different orders.
      * Each media server says what it shows of the series in its own column, on the row of the order
      * it uses, in place of whether it offers that order: Plex in `plexShows`, and each Jellyfin and
      * Emby server in `displayShows`, in the order of `displayServers`, each null on every other row.
@@ -510,7 +541,7 @@ final readonly class EpisodeOrderReviewRow
      * `own` are its two parts, "TMDB" and "Aired", which a card's table shows apart so a long name
      * in a right-to-left script is cut at its own end.
      *
-     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, wishConnection: string, wishServer: string, fit: string, fits: bool, inPlex: string, plexNow: string, inDisplay: list<string>, plexShows: array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null, displayShows: list<array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null>, usedBy: list<EpisodeOrderUser>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>, plexColumn: bool, displayServers: list<array{label: string, name: string, tip: string}>}
+     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, fit: string, fits: bool, inPlex: string, plexNow: string, inDisplay: list<string>, plexShows: array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null, displayShows: list<array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null>, usedBy: list<EpisodeOrderUser>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>, plexColumn: bool, displayServers: list<array{label: string, name: string, tip: string}>}
      */
     public function seasonTable(): array
     {
@@ -526,7 +557,7 @@ final readonly class EpisodeOrderReviewRow
         $apart = $this->plexApart();
         $columned = $apart ? [...array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER)), ...$display] : $display;
         $celled = $this->celledServers();
-        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'wishConnection' => '', 'wishServer' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'inDisplay' => array_fill(0, count($columned), ''), 'plexShows' => null, 'displayShows' => array_fill(0, count($columned), null), 'usedBy' => $usedBy(null), 'tvdb' => false, 'inUse' => false, 'service' => '', 'value' => '']];
+        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'inDisplay' => array_fill(0, count($columned), ''), 'plexShows' => null, 'displayShows' => array_fill(0, count($columned), null), 'usedBy' => $usedBy(null), 'tvdb' => false, 'inUse' => false, 'service' => '', 'value' => '']];
         $tvdbPick = array_find($this->tvdbLines(), static fn(EpisodeOrderLine $line): bool => $line->value === self::TMDB_AIRED) ?? $this->tvdbLine();
         $tmdbBest = $this->best() === null ? null
             : array_find($this->tmdbLines(), static fn(EpisodeOrderLine $line): bool => $line->best)
@@ -544,8 +575,6 @@ final readonly class EpisodeOrderReviewRow
                 $keys[] = 'best';
             }
             $fitting = $line->score?->fitting() ?? 0;
-            $plexWish = $this->plexWish($line);
-            $setter = $plexWish !== '' ? null : array_find($display, static fn(EpisodeOrderUser $server): bool => isset($server->wishes[$index]));
             $rows[] = [
                 'label'   => $line->name(),
                 'provider' => $line->provider,
@@ -553,9 +582,6 @@ final readonly class EpisodeOrderReviewRow
                 'keys'    => $keys,
                 'best'    => $line->best,
                 'cells'   => self::cells($line->seasons, $seasons),
-                'wish'    => $setter === null ? $plexWish : $setter->wishes[$index],
-                'wishConnection' => $setter->connectionKey ?? '',
-                'wishServer' => $setter === null ? '' : ($setter->typeLabel !== '' ? $setter->typeLabel : $setter->name),
                 'fit'     => $line->score === null ? '' : CountFormatter::format($fitting) . ' of ' . CountFormatter::format($line->total()),
                 'fits'    => $line->total() > 0 && $fitting === $line->total(),
                 'inPlex'  => match (true) {
@@ -701,19 +727,6 @@ final readonly class EpisodeOrderReviewRow
         };
     }
 
-    /**
-     * The order Set Episode Order in Media Servers opens with to set a line's order, '' where the series is
-     * in no Plex that offers orders or Plex does not list the order for it.
-     */
-    private function plexWish(EpisodeOrderLine $line): string
-    {
-        if ($this->serverOrder === '' || $line->offered === EpisodeOrderLine::NOT_OFFERED) {
-            return '';
-        }
-
-        return $line->plexWish($this->isTvdb($line) ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb);
-    }
-
     /** Whether the line is one of TVDB's orders rather than TMDB's. */
     public function isTvdb(EpisodeOrderLine $line): bool
     {
@@ -830,7 +843,7 @@ final readonly class EpisodeOrderReviewRow
      */
     public function reason(): OrderNamedText
     {
-        $random = $this->randomOrderWaits() ? 'TVDB lists this series in a random order, so Tabularr asks a person to check each file.' : '';
+        $random = $this->randomOrderWaits() ? self::joinedSentences('TVDB lists this series in a random order, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches.', $this->whereToChoose()) : '';
         $best = $this->counted();
         if ($best?->score === null || $best->total() === 0) {
             return OrderNamedText::of($random);

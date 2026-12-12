@@ -62,6 +62,9 @@ final class PageStaysInPlaceTest extends TestCase
      * @var array<string, list<array{string, int, string, string}>>
      */
     private const array ALLOWED = [
+        'web/assets/js/app/context-menus.js' => [
+            ['window.location.assign(url)', 1, self::NAMED, 'Open in Episode Matching in the Edit submenu of one series, which opens the series\' card on Metadata Matches, where its episode order is changed.'],
+        ],
         'web/assets/js/app/core.js' => [
             ['window.location.assign(header || "/login")', 1, self::WHOLE_APP, 'A 401 means the session ended, so the page goes to the sign-in page.'],
         ],

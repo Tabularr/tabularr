@@ -28,8 +28,6 @@ use App\MetadataProvider\MetadataProviderPass;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\MetadataProviderLocale;
-use App\Web\Presenters\EpisodeOrderLine;
-use App\Web\Presenters\EpisodeOrderPanel;
 use App\Web\Presenters\MetadataChoicesChanges;
 use App\Web\Presenters\MetadataSourceName;
 use App\Web\Presenters\ViewEscape;
@@ -77,7 +75,10 @@ final readonly class MetadataChoicePreview
         $changed = array_intersect_key($titles, $plan->changed);
         $lines = [];
         foreach ($this->fields->parts($titles, $current, $orders) as $part) {
-            $lines[$part->value] = $this->fields->line($part, $titles, $current, $patch, $orders);
+            // One series shows its order and never sets it here, so that field has no line to draw again.
+            if ($part !== MetadataChoicePart::EpisodeOrder || count($titles) > 1) {
+                $lines[$part->value] = $this->fields->line($part, $titles, $current, $patch, $orders);
+            }
         }
         if ($changed === []) {
             return $this->said([count($titles) > 1
@@ -91,7 +92,7 @@ final readonly class MetadataChoicePreview
         $due = $this->requests->due($rows->getValue(), $this->resolver->of($after, MetadataChoiceTitle::paths($titles)), $plan->moved);
 
         return count($titles) === 1
-            ? $this->one(reset($changed), $current[array_key_first($changed)] ?? new MetadataChoices(), $after[array_key_first($changed)], $rows->getValue()[array_key_first($changed)] ?? [], $due, $lines, $plan->picks[array_key_first($changed)] ?? null)
+            ? $this->one(reset($changed), $current[array_key_first($changed)] ?? new MetadataChoices(), $after[array_key_first($changed)], $rows->getValue()[array_key_first($changed)] ?? [], $due, $lines)
             : $this->many($changed, $after, $patch, $due, $lines, $plan);
     }
 
@@ -101,7 +102,7 @@ final readonly class MetadataChoicePreview
      * @param array<string, string> $fieldLines
      * @return Result<MetadataChoicesChanges>
      */
-    private function one(MetadataChoiceTitle $title, MetadataChoices $now, MetadataChoices $then, array $rows, array $due, array $fieldLines, ?EpisodeOrderPick $pick): Result
+    private function one(MetadataChoiceTitle $title, MetadataChoices $now, MetadataChoices $then, array $rows, array $due, array $fieldLines): Result
     {
         $set = $this->resolver->of([$title->id => $then], [$title->id => $title->path]);
         $chosen = $set->for($title->id);
@@ -142,13 +143,6 @@ final readonly class MetadataChoicePreview
                 : 'The artist becomes ' . self::bold($merged->text('artist')) . '. Now it is ' . self::bold($title->artist) . '.';
         }
 
-        // The episode order.
-        $line = $pick === null ? null : $this->lineOf($title->id, $pick);
-        $compare = $pick === null || $line === null ? '' : ' ' . self::compareButton($title->id, $pick);
-        if ($pick !== null) {
-            $lines[] = $this->orderLine($pick, $line) . (isset($merged->namesFrom[$pick->service]) && !$languageMoves ? '' : $compare);
-        }
-
         // The first source.
         if ($then->firstSource !== $now->firstSource && $then->firstSource !== null && !$merged->firstHolds()) {
             $holder = MetadataSourceName::of($merged->first, $title->kind);
@@ -161,7 +155,7 @@ final readonly class MetadataChoicePreview
         if ($languageMoves && $title->kind === MediaKind::Series) {
             $lines[] = 'The episode titles and summaries are known after the save.';
         } elseif (in_array($title->kind, [MediaKind::Series, MediaKind::Music], true)) {
-            array_push($lines, ...$this->memberLines($title->kind, $merged, $was, $compare, $pick->service ?? ''));
+            array_push($lines, ...$this->memberLines($title->kind, $merged, $was));
         }
 
         // The certification.
@@ -186,19 +180,18 @@ final readonly class MetadataChoicePreview
     }
 
     /**
-     * What a first source does to the names of a series' episodes or an album's tracks. `$compare` follows
-     * the names of the provider whose order was picked.
+     * What a first source does to the names of a series' episodes or an album's tracks.
      *
      * @return list<string>
      */
-    private function memberLines(?MediaKind $kind, MergeExplanation $merged, MergeExplanation $was, string $compare, string $provider): array
+    private function memberLines(?MediaKind $kind, MergeExplanation $merged, MergeExplanation $was): array
     {
         $noun = $kind === MediaKind::Music ? 'track' : 'episode';
         $name = static fn(string $source): string => ViewEscape::escape(MetadataSourceName::of($source, $kind));
         $lines = [];
         foreach ($merged->namesFrom as $source => $count) {
             $lines[] = self::bold(CountFormatter::withNoun($count, $noun . ' title', $noun . ' titles')) . ($count === 1 ? ' comes' : ' come') . ' from ' . $name($source)
-                . ($was->first !== $source && $was->firstHolds() ? ' in place of ' . $name($was->first) : '') . '.' . ($source === $provider ? $compare : '');
+                . ($was->first !== $source && $was->firstHolds() ? ' in place of ' . $name($was->first) : '') . '.';
         }
         if ($merged->firstHolds() && $merged->namesMissing > 0 && $merged->namesMissing < $merged->names) {
             $next = $merged->next();
@@ -310,40 +303,6 @@ final readonly class MetadataChoicePreview
         return self::bold(CountFormatter::withNoun(count($titles), 'series', 'series')) . (count($titles) === 1 ? ' has' : ' have') . ' files that '
             . ViewEscape::escape(EpisodeOrder::tryFrom($order)?->label() ?? $order) . " does not hold. Those files keep the next source's names."
             . '<details class="reference-disclosure"><summary>Show Series</summary><ul>' . implode('', $names) . '</ul></details>';
-    }
-
-    /** The button that opens an order beside the files, over the dialog. */
-    private static function compareButton(int $titleId, EpisodeOrderPick $pick): string
-    {
-        $url = '/partials/title/' . $titleId . '/episode-compare?' . http_build_query(['service' => $pick->service, 'order' => EpisodeOrderPanel::valueOf($pick->order)]);
-        $attributes = ' hx-get="' . ViewEscape::escape($url) . '" hx-target="#task-monitor-stack-anchor" hx-swap="innerHTML" hx-trigger="click"';
-
-        return '<button type="button" class="btn btn--link"' . $attributes . '>Show Episodes</button>';
-    }
-
-    /** The stored order's fit, or null where the order's episodes are not stored. */
-    private function lineOf(int $titleId, EpisodeOrderPick $pick): ?EpisodeOrderLine
-    {
-        $lines = $this->review->linesFor($titleId)->log($this->resultHandler, __METHOD__);
-
-        return $lines->isFailure() ? null : array_find(
-            $lines->getValue(),
-            static fn(EpisodeOrderLine $line): bool => $line->service === $pick->service && $line->value === EpisodeOrderPanel::valueOf($pick->order) && $line->score !== null,
-        );
-    }
-
-    /** How many files a picked order has at the same episode number. */
-    private function orderLine(EpisodeOrderPick $pick, ?EpisodeOrderLine $line): string
-    {
-        $order = ViewEscape::escape(MetadataSourceName::of($pick->service, null)) . "'s " . ViewEscape::escape($pick->order->name);
-        if ($line === null || $line->score === null) {
-            return 'How many of your files ' . $order . ' has at the same episode number is known after the save.';
-        }
-        $total = $line->total();
-
-        return $order . ' has ' . self::bold($line->score->fits()
-            ? ($total === 1 ? 'the episode' : 'all ' . CountFormatter::withNoun($total, 'episode', 'episodes'))
-            : CountFormatter::format($line->score->same) . ' of ' . CountFormatter::withNoun($total, 'episode', 'episodes')) . ' at your files\' numbers.';
     }
 
     /**

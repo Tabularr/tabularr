@@ -90,9 +90,9 @@ final class EpisodeOrderControllerTest extends TestCase
      * Plex, which says whether it offers each order, and on the row of the order the server uses
      * what it shows of the series instead: Not read yet before Tabularr read it, and its count of
      * wrong files once it did, a button to its Set Episode Order on a card and plain text on the
-     * Order tab. The name of an order only it can set opens Set Episode Order on that connection.
+     * Order tab. No order's name opens Set Episode Order, on a card, the Order tab, or anywhere else.
      */
-    public function testTheSeasonTableHasAColumnForEachJellyfinServerAndItsNamesOpenItsSet(): void
+    public function testTheSeasonTableHasAColumnForEachJellyfinServerAndNoNameOpensASet(): void
     {
         $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den <b>', 'Den shows this series.', 1))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [1], true, wishes: [1 => 'library'], connectionKey: 'jellyfin_den');
         $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 1))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Emby');
@@ -115,10 +115,14 @@ final class EpisodeOrderControllerTest extends TestCase
         $picked = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row($plex, $shows)->seasonTable(), 'seasonTitleId' => 1, 'seasonPicks' => true]);
         self::assertStringContainsString('hx-get="/partials/title/1/server-shows-wrong?connection=jellyfin_den" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the files Jellyfin shows wrong, and what puts them right." data-server-shows><span class="pm-reach__wrong">' . "1\u{a0}wrong</span></button>", $picked, 'A card\'s count opens the dialog of the files the server shows wrong.');
 
-        $compare = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row('')->seasonTable(), 'seasonTitleId' => 1]);
-        $withPlex = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row($plex)->seasonTable(), 'seasonTitleId' => 1]);
-        self::assertStringContainsString('data-set-order-wish="order:tmdbAiring" data-tooltip="Opens Set Episode Order in Plex with TMDB Aired chosen"', $withPlex, 'An order Plex can set opens Plex\'s Set first.');
-        self::assertStringContainsString('data-set-order-wish="library" data-set-order-connection="jellyfin_den" data-tooltip="Opens Set Episode Order in Jellyfin with TMDB Aired chosen"', $compare);
+        // A series' order is changed only on its card, by clicking an order's name and choosing a panel's action, so no order's name opens Set Episode Order.
+        foreach ([['seasonInfo' => true], ['seasonPicks' => true], []] as $mode) {
+            foreach (['', $plex] as $serverOrder) {
+                $html = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row($serverOrder)->seasonTable(), 'seasonTitleId' => 1] + $mode);
+                self::assertStringNotContainsString('set-episode-order.open-dialog', $html);
+                self::assertStringNotContainsString('data-set-order-wish', $html);
+            }
+        }
     }
 
     public function testListedSaysWhereTheSeriesAreListedNow(): void
@@ -393,12 +397,24 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('pm-seasons__plex', $tab(self::card()), 'A series Plex holds has the In Plex column.');
     }
 
-    public function testTheSideBySideListEscapesNamesAndOffersChoicesForAFileNoMatchIsSureOf(): void
+    /**
+     * Choose Episodes, which the dialog of the files a media server shows wrong opens, offers a list
+     * for each file, and Compare Episodes, on the same order, offers none, because it compares only.
+     */
+    public function testChooseEpisodesEscapesNamesAndOffersChoicesAndCompareEpisodesOffersNone(): void
     {
         $orders = $this->createMock(EpisodeOrderReview::class);
-        $orders->expects(self::once())->method('compare')->with(1, 'themoviedb', 'alternate:g1')->willReturn(Result::successWithArray(self::compared()));
+        $orders->expects(self::exactly(2))->method('compare')->with(1, 'themoviedb', 'alternate:g1')->willReturn(Result::successWithArray(self::compared()));
 
-        $response = $this->controller($orders)->compare($this->get(['pick' => 'themoviedb|alternate:g1']));
+        $compared = $this->controller($orders)->compare($this->get(['pick' => 'themoviedb|alternate:g1']))->getBody();
+        self::assertStringContainsString('&lt;b&gt;Salt', $compared);
+        self::assertStringNotContainsString('eo-choice', $compared);
+        self::assertStringNotContainsString('episode-compare.change', $compared);
+        self::assertStringContainsString('id="episode-compare-modal"', $compared);
+
+        $response = $this->controller($orders)->choose($this->get(['service' => 'themoviedb', 'order' => 'alternate:g1']));
+        self::assertStringContainsString('id="choose-episodes-modal"', $response->getBody());
+        self::assertStringContainsString('>Choose Episodes</h2>', $response->getBody());
 
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString('&lt;b&gt;Salt', $response->getBody());

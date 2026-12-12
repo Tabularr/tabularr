@@ -49,6 +49,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Choose Episodes is where you choose the episode a file holds.** It lists the files Tabularr
+  is not sure of in the order a media server shows the series in, each with the list Compare
+  Episodes used to have, Change, Add an Episode, and Clear My Choices. The buttons under the list of
+  the files a media server shows wrong open it, and it changes no order.
 - **UI — A dialog lists the files a media server shows wrong for a series.** A server's count on an
   Episode Matching card, such as "21 wrong" or "1 missing", and the server's line in the card's note
   open it over the page, under a title such as Files Jellyfin Shows Wrong, rather than leaving the
@@ -566,6 +570,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — One series' episode order is changed only on its card, and every other place opens the
+  card.** The title panel's menu, the right-click menu of one series' rows, the series' Metadata
+  Choices, and each series under Compare: Different Seasons offer Open in Episode Matching. It
+  opens the series' card on the Metadata Matches page, where you click an order's name and choose
+  an action below the table. Metadata Choices shows the series' order beside the button, a series
+  that Episode Matching does not list yet says why in the button's place, and the actions for
+  several series at once stay as they were.
+- **UI — The files a media server shows wrong are compared with their file names.** The dialog that
+  a media server's count on an Episode Matching card opens lists the title in each file's name, then
+  Sonarr's and the server's, which say Same where they agree with it, so no cell joins titles with
+  "or". Buttons above the table switch between the files with a problem and all files.
+- **UI — Each sentence under the files a media server shows wrong ends in a button.** It says in plain
+  words what is wrong and opens Rename in Sonarr for the files whose names and Sonarr disagree, and
+  Choose Episodes for the files Tabularr is not sure of. No text says a file waits for you any more,
+  and a panel's sentence names the not known count that lists such files.
+- **UI — Compare Episodes compares only.** It shows each file's episode in the order you choose as
+  text, and choosing an episode moved to Choose Episodes.
+- **UI — Rename in Sonarr has one scrollbar.** Only its list of files scrolls, so the sentence under
+  it and the Rename button stay in view however many files it lists.
 - **UI — Compare Episodes opens on no order and changes no order.** It opens with an empty order
   box from every button, the one beside Hide on an Episode Matching card and the one in the Task
   Monitor included, lists each order by its name alone, and shows the files once you choose an
@@ -1422,8 +1445,8 @@ All notable changes to this project are documented here. The format follows
 - **UI — Set in Tabularr sets any order of TMDB or TVDB.** The Tabularr panel of an order on a
   series' card under Episode Matching offers Set in Tabularr for every order the card lists, TVDB
   Aired, DVD, Absolute, and TVDB's alternate orders included, so you can number a series the way
-  Sonarr numbers its files. It saves the order as the series' Episode Order in Metadata Choices,
-  exactly as choosing it there does: it takes back an order chosen for the other provider, makes
+  Sonarr numbers its files. It saves the order as the series' Episode Order in Metadata Choices:
+  it takes back an order chosen for the other provider, makes
   the order's provider the series' first source, and fetches the series' episodes from it again,
   and Undo puts back the order and the first source the series had before. Episode: Set by You
   lists TVDB's orders you set beside TMDB's.
@@ -1551,7 +1574,7 @@ All notable changes to this project are documented here. The format follows
   episode number, In Plex, Closest, and the Used in Tabularr tag, and says in a sentence when no
   order is compared yet or no Plex server shows the series. Its two Automatic choices, In Use, Set
   in Tabularr, Set in Plex…, and Compare are gone from it, because Metadata Matches offers each of
-  them. An episode order of your own for one provider is chosen in Metadata Choices, as before.
+  them.
 - **UI — Fetch Other TMDB Orders and the next episode's warning move to the series' card.** The card
   of a series under Episode Matching offers *Fetch Other TMDB Orders* until TMDB's other orders are
   fetched, and shows the warning that the next episode will have another number with *Hide for This
@@ -2744,6 +2767,24 @@ All notable changes to this project are documented here. The format follows
   row on the Events page said only that 0 files were checked. Both now say that Tabularr may not write
   to the files and give the reason each file reports, such as a library folder Tabularr cannot write
   to, a library set to read only, or the Library Access setting.
+- **Library — A scan sizes its progress by each metadata provider's fetches.** A scan now counts
+  the titles each metadata provider will fetch before that provider's pass and sizes the progress bar
+  by them, and a scan that takes up the merge an interrupted scan left sizes the memory of the
+  scanning process by the files in the library. Both were built and tested but never turned on in an
+  installed Tabularr.
+- **Settings — Status offers Keep and Remove for a held removal whose record lost its file total.**
+  When Tabularr stopped while it wrote down a removal the Bulk Delete Guard holds, Status said it
+  could not check whether libraries were on hold and offered only Open Events, so the libraries
+  stayed on hold. Status now shows the hold with Keep Held Libraries and Remove Held Libraries, and
+  either one ends it. A start also ends a hold whose removal config.json no longer makes, as the page
+  already said it would.
+- **Settings — The Connections page says when it could not read the library paths.** The Bound To
+  column said Not bound for every media manager and media server when the library paths could not be
+  read. It now says Could not read, and its tooltip says why and where to look.
+- **Tasks — A media server sync names a missing API key.** A Plex, Jellyfin, or Emby connection
+  saved without its API key ended Get Latest with "1 server could not be read completely", which
+  blamed the server. The task now says that the connection has no API key and that it is added on the
+  Settings → Connections page.
 - **Processing — The audio check no longer finds a subtitle half a second off in sync.** The check
   left any answer within half a second of no change as no change, so New Subtitles showed a subtitle
   half a second early or late in sync, and a sign or a song shown beside the dialogue swayed it, so a
@@ -2768,6 +2809,9 @@ All notable changes to this project are documented here. The format follows
   and Remove Stray Cue Numbers removed a last row holding only a number near the cue's own, so a
   count or a score a player showed went. They now remove such numbers only when most cues of the
   subtitle carry one, as a broken subtitle that repeats each cue's number does.
+- **UI — The dialog of a media server's count says when nothing is wrong.** It opens with a title
+  such as Plex Shows Every File Right, Files Missing in Plex, or What Plex Shows when it lists no
+  file, where it used to say Files Plex Shows Wrong above a sentence that Plex shows every file right.
 - **Settings — Media Tools names a media tool program that is an empty file, as Status does.** When
   an antivirus left a program as an empty file, the Media Tools page said it was found, or not on the
   PATH, and the install command it gave does nothing for a package already installed. The program's

@@ -2500,6 +2500,9 @@
         "bundle-import": {
             "label": "Import Settings"
         },
+        "choose-episodes": {
+            "label": "Choose Episodes"
+        },
         "column-preset-builder": {
             "label": "Column Preset Builder"
         },
@@ -3295,6 +3298,7 @@
         "Check from {}",
         "Checked",
         "Choose Backup Folder",
+        "Choose Episodes",
         "Choose Folder",
         "Choose Library List Folder",
         "Choose Library Path",
@@ -3635,7 +3639,6 @@
         "Set in {}",
         "Share",
         "Show All",
-        "Show Episodes",
         "Show Every Field",
         "Show Files",
         "Show Hidden Tips Again",
@@ -3722,6 +3725,7 @@
         "action",
         "applyLabel",
         "button",
+        "button-icon",
         "cancel_requested",
         "data-after-options-changed",
         "data-subtitle-part",
@@ -3865,6 +3869,7 @@
         "No paths yet",
         "Open",
         "Open Task Log",
+        "Open in Episode Matching",
         "Open in Media Table",
         "Pin to TVDB",
         "Preview in App",

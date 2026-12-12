@@ -41,13 +41,14 @@ final class MediaCopyValues
      * @param array<int, MediaCopyTitle> $titles
      * @param array<int, list<array{connection_id: int, name: string, type: string}>> $editConnections by title id
      * @param list<int> $withOrders The titles a media server holds as series, whose order it can be set to.
+     * @param array<int, EpisodeMatchingPlace> $places Where the card of the one series of a menu stands on Episode Matching, by title id, which the menu opens in place of setting that series' order.
      * @return array{
      *     rows: list<array{key: string, title_id: int, values: array<string, string>}>,
-     *     titles: list<array{id: int, name: string, path: string, edit_connections: list<array{connection_id: int, name: string, type: string}>, episode_orders: bool, matches: bool}>,
+     *     titles: list<array{id: int, name: string, path: string, edit_connections: list<array{connection_id: int, name: string, type: string}>, episode_orders: bool, episode_matching?: array{url: string, tooltip: string}|array{why: string}, matches: bool}>,
      *     member: string
      * }
      */
-    public static function payload(array $rows, array $titles, array $editConnections = [], array $withOrders = []): array
+    public static function payload(array $rows, array $titles, array $editConnections = [], array $withOrders = [], array $places = []): array
     {
         $list = [];
         $seen = [];
@@ -73,6 +74,7 @@ final class MediaCopyValues
                 'path' => $title->path,
                 'edit_connections' => $editConnections[$title->id] ?? [],
                 'episode_orders' => in_array($title->id, $withOrders, true),
+                ...(isset($places[$title->id]) ? ['episode_matching' => $places[$title->id]->toArray()] : []),
                 'matches' => in_array(MediaKind::fromTitleKind($title->kind), [MediaKind::Movie, MediaKind::Series], true),
             ], $seen)),
             'member' => count($members) === 1 ? (string) array_key_first($members) : 'Episode',

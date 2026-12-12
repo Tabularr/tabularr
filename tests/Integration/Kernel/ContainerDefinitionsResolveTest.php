@@ -284,10 +284,97 @@ final class ContainerDefinitionsResolveTest extends TestCase
      */
     private function leftForTheirOwners(): array
     {
-        return [
-            'App\Library\Scanner\ScanEnrichmentRunner::$metadataProviderDueTitles' => 'A scan would size its progress bar by each metadata provider\'s fetches before that pass, which no install has done yet.',
-            'App\Library\Scanner\ScanEnrichmentRunner::$mediaFileScopeRepository' => 'A scan that takes up an interrupted scan\'s merge would count the library\'s files when it sizes the memory of the scanning process, which no install has done yet.',
-        ];
+        return [];
+    }
+
+    /**
+     * A scan counts the titles each metadata provider will fetch before that provider's pass, and
+     * its progress bar sizes the pass by that count rather than by the titles the walk found. The
+     * runner is the one the container builds, so this fails when LibraryDefinitions leaves the
+     * counter out.
+     */
+    public function testTheContainersScanSizesItsProgressByEachMetadataProvidersFetches(): void
+    {
+        // One usable TheTVDB connection, so the scan has a metadata provider pass to size. The key
+        // is a made-up test value, and nothing here sends a request.
+        $document = json_decode((string) file_get_contents($this->configPath), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($document);
+        $document['connections'] = [[
+            'id' => 'thetvdb_test', 'name' => 'TheTVDB', 'type' => 'thetvdb', 'enabled' => true,
+            'address' => '', 'port' => 0, 'ssl' => true, 'base_url' => '', 'api_key' => 'test-key-not-real',
+            'web_url' => '', 'path_mappings' => [],
+        ]];
+        file_put_contents($this->configPath, json_encode($document, JSON_PRETTY_PRINT));
+        unset($this->bootstrap);
+        gc_collect_cycles();
+        $this->bootstrap = new Bootstrap();
+        $this->bootstrap->initialize([], $this->configPath);
+
+        $db = $this->scanDatabase();
+        if ($db->querySingle("SELECT COUNT(*) FROM connections WHERE config_key = 'thetvdb_test'") === 0) {
+            self::assertTrue($db->exec("INSERT INTO connections (config_key, name, type) VALUES ('thetvdb_test', 'TheTVDB', 'thetvdb')"));
+        }
+        foreach ([['/tv/One', 'series'], ['/tv/Two', 'series'], ['/movies/Three (2001)', 'movie']] as [$path, $kind]) {
+            $statement = $db->prepare("INSERT INTO media_titles (title, title_path, kind, created_at, updated_at) VALUES (:t, :p, :k, '2026-12-12', '2026-12-12')");
+            self::assertNotFalse($statement);
+            $statement->bindValue(':t', basename($path));
+            $statement->bindValue(':p', $path);
+            $statement->bindValue(':k', $kind);
+            self::assertNotFalse($statement->execute());
+        }
+
+        $gates = new \App\Library\ValueObjects\ScanGates(metadataProviderPasses: ['thetvdb' => \App\MetadataProvider\Models\MetadataProviderPassKind::Every]);
+        $factory = $this->bootstrap->getContainer()->get(\App\Library\Scanner\ScanProgressReporterFactory::class);
+        self::assertInstanceOf(\App\Library\Scanner\ScanProgressReporterFactory::class, $factory);
+        $progress = $factory->create($gates, new \App\Library\Scanner\NullScanProgressListener());
+        $runner = $this->scanRunner();
+        (new \ReflectionProperty($runner, 'progress'))->setValue($runner, $progress);
+
+        (new \ReflectionMethod($runner, 'expectProviderFetches'))->invoke($runner, $gates, new \App\Library\Scanner\ScanState());
+
+        self::assertSame(
+            ['thetvdb' => ['titles' => 3, 'due' => 3, 'dueSeries' => 2]],
+            (new \ReflectionProperty(\App\Library\Scanner\ScanProgressReporter::class, 'providerDue'))->getValue($progress),
+            'The TheTVDB pass is sized by its three fetches, two of them series.',
+        );
+    }
+
+    /**
+     * A scan that takes up the merge an interrupted scan left merges the whole library, so it
+     * sizes the memory of the scanning process by the library's files, although its own walk
+     * counted none. The runner is the one the container builds, so this fails when
+     * LibraryDefinitions leaves the file counter out.
+     */
+    public function testTheContainersScanThatTakesUpAnInterruptedMergeSizesItsMemoryByTheLibrarysFiles(): void
+    {
+        $db = $this->scanDatabase();
+        for ($i = 1; $i <= 7; $i++) {
+            $statement = $db->prepare("INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (:p, :n, 'mkv', 1, 1, '2026-12-12')");
+            self::assertNotFalse($statement);
+            $statement->bindValue(':p', '/tv/Show/S01E0' . $i . '.mkv');
+            $statement->bindValue(':n', 'S01E0' . $i . '.mkv');
+            self::assertNotFalse($statement->execute());
+        }
+        $runner = $this->scanRunner();
+        (new \ReflectionProperty($runner, 'abandonedOwedMerges'))->setValue($runner, [41 => '/tv/Show']);
+
+        self::assertSame(7, (new \ReflectionMethod($runner, 'filesTheScanHolds'))->invoke($runner, new \App\Library\Scanner\ScanState()));
+    }
+
+    private function scanRunner(): \App\Library\Scanner\ScanEnrichmentRunner
+    {
+        $runner = $this->bootstrap->getContainer()->get(\App\Library\Scanner\ScanEnrichmentRunner::class);
+        self::assertInstanceOf(\App\Library\Scanner\ScanEnrichmentRunner::class, $runner);
+
+        return $runner;
+    }
+
+    private function scanDatabase(): \App\Core\Database\SqliteConnection
+    {
+        $main = $this->bootstrap->getContainer()->get(MainDatabase::class);
+        self::assertInstanceOf(MainDatabase::class, $main);
+
+        return $main->getDb();
     }
 
     /**

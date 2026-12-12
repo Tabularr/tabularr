@@ -224,7 +224,7 @@ final readonly class EpisodeOrderPlan
         foreach ($unchecked as $why => $files) {
             $one = $files === 1;
             $sentences[] = 'Tabularr cannot check whether ' . CountFormatter::withNoun($files, 'file shows', 'files show') . ' the right episode in ' . $order . ', because ' . match ($why) {
-                HeldEpisode::TO_CHECK  => ($one ? 'its match waits' : 'their matches wait') . ' for a person in Compare Episodes.',
+                HeldEpisode::TO_CHECK  => 'Tabularr is not sure which episode ' . ($one ? 'it holds' : 'they hold') . '. A media server\'s not known count on the series\' card under Episode Matching lists such files, and its dialog has a Choose Episodes button.',
                 HeldEpisode::BY_NUMBER => 'Tabularr knows ' . ($one ? 'it only by the episode number in its file name.' : 'them only by the episode numbers in their file names.'),
                 HeldEpisode::UNCOMPARED => 'no match of Tabularr names the episode ' . ($one ? 'ID the order gives it.' : 'IDs the order gives them.'),
                 default => 'the order gives ' . ($one ? 'it' : 'them') . ' no episode ID.',

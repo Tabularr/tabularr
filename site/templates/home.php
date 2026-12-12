@@ -155,11 +155,11 @@ $releases = $view->releases;
                     <li>Title: No Match lists the titles Tabularr could not match by itself, with their close candidates where a search found some</li>
                 </ul>
             </div>
-            <?= $shots->frameHtml('review-matches', 'Metadata Matches with a series in a folder named The Office waiting for a person to choose between its three close candidates on TMDB, and what the score of the first candidate is made of') ?>
+            <?= $shots->frameHtml('review-matches', 'Metadata Matches with a series in a folder named The Office, which Tabularr could not match by itself, beside its three close candidates on TMDB for you to choose from, and what the score of the first candidate is made of') ?>
         </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('episode-orders', 'The Episode Matching card of Slam Dunk under Episode: No Match (Wrong Order), an anime whose sources number its episodes differently, with how many of its files each TMDB order has at the same episode number and whether Plex offers it') ?><h3>Episode orders side by side</h3><p>Episode Matching on the Metadata Matches page lists each series whose sources number its episodes differently, and how many of its files each order has at the same episode number.</p></div>
-            <div class="feat"><?= $shots->frameHtml('compare-episodes', 'Compare Episodes for Batman: The Brave and the Bold, with each file beside its episode in TMDB Aired, and the three files that TMDB Aired has at a different episode number marked among the rest') ?><h3>Compare two orders</h3><p>Compare Episodes puts each episode in both orders on one row, so you see which ones move before you convert. <a href="/guides/connections/plex-after-thetvdb">Plex after TVDB</a></p></div>
+            <div class="feat"><?= $shots->frameHtml('compare-episodes', 'Compare Episodes for Batman: The Brave and the Bold, with each file beside its episode in TMDB Aired, and the three files that TMDB Aired has at a different episode number marked among the rest') ?><h3>Compare the episodes in an order</h3><p>Compare Episodes lists each file of a series beside the episode Tabularr matched it to in the order you choose, so you see which files have another episode number in it before you change anything. <a href="/guides/connections/plex-after-thetvdb">Plex after TVDB</a></p></div>
         </div>
         <div class="row-split">
             <div class="copy">

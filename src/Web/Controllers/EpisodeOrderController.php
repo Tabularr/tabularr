@@ -118,9 +118,42 @@ final class EpisodeOrderController
     }
 
     /**
-     * POST /ui/title/{id}/episode-match, what a person says a file holds. Each of the file's lists
-     * sends one `provider_ids[]`: the first `auto`, `none`, or an episode, and each further list an
-     * episode the file holds too, or nothing.
+     * GET /partials/title/{id}/choose-episodes?service=&order=&entries=, Choose Episodes: the files
+     * `entries` names, by media entry, each with a list in which a person chooses its episode, in
+     * the order `service` and `order` name, which the dialog of the files a media server shows wrong
+     * passes as the order the server shows. Its order box asks for the body again with `pick`, as
+     * Compare Episodes' does, and keeps the same files.
+     */
+    public function choose(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+        [$service, $order] = [...explode('|', $request->getStringQuery('pick'), 2), ''];
+        if ($service === '') {
+            [$service, $order] = [$request->getStringQuery('service'), $request->getStringQuery('order')];
+        }
+
+        return $this->compareResponse($request, $titleId, $service, $order, $request->getBoolQuery('body'), self::entries($request->getStringQuery('entries')));
+    }
+
+    /**
+     * The media entries a Choose Episodes list names, from its comma-separated `entries`, each
+     * once, or none for every file of the series.
+     *
+     * @return list<int>
+     */
+    private static function entries(string $value): array
+    {
+        return array_values(array_unique(array_filter(array_map(intval(...), explode(',', $value)), static fn(int $entry): bool => $entry > 0)));
+    }
+
+    /**
+     * POST /ui/title/{id}/episode-match, what a person says a file holds in Choose Episodes. Each of
+     * the file's lists sends one `provider_ids[]`: the first `auto`, `none`, or an episode, and each
+     * further list an episode the file holds too, or nothing. The list is drawn again on the same
+     * files, which `entries` names.
      */
     public function answer(Request $request): Response
     {
@@ -136,10 +169,10 @@ final class EpisodeOrderController
             return Response::html(self::errorLine(ReaderMessage::of($done)), $done->isInvalidArgumentFailure() ? 400 : 500);
         }
 
-        return $this->compareResponse($request, $titleId, $service, $request->getStringInput('order'), true);
+        return $this->compareResponse($request, $titleId, $service, $request->getStringInput('order'), true, self::entries($request->getStringInput('entries')));
     }
 
-    /** POST /ui/title/{id}/episode-match/clear, taking back every answer for a provider. */
+    /** POST /ui/title/{id}/episode-match/clear, taking back every answer for a provider in Choose Episodes. */
     public function clearAnswers(Request $request): Response
     {
         $titleId = $request->getRouteId();
@@ -152,7 +185,7 @@ final class EpisodeOrderController
             return Response::html(self::errorLine(ReaderMessage::of($done)), 500);
         }
 
-        return $this->compareResponse($request, $titleId, $service, $request->getStringInput('order'), true);
+        return $this->compareResponse($request, $titleId, $service, $request->getStringInput('order'), true, self::entries($request->getStringInput('entries')));
     }
 
     /**
@@ -531,7 +564,13 @@ final class EpisodeOrderController
         ]));
     }
 
-    private function compareResponse(Request $request, int $titleId, string $service, string $order, bool $bodyOnly): Response
+    /**
+     * Compare Episodes, or Choose Episodes where `$entries` is given, which may be every file and
+     * is then empty, or its body alone.
+     *
+     * @param list<int>|null $entries The files Choose Episodes lists, or null for Compare Episodes.
+     */
+    private function compareResponse(Request $request, int $titleId, string $service, string $order, bool $bodyOnly, ?array $entries = null): Response
     {
         $read = $this->orders->compare($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
@@ -541,11 +580,15 @@ final class EpisodeOrderController
         // The filter pressed when an answer drew the list again, which the list keeps.
         $fit = $request->getStringInput('fit');
 
-        return Response::html($this->viewRenderer->render($bodyOnly ? 'partials/episode-compare-body.php' : 'partials/episode-compare-modal.php', [
+        $modal = $entries === null ? 'partials/episode-compare-modal.php' : 'partials/choose-episodes-modal.php';
+
+        return Response::html($this->viewRenderer->render($bodyOnly ? 'partials/episode-compare-body.php' : $modal, [
             'titleId'  => $titleId,
             'art'      => $bodyOnly ? null : $this->titleArt->forTitle($titleId, $read->getValue()['title']),
             'compared' => $read->getValue(),
             'fit'      => $fit,
+            'choosing' => $entries !== null,
+            'entries'  => $entries ?? [],
         ]));
     }
 
