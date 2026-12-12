@@ -34,17 +34,22 @@ final class CueTextTransformer
      * An ASS override tag that nothing closes, as in {\an8 Where are you: the brace and the run of
      * codes after it, each a backslash and a name with its value, when no closing brace follows
      * before the next opening brace, and the spaces that part the codes from the words. A code's
-     * name may start with the number of the color it sets, as `\4a&H00&` does, and its values in
-     * parentheses may hold a row break, as a wrap at a comma leaves `{\pos(320,` and `50)}`.
+     * name is one a player knows, which may start with the number of the color it sets, as
+     * `\4a&H00&` does, so a word that touches a code with no number, as the Hello of `{\kfHello`
+     * does, stays a word. A font's or a style's name runs up to a space, because a player reads it
+     * so. Values in parentheses may hold a row break, as a wrap at a comma leaves `{\pos(320,` and
+     * `50)}`, and parentheses of their own, as a transform's clip does, and the cue may end inside
+     * them when they hold only numbers, as a cut `{\pos(320,` does.
      */
-    private const string UNCLOSED_OVERRIDE_TAG = '/\{((?:\\\\[1-4]?[a-z]+(?:\([^(){}]*\)|&H[0-9a-f]+&?|-?[\d.]+)?)+)(?![^{}]*\})(\h*)/i';
+    private const string UNCLOSED_OVERRIDE_TAG = '/\{((?:\\\\(?:(?:fn|r)[^\s\\\\{}]*|(?:[1-4][ac]|alpha|an|a|be|blur|bord|b|clip|c|fade|fad|fax|fay|fe|frx|fry|frz|fr|fscx|fscy|fsp|fs|iclip|i|kf|ko|k|move|org|pbo|pos|p|q|shad|s|t|u|xbord|xshad|ybord|yshad)(?:\((?:[^(){}]|\([^(){}]*\))*\)|\([\d.,\s-]*\z|&H[0-9a-f]+&?|-?[\d.]+)?))+)(?![^{}]*\})(\h*)/i';
 
     /**
      * A row break outside every override block that opens with a code, which the brace repair
      * parts the rows of a cue at. A block a later row closes, as `{\pos(320,` and `50)}` are, is
-     * one block that a player hides across the break, so its braces are no stray braces.
+     * one block that a player hides across the break, so its braces are no stray braces, and so
+     * is a block whose row break stands right after its brace.
      */
-    private const string ROW_BREAK_OUTSIDE_BLOCKS = '/\{\\\\[^{}]*\}(*SKIP)(*FAIL)|\n/u';
+    private const string ROW_BREAK_OUTSIDE_BLOCKS = '/\{\s*\\\\[^{}]*\}(*SKIP)(*FAIL)|\n/u';
 
     /**
      * The override blocks and tags at one end of a text, which a player draws with no width, so
@@ -165,10 +170,14 @@ final class CueTextTransformer
             '/(?<=\S)(?<!\})(<(?:i|b)>)/ium' => ' $1',
             '/(<\/(?:i|b)>)(?=\S)/ium'       => '$1 '], FixRule::SpaceAroundTags, $config, $rules);
 
-        // Fix extra spaces in tags
+        // Fix extra spaces in tags. A brace counts only inside the block it opens or closes,
+        // because a brace that pairs with no other is text, and the space beside it may be the
+        // only one between two words, as in Hello }{ world.
         $text = $this->applyReplacements($line, $text, [
-            '/(\[|\{|\(|<(?:i|b)>) /im'   => '$1',
-            '/ (\]|\}|\)|<\/(?:i|b)>)/im' => '$1'], FixRule::SpaceInsideBrackets, $config, $rules, 'fix_extra_spaces_in_tags');
+            '/(\[|\(|<(?:i|b)>) /im'   => '$1',
+            '/ (\]|\)|<\/(?:i|b)>)/im' => '$1',
+            '/\{ (?=[^{}]*\})/m'       => '{',
+            '/(\{[^{}]*?) \}/m'        => '$1}'], FixRule::SpaceInsideBrackets, $config, $rules, 'fix_extra_spaces_in_tags');
 
         // A space before and after a bracket or a parenthesis, and none inside an override code,
         // where a space would change the code, as in {\pos (320,50)}.
@@ -213,9 +222,11 @@ final class CueTextTransformer
             '/\{\\\\an8\}(\{\\\\an8\})+/m' => '{\an8}'], FixRule::DoubledTopTag, $config, $rules);
 
         // A space before punctuation, as in Wait ! or 1 ,272. The space before an ellipsis that
-        // opens a word, as in [Andrea] ...it was, stays.
+        // opens a word, as in [Andrea] ...it was, stays, and so does the space before a number
+        // written with a leading dot or an ellipsis, as in a .45 caliber or at ...3:30, because
+        // the dot is part of the number there and removing the space would join two words.
         $text = $this->applyReplacements($line, $text, [
-            '/(?:(?<![♫♪♬\h-])|(?<=[♫♪♬-]\h))\h++(?=[!?.;,])(?!\.{2,}\s*\p{L})/um' => ''], FixRule::SpaceBeforePunctuation, $config, $rules);
+            '/(?:(?<![♫♪♬\h-])|(?<=[♫♪♬-]\h))\h++(?=[!?.;,])(?!\.{2,}\s*\p{L}|\.+\d)/um' => ''], FixRule::SpaceBeforePunctuation, $config, $rules);
 
         // Replace double punctuations. Brackets and parentheses each run on their own, so a pair
         // the guard keeps, as in (sighs (quietly)), keeps nothing else from being repaired.
@@ -400,7 +411,10 @@ final class CueTextTransformer
                 $before = substr($text, 0, $match[0][1]);
                 $rowStart = strrpos($before, "\n");
                 $row = $rowStart === false ? $before : substr($before, $rowStart + 1);
-                $apart = $match[2][0] !== '' && preg_match('/\S\z/u', self::visibleEnd($row)) === 1;
+                $shown = self::visibleEnd($row);
+                $apart = $match[2][0] !== ''
+                    ? preg_match('/\S\z/u', $shown) === 1
+                    : preg_match('/[\p{L}\p{N}]\z/u', $shown) === 1 && preg_match('/\A[\p{L}\p{N}]/u', substr($text, $match[0][1] + strlen($match[0][0]))) === 1;
 
                 return '{' . $match[1][0] . '}' . ($apart ? ' ' : '');
             },

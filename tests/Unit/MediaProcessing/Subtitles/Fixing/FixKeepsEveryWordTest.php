@@ -347,6 +347,115 @@ final class FixKeepsEveryWordTest extends TestCase
         self::assertCount(count(self::wordsApart($cue)), self::wordsApart($fixed), $cue . ' => ' . $fixed);
     }
 
+    /**
+     * An override tag nothing closes whose codes a word touches, whose values hold parentheses
+     * inside parentheses, or whose values the cue ends inside, and the cue Repair Text Errors
+     * makes of it. The repair took a word that touched a code with no number, as the Hello of
+     * `{\kfHello`, for part of the code's name and hid it, closed a transform at its first
+     * parenthesis and showed the rest as text, and left the values of a code the cue ends inside
+     * on screen.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function overrideTagsOfEveryShape(): iterable
+    {
+        yield 'a karaoke code a word touches' => ['{\\kfHello there', '{\\kf}Hello there'];
+        yield 'a bold code a word touches' => ['Wait {\\bHello there', 'Wait {\\b}Hello there'];
+        yield 'a transform that holds a clip' => ['Go {\\t(0,500,\\clip(0,0,320,240)) now please', 'Go {\\t(0,500,\\clip(0,0,320,240))}now please'];
+        yield 'a transform that holds a clip over two rows' => ["Go {\\t(0,500,\\clip(0,0,\n320,240)) now", "Go {\\t(0,500,\\clip(0,0,\n320,240))}now"];
+        yield 'a position the cue ends inside' => ["Hello there\n{\\pos(320,", "Hello there\n{\\pos(320,}"];
+        yield 'a color between two words with no space' => ['1,000{\\c&H00FF00&Hello there', '1,000{\\c&H00FF00&} Hello there'];
+        yield 'a color between two words with no space, its number in its name' => ['now{\\1c&HFFFFFF&Hello there', 'now{\\1c&HFFFFFF&} Hello there'];
+    }
+
+    #[DataProvider('overrideTagsOfEveryShape')]
+    public function testRepairTextErrorsClosesAnOverrideTagOfEveryShapeAfterItsCodes(string $cue, string $fixed): void
+    {
+        self::assertSame([$fixed], $this->fixedCues([$cue], self::textOptions(restyle: false)));
+    }
+
+    /**
+     * An override block whose row break stands right after its opening brace. A player hides
+     * the block across the break, and the repair read its rows apart, removed both braces, and
+     * showed the code as text.
+     */
+    public function testNoRepairBreaksAnOverrideBlockWhoseRowBreakFollowsItsBrace(): void
+    {
+        self::assertSame(["Hello {\n\\an8}world"], $this->fixedCues(["Hello {\n\\an8}world"], self::textOptions(restyle: false)));
+    }
+
+    /**
+     * Two words a player shows apart with a brace that pairs with no other brace between them,
+     * as text written by OCR holds. The restyle took such a brace for one side of an override
+     * block and removed the space beside it, so `Hello }{ world` became `Hello}{world`, and with
+     * Repair Text Errors on, which then removes the braces, `Wait!1,000`.
+     *
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function wordsApartAcrossStrayBraces(): iterable
+    {
+        $cues = [
+            'Hello }there',
+            'Hello }{ world',
+            'Wait! </u> }{ 1,000',
+            "1,000 }{ \u{200F}Γεια",
+            'Hello. }{</u> there',
+            'Hello" }{ world',
+            'Hello… }{<u> world',
+        ];
+        foreach ($cues as $cue) {
+            yield $cue . ', with the repairs' => [$cue, true];
+            yield $cue . ', without the repairs' => [$cue, false];
+        }
+    }
+
+    #[DataProvider('wordsApartAcrossStrayBraces')]
+    public function testTheRestyleKeepsTwoWordsApartWhenAStrayBraceStandsBetweenThem(string $cue, bool $repair): void
+    {
+        $fixed = implode("\n", $this->fixedCues([$cue], [...self::textOptions(restyle: true), 'normalize_text' => $repair]));
+
+        self::assertCount(count(self::wordsApart($cue)), self::wordsApart($fixed), $cue . ' => ' . $fixed);
+    }
+
+    /**
+     * A space before a number written with a leading dot, or with an ellipsis before it, which
+     * the restyle removed as it removes a space before a period, so `a .45 caliber` read
+     * `a.45 caliber`. The space before a period or a comma that ends a word still goes.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function spacesBeforeADot(): iterable
+    {
+        yield 'a caliber' => ['a .45 caliber', 'a .45 caliber'];
+        yield 'half a point' => ['go .5', 'go .5'];
+        yield 'a time after an ellipsis' => ['Ça ...3:30', 'Ça ...3:30'];
+        yield 'a period that ends a sentence' => ['the end .', 'the end.'];
+        yield 'a comma' => ['Hello , world', 'Hello, world'];
+        yield 'a period before a word' => ['Hello . World', 'Hello. World'];
+    }
+
+    #[DataProvider('spacesBeforeADot')]
+    public function testTheRestyleKeepsTheSpaceBeforeANumberWithALeadingDot(string $cue, string $fixed): void
+    {
+        self::assertSame([$fixed], $this->fixedCues([$cue], self::textOptions(restyle: true)));
+    }
+
+    /**
+     * A cue whose first row starts with a line break code and a space, which Repair Text Errors
+     * turns into a row that starts with a space. Wrap Long Lines then took that space for a part
+     * of the row, and dividing by the length of what was left of it after trimming threw, so the
+     * whole Fix stopped.
+     */
+    public function testWrapLongLinesWrapsARowThatALineBreakCodeAndASpaceOpen(): void
+    {
+        $cue = "\\N {\\clip(0,0,320,240)\\c&H00FF00&\\clip(0,0,320,240)} 1,000 {\\alpha&H80&} {\\4a&H00&\\a6\\an2}1,000 שלום{\\fscy80\\fsp2}";
+
+        $fixed = implode("\n", $this->fixedCues([$cue], self::textOptions(restyle: false)));
+
+        self::assertSame([], self::lettersLost($cue, $fixed), $fixed);
+        self::assertStringStartsNotWith(' ', $fixed);
+    }
+
     public function testRestyleKeepsEveryRowOfARepeatedLine(): void
     {
         self::assertSame(['No! No! No!'], $this->fixedCues(["No!\nNo!\nNo!"], self::textOptions(restyle: true)));

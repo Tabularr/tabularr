@@ -467,8 +467,11 @@ class SrtFile
                 '/”|“/u' => "\""], FixRule::CurlyQuotationMarks);
 
             // Line breaks: a carriage return, and the \N and <br> escape codes of other formats.
+            // The spaces beside an escape code go with it, because a row that starts or ends with
+            // a space shows nothing more, and a row that starts with one is no row Wrap Long Lines
+            // can part.
             $this->applyInitReplacements($line, $text, [
-                '/\r\n|\r|\\\\N|(&lt;|&gt;|<)br ?\/?(&lt;|&gt;|>)/im' => "\n"], FixRule::LineBreakCodes);
+                '/\r\n|\r|\h*(?:\\\\N|(&lt;|&gt;|<)br ?\/?(&lt;|&gt;|>))\h*/im' => "\n"], FixRule::LineBreakCodes);
 
             // replace weird musical notes
             if (!preg_match('/episode|\bep\./im', $text)) {
