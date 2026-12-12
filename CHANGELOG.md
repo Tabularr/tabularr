@@ -2862,6 +2862,22 @@ All notable changes to this project are documented here. The format follows
   with a track that carries no duration counted as one whose every track ends with the video. The
   summary now says every track that has a duration does, and the task monitor lists the file under
   Blocked.
+- **Tasks — Edit Tracks never applies a plan made from a fast MediaInfo read.** Edit Tracks plans its
+  edit when the run starts, so a run a trigger started, and Read Detailed MediaInfo and Run Again,
+  read a file in detail and then applied the plan made from its fast read, which could remove a
+  DTS-HD Master Audio track that the fast read stored as DTS. Such a run now reads the file in detail
+  before it plans, and a file whose plan came from a fast read is left unedited with a line that says
+  to run Edit Tracks on it again.
+- **Diagnostics — The Trash size check says when it has no measurement to judge by.** With a warning
+  size set, a Trash folder that was never measured, and a measurement that stopped short under the
+  warning size, showed nothing on Settings → Status. Each now shows a gray Not checked row, which for
+  a folder never measured points at Measure Now.
+- **Library — A Bulk Delete Guard record that was only partly written keeps the libraries on hold.**
+  A record of a held removal that lacked the library's file count read as no hold. The libraries now
+  stay on hold, and Settings → Status shows the guard as Not checked.
+- **Tasks — Tabularr no longer runs a tool from a copy that an antivirus emptied.** An empty program
+  file in the folder of the tools Tabularr installed still counted as the tool, so Tabularr ran it in
+  place of the copy on the system path. An empty file now counts as missing there.
 - **Processing — Fix keeps two words apart when it repairs a brace between them.** An override tag
   that nothing closes right after a word, as in `now{\an8 go`, a stray brace beside a tag, and an empty
   pair of brackets between two words, as in `Hello[ ]there`, now leave the space that parted the words,

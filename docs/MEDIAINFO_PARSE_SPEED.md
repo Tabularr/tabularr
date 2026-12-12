@@ -253,6 +253,18 @@ What happens to a file that waits depends on who started the run:
 Each such deferral carries the cause `FileUseCause::DetailedMediaInfo`, so the closing line of
 a run whose files all wait names the wait, and never a program that uses the file.
 
+Edit Tracks plans its edit at launch, from the stored row, so the check above is not enough for
+it: a run that reads the file in detail just before it acts would otherwise apply a plan made from
+the fast read, which can remove a DTS-HD Master Audio track the fast read stored as DTS.
+`TrackEditLaunchPlanner` marks an entry it planned from a row whose fast read can hide one of
+`TrackEditMediaInfoNeed::fields()` with `fast_read`. A launch whose run reads the detail itself,
+as `DetailedMediaInfoCheck::readsTheFileItself()` says for a trigger, the API, and Read Detailed
+MediaInfo and Run Again, reads the file in detail before it plans, and Read Detailed MediaInfo and
+Run Again plans a marked entry again from the job's recipes rather than reuse it. A marked entry
+that still reaches `EditTracks::processItem()`, as when a background read replaced the row between
+a person's launch and the run, is deferred with `DetailedMediaInfoCheck::PLANNED_FROM_FAST_READ`
+and never applied. `TrackEditFastReadPlanTest` holds this.
+
 Nothing is inserted into a batch that is running. A read a task makes in memory, of a file it
 has just written, is always a detailed read.
 

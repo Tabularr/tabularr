@@ -2026,7 +2026,9 @@ Settings → Media Tools queue the [Install External Tools](../site/content/manu
   would shadow it. A named package installs regardless.
 
 `App\Core\Process\ToolLocator` resolves a blank `tools.*_path` by looking in the managed
-directory, then on `PATH`, then in the well-known Windows folders. A tool found on `PATH` keeps
+directory, then on `PATH`, then in the well-known Windows folders. A managed copy whose program
+file is empty, as an antivirus leaves one, counts as missing, so the search goes on to `PATH`
+rather than name a program that cannot run. A tool found on `PATH` keeps
 its bare name, and any other is named by absolute path, because the OS would not find it. A
 configured path is used as given when `ToolPathTrust` allows it, and otherwise nothing runs.
 [SECURITY.md](SECURITY.md#a-tool-path-names-a-program-an-administrator-chose) has the rule.
