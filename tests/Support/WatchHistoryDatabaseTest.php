@@ -143,9 +143,12 @@ abstract class WatchHistoryDatabaseTest extends LibraryMutationDatabaseTest
         return new WatchFileRepository($this->main, $this->factory, $this->logger);
     }
 
+    /** The local folder the server's /data maps to, which a test that needs the series' folder on disk points at a temporary folder. */
+    protected string $localRoot = '/tv';
+
     protected function connection(): Connection
     {
-        return new Connection('plex-1', $this->connectionName, 'plex', $this->enabled, $this->address, 32400, false, '', $this->key, '', [['remote' => '/data', 'local' => '/tv']], allowedChanges: $this->allowed);
+        return new Connection('plex-1', $this->connectionName, 'plex', $this->enabled, $this->address, 32400, false, '', $this->key, '', [['remote' => '/data', 'local' => $this->localRoot]], allowedChanges: $this->allowed);
     }
 
     /** @param list<int> $numbers */

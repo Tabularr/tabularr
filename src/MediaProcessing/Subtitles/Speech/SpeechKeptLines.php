@@ -91,7 +91,8 @@ final class SpeechKeptLines
 
     /**
      * The change with the kept lines in it: every line it takes out but the lines in `$out` when
-     * `$every` is on, and otherwise the lines listed.
+     * `$every` is on, and otherwise the lines listed. A line the change would end before the start
+     * of the video is one it takes out, so it is kept at the start the same way.
      *
      * @param list<Cue> $cues The subtitle's cues before the change, in the order of the file.
      * @param list<int> $lines
@@ -99,7 +100,7 @@ final class SpeechKeptLines
      */
     public static function applied(SubtitleSyncChange $change, array $cues, bool $every, array $lines, array $out = []): SubtitleSyncChange
     {
-        $kept = $every ? array_values(array_diff($change->takenOut(count($cues)), $out)) : $lines;
+        $kept = $every ? array_values(array_diff($change->takenOutOf(self::spans($cues)), $out)) : $lines;
         if ($kept === []) {
             return $change;
         }

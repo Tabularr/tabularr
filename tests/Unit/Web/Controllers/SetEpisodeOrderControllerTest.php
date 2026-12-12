@@ -357,6 +357,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
      * each file the server shows wrong in the order it shows the series in now, with what the server
      * shows for it and what puts the files right, and it changes nothing: it has only Close, no
      * button that sets an order or starts a task, and it reads this one series on this one server.
+     * The file of season three is on disk and Plex holds no episode of it, so it is listed as
+     * Missing beside the file Plex has not matched, as the cell counts both, and the sentence of
+     * what puts the files right names only the file Plex has not matched.
      */
     public function testTheDialogOfTheFilesAServerShowsWrongListsThemAndChangesNothing(): void
     {
@@ -370,8 +373,10 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('<th>File</th><th>Title in Filename</th><th>Sonarr</th><th>Plex</th><th>Shown in Plex as</th>', $html);
         self::assertSame(3, substr_count($html, '>Not known</span>'));
         self::assertStringContainsString('<td title="Not matched" data-title-value><bdi>Not matched</bdi></td>', $html);
-        self::assertSame(1, substr_count($html, '>Missing</span>'));
-        self::assertStringContainsString('Setting TMDB DVD in Plex shows the files marked Missing as the right episode.', $html, 'The sentence speaks only of the file it was worked out for, never of the three that are not known.');
+        self::assertSame(2, substr_count($html, '>Missing</span>'));
+        self::assertStringContainsString('<td class="data-table__muted">No episode</td>', $html);
+        self::assertStringContainsString('Plex holds no episode of 1&nbsp;file on disk. Scan&nbsp;the library in Plex.', $html);
+        self::assertStringContainsString('Setting TMDB DVD in Plex shows the files Plex has not matched as the right episode.', $html, 'The sentence speaks only of the file it was worked out for, never of the three that are not known or the file Plex holds no episode of.');
         self::assertStringNotContainsString('shows these files as the right episode', $html);
         self::assertStringNotContainsString('Set Order', $html);
         self::assertStringNotContainsString('hx-post', $html);
@@ -455,8 +460,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     /**
      * The dialog says the server shows every file right only where the read found every file on
      * disk on the server, so a file on disk the server holds no episode of, which the cell counts as
-     * missing, keeps that claim away, and a list of files that are only not known carries a title
-     * that says so and no sentence of what puts them right.
+     * missing, is listed as Missing and keeps that claim away, and a list whose other files are only
+     * not known carries no sentence of what puts them right, because no order puts right a file the
+     * server holds no episode of.
      */
     public function testTheDialogClaimsEveryFileRightOnlyWhereTheServerHoldsEveryFile(): void
     {
@@ -469,7 +475,8 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
             VALUES (1010, 'themoviedb', 'sure', '1010', 1, '[\"Name\",\"Number\"]', '" . self::NOW . "', '" . self::NOW . "')");
 
         $html = $dialog();
-        self::assertStringContainsString('>Files Tabularr Cannot Check in Plex<', $html, 'Plex shows its one file under a title Tabularr cannot match.');
+        self::assertStringContainsString('>Files Plex Shows Wrong or Tabularr Cannot Check<', $html, 'Plex shows its one file under a title Tabularr cannot match, and holds no episode of the four other files on disk.');
+        self::assertSame(4, substr_count($html, '>Missing</span>'));
         self::assertStringNotContainsString('data-server-shows-right', $html, 'Nothing is known to be wrong, so nothing is said of what puts it right.');
 
         $this->orders->shown['900'] = [];

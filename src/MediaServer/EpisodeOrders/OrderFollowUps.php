@@ -32,9 +32,12 @@ use App\Realtime\Mercure\MercureTopics;
  * draws again a view of Metadata Matches that shows a series it read, as it does after the run that
  * set the order, so the series' card counts what the server shows now without a reload. A file the server
  * shows as its list of the order gives it leaves the series' wait, and a series none of whose files
- * waits ends with what the run said besides them. A file the server still shows otherwise after the
- * last read is named in the series' outcome as a warning, because nothing said before the change
- * that it would be.
+ * waits ends with what the run said besides them. An owed read that finds the same files waiting as
+ * the read before it stops the follow-up, because a server that moved none of them since, such as
+ * one that has not scanned a file renamed on disk, may never move them, so the card counts the files
+ * again and the series' outcome names them as a warning, while the later owed reads still look for
+ * them and a read that finds the server moving them again has the card say it is still applying the
+ * order. A file the server still shows otherwise after the last read is named the same way.
  */
 class OrderFollowUps
 {
@@ -123,7 +126,7 @@ class OrderFollowUps
                     $this->followUps->forget($followUp->connectionId, $followUp->titleId)->log($this->resultHandler, __METHOD__);
                     continue;
                 }
-                if ($this->settle($connection, $followUp, $followUp->waiting, null)) {
+                if ($this->settle($connection, $followUp, null, null)) {
                     $ended[] = $followUp->titleId;
                 }
             }
@@ -151,9 +154,11 @@ class OrderFollowUps
      * new order yet when the run read them right after the change, again {@see SOON_READ_SECONDS} after
      * each change, every series due at once together, and stops reading a series at the first read
      * that finds the server showing every file where the order's list puts it, which ends its
-     * follow-up and has every open page draw its card again. The run's last read is the first owed
-     * read of Finish Media Server Reads, so a series the server still does not show then keeps the
-     * reads 5 and 15 minutes after the change. Until then the first owed read is held a little past
+     * follow-up and has every open page draw its card again. Each other read keeps the files that
+     * still wait, so the next read compares with it. The run's last read is the first owed read of
+     * Finish Media Server Reads, so a series the server still does not show then keeps the reads 5
+     * and 15 minutes after the change, and that read stops the follow-up where the server moved no
+     * file since the read before it. Until then the first owed read is held a little past
      * the last of these reads, so Finish Media Server Reads makes it only where the run stopped first.
      * A series already read by Finish Media Server Reads is left to it.
      *
@@ -211,7 +216,7 @@ class OrderFollowUps
     /**
      * One read of {@see readSoon()}: every due series of the connection read together, a series of
      * `$counted` read as Finish Media Server Reads reads it, and every other one ending its follow-up
-     * only where the server shows every file that waited.
+     * where the server shows every file that waited, and else keeping the files that still wait.
      *
      * @param list<int> $due
      * @param list<int> $counted
@@ -244,6 +249,9 @@ class OrderFollowUps
             $target = $this->targets->targets($server->connection, [$followUp->titleId])->log($this->resultHandler, __METHOD__);
             $first = $target->isSuccess() ? $target->getValue()[0] ?? null : null;
             $still = $first === null ? null : $this->stillWaiting($server, $first, $followUp)->log($this->resultHandler, __METHOD__);
+            if ($still !== null && $still->isSuccess() && $still->getValue() !== [] && !self::sameFiles($still->getValue(), $followUp->waiting)) {
+                $this->followUps->keepWaiting($followUp, $still->getValue())->log($this->resultHandler, __METHOD__);
+            }
             if ($still !== null && $still->isSuccess() && $still->getValue() === []) {
                 $this->followUps->forget($followUp->connectionId, $followUp->titleId)->log($this->resultHandler, __METHOD__);
                 $this->note($followUp, '', $followUp->outcomeKind);
@@ -305,49 +313,85 @@ class OrderFollowUps
             default              => $this->stillWaiting($server, $first, $followUp),
         };
         $still->log($this->resultHandler, __METHOD__);
-        if ($still->isFailure()) {
-            // A failed read is no answer, so the series waits for the next one, and the last one ends it as it was.
-            $still = Result::successWithArray($followUp->waiting, '', LogLevel::Debug);
-        }
-        $this->settle($server->connection, $followUp, $still->getValue(), $first);
+        // A failed read is no answer, so the series waits for the next one as it was, and the last one ends it.
+        $found = $still->isFailure() ? null : $still->getValue();
+        $this->settle($server->connection, $followUp, $found, $first);
 
-        return $still->getValue() === [];
+        return $found === [];
     }
 
     /**
-     * Notes what one read of a follow-up found: the files that still wait are read again at the next
-     * owed read, and the last read, or a read that finds none waiting, ends the follow-up, naming the
-     * files that still wait as a warning.
+     * Notes what one read of a follow-up found. A read that finds no file waiting ends the follow-up
+     * with what the run said, and the last read ends it naming the files that still wait as a warning.
+     * Any other read keeps the files that still wait for the next owed read. When they are the files
+     * that waited at the read before, it stops the follow-up and names them as a warning too, and
+     * otherwise it says the server is still applying the order. A read the server gave no answer to
+     * keeps the follow-up as it was. The warning is logged once for the same files, so the Events page gets
+     * one row for them and not one at each read.
      *
      * @param Connection $connection The connection of the server the follow-up reads.
-     * @param list<OrderWaitingFile> $waiting
+     * @param list<OrderWaitingFile>|null $found The files that still wait, or null where the server gave no answer.
      * @param OrderTarget|null $target The series as Tabularr knows it, or null where it was not read.
      * @return bool Whether the follow-up ended.
      */
-    private function settle(Connection $connection, OrderFollowUp $followUp, array $waiting, ?OrderTarget $target): bool
+    private function settle(Connection $connection, OrderFollowUp $followUp, ?array $found, ?OrderTarget $target): bool
     {
         $label = LogText::name($connection->name);
+        $waiting = $found ?? $followUp->waiting;
+        $stopped = $found === null ? $followUp->stopped : self::sameFiles($found, $followUp->waiting);
         $last = $followUp->reads + 1 >= OrderFollowUpRepository::readsOwed();
-        if ($waiting !== [] && !$last) {
-            $this->followUps->read($followUp, $waiting)->log($this->resultHandler, __METHOD__);
-            $this->note($followUp, (new OrderShown($label, [], $waiting))->waitingText(), $followUp->outcomeKind);
-
-            return false;
+        if ($waiting === [] || $last) {
+            $this->followUps->forget($followUp->connectionId, $followUp->titleId)->log($this->resultHandler, __METHOD__);
+        } else {
+            $this->followUps->read($followUp, $waiting, $stopped)->log($this->resultHandler, __METHOD__);
         }
-        $this->followUps->forget($followUp->connectionId, $followUp->titleId)->log($this->resultHandler, __METHOD__);
         if ($waiting === []) {
             $this->note($followUp, '', $followUp->outcomeKind);
 
             return true;
         }
+        if (!$last && !$stopped) {
+            $this->note($followUp, (new OrderShown($label, [], $waiting))->waitingText(), $followUp->outcomeKind);
+
+            return false;
+        }
         $this->note($followUp, (new OrderShown($label, [], $waiting))->stillText(), OrderOutcome::WARNING);
+        if ($followUp->stopped && $stopped) {
+            // The read that stopped the follow-up logged these files already.
+            return $last;
+        }
         Result::success(
             LogText::name($connection->name) . ' still shows ' . CountFormatter::withNoun(count($waiting), 'file', 'files') . ' of ' . self::seriesName($target, $followUp)
             . SentenceEnd::of(' otherwise than its list of the order Tabularr set: ' . implode(', ', array_map(static fn(OrderWaitingFile $file): string => LogText::name($file->label), $waiting))),
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
 
-        return true;
+        return $last;
+    }
+
+    /**
+     * Whether two reads found the same files waiting, told apart by the server's ids of their items.
+     *
+     * @param list<OrderWaitingFile> $found
+     * @param list<OrderWaitingFile> $before
+     */
+    private static function sameFiles(array $found, array $before): bool
+    {
+        return self::remoteIds($found) === self::remoteIds($before);
+    }
+
+    /**
+     * The server's ids of the items of these files, sorted.
+     *
+     * @param list<OrderWaitingFile> $files
+     * @return list<string>
+     */
+    private static function remoteIds(array $files): array
+    {
+        $remoteIds = array_values(array_unique(array_map(static fn(OrderWaitingFile $file): string => $file->remoteId, $files)));
+        sort($remoteIds);
+
+        return $remoteIds;
     }
 
     /**

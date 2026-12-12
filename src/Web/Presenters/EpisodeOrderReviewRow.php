@@ -540,7 +540,9 @@ final readonly class EpisodeOrderReviewRow
      * that is every file as `fits`, and whether Plex offers it as `inPlex`: Offered, Not
      * offered, After a refresh, or '' where no Plex offers orders for the series. One of TVDB's
      * orders that Plex lists says {@see EpisodeOrderLine::NOT_UPDATED} instead of Offered,
-     * because Plex still offers it but gets no new data from TVDB.
+     * because Plex still offers it but gets no new data from TVDB. On the row of the order Plex shows,
+     * the view puts that word under the server's cell, but not while the cell says Updating, so a
+     * change Plex is still applying never reads as one that stalled.
      * `plexColumn` says whether a Plex server shows the series, so the In Plex column stands for a series
      * whose only orders are TheTVDB's as well.
      * `displayServers` names each Jellyfin and Emby server that holds the series, each a column of
@@ -562,7 +564,7 @@ final readonly class EpisodeOrderReviewRow
      * `own` are its two parts, "TMDB" and "Aired", which a card's table shows apart so a long name
      * in a right-to-left script is cut at its own end.
      *
-     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, fit: string, fits: bool, inPlex: string, plexNow: string, inDisplay: list<string>, plexShows: array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null, displayShows: list<array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null>, usedBy: list<EpisodeOrderUser>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>, plexColumn: bool, displayServers: list<array{label: string, name: string, tip: string}>}
+     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, fit: string, fits: bool, inPlex: string, plexNow: string, inDisplay: list<string>, plexShows: array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, tip?: string}|null, displayShows: list<array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, tip?: string}|null>, usedBy: list<EpisodeOrderUser>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>, plexColumn: bool, displayServers: list<array{label: string, name: string, tip: string}>}
      */
     public function seasonTable(): array
     {
@@ -697,7 +699,7 @@ final readonly class EpisodeOrderReviewRow
      * `kept`, and its cell asks for the count of that read as the card is drawn, which takes the
      * place of the count a sync stored, or of Not read yet where no sync did, where it is newer.
      *
-     * @return array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}
+     * @return array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, tip?: string}
      */
     private function serverCell(EpisodeOrderUser $server): array
     {

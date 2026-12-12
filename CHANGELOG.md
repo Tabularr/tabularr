@@ -2802,6 +2802,27 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — Renamed files no longer count twice while a media server lists their old file
+  names.** After Rename in Sonarr and before the server scanned, an Episode Matching cell counted
+  each renamed file as missing under its new file name and as not known under its old one, and the
+  dialog listed the old file names as files Tabularr was not sure of. Each file now counts once:
+  the dialog lists a file the server lists at a path no longer on disk as Not on disk, with Scan
+  the library in the server as the fix, and lists each file on disk the server holds no episode of
+  as Missing, so its rows always match the cell's counts.
+- **UI — An Episode Matching cell that says Updating no longer says Not updated under it.** While
+  Plex was still applying one of TVDB's orders after Set Episode Order, the In Plex cell read
+  "Updating" over "Not updated", two words that say opposite things. The cell now says Updating
+  alone until Plex is done.
+- **Library — A card stops saying Updating once the media server moves no more files.** Files a
+  media server never moves, such as files renamed on disk that the server has not scanned yet, kept
+  an Episode Matching cell saying Updating for 15 minutes after Set Episode Order. From the read a
+  minute after the change, a series whose waiting files are the same as at the read before shows
+  its counts, and its row under Set in Media Servers names those files in a warning. Tabularr still
+  reads the series 5 and 15 minutes after the change.
+- **Processing — A second Set Episode Order starts at once.** A run that was still waiting for a
+  media server to show its new order held back the next run for up to a minute, because the task
+  runs one at a time. It now stops waiting as soon as another run is queued, and Finish Media Server
+  Reads reads the series the server has not moved yet.
 - **UI — A tooltip closes when a live update changes what it describes.** A tooltip open over an
   Episode Matching cell went on showing the old words after the cell changed in place, such as
   "still applying the new order" over "15 missing". It now closes, and the next hover shows the new
@@ -2815,6 +2836,21 @@ All notable changes to this project are documented here. The format follows
   passed.** While Finish Media Server Reads waits behind other work, the Updating cell, its
   dialog, and the card's line said Tabularr reads the series again at a time already gone. They
   now say Tabularr reads it when Finish Media Server Reads runs.
+- **Processing — Every check against the audio kept from before an update is checked again.** A
+  check is kept once it ran, so a subtitle checked before Tabularr's latest rules for the check could
+  keep a green check that the rules now read as a third of a second early, or Too few lines on a
+  subtitle in two languages. The update checks each kept subtitle again, from the audio Tabularr
+  already read where it kept it, and its New Subtitles row waits for that check.
+- **Processing — Keep Every Line keeps a line Sync to Audio moves before the start of the video.**
+  A sync that moved a subtitle earlier took out each line it would end before the video starts, such
+  as the Comment events that mark an episode's chapters at 0:00 or a spoken line in its first second,
+  though Keep Every Line says the sync takes out no line. Such a line is now kept at the start of the
+  video for its own length, and with Keep Every Line off it can be kept one by one like any other line.
+- **Library — A library scan leaves a person's file in a `.tmp` folder.** A scan deleted a file a
+  day old in a folder named `.tmp` when its file name held eight letters and digits the way Tabularr
+  names an unfinished output, such as `Show - S01E02.7be41a0c.mp4`, even when Tabularr had not
+  written it. A scan now deletes only the unfinished output of a file in the folder that holds the
+  `.tmp` folder, and leaves every other file where it is.
 - **Processing — Sync to Audio and New Subtitles check a subtitle whose every line shares time with
   another.** A subtitle in two languages, one that keeps each original line as a Comment event, or one
   with a credit on screen over the whole video was refused as having no spoken lines, at any shift. Such

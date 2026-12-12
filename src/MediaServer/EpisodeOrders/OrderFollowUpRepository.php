@@ -23,7 +23,9 @@ use App\Core\Utils\RowCast;
  * Keeps the series whose new order a media server did not show yet in
  * `runtime.mediaserver_order_follow_ups`. Each row is read again at the times of
  * {@see SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS} after the change, as an owed read of
- * a file is, and ends at the last of them. Everything here can be lost, because the series' other
+ * a file is, and ends at the last of them. A row's `waiting_json` holds the files that wait and
+ * whether the follow-up is stopped, see {@see OrderFollowUp}, because only the follow-up reads and
+ * the card's question about it need the mark. Everything here can be lost, because the series' other
  * reads still follow what the server shows.
  */
 class OrderFollowUpRepository
@@ -53,7 +55,7 @@ class OrderFollowUpRepository
                 ':guid'           => [$followUp->guid, SQLITE3_TEXT],
                 ':set_at'         => [DbClock::now(), SQLITE3_TEXT],
                 ':next_read_at'   => [self::nextReadAt(0), SQLITE3_TEXT],
-                ':waiting'        => [self::waitingText($followUp->waiting), SQLITE3_TEXT],
+                ':waiting'        => [self::waitingText($followUp->waiting, $followUp->stopped), SQLITE3_TEXT],
                 ':outcome_rest'   => [$followUp->outcomeRest, SQLITE3_TEXT],
                 ':outcome_kind'   => [$followUp->outcomeKind, SQLITE3_TEXT],
             ],
@@ -92,16 +94,19 @@ class OrderFollowUpRepository
     /** @param array<string, mixed> $row */
     private function followUpOf(int $connectionId, array $row): OrderFollowUp
     {
+        $kept = self::waitingOf(RowCast::string($row['waiting_json'] ?? null));
+
         return new OrderFollowUp(
             $connectionId,
             RowCast::int($row['media_title_id'] ?? null),
             RowCast::string($row['server_id'] ?? null),
             RowCast::string($row['guid'] ?? null),
             RowCast::int($row['reads'] ?? null),
-            self::waitingOf(RowCast::string($row['waiting_json'] ?? null)) ?? [],
+            $kept['files'],
             RowCast::string($row['outcome_rest'] ?? null),
             RowCast::string($row['outcome_kind'] ?? null),
             DbClock::parse(RowCast::string($row['set_at'] ?? null)) ?? 0,
+            $kept['stopped'],
         );
     }
 
@@ -159,9 +164,10 @@ class OrderFollowUpRepository
     }
 
     /**
-     * When each of these series is read again on each connection whose server does not show its new
-     * order yet, as a Unix time, by title and then by the connection's row id. A series with no
-     * follow-up is left out, so its server shows the new order, or its last read was made.
+     * When each of these series is read again on each connection whose server is still applying its
+     * new order, as a Unix time, by title and then by the connection's row id. A series with no
+     * follow-up is left out, so its server shows the new order, or its last read was made, and so is
+     * a stopped follow-up, whose server showed the same files otherwise at two reads in a row.
      *
      * @param list<int> $titleIds
      * @return Result<array<int, array<int, int>>>
@@ -174,7 +180,8 @@ class OrderFollowUpRepository
         $titles = SqlBoundList::in('media_title_id', array_values(array_unique($titleIds)), new SqlPlaceholderAllocator());
         /* sql-identifier: the bound list is a placeholder list of this method */
         $rows = $this->runner->fetchAll(
-            'SELECT media_title_id, connection_id, next_read_at FROM "runtime"."mediaserver_order_follow_ups" WHERE ' . $titles->sql,
+            'SELECT media_title_id, connection_id, next_read_at FROM "runtime"."mediaserver_order_follow_ups"
+              WHERE ' . $titles->sql . ' AND COALESCE(json_extract(CASE WHEN json_valid(waiting_json) THEN waiting_json END, \'$.stopped\'), 0) = 0',
             $titles->bindings,
             'episode order follow-ups of series',
             LogCategory::forClass(self::class),
@@ -208,12 +215,13 @@ class OrderFollowUpRepository
     }
 
     /**
-     * Notes one more read of a series with the files that still wait, and when the next read falls due.
+     * Notes one more read of a series with the files that still wait, whether the follow-up is stopped,
+     * and when the next read falls due.
      *
      * @param list<OrderWaitingFile> $waiting
      * @return Result<int>
      */
-    public function read(OrderFollowUp $followUp, array $waiting): Result
+    public function read(OrderFollowUp $followUp, array $waiting, bool $stopped = false): Result
     {
         $reads = $followUp->reads + 1;
 
@@ -223,11 +231,36 @@ class OrderFollowUpRepository
             [
                 ':reads'          => [$reads, SQLITE3_INTEGER],
                 ':next_read_at'   => [self::nextReadAt($reads), SQLITE3_TEXT],
-                ':waiting'        => [self::waitingText($waiting), SQLITE3_TEXT],
+                ':waiting'        => [self::waitingText($waiting, $stopped), SQLITE3_TEXT],
                 ':connection_id'  => [$followUp->connectionId, SQLITE3_INTEGER],
                 ':media_title_id' => [$followUp->titleId, SQLITE3_INTEGER],
             ],
             'note an episode order follow-up read',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Keeps the files that still wait after a read Set Episode Order makes before the first owed read,
+     * so that read compares with the read just before it, see {@see OrderFollowUps::readSoon()}. It
+     * counts no read and leaves the time of the next one, and it changes nothing once a counted read
+     * was made, because that read's files are the newer ones.
+     *
+     * @param list<OrderWaitingFile> $waiting
+     * @return Result<int>
+     */
+    public function keepWaiting(OrderFollowUp $followUp, array $waiting): Result
+    {
+        return $this->runner->execute(
+            'UPDATE "runtime"."mediaserver_order_follow_ups" SET waiting_json = :waiting
+              WHERE connection_id = :connection_id AND media_title_id = :media_title_id AND reads = :reads',
+            [
+                ':waiting'        => [self::waitingText($waiting, $followUp->stopped), SQLITE3_TEXT],
+                ':connection_id'  => [$followUp->connectionId, SQLITE3_INTEGER],
+                ':media_title_id' => [$followUp->titleId, SQLITE3_INTEGER],
+                ':reads'          => [$followUp->reads, SQLITE3_INTEGER],
+            ],
+            'keep the waiting files of an episode order follow-up',
             LogCategory::forClass(self::class),
         );
     }
@@ -275,7 +308,7 @@ class OrderFollowUpRepository
     }
 
     /** @param list<OrderWaitingFile> $waiting */
-    private static function waitingText(array $waiting): string
+    private static function waitingText(array $waiting, bool $stopped): string
     {
         $rows = array_map(static fn(OrderWaitingFile $file): array => [
             'remoteId' => $file->remoteId,
@@ -290,14 +323,29 @@ class OrderFollowUpRepository
             ],
         ], $waiting);
 
-        return Json::encodeStored($rows) ?? '[]';
+        return Json::encodeStored(['files' => $rows, 'stopped' => $stopped]) ?? '{"files":[],"stopped":false}';
+    }
+
+    /**
+     * The files a row keeps and whether its follow-up is stopped. A plain list of files, as a row kept
+     * before the stopped mark was stored holds, reads as a follow-up that is not stopped, and a row
+     * whose files do not read back whole holds none.
+     *
+     * @return array{files: list<OrderWaitingFile>, stopped: bool}
+     */
+    private static function waitingOf(string $text): array
+    {
+        $error = null;
+        $kept = Json::decodeStored($text, $error);
+        $stopped = is_array($kept) && ($kept['stopped'] ?? null) === true;
+        $rows = is_array($kept) && array_key_exists('files', $kept) ? $kept['files'] : $kept;
+
+        return ['files' => self::filesOf($rows) ?? [], 'stopped' => $stopped];
     }
 
     /** @return list<OrderWaitingFile>|null null when a file does not read back whole */
-    private static function waitingOf(string $text): ?array
+    private static function filesOf(mixed $rows): ?array
     {
-        $error = null;
-        $rows = Json::decodeStored($text, $error);
         if (!is_array($rows)) {
             return null;
         }

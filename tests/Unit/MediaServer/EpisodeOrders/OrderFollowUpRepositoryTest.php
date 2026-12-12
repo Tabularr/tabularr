@@ -52,6 +52,48 @@ final class OrderFollowUpRepositoryTest extends EpisodeOrderDatabaseTest
     }
 
     /**
+     * A follow-up whose server showed the same files otherwise at two reads in a row is left out of
+     * the series the card says Updating for, so the card counts the files, but it is still due, so
+     * the later owed reads look for the files.
+     */
+    public function testAStoppedFollowUpIsLeftOutOfTheNextReadsButStaysDue(): void
+    {
+        $file = new OrderWaitingFile('jf-1', new ServerEpisode('', 4, 1, 'tvdb://6142001', 'Swimming'), 'S04E01 Swimming');
+        $followUp = new OrderFollowUp(2, 1, 'server-a', 'show-guid', 0, [$file], '', '');
+        self::assertTrue($this->followUps()->owe($followUp)->isSuccess());
+        self::assertSame([1], array_keys($this->followUps()->nextReads([1])->getValue()));
+
+        self::assertTrue($this->followUps()->read($followUp, [$file], stopped: true)->isSuccess());
+        $this->exec("UPDATE runtime.mediaserver_order_follow_ups SET next_read_at = '2000-01-01 00:00:00'");
+
+        self::assertSame([], $this->followUps()->nextReads([1])->getValue());
+        $due = $this->followUps()->due(2)->getValue()[0] ?? self::fail('The follow-up is not due.');
+        self::assertTrue($due->stopped);
+        self::assertSame(['jf-1'], array_map(static fn(OrderWaitingFile $waiting): string => $waiting->remoteId, $due->waiting));
+        self::assertSame(1, $due->reads);
+    }
+
+    /**
+     * The reads Set Episode Order makes before the first owed read keep the files that still wait,
+     * so the first owed read compares with the read just before it, but they count no read and leave
+     * the time of the next one.
+     */
+    public function testKeepingTheWaitingFilesCountsNoRead(): void
+    {
+        $one = new OrderWaitingFile('jf-1', new ServerEpisode('', 4, 1, 'tvdb://6142001', 'Swimming'), 'S04E01 Swimming');
+        $two = new OrderWaitingFile('jf-2', new ServerEpisode('', 4, 2, 'tvdb://6142002', 'Diving'), 'S04E02 Diving');
+        $followUp = new OrderFollowUp(2, 1, 'server-a', 'show-guid', 0, [$one, $two], '', '');
+        self::assertTrue($this->followUps()->owe($followUp)->isSuccess());
+        $next = $this->db->querySingle('SELECT next_read_at FROM runtime.mediaserver_order_follow_ups');
+
+        self::assertTrue($this->followUps()->keepWaiting($followUp, [$two])->isSuccess());
+
+        self::assertSame($next, $this->db->querySingle('SELECT next_read_at FROM runtime.mediaserver_order_follow_ups'));
+        $kept = $this->followUps()->owedOf(2, [1])->getValue()[0] ?? self::fail('The follow-up is gone.');
+        self::assertSame([0, ['jf-2'], false], [$kept->reads, array_map(static fn(OrderWaitingFile $waiting): string => $waiting->remoteId, $kept->waiting), $kept->stopped]);
+    }
+
+    /**
      * The Episode Matching card asks {@see OrderFollowUpRepository::nextReads()} which of its series
      * a server is still applying a new order to, so the read stays on this one table, which holds a
      * row only while a read is owed and forgets it within 15 minutes. It reads no other table and
@@ -59,7 +101,8 @@ final class OrderFollowUpRepositoryTest extends EpisodeOrderDatabaseTest
      */
     public function testTheNextReadsOfTheCardsSeriesReadOnlyTheFollowUps(): void
     {
-        $plan = $this->db->query('EXPLAIN QUERY PLAN SELECT media_title_id, connection_id, next_read_at FROM "runtime"."mediaserver_order_follow_ups" WHERE media_title_id IN (1, 2, 3)');
+        $plan = $this->db->query('EXPLAIN QUERY PLAN SELECT media_title_id, connection_id, next_read_at FROM "runtime"."mediaserver_order_follow_ups"
+            WHERE media_title_id IN (1, 2, 3) AND COALESCE(json_extract(CASE WHEN json_valid(waiting_json) THEN waiting_json END, \'$.stopped\'), 0) = 0');
         self::assertNotFalse($plan);
         $details = [];
         while (($row = $plan->fetchArray(SQLITE3_ASSOC)) !== false) {

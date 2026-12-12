@@ -289,7 +289,9 @@ final readonly class SubtitleSpeechSyncStep
      * video lacks, which has no place between the lines around it, is `placed` while it is kept,
      * so its row is marked and offers Take Out. Any other kept line is `every` while Keep Every
      * Line keeps it, with no choice of its own, and `kept` when a person kept it, which offers
-     * Take Out. A line still taken out is `can_keep`, or `can_place` when it has no place, and
+     * Take Out. A line the check would end before the video starts is one it takes out too, and
+     * it is kept at the start of the video. A line still taken out is `can_keep`, `can_hold` when
+     * the check would end it before the video starts, or `can_place` when it has no place, and
      * offers Keep.
      *
      * @param list<SpeechRow> $rows
@@ -302,12 +304,14 @@ final readonly class SubtitleSpeechSyncStep
             return $rows;
         }
         $spans = SpeechKeptLines::spans($cues);
+        $out = array_flip($checked->takenOutOf($spans));
         foreach ($rows as $i => $row) {
             $line = $row['n'];
             $rows[$i]['keep'] = match (true) {
-                !$checked->takesOut($line) => '',
+                !isset($out[$line]) => '',
                 $written?->isPlaced($line) === true && !$row['removed'] => 'placed',
                 !$row['removed'] => $keepEvery ? 'every' : 'kept',
+                $checked->partOf($line) !== null => 'can_hold',
                 $checked->keeping([$line], $spans)->isPlaced($line) => 'can_place',
                 default => 'can_keep',
             };

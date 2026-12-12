@@ -105,6 +105,56 @@ final class TempDirectoryNames
         return preg_match('/\.(?=[0-9]*[a-f])[0-9a-f]{8}(?:\.|$)/', $name) === 1;
     }
 
+    /**
+     * The names among `$names` of the files whose output `$candidate` is named as, which are none
+     * when it is no output of theirs. Tabularr names an output after the file it is made from, as
+     * {@see OutputTempPathProvider} does: the file's name without its extension, a
+     * {@see uniqueSegment()}, and the rest, such as the output's extension. A copy to another disk
+     * is staged under the file's whole name and a segment, as {@see FileTransfer} stages it. Both
+     * are cut to fit as {@see FittedFileName::fit()} cuts them. A person's file named the same way
+     * matches only when a file in `$names` has the name it would be made from. A segment followed by
+     * more than one extension is part of a file's own name, and a name whose last two parts could
+     * both be a segment is tried both ways.
+     *
+     * @param list<string> $names The names in the folder that holds the output temp directory.
+     * @return list<string>
+     */
+    public static function sourcesOfAppOutput(string $candidate, array $names): array
+    {
+        // An output name ends with the segment and at most one extension, so a segment that more
+        // follows is part of a file's own name.
+        if (preg_match_all('/\.(?=[0-9]*[a-f])[0-9a-f]{8}(?=(?:\.[^.]*)?$)/', $candidate, $segments, PREG_OFFSET_CAPTURE) < 1) {
+            return [];
+        }
+        $byStem = [];
+        foreach ($names as $name) {
+            $byStem[pathinfo($name, PATHINFO_FILENAME)][] = $name;
+        }
+        $byName = array_fill_keys($names, true);
+        $sources = [];
+        foreach ($segments[0] as [, $offset]) {
+            $stem = substr($candidate, 0, $offset);
+            $suffix = substr($candidate, $offset);
+            $staged = strlen($suffix) === 9;
+            $sources = [...$sources, ...($byStem[$stem] ?? [])];
+            if ($staged && isset($byName[$stem])) {
+                $sources[] = $stem;
+            }
+            // A name cut to fit ends its stem with a tilde and eight hex of the whole stem's hash,
+            // so only the names that fit to the candidate are its sources.
+            if (preg_match('/~[0-9a-f]{8}$/', $stem) === 1) {
+                foreach ($names as $name) {
+                    if (FittedFileName::fit('', pathinfo($name, PATHINFO_FILENAME), $suffix) === $candidate
+                        || ($staged && FittedFileName::fit('', $name, $suffix) === $candidate)) {
+                        $sources[] = $name;
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique($sources));
+    }
+
     /** True when a name is one a copy to another disk is staged under, which ends with a {@see uniqueSegment()}. */
     public static function isStagingCopyName(string $name): bool
     {

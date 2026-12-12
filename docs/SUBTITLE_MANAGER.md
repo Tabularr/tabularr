@@ -619,6 +619,16 @@ another part's line comes after, and the offset and factor ranges above.
   itself starts after the next part's first line, and then the placed line still waits for it. `takenOut()` lists the
   numbers a change takes out, and `SubtitleRetiming::$takenOut` the numbers a retime took out,
   which count among its removed cues.
+- A line the change would end at or before the start of the video, in milliseconds or in the
+  hundredths ASS writes, is taken out too, as Basic Sync takes it out, and
+  `SubtitleSyncChange::takenOutOf()` lists it with the lines no part covers. Keep Every Line, or a
+  person's Keep, holds it at the start for its own length (`keeping()`, `isHeldAtStart()`), so a
+  sync that moves an episode's first lines, such as the Comment events that mark its chapters at
+  0:00, earlier than the video starts takes none of them out. A held line makes no join, so no line
+  of an earlier part ends where it starts, and an SRT or WebVTT file is written in the order its
+  cues start whenever a held line starts before a line above it. The step offers Keep for such a
+  line as `can_hold`, whose tooltip says it is kept at the start. Offset and Speed has no Keep Every
+  Line, so its offset still removes a cue that would end before the video starts.
 - `SpeechJoins::inOrder()` mends the parts `SpeechAligner` answers with: where two neighboring
   parts cross, the few lines of one part on the wrong side of the join move to the other part,
   never across a disc break, and no line is taken out.
@@ -638,6 +648,15 @@ another part's line comes after, and the offset and factor ranges above.
   matches its key before it asks for a profile, so no video is read again for a check that nothing
   shows. Read Audio for Subtitle Checks takes batch after batch of `SpeechChecks::RUN_BATCH` checks
   while each batch settles a full one, so such a backlog is checked in one run.
+- A check is settled once and kept until its subtitle or its video changes, so a change to how a
+  check reads or judges the lines leaves every kept check with the old rule's verdict, such as a
+  green check on a subtitle the new rule reads early. Such a change comes with a runtime step that
+  sets every kept check to wait again. `R114KeptSpeechChecksMeetTodaysRules` does it for the
+  verdict that lines up only the spoken lines within a quarter of a second, for ASS Comment events,
+  and for subtitles whose every line shares time with another: every kept check waits with the audio
+  track and the speeds it tried, a check of a video that is gone or changed is taken away, and every
+  New Subtitles row of a kept check is read again, all in one transaction. A waiting check shows no
+  green check, and the rows wait for Read Audio for Subtitle Checks as a new subtitle does.
 - `SubtitleRetimer` moves each line by its own part, and an ASS event's override lengths by its
   part's factor. A line of one part that would run past the earliest start of a later part ends
   there, so the written file never overlaps a join. A line that would still start at or before a
