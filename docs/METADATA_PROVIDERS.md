@@ -1636,6 +1636,32 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   match opens when a person asks to change it. A merge that fails puts the matches back, and the
   dialog says why each request of it failed.
 
+### The rules of an Episode Matching card
+
+These are the owner's rules for the card, and every change to the card, its panels, its dialogs,
+and the tasks they start keeps each of them.
+
+- Matching serves every metadata provider, every kind of order each one has, and every media
+  server, Plex, Jellyfin, and Emby alike. Tabularr stays settable to any order a provider lists,
+  TheTVDB's Aired order included, and an order a server lists stays settable for as long as the
+  server lists it, whatever its date.
+- A panel under the season table is about its card's order only. It never names another order,
+  never carries a button that sets or writes another order, and never repeats what the season table
+  or a warning above it already shows, counts included, because the table and the warning say it
+  once. `EpisodeOrderCardRulesTest` draws the panels of every order of many cards and fails when a
+  panel breaks one of these.
+- A server's cell says All correct only when the server shows every file on disk as the right
+  episode, and what Tabularr cannot tell is Not known, never right and never wrong.
+- A task fails rather than give a result the person would not want, so a correct result matters
+  and a smaller count does not.
+- Tabularr never reads every account or every item of a server on a page load or a preview,
+  because those reads are slow.
+- The page stays where the person left it. A dialog, a task's live update, and a result change only
+  what changed, and a dialog closes back to the same card, scroll, and open folds.
+- Text a person reads is understood on first reading and says only what the person needs there.
+- Tabularr never marks a match Sure on the file names alone, and never renames a file under Sonarr
+  by itself.
+
 ### Stored groups
 
 Sorting every series of a large library into its group reads most of the database, and the top
