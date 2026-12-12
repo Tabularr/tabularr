@@ -10,8 +10,9 @@ use App\Web\Presenters\ModalChrome;
 /**
  * The side by side list of a series in one episode order, in a dialog. It opens blank, and the body
  * draws itself again when a person chooses an order or answers for a file. Compare Episodes changes
- * no order, so its footer holds Close alone: an order is changed on the series' card, by clicking
- * the order's name and choosing an action in a panel below the table.
+ * no order, so it has no footer and closes from its header's X and Escape, as a dialog that only
+ * shows something does: an order is changed on the series' card, by clicking the order's name and
+ * choosing an action in a panel below the table.
  *
  * @var int $titleId
  * @var ModalArt|null $art The series' artwork, or null for the plain header.
@@ -38,9 +39,6 @@ $art = ($art ?? null) instanceof ModalArt ? $art : null;
         <?php endif; ?>
         <div class="modal-body modal-body--scrollable" id="episode-compare-body">
             <?php require __DIR__ . '/episode-compare-body.php'; ?>
-        </div>
-        <div class="modal-footer" id="episode-compare-footer">
-            <button type="button" class="btn btn--ghost" data-action="modal.remove">Close</button>
         </div>
     </div>
 </div>

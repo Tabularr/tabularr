@@ -569,8 +569,8 @@ All notable changes to this project are documented here. The format follows
 - **UI — Compare Episodes opens on no order and changes no order.** It opens with an empty order
   box from every button, the one beside Hide on an Episode Matching card and the one in the Task
   Monitor included, lists each order by its name alone, and shows the files once you choose an
-  order. Its footer holds only Close, because an order is changed on the series' card, by clicking
-  the order's name and choosing an action in a panel below the table.
+  order. It has no footer and closes from its header, because an order is changed on the series'
+  card, by clicking the order's name and choosing an action in a panel below the table.
 - **UI — Rename in Sonarr stands beside the warning of files named for other episodes.** The
   warning on an Episode Matching card has Rename in Sonarr beside it whenever it shows, and the
   Sonarr panel below the table offers only Open in Sonarr.

@@ -1422,7 +1422,7 @@ because a Jellyfin or Emby server that shows that order names the episode by it.
   refreshed lists none of TMDB's. `episode_order_read_at` says when Tabularr last read the order
   Plex shows the show in, written apart from the row's values so a sync that reads the same order
   journals no change. Compare Episodes asks no media server anything and changes no order, in
-  Tabularr or on a server: its footer holds Close alone, because an order is changed on the
+  Tabularr or on a server: it has no footer, because an order is changed on the
   series' card, by clicking the order's name and choosing an action in a panel below the table.
 - The 180 days reach the orders of both providers, because TVDB's rows take the rules TMDB's terms
   set, as [How long provider data is kept](#how-long-provider-data-is-kept) says.

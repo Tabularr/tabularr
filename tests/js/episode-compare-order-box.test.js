@@ -36,7 +36,7 @@ describe("Compare Episodes", () => {
     it("asks for nothing when a task ends or Tabularr's order of the series moves", () => {
         document.body.innerHTML = `<div class="modal-backdrop" id="episode-compare-modal"><div class="modal-body" id="episode-compare-body">
             <div id="eo-order-pick" class="eo-order-pick" data-combo="${orderCombo()}" hx-get="/partials/title/7/episode-compare?body=1"></div></div>
-            <div class="modal-footer" id="episode-compare-footer"><button data-action="modal.remove">Close</button></div></div>`;
+            </div>`;
         initComboboxAuto();
         const fetched = vi.spyOn(globalThis, "fetch");
 

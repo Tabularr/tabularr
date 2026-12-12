@@ -6,7 +6,7 @@
  * dialog and leaves its list as it was.
  *
  * Compare Episodes changes no order, so nothing here sets one, and nothing is drawn again when a
- * task ends: its footer holds Close alone.
+ * task ends: it has no footer, and it closes from its header.
  */
 import {registerActions} from "app/actions";
 import {getComboboxFromElement, initComboboxAuto} from "app/combobox";

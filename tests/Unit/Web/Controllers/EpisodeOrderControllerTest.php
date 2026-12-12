@@ -435,9 +435,9 @@ final class EpisodeOrderControllerTest extends TestCase
 
     /**
      * Every Compare Episodes opens the same way: with no order asked for, it asks for none, and the
-     * dialog's footer holds Close alone, because Compare Episodes changes no order.
+     * dialog has no footer and closes from its header, because Compare Episodes changes no order.
      */
-    public function testCompareEpisodesOpensOnNoOrderWithCloseAlone(): void
+    public function testCompareEpisodesOpensOnNoOrderWithNoFooter(): void
     {
         $blank = ['title' => 'Series 1', 'service' => '', 'provider' => '', 'value' => '', 'lines' => [self::line()], 'rows' => [], 'free' => [], 'held' => [], 'answered' => false];
         $orders = self::createMock(EpisodeOrderReview::class);
@@ -447,7 +447,8 @@ final class EpisodeOrderControllerTest extends TestCase
 
         self::assertStringContainsString('role="dialog"', $body);
         self::assertStringNotContainsString('<table', $body, 'No file shows until an order is chosen.');
-        self::assertMatchesRegularExpression('~<div class="modal-footer" id="episode-compare-footer">\s*<button type="button" class="btn btn--ghost" data-action="modal.remove">Close</button>\s*</div>~', $body);
+        self::assertStringNotContainsString('modal-footer', $body, 'A dialog that only shows something closes from its header.');
+        self::assertStringContainsString('data-action="modal.remove"', $body);
         foreach (['Set in Tabularr', 'Set in Plex', 'Set in Jellyfin', 'Set in Emby', 'undo-use', 'use-order', 'set-in-server'] as $gone) {
             self::assertStringNotContainsString($gone, $body, 'Compare Episodes changes no order: ' . $gone);
         }
