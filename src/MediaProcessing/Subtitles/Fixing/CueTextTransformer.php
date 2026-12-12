@@ -159,10 +159,11 @@ final class CueTextTransformer
             '/(?<=\S)(?<!\})(<(?:i|b)>)/ium' => ' $1',
             '/(<\/(?:i|b)>)(?=\S)/ium'       => '$1 '], FixRule::SpaceAroundTags, $config, $rules);
 
-        // Add space in parentheses
+        // A space before and after a bracket or a parenthesis, and none inside an override code,
+        // where a space would change the code, as in {\pos (320,50)}.
         $text = $this->applyReplacements($line, $text, [
-            '/(?<!<i>|\})(?<=\S)(\[|\()/ium'             => ' $1',
-            '/(\]|\))(?=\S)(?!<\/i>|\{|[[:punct:]])/ium' => '$1 '], FixRule::SpaceAroundBrackets, $config, $rules);
+            OverrideCodes::skipping('/(?<!<i>|\})(?<=\S)(\[|\()/ium')             => ' $1',
+            OverrideCodes::skipping('/(\]|\))(?=\S)(?!<\/i>|\{|[[:punct:]])/ium') => '$1 '], FixRule::SpaceAroundBrackets, $config, $rules);
 
         // Remove space in ASS tags
         $text = $this->applyReplacements($line, $text, [
