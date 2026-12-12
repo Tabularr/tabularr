@@ -27,6 +27,12 @@ final class FolderColumnValues
      */
     private const array FOLDER_WORDS = ['file.file_type' => 'Folder'];
 
+    /**
+     * The name a partial gives the files it reads, so its statement holds their SELECT once, also
+     * where a MediaInfo column reads the tracks of only those files.
+     */
+    private const string FILES = 'folder_files';
+
     /** The word every folder row shows in a column, or null where a folder shows what its files share. */
     public static function folderWord(string $columnKey): ?string
     {
@@ -74,7 +80,7 @@ final class FolderColumnValues
         return match (TitleColumnValues::totalOf($columnKey)) {
             'size' => 'SELECT d, COUNT(1) AS cnt, SUM(size) AS v FROM (' . $filesSql . ') GROUP BY d',
             'duration' => self::durationSql($filesSql),
-            default => self::ofPartialSql($columnKey, self::partialSql($columnKey, $filesSql, $narrow)),
+            default => self::named($filesSql, self::readsTracksOf($columnKey, $narrow)) . self::ofPartialSql($columnKey, self::readSql($columnKey, $narrow)),
         };
     }
 
@@ -84,18 +90,45 @@ final class FolderColumnValues
      * and one file of it `r`. {@see ofPartialSql()} takes the value from one, or from several put
      * together.
      *
+     * The files are named once in its WITH clause, so the tracks of only those files are read
+     * without a second copy of their SELECT, which SQLite 3.45 refused as too deep under a filter
+     * on a person.
+     *
      * @param bool $narrow whether the files are a small part of the library, so only their tracks are read
      */
     public static function partialSql(string $columnKey, string $filesSql, bool $narrow): string
     {
-        [$value, $sorted, $tracks] = self::valueOf($columnKey, $narrow ? $filesSql : '');
+        return self::named($filesSql, self::readsTracksOf($columnKey, $narrow)) . self::readSql($columnKey, $narrow);
+    }
+
+    /**
+     * The WITH clause that names the files, which leads the statement so their SELECT is nested
+     * least. A statement that reads them twice, for their rows and for the tracks of only them,
+     * has them worked out once into a table, which takes half the time under a filter on a person.
+     * Read once, they stay part of the statement, so a sort over the whole library copies no file.
+     */
+    private static function named(string $filesSql, bool $readTwice): string
+    {
+        return 'WITH ' . self::FILES . ' AS ' . ($readTwice ? 'MATERIALIZED ' : '') . '(' . $filesSql . ') ';
+    }
+
+    /** Whether a column's value reads the tracks of only the named files, which reads them a second time. */
+    private static function readsTracksOf(string $columnKey, bool $narrow): bool
+    {
+        return $narrow && TitleColumnValues::isTrackColumn($columnKey);
+    }
+
+    /** A partial's SELECT of the files its WITH clause names. */
+    private static function readSql(string $columnKey, bool $narrow): string
+    {
+        [$value, $sorted, $tracks] = self::valueOf($columnKey, $narrow);
         $counted = static fn(string $sql): string => "CASE WHEN x.k THEN {$sql} END";
 
         // The LIMIT keeps the condition and the value from being worked out again in each aggregate.
         return 'SELECT x.d AS d, COUNT(1) AS cnt, SUM(x.k) AS n, COUNT(' . $counted('x.v') . ') AS c, MIN(' . $counted('x.v') . ') AS a, MAX(' . $counted('x.v') . ') AS b,'
             . ' MIN(' . $counted('x.o') . ') AS o, MIN(x.id) AS r'
             . ' FROM (SELECT p.id AS id, p.d AS d, ' . self::countedSql() . " AS k, {$value} AS v, {$sorted} AS o"
-            . ' FROM (' . $filesSql . ') p LEFT JOIN media_items i ON i.id = p.item' . $tracks . ' LIMIT -1) x GROUP BY x.d';
+            . ' FROM ' . self::FILES . ' p LEFT JOIN media_items i ON i.id = p.item' . $tracks . ' LIMIT -1) x GROUP BY x.d';
     }
 
     /** A SELECT of each folder, its files, and its value, from a partial. */
@@ -128,13 +161,13 @@ final class FolderColumnValues
     /**
      * One file's value of a column, what it sorts by, and the join of its tracks or "".
      *
-     * @param string $filesSql the files whose tracks are read, or "" for every file's
+     * @param bool $narrow whether only the tracks of the named files are read, rather than every file's
      * @return array{string, string, string}
      */
-    private static function valueOf(string $columnKey, string $filesSql): array
+    private static function valueOf(string $columnKey, bool $narrow): array
     {
         if (TitleColumnValues::isTrackColumn($columnKey)) {
-            $tracks = TitleColumnValues::tracksSql($columnKey, $filesSql === '' ? '' : ' WHERE k.media_file_id IN (SELECT id FROM (' . $filesSql . '))');
+            $tracks = TitleColumnValues::tracksSql($columnKey, self::readsTracksOf($columnKey, $narrow) ? ' WHERE k.media_file_id IN (SELECT id FROM ' . self::FILES . ')' : '');
 
             return ['r.v', 'r.o', ' LEFT JOIN (' . $tracks . ') r ON r.f = p.id'];
         }

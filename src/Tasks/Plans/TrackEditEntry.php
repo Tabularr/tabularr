@@ -20,6 +20,11 @@ namespace App\Tasks\Plans;
  * {@see $repeatCheck} is set on a file a schedule's or a trigger's launch changes once while its
  * presets never settle, so the worker asks the repeat guard again just before it edits the file,
  * and it is null for every other file.
+ *
+ * {@see $fastRead} is true when the launch planned the file from a fast MediaInfo read that can
+ * hide a value a recipe reads, so the worker never applies the plan, because it can name the wrong
+ * track: the run either leaves the file to wait for its Detailed MediaInfo, or finds it read since
+ * and asks for a new plan.
  */
 final readonly class TrackEditEntry implements PlanEntryInterface
 {
@@ -37,6 +42,7 @@ final readonly class TrackEditEntry implements PlanEntryInterface
         public array  $unsettledPresets = [],
         public ?TrackEditPresetSkip $presetSkip = null,
         public ?TrackEditRepeatCheck $repeatCheck = null,
+        public bool $fastRead = false,
     ) {}
 
     #[\Override]

@@ -47,6 +47,12 @@ final class HeldConfigRemoval
         }
         $affectedCount = $affected->getValue();
         $liveCount = $liveTotal->getValue();
+        // The sync writes the count of the files first and the live total after it, so a start
+        // stopped between the two leaves a count without its total, which holds the libraries.
+        if ($affectedCount !== null && $affectedCount > 0 && $liveCount === null) {
+            return Result::databaseFailure('The record of the removal that the Bulk Delete Guard holds back is missing the number of files in your libraries, so the libraries stay on hold.', LogLevel::Warning)
+                ->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
+        }
         if ($affectedCount === null || $liveCount === null || $affectedCount <= 0) {
             return Result::successWithNullableObject(null, BulkDeletionAssessment::class, 'No removal is held.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }

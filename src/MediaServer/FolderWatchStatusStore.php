@@ -43,9 +43,12 @@ class FolderWatchStatusStore
     public function recordJellyfin(int $connectionId, PathMapper $mapper, ?array $libraries): void
     {
         // Library paths that cannot be read say nothing about which libraries are the
-        // server's, so the status found earlier stays.
+        // server's, so the status is Unknown, as it is when the server's libraries cannot be
+        // read. A status found earlier would read as what this check found, and Test Connection
+        // answers with it.
         $paths = $this->libraryPathPolicy(__METHOD__)?->pathsFor($connectionId);
         if ($paths === null) {
+            $this->record($connectionId, FolderWatchStatus::Unknown);
             return;
         }
         $states = [];

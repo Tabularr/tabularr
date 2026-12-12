@@ -71,6 +71,7 @@ $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instructi
             $availableVersion = Cast::toString($row['availableVersion'] ?? '');
             $resolvedPath = Cast::toString($row['resolvedPath'] ?? '');
             $missing = Cast::toString($row['missing'] ?? '');
+            $empty = Cast::toString($row['empty'] ?? '');
             $runnable = !empty($row['runnable'] ?? false);
             $actionable = !empty($row['actionable'] ?? false);
             $providedBySystem = !empty($row['providedBySystem'] ?? false);
@@ -111,6 +112,10 @@ $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instructi
                             <?= Badge::html($badgeText, $badgeTone, icon: $badgeIcon, attributes: $badgeAttributes) ?>
                         <?php endforeach; ?>
                     </span>
+                    <?php if (!$runnable && $empty !== ''): ?>
+                        <?php /* A program an antivirus emptied is there, so it is not among the programs Tabularr cannot find. */ ?>
+                        <span class="settings-row-desc">These programs are empty files, so they cannot run: <?= ViewEscape::escape($empty) ?>.</span>
+                    <?php endif; ?>
                     <?php if (!$runnable && $missing !== ''): ?>
                         <?php /* What is missing is a sentence under the name rather than words in the chip, because a chip holds a short label. */ ?>
                         <span class="settings-row-desc">Tabularr cannot find these programs: <?= ViewEscape::escape($missing) ?>.</span>

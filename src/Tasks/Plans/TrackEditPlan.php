@@ -76,7 +76,7 @@ final readonly class TrackEditPlan implements PlanInterface
      */
     private static function parseEntry(array $raw, int $index, bool $diagnosis): Result
     {
-        $allowed = ['media_file_id', 'path', 'container', 'tracks', 'source', 'unsettled_presets', 'preset_skip', 'repeat_check'];
+        $allowed = ['media_file_id', 'path', 'container', 'tracks', 'source', 'unsettled_presets', 'preset_skip', 'repeat_check', 'fast_read'];
         foreach (array_keys($raw) as $key) {
             if (!is_string($key) || !in_array($key, $allowed, true)) {
                 return Result::invalidArgumentFailure("[TrackEditPlan] Unknown entry key at $index.", LogLevel::Notice);
@@ -147,7 +147,12 @@ final readonly class TrackEditPlan implements PlanInterface
             $repeatCheck = $parsedCheck->getValue();
         }
 
-        return Result::successWithObject(new TrackEditEntry($mediaFileId, $path, $container, $tracks, $source->getValue(), $unsettled, $presetSkip, $repeatCheck));
+        $fastRead = $raw['fast_read'] ?? false;
+        if (!is_bool($fastRead)) {
+            return Result::invalidArgumentFailure("[TrackEditPlan] Entry $index has an invalid fast read mark.", LogLevel::Notice);
+        }
+
+        return Result::successWithObject(new TrackEditEntry($mediaFileId, $path, $container, $tracks, $source->getValue(), $unsettled, $presetSkip, $repeatCheck, $fastRead));
     }
 
     /**

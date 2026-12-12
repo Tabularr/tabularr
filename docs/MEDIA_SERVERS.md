@@ -362,10 +362,12 @@ check all read it.
 
 Library paths that cannot be read are no answer, never paths that name no server, because
 `LibraryPathCache::getAll()` returns the failure and keeps only a read that worked. A sync then
-fails the connection's pass before it reads the server, so it writes no row and neither clears nor
-records the no-match verdict. The owed reads end, record, and move no row, the folder watch status
-keeps what it found earlier, the no-match health check shows its Not checked row, and a scan leaves
-no media server out.
+ends the connection's pass before it reads the server, as a paused pass ends, so it writes no row,
+neither clears nor records the no-match verdict, and the sync task's result says that Tabularr could
+not read its library paths. The next sync reads the paths again. The owed reads end, record, and
+move no row, the folder watch status turns Unknown, as it does when the server's libraries cannot be
+read, because a status found earlier would read as what Test Connection found, the no-match health
+check shows its Not checked row, and a scan leaves no media server out.
 
 A check mark is the user's permission. The server's own library folders still narrow it, because one
 path can be held only in part by a server: a library path `Videos` can hold `Videos/Movies` on
@@ -1333,7 +1335,18 @@ while another step shows, so Back keeps its scroll and every check and choice.
   keeps the stored GUID, slug, titles, and year while Plex gives a new `plex://` GUID with a new title
   or a new year and the same IDs, and `stillHolds()` then sees the move. The year counts because a
   remake often carries its original's title, so a move between the two changes only the GUID and
-  the year. A new GUID under the same title, year, and IDs is written, as when Plex gives a show a
+  the year. Plex also gives the same show a new GUID, and where its year changes with it, the write
+  looks the same, so a sync settles it after the write: `SameShowCheck` reads the list of the order
+  the show follows from Plex's metadata service for the new GUID, and where
+  `EpisodeOrderPlanner::listsKnownEpisodes()` finds in it the episode IDs of the files Tabularr
+  knows, of at least three files, the row takes the new GUID, slug, titles, and year
+  (`MediaServerTitleRepository::takeShow()`), and the changes Tabularr made and the follow-ups it owes
+  under the old GUID move with them, so `stillHolds()`, the run and its follow-up reads, Refresh in
+  Plex, and the `.plexmatch` tasks all read the series by the new GUID. Where the list holds none of
+  them, fewer than three files are known, or Plex gives no list, the row keeps what it held and the
+  series stays refused with its Fix Match step. Only a sync makes that read, and only for an item
+  whose GUID the write held back (`MediaServerTitleRepository::keptGuid()`), so a page load or a
+  preview never does. A new GUID under the same title, year, and IDs is written, as when Plex gives a show a
   new GUID of its own, so a sync does not see a move between two shows of one title and one year,
   and `EpisodeOrderPlanner::plan()` sees it instead: the list of an order a Plex server reads for
   the show is the new show's, and `EpisodeOrderPlanner::listsAnotherShow()` refuses the series where

@@ -2794,6 +2794,15 @@ All notable changes to this project are documented here. The format follows
   checkout started with the system's PHP, because the read that picks the provider whose cast a title
   shows named the title inside an `ORDER BY`, which SQLite 3.50 and earlier refuse. The read now
   picks the provider in a form SQLite 3.45 accepts, and the runtimes Tabularr ships run SQLite 3.54.1.
+- **UI — A person filter and the Actors column's folder value work on an older SQLite.** A filter on a
+  person, such as Actors is not empty, and the Actors column's value on a folder row in Folder view
+  could fail on SQLite 3.45 with "parser stack overflow", because the rule that picks whose cast a title
+  shows read the saved Metadata Priority 17 times. It now reads it once.
+- **UI — Folder rows show their values under a person filter on an older SQLite.** With a filter on a
+  person and Show Folder Values on, the folder rows of Folder view showed no values on SQLite 3.45, which
+  refused the statement of a MediaInfo column such as Video Codec with "parser stack overflow". That
+  statement now works the folders' files out once, so a page of such values also loads in about half
+  the time under a filter on a person.
 - **Processing — Fix keeps the words after a half-written tag on screen.** A cue with an `<i` or a
   `</i` that has no `>` of its own, before a later `>`, lost the words between the two when Restyle
   Punctuation and Capitals removed an underline or a font tag between them, or a repair removed a brace
@@ -2844,6 +2853,15 @@ All notable changes to this project are documented here. The format follows
   says that Plex matches the series to another show, with the step in Plex if that show is wrong.
   Before, a rematch to a show with the same title and year kept the old show's IDs and the order was
   set on the wrong show.
+- **Processing — Set Episode Order works again on a series Plex gives a new ID of the same show.**
+  When Plex gave a series a new ID with another year, Tabularr kept the old ID and refused the
+  series as matched to another show. A sync of Plex now reads the list of the series' order for the
+  new ID, and where it holds the episodes of the files Tabularr knows, Tabularr takes the new ID,
+  title, and year, so the order can be set and undone again.
+- **Docs — The manual says that a match Sonarr's episode title or air date confirms counts as
+  known.** The help for a media server's All correct cell and the Set Episode Order in Media Servers
+  page now say that Tabularr knows a file's episode when Sonarr's episode title or air date for it
+  agrees with TMDB's or TVDB's, although Sonarr took the episode from the number in the file name.
 - **UI — The overview counts every episode your media servers show wrong.** The Media Server Matching
   card now counts the files you hid and the files a server shows as no episode, and says so.
 - **UI — An Episode Matching card is drawn again after Rename in Sonarr.** The card kept its
@@ -2911,6 +2929,11 @@ All notable changes to this project are documented here. The format follows
   Tools still said the tool was ready and up to date and offered no Install button, and Settings →
   Status listed no problem, until a setting was saved. Both now say the tool is not available as soon
   as its program is gone or empty, and the Install button puts it back.
+- **Tasks — Tabularr no longer runs a media tool program that was emptied after it was checked.** A
+  program on the system path or at a path typed in Settings → Media Tools that an antivirus emptied
+  still counted as the tool until a setting was saved. It is now checked again as soon as its size or
+  date changes. Settings → Status and Settings → Media Tools call a program that is there but empty an
+  empty file, and a copy Tabularr installed that lost a program names the programs missing from it.
 - **Connections — A failed read of the media managers' library paths is never kept.** When the
   library paths linked to Sonarr, Radarr, or Lidarr did not read, Tabularr kept the empty answer until
   something changed, as if no media manager covered a library. The next read now asks again, the
@@ -2918,8 +2941,9 @@ All notable changes to this project are documented here. The format follows
 - **Connections — Library paths that cannot be read are never taken for no library path.** When the
   library paths did not read, a media server sync went on as if no path named the server, which
   cleared the warning that a server matched no files, and the owed reads ended the files they were
-  waiting on. A sync now fails its run and says why on the Events page, the owed reads and the folder
-  monitoring status stay as they were, and Settings → Status shows the media server check as Not checked.
+  waiting on. A sync now reads nothing from that server and its result says that Tabularr could not
+  read its library paths, the owed reads stay as they were, the folder monitoring status is unknown,
+  and Settings → Status shows the media server check as Not checked.
 - **Diagnostics — The Storage section says when the Trash size could not be read.** A folder size
   measurement that Tabularr could not read showed the Trash as not measured yet. The Trash tile and
   the line under the tiles now say it could not be read, as the Health section's row above them does.
@@ -2927,6 +2951,19 @@ All notable changes to this project are documented here. The format follows
   with a track that carries no duration counted as one whose every track ends with the video. The
   summary now says every track that has a duration does, and the task monitor lists the file under
   Blocked.
+- **Tasks — Edit Tracks never applies a plan made from a fast MediaInfo read.** Edit Tracks plans its
+  edit when the run starts, so a run a trigger started, and Read Detailed MediaInfo and Run Again,
+  read a file in detail and then applied the plan made from its fast read, which could remove a
+  DTS-HD Master Audio track that the fast read stored as DTS. Such a run now reads the file in detail
+  before it plans, and a file whose plan came from a fast read is left unedited with a line that says
+  to run Edit Tracks on it again.
+- **Diagnostics — The Trash size check says when it has no measurement to judge by.** With a warning
+  size set, a Trash folder that was never measured, and a measurement that stopped short under the
+  warning size, showed nothing on Settings → Status. Each now shows a gray Not checked row, which for
+  a folder never measured points at Measure Now.
+- **Library — A Bulk Delete Guard record that was only partly written keeps the libraries on hold.**
+  A record of a held removal that lacked the library's file count read as no hold. The libraries now
+  stay on hold, and Settings → Status shows the guard as Not checked.
 - **Processing — Fix keeps two words apart when it repairs a brace between them.** An override tag
   that nothing closes right after a word, as in `now{\an8 go`, a stray brace beside a tag, and an empty
   pair of brackets between two words, as in `Hello[ ]there`, now leave the space that parted the words,

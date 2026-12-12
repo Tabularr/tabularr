@@ -7,12 +7,13 @@ namespace App\Tasks\User\Convert;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
-use App\MediaInfo\DetailedMediaInfoField;
+use App\Library\FileUse\FileUseCause;
 use App\MediaInfo\DetailedMediaInfoNeed;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -21,6 +22,7 @@ use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
 use App\Tasks\Batch\Contracts\PlansAtRunStartInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
+use App\Tasks\Batch\DetailedMediaInfoCheck;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -43,6 +45,7 @@ use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackEditApplier;
 use App\Tasks\TrackEdit\TrackEditDefaultProjection;
 use App\Tasks\TrackEdit\TrackEditDisposition;
+use App\Tasks\TrackEdit\TrackEditMediaInfoNeed;
 use App\Tasks\TrackEdit\TrackEditRepeatGuard;
 use App\Tasks\TrackEdit\TrackEditStartPlanner;
 
@@ -104,21 +107,13 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
 class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfoInterface, PlansAtRunStartInterface
 {
     /**
-     * A recipe's conditions, its sort rules, and its track titles read a track's codec, channel
-     * layout, bit rate, service kind, and HDR format from the stored MediaInfo, so a file whose
-     * fast read can hide one of them is edited only once its Detailed MediaInfo is read. Every
-     * recipe names them all, because a recipe is not read here for the ones it uses.
+     * A recipe reads the fields {@see TrackEditMediaInfoNeed} names, so a file whose fast read can
+     * hide one of them is edited only once its Detailed MediaInfo is read.
      */
     #[\Override]
     public function detailedMediaInfoNeed(TaskRunFile $taskRunFile): DetailedMediaInfoNeed
     {
-        return DetailedMediaInfoNeed::ofEveryTrack(
-            DetailedMediaInfoField::AudioFormat,
-            DetailedMediaInfoField::AudioChannelLayout,
-            DetailedMediaInfoField::AudioBitRate,
-            DetailedMediaInfoField::AudioServiceKind,
-            DetailedMediaInfoField::VideoHdrFormat,
-        );
+        return TrackEditMediaInfoNeed::fields();
     }
 
     #[\Override]
@@ -187,6 +182,19 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         if (!$entry instanceof TrackEditEntry) {
             return ItemResult::skippedReason(TaskSkip::of(self::NOT_PLANNED))->withCategory(LogCategory::forClass(self::class));
         }
+        // A plan the launch made from a fast read can name the wrong track. The run's check left
+        // the file out while its row is still that read, so a file that reaches this point has
+        // been read in detail since, and it waits for a plan made from that read.
+        if ($entry->fastRead) {
+            $this->logger->info(DetailedMediaInfoCheck::PLANNED_FROM_FAST_READ . ' File: ' . LogText::path($realPath), LogCategory::forClass(self::class));
+
+            return Result::successWithObject(
+                ProcessOutcome::deferred(FileUseCause::DetailedMediaInfo, reason: DetailedMediaInfoCheck::PLANNED_FROM_FAST_READ)
+                    ->withReport(FileReport::summary(DetailedMediaInfoCheck::PLANNED_FROM_FAST_READ)),
+                DetailedMediaInfoCheck::PLANNED_FROM_FAST_READ,
+                LogLevel::Info,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
         if ($entry->unsettledPresets !== [] || $entry->presetSkip !== null) {
             // The launch read the tracks the file had then, so a file another app replaced since
             // fails as any file that no longer matches its plan does, because the reason to skip it
@@ -247,7 +255,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
     #[\Override]
     public function planAtRunStart(array $options, array $targetPaths, bool $runsAgain): Result
     {
-        return $this->startPlanner->plan($options, $targetPaths, $runsAgain);
+        return $this->startPlanner->plan($options, $targetPaths, $runsAgain, DetailedMediaInfoCheck::readsTheFileItself($this->runOptions));
     }
 
     #[\Override]

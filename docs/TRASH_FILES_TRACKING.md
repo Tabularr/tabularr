@@ -479,7 +479,11 @@ and [FILE_RESTORE.md](FILE_RESTORE.md) describes where each kind of copy goes.
 
 `TrashSizeHealthCheck` warns once the measured trash passes `tasks.trash.size_warning_gb`.
 The measurement sums `TrashLocations::measuredRoots()`, which are the configured directory, or
-every library and work folder `.trash` that exists.
+every library and work folder `.trash` that exists. While a warning size is set, the check shows
+its Not checked row when it has no figure to judge by: when the report holds no Trash folder yet,
+which links to the Storage section and its Measure Now, when the report does not read, and when
+the last measurement stopped short under the warning size, because its figure is then only a
+lower bound.
 
 ## Adding trash to a task
 

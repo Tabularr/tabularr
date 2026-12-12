@@ -26,6 +26,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\PeopleRepository;
+use App\MediaServer\EpisodeOrders\SameShowCheck;
 use App\MediaServer\ProviderSetup\ProviderAgentLibraries;
 use App\MediaServer\Repositories\MediaServerEntryRepository;
 use App\MediaServer\Repositories\MediaServerFileRepository;
@@ -95,6 +96,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         private readonly PlexProviderAgentLibraries $agentLibraries,
         private readonly ProviderAgentLibraries $providerAgent,
         private readonly MediaServerLibraryRepository $libraryRepository,
+        private readonly SameShowCheck $sameShow,
     ) {}
 
     // The adapter.
@@ -1816,8 +1818,15 @@ final class PlexSyncService implements MediaServerSyncAdapter
         // and writeTitle() refuses it.
         // A held title is one a plain pass leaves to Scan & Update, so nothing more is read
         // or written for it.
-        if ($this->writer->writeTitle($run, $mediaTitleId, self::titleData($title, $ctx, $collectForEnrichment)) !== MediaServerTitleWrite::Filled) {
+        $data = self::titleData($title, $ctx, $collectForEnrichment);
+        if ($this->writer->writeTitle($run, $mediaTitleId, $data) !== MediaServerTitleWrite::Filled) {
             return;
+        }
+        // A new GUID the write held back is written where Plex's list of the show's order holds
+        // the episodes of the files Tabularr knows. The walk's title pass and the targeted path
+        // hold no transaction here, so the read of that list keeps no other writer waiting.
+        if ($this->sameShow->settle($run->connection, $run->connectionId, $run->baseUrl, $mediaTitleId, $data, $run->runNow)) {
+            $run->stats->changedRows()->title($mediaTitleId);
         }
         $this->upsertTagLookups($run, $title);
         $this->decidePeople($run, $session, $title, $mediaTitleId, $ratingKey, $collectForEnrichment);
