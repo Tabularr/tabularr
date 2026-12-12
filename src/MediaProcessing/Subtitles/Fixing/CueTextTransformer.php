@@ -260,8 +260,9 @@ final class CueTextTransformer
     /**
      * Applies one rule when its option is on, and records the rule when it changed the text.
      * Each rewrite's change passes through {@see BracketBalance}, so no rule leaves a bracket or a
-     * parenthesis open that the source closed, or closes one the source left open, and through
-     * {@see self::withoutNewDashRows()}, so no rule leaves a dialogue row holding only its dash.
+     * parenthesis open that the source closed, or closes one the source left open, through
+     * {@see HalfWrittenTags}, so no rule joins a half-written tag into one that hides letters, and
+     * through {@see self::withoutNewDashRows()}, so no rule leaves a dialogue row holding only its dash.
      *
      * @param list<\Closure(string): string> $rewrites
      * @param array<string, true> $rules
@@ -280,7 +281,7 @@ final class CueTextTransformer
         }
         $origText = $text;
         foreach ($rewrites as $rewrite) {
-            $text = self::withoutNewDashRows($text, BracketBalance::keep($text, $rewrite($text)));
+            $text = self::withoutNewDashRows($text, HalfWrittenTags::keep($text, BracketBalance::keep($text, $rewrite($text))));
         }
         if ($text !== $origText) {
             $rules[$rule->value] = true;
@@ -638,7 +639,7 @@ final class CueTextTransformer
                         $text = $this->outputFixedOpenSymbols($text, $openPunctuation);
                     }
             }
-            $text = self::withoutNewDashRows($symbolBefore, $text);
+            $text = HalfWrittenTags::keep($symbolBefore, self::withoutNewDashRows($symbolBefore, $text));
             if ($text !== $symbolBefore) {
                 $rules[$rule->value] = true;
             }

@@ -247,6 +247,10 @@ refuses is listed under "Can't be processed" with the gate's reason.
   with no width: the tag closed after a word keeps the space after its codes, as in
   `now{\an8} go`, and a brace or an empty pair of brackets removed between two words, even
   beside a tag, leaves a space.
+  A half-written tag, an `<i` or a `</i` with no `>` of its own, stays text a player shows:
+  every rule's change passes through `HalfWrittenTags::keep()`, as it passes through
+  `BracketBalance::keep()`, and a change that would join such a `<` and a later `>` into one tag,
+  as removing the underline tag of `</i <u>> Hello` would, leaves the cue as it was.
   The restyle adds no bracket or parenthesis that such a stray brace pairs, as in `{Heyman]`,
   because `CueTextTransformer::strayBracePairs()` finds the brace and leaves it to that repair.
   `FixKeepsEveryWordTest` runs Fix over the subtitle fixtures and counts the words a player shows
