@@ -14,6 +14,9 @@ final readonly class EpisodeOrderPlan
     /** Where a person chooses the episode of a file Tabularr is not sure of. */
     private const string CHOOSE_EPISODES = 'The Choose Episodes button on the series\' card under Episode Matching opens such files.';
 
+    /** How many files of the series on disk no episode of the server holds, {@see $notHeldFiles}. */
+    public int $notHeld;
+
     /**
      * @param non-empty-list<ServerShow> $shows The series in each library, the first one asked about.
      * @param string $orderId The order to set, '' for the library's.
@@ -22,8 +25,9 @@ final readonly class EpisodeOrderPlan
      *                         order says which episode each number names, such as TVDB, '' elsewhere.
      * @param string $notFetched Why Tabularr could not fetch that order from the provider just now,
      *                           so it tells no file's place in it, '' when it could.
-     * @param int $notHeld The files of the series on disk, specials left out, that no episode of the
-     *                     server holds, which only a plan of what the server shows now counts.
+     * @param array<string, list<HeldEpisode>> $notHeldFiles The files of the series on disk, specials
+     *                                                     left out, that no episode of the server holds,
+     *                                                     with the episodes each holds, by local path.
      * @param string $notFetchedFrom The providers whose order did not come, such as TVDB, '' for the
      *                               one `$listedBy` names.
      * @param bool $readsFromKnown Whether Tabularr knows which provider the server reads the series
@@ -37,10 +41,12 @@ final readonly class EpisodeOrderPlan
         public array $episodes,
         public string $listedBy = '',
         public string $notFetched = '',
-        public int $notHeld = 0,
+        public array $notHeldFiles = [],
         public string $notFetchedFrom = '',
         public bool $readsFromKnown = true,
-    ) {}
+    ) {
+        $this->notHeld = count($notHeldFiles);
+    }
 
     public function show(): ServerShow
     {

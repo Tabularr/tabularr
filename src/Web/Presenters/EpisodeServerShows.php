@@ -124,26 +124,28 @@ final readonly class EpisodeServerShows
      * What the server shows of the series by the read Set Episode Order in Media Servers kept, each
      * file once by its path: how many files it shows as another episode or as none, with a file it
      * shows in season 0 counted apart as a special, as a sync's count leaves the specials out, and
-     * each file on disk the read lists no episode of counted as missing.
+     * each file on disk the read lists no episode of counted as missing. An episode the read lists
+     * at a path that is no longer on disk counts as no file, because the file it held is on disk
+     * under another path, which counts as missing, so no file is counted twice.
      *
      * @param EpisodeOrderPlan $shownNow The server's episodes, each with what it shows of its file now.
      */
     public static function ofKeptRead(EpisodeOrderPlan $shownNow, string $name, string $typeLabel, int $connectionId = 0, string $service = '', bool $readsHints = false): self
     {
         $special = static fn(PlannedEpisode $episode): bool => $episode->now->season === 0;
-        $counted = static fn(ShownAs $shown, bool $ofSpecials): int => $shownNow->files(static fn(PlannedEpisode $episode): bool => $episode->shownNow === $shown && $special($episode) === $ofSpecials);
+        $counted = static fn(ShownAs $shown, bool $ofSpecials): int => $shownNow->files(static fn(PlannedEpisode $episode): bool => $episode->onDisk && $episode->shownNow === $shown && $special($episode) === $ofSpecials);
 
         return new self(
             $connectionId,
             $name,
             $service,
-            $shownNow->files(static fn(PlannedEpisode $episode): bool => !$special($episode)),
+            $shownNow->files(static fn(PlannedEpisode $episode): bool => $episode->onDisk && !$special($episode)),
             $counted(ShownAs::Another, false),
             $counted(ShownAs::Unmatched, false),
             $readsHints,
             $typeLabel,
             $counted(ShownAs::Another, true),
-            $shownNow->files(static fn(PlannedEpisode $episode): bool => !$special($episode) && self::notKnown($episode)),
+            $shownNow->files(static fn(PlannedEpisode $episode): bool => $episode->onDisk && !$special($episode) && self::notKnown($episode)),
             $shownNow->notHeld,
         );
     }

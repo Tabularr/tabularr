@@ -42,6 +42,12 @@ final readonly class PlannedEpisode
      *                              its own alone where the marks stay.
      * @param bool $byFile Whether the server numbers each episode by its file, so `$then` comes from
      *                     the provider's order rather than from the server's own list.
+     * @param bool $onDisk Whether a file may be on disk at a path the server lists for the episode,
+     *                     which is false where the server still lists the file at a path in a folder on
+     *                     disk where no file is, such as its old file name after Rename in Sonarr until
+     *                     the server scans its library. An Episode Matching card's cell counts no such
+     *                     episode, because the file it held is on disk under another path, which the
+     *                     cell counts as missing.
      */
     public function __construct(
         public ServerEpisode $now,
@@ -49,6 +55,7 @@ final readonly class PlannedEpisode
         public ?ServerEpisode $then,
         public array $origins,
         bool $byFile = false,
+        public bool $onDisk = true,
     ) {
         $this->unlisted = $byFile && $then === null;
         $shownNow = ShownAs::of($held, $now);

@@ -2802,6 +2802,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — Renamed files no longer count twice while a media server lists their old file
+  names.** After Rename in Sonarr and before the server scanned, an Episode Matching cell counted
+  each renamed file as missing under its new file name and as not known under its old one, and the
+  dialog listed the old file names as files Tabularr was not sure of. Each file now counts once:
+  the dialog lists a file the server lists at a path no longer on disk as Not on disk, with Scan
+  the library in the server as the fix, and lists each file on disk the server holds no episode of
+  as Missing, so its rows always match the cell's counts.
 - **UI — An Episode Matching cell that says Updating no longer says Not updated under it.** While
   Plex was still applying one of TVDB's orders after Set Episode Order, the In Plex cell read
   "Updating" over "Not updated", two words that say opposite things. The cell now says Updating

@@ -1281,6 +1281,16 @@ while another step shows, so Back keeps its scroll and every check and choice.
   an out-of-date name gives shows the wrong episode. A file Sonarr does not manage whose own name names another
   episode than Sonarr's, which no person decided yet, is Not known, because `HeldEpisode::$disputed` holds the
   episode its name gives, and *File Holds* gives the file's own title.
+- Every plan keeps the files of the series on disk that no episode of the server holds,
+  `EpisodeOrderPlan::$notHeldFiles`, from the files of every series found at the server's paths and the
+  series' own, and marks an episode the server lists at a path where no file is, in a folder that is on
+  disk, `PlannedEpisode::$onDisk`, such as a file's old name after Rename in Sonarr before the server scans
+  its library. A card's cell from a kept read counts such an episode as no file, so the renamed file is
+  counted once, as missing, and the dialog of the files a server shows wrong lists it as *Not on disk* and
+  the renamed file as *Missing*, under a sentence that says to scan the library in the server. A path the
+  index does not know is looked at on disk, and a path whose folder is not on disk either, as on a
+  connection that lacks a path mapping, says nothing, so its episode counts as before and the series' own
+  files are not read for it.
 - Plex can show an episode under an older GUID than its service lists. `ServerEpisode::isSameAs()`
   compares the provider IDs then.
 - Plex carries a mark by GUID, season by season, lowest first. A file that takes a GUID a file of a later season

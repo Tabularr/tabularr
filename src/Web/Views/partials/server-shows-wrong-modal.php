@@ -21,22 +21,25 @@ use App\Web\Presenters\ViewEscape;
  * The dialog of the files a media server shows wrong, such as Files Plex Shows Wrong, which a media
  * server's cell in an Episode Matching card's season table and the server's line in the card's
  * warning open: each file the server shows as the wrong episode, as no episode, or as an episode
- * Tabularr cannot tell, in the order the server shows the series in now. The file name is the point
+ * Tabularr cannot tell, in the order the server shows the series in now, each file on disk the server
+ * holds no episode of, as Missing, and each file the server lists at a path that is no longer on
+ * disk, as Not on disk. The file name is the point
  * everything is compared with, so Title in Filename gives the episode title the file's own name
  * gives, and the Sonarr column and the server's column each give their episode title, or a Same chip
  * where it is the file name's, so a right row reads Same and Same and a title there always names
  * another episode. A toggle above the table, the segmented control of Compare Episodes, switches
  * between Files with a Problem, where it opens, and All Files, where a right file is marked Right
  * episode. Under the list, a sentence for each kind of file says what is wrong and ends in a button
- * that opens the dialog where it is put right: Rename in Sonarr for the files whose name and Sonarr
+ * that opens the dialog where it is put right, after a sentence that says to scan the library in the
+ * server where the server's list is out of date: Rename in Sonarr for the files whose name and Sonarr
  * name different episodes, and Choose Episodes, on the order the server shows, for the files
  * Tabularr is not sure of and those it knows only by the episode number in their file names. Other
  * sentences say when the server shows a file under an episode ID no match names, or no episode ID at
  * all, as Emby shows each file by its file name. Last comes what puts the files the server shows
  * wrong right, where Tabularr knows, naming only those files where the list holds files that are not
  * known too, and the title says which of the two the list holds. An empty list says the server shows
- * every file right only where the read found every file on disk on the server, and the title then says
- * the same, or that files are missing, so the title never says the opposite of the body. It reads this one
+ * every file right, because a file on disk the server holds no episode of is always listed, and the
+ * title then says the same, so the title never says the opposite of the body. It reads this one
  * series on this one server when it opens, changes nothing, and closes from its header like every
  * dialog that only shows something, because only Set Episode Order changes an order, and a card
  * changes one through the panels under its season table. Its buttons only open another dialog.
@@ -55,7 +58,8 @@ $shownOrder = isset($shownOrder) && is_string($shownOrder) ? $shownOrder : '';
 $applying ??= '';
 $all = ServerShowsWrongRow::allOf($preview);
 $rows = array_values(array_filter($all, static fn(ServerShowsWrongRow $row): bool => $row->problem));
-$several = count(array_unique(array_map(static fn(ServerShowsWrongRow $row): string => $row->library, $all))) > 1;
+// A file the server holds no episode of is in none of its libraries, so it adds no library to count.
+$several = count(array_unique(array_filter(array_map(static fn(ServerShowsWrongRow $row): string => $row->library, $all), static fn(string $library): bool => $library !== ''))) > 1;
 // Sonarr's column stands where Sonarr has a record of some file, because a series Sonarr does not manage has nothing to compare there.
 $managed = array_any($all, static fn(ServerShowsWrongRow $row): bool => $row->sonarr !== null);
 $server = $serverName !== '' ? $serverName : $typeLabel;
@@ -63,7 +67,7 @@ $title = ServerShowsWrongRow::title($rows, $typeLabel, $preview);
 // The title's icon says the same as the title: a check where the server shows every file right, a warning otherwise.
 $titleIcon = match (true) {
     $applying !== '' => Icon::StatusInfo,
-    $rows === [] && $preview->problem === '' && $preview->plan !== null && $preview->plan->notHeld === 0 => Icon::StatusSuccess,
+    $rows === [] && $preview->problem === '' && $preview->plan !== null => Icon::StatusSuccess,
     default => Icon::StatusWarning,
 };
 $unknown = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->shownAs === ServerShowsWrongRow::NOT_KNOWN && $row->why === '');
@@ -74,7 +78,7 @@ $renamed = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->s
 $toCheck = array_values(array_filter($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::TO_CHECK && !$row->sonarrDiffers()));
 $byNumber = array_values(array_filter($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::BY_NUMBER && !$row->sonarrDiffers()));
 $uncompared = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::UNCOMPARED);
-$notHeld = $preview->plan->notHeld ?? 0;
+$scan = ServerShowsWrongRow::scanText($rows, $server);
 [$orderService, $orderValue] = [...explode('|', $shownOrder, 2), ''];
 /**
  * The button that opens Choose Episodes on the files of `$chosen`, in the order the server shows, in
@@ -115,10 +119,8 @@ $same = Badge::html('Same', BadgeTone::Muted, small: true, attributes: ['data-sa
                 <?= Callout::html(ViewEscape::escape($applying), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-applying' => '']) ?>
             <?php elseif ($preview->problem !== ''): ?>
                 <?= Callout::html(ViewEscape::escape($preview->problem), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
-            <?php elseif ($rows === [] && $preview->plan !== null && $notHeld === 0): ?>
-                <p><?= ViewEscape::escape($server . ' now shows every file of this series as the right episode.') ?></p>
             <?php elseif ($rows === [] && $preview->plan !== null): ?>
-                <p><?= ViewEscape::escape($server . ' now holds no episode of ' . CountFormatter::withNoun($notHeld, 'file', 'files') . ' of this series, and shows every other file as the right episode.') ?></p>
+                <p><?= ViewEscape::escape($server . ' now shows every file of this series as the right episode.') ?></p>
             <?php else: ?>
                 <div class="list-toolbar">
                     <div class="segmented-control segmented-control--sm" role="group" aria-label="Files">
@@ -139,7 +141,9 @@ $same = Badge::html('Same', BadgeTone::Muted, small: true, attributes: ['data-sa
                                     <td<?= ValueTitle::attribute($row->fileTitle) ?>><?= ViewEscape::name($row->fileTitle) ?></td>
                                 <?php endif; ?>
                                 <?php if ($managed): ?>
-                                    <?php if ($row->sonarr === null): ?>
+                                    <?php if ($row->shownAs === ServerShowsWrongRow::NOT_ON_DISK): ?>
+                                        <td class="data-table__muted">No file</td>
+                                    <?php elseif ($row->sonarr === null): ?>
                                         <td class="data-table__muted">Not in Sonarr</td>
                                     <?php elseif ($row->sonarrSame()): ?>
                                         <td><?= $same ?></td>
@@ -151,20 +155,25 @@ $same = Badge::html('Same', BadgeTone::Muted, small: true, attributes: ['data-sa
                                 <?php endif; ?>
                                 <?php if ($row->serverSame()): ?>
                                     <td><?= $same ?></td>
+                                <?php elseif (!$row->onServer): ?>
+                                    <td class="data-table__muted"><?= ViewEscape::escape($row->shows) ?></td>
                                 <?php else: ?>
                                     <td<?= ValueTitle::attribute($row->shows) ?>><?= ViewEscape::name($row->shows) ?></td>
                                 <?php endif; ?>
                                 <?php if ($several): ?><td><?= ViewEscape::name($row->library) ?></td><?php endif; ?>
                                 <td><?= Badge::html($row->shownAs, match ($row->shownAs) {
-                                    ServerShowsWrongRow::NOT_KNOWN => BadgeTone::Neutral,
-                                    ServerShowsWrongRow::RIGHT     => BadgeTone::Success,
-                                    default                        => BadgeTone::Warning,
+                                    ServerShowsWrongRow::NOT_KNOWN, ServerShowsWrongRow::NOT_ON_DISK => BadgeTone::Neutral,
+                                    ServerShowsWrongRow::RIGHT                                       => BadgeTone::Success,
+                                    default                                                          => BadgeTone::Warning,
                                 }, small: true) ?></td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
+                <?php if ($scan !== ''): ?>
+                    <?= Callout::html(ViewEscape::escape($scan), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-not-on-disk' => '']) ?>
+                <?php endif; ?>
                 <?php if ($renamed): ?>
                     <?= Callout::html(ViewEscape::escape(ServerShowsWrongRow::OUT_OF_DATE), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-renamed' => ''], trailing: '<button type="button" class="btn btn--sm" hx-get="/partials/title/' . (int) $preview->titleId . '/rename-in-sonarr" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the file names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>') ?>
                 <?php endif; ?>
