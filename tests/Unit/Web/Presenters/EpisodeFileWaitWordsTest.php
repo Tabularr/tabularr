@@ -7,7 +7,7 @@ namespace Tests\Unit\Web\Presenters;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The owner, 2026-12-12: no text a person reads says that a file waits for a person or for you, and
+ * Since 2026-12-12 no text a person reads says that a file waits for a person or for you, and
  * none sends a person to choose episodes in Compare Episodes, which compares only. Such a text says
  * the plain reason, that Tabularr is not sure which episode a file holds, and where a person chooses
  * it, Choose Episodes. The guard reads the strings and the markup of the files that write those texts,

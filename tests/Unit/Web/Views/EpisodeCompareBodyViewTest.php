@@ -130,7 +130,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
     }
 
     /**
-     * Compare Episodes compares only (the owner, 2026-12-12): each file's episode is text, and no
+     * Compare Episodes compares only (2026-12-12): each file's episode is text, and no
      * list, Change, Add an Episode, Clear My Choices, or hint about choices stands in it, also for a
      * file a person answered with two episodes, whose second shows on a line of its own.
      */

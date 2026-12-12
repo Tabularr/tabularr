@@ -101,7 +101,7 @@ final class ServerShowsWrongRowTest extends TestCase
     }
 
     /**
-     * The owner, 2026-12-12, on Baywatch: the file name is the point everything is compared with.
+     * Found on Baywatch, 2026-12-12: the file name is the point everything is compared with.
      * A file named one episode off from Sonarr reads its own title, then Sonarr's and Plex's, each
      * once, and no cell joins names with "or". The sentence under the list says to rename the files
      * in Sonarr first and ends in Rename in Sonarr, which opens the dialog the card's warning opens.
@@ -198,7 +198,8 @@ final class ServerShowsWrongRowTest extends TestCase
         self::assertStringContainsString('Plex now shows every file of this series as the right episode.', self::dialog($right));
         self::assertStringNotContainsString('fa-triangle-exclamation', self::dialog($right), 'No warning icon stands beside a title that says nothing is wrong.');
         self::assertNotNull($right->plan);
-        $missing = new OrderPreview(1, 'Some Show', $right->shows, 'tmdbAiring', '', new EpisodeOrderPlan(1, $right->shows, 'tmdbAiring', $right->plan->episodes, notHeld: 2));
+        $show = $right->plan->show();
+        $missing = new OrderPreview(1, 'Some Show', [$show], 'tmdbAiring', '', new EpisodeOrderPlan(1, [$show], 'tmdbAiring', $right->plan->episodes, notHeld: 2));
         self::assertSame('Files Missing in Jellyfin', $title($missing, 'Jellyfin'));
         self::assertSame('What Emby Shows', $title(new OrderPreview(1, '', [], null, 'Emby did not answer.', null), 'Emby'));
         self::assertSame('Files Tabularr Cannot Check in Plex', $title(self::preview(new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'Episode 1', ids: ['tmdb' => ['77']], paths: ['/tv/S01E01.mkv'])), 'Plex'), 'A list of problem files keeps the title that names them.');
