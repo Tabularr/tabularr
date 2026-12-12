@@ -147,6 +147,11 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                 <button type="button" class="btn btn--sm" data-row-action="compare" hx-get="/partials/title/<?= (int) $row->titleId ?>/episode-compare"
                         hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows each file of this series with the episode Tabularr matched it to, in the order you choose"><?= Icon::CompareVersions->html() ?> Compare Episodes</button>
             <?php endif; ?>
+            <?php if ($row->toChoose !== []): ?>
+                <?php // Choose Episodes opens on the files Sonarr does not manage that wait for a person, and like Compare Episodes on no order, whichever order the card is open on.?>
+                <button type="button" class="btn btn--sm" data-row-action="choose" hx-get="/partials/title/<?= (int) $row->titleId ?>/choose-episodes?<?= ViewEscape::escape(http_build_query(['entries' => implode(',', $row->toChoose)], '', '&', PHP_QUERY_RFC3986)) ?>"
+                        hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Opens the files Sonarr does not manage whose episode Tabularr is not sure of">Choose Episodes…</button>
+            <?php endif; ?>
             <?php if ($row->canFetchOrders): ?>
                 <button type="button" class="btn btn--sm btn--holds-press" data-row-action="fetch-orders" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/fetch"
                         hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?> data-tooltip="Asks TMDB and TVDB for every other episode order of this series and counts your files in each"><?= $spinner ?> Fetch Other Orders</button>
@@ -185,7 +190,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
         <div class="pm-named-otherwise" data-named-otherwise>
             <?= InlineStatus::html($namedOtherwise, StatusTone::Warning, small: true, attributes: ['data-tooltip' => $row->namedOtherwiseReason()]) ?>
             <button type="button" class="btn btn--sm" data-row-action="rename-in-manager" hx-get="/partials/title/<?= (int) $row->titleId ?>/rename-in-sonarr"
-                    hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>
+                    hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the file names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>
             <span class="pm-reach__status" data-reach-status></span>
         </div>
     <?php endif; ?>
@@ -281,7 +286,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                                         hx-target="next .pm-reach__status" hx-swap="innerHTML"<?= $busy ?> data-tooltip="<?= ViewEscape::escape('Asks ' . $panel->name . ' to read the episodes and orders of this series again') ?>"><?= $spinner ?> Refresh in Plex</button>
                             <?php elseif ($panel->action === EpisodeOrderPanelAction::OpenInManager): ?>
                                 <?php // Only Sonarr manages a series, so its button names it, and Rename in Sonarr stands beside the warning above the table, which a panel never repeats.?>
-                                <a class="btn btn--sm" href="<?= ViewEscape::escape($panel->url) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="Opens this series in Sonarr, where Manage Episodes moves a file to the episode it holds"><?= Icon::OpenOnSite->html() ?> Open in Sonarr</a>
+                                <a class="btn btn--sm" href="<?= ViewEscape::escape($panel->url) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="Opens this series in Sonarr"><?= Icon::OpenOnSite->html() ?> Open in Sonarr</a>
                             <?php elseif ($panel->action === EpisodeOrderPanelAction::CorrectOnSite): ?>
                                 <a class="btn btn--sm" href="<?= ViewEscape::escape($panel->url) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="<?= ViewEscape::escape($panel->linkLabel) ?>"><?= Icon::OpenOnSite->html() ?> <?php if ($panel->name === 'TVDB'): ?>Open on TVDB<?php else: ?>Open on TMDB<?php endif; ?></a>
                             <?php endif; ?>

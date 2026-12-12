@@ -41,6 +41,7 @@ use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
 use App\MetadataProvider\EpisodeMap\EpisodeName;
 use App\MetadataProvider\EpisodeMap\EpisodeProof;
+use App\MetadataProvider\EpisodeMap\EpisodeTitleAgreement;
 use App\MetadataProvider\EpisodeMap\FileEpisode;
 use App\MetadataProvider\EpisodeMap\FileNamedOtherwise;
 use App\MetadataProvider\EpisodeOrderChain;
@@ -387,12 +388,13 @@ class EpisodeOrderReview
             $plexmatchOff = $this->plexmatchOff($ids);
             $keptReads = $this->keptReads($apps->isSuccess() ? $apps->getValue() : []);
             // The files named for other episodes than Sonarr's only add a warning and the Sonarr panel to a card, so a failed read draws the cards without them.
-            $namedOtherwise = $this->map->namedOtherwise($ids)->log($this->resultHandler, __METHOD__);
             $toRename = $this->map->namedOtherwiseFiles($ids)->log($this->resultHandler, __METHOD__);
             // The files to review keep a panel from saying Not needed, so a failed read is logged and every order is counted as one with files to review.
             $toReview = $this->review->filesToReview($ids)->log($this->resultHandler, __METHOD__);
             // The files known by their number alone only decide whether the card says that TVDB's order is randomized, so a failed read is logged and the card says it.
             $byNumber = $this->review->filesKnownByNumberAlone($ids)->log($this->resultHandler, __METHOD__);
+            // The files to choose the episodes of only add the card's Choose Episodes button, so a failed read draws the cards without it.
+            $toChoose = $this->map->waitingUnmanaged($ids)->log($this->resultHandler, __METHOD__);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
@@ -414,10 +416,11 @@ class EpisodeOrderReview
                     $hints[$titleId] ?? '',
                     $plexmatchOff[$titleId] ?? '',
                     $keptReads[$titleId] ?? [],
-                    $namedOtherwise->isSuccess() ? $namedOtherwise->getValue()[$titleId] ?? 0 : 0,
+                    $toRename->isSuccess() ? count($toRename->getValue()[$titleId] ?? []) : 0,
                     $toRename->isSuccess() ? count($toRename->getValue()[$titleId] ?? []) : 0,
                     $toReview->isSuccess() ? $toReview->getValue()[$titleId] ?? [] : null,
                     $byNumber->isSuccess() ? $byNumber->getValue()[$titleId] ?? [] : null,
+                    $toChoose->isSuccess() ? $toChoose->getValue()[$titleId] ?? [] : [],
                 );
             }
         }
@@ -888,7 +891,7 @@ class EpisodeOrderReview
      * episodes it holds, one or more. The episodes are kept once each, in the order the provider
      * lists them, and an episode the provider no longer lists may stay only where the file's answer
      * holds it already, after those listed. The series is merged at once, so its name and date
-     * follow.
+     * follow. A file Sonarr manages takes no answer, because it is on the episode Sonarr has it on.
      *
      * @param list<string> $choice The first value is `auto`, `none`, or an episode, and the rest are further episodes.
      * @return Result<null>
@@ -897,6 +900,13 @@ class EpisodeOrderReview
     {
         if (!in_array($service, $this->titles->types(), true)) {
             return Result::invalidArgumentFailure('The provider matches no episodes.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        $files = $this->map->files($titleId);
+        if ($files->isFailure()) {
+            return Result::databaseFailure($files->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        if (array_any($files->getValue(), static fn(FileEpisode $file): bool => $file->entryId === $entryId && $file->managed)) {
+            return Result::invalidArgumentFailure('Sonarr manages this file, so it holds the episode Sonarr has it on, and nothing was changed.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
         $first = $choice[0] ?? null;
         if ($first === null) {
@@ -1095,15 +1105,16 @@ class EpisodeOrderReview
      * @param string $hintsOrder The Plex order of the hints of the `.plexmatch` Tabularr wrote for the series, '' for none.
      * @param string $plexmatchOff Why the last run of Write .plexmatch Files found no line for the series, '' for none.
      * @param list<int> $keptReads The connections whose only read of the series is the one Set Episode Order kept.
-     * @param int $namedOtherwise The series' files named for other episodes than the ones Sonarr has them under, which no person decided.
-     * @param int $toRename The series' files Rename in Sonarr covers, {@see FileNamedOtherwise}.
+     * @param int $namedOtherwise The series' files named for other episodes than the ones Sonarr has them under, {@see FileNamedOtherwise}.
+     * @param int $toRename The series' files Rename in Sonarr covers, which are the same files.
      * @param array<string, int>|null $toReview The series' files to review by provider type, or null
      *                                         where they could not be read, which counts one for each.
      * @param array<string, int>|null $byNumber The series' files to review that only their episode number
      *                                          speaks for, by provider type, or null where they could not be
      *                                          read, which counts one for each.
+     * @param list<int> $toChoose The series' files Sonarr does not manage that wait for a person, by media entry.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = [], int $namedOtherwise = 0, int $toRename = 0, ?array $toReview = [], ?array $byNumber = []): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = [], int $namedOtherwise = 0, int $toRename = 0, ?array $toReview = [], ?array $byNumber = [], array $toChoose = []): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
@@ -1158,6 +1169,7 @@ class EpisodeOrderReview
             $namedOtherwise,
             $toRename,
             tvdbByNumberAlone: $byNumber === null ? 1 : $byNumber[$this->service(ExternalIdScheme::Tvdb)] ?? 0,
+            toChoose: $toChoose,
         );
     }
 
@@ -1943,6 +1955,8 @@ class EpisodeOrderReview
             $titleInName = EpisodeMatchRun::titleText($file->fileName);
             $named = $sonarrDiffers && $state === EpisodeMatchState::Review;
             $sonarrs = EpisodeName::read($file->name);
+            // A file Sonarr manages is on the episode Sonarr has it on, so a file name that gives another title is out of date.
+            $outOfDate = $file->managed && $titleInName !== '' && !$sonarrs->generic && EpisodeTitleAgreement::differs($titleInName, [$file->name]);
             $sonarrId = $named && !$sonarrs->generic ? $byName[$sonarrs->key] ?? null : null;
             $rows[] = new EpisodeCompareRow(
                 $file->entryId,
@@ -1968,6 +1982,8 @@ class EpisodeOrderReview
                 $state === EpisodeMatchState::Person ? array_map(static fn(string $id): array => self::choice($id, $members, $byId), array_slice($match->providerIds ?? [], 1)) : [],
                 $named,
                 $named ? $playable[$file->entryId] ?? null : null,
+                $file->managed,
+                $named || $outOfDate,
             );
         }
 

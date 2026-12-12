@@ -180,11 +180,17 @@ final class EpisodeMatchRun
     /** @var array{array<int, list<int>>, array<int, int>}|null See {@see fileOrder()}. */
     private ?array $fileOrder = null;
 
+    /** @var array<int, true> Entries that hold the episode Sonarr lists their file on, see {@see bySonarr()}. */
+    private array $placed = [];
+
     /**
      * @param list<FileEpisode> $files
      * @param list<MetadataProviderEpisode> $listed
      * @param list<string> $seriesNames
      * @param array<int, list<string>> $answers A person's answers, entry id to the provider's ids, none for not on it.
+     *                                         An answer for a file Sonarr manages counts for nothing, see {@see answer()}.
+     * @param bool $sonarrOrder Whether these episodes are TheTVDB's in its aired order, the one order Sonarr
+     *                          numbers its episodes by, so a file Sonarr manages is the episode of its number.
      */
     public function __construct(
         array $files,
@@ -192,6 +198,7 @@ final class EpisodeMatchRun
         array $seriesNames,
         private readonly bool $absolute,
         private readonly array $answers = [],
+        private readonly bool $sonarrOrder = false,
     ) {
         usort($listed, static fn(MetadataProviderEpisode $a, MetadataProviderEpisode $b): int => [$a->seasonNumber < 1, $a->seasonNumber, $a->episodeNumber] <=> [$b->seasonNumber < 1, $b->seasonNumber, $b->episodeNumber]);
         $targets = [];
@@ -238,7 +245,8 @@ final class EpisodeMatchRun
         $this->places = array_flip($atPlace);
         $this->byNumber = $byNumber;
         $files = array_values($files);
-        $this->titles = self::names(array_map(static fn(FileEpisode $file): string => self::titleText($file->fileName), $files), $seriesNames);
+        // The title in the name of a file Sonarr manages says nothing of its episode, because Sonarr has it on its episode.
+        $this->titles = self::names(array_map(static fn(FileEpisode $file): string => $file->managed ? '' : self::titleText($file->fileName), $files), $seriesNames);
         [$this->files, $this->overruled, $this->disputed] = $this->overrule($files, $seriesNames);
         $this->fileNames = self::names(array_map(static fn(FileEpisode $file): string => $file->name, $this->files), $seriesNames);
         $this->fileDays = array_map(static fn(FileEpisode $file): ?int => self::day($file->date), $this->files);
@@ -255,6 +263,7 @@ final class EpisodeMatchRun
 
             return $matches;
         }
+        $this->bySonarr();
         $this->byAnswer();
         $comparable = $this->comparable();
         if ($comparable) {
@@ -296,6 +305,32 @@ final class EpisodeMatchRun
         return $this->comparisons + ($this->phrases?->lookups() ?? 0) + ($this->runtimes?->reads() ?? 0);
     }
 
+    /**
+     * The files Sonarr manages, on TheTVDB's aired order, by the episode of their number, which is
+     * the episode Sonarr lists the file on, before anything else, a person's answer included. Sonarr
+     * numbers its episodes by that order alone, and its import is where a person checks which
+     * episode a file holds, so a file name that names another episode is out of date and changes
+     * nothing. On any other order a file Sonarr manages finds its episode by Sonarr's name and date,
+     * as a sure match of TheTVDB's episode would.
+     */
+    private function bySonarr(): void
+    {
+        if (!$this->sonarrOrder) {
+            return;
+        }
+        $aired = [];
+        foreach ($this->targets as $t => $target) {
+            $aired[$target->seasonNumber . ':' . $target->episodeNumber] ??= $t;
+        }
+        foreach ($this->files as $e => $file) {
+            $t = $file->managed && $file->seasonNumber !== null ? $aired[$file->seasonNumber . ':' . $file->number] ?? null : null;
+            if ($t !== null) {
+                $this->choose($e, [$t], EpisodeProof::Sonarr->value, true, true);
+                $this->placed[$e] = true;
+            }
+        }
+    }
+
     /** A person's answers, which take their episodes before anything else does. */
     private function byAnswer(): void
     {
@@ -304,16 +339,21 @@ final class EpisodeMatchRun
             $byId[$target->providerId] ??= $t;
         }
         foreach ($this->files as $e => $file) {
-            $ids = $this->answers[$file->entryId] ?? null;
+            $ids = $file->managed ? null : $this->answers[$file->entryId] ?? null;
             if ($ids !== null) {
                 $this->choose($e, array_values(array_filter(array_map(static fn(string $id): ?int => $byId[$id] ?? null, $ids), is_int(...))), EpisodeProof::ConvertedId->value, true, true);
             }
         }
     }
 
+    /**
+     * The match a person's answer gives the entry, or null. An answer for a file Sonarr manages gives
+     * none, because the file is on the episode Sonarr has it on, so it stays stored and counts again
+     * only once Sonarr no longer lists the file.
+     */
     private function answer(int $e): ?EpisodeMatch
     {
-        $ids = $this->answers[$this->files[$e]->entryId] ?? null;
+        $ids = $this->files[$e]->managed ? null : $this->answers[$this->files[$e]->entryId] ?? null;
         if ($ids === null) {
             return null;
         }
@@ -490,7 +530,7 @@ final class EpisodeMatchRun
     private function nameInFile(int $e): ?int
     {
         $file = $this->files[$e];
-        if ($file->name !== '' || $file->fileName === '') {
+        if ($file->name !== '' || $file->fileName === '' || $file->managed) {
             return null;
         }
         if (array_key_exists($e, $this->inFile)) {
@@ -857,12 +897,15 @@ final class EpisodeMatchRun
 
     /**
      * The files with Sonarr's name and date set aside where the file's own name names another episode
-     * than Sonarr's, and the entries that happened to.
+     * than Sonarr's, and the entries that happened to. Only a file Sonarr does not manage is read so:
+     * Sonarr has an episode at the file's number but lists another file there, or none, so the file's
+     * own name is its evidence. A file Sonarr manages is on the episode Sonarr lists it on, and its
+     * name, where it names another, is out of date, see {@see bySonarr()}.
      *
-     * Sonarr puts a file on the episode of its number in its own order, so a show kept in another order,
-     * as a DVD order, has Sonarr's name and date of another episode on most files. The file's name is
-     * the person's, and a media server that matched the file in the order the person set agrees with it.
-     * So where the file's name names one of the provider's episodes, no server names another, and
+     * Sonarr has the episode of the file's number in its own order, so a show kept in another order,
+     * as a DVD order, has Sonarr's name and date of another episode on most such files. The file's name
+     * is the person's, and a media server that matched the file in the order the person set agrees with
+     * it. So where the file's name names one of the provider's episodes, no server names another, and
      * Sonarr's name or date names a third, the file's name decides, and the passes below read it as
      * they read a file Sonarr names nothing of. A file whose name names nothing, and a server alone,
      * leave Sonarr's episode, because Plex numbers a file in the order of its library, which may be
@@ -885,12 +928,10 @@ final class EpisodeMatchRun
      * from the number too. A title that only holds another episode's name, as "Pilot Program" holds
      * "Pilot", is not enough against them.
      *
-     * Where the file's own name is also unlike the name Sonarr gives the episode, the match waits for a
-     * person. Sonarr names a file with the title TVDB gives its number on the day it imports it, and
-     * never renames it on its own, so a name that disagrees with Sonarr's is either out of date after
-     * TVDB renamed or reordered its episodes, or right where Sonarr filed the file under the wrong
-     * episode, and only watching the file tells which. A file titled as Sonarr names it, whose Sonarr
-     * date is the one that is off, as on Mojo Swoptops, does not disagree with Sonarr's name.
+     * Where the file's own name is also unlike the name Sonarr gives the episode at its number, the
+     * match waits for a person, who chooses the file's episode in Choose Episodes, because nothing but
+     * the file's name speaks for either episode. A file titled as Sonarr names it, whose Sonarr date is
+     * the one that is off, as on Mojo Swoptops, does not disagree with Sonarr's name.
      *
      * @param list<FileEpisode> $files
      * @param list<string> $seriesNames
@@ -924,7 +965,7 @@ final class EpisodeMatchRun
         /** @var array<int, list<int>> $claimed Target to the entries whose file's name holds it or whose title names it. */
         $claimed = [];
         foreach ($files as $e => $file) {
-            if ($file->name !== '' && $file->fileName !== '') {
+            if ($file->name !== '' && $file->fileName !== '' && !$file->managed) {
                 $own[$e] = [$this->phraseIn($file->fileName), $this->titleTarget($e, $file)];
                 foreach (array_unique(array_filter($own[$e], is_int(...))) as $t) {
                     $claimed[$t][] = $e;
@@ -1060,15 +1101,17 @@ final class EpisodeMatchRun
 
     /**
      * The words a file name gives after its number, without the release's tags, its group, and the
-     * extension, as "Bo Fight" of `Happy Endings - S01E02 - [Bluray-1080p] - Bo Fight -GROUP.mkv`. An
-     * absolute number or a year that stands before the title on its own, as `S18E44 - 987 - A Dream
-     * Encounter!` and `S01E004 - 1982 - The Chopper` have, is no part of it.
+     * extension, as "Bo Fight" of `Happy Endings - S01E02 - [Bluray-1080p] - Bo Fight -GROUP.mkv`. The
+     * group follows a dash with no space after it, and its name may hold an underscore, a dash, or a
+     * second word, as `-Koten_Gars`, `-F-R`, and `-cYpHer HONE` do. An absolute number or a year that
+     * stands before the title on its own, as `S18E44 - 987 - A Dream Encounter!` and
+     * `S01E004 - 1982 - The Chopper` have, is no part of it.
      */
     public static function titleText(string $fileName): string
     {
         $tail = self::withoutRelease(preg_split('/s\d{1,4}e\d{1,4}(?:[-e]+\d{1,4})*/i', $fileName, 2)[1] ?? '');
         $tail = preg_replace('/\.\w{2,4}$/', '', rtrim($tail)) ?? $tail;
-        $tail = preg_replace('/\s-[\p{L}\p{N}]+$/u', '', rtrim($tail)) ?? $tail;
+        $tail = preg_replace('/\s-[\p{L}\p{N}][^\s]*(?:\s[\p{L}\p{N}][^\s]*)?$/u', '', rtrim($tail)) ?? $tail;
 
         return trim(preg_replace('/^[\s._-]*(?:\d{1,4}\s+-\s+(?:[\s._-]*-\s+)?)?/', '', $tail) ?? $tail);
     }
@@ -1638,6 +1681,9 @@ final class EpisodeMatchRun
         }
         $first = $ts[0];
         $mask = $this->bits[$e] ?? 0;
+        if (isset($this->placed[$e])) {
+            return $this->placedVerdict($e, $first, $mask);
+        }
         $name = EpisodeProof::Name->value | EpisodeProof::Similar->value;
         $day = $this->fileDays[$e];
         $gap = self::gap($day, $this->days[$first]);
@@ -1692,6 +1738,42 @@ final class EpisodeMatchRun
 
         // A file whose own name and Sonarr's name name different episodes waits for a person, see {@see overrule()}.
         return new EpisodeMatch(($sure || $numbered) && !isset($this->disputed[$e]) ? EpisodeMatchState::Sure : EpisodeMatchState::Review, $ids, $mask | (isset($this->overruled[$e]) ? EpisodeProof::SonarrDiffers->value : 0));
+    }
+
+    /**
+     * The match of a file Sonarr lists on the episode, which is sure whatever else says, with the
+     * proofs that agree beside Sonarr's: its name and date as Sonarr gives them, the place, the
+     * runtime, a server's ID, and the number. Nothing refutes it, because the import in Sonarr is
+     * the check of which episode a file holds.
+     */
+    private function placedVerdict(int $e, int $t, int $mask): EpisodeMatch
+    {
+        $day = $this->fileDays[$e];
+        if ($day !== null && $this->days[$t] === $day) {
+            $mask |= EpisodeProof::Date->value;
+        }
+        if ($this->fileNames[$e]->tells() && $this->names[$t]->tells()) {
+            if ($this->fileNames[$e]->key === $this->names[$t]->key) {
+                $mask |= EpisodeProof::Name->value;
+            } elseif ($this->alike($e, $t)) {
+                $mask |= EpisodeProof::Similar->value;
+            }
+        }
+        if ($this->stands($e, $t)) {
+            $mask |= EpisodeProof::Place->value;
+        }
+        if (count($this->holders[$t] ?? []) === 1 && $this->runsAlike($e, $t)) {
+            $mask |= EpisodeProof::Runtime->value;
+        }
+        if (in_array($this->targets[$t]->providerId, $this->files[$e]->serverIds, true)) {
+            $mask |= EpisodeProof::ServerId->value;
+        }
+        if ($this->ownNumber($e) === $t) {
+            $mask |= EpisodeProof::Number->value;
+        }
+        $id = $this->targets[$t]->providerId;
+
+        return $id === '' ? new EpisodeMatch(EpisodeMatchState::None) : new EpisodeMatch(EpisodeMatchState::Sure, [$id], $mask);
     }
 
     /**

@@ -8,7 +8,7 @@ use App\Library\EpisodeGuard\HeldEpisode;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ShownAs;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
-use App\MetadataProvider\EpisodeMap\EpisodeName;
+use App\MetadataProvider\EpisodeMap\EpisodeTitleAgreement;
 
 /**
  * One file of the dialog of the files a media server shows wrong: a file outside the specials that
@@ -22,10 +22,10 @@ use App\MetadataProvider\EpisodeMap\EpisodeName;
  *
  * The file name is the point every other column is compared with: Title in Filename is the episode
  * title the file's own name gives, and the Sonarr and server columns say Same where they give the
- * same episode title, by the rule Tabularr compares episode titles by elsewhere,
- * {@see EpisodeMatchRun::sameEpisodeName()}, so case does not count. A title in either column
- * therefore always names another episode than the file name does, and a person sees to fix the
- * file names first.
+ * same episode title, by the rule the card's warning and Rename in Sonarr count a file by,
+ * {@see EpisodeTitleAgreement}, so letter case, punctuation, spacing, and a title cut short do not
+ * count and a word does. A cell that reads Same therefore never stands beside an offer to rename
+ * the file, and a title in either column always differs from the file name's by its words.
  */
 final readonly class ServerShowsWrongRow
 {
@@ -34,6 +34,9 @@ final readonly class ServerShowsWrongRow
 
     /** What the Shown As column says of a file the server shows as its right episode, which only All Files lists. */
     public const string RIGHT = 'Right episode';
+
+    /** The sentence under the list where some files' names give other episode titles than Sonarr's, beside Rename in Sonarr. */
+    public const string OUT_OF_DATE = 'Some of these files have out-of-date file names, which give other episode titles than the ones Sonarr has for them. Rename in Sonarr gives each file the file name Sonarr gives its episode.';
 
     /**
      * @param string $code The episode code of the file, such as S01E07.
@@ -50,6 +53,9 @@ final readonly class ServerShowsWrongRow
      * @param int $entryId The media entry of the file's episode, which Choose Episodes opens on, or 0.
      * @param bool $identified Whether the server tells which episode it shows, so `$shows` is a title.
      * @param bool $special Whether the file holds a special, which no order puts right and the cell does not count.
+     * @param list<string> $sonarrTitles Sonarr's title of each episode the file holds, in their order, which
+     *                                   the file name's title is compared with, or none to compare with
+     *                                   `$sonarr` alone.
      */
     public function __construct(
         public string $code,
@@ -63,6 +69,7 @@ final readonly class ServerShowsWrongRow
         public int $entryId = 0,
         public bool $identified = true,
         public bool $special = false,
+        public array $sonarrTitles = [],
     ) {}
 
     /**
@@ -87,6 +94,7 @@ final readonly class ServerShowsWrongRow
     {
         $rows = [];
         $seen = [];
+        $sonarrTitles = self::sonarrTitlesByPath($preview);
         foreach ($preview->plan->shows ?? [] as $show) {
             foreach ($preview->episodesOf($show) as $episode) {
                 $key = $episode->now->paths[0] ?? $show->remoteId . ':' . $episode->now->remoteId;
@@ -108,6 +116,7 @@ final readonly class ServerShowsWrongRow
                     $episode->held->entryId ?? 0,
                     $episode->now->identified(),
                     $episode->now->season === 0,
+                    $path === '' ? [] : $sonarrTitles[$path] ?? [],
                 );
             }
         }
@@ -115,51 +124,58 @@ final readonly class ServerShowsWrongRow
         return $rows;
     }
 
-    /** Whether Sonarr's episode title is the one the file's own name gives, so its cell says Same. */
+    /** Whether Sonarr's episode titles are the ones the file's own name gives, so its cell says Same. */
     public function sonarrSame(): bool
     {
-        return $this->sonarr !== null && self::same($this->fileTitle, $this->sonarr);
+        return $this->sonarr !== null && EpisodeTitleAgreement::agrees($this->fileTitle, $this->titlesOfSonarr());
     }
 
     /** Whether the server shows the episode title the file's own name gives, so its cell says Same. */
     public function serverSame(): bool
     {
-        return $this->identified && self::same($this->fileTitle, $this->shows);
+        return $this->identified && EpisodeTitleAgreement::agrees($this->fileTitle, [$this->shows]);
     }
 
     /**
-     * Whether the file's own name and Sonarr name different episodes, which Rename in Sonarr puts
-     * right, by the rule Rename in Sonarr and the card's warning count such a file by,
-     * {@see EpisodeMatchRun::namedUnlike()}: Sonarr's title is no generic one such as "Episode 5",
-     * and the two titles are not alike enough to name one episode.
+     * Whether the file's own name gives other episode titles than Sonarr's, so its name is out of date
+     * and Rename in Sonarr puts it right, by the rule Rename in Sonarr and the card's warning count
+     * such a file by, {@see EpisodeTitleAgreement::differs()}.
      */
     public function sonarrDiffers(): bool
     {
-        return $this->sonarr !== null && $this->fileTitle !== '' && !EpisodeName::read($this->sonarr)->generic && !self::same($this->fileTitle, $this->sonarr);
+        return $this->sonarr !== null && EpisodeTitleAgreement::differs($this->fileTitle, $this->titlesOfSonarr());
+    }
+
+    /** @return list<string> Sonarr's titles of the file's episodes, or its one title where no other is known. */
+    private function titlesOfSonarr(): array
+    {
+        return $this->sonarrTitles !== [] ? $this->sonarrTitles : [(string) $this->sonarr];
     }
 
     /**
-     * Whether two episode titles name one episode, by {@see EpisodeMatchRun::sameEpisodeName()}, or
-     * where one ends in a number that names the part the other gives in parentheses, as "Maris
-     * Returns 1" names "Maris Returns (1)", by the rule the matcher reads a file's own title by.
+     * Sonarr's title of each episode each file holds, by the file's path, in the order the server
+     * shows the episodes, so a file of several episodes is compared with Sonarr's titles of all of them.
+     * A file Sonarr has no record of has none.
+     *
+     * @return array<string, list<string>>
      */
-    private static function same(string $fileTitle, string $title): bool
+    private static function sonarrTitlesByPath(OrderPreview $preview): array
     {
-        if ($fileTitle === '' || $title === '') {
-            return false;
+        $titles = [];
+        $seen = [];
+        foreach ($preview->plan->shows ?? [] as $show) {
+            foreach ($preview->episodesOf($show) as $episode) {
+                $path = $episode->now->paths[0] ?? '';
+                $entry = $episode->held->entryId ?? 0;
+                if ($path === '' || $episode->held?->sonarrName === null || isset($seen[$path][$entry])) {
+                    continue;
+                }
+                $seen[$path][$entry] = true;
+                $titles[$path][] = $episode->held->sonarrName;
+            }
         }
 
-        return EpisodeMatchRun::sameEpisodeName($fileTitle, $title) || self::partOf($fileTitle, $title) || self::partOf($title, $fileTitle);
-    }
-
-    /** Whether `$numbered` ends in the number of the part `$parted` gives in parentheses. */
-    private static function partOf(string $numbered, string $parted): bool
-    {
-        $number = EpisodeName::read($numbered);
-        $part = EpisodeName::read($parted);
-
-        return $number->part === null && $part->part !== null
-            && preg_match('/^(.+\D)(\d)$/', $number->key, $match) === 1 && $match[1] . '#' . $match[2] === $part->key;
+        return $titles;
     }
 
     /**
@@ -221,7 +237,7 @@ final readonly class ServerShowsWrongRow
      */
     private static function shownAs(PlannedEpisode $episode): array
     {
-        $why = $episode->held === null ? HeldEpisode::TO_CHECK : $episode->held->whyNotKnown($episode->now->ids);
+        $why = $episode->held === null ? HeldEpisode::TO_CHECK : $episode->held->whyNotKnown($episode->now->ids, $episode->now->title);
 
         return match (true) {
             $episode->shownNow === ShownAs::Another => ['Wrong episode', ''],

@@ -241,6 +241,7 @@ final class LibraryDataPurgerTest extends TestCase
         yield 'metadata choices' => ['metadata_choices', ["INSERT INTO media_title_metadata_choices (media_title_id, first_source, chosen_at) VALUES (:title, 'tmdb', $now)"]];
         yield 'a provider choice' => ['provider_choices', ["INSERT INTO metadataprovider_title_choices (media_title_id, service, provider_id, confirmed_at) VALUES (:title, 'tmdb', '42', $now)"]];
         yield 'an episode match' => ['episode_matches', ["INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, created_at, updated_at) VALUES (:entry, 'tmdb', 'person', '7', $now, $now)"]];
+        yield 'an episode answer set aside for a file Sonarr manages' => ['episode_matches', ["INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, set_aside_answer_json, created_at, updated_at) VALUES (:entry, 'thetvdb', 'sure', '3', '[\"7\"]', $now, $now)"]];
     }
 
     /**

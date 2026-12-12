@@ -235,6 +235,8 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
     public function testAPlanOnAServerThatNumbersByFileCountsFromAFreshCopyOfTheProvidersOrder(): void
     {
         $this->byFileSeries();
+        // Sonarr manages none of these files, so Tabularr is sure of no episode a match does not prove.
+        $this->exec('DELETE FROM mediamanager_files');
         $asked = [];
         $fetch = self::createStub(EpisodeOrderFetch::class);
         $fetch->method('fetch')->willReturnCallback(function (int $titleId, mixed $notRead = null, ?ExternalIdScheme $only = null) use (&$asked): Result {
@@ -254,7 +256,7 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertSame('tvdb://v2', $fresh->of()[1]->then?->guid, 'S01E02 is counted from the order TVDB lists now.');
         self::assertSame(['S02E01', 'S02E02'], self::unlistedFiles($fresh));
         self::assertSame("Tabularr cannot tell where 2 files go in TVDB's DVD order, because TVDB lists no episode for them in that order."
-            . " Tabularr cannot check whether 2 files show the right episode in TVDB's DVD order, because Tabularr is not sure which episode they hold. A media server's not known count on the series' card under Episode Matching lists such files, and its dialog has a Choose Episodes button.", $fresh->unlistedText(), 'The two listed files have no match, so no ID was compared for them.');
+            . " Tabularr cannot check whether 2 files show the right episode in TVDB's DVD order, because Tabularr is not sure which episode they hold. The Choose Episodes button on the series' card under Episode Matching opens such files.", $fresh->unlistedText(), 'The two listed files have no match, so no ID was compared for them.');
     }
 
     /** An order Tabularr could not fetch again tells no file's place, whatever an older copy says, and says why. */

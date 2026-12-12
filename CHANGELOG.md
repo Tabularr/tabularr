@@ -49,6 +49,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Choose Episodes is where you choose the episode a file holds.** It lists the files Sonarr
+  does not manage that Tabularr is not sure of, each with the list Compare Episodes used to have,
+  Change, Add an Episode, and Clear My Choices. Choose Episodes beside Compare Episodes on an
+  Episode Matching card opens it while such a file waits, as do the buttons under the list of the
+  files a media server shows wrong, and it changes no order.
 - **Library — Every series is matched to its episodes again after an update that changes how
   Tabularr matches.** Rebuild Episode Matches starts by itself in the background, matches a few
   series at a time from what Tabularr already stores, and asks no provider or server anything, so
@@ -69,8 +74,7 @@ All notable changes to this project are documented here. The format follows
   The Sonarr panel under the order Sonarr uses on an Episode Matching card opens it, beside Open in
   Sonarr. It lists each file with its name now over the name Sonarr would give it, as Bulk Rename
   does, in a dialog as wide as the names, and Rename starts Rename Files in Media Manager on those
-  files alone. A file you said holds another episode waits until it is moved to
-  that episode in Sonarr's Manage Episodes. On Sonarr 4, the card's Used By now puts Sonarr on TVDB
+  files alone. On Sonarr 4, the card's Used By now puts Sonarr on TVDB
   Aired, the only order Sonarr 4 knows.
 - **UI — The Set Episode Order dialog names another Plex server that reads the same .plexmatch file.**
   Setting an order in Plex empties the .plexmatch file Tabularr wrote for the series. When another
@@ -576,6 +580,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Connections — Rename in Sonarr offers every file whose episode title disagrees with Sonarr's.**
+  The warning on an Episode Matching card and Rename in Sonarr count each file Sonarr manages whose
+  file name gives another episode title than Sonarr's, whatever Tabularr matched it to, where they
+  used to count a file only while its match waited for you. Letter case, punctuation, colons,
+  spacing, and a title cut short do not count, and the dialog of the files a media server shows
+  wrong says Same by the same rule.
+- **UI — Rename in Sonarr says only what renaming does.** The sentence under its list says that
+  Sonarr gives each file the file name of the episode it has the file on. A file you chose another
+  episode for is renamed like any other, and the dialog of the files a media server shows wrong
+  says their file names are out of date.
 - **UI — One series' episode order is changed only on its card, and every other place opens the
   card.** The title panel's menu, the right-click menu of one series' rows, the series' Metadata
   Choices, and each series under Compare: Different Seasons offer Open in Episode Matching for every
@@ -589,8 +603,8 @@ All notable changes to this project are documented here. The format follows
   "or". Buttons above the table switch between the files with a problem and all files.
 - **UI — Each sentence under the files a media server shows wrong ends in a button.** It says in plain
   words what is wrong and opens Rename in Sonarr for the files whose names and Sonarr disagree, and
-  Choose Episodes for the files Tabularr is not sure of. No text says a file waits for you any more,
-  and a panel's sentence names the not known count that lists such files.
+  Choose Episodes for the files Sonarr does not manage that Tabularr is not sure of. No text says a
+  file waits for you any more.
 - **UI — Compare Episodes compares only.** It shows each file's episode in the order you choose as
   text, and choosing an episode moved to Choose Episodes.
 - **UI — Rename in Sonarr has one scrollbar.** Only its list of files scrolls, so the sentence under
@@ -647,11 +661,30 @@ All notable changes to this project are documented here. The format follows
   from those numbers instead of reading each series from Plex again. A series that Plex shows in
   another order than the one its last sync stored is still read from Plex.
 
-- **Library — A file named for another episode than the one Sonarr has it under waits for you to
-  check it.** Sonarr names a file when it imports it and never renames it on its own, so such a name
-  is out of date or Sonarr has the file under the wrong episode, and only watching the file tells
-  which. Its match is never Sure until you choose its episode in Compare Episodes, and until then the
+- **Library — A file Sonarr does not manage keeps its own name as its evidence.** Where its name
+  names another episode than the one Sonarr has at its number, nothing else speaks for either, so
+  its match is never Sure until you choose its episode in Choose Episodes, and until then the
   Episode Matching card and Set Episode Order in Media Servers count the file as not known.
+- **Library — A file Sonarr manages is the episode Sonarr has it on.** Sonarr numbers by TVDB's
+  aired order, and its import is where you check which episode a file holds, so a file name that
+  names another episode is out of date and never makes the file wait or count as not known. On TVDB
+  Aired the match is Sure, also on an order TVDB marks randomized, and every other order follows
+  from that episode. Every series is matched again by this rule.
+- **Library — A file Sonarr manages takes Sonarr's episode title, air date, and plot.** The merge
+  gives the file the details of the episode Sonarr has it on, whatever its file name says.
+- **UI — Media servers are judged by the episode Sonarr has a file on.** A server that shows the
+  episode an out-of-date file name gives shows the wrong episode, so a series named in TMDB's
+  Blu-ray order while Sonarr has it in TVDB Aired fits TVDB Aired and counts as wrong in a server
+  set to Blu-ray. A file a server shows under IDs Tabularr cannot link is right where the server's
+  title is Sonarr's.
+- **UI — Set Episode Order says before a set what the card will say after it.** File Holds and its
+  CSV file name the episode Sonarr has a file on, or for a file Sonarr does not manage the episode
+  its file name gives, and never join two titles with "or".
+- **UI — A choice you made for a file Sonarr manages stays stored but no longer counts.** Choose
+  Episodes no longer lists such a file, and the choice counts again if Sonarr stops managing it.
+- **UI — No panel on an Episode Matching card points at a server's not known count.** Each panel
+  says only what its own order would do, and Compare Episodes' filter of files named for other
+  episodes is now Named Otherwise.
 - **UI — Rename Files to Episode Order stays in view on a series Sonarr manages.** The Files on Disk
   panel turns the button off and says to delete the series in Sonarr with Delete Series Folder
   unchecked to keep the files in the order. The task asks Sonarr once before it renames and skips a
@@ -2774,6 +2807,10 @@ All notable changes to this project are documented here. The format follows
   row on the Events page said only that 0 files were checked. Both now say that Tabularr may not write
   to the files and give the reason each file reports, such as a library folder Tabularr cannot write
   to, a library set to read only, or the Library Access setting.
+- **UI — The dialog of the files a media server shows wrong reads the server again after a rename.**
+  After Rename in Sonarr, or a sync that finds a series' files at new paths, Tabularr kept using what
+  it had read of the series before, under the old file names, so the dialog matched no file and the
+  server's count on the card could call every file missing. Tabularr now forgets that read then.
 - **Library — A scan sizes its progress by each metadata provider's fetches.** A scan now counts
   the titles each metadata provider will fetch before that provider's pass and sizes the progress bar
   by them, and a scan that takes up the merge an interrupted scan left sizes the memory of the
@@ -2951,8 +2988,8 @@ All notable changes to this project are documented here. The format follows
 - **UI — An Episode Matching card's panels no longer repeat the note above them.** Where the blue note
   says that files of an order wait for you, the Files on Disk, .plexmatch Files, and provider panels of
   that order no longer say it again, and a card drawn again asks for its order and group once.
-- **UI — Rename in Sonarr asks Sonarr again before it renames.** A file another tab listed before you
-  decided its episode is left as it is when Sonarr would no longer give it a new name, and a series
+- **UI — Rename in Sonarr asks Sonarr again before it renames.** A file another tab listed is left as
+  it is when Sonarr would no longer give it a new name, and a series
   Sonarr no longer holds says so in the dialog. The Media Server Matching card of the overview counts the
   episodes your media servers show as the wrong episode, rather than claim the rest right.
 - **Connections — A sync no longer hides a Plex item matched to a remake of the same title.** A Plex

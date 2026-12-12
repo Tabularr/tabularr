@@ -1543,6 +1543,8 @@ final class CurrentSchema
         foreach (self::EPISODE_ORDER_SPECIALS_COLUMNS as $table => $column) {
             $this->ddl->addColumnIfMissing($table, $column, 'INTEGER');
         }
+        // The answer a person gave for a file Sonarr manages, set aside. See V322SetAsideEpisodeAnswers.
+        $this->ddl->addColumnIfMissing('metadataprovider_entry_matches', 'set_aside_answer_json', self::SET_ASIDE_ANSWER);
     }
 
     /**
@@ -3116,6 +3118,15 @@ SQL;
      * order the server shows the show in, as a UTC date and time, null where it has not read it.
      */
     public const string MEDIASERVER_TITLE_EPISODE_ORDER_READ_AT = 'TEXT';
+
+    /**
+     * The type of `metadataprovider_entry_matches.set_aside_answer_json`, the provider's episode IDs a
+     * person chose for a file that Sonarr manages, as a JSON list, `[]` for no episode, and null where
+     * no answer is set aside. The file is on the episode Sonarr has it on, so the answer counts for
+     * nothing while Sonarr lists the file, and the episode map makes it the file's answer again once
+     * Sonarr no longer does.
+     */
+    public const string SET_ASIDE_ANSWER = 'TEXT';
 
     /**
      * The column of each table that keeps how many of an order's files at another number are

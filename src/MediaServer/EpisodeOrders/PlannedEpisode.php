@@ -64,11 +64,13 @@ final readonly class PlannedEpisode
      * Why Tabularr cannot check a file a server shows as `$shown` by `$episode`, or null: a file it
      * shows as the right episode is right only where it shows the ID a proved match of that provider
      * names, {@see HeldEpisode::whyNotKnown()}, so a title or an ID that agrees with what Tabularr
-     * knows only by the file's number, or by a match that waits for a person, checks nothing.
+     * knows only by the file's number, or by a match that waits for a person, checks nothing. A file
+     * Sonarr manages that the server shows under IDs no match names is right where the server's
+     * episode title agrees with Sonarr's, as a server's cell counts it.
      */
     private static function unchecked(ShownAs $shown, ?HeldEpisode $held, ServerEpisode $episode): ?string
     {
-        return $shown === ShownAs::Right && $held !== null ? $held->whyNotKnown($episode->ids) : null;
+        return $shown === ShownAs::Right && $held !== null ? $held->whyNotKnown($episode->ids, $episode->title) : null;
     }
 
     /**

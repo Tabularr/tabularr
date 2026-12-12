@@ -313,7 +313,9 @@ class TitleFoldRepository
 
     /**
      * Gives the kept title's episodes the matches a person made for the same episodes of the title
-     * folded into it, where the kept title holds none of a person's.
+     * folded into it, where the kept title holds none of a person's, and the answers set aside for
+     * the files Sonarr manages there, which stay set aside until the next build of the kept title's
+     * episode map reads them.
      *
      * @return Result<int> The matches carried.
      */
@@ -321,16 +323,17 @@ class TitleFoldRepository
     {
         return $this->runner->execute(
             "INSERT INTO metadataprovider_entry_matches
-                (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at)
-             SELECT ke.id, m.service, m.state, m.provider_id, m.provider_ids_json, m.proofs_json, m.joined, m.created_at, :now
+                (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, set_aside_answer_json, created_at, updated_at)
+             SELECT ke.id, m.service, m.state, m.provider_id, m.provider_ids_json, m.proofs_json, m.joined, m.set_aside_answer_json, m.created_at, :now
                FROM media_entries fe
                JOIN media_volumes fv ON fv.id = fe.media_volume_id
-               JOIN metadataprovider_entry_matches m ON m.media_entry_id = fe.id AND m.state = 'person'
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = fe.id AND (m.state = 'person' OR m.set_aside_answer_json IS NOT NULL)
                JOIN media_volumes kv ON kv.media_title_id = :to AND kv.number IS fv.number
                JOIN media_entries ke ON ke.media_volume_id = kv.id AND ke.number = fe.number
               WHERE fe.media_title_id = :from
              ON CONFLICT (media_entry_id, service) DO UPDATE SET state = excluded.state, provider_id = excluded.provider_id,
-                    provider_ids_json = excluded.provider_ids_json, proofs_json = excluded.proofs_json, joined = excluded.joined, updated_at = excluded.updated_at
+                    provider_ids_json = excluded.provider_ids_json, proofs_json = excluded.proofs_json, joined = excluded.joined,
+                    set_aside_answer_json = excluded.set_aside_answer_json, updated_at = excluded.updated_at
               WHERE metadataprovider_entry_matches.state <> 'person'",
             [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]],
             'carryEpisodeMatches',

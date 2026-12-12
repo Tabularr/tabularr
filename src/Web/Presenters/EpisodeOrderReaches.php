@@ -48,8 +48,8 @@ final class EpisodeOrderReaches
      * Why a panel cannot tell yet what its order needs while Tabularr is not sure which episode some
      * files of the order hold, which ends the panel's sentence, with no count, because the panel
      * repeats nothing the card shows, and which the panel leaves out where the card's note says it
-     * already. {@see EpisodeOrderReviewRow::whereToChoose()} follows it, which names the not known
-     * count whose dialog chooses their episodes, because a panel holds no button of its own for them.
+     * already. Nothing follows it, because a panel never points at what the card above it shows, such
+     * as the Choose Episodes button beside Compare Episodes.
      */
     public const string NOT_SURE = ', because Tabularr is not sure which episode some files hold.';
 
@@ -459,7 +459,7 @@ final class EpisodeOrderReaches
         $score = $line->score;
         $sure = $score === null ? 0 : $score->fitting() + $score->other;
         if ($score === null || $sure === 0 || $score->other === 0) {
-            return $panel(EpisodeOrderReach::NOT_POSSIBLE, trim('Tabularr is not sure of the episode in any file at another number yet. ' . $row->whereToChoose()));
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Tabularr is not sure of the episode in any file at another number yet.');
         }
         $others = array_values(array_unique(array_map(static fn(EpisodeServerShows $server): string => $server->name, array_filter($row->servers, static fn(EpisodeServerShows $server): bool => !$server->readsHints))));
         // The table counts the files on disk, so the sentence counts only the ones Tabularr is sure of, which it does not show.
@@ -657,7 +657,7 @@ final class EpisodeOrderReaches
      */
     private static function waitsForAPerson(EpisodeOrderReviewRow $row, EpisodeOrderLine $line, string $cannotTell): string
     {
-        return trim($cannotTell . ($row->noteSaysFilesWait($line) ? '.' : self::NOT_SURE) . ' ' . $row->whereToChoose());
+        return $cannotTell . ($row->noteSaysFilesWait($line) ? '.' : self::NOT_SURE);
     }
 
     private static function provider(EpisodeOrderReviewRow $row, EpisodeOrderLine $line, bool $tvdb): EpisodeOrderReach

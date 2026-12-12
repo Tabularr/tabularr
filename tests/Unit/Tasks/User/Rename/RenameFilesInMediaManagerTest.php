@@ -62,8 +62,8 @@ final class RenameFilesInMediaManagerTest extends TestCase
     /** @var array<string, string> The files Shorten Long Paths for Windows shortened, by path, with the names they had. */
     private array $shortened = [];
 
-    /** @var array<string, string> The episode a person decided each file holds, where Sonarr has it under another, by path. */
-    private array $chosen = [];
+    /** @var list<list<int>> The files whose series' kept reads each run forgot. */
+    private array $forgotten = [];
 
     private string $titlePath = '';
     private ServarrContext $context;
@@ -236,41 +236,37 @@ final class RenameFilesInMediaManagerTest extends TestCase
     }
 
     /**
-     * Review 542, F10: Rename in Sonarr asks Sonarr again before it queues the rename, but the run
-     * can wait in the queue, and a person can decide meanwhile that a file holds another episode
-     * than the one Sonarr has it under. When it runs, the task leaves such a file with its name
-     * while Sonarr's new name names another episode than the person's, because that name would be
-     * the wrong episode's, and renames it once Sonarr has it under the chosen episode.
+     * Found by 551 on guest 1212: a kept read of Plex outlived a rename, so after Rename in Sonarr
+     * the dialog of the server's count read the old file names and matched no file of Tabularr's. A
+     * run that renamed a file forgets the kept reads of its series on every media server, so the
+     * next look reads the server again.
      */
-    public function testAFileAPersonDecidedHoldsAnotherEpisodeKeepsItsNameUntilSonarrHasItThere(): void
+    public function testARunThatRenamedAFileForgetsTheKeptReadsOfItsSeries(): void
     {
         $file = $this->episode('Show - S01E02 - Bo Fight.mkv');
-        $this->chosen = [$file->getRealPath() => 'Bo Fight'];
-        $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(9, $file->getRealPath(), $this->titlePath . '/Season 01/Show - S01E02 - The Quicksand Girlfriend.mkv')]);
-        $this->commands->expects(self::never())->method('renameFilesAndWait');
-
-        $outcome = self::outcome($this->runBatch([$file]), $file);
-
-        self::assertFalse($outcome->changed);
-        self::assertSame('A person chose another episode for the file than the one Sonarr has it under, so it keeps its name', self::summary($outcome));
-        self::assertStringContainsString('The file holds Bo Fight, and Sonarr would name it Show - S01E02 - The Quicksand Girlfriend.mkv.', $outcome->report?->toLogLine() ?? '');
-        self::assertFileExists($file->getRealPath());
-    }
-
-    /** Once a person moved the file to its episode in Sonarr, the name Sonarr gives it names that episode, and it is renamed. */
-    public function testAFileAPersonDecidedIsRenamedOnceSonarrHasItUnderThatEpisode(): void
-    {
-        $file = $this->episode('Show - S01E02 - Bo Fight.mkv');
-        $this->chosen = [$file->getRealPath() => 'Bo Fight'];
-        $newPath = $this->titlePath . '/Season 01/Show - S01E10 - Bo Fight.mkv';
+        $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => 77]);
+        $newPath = $this->titlePath . '/Season 01/Show - S01E02 - The Quicksand Girlfriend.mkv';
         $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(9, $file->getRealPath(), $newPath)]);
-        $this->commands->expects(self::once())->method('renameFilesAndWait')
+        $this->commands->method('renameFilesAndWait')
             ->willReturnCallback(static function () use ($file, $newPath): Result {
                 rename($file->getRealPath(), $newPath);
                 return Result::successWithObject(ServarrCommandStatus::Completed);
             });
 
         self::assertTrue(self::outcome($this->runBatch([$file]), $file)->changed);
+        self::assertSame([[77]], $this->forgotten);
+    }
+
+    /** A run that renamed no file keeps the kept reads, because every name they read is still on disk. */
+    public function testARunThatRenamedNothingKeepsTheKeptReads(): void
+    {
+        $file = $this->episode('Show - S01E02 - The Quicksand Girlfriend.mkv');
+        $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => 77]);
+        $this->plan([]);
+
+        $this->runBatch([$file]);
+
+        self::assertSame([], $this->forgotten);
     }
 
     /** With Rename Shortened Files on, a shortened file is renamed to the name Sonarr suggests like any other. */
@@ -764,18 +760,29 @@ final class RenameFilesInMediaManagerTest extends TestCase
             $taskRunOptions,
             $this->libraryRows ?? self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
             $this->shortenedNames(),
-            $this->episodeMap(),
+            $this->keptOrders(),
         );
     }
 
-    private function episodeMap(): \App\MetadataProvider\EpisodeMap\EpisodeMapRepository
+    private function keptOrders(): \App\MediaServer\EpisodeOrders\KeptOrderRepository
     {
-        $map = self::createStub(\App\MetadataProvider\EpisodeMap\EpisodeMapRepository::class);
-        $map->method('chosenAmong')->willReturnCallback(
-            fn(array $paths): Result => Result::successWithArray(array_filter($this->chosen, static fn(string $path): bool => in_array($path, $paths, true), ARRAY_FILTER_USE_KEY)),
-        );
+        $kept = self::createStub(\App\MediaServer\EpisodeOrders\KeptOrderRepository::class);
+        $kept->method('forgetSeriesOf')->willReturnCallback($this->forgetSeriesOf(...));
 
-        return $map;
+        return $kept;
+    }
+
+    /**
+     * Records the files whose series' kept reads a run forgot.
+     *
+     * @param list<int> $fileIds
+     * @return Result<int>
+     */
+    private function forgetSeriesOf(array $fileIds): Result
+    {
+        $this->forgotten[] = $fileIds;
+
+        return Result::successWithInt(1);
     }
 
     private function shortenedNames(): \App\Library\Rename\ShortenedFileNameRepository

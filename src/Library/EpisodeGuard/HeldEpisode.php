@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\EpisodeGuard;
 
 use App\MetadataProvider\EpisodeMap\EpisodeName;
+use App\MetadataProvider\EpisodeMap\EpisodeTitleAgreement;
 
 /** One episode a file holds, as the sources beside the media servers know it. */
 final readonly class HeldEpisode
@@ -23,7 +24,9 @@ final readonly class HeldEpisode
     public const string UNCOMPARED = 'uncompared';
 
     /**
-     * @param string $name The name a person knows it by, '' when nothing names it.
+     * @param string $name The episode title a person knows it by: for a file Sonarr manages, the one
+     *                     Sonarr gives the episode it has the file on, and for any other file the
+     *                     episode its own file name gives, '' when nothing names it.
      * @param list<string> $names Its known names, the media manager's first.
      * @param list<string> $dates Its known dates.
      * @param array<string, list<string>> $ids The provider ids the episode map is sure of, by scheme.
@@ -48,8 +51,9 @@ final readonly class HeldEpisode
      *                                where it names another episode than the file's own name, which the
      *                                dialog of the files a media server shows wrong shows beside the file
      *                                name's title, '' where Sonarr gives the episode no title, and null
-     *                                where Sonarr has no record of the file.
+     *                                where Sonarr does not manage the file.
      * @param int $entryId The media entry of the episode, which Choose Episodes opens on.
+     * @param bool $managed Whether Sonarr manages the file, so it is on the episode Sonarr has it on.
      */
     public function __construct(
         public string $name,
@@ -65,6 +69,7 @@ final readonly class HeldEpisode
         public array $whyNot = [],
         public ?string $sonarrName = null,
         public int $entryId = 0,
+        public bool $managed = false,
     ) {}
 
     /**
@@ -78,9 +83,39 @@ final readonly class HeldEpisode
      * {@see UNCOMPARED}. Where the server shows no provider's id, the reason is the file's own, which
      * is '' where a match proves the episode, so the server tells too little.
      *
+     * A file Sonarr manages is on the episode Sonarr has it on, so Tabularr knows its episode and a
+     * server that shows it under no ID a proved match names shows it under IDs Tabularr cannot link,
+     * {@see UNCOMPARED}, whatever its matches rest on. The server shows it right where its episode
+     * title agrees with Sonarr's, {@see sonarrTitleAgrees()}, and a server's cell counts it so too.
+     *
      * @param array<string, list<string>> $shownIds The ids the server shows, by scheme.
+     * @param string $shownTitle The episode title the server shows, '' where it shows none.
      */
-    public function whyNotKnown(array $shownIds): ?string
+    public function whyNotKnown(array $shownIds, string $shownTitle = ''): ?string
+    {
+        $why = $this->idsNotKnown($shownIds);
+        if ($why === null || !$this->managed) {
+            return $why;
+        }
+
+        return $this->sonarrTitleAgrees($shownTitle) ? null : self::UNCOMPARED;
+    }
+
+    /**
+     * Whether the episode title a server shows for the file agrees with the one Sonarr gives the
+     * episode it has the file on, by {@see EpisodeTitleAgreement::agrees()}, for a file Sonarr manages.
+     */
+    public function sonarrTitleAgrees(string $shownTitle): bool
+    {
+        return $this->managed && $this->sonarrName !== null && EpisodeTitleAgreement::agrees($shownTitle, [$this->sonarrName]);
+    }
+
+    /**
+     * {@see whyNotKnown()} by the IDs alone.
+     *
+     * @param array<string, list<string>> $shownIds
+     */
+    private function idsNotKnown(array $shownIds): ?string
     {
         foreach ($this->provedIds as $scheme => $ids) {
             if (array_intersect($shownIds[$scheme] ?? [], $ids) !== []) {

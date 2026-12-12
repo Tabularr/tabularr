@@ -20,6 +20,12 @@ final readonly class EpisodeCompareRow
      *                    decided yet which it holds, so its list offers those two first and the file can be played.
      * @param array{fileId: int, extension: string, fileName: string}|null $play The file a Play button opens, for a file
      *                                                                       named otherwise, or null for no button.
+     * @param bool $managed Whether Sonarr manages the file, so it is on the episode Sonarr has it on and Choose
+     *                      Episodes does not list it.
+     * @param bool $namedOtherwise Whether the file's own name gives another episode title than Sonarr gives the
+     *                             episode, which Compare Episodes' Named Otherwise filter lists: for a file
+     *                             Sonarr manages an out-of-date name, which Rename in Sonarr puts right, and
+     *                             for any other file one that is {@see $named}.
      */
     public function __construct(
         public int $entryId,
@@ -37,6 +43,8 @@ final readonly class EpisodeCompareRow
         public array $further = [],
         public bool $named = false,
         public ?array $play = null,
+        public bool $managed = false,
+        public bool $namedOtherwise = false,
     ) {}
 
     /** Whether a person may add another episode to the file's answer, which holds one already. */

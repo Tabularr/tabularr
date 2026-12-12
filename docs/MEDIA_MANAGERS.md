@@ -129,6 +129,8 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
   stored, and a toggle owes a merge of every title the connection holds. A read of a connection's
   own rows, as the Sources tab makes, passes `everyConnection`. METADATA_SOURCES.md
   [A connection that is off](METADATA_SOURCES.md#a-connection-that-is-off) has the whole rule.
+  `MediaManagerWinningRow::listsFile()` asks the same of a file, which matching reads to tell a file Sonarr
+  manages, and so holds the episode Sonarr has it on, from one it does not.
 - The rows mirror the manager and a sync refills them. A deleted key that is added again as another
   type loses them through `MediaManagerConnectionPurge`, and a connection that is deleted or cleared
   through `MediaManagerDataPurge`, see CONNECTIONS.md [Deleting a connection's data](CONNECTIONS.md#deleting-a-connections-data).
@@ -553,11 +555,10 @@ row end the wait the same way.
 - A file that still has the name Shorten Long Paths for Windows gave it, which
   `media_file_shortened_names` records by its path, is skipped while Rename Shortened Files is off,
   and the manager is not asked to rename it, because its suggestion is the long name again.
-- A file a person chose another episode for in Compare Episodes than the one Sonarr has it under,
-  which `EpisodeMapRepository::chosenAmong()` reads when the run starts, keeps its name while
-  Sonarr's suggestion names another episode than the chosen one, because that name would be the
-  wrong episode's. Rename in Sonarr checks the same before it queues the run, and the run checks
-  again because it may wait in the queue while a person decides.
+- A run that renamed a file forgets what Set Episode Order in Media Servers kept of each media
+  server's read of the file's series, `KeptOrderRepository::forgetSeriesOf()`, because that read
+  names the files by their old names. Sonarr has each file on its episode, so a person's answer in
+  Choose Episodes holds no rename back.
 - A media manager on Windows lists paths in backslashes. `ServarrRenamePath::pathMatchesFilter()`
   finds the file of such a path on Linux and macOS too.
 - Each file is renamed by its own `RenameFiles` command under its mutation claim, and recorded

@@ -1276,9 +1276,11 @@ while another step shows, so Back keeps its scroll and every check and choice.
   series' read to the debug log through `TimedShowOrders`. CODING_STANDARDS "Expensive reads" has the rule,
   and `RequestsReadNoAccountOneByOneTest` refuses a per-account reader on a web request.
 - `ShownAs` judges a file by what the media manager and the sure matches of the episode map say it holds. The merged
-  name is no evidence, because the media server may have given it. A file whose own name names another episode
-  than Sonarr's, which no person decided yet, is Not known, because `HeldEpisode::$disputed` holds the episode
-  its name gives, and *File Holds* names both, such as "The Quicksand Girlfriend or Bo Fight".
+  name is no evidence, because the media server may have given it. A file Sonarr manages holds the episode Sonarr
+  has it on, whatever its own name says, so *File Holds* gives Sonarr's title, and a server that shows the episode
+  an out-of-date name gives shows the wrong episode. A file Sonarr does not manage whose own name names another
+  episode than Sonarr's, which no person decided yet, is Not known, because `HeldEpisode::$disputed` holds the
+  episode its name gives, and *File Holds* gives the file's own title.
 - Plex can show an episode under an older GUID than its service lists. `ServerEpisode::isSameAs()`
   compares the provider IDs then.
 - Plex carries a mark by GUID, season by season, lowest first. A file that takes a GUID a file of a later season
@@ -1308,6 +1310,13 @@ while another step shows, so Back keeps its scroll and every check and choice.
   `KeptShowOrders` refuses `setOrder()` and `refresh()`. The run forgets the kept read of each series
   right before it asks the server to change its order, because the dialog sends the order a kept summary
   names for a series on a page it does not show.
+- A kept read names each file by the path the server gave when it was read, and Plex's fingerprint does not
+  change when a file is renamed, so a rename makes the read match no file of the series. A sync forgets the
+  read of a series when `MediaServerSatelliteWriter::writeFiles()` sees a file of it at a path the read does
+  not hold: `MediaServerKeptReadWatch`, which each `MediaServerSyncRun` carries, reads the paths of the
+  connection's kept reads once, from `KeptOrderRepository::keptPaths()`, and tells each read out of date
+  once. Rename Files in Media Manager forgets the kept reads of the series of every file it renamed, on
+  every connection, through `KeptOrderRepository::forgetSeriesOf()`.
 - A kept summary is what the dialog drew of a series in one order, which counts its filters and sends a
   series from a page it does not show. A summary of Closest Order of Each Series is kept under the provider and the order
   Tabularr counted as the closest when it was drawn (`OrderTarget::summaryKey()`), so a summary drawn

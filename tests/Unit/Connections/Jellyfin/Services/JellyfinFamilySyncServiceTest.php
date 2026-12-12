@@ -4926,6 +4926,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                 $transaction ?? new MediaWriteTransaction($mainDatabase, $logger, $factory),
                 $resultHandler,
                 $logger,
+                new \Tests\Support\MediaServer\NoKeptOrderReads(),
                 sleeper: static function (int $seconds): void {},
             ),
             $titles,

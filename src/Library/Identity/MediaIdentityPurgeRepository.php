@@ -510,7 +510,7 @@ class MediaIdentityPurgeRepository
                                        OR w.not_on_provider_at IS NOT NULL OR w.hidden_at IS NOT NULL
                                        OR w.episode_orders_hidden_at IS NOT NULL OR w.next_episode_hidden_at IS NOT NULL))',
         'episode_matches'  => "EXISTS (SELECT 1 FROM media_entries e JOIN metadataprovider_entry_matches w ON w.media_entry_id = e.id
-                                  WHERE e.media_title_id = mt.id AND w.state = 'person')",
+                                  WHERE e.media_title_id = mt.id AND (w.state = 'person' OR w.set_aside_answer_json IS NOT NULL))",
     ];
 
     /**
