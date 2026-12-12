@@ -2798,6 +2798,11 @@ All notable changes to this project are documented here. The format follows
   person, such as Actors is not empty, and the Actors column's value on a folder row in Folder view
   could fail on SQLite 3.45 with "parser stack overflow", because the rule that picks whose cast a title
   shows read the saved Metadata Priority 17 times. It now reads it once.
+- **UI — Folder rows show their values under a person filter on an older SQLite.** With a filter on a
+  person and Show Folder Values on, the folder rows of Folder view showed no values on SQLite 3.45, which
+  refused the statement of a MediaInfo column such as Video Codec with "parser stack overflow". That
+  statement now works the folders' files out once, so a page of such values also loads in about half
+  the time under a filter on a person.
 - **Processing — Fix keeps the words after a half-written tag on screen.** A cue with an `<i` or a
   `</i` that has no `>` of its own, before a later `>`, lost the words between the two when Restyle
   Punctuation and Capitals removed an underline or a font tag between them, or a repair removed a brace
