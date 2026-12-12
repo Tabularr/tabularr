@@ -144,6 +144,35 @@ final class EpisodeTitleAgreementTest extends TestCase
         ];
     }
 
+    /**
+     * A media server shows an episode's whole title, so what it shows agrees with Sonarr's title only
+     * when the words are the same, and a placeholder on either side agrees with nothing.
+     *
+     * @param list<string> $titles
+     */
+    #[DataProvider('shownTitles')]
+    public function testAServersTitleAgreesOnlyWhenItIsSonarrsWholeTitle(string $shown, array $titles, bool $agrees): void
+    {
+        self::assertSame($agrees, EpisodeTitleAgreement::shownAgrees($shown, $titles));
+    }
+
+    /** @return array<string, array{string, list<string>, bool}> */
+    public static function shownTitles(): array
+    {
+        return [
+            'the same title'               => ['Star Trek: The Cage', ['Star Trek - The Cage'], true],
+            'punctuation and case'         => ['who is it?', ['Who Is It!'], true],
+            'two episodes joined'          => ['Pilot & The Return', ['Pilot', 'The Return'], true],
+            'the start of Sonarr\'s title' => ['A Quiet', ['A Quiet Harbor'], false],
+            'one digit of a number'        => ['Day 1', ['Day 10'], false],
+            'a title cut with dots'        => ['A Quiet...', ['A Quiet Harbor'], false],
+            'equal placeholders'           => ['Episode 3', ['Episode 3'], false],
+            'Sonarr\'s placeholder'        => ['A Quiet Harbor', ['TBA'], false],
+            'the server\'s placeholder'    => ['TBA', ['A Quiet Harbor'], false],
+            'no title shown'               => ['', ['A Quiet Harbor'], false],
+        ];
+    }
+
     #[DataProvider('fileNames')]
     public function testTheFileNamesTitleLeavesOutTheReleaseGroup(string $fileName, string $title): void
     {
