@@ -162,19 +162,20 @@ final class FolderWatchStatusStoreTest extends TestCase
     }
 
     /**
-     * Library paths that cannot be read say nothing about which libraries are the server's,
-     * so the status found earlier stays rather than turning into Unknown.
+     * Library paths that cannot be read say nothing about which libraries are the server's, so
+     * the status is Unknown, as it is when the server's libraries cannot be read. A status found
+     * earlier is never answered as what this check found, and Test Connection answers with it.
      */
-    public function testLibraryPathsThatCannotBeReadKeepTheEarlierStatus(): void
+    public function testLibraryPathsThatCannotBeReadReplaceAnEarlierDiscoveryWithUnknown(): void
     {
         [$store] = $this->store(pathsRead: false);
-        $store->record(1, FolderWatchStatus::Yes);
+        $store->record(1, FolderWatchStatus::No);
 
         $store->recordJellyfin(1, new PathMapper([['remote' => '/remote', 'local' => '/local']]), [
-            ['Locations' => ['/remote/TV'], 'LibraryOptions' => ['EnableRealtimeMonitor' => false]],
+            ['Locations' => ['/remote/TV'], 'LibraryOptions' => ['EnableRealtimeMonitor' => true]],
         ]);
 
-        self::assertSame(FolderWatchStatus::Yes, $store->statuses()['server']);
+        self::assertSame(FolderWatchStatus::Unknown, $store->statuses()['server']);
     }
 
     /** @return array{FolderWatchStatusStore, SqliteConnection} */

@@ -362,10 +362,12 @@ check all read it.
 
 Library paths that cannot be read are no answer, never paths that name no server, because
 `LibraryPathCache::getAll()` returns the failure and keeps only a read that worked. A sync then
-fails the connection's pass before it reads the server, so it writes no row and neither clears nor
-records the no-match verdict. The owed reads end, record, and move no row, the folder watch status
-keeps what it found earlier, the no-match health check shows its Not checked row, and a scan leaves
-no media server out.
+ends the connection's pass before it reads the server, as a paused pass ends, so it writes no row,
+neither clears nor records the no-match verdict, and the sync task's result says that Tabularr could
+not read its library paths. The next sync reads the paths again. The owed reads end, record, and
+move no row, the folder watch status turns Unknown, as it does when the server's libraries cannot be
+read, because a status found earlier would read as what Test Connection found, the no-match health
+check shows its Not checked row, and a scan leaves no media server out.
 
 A check mark is the user's permission. The server's own library folders still narrow it, because one
 path can be held only in part by a server: a library path `Videos` can hold `Videos/Movies` on
