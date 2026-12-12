@@ -255,7 +255,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
             PlexmatchRefusal::NotInPlex              => TaskSkip::of(self::NOT_IN_PLEX),
             PlexmatchRefusal::ReadsNfo               => TaskSkip::of(self::READS_NFO),
             PlexmatchRefusal::OrderFits              => TaskSkip::of(self::EVERY_FILE_AT_ITS_NUMBER, order: $result->orderName),
-            PlexmatchRefusal::NotKnown               => TaskSkip::of(self::FILES_NOT_KNOWN, order: $result->orderName)->withDetail(FileReportDetail::text('Choose the episode of each such file in Compare Episodes, which a button on the series\' card under Episode Matching opens.')),
+            PlexmatchRefusal::NotKnown               => TaskSkip::of(self::FILES_NOT_KNOWN, order: $result->orderName)->withDetail(FileReportDetail::text('Choose the episode of each such file in Choose Episodes, which the dialog of a media server\'s not known count on the series\' card under Episode Matching opens.')),
             PlexmatchRefusal::NotTmdbOrder           => TaskSkip::of(self::NOT_TMDB_ORDER, order: $result->orderName !== '' ? $result->orderName : 'no order'),
             PlexmatchRefusal::OrdersDiffer           => TaskSkip::of(self::ORDERS_DIFFER),
             PlexmatchRefusal::OrdersUnread           => TaskSkip::of(self::ORDERS_UNREAD)->withDetail(FileReportDetail::text('Run Get Latest from TMDB, or choose Fetch Other Orders on the card of the series under Episode Matching.')),

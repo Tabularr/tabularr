@@ -30,7 +30,7 @@ function orderCombo() {
 
 describe("Compare Episodes", () => {
     it("registers no button that sets an order", () => {
-        expect(Object.keys(actions).sort()).toEqual(["episode-compare.add", "episode-compare.change", "episode-compare.export", "episode-compare.filter"]);
+        expect(Object.keys(actions).sort()).toEqual(["episode-compare.add", "episode-compare.change", "episode-compare.export", "episode-compare.filter", "server-shows-wrong.filter"]);
     });
 
     it("asks for nothing when a task ends or Tabularr's order of the series moves", () => {
