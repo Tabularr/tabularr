@@ -148,9 +148,12 @@ the library is read.
   filter compiles and every named folder is inside a library. A folder outside every library
   holds no listed file, so it is walked. Disk, and Automatic for a trigger's run, always walk.
   See [The run's MediaInfo filter](#the-runs-mediainfo-filter).
-- A `database` run of named folders on Automatic that names a folder outside every library, such
-  as a work folder no scan lists, walks for the same reason, so a task whose default is
-  `database` finds the files of a work folder as a walk does.
+- A `database` run on Automatic that names a folder outside every library, such as a work folder
+  no scan lists, walks for the same reason, so a task whose default is `database` finds the files
+  of a work folder as a walk does. It also walks when it reaches a library whose first scan has
+  not finished, which `LibraryFirstScans::pendingFor()` answers, because the database does not
+  hold that library's files yet, and a user task there still works, as TASK_ENGINE.md "Before a
+  library's first scan" promises.
 
 `SearchMode::walksTargets()` decides by the mode, and `BatchFileDiscoverer::source()` adds the
 filter and names the source the start banner prints. The banner's `File List Source:` line names

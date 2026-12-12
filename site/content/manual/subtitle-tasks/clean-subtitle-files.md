@@ -40,7 +40,7 @@ Official captioning credits, such as a line naming CaptionMax, stay.
 
 <!-- task:summary 4b48ea81 -->
 
-A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library is read from the disk.
+A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library, and a library whose first scan has not finished, is read from the disk.
 
 1. It reads the subtitle's language from its name, such as `en` in `Show - S01E01.en.srt`. A name with no language tag reads as Undetermined. A subtitle outside *Subtitle Languages to Clean* is left as it is. A file that is empty, or whose text has no cue, is skipped with "The file holds no subtitles".
 2. It reads the file as UTF-8, converting a file saved in another encoding. A file saved in an older code page is read in the one
