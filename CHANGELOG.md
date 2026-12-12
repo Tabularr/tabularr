@@ -63,9 +63,9 @@ changed offers to restore the backup the update made before it changed anything.
   you want to check the parts before they replace the original.
 - **Performance — The update keeps Tabularr closed for about two and a half minutes on a library of
   a million files.** On a library of 1,072,115 files, on a computer with 4 cores, the Media Table
-  answered 141 seconds after Tabularr started with the new version. The backup that the update makes
-  before it changes the database took 126 seconds of that, 114 of them for the check that the backup
-  is whole, and every step that changes the database took 13 seconds together, of which the index of
+  answered 144 seconds after Tabularr started with the new version. The backup that the update makes
+  before it changes the database took 128 seconds of that, 114 of them for the check that the backup
+  is whole, and every step that changes the database took 14 seconds together, of which the index of
   file names that the Media Table's Search box reads took about 8. The backup is compressed after
   Tabularr opens again, so the update page shows for less time than before. A smaller library waits
   less, because the backup and the new indexes grow with the database.
