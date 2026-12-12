@@ -23,7 +23,7 @@ import {openEpisodeOrder} from "app/set-episode-order";
 import {toast} from "app/toast";
 
 /**
- * Shows the rows of one fit, or every row.
+ * Shows the rows of one fit, the files named otherwise than Sonarr has them under, or every row.
  *
  * @param {HTMLElement} button
  */
@@ -35,10 +35,22 @@ export function filterRows(button) {
     }
     for (const row of body?.querySelectorAll("tr[data-fit]") ?? []) {
         if (row instanceof HTMLElement) {
-            row.hidden = fit !== "" && row.dataset.fit !== fit;
+            row.hidden = fit !== "" && (fit === "named" ? !row.hasAttribute("data-named") : row.dataset.fit !== fit);
         }
     }
 }
+
+// A request from inside the list carries the filter pressed, so the list drawn again after an
+// answer stays on it, and a file a person decided leaves Named Otherwise in its place.
+document.addEventListener("htmx:configRequest", (event) => {
+    const detail = /** @type {CustomEvent} */ (event).detail;
+    const asked = detail?.elt;
+    const body = asked instanceof HTMLElement ? asked.closest("#episode-compare-body") : null;
+    const pressed = body?.querySelector("[data-action='episode-compare.filter'][aria-pressed='true']");
+    if (pressed instanceof HTMLElement && pressed.dataset.fit && detail.parameters) {
+        detail.parameters.fit = pressed.dataset.fit;
+    }
+});
 
 /**
  * Adds the order's episodes to a file's list once, those it holds already and those the file's

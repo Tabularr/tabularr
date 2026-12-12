@@ -555,11 +555,15 @@ final class EpisodeOrderController
             return Response::html(self::errorLine(ReaderMessage::of($read)), $read->isInvalidArgumentFailure() ? 404 : 500);
         }
 
+        // The filter the list opens on, from the card's warning, or the one pressed when an answer drew it again.
+        $fit = $request->getStringQuery('fit') !== '' ? $request->getStringQuery('fit') : $request->getStringInput('fit');
+
         return Response::html($this->viewRenderer->render($bodyOnly ? 'partials/episode-compare-body.php' : 'partials/episode-compare-modal.php', [
             'titleId'  => $titleId,
             'art'      => $bodyOnly ? null : $this->titleArt->forTitle($titleId, $read->getValue()['title']),
             'compared' => $read->getValue(),
             'bodyOnly' => $bodyOnly,
+            'fit'      => $fit,
         ]));
     }
 

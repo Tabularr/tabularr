@@ -1270,6 +1270,30 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * SONARR_NAME_DISAGREES_PLAN part 2: a file named for another episode than the one Sonarr has it
+     * under, which no person decided yet, offers first the two episodes it can be, the one its name
+     * gives and Sonarr's, each under its heading, and a Play button for the file, so a person can
+     * watch it and decide in the same dialog. A file Sonarr agrees with offers neither.
+     */
+    public function testAFileNamedOtherwiseThanSonarrOffersBothEpisodesAndCanBePlayed(): void
+    {
+        $this->mapped();
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review', provider_id = '42', provider_ids_json = '[\"42\"]', proofs_json = '[\"Name\",\"Sonarr Differs\"]' WHERE media_entry_id = 1101");
+        $this->exec("UPDATE media_files SET filename = 'Series 1 - S01E01 - [WEBDL-1080p] - Salt and Copper -GROUP.mkv' WHERE id = 1101");
+
+        $rows = $this->review()->compare(1, self::TMDB, 'aired:')->getValue()['rows'];
+
+        self::assertTrue($rows[0]->named);
+        self::assertSame(
+            [['value' => '42', 'label' => 'S01E02 Salt and Copper', 'group' => "The File's Name"], ['value' => '41', 'label' => 'S01E01 The Amber Gate', 'group' => "Sonarr's Episode"]],
+            array_values(array_filter($rows[0]->options, static fn(array $option): bool => isset($option['group']))),
+        );
+        self::assertSame(['fileId' => 1101, 'extension' => 'mkv', 'fileName' => 'Series 1 - S01E01 - [WEBDL-1080p] - Salt and Copper -GROUP.mkv'], $rows[0]->play);
+        self::assertFalse($rows[1]->named);
+        self::assertNull($rows[1]->play, 'Only a file named otherwise than Sonarr has a Play button.');
+    }
+
+    /**
      * A file Sonarr has no record of goes by the title its file name holds, where it went by its
      * whole file name, and a file name that holds no title still names the file.
      */

@@ -213,6 +213,40 @@ class EpisodeMapRepository
     }
 
     /**
+     * The live file of each episode of a series that Compare Episodes can play, the first by its path
+     * where an episode has several.
+     *
+     * @return Result<array<int, array{fileId: int, extension: string, fileName: string}>> By entry.
+     */
+    public function playable(int $titleId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT mei.media_entry_id, mf.id, mf.file_extension, mf.filename
+               FROM media_entries me
+              CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
+               JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+              WHERE me.media_title_id = :media_title_id
+              ORDER BY mf.file_path',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
+            'the files of a series to play',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $files = [];
+        foreach ($rows->getValue() as $row) {
+            $files[RowCast::int($row['media_entry_id'] ?? null)] ??= [
+                'fileId'    => RowCast::int($row['id'] ?? null),
+                'extension' => strtolower(RowCast::string($row['file_extension'] ?? null)),
+                'fileName'  => RowCast::string($row['filename'] ?? null),
+            ];
+        }
+
+        return Result::successWithArray($files, 'Files to play read.', LogLevel::Debug);
+    }
+
+    /**
      * How many live files of each of these series are named for another episode than the one Sonarr
      * has them under, with no person's answer yet: a match of the file waits for review with Sonarr
      * Differs, which {@see EpisodeMatchRun} gives a file whose own name and Sonarr's name name
