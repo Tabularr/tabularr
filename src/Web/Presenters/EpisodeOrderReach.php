@@ -75,11 +75,14 @@ final readonly class EpisodeOrderReach
     /** The series' files on disk. */
     public const string FILES = 'files';
 
+    /** The media manager that names the series' files, Sonarr, under the order it numbers them by. */
+    public const string MANAGER = 'manager';
+
     /** The provider the card's order comes from, TMDB or TVDB. */
     public const string PROVIDER = 'provider';
 
     /**
-     * @param string $place {@see TABULARR}, {@see SERVER}, {@see PLEXMATCH}, {@see FILES}, or {@see PROVIDER}.
+     * @param string $place {@see TABULARR}, {@see SERVER}, {@see MANAGER}, {@see PLEXMATCH}, {@see FILES}, or {@see PROVIDER}.
      * @param string $name The panel's heading, such as Tabularr, the server's name, or Files on Disk.
      * @param string $state {@see DONE}, {@see ACTION}, {@see WORKING}, {@see NOT_NEEDED}, {@see NOT_POSSIBLE}, {@see IN_USE}, {@see NOT_READ}, {@see CHANGE}, or {@see REFRESH}.
      * @param string $why The sentence under the state, '' for none.
@@ -99,6 +102,8 @@ final readonly class EpisodeOrderReach
      *                       episodes, which the card replaces with the count from the server's own
      *                       list of the order as soon as it has read it.
      * @param string $off Why the button is off, which its tooltip says, '' while it is on.
+     * @param string $instruction What a person does elsewhere so the panel's button works, which
+     *                            stands under `$why`, '' for none.
      */
     public function __construct(
         public string $place,
@@ -115,6 +120,7 @@ final readonly class EpisodeOrderReach
         public string $typeLabel = '',
         public bool $predicts = false,
         public string $off = '',
+        public string $instruction = '',
     ) {}
 
     /**
@@ -140,6 +146,12 @@ final readonly class EpisodeOrderReach
     public function withOff(string $off): self
     {
         return clone($this, ['off' => $off]);
+    }
+
+    /** The same panel with what a person does elsewhere so its button works, under its sentence. */
+    public function withInstruction(string $instruction): self
+    {
+        return clone($this, ['instruction' => $instruction]);
     }
 
     /** The same panel with a sentence before its button. */

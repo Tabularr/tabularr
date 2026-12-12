@@ -67,6 +67,10 @@ final class EpisodeOrderReaches
                 $panels[] = self::displayOrder($row, $server, $line, $card);
             }
         }
+        $manager = self::manager($row, $card);
+        if ($manager !== null) {
+            $panels[] = $manager;
+        }
         if ($plex !== []) {
             $panels[] = self::plexmatch($row, $card);
         }
@@ -492,7 +496,10 @@ final class EpisodeOrderReaches
             return $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
         }
         if ($row->managedBy !== '') {
-            return $panel(EpisodeOrderReach::NOT_POSSIBLE, $row->managedBy . ' manages this series and would rename the files back.');
+            // The rename stays in view, turned off, with what a person does in Sonarr to turn it on, which Tabularr never does for them.
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, $row->managedBy . ' manages this series and would rename the files back to its own episode numbers.', EpisodeOrderWayAction::Rename)
+                ->withOff('Available once ' . $row->managedBy . ' no longer manages this series.')
+                ->withInstruction('To keep the files in this order, delete the series in ' . $row->managedBy . ' and leave Delete Series Folder unchecked, so its files stay.');
         }
         $user = self::tabularrUser($row);
         if ($user !== null && $user->line === $card && $user->state === EpisodeOrderUser::WAITING) {
@@ -511,6 +518,31 @@ final class EpisodeOrderReaches
         return $rename->withWarn(count($fewer) === 1
             ? $fewer[0] . ' would show fewer files as the right episode after the rename. Set this order in it too.'
             : ListWords::joined($fewer) . ' would show fewer files as the right episode after the rename. Set this order in them too.');
+    }
+
+    /**
+     * The panel of the media manager that names the series' files, Sonarr, under the order it numbers
+     * them by, while files of the series are named for other episodes than the ones it has them
+     * under. It holds only its two actions, Rename in Sonarr and Open in Sonarr, because the warning
+     * and the season table say the rest, and it stands under no other order, as every panel is about
+     * its card's order alone.
+     */
+    private static function manager(EpisodeOrderReviewRow $row, int $card): ?EpisodeOrderReach
+    {
+        $manager = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind === '' && $user->logo !== EpisodeOrderUser::TABULARR);
+        if ($manager === null || $manager->line !== $card || $row->toRename < 1) {
+            return null;
+        }
+
+        return new EpisodeOrderReach(
+            EpisodeOrderReach::MANAGER,
+            $manager->connectionName !== '' ? $manager->connectionName : $manager->name,
+            EpisodeOrderReach::ACTION,
+            action: EpisodeOrderWayAction::RenameInManager,
+            logo: $manager->logo,
+            url: $manager->url,
+            typeLabel: $manager->name,
+        );
     }
 
     /**

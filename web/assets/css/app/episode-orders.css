@@ -218,3 +218,22 @@
     color: var(--text-muted);
     font-size: var(--text-sm);
 }
+
+/* Rename in Sonarr: each file's name now beside the one Sonarr would give it. A file name breaks
+   inside its column, so a long one stays in view whole. */
+.eo-rename__name {
+    width: 50%;
+    overflow-wrap: anywhere;
+}
+
+/* The sentence under the list, and the one that stands in its place when the list is empty. */
+.eo-rename__watch,
+.eo-rename__empty {
+    margin: var(--space-5) 0 0;
+    color: var(--text-muted);
+}
+
+.eo-rename__empty {
+    margin-top: 0;
+    color: var(--text);
+}

@@ -111,7 +111,7 @@ A cue that the change would move to before the video starts is removed, and its 
 
 ### Sync to Audio
 
-*Sync to Audio* lines a text subtitle up with the audio of its video. Tabularr listens to the video and compares when people speak with when the lines show, so it needs no speech recognition. The first time, it reads the whole video file once in the background, which can take a few minutes for a long video and keeps the processor and the drive busy while it runs. The step says so until the check ends, with how far the read has got, such as "It has read 12 of the video's 43 minutes."
+*Sync to Audio* lines a text subtitle up with the audio of its video. Tabularr listens to the video and compares when people speak with when the lines show, so it needs no speech recognition. The first time, it reads the whole video file once in the background, which can take a few minutes for a long video and keeps the processor and the drive busy while it runs. Tabularr reads the audio of one video at a time and never during a library scan, so until the read begins, the step says that the check waits for its turn. While the read runs, the step says that Tabularr is reading the audio, with how far the read has got, such as "It has read 12 of the video's 43 minutes."
 
 The step shows:
 

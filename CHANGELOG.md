@@ -33,6 +33,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Rename in Sonarr renames the files named for other episodes than Sonarr has them under.**
+  The Sonarr panel under the order Sonarr uses on an Episode Matching card opens it, beside Open in
+  Sonarr. It lists the name Sonarr would give each file, and Rename starts Rename Files in Media
+  Manager on those files alone. A file you said holds another episode waits until it is moved to
+  that episode in Sonarr's Manage Episodes. On Sonarr 4, the card's Used By now puts Sonarr on TVDB
+  Aired, the only order Sonarr 4 knows.
 - **UI — The Set Episode Order dialog names another Plex server that reads the same .plexmatch file.**
   Setting an order in Plex empties the .plexmatch file Tabularr wrote for the series. When another
   connected Plex server reads the same folder, the dialog now names that server and says that it then
@@ -567,10 +573,25 @@ All notable changes to this project are documented here. The format follows
   is out of date or Sonarr has the file under the wrong episode, and only watching the file tells
   which. Its match is never Sure until you choose its episode in Compare Episodes, and until then the
   Episode Matching card and Set Episode Order in Media Servers count the file as not known.
+- **UI — Rename Files to Episode Order stays in view on a series Sonarr manages.** The Files on Disk
+  panel turns the button off and says to delete the series in Sonarr with Delete Series Folder
+  unchecked to keep the files in the order. The task asks Sonarr once before it renames and skips a
+  series Sonarr holds now or that Sonarr does not answer for. Once the series is deleted in Sonarr,
+  the next Scan & Update turns the button on, where the task used to skip the series for good.
 - **UI — An Episode Matching card warns of files named for other episodes than Sonarr has them
   under.** Compare Episodes beside the warning opens on those files under Sonarr Differs, where each
   file has a Play button and its list starts with the episode its file name names and Sonarr's
   episode.
+- **UI — The toast of a failed Bazarr request names its subtitle.** When Delete and Blacklist or Ask
+  Bazarr to Sync did not end as asked, the toast said why but not which subtitle it was about, so two
+  failures at once raised two toasts with the same sentence. Each toast now names the subtitle by its
+  language, the end of its file name, and its episode or movie, such as "the English subtitle file
+  ending in .en.hi.srt of Copper Valley (2019), Season 2, Episode 3".
+- **UI — Sync to Audio says whether its check waits for its turn or reads the audio.** While the
+  check against the audio waited behind another video or a library scan, the Sync to Audio step said
+  that Tabularr was checking the subtitle and reading the whole video file. It now says that the
+  check waits for its turn until the read of the audio begins, and then that Tabularr is reading the
+  audio, with how far the read has got.
 - **Connections — A sync that would release every title of a connection releases none.** When
   Sonarr, Radarr, or Lidarr lists none of the titles Tabularr holds for it, as after a wrong path
   mapping, Tabularr keeps all of them as managed by that connection and says why in the log and on
@@ -2690,6 +2711,16 @@ All notable changes to this project are documented here. The format follows
   When Plex, Jellyfin, or Emby holds no episode ID for any episode of a series, Tabularr cannot tell
   which episode it shows for each file, yet its cell on the Episode Matching page said All correct. The
   cell now counts those files as not known.
+
+- **Processing — A subtitle that waits is read again when a Tabularr task cuts its video.** When a
+  task such as Fix Audio Sync Delay, Split Multi-Episode Files, or Join Video Parts rewrites a video, a
+  subtitle of that video that still waits on the New Subtitles page now has its alerts read again
+  against the new video, as it already does when the video is replaced from outside Tabularr. Before,
+  it kept the alerts it had shown for the video before the cut.
+- **UI — An Auto or Fit Content column widens when a live update changes a row.** With
+  *Auto-expand Columns* on, a row that a live update replaces, such as a file that gained subtitle
+  tracks, now widens its columns as a page of rows that arrives does, an *Auto* column up to its
+  maximum, where before *Subtitle Format* kept its width and cut the file's new formats.
 
 - **UI — Set Episode Order never calls a file right when the server will show another episode.** Where
   a file's own name names its episode and Sonarr numbers another, as in a series whose files carry the

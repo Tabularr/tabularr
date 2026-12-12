@@ -550,17 +550,20 @@ class EpisodeOrderReviewRepository
      * @param string $tvdb The provider type of TheTVDB.
      * @param string $setOrderTask The task key of Set Episode Order in Media Servers.
      * @param list<string> $orderListServers The media server types that show a series in an order chosen from a list, such as Plex.
-     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string, connectionId: int, slug: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, key: string, remoteId: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array<string, array{chosenAt: string, changedAt: string}>}>>
+     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string, connectionId: int, slug: string, connectionName: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, key: string, remoteId: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array<string, array{chosenAt: string, changedAt: string}>}>>
      */
     public function appOrders(array $titleIds, string $tmdb, string $tvdb, string $setOrderTask, array $orderListServers = []): Result
     {
         $in = SqlBoundList::in('mt.id', $titleIds, new SqlPlaceholderAllocator());
         /* sql-identifier: the winning row subquery is a literal built from constants */
         $managers = $this->runner->fetchAll(
-            'SELECT mt.id AS media_title_id, st.service, st.episode_order, st.episode_order_name, st.connection_id, st.slug
+            'SELECT mt.id AS media_title_id, st.service, st.episode_order, st.episode_order_name, st.connection_id, st.slug,
+                    (SELECT c.name FROM connections c WHERE c.id = st.connection_id) AS connection_name
                FROM media_titles mt
                JOIN mediamanager_titles st ON st.id = ' . MediaManagerWinningRow::titleWinningIdSubquery('mt.id') . '
-              WHERE ' . $in->sql,
+              WHERE ' . $in->sql . "
+                -- A row without the manager's id of the series holds only what its lookup knows of a series it does not hold.
+                AND st.remote_id IS NOT NULL AND st.remote_id <> ''",
             $in->bindings,
             'episode order of the media manager',
             LogCategory::forClass(self::class),
@@ -620,6 +623,7 @@ class EpisodeOrderReviewRepository
                 'name'    => RowCast::string($row['episode_order_name'] ?? null),
                 'connectionId' => RowCast::int($row['connection_id'] ?? null),
                 'slug'    => RowCast::string($row['slug'] ?? null),
+                'connectionName' => RowCast::string($row['connection_name'] ?? null),
             ];
         }
         $items = [];

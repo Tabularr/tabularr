@@ -10,9 +10,10 @@ final readonly class SeriesRenameStop
     /**
      * @param ?EpisodeRenameState $state The state of the files that stop it, or null where no file does.
      * @param string $reason What stops it where no file does.
-     * @param string $who The media manager that names its files, where one does.
+     * @param string $who The media manager that names its files, where one does or may.
+     * @param bool $unanswered Whether `$who` did not answer whether it still manages the series.
      */
-    private function __construct(public ?EpisodeRenameState $state, public string $reason = '', public string $who = '') {}
+    private function __construct(public ?EpisodeRenameState $state, public string $reason = '', public string $who = '', public bool $unanswered = false) {}
 
     /** Files in this state stop it. */
     public static function files(EpisodeRenameState $state): self
@@ -24,6 +25,12 @@ final readonly class SeriesRenameStop
     public static function namedBy(string $manager): self
     {
         return new self(null, '', $manager);
+    }
+
+    /** The media manager that serves the series' folder did not answer whether it manages the series, so its files may be named back. */
+    public static function unansweredBy(string $manager): self
+    {
+        return new self(null, '', $manager, true);
     }
 
     /** The order is not there to rename to, as the reason says. */

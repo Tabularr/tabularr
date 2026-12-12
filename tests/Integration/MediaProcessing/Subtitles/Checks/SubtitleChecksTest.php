@@ -865,6 +865,30 @@ final class SubtitleChecksTest extends TestCase
     }
 
     /**
+     * A subtitle that still waits when a Tabularr task cuts its video is listed again, as it is
+     * when its video changes, because the alerts kept for it were read against the video before
+     * the cut. It keeps its reason, because nobody checked it, and an ignored one stays as it was.
+     */
+    public function testASubtitleThatStillWaitsWhenATaskCutsItsVideoIsListedAgain(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        $waiting = (int) $this->arrive($this->subtitle('Show - S01E01.en.srt', self::cues('Hello')))->newSubtitleId;
+        $ignored = (int) $this->arrive($this->subtitle('Show - S01E01.en.sdh.srt', self::cues('Hello [door]')))->newSubtitleId;
+        self::assertSame(1, $this->ignore(NewSubtitleSelection::ids([$ignored])));
+        self::assertTrue($this->db()->exec("UPDATE media_new_subtitles SET listed_at = '2026-12-01 10:00:00'"));
+
+        $cut = $this->replaceAtPath($video, 'a shorter cut');
+        $reopened = self::assertSucceeded($this->checks()->videoRewritten($video, $cut, VideoRewrite::Cut));
+
+        self::assertSame(0, $reopened, 'Only a checked subtitle that waits again counts.');
+        self::assertSame(NewSubtitleStatus::Waiting, $this->statusOf($waiting));
+        self::assertSame(
+            [$waiting => ['new', true], $ignored => ['new', false]],
+            $this->listings([$waiting, $ignored]),
+        );
+    }
+
+    /**
      * The reason and whether the row was listed again since the times the test set, by row.
      *
      * @param list<int> $ids

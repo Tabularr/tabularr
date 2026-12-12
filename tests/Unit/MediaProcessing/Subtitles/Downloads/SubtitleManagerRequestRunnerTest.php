@@ -36,6 +36,7 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRunner;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestState;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleRejection;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleRejections;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleRequestNames;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleResync;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleResyncProgress;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleResyncs;
@@ -103,6 +104,9 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
     /** Whether Library Access lets the subtitle file change, which both requests do. */
     private ?WritePolicy $writePolicy = null;
+
+    /** The name the toasts give the subtitle, or '' when Tabularr cannot read it. */
+    private string $name = 'the English subtitle file ending in .en.srt of Show, Season 1, Episode 2';
 
     protected function setUp(): void
     {
@@ -275,9 +279,8 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame([], $this->asked);
         self::assertSame(['Bazarr'], $ran->getValue()['notRead']->names());
-        $unsent = UnbrokenTimes::in('The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.');
-        self::assertSame($unsent, $this->request()->message);
-        self::assertSame([$unsent], $this->toasts);
+        self::assertSame(UnbrokenTimes::in('The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.'), $this->request()->message);
+        self::assertSame([UnbrokenTimes::in('The request about the English subtitle file ending in .en.srt of Show, Season 1, Episode 2 was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.')], $this->toasts);
     }
 
     /**
@@ -307,8 +310,100 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
         self::assertTrue($this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...))->isSuccess());
 
-        self::assertSame([$this->request()->message], $this->toasts);
-        self::assertStringStartsWith('Bazarr did not delete and blacklist the subtitle.', $this->toasts[0]);
+        self::assertStringStartsWith('Bazarr did not delete and blacklist the subtitle.', $this->request()->message);
+        self::assertCount(1, $this->toasts);
+        self::assertStringStartsWith('Bazarr did not delete and blacklist the English subtitle file ending in .en.srt of Show, Season 1, Episode 2.', $this->toasts[0]);
+    }
+
+    /**
+     * The toast names the subtitle, so two failures at once are told apart, while the row's alert
+     * keeps its short sentence, because the row already shows which subtitle it is.
+     */
+    public function testTheToastOfAFileNoLongerAtItsPathNamesTheSubtitle(): void
+    {
+        unlink($this->path);
+
+        self::assertTrue($this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...))->isSuccess());
+
+        self::assertSame('The subtitle file is no longer at its path, so the request was not sent.', $this->request()->message);
+        self::assertSame(['The English subtitle file ending in .en.srt of Show, Season 1, Episode 2 is no longer at its path, so the request was not sent.'], $this->toasts);
+    }
+
+    /** The Read Only sentence follows the name unchanged, so the toast keeps its button to the switch. */
+    public function testTheToastOfARequestReadOnlyKeptNamesTheSubtitleBeforeTheRefusal(): void
+    {
+        $this->writePolicy = FixedWritePolicy::globallyReadOnly();
+
+        self::assertTrue($this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...))->isSuccess());
+
+        self::assertSame(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, $this->request()->message);
+        self::assertSame(['Tabularr did not send the request about the English subtitle file ending in .en.srt of Show, Season 1, Episode 2. ' . WritePolicy::GLOBAL_READ_ONLY_MESSAGE], $this->toasts);
+    }
+
+    public function testTheToastOfARequestNotSentAfterAnUnansweredOneNamesItsSubtitle(): void
+    {
+        $this->deletes = false;
+        $this->rejectAnswers = [Result::dependencyFailure('Bazarr did not answer at localhost:6767; nothing is accepting connections there.')->withFailureReason(ConnectionFailure::Refused)];
+        $ids = [...$this->ask(SubtitleManagerRequestAction::Reject, 1), ...$this->ask(SubtitleManagerRequestAction::Reject, 2)];
+
+        self::assertTrue($this->runner()->run($ids, self::noWait(...))->isSuccess());
+
+        self::assertSame([
+            'Bazarr did not delete and blacklist the English subtitle file ending in .en.srt of Show, Season 1, Episode 2. Bazarr did not answer at localhost:6767; nothing is accepting connections there.',
+            'Bazarr did not answer an earlier request of this run, so Tabularr did not send the request about the English subtitle file ending in .en.srt of Show, Season 1, Episode 2.',
+        ], $this->toasts);
+        self::assertSame('Bazarr did not answer an earlier request of this run, so Tabularr did not send this one.', $this->requests->byIds($ids)->getValue()[1]->message);
+    }
+
+    public function testTheToastsOfTheManagersOwnAnswersNameTheSubtitle(): void
+    {
+        $this->deletes = false;
+        $this->rejectAnswers = [Result::successWithObject(SubtitleDownloadOutcome::NotListed)];
+        self::assertTrue($this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject, 1), self::noWait(...))->isSuccess());
+        self::assertTrue($this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject, 2), self::noWait(...))->isSuccess());
+
+        self::assertSame([
+            "Bazarr's history lists no download of the English subtitle file ending in .en.srt of Show, Season 1, Episode 2, so Bazarr has nothing to blacklist.",
+            'Bazarr blacklisted the English subtitle file ending in .en.srt of Show, Season 1, Episode 2 but did not delete it, so the file is still beside the video.',
+        ], $this->toasts);
+    }
+
+    public function testTheToastsOfASyncThatChangedNothingNameTheSubtitle(): void
+    {
+        $this->progressAnswers = [Result::successWithObject(SubtitleResyncProgress::endedWithoutSync())];
+        self::assertTrue($this->runner()->run($this->ask(SubtitleManagerRequestAction::Resync, 1), self::noWait(...))->isSuccess());
+        $this->progressAnswers = [Result::successWithObject(SubtitleResyncProgress::synced(new SubtitleSyncShift(0, 1.0)))];
+        self::assertTrue($this->runner()->run($this->ask(SubtitleManagerRequestAction::Resync, 2), self::noWait(...))->isSuccess());
+        self::assertTrue($this->runner()->run($this->ask(SubtitleManagerRequestAction::Resync, 3), self::noWait(...))->isSuccess());
+
+        self::assertSame([
+            "Bazarr's sync ended without changing the English subtitle file ending in .en.srt of Show, Season 1, Episode 2. Bazarr's own log says why, which is often that ffsubsync could not read the video's sound.",
+            "Bazarr's sync found that the English subtitle file ending in .en.srt of Show, Season 1, Episode 2 already lines up with the video's sound, and left it as it was.",
+            'Bazarr did not finish the sync of the English subtitle file ending in .en.srt of Show, Season 1, Episode 2 within 15 minutes. Its sync may still end later, and the next scan reads the subtitle then.',
+        ], $this->toasts);
+    }
+
+    public function testTheToastsOfACancelNameEachSubtitle(): void
+    {
+        $ids = [...$this->ask(SubtitleManagerRequestAction::Resync), ...$this->ask(SubtitleManagerRequestAction::Reject, 2)];
+
+        self::assertTrue($this->runner()->run($ids, static fn(int $seconds): bool => false)->isSuccess());
+
+        self::assertSame([
+            'The task stopped while Bazarr synced the English subtitle file ending in .en.srt of Show, Season 1, Episode 2, so Tabularr does not know what the sync changed.',
+            'The task stopped before it sent the request about the English subtitle file ending in .en.srt of Show, Season 1, Episode 2.',
+        ], $this->toasts);
+    }
+
+    /** A subtitle whose row Tabularr cannot read has no name, so its toast says what the row says. */
+    public function testTheToastOfASubtitleWithNoNameIsTheRowsSentence(): void
+    {
+        $this->name = '';
+        unlink($this->path);
+
+        self::assertTrue($this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...))->isSuccess());
+
+        self::assertSame(['The subtitle file is no longer at its path, so the request was not sent.'], $this->toasts);
     }
 
     /**
@@ -323,8 +418,8 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
         self::assertTrue($this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...))->isSuccess());
 
-        self::assertSame(['Bazarr did not delete and blacklist the subtitle. Bazarr did not answer at localhost:6767; nothing is accepting connections there.'], $this->toasts);
-        self::assertSame($this->toasts[0], $this->request()->message);
+        self::assertSame('Bazarr did not delete and blacklist the subtitle. Bazarr did not answer at localhost:6767; nothing is accepting connections there.', $this->request()->message);
+        self::assertSame(['Bazarr did not delete and blacklist the English subtitle file ending in .en.srt of Show, Season 1, Episode 2. Bazarr did not answer at localhost:6767; nothing is accepting connections there.'], $this->toasts);
     }
 
     /**
@@ -365,7 +460,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
         self::assertTrue($this->runner()->run($one, self::noWait(...))->isSuccess());
 
-        self::assertSame(['Bazarr did not delete and blacklist the subtitle. Bazarr did not answer at localhost:6767; nothing is accepting connections there.'], $this->toasts);
+        self::assertSame(['Bazarr did not delete and blacklist the English subtitle file ending in .en.srt of Show, Season 1, Episode 2. Bazarr did not answer at localhost:6767; nothing is accepting connections there.'], $this->toasts);
         self::assertSame([[$one, '', false]], $this->ended);
     }
 
@@ -511,6 +606,9 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
             return Result::success();
         });
 
+        $names = $this->createStub(SubtitleRequestNames::class);
+        $names->method('nameOf')->willReturnCallback(fn(int $newSubtitleId): string => $this->name);
+
         $notifier = $this->createStub(NewSubtitlesNotifier::class);
         $notifier->method('requestFailed')->willReturnCallback(function (string $sentence): void {
             $this->toasts[] = $sentence;
@@ -533,6 +631,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
             new ResultHandler(self::createStub(LoggerInterface::class)),
             self::createStub(LoggerInterface::class),
             $reach ?? ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)),
+            $names,
         );
     }
 
