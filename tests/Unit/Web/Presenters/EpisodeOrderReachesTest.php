@@ -1118,8 +1118,21 @@ final class EpisodeOrderReachesTest extends TestCase
     private static function nextEpisodeRow(\App\MetadataProvider\NextEpisode\NextEpisode $next, array $usedBy): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(
-            1, 'Black Clover', 2017, '/tv/Black Clover', 'continuing', EpisodeOrderGroup::Needs, [1 => 10], [self::dvd(), self::aired()], '', '', '', true,
-            nextEpisode: $next, nextEpisodeServers: ['Plex'], usedBy: $usedBy,
+            1,
+            'Black Clover',
+            2017,
+            '/tv/Black Clover',
+            'continuing',
+            EpisodeOrderGroup::Needs,
+            [1 => 10],
+            [self::dvd(), self::aired()],
+            '',
+            '',
+            '',
+            true,
+            nextEpisode: $next,
+            nextEpisodeServers: ['Plex'],
+            usedBy: $usedBy,
         );
     }
 
