@@ -2828,10 +2828,10 @@ All notable changes to this project are documented here. The format follows
   task checks each file again when it runs, so a file you gave another episode in Compare Episodes
   keeps its name.
 - **Processing — Set Episode Order stops when Plex matches a series to another show.** Where Plex's
-  list of the order holds none of the episodes of the series' files, Set Episode Order now stops and
-  says that Plex matches the series to another show, with the step in Plex if that show is wrong.
-  Before, a rematch to a show with the same title and year kept the old show's IDs and the order was
-  set on the wrong show.
+  list of the order holds none of the series' episodes, Set Episode Order now stops and says that
+  Plex matches the series to another show, with the step in Plex if that show is wrong. A list of the
+  series' own show that holds only some seasons, as a DVD order can, is still set. Before, a rematch
+  to a show with the same title and year kept the old show's IDs and the order was set on the wrong show.
 - **UI — The overview counts every episode your media servers show wrong.** The Media Server Matching
   card now counts the files you hid and the files a server shows as no episode, and says so.
 - **UI — An Episode Matching card is drawn again after Rename in Sonarr.** The card kept its
