@@ -92,8 +92,8 @@ use App\Tasks\User\Manage\MovedAlong;
         'include_extensions'                    => ['@video'],
         'skip_processed'                  => false,
         self::ORDER                       => EpisodeRenameOrders::EACH_SERIES,
-        self::SEASON_FOLDERS              => true,
-        self::IN_PART                     => false,
+        self::SEASON_FOLDERS              => self::SEASON_FOLDERS_DEFAULT,
+        self::IN_PART                     => self::IN_PART_DEFAULT,
         self::SAVE_WATCH_HISTORY          => true,
         LongNamesTaskOption::KEY          => LongNamesTaskOption::APP_SETTING,
     ],
@@ -142,6 +142,12 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     public const string ORDER = 'episode_order';
     public const string SEASON_FOLDERS = 'season_folders';
     public const string IN_PART = 'in_part';
+
+    /** Whether a file whose season changes moves to that season's folder, unless the run says otherwise. */
+    public const bool SEASON_FOLDERS_DEFAULT = true;
+
+    /** Whether a series is renamed without the files that stop it, unless the run says otherwise. */
+    public const bool IN_PART_DEFAULT = false;
     public const string SAVE_WATCH_HISTORY = 'save_watch_history';
 
     #[SkipReason(when: 'The file is no episode of a series in the library, as a movie, an extra, or a file no library scan has found.')]
@@ -739,14 +745,27 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         return Result::success();
     }
 
+    /**
+     * The plan of a run of this task on one series alone with the task's own options, as the Files on
+     * Disk panel of an Episode Matching card queues it, so the card can say what the run will do. It
+     * reads the library, the episode map, and the folders, and asks no media manager, because the
+     * card reads from Tabularr's records whether one manages the series.
+     *
+     * @return Result<SeriesRenamePlan>
+     */
+    public static function planAlone(EpisodeRenamePlanner $planner, int $titleId): Result
+    {
+        return $planner->plan($titleId, EpisodeRenameOrders::EACH_SERIES, self::SEASON_FOLDERS_DEFAULT, self::IN_PART_DEFAULT);
+    }
+
     /** @param array<string, true> $held The files the run holds. */
     private function planOf(int $titleId, array $held): ?SeriesRenamePlan
     {
         $planned = $this->planner->plan(
             $titleId,
             Cast::toString($this->taskRunOptions->get(self::ORDER, EpisodeRenameOrders::EACH_SERIES)),
-            Cast::toBool($this->taskRunOptions->get(self::SEASON_FOLDERS, true)),
-            Cast::toBool($this->taskRunOptions->get(self::IN_PART, false)),
+            Cast::toBool($this->taskRunOptions->get(self::SEASON_FOLDERS, self::SEASON_FOLDERS_DEFAULT)),
+            Cast::toBool($this->taskRunOptions->get(self::IN_PART, self::IN_PART_DEFAULT)),
             array_map(strval(...), array_keys($held)),
             LongNamesTaskOption::override($this->taskRunOptions),
         )->log($this->resultHandler, __METHOD__);

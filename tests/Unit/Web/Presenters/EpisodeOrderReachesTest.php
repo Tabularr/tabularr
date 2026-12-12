@@ -460,6 +460,24 @@ final class EpisodeOrderReachesTest extends TestCase
     }
 
     /**
+     * 523 3 FILES-ON-DISK-OFFERS-A-RENAME-THE-TASK-STOPS: on the lab, Jellystone! on TMDB Aired
+     * offered Rename Files to Episode Order for 2 files, and the run stopped the series with "Two
+     * files would both be S01E09" and renamed nothing. The panel says what the task will do: where
+     * the run would stop the series, it is Not possible with the reason and offers no rename, and
+     * otherwise it counts the files the run renames.
+     */
+    public function testTheFilesPanelOffersTheRenameOnlyWhereTheTaskWouldRename(): void
+    {
+        $lines = [self::aired(best: true), self::dvd(new EpisodeOrderScore(5, 5, 0, 0, null))];
+
+        $stopped = self::named(self::row($lines, [self::tabularr(1)], renameStop: 'Two files would both be S01E09 in this order.')->reaches(1, new DateFormatter()), 'Files on Disk');
+        self::assertSame([EpisodeOrderReach::NOT_POSSIBLE, null, 'Two files would both be S01E09 in this order.'], [$stopped->state, $stopped->action, $stopped->why]);
+
+        $runs = self::named(self::row($lines, [self::tabularr(1)], renameFiles: 3)->reaches(1, new DateFormatter()), 'Files on Disk');
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::Rename, 'The rename gives 3 files the episode numbers of this order.'], [$runs->state, $runs->action, $runs->why]);
+    }
+
+    /**
      * On a series Sonarr manages, Files on Disk keeps Rename Files to Episode Order in view, turned
      * off with when it turns on, and says how to take the series out of Sonarr while keeping its
      * files, which Tabularr never does itself. Once Sonarr no longer manages the series, the button
@@ -925,7 +943,7 @@ final class EpisodeOrderReachesTest extends TestCase
      * @param list<EpisodeServerShows> $servers
      * @param array<int, int> $onDisk
      */
-    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10], bool $randomized = false, string $hintsOrder = '', string $status = 'ended', string $plexmatchOff = '', int $toRename = 0): EpisodeOrderReviewRow
+    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10], bool $randomized = false, string $hintsOrder = '', string $status = 'ended', string $plexmatchOff = '', int $toRename = 0, string $renameStop = '', ?int $renameFiles = null): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(
             1,
@@ -951,6 +969,8 @@ final class EpisodeOrderReachesTest extends TestCase
             hintsOrder: $hintsOrder,
             plexmatchOff: $plexmatchOff,
             toRename: $toRename,
+            renameStop: $renameStop,
+            renameFiles: $renameFiles,
         );
     }
 }

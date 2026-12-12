@@ -1523,7 +1523,13 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   without that ID holds only what the manager's lookup by the folder's TVDB ID knows of a series it
   does not hold, as a library scan writes after a person deleted the series in Sonarr, so the card
   and the task read the series as free. A series manager whose row gives no episode order, such as
-  Sonarr 4, numbers the series in TVDB's aired order, the only one it knows.
+  Sonarr 4, numbers the series in TVDB's aired order, the only one it knows. Where the files panel
+  would offer the rename, `EpisodeRenameOnCard` plans the series through
+  `RenameToEpisodeOrder::planAlone()`, the plan a run of the task with its own options makes, so
+  the panel is Not possible with the cause `EpisodeRenameStopWords` gives where the run would leave
+  every file as it is, such as two files that would take one number, and otherwise counts the files
+  the run renames. It plans only a card open on the order Tabularr numbers the series by, and reads
+  the library, the map, and the series' folders, never a server or a media manager.
 - Set in Tabularr in the Tabularr panel, offered on an order of TMDB and of TheTVDB alike, saves
   the order as the series' Episode Order through `MetadataChoiceEditor::save()`, the Metadata Choices
   dialog's own save, which `EpisodeOrderChoices` calls, and draws the card again open on its order

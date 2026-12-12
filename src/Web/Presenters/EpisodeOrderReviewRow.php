@@ -68,6 +68,10 @@ final readonly class EpisodeOrderReviewRow
      *                            which no person decided yet, so the card warns of them.
      * @param int $toRename The series' files Rename in Sonarr covers, whose names it may change, so
      *                      the card's Sonarr panel stands under the order Sonarr uses while any is left.
+     * @param string $renameStop Why Rename Files to Episode Order would leave every file of the series
+     *                           as it is, in the panel's words, '' where it would rename or was not planned.
+     * @param int|null $renameFiles How many files Rename Files to Episode Order would rename, or null
+     *                              where the card did not plan the rename.
      */
     public function __construct(
         public int $titleId,
@@ -105,6 +109,8 @@ final readonly class EpisodeOrderReviewRow
         public array $keptReads = [],
         public int $namedOtherwise = 0,
         public int $toRename = 0,
+        public string $renameStop = '',
+        public ?int $renameFiles = null,
     ) {}
 
     /**
@@ -771,6 +777,15 @@ final readonly class EpisodeOrderReviewRow
         $servers = array_values(array_filter($this->servers, static fn(EpisodeServerShows $shows): bool => !isset($kept[$shows->connectionId])));
 
         return clone($this, ['servers' => [...$servers, ...array_values($kept)], 'keptReads' => []]);
+    }
+
+    /**
+     * The same row with what a run of Rename Files to Episode Order would do with the series: why it
+     * would leave every file as it is, '' where it would rename, and how many files it would rename.
+     */
+    public function withRename(string $stop, int $files): self
+    {
+        return clone($this, ['renameStop' => $stop, 'renameFiles' => $files]);
     }
 
     /**

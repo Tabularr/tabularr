@@ -24,7 +24,7 @@ use PHPUnit\Framework\TestCase;
  *
  * It draws the panels of every order of many cards, with Tabularr, Sonarr, Plex, Jellyfin, and Emby
  * each on one order or another, servers that show files wrong, missing, and not known, a Sonarr that
- * names files otherwise, and orders of TMDB and TheTVDB, and checks each panel against its card. The
+ * names files otherwise, a rename the task would stop, and orders of TMDB and TheTVDB, and checks each panel against its card. The
  * counts are chosen apart from each other, so a count a panel says is one the table shows only when
  * the panel repeats it.
  */
@@ -153,7 +153,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
                                 (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series.', $display))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin', [0, 1, 4], true, wishes: $wishes, connectionKey: 'jellyfin_den'),
                                 (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', $display))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [0, 1, 4], true, wishes: $wishes, connectionKey: 'emby_attic'),
                             ];
-                            foreach (['', 'Sonarr'] as $managedBy) {
+                            foreach (['', 'Sonarr', 'stop'] as $managedBy) {
                                 yield "{$shows}, Tabularr {$tabularr}, Plex {$plex}, Jellyfin and Emby {$display}, {$toRename} named otherwise, managed by '{$managedBy}'" => new EpisodeOrderReviewRow(
                                     1,
                                     'Dark',
@@ -170,11 +170,12 @@ final class EpisodeOrderCardRulesTest extends TestCase
                                     tmdbService: 'themoviedb',
                                     tmdbId: '1396',
                                     servers: $held,
-                                    managedBy: $managedBy,
+                                    managedBy: $managedBy === 'stop' ? '' : $managedBy,
                                     tvdbUrl: 'https://thetvdb.com/series/dark',
                                     tvdbId: '121361',
                                     usedBy: $users,
-                                    toRename: $managedBy === '' ? 0 : $toRename,
+                                    toRename: $managedBy === 'Sonarr' ? $toRename : 0,
+                                    renameStop: $managedBy === 'stop' ? 'Two files would both be S01E09 in this order.' : '',
                                 );
                             }
                         }

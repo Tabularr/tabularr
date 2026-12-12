@@ -940,6 +940,9 @@ final class EpisodeOrderControllerTest extends TestCase
             new \App\Core\Utils\DateFormatterFactory(self::createStub(\App\Config\Config::class), new \App\Config\Automatic\AutomaticSettings()),
             $notifier ?? new ProviderMatchesNotifier(self::createConfiguredStub(MercurePublisher::class, ['publishEvent' => Result::success()]), new ResultHandler($logger)),
             $this->keptReads(),
+            new \App\Web\Services\EpisodeRenameOnCard(self::createConfiguredStub(\App\MetadataProvider\EpisodeRename\EpisodeRenamePlanner::class, [
+                'plan' => Result::successWithObject(new \App\MetadataProvider\EpisodeRename\SeriesRenamePlan(1, 'Series', '/tv/Series', 'Aired', null)),
+            ]), new ResultHandler($logger)),
         );
     }
 

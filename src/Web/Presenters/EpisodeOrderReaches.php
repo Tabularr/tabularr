@@ -482,7 +482,10 @@ final class EpisodeOrderReaches
      * The Files on Disk panel. Rename Files to Episode Order gives the files the numbers of the order
      * Tabularr numbers the series by, TMDB's or TVDB's, so it is offered on that order alone, once
      * Tabularr has its episodes, and says before its button which media servers that show the series
-     * in another order would show fewer files right after it.
+     * in another order would show fewer files right after it. It says what the task would do, from
+     * the plan of the series the card drew with it: where the run would leave every file as it is,
+     * such as when two files would take one number, it is Not possible with the reason and offers no
+     * rename, and otherwise it counts the files the run renames.
      */
     private static function files(EpisodeOrderReviewRow $row, int $card): EpisodeOrderReach
     {
@@ -508,7 +511,11 @@ final class EpisodeOrderReaches
         if ($user === null || $user->line !== $card || $user->state !== '') {
             return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Set this order in Tabularr first.');
         }
-        $other = $line->score->other ?? 0;
+        if ($row->renameStop !== '') {
+            // The run would leave every file of the series as it is, so the panel says why and offers no rename.
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, $row->renameStop);
+        }
+        $other = $row->renameFiles ?? $line->score->other ?? 0;
         $rename = $panel(EpisodeOrderReach::ACTION, $other > 0 ? 'The rename gives ' . CountFormatter::withNoun($other, 'file', 'files') . ' the episode numbers of this order.' : 'The rename gives the files the episode numbers of this order.', EpisodeOrderWayAction::Rename);
         $fewer = self::fewerAfterRename($row, $card, $line);
         if ($fewer === []) {

@@ -30,6 +30,7 @@ use App\Web\Presenters\EpisodeOrderPanel;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesViewName;
+use App\Web\Services\EpisodeRenameOnCard;
 use App\Web\Services\EpisodeOrderChoices;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\NextEpisodeWarning;
@@ -59,6 +60,7 @@ final class EpisodeOrderController
         private readonly DateFormatterFactory $dates,
         private readonly ProviderMatchesNotifier $matchesChanged,
         private readonly SetEpisodeOrderPreview $keptReads,
+        private readonly EpisodeRenameOnCard $renameOnCard,
     ) {}
 
     /**
@@ -270,9 +272,11 @@ final class EpisodeOrderController
 
         $viewGroup = $request->getStringQuery('view_group');
 
+        $cardOrder = $request->getStringQuery('card_order');
+
         return Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
-            'row' => $this->keptReads->withKeptReads($row->getValue()),
-            'cardOrder' => $request->getStringQuery('card_order'),
+            'row' => $this->renameOnCard->forCard($this->keptReads->withKeptReads($row->getValue()), $cardOrder),
+            'cardOrder' => $cardOrder,
             'viewGroup' => $viewGroup,
             'serverNow' => $this->serverHalfNow($titleId, $viewGroup),
         ]));
@@ -303,7 +307,7 @@ final class EpisodeOrderController
         }
 
         return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
-            'row' => $this->keptReads->withKeptReads($row->getValue()),
+            'row' => $this->renameOnCard->forCard($this->keptReads->withKeptReads($row->getValue()), $cardOrder),
             'cardOrder' => $cardOrder,
             'viewGroup' => $viewGroup,
             'serverNow' => $this->serverHalfNow($titleId, $viewGroup),
