@@ -446,6 +446,27 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * OPEN_PICKS 566 item 2: while Plex is still applying the TVDB order it shows the series in, the
+     * In Plex cell of that order says Updating alone, because Not updated under the busy icon read as
+     * though the change had stalled. Another TVDB order's cell keeps Not updated and its tooltip.
+     */
+    public function testTheInPlexCellOfTheTvdbOrderPlexIsStillApplyingSaysUpdatingAlone(): void
+    {
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $other = new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED);
+        $users = [(new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TVDB Aired.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0, 1], true, connectionKey: 'plex_main')];
+        $shows = new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex', applyingAt: 'at 10:58 AM');
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$tvdb, $other], 'Plex: TVDB Aired', '', '', true, null, servers: [$shows], tmdbService: 'themoviedb', usedBy: $users);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => '']);
+        $tip = ViewEscape::escape(EpisodeOrderLine::tvdbInPlexTooltip(new DateFormatter()));
+
+        self::assertMatchesRegularExpression('#<td class="pm-seasons__plex">(?:(?!</td>).)*Updating</button></span></td>#s', $html, 'The order Plex is applying says Updating and nothing after it.');
+        self::assertSame(1, substr_count($html, ">Not updated<"), 'Only the other TVDB order says Not updated.');
+        self::assertStringContainsString("<td class=\"pm-seasons__plex\" data-tooltip=\"{$tip}\">Not updated</td>", $html, 'Another TVDB order keeps its words.');
+    }
+
+    /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG m446g: under its title every card says why the series is in
      * its group in the info callout the app uses for notes, through its component, before the season
      * table: what keeps the closest order from fitting, by kind, on a No Match card, and that TVDB

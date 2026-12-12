@@ -2802,6 +2802,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — An Episode Matching cell that says Updating no longer says Not updated under it.** While
+  Plex was still applying one of TVDB's orders after Set Episode Order, the In Plex cell read
+  "Updating" over "Not updated", two words that say opposite things. The cell now says Updating
+  alone until Plex is done.
 - **UI — A tooltip closes when a live update changes what it describes.** A tooltip open over an
   Episode Matching cell went on showing the old words after the cell changed in place, such as
   "still applying the new order" over "15 missing". It now closes, and the next hover shows the new

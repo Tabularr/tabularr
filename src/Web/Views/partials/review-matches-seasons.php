@@ -52,7 +52,7 @@ use App\Web\Presenters\ViewEscape;
  * read yet. On a card, a cell with wrong files is a button that opens that server's Set Episode
  * Order over the page on the order it shows now, as the note's line for a server does.
  *
- * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, inDisplay?: list<string>, plexShows?: array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null, displayShows?: list<array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null>, usedBy?: list<EpisodeOrderUser>, tvdb?: bool, inUse?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>, plexColumn?: bool, displayServers?: list<array{label: string, name: string, tip: string}>} $seasonTable
+ * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, inDisplay?: list<string>, plexShows?: array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, tip?: string}|null, displayShows?: list<array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, tip?: string}|null>, usedBy?: list<EpisodeOrderUser>, tvdb?: bool, inUse?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>, plexColumn?: bool, displayServers?: list<array{label: string, name: string, tip: string}>} $seasonTable
  * @var int $seasonTitleId The series the orders belong to, which a card's order names and server cells ask for.
  * @var bool $seasonPicks Whether each order's name opens the card on it and the order columns show.
  * @var int|null $seasonCardLine The line of the order the card is open on, whose row is washed, or null for a closed card.
@@ -143,8 +143,8 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                             <?php $plexTip = ($line['inPlex'] ?? '') === EpisodeOrderLine::NOT_UPDATED ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>
                             <?php if (($line['plexShows'] ?? null) !== null): ?>
                                 <?php $serverShows = $line['plexShows']; ?>
-                                <?php // The order Plex shows the series in says what Plex shows of its files and, for one of TVDB's orders, that it is no longer updated too.?>
-                                <td class="pm-seasons__plex"><?php require __DIR__ . '/review-matches-server-cell.php'; ?><?php if ($plexTip !== ''): ?><br><span data-tooltip="<?= ViewEscape::escape($plexTip) ?>"><?= ViewEscape::escape($line['inPlex'] ?? '') ?></span><?php endif; ?></td>
+                                <?php // The order Plex shows the series in says what Plex shows of its files and, for one of TVDB's orders, that it is no longer updated too, but while Plex is still applying that order the cell says Updating alone, so Not updated never reads as a change that stalled.?>
+                                <td class="pm-seasons__plex"><?php require __DIR__ . '/review-matches-server-cell.php'; ?><?php if ($plexTip !== '' && !($serverShows['applying'] ?? false)): ?><br><span data-tooltip="<?= ViewEscape::escape($plexTip) ?>"><?= ViewEscape::escape($line['inPlex'] ?? '') ?></span><?php endif; ?></td>
                             <?php else: ?>
                                 <td class="pm-seasons__plex"<?= $plexTip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($plexTip) . '"' ?>><?= ViewEscape::escape($line['inPlex'] ?? '') ?></td>
                             <?php endif; ?>
