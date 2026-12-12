@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The words of the Episode Matching area: each group's name, description, and place, a row's label and
- * marks, its season table, its ways out, and what each media server shows.
+ * marks, its season table, the panels of the order it is open on, and what each media server shows.
  */
 final class EpisodeOrderReviewRowTest extends TestCase
 {
@@ -149,9 +149,6 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
         self::assertSame([['label' => 'In Jellyfin', 'name' => 'Den', 'tip' => 'Whether Den offers each order under Display order'], ['label' => 'In Emby', 'name' => 'Attic', 'tip' => 'Whether Attic offers each order under Display order']], $table['displayServers']);
         self::assertSame([['', ''], ['Offered', ''], ['Not offered', ''], ['Offered', '']], array_column($table['rows'], 'inDisplay'), 'Emby has stored no orders yet, so its cells stay empty.');
-        self::assertSame(['', 'library', '', 'order:absolute'], array_column($table['rows'], 'wish'));
-        self::assertSame(['', 'jellyfin_den', '', 'jellyfin_den'], array_column($table['rows'], 'wishConnection'));
-        self::assertSame(['', 'Jellyfin', '', 'Jellyfin'], array_column($table['rows'], 'wishServer'));
     }
 
     /**
@@ -323,8 +320,6 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $rows = self::row(EpisodeOrderGroup::Switch, [1 => 3], [$listed, $gone])->seasonTable()['rows'];
 
         self::assertSame(['', 'Not updated', 'Not offered'], array_column($rows, 'inPlex'));
-        self::assertNotSame('', $rows[1]['wish'], 'An order Plex lists opens Set Episode Order in Plex.');
-        self::assertSame('', $rows[2]['wish'], 'An order Plex does not list opens nothing.');
 
         $dates = new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC');
         self::assertSame('Plex still offers this order but has gotten no new data from TVDB since 2026-12-03, so episodes added and changes made at TVDB after that day do not reach Plex in this order.', EpisodeOrderLine::tvdbInPlexTooltip($dates));
@@ -333,21 +328,22 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * Each order of the season table that Plex can set opens Set Episode Order in Plex with that
-     * order chosen, so a person can pick an order other than the best fit. On Disk, an order Plex
-     * does not list, and every order of a series no Plex offers orders for open nothing.
+     * No row of the season table names an order a media server could be set to, because a series'
+     * order is changed only by clicking its name on the card and choosing an action in a panel
+     * below, which the card's own panels and EpisodeOrderReaches decide.
      */
-    public function testEachOrderOfTheSeasonTableThatPlexCanSetOpensTheDialogInIt(): void
+    public function testNoRowOfTheSeasonTableNamesAnOrderToSetOnAServer(): void
     {
         $lines = [
             self::line('Seasons', 'alternate:5eb730', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED),
             self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(8, 2, 0, 0, null), offered: EpisodeOrderLine::OFFERED_UNKNOWN),
-            self::line('Netflix', 'alternate:61c0f2', [1 => 10], new EpisodeOrderScore(5, 5, 0, 0, null), offered: EpisodeOrderLine::NOT_OFFERED),
             new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 10], null, true),
         ];
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [0, 1], true, wishes: [0 => 'library', 1 => 'order:absolute'], connectionKey: 'jellyfin_den');
 
-        self::assertSame(['', 'order:tmdbGroup-5eb730', 'order:tmdbAiring', '', 'order:tvdbDvd'], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 10], $lines)->seasonTable()['rows'], 'wish'));
-        self::assertSame(['', '', '', '', ''], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 10], $lines, serverOrder: '')->seasonTable()['rows'], 'wish'));
+        foreach (self::row(EpisodeOrderGroup::Switch, [1 => 10], $lines, usedBy: [$jellyfin])->seasonTable()['rows'] as $row) {
+            self::assertSame([], array_intersect(['wish', 'wishConnection', 'wishServer'], array_keys($row)), $row['label']);
+        }
     }
 
     /** A server that shows files wrong says how many, by kind. */
@@ -361,7 +357,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
     /**
      * EPISODE-MATCHING-DIALOG-ROWS 6: a server whose only wrong files are specials gets a sentence of
-     * its own, because Tabularr counts no special in an order, so no order fixes them. It names how
+     * its own, because Tabularr counts no special in an order, so no order puts them right. It names how
      * many and the server's own control that matches the series again, and opens no Set. A server
      * with other wrong files keeps its line.
      */
@@ -377,8 +373,8 @@ final class EpisodeOrderReviewRowTest extends TestCase
         ], usedBy: [$plex, $jellyfin, $emby]);
 
         self::assertSame([
-            ['text' => 'Plex Main shows 2 specials as the wrong episode. Tabularr counts no special in an episode order, so no order fixes them, and Fix Match on the series in Plex matches them again', 'connection' => '', 'type' => 'Plex'],
-            ['text' => 'Den shows 1 special as the wrong episode. Tabularr counts no special in an episode order, so no order fixes it, and Identify on the series in Jellyfin matches it again', 'connection' => '', 'type' => 'Jellyfin'],
+            ['text' => 'Plex Main shows 2 specials as the wrong episode. Tabularr counts no special in an episode order, so no order puts them right, and Fix Match on the series in Plex matches them again', 'connection' => '', 'type' => 'Plex'],
+            ['text' => 'Den shows 1 special as the wrong episode. Tabularr counts no special in an episode order, so no order puts it right, and Identify on the series in Jellyfin matches it again', 'connection' => '', 'type' => 'Jellyfin'],
         ], $row->wrongOnServers(), 'Attic says its 3 wrong files in its own cell.');
     }
 
@@ -418,6 +414,50 @@ final class EpisodeOrderReviewRowTest extends TestCase
         ], array_column($table['rows'], 'displayShows'));
         self::assertSame(['', 'Offered', 'Offered', ''], array_column($table['rows'], 'inPlex'), 'The cells the counts leave keep what they say.');
         self::assertSame([], $row->wrongOnServers(), 'Every server says what it shows in its own cell.');
+    }
+
+    /**
+     * m519j item 2: a server's cell said All correct while the server showed files wrong, on 24 after
+     * Plex unmatched 180 episodes and on 19-2's TVDB DVD row, whose Jellyfin cell said All correct
+     * while 30 of its 38 files were Not known in Set Episode Order. The cell says All correct only
+     * where the server shows every file on disk as the right episode. It counts the files it shows as
+     * no episode and the files it holds no episode of as missing, and the files whose episode
+     * Tabularr cannot tell as not known, as the dialog says Not known, on Plex, Jellyfin, and Emby alike.
+     */
+    public function testACellSaysAllCorrectOnlyWhereTheServerShowsEveryFileRight(): void
+    {
+        $lines = [self::line('DVD', 'dvd:', [1 => 38], new EpisodeOrderScore(38, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED)];
+        $plex = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex_main');
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den');
+        $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [0], true, connectionKey: 'emby_attic');
+        $row = self::row(EpisodeOrderGroup::Switch, [1 => 38], $lines, [
+            new EpisodeServerShows(2, 'Plex Main', 'plex', 20, 0, 2, true, 'Plex', notHeld: 18),
+            new EpisodeServerShows(7, 'Den', 'jellyfin', 38, 0, 0, false, 'Jellyfin', unknown: 30),
+            new EpisodeServerShows(8, 'Attic', 'emby', 38, 3, 0, false, 'Emby', unknown: 1),
+        ], usedBy: [$plex, $jellyfin, $emby]);
+        $table = $row->seasonTable();
+        $wrong = static fn(array $values, string $connection, string $type): array => ['values' => $values, 'connection' => $connection, 'type' => $type, 'wrong' => true];
+
+        $dvd = array_values(array_filter($table['rows'], static fn(array $line): bool => ($line['plexShows'] ?? null) !== null))[0] ?? self::fail('no row of the order the servers use');
+        self::assertSame($wrong(["20\u{a0}missing"], 'plex_main', 'Plex'), $dvd['plexShows'], 'Plex shows 2 files as no episode and holds no episode of 18 others.');
+        self::assertSame([$wrong(["30\u{a0}not\u{a0}known"], 'jellyfin_den', 'Jellyfin'), $wrong(["3\u{a0}wrong", "1\u{a0}not\u{a0}known"], 'emby_attic', 'Emby')], $dvd['displayShows']);
+        self::assertSame("Den shows 8 files as the right episode, and Tabularr cannot tell which episode it shows for the other 30", 'Den ' . $row->servers[1]->sentence());
+        self::assertSame('Plex Main shows 2 files as no episode and holds no episode of 18 files', 'Plex Main ' . $row->servers[0]->sentence());
+    }
+
+    /**
+     * 519 13: what a sync stored of a server that shows every file by its file name alone, with no
+     * episode ID, counts each file as one Tabularr cannot tell, so the cell says not known and never
+     * All correct, on Emby as on Plex and Jellyfin.
+     */
+    public function testAStoredServerThatShowsFilesByNameAloneIsNotKnownNeverAllCorrect(): void
+    {
+        foreach (['emby' => 'Emby', 'jellyfin' => 'Jellyfin', 'plex' => 'Plex'] as $service => $label) {
+            $shows = EpisodeServerShows::of(['connectionId' => 8, 'name' => 'Attic', 'service' => $service, 'files' => 38, 'another' => 0, 'unmatched' => 0, 'specials' => 0, 'unknown' => 38], false, $label, 38);
+
+            self::assertFalse($shows->allCorrect(), $label);
+            self::assertSame(['values' => ["38\u{a0}not\u{a0}known"], 'connection' => 'attic', 'type' => $label, 'wrong' => true], EpisodeOrderReviewRow::shownCell($shows, 'attic', $label), $label);
+        }
     }
 
     /**

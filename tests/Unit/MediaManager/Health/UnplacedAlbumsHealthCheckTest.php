@@ -14,6 +14,7 @@ use App\MediaManager\Models\MediaManagerPathConnection;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Database\KeptValuesOnATemporaryDatabase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /**
  * The warning for albums no media manager pass has answered.
@@ -25,6 +26,8 @@ use Tests\Support\Database\KeptValuesOnATemporaryDatabase;
  */
 final class UnplacedAlbumsHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     use KeptValuesOnATemporaryDatabase;
 
     public function testSumsEachConnectionsPathsAndNamesTheFix(): void
@@ -61,13 +64,30 @@ final class UnplacedAlbumsHealthCheckTest extends TestCase
         self::assertSame('5,7', $issues[0]->fingerprint);
     }
 
-    public function testQuietWhenEveryAlbumIsAnsweredOrTheCountFails(): void
+    public function testQuietWhenEveryAlbumIsAnswered(): void
     {
         self::assertSame([], $this->check([
             '/music/a' => [5, 'Lidarr Main', Result::successWithInt(0)],
-            '/music/b' => [5, 'Lidarr Main', Result::databaseFailure('locked', LogLevel::Debug)],
         ])->issues());
         self::assertSame([], $this->check([])->issues());
+    }
+
+    /**
+     * A count that fails keeps Settings, Status from saying that no problem was detected, and a
+     * path that did count still raises its warning beside the row that says what was not checked.
+     */
+    public function testACountThatFailsIsNotChecked(): void
+    {
+        self::assertNotChecked($this->check([
+            '/music/a' => [5, 'Lidarr Main', Result::successWithInt(0)],
+            '/music/b' => [5, 'Lidarr Main', Result::databaseFailure('locked', LogLevel::Debug)],
+        ])->issues(), UnplacedAlbumsHealthCheck::KEY);
+
+        $issues = $this->check([
+            '/music/a' => [5, 'Lidarr Main', Result::successWithInt(2)],
+            '/music/b' => [7, 'Lidarr 4K', Result::databaseFailure('locked', LogLevel::Debug)],
+        ])->issues();
+        self::assertSame([UnplacedAlbumsHealthCheck::KEY, UnplacedAlbumsHealthCheck::KEY . '.not_checked'], array_map(static fn(\App\Core\Health\HealthIssue $issue): string => $issue->key, $issues));
     }
 
     /**
@@ -95,6 +115,18 @@ final class UnplacedAlbumsHealthCheckTest extends TestCase
         $this->closeKeptValues();
     }
 
+    /** Library paths of the media managers that do not read keep Settings, Status from saying that every album is matched. */
+    public function testLibraryPathsThatDoNotReadAreNotChecked(): void
+    {
+        $repository = self::createStub(MediaManagerSatelliteRepository::class);
+        $repository->method('getLibraryPathConnections')->willReturn(Result::databaseFailure('locked', LogLevel::Debug));
+
+        self::assertNotChecked(
+            new UnplacedAlbumsHealthCheck($repository, new ResultHandler(self::createStub(LoggerInterface::class)), $this->keptValues())->issues(),
+            UnplacedAlbumsHealthCheck::KEY,
+        );
+    }
+
     /**
      * @param array<string, array{0: int, 1: string, 2: Result<int>}> $paths
      * @param-out int $asked how many times the check asked the repository, which rises as it asks
@@ -106,7 +138,7 @@ final class UnplacedAlbumsHealthCheckTest extends TestCase
         foreach ($paths as $path => [$id, $name]) {
             $connections[] = new MediaManagerPathConnection($path, $id, 'key' . $id, $name, 'lidarr', 'localhost', 8686, false, '', 'k', 'music');
         }
-        $repository->method('getLibraryPathConnections')->willReturn($connections);
+        $repository->method('getLibraryPathConnections')->willReturn(Result::successWithArray($connections));
         $asked = 0;
         $repository->method('countUnansweredAlbumTitles')->willReturnCallback(
             static function (string $path) use ($paths, &$asked): Result {

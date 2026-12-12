@@ -30,14 +30,43 @@ final class OrderPrediction
     }
 
     /**
-     * The sentence of the panel, or one that says the server's list could not be read, with the
-     * server's problem after it where Tabularr has one.
+     * The address the panel's sentence is asked for at, GET /partials/title/{id}/set-episode-order/would-show.
+     *
+     * @param string $connection The key of the server's connection.
+     * @param string $wish The order of the panel, as the Set dialog's wish names it.
+     * @param string $server The name of the server, such as Plex or Living Room.
+     */
+    public static function url(int $titleId, string $connection, string $wish, string $server): string
+    {
+        return '/partials/title/' . $titleId . '/set-episode-order/would-show?' . http_build_query(['connection' => $connection, 'wish' => $wish, 'server' => $server], '', '&', PHP_QUERY_RFC3986);
+    }
+
+    /**
+     * The event the Set dialog sends when it read a series from the server, such as
+     * `order-list-read-8-lab-plex`, which the panel's sentence listens for, so it counts from that
+     * read at once rather than when the card is drawn again. It names the series and the connection
+     * itself, as {@see EpisodeServerShows::readEvent()} does, and set-episode-order.js builds the same
+     * name.
+     */
+    public static function readEvent(int $titleId, string $connection): string
+    {
+        return 'order-list-read-' . $titleId . '-' . preg_replace('/[^A-Za-z0-9_-]/', '', $connection);
+    }
+
+    /**
+     * The sentence of the panel. Where Set Episode Order refused the order, such as because the
+     * server now matches the series to another show, the panel gives the refusal alone, because it
+     * says why. Where Tabularr could not read the server's list, the panel says so, with the server's
+     * problem after it where Tabularr has one.
      *
      * @param string $server The name of the server, such as Plex or Living Room.
      */
     public static function sentences(OrderPreview $preview, string $server): string
     {
         $plan = $preview->plan;
+        if ($plan === null && $preview->refused && $preview->problem !== '') {
+            return $preview->problem;
+        }
         if ($plan === null) {
             return 'Tabularr could not read what ' . $server . ' lists in this order.' . ($preview->problem !== '' ? ' ' . $preview->problem : '');
         }
@@ -46,6 +75,9 @@ final class OrderPrediction
         $right = $total - $plan->files(static fn(PlannedEpisode $episode): bool => !in_array($episode->result, [OrderResult::StaysRight, OrderResult::BecomesRight], true));
         $wrong = $plan->notRight();
         $unknown = $total - $right - $wrong;
+        if ($total > 0 && $right === 0 && $wrong === 0) {
+            return 'Tabularr cannot tell whether ' . $server . ' would show ' . ($total === 1 ? 'the file' : 'the ' . CountFormatter::withNoun($total, 'file', 'files')) . ' as the right episode.';
+        }
 
         return $server . ' would show ' . match (true) {
             $total === 1 && $right === 1 => 'the file',

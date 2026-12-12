@@ -41,7 +41,7 @@ final class ReviewMatchesOrderChangesViewTest extends TestCase
     {
         yield 'files named' => ["Plex's list of this order puts 2 files at another episode or leaves them out: S06E06 And the Rom-Commie and S06E07 And the Sophie Doll", 'warning', 'badge--warning', 'Warning'];
         yield 'all as saved' => ['All as saved', 'good', 'badge--success', 'Set'];
-        yield 'no marks compared' => ['Plex does not show 3 files in the new order yet, so Tabularr reads the series again 1, 5, and 15 minutes after the change', '', 'badge--success', 'Set'];
+        yield 'no marks compared' => ['Plex is still applying the new order, so Tabularr reads the series again within a minute, and 5 and 15 minutes after the change', '', 'badge--success', 'Set'];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('outcomes')]

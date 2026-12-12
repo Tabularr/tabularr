@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace App\MediaServer\EpisodeOrders;
 
 use App\Config\Model\PathMapper;
+use App\Connections\Registry\ConnectionTypes;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SentenceEnd;
 use App\Core\Utils\SettingsPath;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\Library\EpisodeGuard\HeldEpisodeRepository;
+use App\Library\EpisodeGuard\HeldEpisodesRead;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -37,7 +40,9 @@ final class EpisodeOrderPlanner
     ) {}
 
     /**
-     * The series in every library of the server, its items in the app's libraries first.
+     * The series in every library of the server, its items in the app's libraries first. A series
+     * the server no longer holds, matched to nothing, holds as two shows, or now matches to another
+     * show than the one its last read stored is refused, so no order is set on another show.
      *
      * @return Result<non-empty-list<ServerShow>>
      */
@@ -48,12 +53,17 @@ final class EpisodeOrderPlanner
             return $read;
         }
         $shows = $read->getValue();
-        $label = $server->typeLabel();
+        $label = $server->name();
         if ($shows === []) {
-            return self::refused($label . ' no longer holds this series.');
+            return self::refused($label . ' no longer holds the item Tabularr last read for this series. Set the order again after the next sync of ' . $label . '.');
         }
         if (array_any($shows, static fn(ServerShow $show): bool => !$show->matched())) {
             return self::refused($label . ' matched this series to nothing, so it has no order to set.');
+        }
+        // An item a person matched to another show since the last read would take that show's
+        // order, and the change would be kept under that show, where no Undo of this series finds it.
+        if (array_any($shows, static fn(ServerShow $show): bool => !$target->stillHolds($show))) {
+            return self::refused(self::movedAway($label, $server->connection->type));
         }
         // A list that is not kept only leaves Metadata Matches as it was, so reading goes on.
         $this->targets->storeOffered($server->connection, $shows)->log($this->resultHandler, __METHOD__);
@@ -69,7 +79,7 @@ final class EpisodeOrderPlanner
      * server's Aired order. A failure says why it has none.
      *
      * @param non-empty-list<ServerShow> $shows
-     * @param string $serverLabel The name of the server's type, such as Plex or Jellyfin, which a refusal names.
+     * @param string $serverLabel The connection's own name, such as Living Room Plex, which a refusal names.
      * @return Result<string>
      */
     public function resolve(OrderTarget $target, array $shows, OrderWish $wish, ?OrderChange $change, bool $elsewhere, string $serverLabel): Result
@@ -109,7 +119,9 @@ final class EpisodeOrderPlanner
      * the provider lists now rather than from a copy Tabularr fetched earlier, which can be old or
      * hold a part of the order. The dialog's read of the server and a run ask for it, and a plan
      * drawn from what the dialog kept does not, because a page that shows it asks no provider. An
-     * order the provider did not give again tells no file's place, which the plan says.
+     * order the provider did not give again tells no file's place, which the plan says. The plan
+     * keeps the files of the series on disk that the server holds no episode of, as
+     * {@see shownNow()} does, so the dialog of the files a media server shows wrong lists them.
      *
      * @param non-empty-list<ServerShow> $shows
      * @return Result<EpisodeOrderPlan>
@@ -118,68 +130,152 @@ final class EpisodeOrderPlanner
     {
         $byFile = array_any($shows, static fn(ServerShow $show): bool => $show->numbersByFile);
         $notFetched = '';
+        $failedFrom = '';
+        $readsFromKnown = true;
         if ($fresh && $byFile) {
             $fetched = $this->fetchOrders($server, $target);
             if ($fetched->isFailure()) {
                 return $fetched;
             }
-            $notFetched = $fetched->getValue();
+            [$failedFrom, $notFetched, $readsFromKnown] = $fetched->getValue();
         }
         $lists = [];
         $planned = [];
+        $onDisk = [];
+        $heldRead = new HeldEpisodesRead();
+        $seriesIds = [];
+        if (!array_all($shows, static fn(ServerShow $show): bool => $show->numbersByFile)) {
+            $read = $this->held->seriesIds($target->titleId);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $seriesIds = $read->getValue();
+        }
         foreach ($shows as $show) {
             $effective = $show->effectiveOrderId($orderId);
             if ($notFetched !== '' && $show->numbersByFile) {
                 $lists[$effective] ??= [];
             }
-            $read = $this->planShow($server, $target, $show, $effective, $lists);
+            $read = $this->planShow($server, $target, $show, $effective, $lists, $heldRead, $onDisk);
             if ($read->isFailure()) {
                 return $read;
             }
             $planned[$show->remoteId] = $read->getValue();
+            // A show the server matched again to another of the same title and year keeps its IDs, so only the list of its order tells it.
+            if (!$show->numbersByFile && self::listsAnotherShow($seriesIds, $lists[$effective] ?? [])) {
+                return self::refused(self::movedAway($server->name(), $server->connection->type));
+            }
         }
         $listedBy = $byFile ? self::listedBy($lists, $target) : '';
+        $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
+        $notHeld = $this->filesNotHeld($target, $planned, $onDisk, $mapper, $heldRead);
+        if ($notHeld->isFailure()) {
+            return $notHeld;
+        }
 
-        return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, $orderId, $planned, $listedBy, $notFetched), '', LogLevel::Debug);
+        return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, $orderId, $planned, $listedBy, $notFetched, $notHeld->getValue(), $failedFrom, $readsFromKnown), '', LogLevel::Debug);
     }
 
     /**
      * What the server shows of each file of the series now, beside the episode Tabularr knows the file
      * holds, in no order: each episode the server shows, as a plan that lists no order, so only its
      * `shownNow` says anything. It reads the server's episodes of each library and no listing of an
-     * order, so a kept read answers it whatever order the dialog drew the series in.
+     * order, so a kept read answers it whatever order the dialog drew the series in. Each file of the
+     * series on disk that no episode of the server holds, a special left out, is kept as not held,
+     * because the server shows no episode for it, and an episode the server lists at a path that is
+     * no longer on disk is marked so, {@see PlannedEpisode::$onDisk}. The episodes the files hold are
+     * read once for all the libraries, and once for the request where `$read` is the request's.
      *
      * @param non-empty-list<ServerShow> $shows
      * @return Result<EpisodeOrderPlan>
      */
-    public function shownNow(OrderServer $server, OrderTarget $target, array $shows): Result
+    public function shownNow(OrderServer $server, OrderTarget $target, array $shows, ?HeldEpisodesRead $read = null): Result
     {
         $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
+        $read ??= new HeldEpisodesRead();
         $planned = [];
+        $onDisk = [];
         foreach ($shows as $show) {
             $episodes = $server->orders->episodes($server->connection, $server->baseUrl, $show);
             if ($episodes->isFailure()) {
                 return $episodes;
             }
-            $paths = array_merge(...array_map(static fn(ServerEpisode $episode): array => $episode->paths, $episodes->getValue()));
-            $held = $this->held->atPaths(array_values(array_unique(array_map(PathNormalizer::normalize(...), array_filter(array_map($mapper->toLocal(...), $paths), is_string(...))))));
+            $held = $this->held->atPaths(self::localPaths($episodes->getValue(), $mapper), $read);
             if ($held->isFailure()) {
                 return $held;
             }
+            $onDisk += $held->getValue();
             $planned[$show->remoteId] = self::planned($episodes->getValue(), [], $held->getValue(), $mapper, false, $show->numbersByFile);
         }
+        $notHeld = $this->filesNotHeld($target, $planned, $onDisk, $mapper, $read);
+        if ($notHeld->isFailure()) {
+            return $notHeld;
+        }
 
-        return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, '', $planned), '', LogLevel::Debug);
+        return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, '', $planned, notHeldFiles: $notHeld->getValue()), '', LogLevel::Debug);
+    }
+
+    /**
+     * The files of the series on disk that no episode of the server holds, a special left out, with
+     * the episodes each holds, by local path. The files on disk are those of every series Tabularr
+     * found at the server's paths, `$onDisk`, and the series' own, which are read too, because a
+     * server that lists every file of the series at a path where it no longer is, such as its old file
+     * name after Rename in Sonarr, names no path Tabularr finds the series at. The series' own files
+     * count only where the server's paths reach this disk, because a server whose paths name no file
+     * and no folder here, such as one whose connection lacks a path mapping, says nothing of which
+     * files it holds, and every file of the series would be missing on it.
+     *
+     * @param array<array-key, list<PlannedEpisode>> $planned The server's episodes, by the server's id of the show.
+     * @param array<string, list<HeldEpisode>> $onDisk The episodes of the files Tabularr found at the server's paths, by path.
+     * @return Result<array<string, list<HeldEpisode>>>
+     */
+    private function filesNotHeld(OrderTarget $target, array $planned, array $onDisk, PathMapper $mapper, HeldEpisodesRead $read): Result
+    {
+        $episodes = array_merge(...array_values($planned));
+        if ($onDisk !== [] || array_any($episodes, static fn(PlannedEpisode $episode): bool => !$episode->onDisk)) {
+            $own = $read->ofTitle($target->titleId, $this->held->ofTitle(...));
+            if ($own->isFailure()) {
+                return $own;
+            }
+            $onDisk += $own->getValue();
+        }
+        $onServer = array_fill_keys(self::localPaths(array_map(static fn(PlannedEpisode $episode): ServerEpisode => $episode->now, $episodes), $mapper), true);
+        $notHeld = [];
+        foreach ($onDisk as $path => $held) {
+            $special = $held !== [] && array_all($held, static fn(HeldEpisode $episode): bool => $episode->season === 0);
+            if (!$special && !isset($onServer[PathNormalizer::normalize((string) $path)])) {
+                $notHeld[(string) $path] = $held;
+            }
+        }
+
+        return Result::successWithArray($notHeld, '', LogLevel::Debug);
+    }
+
+    /**
+     * The local paths of the files of these episodes, each once, a path the server's path mappings
+     * map to none left out.
+     *
+     * @param list<ServerEpisode> $episodes
+     * @return list<string>
+     */
+    private static function localPaths(array $episodes, PathMapper $mapper): array
+    {
+        $paths = array_merge(...array_map(static fn(ServerEpisode $episode): array => $episode->paths, $episodes));
+
+        return array_values(array_unique(array_map(PathNormalizer::normalize(...), array_filter(array_map($mapper->toLocal(...), $paths), is_string(...)))));
     }
 
     /**
      * Fetches every order of the provider the server reads the series from, through the fetch
      * Fetch Other Orders makes for one series, and keeps them, so the provider's order the plan
-     * reads next is the one the provider lists now. Where no provider can be asked, because none is
-     * on or none holds an ID of the series, the plan reads what Tabularr stores, which says what is
-     * missing.
+     * reads next is the one the provider lists now. Where no episode of the server says which
+     * provider that is, each provider is asked on its own, so the plan can name the one whose order
+     * did not come. Where no provider can be asked, because none is on or none holds an ID of the
+     * series, the plan reads what Tabularr stores, which says what is missing.
      *
-     * @return Result<string> why the provider gave no order, '' when it did or could not be asked
+     * @return Result<array{string, string, bool}> the providers that gave no order, such as TVDB, and
+     *         why, '' and '' when each did or could not be asked, and whether Tabularr knows which
+     *         provider the server reads the series from
      */
     private function fetchOrders(OrderServer $server, OrderTarget $target): Result
     {
@@ -187,13 +283,22 @@ final class EpisodeOrderPlanner
         if ($from->isFailure()) {
             return $from;
         }
-        $fetched = $this->providerOrders->fetch($target->titleId, only: $from->getValue());
-        if ($fetched->isDatabaseFailure()) {
-            return Result::databaseFailure($fetched->getMessage())->withCategory(LogCategory::forClass(self::class))->withCause($fetched);
+        $known = $from->getValue();
+        $failed = [];
+        $why = [];
+        foreach ($known !== null ? [$known] : [ExternalIdScheme::Tmdb, ExternalIdScheme::Tvdb] as $scheme) {
+            $fetched = $this->providerOrders->fetch($target->titleId, only: $scheme);
+            if ($fetched->isDatabaseFailure()) {
+                return Result::databaseFailure($fetched->getMessage())->withCategory(LogCategory::forClass(self::class))->withCause($fetched);
+            }
+            $fetched->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
+            if ($fetched->isFailure() && !$fetched->isInvalidArgumentFailure()) {
+                $failed[] = $scheme->label();
+                $why[] = SentenceEnd::of(ReaderMessage::of($fetched));
+            }
         }
-        $fetched->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
 
-        return Result::successWithString($fetched->isFailure() && !$fetched->isInvalidArgumentFailure() ? SentenceEnd::of(ReaderMessage::of($fetched)) : '', '', LogLevel::Debug);
+        return Result::successWithArray([implode(' and ', $failed), implode(' ', $why), $known !== null], '', LogLevel::Debug);
     }
 
     /**
@@ -233,9 +338,11 @@ final class EpisodeOrderPlanner
         $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         $lists = [];
         $places = [];
+        $heldRead = new HeldEpisodesRead();
+        $onDisk = [];
         foreach ($shows as $show) {
             $effective = $show->effectiveOrderId();
-            $read = $this->planShow($server, $target, $show, $effective, $lists);
+            $read = $this->planShow($server, $target, $show, $effective, $lists, $heldRead, $onDisk);
             if ($read->isFailure()) {
                 return $read;
             }
@@ -265,12 +372,15 @@ final class EpisodeOrderPlanner
 
     /**
      * One library's files in an order, with the listing of that order kept in `$lists` by the order,
-     * so the libraries that show the series in one order ask for it once.
+     * so the libraries that show the series in one order ask for it once. The episodes of the files
+     * Tabularr finds at the library's paths are added to `$onDisk`, and each series is read once
+     * for every library through `$read`.
      *
      * @param array<string, array<string, ServerEpisode>> $lists
+     * @param array<string, list<HeldEpisode>> $onDisk by path
      * @return Result<list<PlannedEpisode>>
      */
-    private function planShow(OrderServer $server, OrderTarget $target, ServerShow $show, string $effective, array &$lists): Result
+    private function planShow(OrderServer $server, OrderTarget $target, ServerShow $show, string $effective, array &$lists, HeldEpisodesRead $read, array &$onDisk): Result
     {
         $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         if (!isset($lists[$effective])) {
@@ -288,11 +398,11 @@ final class EpisodeOrderPlanner
         if ($episodes->isFailure()) {
             return $episodes;
         }
-        $paths = array_merge(...array_map(static fn(ServerEpisode $episode): array => $episode->paths, $episodes->getValue()));
-        $held = $this->held->atPaths(array_values(array_unique(array_map(PathNormalizer::normalize(...), array_filter(array_map($mapper->toLocal(...), $paths), is_string(...))))));
+        $held = $this->held->atPaths(self::localPaths($episodes->getValue(), $mapper), $read);
         if ($held->isFailure()) {
             return $held;
         }
+        $onDisk += $held->getValue();
 
         return Result::successWithArray(self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $mapper, $show->marksFollowEpisode, $show->numbersByFile), '', LogLevel::Debug);
     }
@@ -396,20 +506,116 @@ final class EpisodeOrderPlanner
 
         return array_map(static function (ServerEpisode $episode) use ($list, $held, $mapper, $atPath, $origins, $byFile): PlannedEpisode {
             $holds = null;
+            $locals = [];
             foreach ($episode->paths as $path) {
                 $local = $mapper->toLocal($path);
                 if ($local === null) {
                     continue;
                 }
                 $path = PathNormalizer::normalize($local);
+                $locals[] = $path;
                 $known = $held[$path] ?? [];
                 $there = $atPath[$path] ?? [];
                 $part = array_search($episode->remoteId, $there, true);
                 $holds ??= $part !== false && count($known) === count($there) ? $known[$part] : null;
             }
 
-            return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId], $byFile);
+            return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId], $byFile, self::onDisk($locals, $held));
         }, $episodes);
+    }
+
+    /**
+     * Whether an episode's file may be on disk, which is false only where the server lists it at a
+     * path where no file is: Tabularr's index holds no live file at any of its local paths, no file
+     * stands at one, such as a file the folder watcher has not added yet, and the folder of one is
+     * on disk, so the server's path reaches this disk. A path whose folder is not on disk either
+     * says nothing, because the connection may lack a path mapping, so its episode counts as before,
+     * and so does an episode with no path a mapping maps. Only a path the index does not know is
+     * looked at on disk, so a series whose files the index knows costs no look.
+     *
+     * @param list<string> $locals
+     * @param array<string, list<HeldEpisode>> $held by path
+     */
+    private static function onDisk(array $locals, array $held): bool
+    {
+        if (array_any($locals, static fn(string $path): bool => isset($held[$path]))) {
+            return true;
+        }
+
+        return !array_any($locals, static fn(string $path): bool => is_dir(WindowsLongPath::forPhp(dirname($path))))
+            || array_any($locals, static fn(string $path): bool => is_file(WindowsLongPath::forPhp($path)));
+    }
+
+    /**
+     * Whether an order's list, which a server that lists its own orders reads for the show it holds
+     * now, is the list of another show than the series', as {@see listsSeriesEpisodes()} tells it.
+     * Plex keeps the IDs of the show before when a person matches the item to another show of the same
+     * title and year, so a sync cannot tell the two apart, but the list of an order is the new show's.
+     * Where the series' IDs cannot tell, the check of the item's GUID in {@see shows()} is the only
+     * guard of the series.
+     *
+     * @param array<string, list<string>> $seriesIds The IDs of every episode of the series the providers list, by scheme.
+     * @param array<array-key, ServerEpisode> $list The episodes the order lists.
+     */
+    public static function listsAnotherShow(array $seriesIds, array $list): bool
+    {
+        return self::listsSeriesEpisodes($seriesIds, $list) === false;
+    }
+
+    /**
+     * Whether an order's list holds episodes of the series, which tells the show the list is of. Of a
+     * provider of which Tabularr keeps at least three episode IDs of the series, `$seriesIds`, a list
+     * that holds one of them is the same show's, because the same show lists some of its episodes in
+     * every order, even an order that lists only a few seasons, such as a DVD order of the seasons that
+     * came out on DVD, whatever files the person holds. A list that holds none of them is another
+     * show's. It is null where no provider can tell, because Tabularr keeps fewer than three episodes
+     * of the series of it, of which a list of the series' own show may hold none, or the list holds
+     * none of its IDs. Set Episode Order refuses a list of another show by this test, and a sync takes
+     * a new GUID Plex gives the same show by it, so the two never disagree.
+     *
+     * @param array<string, list<string>> $seriesIds The IDs of every episode of the series the providers list, by scheme.
+     * @param array<array-key, ServerEpisode> $list The episodes the order lists.
+     * @return bool|null true for the same show, false for another, null where it cannot tell
+     */
+    public static function listsSeriesEpisodes(array $seriesIds, array $list): ?bool
+    {
+        $compared = false;
+        foreach ($seriesIds as $scheme => $ids) {
+            $listed = array_merge(...array_values(array_map(static fn(ServerEpisode $episode): array => $episode->ids[$scheme] ?? [], $list)));
+            if (!self::tellsAShow([$scheme => $ids]) || $listed === []) {
+                continue;
+            }
+            if (array_intersect($listed, $ids) !== []) {
+                return true;
+            }
+            $compared = true;
+        }
+
+        return $compared ? false : null;
+    }
+
+    /**
+     * Whether the episode IDs Tabularr keeps of a series can tell the show of a list, because of one
+     * provider they are at least three, so a caller reads no list where they cannot.
+     *
+     * @param array<string, list<string>> $seriesIds The IDs of every episode of the series the providers list, by scheme.
+     */
+    public static function tellsAShow(array $seriesIds): bool
+    {
+        return array_any($seriesIds, static fn(array $ids): bool => count(array_unique($ids)) >= 3);
+    }
+
+    /**
+     * Why an order is not set on a series the server named `$server`, of the type `$type`, such as
+     * plex, now matches to another show, and what a person does where that show is wrong: the
+     * server's own control that matches the series again, such as Fix Match in Plex and Identify
+     * in Jellyfin and Emby.
+     */
+    public static function movedAway(string $server, string $type): string
+    {
+        $control = ConnectionTypes::find($type)->rematchControl ?? 'Identify';
+
+        return $server . ' now matches this series to another show. If that show is wrong, choose ' . $control . ' on the series in ' . $server . '.';
     }
 
     /** @return Result<never> */

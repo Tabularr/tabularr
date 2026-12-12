@@ -19,7 +19,7 @@ final readonly class OrderShown
     private const int NAMED = 5;
 
     /**
-     * @param string $label The name of the server's type, such as Plex.
+     * @param string $label The connection's own name, such as Living Room Plex.
      * @param list<string> $listedWrong Each file the server's list gives another episode or none, such as "S01E11 Secrets and Lies".
      * @param list<OrderWaitingFile> $waiting The files the server does not show as its list gives them yet.
      * @param string $unlisted The sentence that counts the files whose place in the order Tabularr
@@ -104,19 +104,17 @@ final readonly class OrderShown
     /** {@see waitingText()} without when Tabularr reads the series again, which a toast says, '' for none. */
     public function waitingShort(): string
     {
-        $count = count($this->waiting);
-
-        return $count === 0 ? ''
-            : $this->label . ' does not show ' . CountFormatter::withNoun($count, 'file', 'files') . ' in the new order yet, so Tabularr reads the series again';
+        return $this->waiting === [] ? '' : $this->label . ' is still applying the new order, so Tabularr reads the series again';
     }
 
-    /** The sentence that says how many files the server does not show in the new order yet, '' for none. */
+    /**
+     * The sentence that says the server does not show the new order yet, '' when it does. It counts
+     * no file, because the server is still moving the files and a count of them says nothing until
+     * a later read, as the card's cell and the dialog of the files it shows wrong say no count then.
+     */
     public function waitingText(): string
     {
-        $count = count($this->waiting);
-
-        return $count === 0 ? ''
-            : $this->label . ' does not show ' . CountFormatter::withNoun($count, 'file', 'files') . ' in the new order yet, so Tabularr reads the series again 1, 5, and 15 minutes after the change';
+        return $this->waiting === [] ? '' : $this->label . ' is still applying the new order, so Tabularr reads the series again within a minute, and 5 and 15 minutes after the change';
     }
 
     /** The sentence that names the files the server still shows elsewhere after its last read, '' for none. */

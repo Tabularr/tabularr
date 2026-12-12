@@ -1632,6 +1632,11 @@
             "description": "TMDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TMDB connection is enabled.",
             "icon": "fa-clapperboard"
         },
+        "2546dd68": {
+            "label": "Rebuild Episode Matches",
+            "description": "Every series that an earlier version of Tabularr matched to its episodes is matched again, from what Tabularr already stores, so its Episode Matching card shows what this version answers. Tabularr starts it by itself after an update that changed how it matches, and it asks no provider or server anything.",
+            "icon": "fa-code-compare"
+        },
         "2b024fe0": {
             "label": "Fix Embedded Subtitles",
             "description": "The timing, line breaks, SDH placement, and pacing of the SRT tracks inside a video are fixed.",
@@ -2500,6 +2505,9 @@
         "bundle-import": {
             "label": "Import Settings"
         },
+        "choose-episodes": {
+            "label": "Choose Episodes"
+        },
         "column-preset-builder": {
             "label": "Column Preset Builder"
         },
@@ -2617,6 +2625,9 @@
         "rename": {
             "label": "Rename"
         },
+        "rename-in-sonarr": {
+            "label": "Rename in Sonarr"
+        },
         "restore-report": {
             "label": "Restore Complete"
         },
@@ -2625,6 +2636,9 @@
         },
         "schedule": {
             "label": "Add Schedule"
+        },
+        "server-shows-wrong": {
+            "label": "Files a Media Server Shows Wrong"
         },
         "set-episode-order": {
             "label": "Set Episode Order in Media Servers"
@@ -2899,10 +2913,10 @@
         "edit-item": "fa-pen",
         "edit-subtitles": "fa-closed-captioning",
         "edit-tracks": "fa-sliders",
+        "episode-files-on-disk": "fa-i-cursor",
         "episode-order": "fa-list-ol",
+        "episode-plexmatch-files": "fa-file-code",
         "episode-type": "fa-list-ol",
-        "episode-way-plexmatch": "fa-file-code",
-        "episode-way-rename": "fa-i-cursor",
         "error-alert": "fa-triangle-exclamation",
         "events-page": "fa-timeline",
         "exit-setup": "fa-arrow-right-from-bracket",
@@ -3118,6 +3132,7 @@
         "status-failed": "fa-circle-xmark",
         "status-info": "fa-circle-info",
         "status-negative": "fa-xmark",
+        "status-not-checked": "fa-circle-question",
         "status-page": "fa-circle-info",
         "status-skipped": "fa-forward",
         "status-success": "fa-circle-check",
@@ -3288,6 +3303,7 @@
         "Check from {}",
         "Checked",
         "Choose Backup Folder",
+        "Choose Episodes",
         "Choose Folder",
         "Choose Library List Folder",
         "Choose Library Path",
@@ -3491,6 +3507,7 @@
         "Open Task #{}",
         "Open Task Monitor",
         "Open Viewer",
+        "Open in Sonarr",
         "Open in the Table",
         "Open in {}",
         "Open on TMDB",
@@ -3552,7 +3569,8 @@
         "Remove mapping",
         "Remove the Stored Headers",
         "Remove the Stored Token",
-        "Rename Files",
+        "Rename Files to Episode Order",
+        "Rename in Sonarr",
         "Replace Address",
         "Rescan",
         "Rescore",
@@ -3626,7 +3644,6 @@
         "Set in {}",
         "Share",
         "Show All",
-        "Show Episodes",
         "Show Every Field",
         "Show Files",
         "Show Hidden Tips Again",
@@ -3713,9 +3730,11 @@
         "action",
         "applyLabel",
         "button",
+        "button-icon",
         "cancel_requested",
         "data-after-options-changed",
         "data-subtitle-part",
+        "fa-spin",
         "notification-event-chevron",
         "otherTrack",
         "preview",
@@ -3723,8 +3742,6 @@
         "trash",
         "{} Fetch Other Orders",
         "{} More",
-        "{} Rename Files to Episode Order",
-        "{} Write .plexmatch Files",
         "× No Color",
         "× No Icon"
     ],
@@ -3858,6 +3875,7 @@
         "No paths yet",
         "Open",
         "Open Task Log",
+        "Open in Episode Matching",
         "Open in Media Table",
         "Pin to TVDB",
         "Preview in App",

@@ -24,4 +24,15 @@ interface MediaManagerTitleListing extends ConnectionPort
      * @return Result<bool>
      */
     public function listsTitleAt(string $titlePath, string $folder): Result;
+
+    /**
+     * Whether the connection serving `$titlePath` holds a title at that folder now, asked by the
+     * id the title's row stores and then by the id in the folder's name, so a title it took up
+     * again after letting it go is found too. The question sends the service nothing to change.
+     * A folder no connection serves, and a title the service holds nowhere or at another folder,
+     * is false. A request the service did not answer is a failure.
+     *
+     * @return Result<bool>
+     */
+    public function holdsTitle(string $titlePath): Result;
 }

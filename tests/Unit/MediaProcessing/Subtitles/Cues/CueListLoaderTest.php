@@ -51,6 +51,15 @@ final class CueListLoaderTest extends TestCase
         self::assertSame(3000, $cues->cues[1]->startMs);
     }
 
+    /** An ASS Comment event is read as a cue that no player shows, so the audio check does not count it as a spoken line. */
+    public function testReadsAnAssCommentEventAsACueNoPlayerShows(): void
+    {
+        $cues = $this->load(self::ASS . "Comment: 0,0:23:41.26,0:23:43.26,Default,,0,0,0,,OP\n", 'ass');
+
+        self::assertSame(3, $cues->count());
+        self::assertSame([true, true, false], array_map(static fn(Cue $cue): bool => $cue->shown, $cues->cues));
+    }
+
     public function testReadsSsaWithTheAssRule(): void
     {
         self::assertSame(2, $this->load(self::ASS, 'ssa')->count());

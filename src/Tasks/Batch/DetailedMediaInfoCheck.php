@@ -14,6 +14,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\DetailedMediaInfoMode;
+use App\MediaInfo\DetailedMediaInfoNeed;
 use App\MediaInfo\FastReadFacts;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -26,8 +27,10 @@ use App\Tasks\Batch\Results\ProcessOutcome;
  * The check a task makes at the moment it is about to act on a file: whether the file's stored
  * MediaInfo comes from a fast read that can hide a value of a field this run uses.
  *
- * Nothing else checks. Columns, filters, statistics, and pages show what is stored. Here a file
- * waits only when its row is a fast read, the processor names a field for it, and
+ * Columns, the Media Table's filters, statistics, and pages show what is stored. A run's File
+ * Filters ask here too, with the fields they test, when they would leave a file out, so a file
+ * whose fast read alone fails a filter waits rather than reads as excluded. Here a file waits only
+ * when its row is a fast read, the processor or the filters name a field for it, and
  * {@see FastReadFacts} says the detailed read can change that field for one of the file's
  * tracks, so an AAC track never waits for a filename's audio format and a DTS track does.
  *
@@ -49,6 +52,13 @@ class DetailedMediaInfoCheck
     public const string READ_FAILED_NOW = 'This task needs the Detailed MediaInfo of this file, and reading it failed';
     public const string NOT_ANSWERED = 'Tabularr could not tell whether this file still waits for its Detailed MediaInfo';
 
+    /**
+     * Why Edit Tracks leaves a file out whose plan the launch made from a fast read that its
+     * Detailed MediaInfo has since replaced, because that plan can name the wrong track. It is not
+     * one of {@see WAIT_SENTENCES}, because the file waits for a new plan rather than for a read.
+     */
+    public const string PLANNED_FROM_FAST_READ = 'Tabularr did not edit this file, because it planned the edit before the Detailed MediaInfo of the file was read, and a fast read can get a track\'s codec, channels, bit rate, or HDR format wrong. Run Edit Tracks on the file again.';
+
     /** The sentences of a file this check left out, which Read Detailed MediaInfo and Run Again looks for, with {@see READ_FAILED_NOW} as a start. */
     public const array WAIT_SENTENCES = [self::STILL_BEING_READ, self::SCHEDULE_TAKES_IT_NEXT, self::NEEDS_DETAILED, self::LAST_READ_FAILED];
 
@@ -67,12 +77,20 @@ class DetailedMediaInfoCheck
         if (!$processor instanceof UsesDetailedMediaInfoInterface) {
             return null;
         }
+
+        return $this->outcomeForNeed($processor->detailedMediaInfoNeed($taskRunFile), $taskRunFile);
+    }
+
+    /**
+     * The outcome that leaves `$taskRunFile` out of this run until its Detailed MediaInfo is read,
+     * or null when the stored row can hide no value of the fields `$need` names, or was read in
+     * detail here. The run's File Filters ask it with the fields they test, so a file a filter
+     * would leave out only by what a fast read stored waits rather than reads as excluded.
+     */
+    public function outcomeForNeed(DetailedMediaInfoNeed $need, TaskRunFile $taskRunFile): ?ProcessOutcome
+    {
         $mediaFileId = $taskRunFile->getMediaFileId() ?? 0;
-        if ($mediaFileId <= 0) {
-            return null;
-        }
-        $need = $processor->detailedMediaInfoNeed($taskRunFile);
-        if ($need->isEmpty()) {
+        if ($mediaFileId <= 0 || $need->isEmpty()) {
             return null;
         }
         $path = $taskRunFile->getRealPath();
@@ -90,11 +108,7 @@ class DetailedMediaInfoCheck
             return null;
         }
 
-        // Read Detailed MediaInfo and Run Again is a person's run that asks for the read, so it
-        // reads the file here as a trigger's run does, also as a dry run, which writes no file.
-        $leavesOut = !$this->runOptions->readsDetailedMediaInfoFirst()
-            && ($this->runOptions->isStartedByPersonOrSchedule() || $this->runOptions->isDryRun());
-        if ($leavesOut) {
+        if (!self::readsTheFileItself($this->runOptions)) {
             $sentence = $this->sentenceFor($fast['unreadable']);
             $this->logger->info($sentence . ' File: ' . LogText::path($path), LogCategory::forClass(self::class));
 
@@ -121,6 +135,18 @@ class DetailedMediaInfoCheck
         $sentence = self::READ_FAILED_NOW . ': ' . $read->getMessage();
 
         return ProcessOutcome::deferred(FileUseCause::DetailedMediaInfo, reason: $sentence)->withReport(FileReport::summary($sentence));
+    }
+
+    /**
+     * Whether a run reads a waiting file's Detailed MediaInfo itself rather than leave the file
+     * out: a run a trigger, an API call, or Tabularr itself started, which nobody runs again, and
+     * Read Detailed MediaInfo and Run Again, a person's run that asks for the read, also as a dry
+     * run, which writes no file.
+     */
+    public static function readsTheFileItself(RunOptions $runOptions): bool
+    {
+        return $runOptions->readsDetailedMediaInfoFirst()
+            || (!$runOptions->isStartedByPersonOrSchedule() && !$runOptions->isDryRun());
     }
 
     private function sentenceFor(bool $lastReadFailed): string

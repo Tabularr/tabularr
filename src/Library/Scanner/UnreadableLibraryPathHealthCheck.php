@@ -52,8 +52,7 @@ final class UnreadableLibraryPathHealthCheck implements HealthCheck
     {
         $pathsResult = $this->paths->listPaths()->log($this->resultHandler, __METHOD__);
         if ($pathsResult->isFailure()) {
-            // An unreadable record is not a fault to report. See HealthCheck's contract.
-            return [];
+            return [HealthIssue::notChecked(self::KEY, 'Could not check whether the library folders can be read', 'the record of the library folders a scan could not read', 'a scan could not read a library folder')];
         }
 
         $recorded = array_keys($pathsResult->getValue());

@@ -27,6 +27,7 @@ use App\MediaProcessing\Subtitles\SubtitleBytes;
 use App\MediaProcessing\Subtitles\SubtitleFileInstall;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
+use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -92,16 +93,16 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
     #[SkipReason(when: 'The file holds no line the task reads as a cue time, such as an empty file or one in another format than its extension says.')]
     private const string NO_TIMING = 'No cue timing';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and the audio does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film\'s original language. The file is left as it was.')]
+    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and the audio does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film\'s original language. The file is left as it was, and nobody knows whether it is in sync.', blocked: true)]
     private const string NOT_SYNCED_TO_SPEECH = 'Not synced to the audio, because {reason}';
 
     #[SkipReason(when: 'The *Sync Method* is Against the Audio, and the lines already start with the speech.')]
     private const string IN_SYNC_WITH_SPEECH = 'Already in sync with the audio';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and Tabularr holds no video for the subtitle file to listen to.')]
+    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and Tabularr holds no video for the subtitle file to listen to, or could not read which video it belongs to.', blocked: true)]
     private const string NO_VIDEO = 'No video to listen to';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and the run was stopped, or a library scan started, while Tabularr read the audio of the video.')]
+    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and the run was stopped, or a library scan started, while Tabularr read the audio of the video.', blocked: true)]
     private const string SPEECH_READ_STOPPED = 'The read of the audio was stopped';
 
     public function __construct(
@@ -272,5 +273,16 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
     {
         return SubtitleSyncTaskOption::againstTheSpeech($this->taskOptions)
             && SpeechKeptLines::linesOf($this->planAdmission->lineOverrides($path)) !== null;
+    }
+
+    /**
+     * A run a person starts on Automatic reads its files from the library database, as the other
+     * subtitle tasks do, rather than walk the disk before it starts. A folder outside every
+     * library is still walked, and a run that Bazarr or another trigger starts walks as before.
+     */
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::DATABASE;
     }
 }

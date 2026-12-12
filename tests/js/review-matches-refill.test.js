@@ -7,7 +7,7 @@
 
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
-const {CARDS_EVENT, REFILL_EVENT, refillPage, scrollerOf} = await import("app/review-matches-refill");
+const {CARDS_EVENT, REFILL_EVENT, RUN_STARTED_EVENT, refillPage, scrollerOf} = await import("app/review-matches-refill");
 const {RUN_ENDED_EVENT} = await import("app/mercure");
 
 /**
@@ -237,26 +237,28 @@ describe("review-matches-refill", () => {
         document.getElementById("review-matches").innerHTML = `
             <article data-match-target data-match-title="7" data-episode-card hx-vals='{"card_order":"themoviedb|aired:"}'><span data-order-waiting></span></article>
             <article data-match-target data-match-title="8" data-episode-card hx-vals='{"card_order":""}'>Eight</article>`;
-        /** @type {Array<{url: string, target: HTMLElement, swap: string}>} */
+        /** @type {Array<{url: string, target: HTMLElement, swap: string, source: HTMLElement}>} */
         const calls = [];
         /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx = {
             ajax(verb, url, options) {
-                calls.push({url, target: options.target, swap: options.swap});
+                calls.push({url, target: options.target, swap: options.swap, source: options.source});
                 return Promise.resolve();
             },
         };
         const seven = document.querySelector("[data-match-title='7']");
 
         document.body.dispatchEvent(new CustomEvent(RUN_ENDED_EVENT, {bubbles: true}));
-        expect(calls.map((call) => [call.url, call.target === seven, call.swap])).toEqual([["/partials/title/7/episode-order-card?card_order=themoviedb%7Caired%3A&view_group=", true, "outerHTML show:none"]], "Only the card that waits is drawn again.");
+        expect(calls.map((call) => [call.url, call.target === seven, call.swap])).toEqual([["/partials/title/7/episode-order-card", true, "outerHTML show:none"]], "Only the card that waits is drawn again.");
+        // htmx adds the card's hx-vals to a request it sends from the card, so the order and the view's group come from there, once each.
+        expect(calls.map((call) => call.source?.getAttribute("hx-vals"))).toEqual(['{"card_order":"themoviedb|aired:"}']);
 
         calls.length = 0;
         document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [8], redraw: true}}));
-        expect(calls.map((call) => call.url)).toEqual(["/partials/title/8/episode-order-card?card_order=&view_group="]);
+        expect(calls.map((call) => call.url)).toEqual(["/partials/title/8/episode-order-card"]);
 
         calls.length = 0;
         document.body.dispatchEvent(new CustomEvent(CARDS_EVENT, {bubbles: true, detail: {titleIds: ["7", "12"]}}));
-        expect(calls.map((call) => call.url)).toEqual(["/partials/title/7/episode-order-card?card_order=themoviedb%7Caired%3A&view_group="], "A series the page does not show draws nothing.");
+        expect(calls.map((call) => call.url)).toEqual(["/partials/title/7/episode-order-card"], "A series the page does not show draws nothing.");
         expect(document.querySelectorAll("#review-matches article")).toHaveLength(2);
     });
 
@@ -285,7 +287,7 @@ describe("review-matches-refill", () => {
         button.focus();
 
         document.body.dispatchEvent(new CustomEvent(CARDS_EVENT, {bubbles: true, detail: {titleIds: [7]}}));
-        expect(urls).toEqual(["/partials/title/7/episode-order-card?card_order=themoviedb%7Caired%3A&view_group=switch"]);
+        expect(urls).toEqual(["/partials/title/7/episode-order-card"]);
         expect(document.querySelector("#episode-card-7 p")?.textContent).toBe("After");
         expect(document.querySelector("[data-row-action='compare']")).toBe(button);
         expect(document.activeElement).toBe(button);
@@ -305,7 +307,7 @@ describe("review-matches-refill", () => {
         expect(urls).toEqual([], "A page the browser loads afresh draws every card closed itself.");
 
         window.dispatchEvent(new PageTransitionEvent("pageshow", {persisted: true}));
-        expect(urls).toEqual(["/partials/title/7/episode-order-card?card_order=&view_group="], "Only the open card is drawn again, closed.");
+        expect(urls).toEqual(["/partials/title/7/episode-order-card"], "Only the open card is drawn again, closed.");
     });
 
     it("draws a view without Episode Matching cards again in place when Set Episode Order in Plex ends", () => {
@@ -315,6 +317,35 @@ describe("review-matches-refill", () => {
 
         document.body.dispatchEvent(new CustomEvent(CARDS_EVENT, {bubbles: true, detail: {titleIds: [7]}}));
         expect(htmx.calls.map((call) => call.url)).toEqual(["/partials/metadata-matches/refresh?view=wrong"]);
+    });
+
+    /**
+     * 519 9 CARDS-DRAWN-TWICE-AFTER-SET-ORDER: in the tab that started a run of Set Episode Order,
+     * the run's live update, the end of the task, and the dialog's own end each drew the card of a
+     * series the run set, so each card was fetched and placed two or three times. The dialog's end
+     * draws it once, and the live updates of later reads still draw it.
+     */
+    it("draws the card of a series a run from this tab set once, when the dialog says the run ended", () => {
+        page("/partials/metadata-matches/refresh?view=orders&group=switch", "/metadata-matches/episodes?view=orders&group=switch");
+        document.getElementById("review-matches").innerHTML = `
+            <article data-match-target data-match-title="7" data-episode-card hx-vals='{"card_order":"themoviedb|aired:"}'><span data-order-waiting></span></article>
+            <article data-match-target data-match-title="8" data-episode-card hx-vals='{"card_order":""}'><span data-order-waiting></span></article>`;
+        /** @type {Array<string>} */
+        const urls = [];
+        /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx = {ajax: (_verb, url) => (urls.push(url), Promise.resolve())};
+
+        document.body.dispatchEvent(new CustomEvent(RUN_STARTED_EVENT, {bubbles: true, detail: {titleIds: ["7"]}}));
+        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [7], redraw: true}}));
+        document.body.dispatchEvent(new CustomEvent(RUN_ENDED_EVENT, {bubbles: true}));
+        expect(urls).toEqual(["/partials/title/8/episode-order-card"], "Only the card no run of this tab sets is drawn when a task ends.");
+
+        urls.length = 0;
+        document.body.dispatchEvent(new CustomEvent(CARDS_EVENT, {bubbles: true, detail: {titleIds: ["7"]}}));
+        expect(urls).toEqual(["/partials/title/7/episode-order-card"]);
+
+        urls.length = 0;
+        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [7], redraw: true}}));
+        expect(urls).toEqual(["/partials/title/7/episode-order-card"], "A read after the run draws the card again.");
     });
 
     it("leaves the card a decision is sent from to its answer, which the decision's own live update can reach first", () => {

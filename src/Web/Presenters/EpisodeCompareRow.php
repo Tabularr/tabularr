@@ -12,9 +12,20 @@ final readonly class EpisodeCompareRow
 {
     /**
      * @param list<string> $proofs
-     * @param list<array{value: string, label: string}> $options What the file's first list offers.
+     * @param list<array{value: string, label: string, group?: string}> $options What the file's first list offers, the two
+     *                                                                       episodes a file named otherwise can be each under its heading.
      * @param string $chosen What the first list has chosen: `auto`, `none`, or the first episode of a person's answer.
      * @param list<array{value: string, label: string}> $further The further episodes of a person's answer, for a file that holds more than one, each with a list of its own.
+     * @param bool $named Whether the file is named for another episode than the one Sonarr has it under and no person
+     *                    decided yet which it holds, so its list offers those two first and the file can be played.
+     * @param array{fileId: int, extension: string, fileName: string}|null $play The file a Play button opens, for a file
+     *                                                                       named otherwise, or null for no button.
+     * @param bool $managed Whether Sonarr manages the file, so it is on the episode Sonarr has it on and Choose
+     *                      Episodes does not list it.
+     * @param bool $namedOtherwise Whether the file's own name gives another episode title than Sonarr gives the
+     *                             episode, which Compare Episodes' Named Otherwise filter lists: for a file
+     *                             Sonarr manages an out-of-date name, which Rename in Sonarr puts right, and
+     *                             for any other file one that is {@see $named}.
      */
     public function __construct(
         public int $entryId,
@@ -30,6 +41,10 @@ final readonly class EpisodeCompareRow
         public array $options,
         public string $chosen,
         public array $further = [],
+        public bool $named = false,
+        public ?array $play = null,
+        public bool $managed = false,
+        public bool $namedOtherwise = false,
     ) {}
 
     /** Whether a person may add another episode to the file's answer, which holds one already. */

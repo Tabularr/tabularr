@@ -25,4 +25,63 @@ final class ServerEpisodeTest extends TestCase
         self::assertSame('', $nameless->fileCode());
         self::assertSame('', (new ServerEpisode('4', 0, 0, 'local://4', 'Extra'))->fileCode(), 'With no path either.');
     }
+
+    /**
+     * Jellyfin keeps an episode whose metadata came with an IMDb ID alone under no GUID of TMDB or
+     * TheTVDB, and still shows it at its number with its title. It is the episode the order lists at
+     * that number where the title agrees, or where an ID both hold agrees, so a follow-up read after
+     * Set Episode Order does not warn about it (lab guest 1165, 2026-12-11: 19-2 S04E01 to S04E08,
+     * "Lab Jellyfin still shows 8 files of 19-2 (2014) otherwise").
+     */
+    public function testAJellyfinEpisodeWithAnImdbIdAloneIsTheEpisodeTheOrderListsAtItsNumber(): void
+    {
+        $listed = new ServerEpisode('', 4, 1, 'tvdb://6142001', 'Swimming', '2017-08-07', ['tvdb' => ['6142001']]);
+        $shown = new ServerEpisode('jf-1', 4, 1, 'local://jf-1', 'Swimming', '2017-08-07', ['imdb' => ['tt6806392']], byFile: true);
+
+        self::assertTrue($shown->isSameAs($listed), 'The title at the same number agrees.');
+        self::assertSame('Swimming', $shown->shownName(), 'The dialog names what Jellyfin shows rather than calling it not matched.');
+        self::assertTrue(
+            (new ServerEpisode('jf-1', 4, 1, 'local://jf-1', 'Episode 1', ids: ['imdb' => ['tt6806392']], byFile: true))->isSameAs(new ServerEpisode('', 4, 1, 'tvdb://6142001', 'Swimming', ids: ['tvdb' => ['6142001'], 'imdb' => ['tt6806392']])),
+            'An IMDb ID both hold agrees, whatever the title.',
+        );
+        self::assertTrue(
+            (new ServerEpisode('jf-1', 4, 1, 'local://jf-1', 'Episode 1', '2017-08-08', ['imdb' => ['tt6806392']], byFile: true))->isSameAs($listed),
+            'A date within two days at the same number agrees where no title says otherwise.',
+        );
+    }
+
+    /**
+     * Emby that matched a series to nothing shows each file at the number in its file name, under
+     * the file name, with no ID. The episode the order lists at that number is the one the file
+     * name names (lab guest 1165, 2026-12-11: "Lab Emby still shows 8 files of 19-2 (2014) otherwise").
+     */
+    public function testAnEmbyEpisodeWithNoIdIsTheEpisodeItsFileNameNames(): void
+    {
+        $listed = new ServerEpisode('', 4, 10, 'tvdb://6142558', 'The Beginning (1)', null, ['tvdb' => ['6142558']]);
+        $shown = new ServerEpisode('em-1', 4, 10, 'local://em-1', '12 Monkeys (2015) - S04E10 - [AMZN CMv2][WEBDL-1080p][EAC3 2.0][x265] - The Beginning (1) -QOQ', byFile: true);
+
+        self::assertTrue($shown->isSameAs($listed));
+        self::assertTrue(
+            (new ServerEpisode('em-2', 4, 1, 'local://em-2', '19-2 (2014) - S04E01 - [AMZN CMv2][WEBDL-1080p][EAC3 2.0][x265] - Swimming -QOQ', byFile: true))->isSameAs(new ServerEpisode('', 4, 1, 'tvdb://6142001', 'Swimming')),
+        );
+        self::assertFalse(
+            (new ServerEpisode('em-1', 4, 10, 'local://em-1', '12 Monkeys (2015) - S04E10 - The Beginning (2) -QOQ', byFile: true))->isSameAs($listed),
+            'Another part of a two-part name is another episode.',
+        );
+    }
+
+    /** A file the server truly shows as another episode is never taken for the one the order lists. */
+    public function testAFileTheServerShowsAsAnotherEpisodeIsNotTheListedOne(): void
+    {
+        $listed = new ServerEpisode('', 4, 1, 'tvdb://6142001', 'Swimming', '2017-08-07', ['tvdb' => ['6142001'], 'imdb' => ['tt6806392']]);
+
+        self::assertFalse((new ServerEpisode('jf-1', 4, 1, 'tvdb://6142002', 'Driveby', null, ['tvdb' => ['6142002']], byFile: true))->isSameAs($listed), 'Matched to another episode.');
+        self::assertFalse((new ServerEpisode('jf-1', 4, 1, 'local://jf-1', 'Driveby', '2017-08-07', ['imdb' => ['tt6806406']], byFile: true))->isSameAs($listed), 'An IMDb ID and a title of another episode.');
+        self::assertFalse((new ServerEpisode('jf-1', 4, 1, 'local://jf-1', 'Driveby', '2017-08-14', byFile: true))->isSameAs($listed), 'Another title and date at the number.');
+        self::assertFalse((new ServerEpisode('jf-1', 4, 1, 'local://jf-1', 'Driveby', '2017-08-07', byFile: true))->isSameAs($listed), 'A date alone is no proof where the title names another episode.');
+        self::assertFalse((new ServerEpisode('jf-1', 4, 2, 'local://jf-1', 'Swimming', byFile: true))->isSameAs($listed), 'The right title at another number is not shown there.');
+        $plex = new ServerEpisode('9', 4, 1, 'local://9', 'Episode 1');
+        self::assertFalse($plex->isSameAs($listed), 'An episode the server matched to nothing and that says nothing is not shown right.');
+        self::assertSame('Not matched', $plex->shownName());
+    }
 }

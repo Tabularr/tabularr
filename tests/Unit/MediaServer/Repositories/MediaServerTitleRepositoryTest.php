@@ -84,6 +84,106 @@ final class MediaServerTitleRepositoryTest extends TestCase
      * enrichment reads them. The stored labels stay, because the tag sync reads them as which
      * titles carry each label, and an empty list would read as every label removed.
      */
+    /**
+     * m527a: a Plex item matched to another show takes that show's GUID and title at once, but keeps
+     * the IDs of the show before until Plex reads the new show's metadata, which a Plex that cannot
+     * reach its metadata service never does. Such a write keeps the GUID and the title the IDs came
+     * with, so Set Episode Order still sees that the item moved and the title takes no other show's
+     * name, and a write with other IDs, or the same title under a new GUID, writes them as usual.
+     */
+    public function testAPlexItemUnderAnotherGuidAndTitleWithTheIdsBeforeKeepsItsGuidAndTitle(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex-1', 'Plex', 'plex')");
+        $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '/lib/Show', '{$this->now}', '{$this->now}')");
+        $plex = MediaServerService::from('plex');
+        $ids = ['tmdb_id' => 230372, 'tvdb_id' => 440261, 'imdb_id' => 'tt27688981'];
+        $stored = fn(): array => array_values((array) $db->querySingle("SELECT guid, title, tmdb_id FROM mediaserver_titles WHERE remote_id = '99'", true));
+
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/aaaa', 'title' => 'Absolute Beginners'] + $ids, $this->now));
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/bbbb', 'title' => '2 Broke Girls'] + $ids, $this->now));
+        self::assertSame(['plex://show/aaaa', 'Absolute Beginners', 230372], $stored(), 'The IDs are the show before\'s, so the GUID and title they came with stay.');
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/bbbb', 'title' => '2 Broke Girls'] + $ids, $this->now));
+        self::assertSame(['plex://show/aaaa', 'Absolute Beginners', 230372], $stored(), 'A later sync keeps them too.');
+
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/bbbb', 'title' => '2 Broke Girls', 'tmdb_id' => 39340, 'tvdb_id' => 248741, 'imdb_id' => 'tt1845307'], $this->now));
+        self::assertSame(['plex://show/bbbb', '2 Broke Girls', 39340], $stored(), 'Plex read the new show, so its IDs come with its GUID.');
+
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/cccc', 'title' => '2 Broke Girls', 'tmdb_id' => 39340, 'tvdb_id' => 248741, 'imdb_id' => 'tt1845307'], $this->now));
+        self::assertSame(['plex://show/cccc', '2 Broke Girls', 39340], $stored(), 'A new GUID of the same show under its own title is written.');
+    }
+
+    /**
+     * A remake often carries its original's title, so a Plex item matched to the remake, or back to
+     * the original, keeps its title and changes only its GUID and year until Plex reads the new show.
+     * Such a write keeps the GUID and year the IDs came with too, so Set Episode Order still sees the
+     * move, and a new GUID under the same title and year is still written.
+     */
+    public function testAPlexItemMatchedToAShowOfTheSameTitleButAnotherYearKeepsItsGuidAndYear(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex-1', 'Plex', 'plex')");
+        $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '/lib/Shameless', '{$this->now}', '{$this->now}')");
+        $plex = MediaServerService::from('plex');
+        $ids = ['tmdb_id' => 34307, 'tvdb_id' => 161511, 'imdb_id' => 'tt1586680'];
+        $stored = fn(): array => array_values((array) $db->querySingle("SELECT guid, title, year FROM mediaserver_titles WHERE remote_id = '99'", true));
+
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/us', 'title' => 'Shameless', 'year' => 2011] + $ids, $this->now));
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/uk', 'title' => 'Shameless', 'year' => 2004] + $ids, $this->now));
+        self::assertSame(['plex://show/us', 'Shameless', 2011], $stored(), 'The IDs are the show before\'s, so the GUID and year they came with stay.');
+
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/us2', 'title' => 'Shameless', 'year' => 2011] + $ids, $this->now));
+        self::assertSame(['plex://show/us2', 'Shameless', 2011], $stored(), 'A new GUID under the same title and year is written.');
+    }
+
+    /**
+     * A write that kept the GUID it held says so, and a sync that found the new
+     * GUID is the same show writes the new GUID, slug, titles, and year, only over the GUID it kept.
+     */
+    public function testAKeptGuidIsToldAndTheSameShowsNewGuidIsWrittenOverIt(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex-1', 'Plex', 'plex')");
+        $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '/lib/Some Show', '{$this->now}', '{$this->now}')");
+        $plex = MediaServerService::from('plex');
+        $ids = ['tmdb_id' => 4545, 'tvdb_id' => 7878];
+        $stored = fn(): array => array_values((array) $db->querySingle("SELECT guid, slug, title, title_sort, year FROM mediaserver_titles WHERE remote_id = '99'", true));
+        $moved = ['remote_id' => '99', 'guid' => 'plex://show/new', 'slug' => 'some-show-us', 'title' => 'Some Show (US)', 'title_sort' => 'Some Show (US)', 'year' => 2019] + $ids;
+
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/old', 'slug' => 'some-show', 'title' => 'Some Show', 'title_sort' => 'Some Show', 'year' => 2018] + $ids, $this->now));
+        self::assertSame('', self::assertSucceeded($this->titles()->keptGuid(1, '99', 'plex://show/old')), 'A GUID the write took is not kept.');
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, $moved, $this->now));
+        self::assertSame('plex://show/old', self::assertSucceeded($this->titles()->keptGuid(1, '99', 'plex://show/new')));
+
+        self::assertSame(0, self::assertSucceeded($this->titles()->takeShow(1, '99', 'plex://show/other', $moved, $this->now)), 'Nothing is written over a GUID the row does not hold.');
+        self::assertSame(1, self::assertSucceeded($this->titles()->takeShow(1, '99', 'plex://show/old', $moved, $this->now)));
+        self::assertSame(['plex://show/new', 'some-show-us', 'Some Show (US)', 'Some Show (US)', 2019], $stored());
+        self::assertSame('', self::assertSucceeded($this->titles()->keptGuid(1, '99', 'plex://show/new')));
+    }
+
+    /**
+     * Review 542, F11: a provider that corrects a show's year, as TMDB does, changes the year Plex
+     * shows under the same GUID, so the write takes the new year, and Set Episode Order, which sees a
+     * move only in a GUID that changed, still holds the item as the series'.
+     */
+    public function testAYearCorrectedUnderTheSameGuidIsWrittenAndTheItemStaysTheSeries(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex-1', 'Plex', 'plex')");
+        $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '/lib/Fosters Home', '{$this->now}', '{$this->now}')");
+        $plex = MediaServerService::from('plex');
+        $ids = ['tmdb_id' => 2729, 'tvdb_id' => 79323, 'imdb_id' => 'tt0419326'];
+        $stored = fn(): array => array_values((array) $db->querySingle("SELECT guid, title, year FROM mediaserver_titles WHERE remote_id = '99'", true));
+
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/fh', 'title' => 'Foster\'s Home for Imaginary Friends', 'year' => 2005] + $ids, $this->now));
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/fh', 'title' => 'Foster\'s Home for Imaginary Friends', 'year' => 2004] + $ids, $this->now));
+        self::assertSame(['plex://show/fh', 'Foster\'s Home for Imaginary Friends', 2004], $stored());
+
+        $target = new \App\MediaServer\EpisodeOrders\OrderTarget(1, 'Foster\'s Home for Imaginary Friends', ['99'], items: ['p99' => ['guid' => 'plex://show/fh', 'ids' => ['tmdb' => '2729', 'tvdb' => '79323']]]);
+        $show = new \App\MediaServer\EpisodeOrders\ServerShow('p99', 'plex://show/fh', 'Foster\'s Home for Imaginary Friends', 2004, '1', 'TV', '', [], '', null, 79, ids: ['tmdb' => '2729', 'tvdb' => '79323']);
+        self::assertTrue($target->stillHolds($show));
+    }
+
     public function testNullLabelsKeepTheStoredOnesAndAListReplacesThem(): void
     {
         $db = $this->db();

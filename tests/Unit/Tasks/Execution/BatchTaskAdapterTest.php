@@ -386,14 +386,23 @@ final class BatchTaskAdapterTest extends TestCase
         ];
     }
 
-    /** @return array<string, array{string, string, string, string}> */
+    /**
+     * Where the folders a launch names stand: inside a library that has finished its first scan,
+     * outside every library, as a work folder does, or inside a library whose first scan has not
+     * finished.
+     */
+    private const array PLACES = ['in a scanned library', 'outside every library', 'in a library in its first scan'];
+
+    /** @return array<string, array{string, string, string, string, string}> */
     public static function launchPathsAtEachFileSource(): array
     {
         $cases = [];
         foreach (self::launchPaths() as $name => [$triggerSource, $target]) {
             foreach (FileSource::values() as $fileSource) {
                 foreach ([SearchMode::QUERY, SearchMode::FILESYSTEM] as $taskMode) {
-                    $cases[$name . ', ' . $fileSource . ', ' . $taskMode . ' task'] = [$triggerSource, $target, $fileSource, $taskMode];
+                    foreach (self::PLACES as $place) {
+                        $cases[$name . ', ' . $fileSource . ', ' . $taskMode . ' task, ' . $place] = [$triggerSource, $target, $fileSource, $taskMode, $place];
+                    }
                 }
             }
         }
@@ -403,11 +412,11 @@ final class BatchTaskAdapterTest extends TestCase
 
     /**
      * The worker hands the job's trigger source and its File List Source option to the run, and
-     * the run reads its files from the source the File List Source table names. A run that names
-     * nothing is refused before it searches.
+     * the run reads its files from the source the File List Source table names, wherever its
+     * folders stand. A run that names nothing is refused before it searches.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('launchPathsAtEachFileSource')]
-    public function testEachLaunchPathReadsItsFilesFromTheSourceItsFileSourceNames(string $triggerSource, string $target, string $fileSource, string $taskMode): void
+    public function testEachLaunchPathReadsItsFilesFromTheSourceItsFileSourceNames(string $triggerSource, string $target, string $fileSource, string $taskMode, string $place): void
     {
         $folder = $this->createTemporaryDirectory('file-source');
         $file = $folder . '/S01E01.mkv';
@@ -426,8 +435,8 @@ final class BatchTaskAdapterTest extends TestCase
         $source = null;
         $factory = self::createStub(BatchProcessorFactory::class);
         $factory->method('create')->willReturnCallback(
-            static function () use ($master, $processor, &$source): \App\Tasks\Batch\Processors\BatchProcessor {
-                $source = self::discovererFor($master)->source($processor, SearchMode::resolve($master, $processor->getDefaultSearchMode()));
+            static function () use ($master, $processor, $place, &$source): \App\Tasks\Batch\Processors\BatchProcessor {
+                $source = self::discovererFor($master, $place)->source($processor, SearchMode::resolve($master, $processor->getDefaultSearchMode()));
                 return self::createStub(\App\Tasks\Batch\Processors\BatchProcessor::class);
             },
         );
@@ -450,7 +459,7 @@ final class BatchTaskAdapterTest extends TestCase
             $adapter->execute($context, self::createStub(TaskProgressReporter::class))->log(self::createStub(ResultHandler::class), __METHOD__);
         }
 
-        $expected = self::expectedSource($triggerSource, $target, $fileSource, $taskMode);
+        $expected = self::expectedSource($triggerSource, $target, $fileSource, $taskMode, $place);
         self::assertSame($expected === null, $validated->isFailure(), 'Only a run that names nothing is refused.');
         self::assertSame($expected, $source);
         self::assertSame($target === 'all', $master->isRunAll(), 'Only a runAll launch covers the whole scope.');
@@ -483,18 +492,23 @@ final class BatchTaskAdapterTest extends TestCase
     /**
      * The File List Source table. Named files are walked. Disk walks and Library Database reads the
      * library, through the task's query for a query task. Automatic walks for a trigger or an
-     * API call and follows the task for a person, a schedule or the CLI. A runAll run reads as
-     * named folders do.
+     * API call and follows the task for a person, a schedule or the CLI, except that it walks
+     * where the library does not hold the files yet: a folder outside every library, or a library
+     * whose first scan has not finished. A runAll run reads as named folders do, and reaches every
+     * library, so a library in its first scan makes it walk too, while a folder of its own stands
+     * nowhere.
      */
-    private static function expectedSource(string $triggerSource, string $target, string $fileSource, string $taskMode): ?string
+    private static function expectedSource(string $triggerSource, string $target, string $fileSource, string $taskMode, string $place = 'in a scanned library'): ?string
     {
         $library = $taskMode === SearchMode::QUERY ? SearchMode::QUERY : SearchMode::DATABASE;
         $personOrSchedule = in_array($triggerSource, ['manual', 'cli', 'schedule', 'schedule-manual', 'schedule-catchup'], true);
+        $libraryLacksFiles = $place === 'in a library in its first scan' || ($place === 'outside every library' && $target === 'folder');
 
         return match (true) {
             $target === 'none' => null,
             $target === 'file', $fileSource === FileSource::DISK => SearchMode::FILESYSTEM,
             $fileSource === FileSource::DATABASE => $library,
+            $personOrSchedule && $libraryLacksFiles => SearchMode::FILESYSTEM,
             $personOrSchedule => $taskMode,
             default => SearchMode::FILESYSTEM,
         };
@@ -509,7 +523,7 @@ final class BatchTaskAdapterTest extends TestCase
         return $processor;
     }
 
-    private static function discovererFor(RunOptions $runOptions): \App\Tasks\Batch\Processors\BatchFileDiscoverer
+    private static function discovererFor(RunOptions $runOptions, string $place = 'in a scanned library'): \App\Tasks\Batch\Processors\BatchFileDiscoverer
     {
         return new \App\Tasks\Batch\Processors\BatchFileDiscoverer(
             $runOptions,
@@ -519,10 +533,34 @@ final class BatchTaskAdapterTest extends TestCase
             self::createStub(\App\Library\Paths\MediaTypeClassifier::class),
             self::createStub(LoggerInterface::class),
             new \App\Tasks\Batch\Models\ProcessState(),
-            self::createStub(\App\Config\Registry\LibraryRegistry::class),
+            self::librariesWith($place),
             new \App\MediaInfo\Filter\FilterSqlCompiler(new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
             new \App\Tasks\Facts\LiveFileQuery(\Tests\Support\RunOptionsFactory::with(), new \App\MediaProcessing\Pipeline\Utils\QueryPathFilter()),
+            self::firstScans($place),
         );
+    }
+
+    /**
+     * Libraries that hold every folder a launch names, or none of them when the folders stand
+     * outside every library, as a work folder does.
+     */
+    private static function librariesWith(string $place): \App\Config\Registry\LibraryRegistry
+    {
+        $registry = self::createStub(\App\Config\Registry\LibraryRegistry::class);
+        $registry->method('findLibraryPathForPath')->willReturnCallback(static fn(string $path): ?\App\Config\Model\LibraryPath => $place === 'outside every library'
+            ? null
+            : new \App\Config\Model\LibraryPath($path, 'series', 1, null, false));
+
+        return $registry;
+    }
+
+    /** First scans that every library has finished, or one library's that has not. */
+    private static function firstScans(string $place): \App\Library\Libraries\LibraryFirstScans
+    {
+        $firstScans = self::createStub(\App\Library\Libraries\LibraryFirstScans::class);
+        $firstScans->method('pendingFor')->willReturn(\App\Core\Models\Result::successWithArray($place === 'in a library in its first scan' ? [['id' => 1, 'name' => 'Series']] : []));
+
+        return $firstScans;
     }
 
     /**

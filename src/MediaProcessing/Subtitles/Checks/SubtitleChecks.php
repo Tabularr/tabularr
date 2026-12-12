@@ -884,8 +884,9 @@ class SubtitleChecks
     /**
      * Reports a new video that Tabularr made from an earlier one. When the timing is kept, every
      * check on the earlier video carries to the new one, and when the task cut, split, or joined
-     * the video, every checked subtitle of that video waits again, and the subtitle of another
-     * version of the film that shares the media item keeps its check.
+     * the video, every checked subtitle of that video waits again, one that still waits is read
+     * again against the new video, and the subtitle of another version of the film that shares
+     * the media item keeps its check.
      *
      * @return Result<int> How many checks carried, or how many subtitles wait again.
      */
@@ -1237,6 +1238,17 @@ class SubtitleChecks
     }
 
     /**
+     * The rows of the subtitles of these videos, the files beside each and the tracks inside it.
+     *
+     * @param list<int> $videoIds
+     * @return Result<list<NewSubtitleListing>>
+     */
+    public function listingsOfVideos(array $videoIds): Result
+    {
+        return $this->repository->listingsOfVideos($videoIds);
+    }
+
+    /**
      * Lists the existing subtitles of every library {@see self::libraries()} offers, one library
      * after another as {@see self::listLibrary()} lists one, which All Libraries in the library menu
      * of List Existing Subtitles chooses. A library that fails stops the listing, and what the
@@ -1289,10 +1301,10 @@ class SubtitleChecks
 
     /**
      * Puts the checked subtitle files of the videos that changed back on the list, except one
-     * already checked on `$video` when a video is given. For Video Changed, a subtitle file that
-     * still waits, and that nobody ignored, is listed again with the reason it waits for, so it
-     * is read again against the new video. The answer counts only the checked subtitles that
-     * wait again.
+     * already checked on `$video` when a video is given. When the video changed or a task cut
+     * it, a subtitle file that still waits, and that nobody ignored, is listed again with the
+     * reason it waits for, so it is read again against the new video. The answer counts only
+     * the checked subtitles that wait again.
      *
      * While the media item holds one live video or none, every checked subtitle of the item is
      * a subtitle of the video that changed. While it holds more, as two versions of a film do,
@@ -1310,10 +1322,10 @@ class SubtitleChecks
         if ($tracked->isFailure()) {
             return $tracked;
         }
-        // A subtitle that still waits when its video changed is listed again too, because the
-        // alerts kept for it were read against the old video, and a check against the audio is
-        // asked for under the new one only when the row is read again.
-        $relists = $reason === NewSubtitleReason::VideoChanged;
+        // A subtitle that still waits when its video changed or a task cut it is listed again
+        // too, because the alerts kept for it were read against the old video, and a check
+        // against the audio is asked for under the new one only when the row is read again.
+        $relists = $reason === NewSubtitleReason::VideoChanged || $reason === NewSubtitleReason::VideoCut;
         $checked = array_values(array_filter(
             $tracked->getValue(),
             static fn(NewSubtitle $row): bool => !$row->isTrack() && $row->fileLive && (!$row->isWaiting() || ($relists && $row->ignoredAt === null)),

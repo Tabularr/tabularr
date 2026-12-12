@@ -6,18 +6,26 @@ namespace App\MediaServer\Plexmatch;
 
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\OrderTargetRepository;
+use App\MediaServer\EpisodeOrders\ServerEpisode;
+use App\MediaServer\EpisodeOrders\ShownAs;
+use App\MediaServer\EpisodeOrders\ShowOrder;
 
 /**
  * The files of a series Plex shows as the wrong episode or as no episode, each with the number at
- * which Plex's own listing of the order it shows the series in has the episode the file holds. A
- * line at that number tells Plex the file's episode where Plex lists it at another number than the
- * provider does, which no order Plex lists can fix.
+ * which Plex lists the episode the file holds in the order it shows the series in. A line at that
+ * number tells Plex the file's episode where Plex lists it at another number than the provider
+ * does, which no order Plex lists changes.
  *
- * It asks Plex and its metadata service, which the decider does only for a series whose last sync
- * found such files.
+ * It plans from what the last sync of each Plex server stored: the number at which Plex lists each
+ * file and the episode it shows there, which tells where Plex lists the episode another file holds,
+ * and the files the wrong episode guard marks. So a run asks Plex nothing more than how it shows the
+ * series now. Only where the order Plex shows the series in now differs from the order the sync
+ * stored, as right after a change Tabularr has not read back yet, it reads Plex's own listing of
+ * the order, through Plex and its metadata service.
  */
 // Not final: the decider's tests double it.
 class PlexmatchShownWrong
@@ -26,11 +34,14 @@ class PlexmatchShownWrong
         private readonly OrderServerFactory $servers,
         private readonly OrderTargetRepository $targets,
         private readonly EpisodeOrderPlanner $planner,
+        private readonly PlexmatchSeriesRepository $series,
+        private readonly HeldEpisodeRepository $held,
     ) {}
 
     /**
      * The number of each such file, as `[season, number]`, by its path in the series folder. A file
-     * two Plex servers would number differently gets none, because one line cannot hold both.
+     * two Plex servers would number differently gets none, because one line cannot hold both, and so
+     * does a file whose episode Plex lists at no number or at several.
      *
      * @param list<PlexmatchPlace> $places
      * @return Result<array<string, array{int, int}>>
@@ -39,35 +50,96 @@ class PlexmatchShownWrong
     {
         $connections = [];
         foreach ($places as $place) {
-            $connections[$place->connection->id] = $place->connection;
+            $connections[$place->connection->id] ??= $place;
         }
         $found = [];
         $split = [];
-        foreach ($connections as $connection) {
-            $server = $this->servers->create($connection);
-            $targets = $server === null ? null : $this->targets->targets($connection, [$series->id]);
-            if ($targets !== null && $targets->isFailure()) {
-                return $targets;
-            }
-            $target = $targets?->getValue()[0] ?? null;
-            if ($server === null || $target === null) {
-                continue;
-            }
-            $shows = $this->planner->shows($server, $target);
-            $wrong = $shows->isFailure() ? $shows : $this->planner->shownWrongPlaces($server, $target, $shows->getValue());
+        foreach ($connections as $place) {
+            $wrong = $this->stored($series, $place) ?? $this->read($series, $place);
             if ($wrong->isFailure()) {
                 return $wrong;
             }
-            foreach ($wrong->getValue() as $path => $place) {
+            foreach ($wrong->getValue() as $path => $at) {
                 $below = PlexmatchSeriesRepository::below($series->titlePath, (string) $path);
                 if ($below === '') {
                     continue;
                 }
-                $split[$below] = ($split[$below] ?? false) || (isset($found[$below]) && $found[$below] !== $place);
-                $found[$below] = $place;
+                $split[$below] = ($split[$below] ?? false) || (isset($found[$below]) && $found[$below] !== $at);
+                $found[$below] = $at;
             }
         }
 
         return Result::successWithArray(array_diff_key($found, array_filter($split)), '', LogLevel::Debug);
+    }
+
+    /**
+     * The places of the files one Plex server shows wrong, from what its last sync stored, by each
+     * file's path on this machine. It is null when the sync stored the series in another order than
+     * the one the server shows it in now, because the stored numbers then say nothing about it.
+     *
+     * @return ?Result<array<string, array{int, int}>>
+     */
+    private function stored(PlexmatchSeries $series, PlexmatchPlace $place): ?Result
+    {
+        $listed = $this->series->listedOn($series->id, $place->connection->id);
+        if ($listed->isFailure()) {
+            return $listed;
+        }
+        ['order' => $order, 'episodes' => $episodes] = $listed->getValue();
+        if ($order === '' || (ShowOrder::LIBRARY_ORDERS[$order] ?? $order) !== (ShowOrder::LIBRARY_ORDERS[$place->order] ?? $place->order)) {
+            return null;
+        }
+        $listing = [];
+        $wrong = [];
+        foreach ($episodes as $episode) {
+            $listing[$episode['remoteId']] ??= new ServerEpisode($episode['remoteId'], $episode['season'], $episode['number'], $episode['guid'], $episode['title'], $episode['date'], $episode['ids']);
+            if ($episode['wrong']) {
+                $wrong[] = $episode['path'];
+            }
+        }
+        $held = $wrong === [] ? Result::successWithArray([], '', LogLevel::Debug) : $this->held->atPaths(array_values(array_unique($wrong)));
+        if ($held->isFailure()) {
+            return $held;
+        }
+        $places = [];
+        foreach (array_unique($wrong) as $path) {
+            $holds = $held->getValue()[$path] ?? [];
+            if (count($holds) !== 1) {
+                continue;
+            }
+            $at = [];
+            foreach ($listing as $listed) {
+                if (ShownAs::of($holds[0], $listed) === ShownAs::Right) {
+                    $at[$listed->code()] = [$listed->season, $listed->number];
+                }
+            }
+            if (count($at) === 1) {
+                $places[$path] = array_values($at)[0];
+            }
+        }
+
+        return Result::successWithArray($places, '', LogLevel::Debug);
+    }
+
+    /**
+     * The places of the files one Plex server shows wrong, from Plex's own listing of the order it
+     * shows the series in now, by each file's path on this machine.
+     *
+     * @return Result<array<string, array{int, int}>>
+     */
+    private function read(PlexmatchSeries $series, PlexmatchPlace $place): Result
+    {
+        $server = $this->servers->create($place->connection);
+        $targets = $server === null ? null : $this->targets->targets($place->connection, [$series->id]);
+        if ($targets !== null && $targets->isFailure()) {
+            return $targets;
+        }
+        $target = $targets?->getValue()[0] ?? null;
+        if ($server === null || $target === null) {
+            return Result::successWithArray([], '', LogLevel::Debug);
+        }
+        $shows = $this->planner->shows($server, $target);
+
+        return $shows->isFailure() ? $shows : $this->planner->shownWrongPlaces($server, $target, $shows->getValue());
     }
 }

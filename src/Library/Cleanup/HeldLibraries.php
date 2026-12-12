@@ -43,11 +43,15 @@ class HeldLibraries
     /**
      * Whether a write of the libraries has to wait. With no record it costs two settings reads.
      *
-     * @return Result<bool> a failure when config.json or the tables do not read
+     * @return Result<bool> a failure when the record, config.json, or the tables do not read
      */
     public function isHeld(): Result
     {
-        if ($this->record->assessment() === null) {
+        $record = $this->record->record();
+        if ($record->isFailure()) {
+            return $record;
+        }
+        if ($record->getValue() === null) {
             return Result::successWithBool(false, 'No removal is held.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $configured = $this->configured();
@@ -62,13 +66,43 @@ class HeldLibraries
     }
 
     /**
+     * Whether a record of a held removal remains although config.json no longer removes a
+     * library, so the record holds nothing. With no record it costs two settings reads.
+     *
+     * @return Result<bool> a failure when the record, config.json, or the tables do not read
+     */
+    public function isStale(): Result
+    {
+        $record = $this->record->record();
+        if ($record->isFailure()) {
+            return $record;
+        }
+        if ($record->getValue() === null) {
+            return Result::successWithBool(false, 'No removal is held.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $configured = $this->configured();
+        if ($configured->isFailure()) {
+            return $configured;
+        }
+        $paths = $this->libraryRepository->capturePathsForRemovedLibraries($configured->getValue());
+
+        return $paths->isFailure()
+            ? $paths
+            : Result::successWithBool($paths->getValue() === [], 'The held removal was read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The held removal, or null when no start recorded one or config.json no longer removes anything.
      *
      * @return Result<HeldRemoval|null>
      */
     public function current(): Result
     {
-        if ($this->record->assessment() === null) {
+        $record = $this->record->record();
+        if ($record->isFailure()) {
+            return $record;
+        }
+        if ($record->getValue() === null) {
             return self::none();
         }
         // Read before the file, so a later edit leaves a signature the next sync does not match.

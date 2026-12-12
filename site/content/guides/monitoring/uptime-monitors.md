@@ -72,12 +72,12 @@ HTTP/1.1 200 OK
 {"ok":true,"service":"tabularr","status":"idle","storage":"ok", …}
 ```
 
-`/api/v1/system/health` lists the issues {page:Settings.Status} lists, such as a connection that stopped answering or a tool that is missing. Its `data.status` is `ok` when none of them is a problem, and otherwise the worst of `warning` and `error`. It needs an API token once a password is set.
+`/api/v1/system/health` lists the issues {page:Settings.Status} lists, such as a connection that stopped answering or a tool that is missing. Its `data.status` is `ok` when every check ran and none of the issues is a problem, `not_checked` when no problem was found but a check could not read what it looks at, and otherwise the worst of `warning` and `error`. It needs an API token once a password is set.
 
 | Address | Needs | Red when |
 |---|---|---|
 | `/api/health` | Nothing | Tabularr is down or waits for you |
-| `/api/v1/system/health` | A token with *Read* under *System*, once a password is set | {page:Settings.Status} lists a problem |
+| `/api/v1/system/health` | A token with *Read* under *System*, once a password is set | {page:Settings.Status} lists a problem, or a check that could not run |
 
 > [!NOTE]
 > **A new install starts with one reminder.** With no password set, {page:Settings.Status} lists *No password is set* as a reminder. A reminder is no problem, so the second address reads `ok` and lists the reminder with the severity `reminder`.
@@ -97,7 +97,7 @@ Add a monitor with these fields and leave the others as they are. Its accepted s
 | URL | `http://tabularr:7676/api/health` |
 | Heartbeat Interval | 60 |
 
-A second monitor turns red when {page:Settings.Status} lists a problem. Replace `YOUR_TOKEN` with the token from {page:Settings.Security}.
+A second monitor turns red when {page:Settings.Status} lists a problem, or a check that could not run. Replace `YOUR_TOKEN` with the token from {page:Settings.Security}.
 
 | Field | Value |
 |---|---|

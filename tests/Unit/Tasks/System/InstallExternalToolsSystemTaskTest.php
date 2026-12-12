@@ -552,7 +552,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         return self::createStub(TaskProgressReporter::class);
     }
 
-    /** Marks every package installed at exactly the version the catalog pins. */
+    /** Installs every package at exactly the version the catalog pins, its marker and its programs. */
     private function markEveryPackageCurrent(): void
     {
         foreach (ToolPackage::cases() as $package) {
@@ -560,10 +560,19 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         }
     }
 
+    /**
+     * Writes the marker of the pinned version and every program it names, because the installer
+     * calls a package current only while its programs are there too.
+     */
     private function markPackageCurrent(ToolPackage $package): void
     {
         $dir = ManagedToolPaths::packageDir($package);
         @mkdir($dir, 0o777, true);
+        foreach ((new ToolDownloadCatalog())->for($package)->executables as $relative) {
+            $program = $dir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
+            @mkdir(dirname($program), 0o777, true);
+            file_put_contents($program, 'stub');
+        }
         file_put_contents(
             ManagedToolPaths::markerPath($package),
             (string) json_encode([

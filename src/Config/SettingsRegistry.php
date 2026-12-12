@@ -346,7 +346,7 @@ final class SettingsRegistry
         'ui.table_styled_dividers' => ['type' => 'bool', 'category' => 'ui', 'default' => '1', 'store' => self::STORE_DB],
         // Grow Auto and Fit Content columns to the widest value in view. Off keeps the
         // preset's configured widths.
-        'ui.table_auto_expand_columns' => ['type' => 'bool', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB],
+        'ui.table_auto_expand_columns' => ['type' => 'bool', 'category' => 'ui', 'default' => '1', 'store' => self::STORE_DB],
         // Thin scrollbars on every scrolling area in the app except the media table, which
         // follows `ui.table_thin_scrollbars`. Off uses the operating system's own, wider
         // scrollbar, which is easier to grab and see.
@@ -604,9 +604,9 @@ final class SettingsRegistry
         'new_subtitles.list_embedded' => ['type' => 'bool', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB],
         // The Sync to Audio section of the Scanning settings page. Check New Subtitles Against
         // the Speech is a {@see \App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting}
-        // value, For Every New Subtitle by default, which checks each new subtitle whose timing
-        // check found nothing to compare with or said Timing unclear, in Read Audio for Subtitle Checks and
-        // never during a scan. A check only finds a change. The two Bazarr keys decide whether a
+        // value, For Every New Subtitle by default, which checks every subtitle New Subtitles lists,
+        // whatever its timing check found, in Read Audio for Subtitle Checks and never during a
+        // scan. A check only finds a change. The two Bazarr keys decide whether a
         // subtitle Bazarr downloads is checked, on by default, and whether its sync is written
         // with no person to look at it first, off by default. See SpeechChecks.
         'speech_sync.new_subtitles' => ['type' => 'string', 'category' => 'library', 'default' => 'every', 'store' => self::STORE_DB],
@@ -1234,6 +1234,15 @@ final class SettingsRegistry
      * one scan plan reads come from one query.
      */
     public const int WINDOWS_MEMORY_CIM_SECONDS = 5;
+
+    /**
+     * How long, in seconds, what Tabularr read of a tool program's file, its size, its date, and
+     * whether it may run, stands before Tabularr reads the file again. A page asks whether each
+     * tool can run dozens of times, and on Windows each read costs up to a millisecond, so
+     * reading once in this time rather than once per question keeps 8 to 20 milliseconds off
+     * every page. A program an antivirus empties or deletes is noticed at most this long later.
+     */
+    public const int TOOL_FILES_CHECK_SECONDS = 2;
 
     /**
      * How long the CIM memory query waits for the Windows management service before it gives
@@ -3890,6 +3899,17 @@ final class SettingsRegistry
     /** Titles whose episode map is read, matched, and written at a time. */
     public const int EPISODE_MAP_TITLE_CHUNK = 25;
 
+    /**
+     * Series that Rebuild Episode Matches matches and merges again between two looks at Stop, its time
+     * limit, and the library scans. A step of 10 series took about 0.17 seconds on a copy of a
+     * library of 10,888 series, measured 2026-12-12, so a scan that starts waits no longer than
+     * that for the run to end, and each step's writes are as short.
+     */
+    public const int REBUILD_EPISODE_MATCHES_SERIES_PER_STEP = 10;
+
+    /** Run cap of Rebuild Episode Matches, which the next run goes on from. */
+    public const int REBUILD_EPISODE_MATCHES_RUN_TIME_LIMIT_SECONDS = 3600;
+
     /** Episode ids a provider is asked to convert for one title in one pass, so one long series cannot hold it. */
     public const int EPISODE_ID_CONVERSIONS_PER_TITLE = 200;
 
@@ -4632,6 +4652,14 @@ final class SettingsRegistry
      * @var list<int>
      */
     public const array MEDIASERVER_OWED_READ_DELAYS_SECONDS = [60, 240, 600];
+
+    /**
+     * How long past the last of its own reads Set Episode Order holds the first owed read of a series
+     * whose server was still applying the new order, in seconds, so Finish Media Server Reads makes
+     * that read only where the run stopped first, see
+     * {@see \App\MediaServer\EpisodeOrders\OrderFollowUps::readSoon()}.
+     */
+    public const int MEDIASERVER_ORDER_FOLLOW_UP_HOLD_SECONDS = 30;
 
     /**
      * How many scans of its library a media server may finish without listing a waiting file

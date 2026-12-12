@@ -321,6 +321,35 @@ describe("the hover tooltip", () => {
     });
 
     /**
+     * A live update patches a region in place, so the trigger stays in the page with another
+     * tooltip, as an Episode Matching cell that said Updating says "15 missing" once a read
+     * finds the server done (guest 1223, 2026-12-12). The open tooltip then said the old text
+     * over the new cell until the pointer moved.
+     */
+    it("hides when a swap patches its trigger in place with another tooltip", () => {
+        document.body.innerHTML = '<div id="swapped"><button id="cell" data-tooltip="Plex is still applying the new order.">Updating</button></div>';
+        keyboardFocus(document.getElementById("cell"));
+        expect(tooltipIsOpen()).toBe(true);
+
+        const cell = document.getElementById("cell");
+        cell.textContent = "15 missing";
+        cell.dataset.tooltip = "Shows the files Plex shows wrong, and what puts them right.";
+        fire(document.getElementById("swapped"), "htmx:afterSwap");
+
+        expect(tooltipIsOpen()).toBe(false);
+    });
+
+    it("stays open when a swap patches its trigger with the same tooltip", () => {
+        document.body.innerHTML = '<div id="swapped"><button id="cell" data-tooltip="Same words.">1 wrong</button></div>';
+        keyboardFocus(document.getElementById("cell"));
+
+        document.getElementById("cell").textContent = "2 wrong";
+        fire(document.getElementById("swapped"), "htmx:afterSwap");
+
+        expect(tooltipIsOpen()).toBe(true);
+    });
+
+    /**
      * HTMX keeps a copy of the page for Back and Forward, taken just before a link it follows
      * pushes a new address, and the tooltip lives in that page. A tooltip open on the pager
      * link that was clicked would come back open with the page, over a link nobody points at.

@@ -33,7 +33,7 @@
  */
 
 import {registerActions} from "app/actions";
-import {CARDS_EVENT} from "app/review-matches-refill";
+import {CARDS_EVENT, RUN_STARTED_EVENT} from "app/review-matches-refill";
 import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
 import {countText, formatCount} from "app/count-formatter";
 import {setInlineStatus} from "app/inline-status";
@@ -50,15 +50,6 @@ const TASK_NAMES = new Map([["set", "Set Episode Order in Media Servers"], ["pin
 
 /** The reading of the open dialog, which a later one, another page, or a close ends. */
 let reading = 0;
-
-/**
- * What the next dialog opened shows first: the filter of one series' episodes once they are read,
- * the sentence that says why it opened, as markup, and the Compare Episodes it goes back to with the modal
- * anchor that one is drawn in.
- *
- * @type {{filter: string, note: string, back: string, into: string}}
- */
-let opening = {filter: "", note: "", back: "", into: ""};
 
 /**
  * The id of the text box that takes the focus once the dialog is drawn again, the Media Server
@@ -338,25 +329,18 @@ async function listedNow(titles) {
 /**
  * Opens a dialog for series or for a Metadata Matches group.
  *
- * Compare Episodes opens it on one order with `filter` "change", a `note` that says why, as markup
- * whose order name is in its own element, the address of the Compare Episodes that Back goes back
- * to, and `into`, the modal anchor Compare Episodes is drawn in, so a Compare Episodes stacked over
- * the Task Monitor leaves it open.
- *
- * @param {{mode?: string, titles?: Array<number|string>, group?: string, wish?: string, connection?: string, checked?: string[], filter?: string, note?: string, back?: string, into?: string}} options
+ * @param {{mode?: string, titles?: Array<number|string>, group?: string, wish?: string, connection?: string, checked?: string[]}} options
  * @returns {Promise<void>} settled once the dialog is drawn or could not be opened
  */
-export function openEpisodeOrder({mode = "set", titles = [], group = "", wish = "", connection = "", checked = [], filter = "", note = "", back = "", into = ""}) {
+export function openEpisodeOrder({mode = "set", titles = [], group = "", wish = "", connection = "", checked = []}) {
     if (!window.htmx) {
         return Promise.resolve();
     }
     reading++;
     openedFor = wish;
-    const target = into === "" ? MOUNT : into;
-    opening = {filter, note, back, into: target};
     const values = {mode, titles: titles.join(","), group, wish, connection};
     return Promise.resolve(/** @type {any} */ (window.htmx).ajax("POST", "/partials/set-episode-order", {
-        target,
+        target: MOUNT,
         swap: "innerHTML",
         values: checked.length > 0 ? {...values, checked: checked.join(",")} : values,
     })).catch(() => toast.error("The episode orders could not be opened."));
@@ -416,13 +400,12 @@ async function readUntilWished(root, part) {
             answer(part)?.removeAttribute("data-set-order-read");
         } else if (!drawn(part)) {
             part.dataset.setOrderUnanswered = "";
-        } else {
-            showFirst(root, part);
-            showFirstShownWrong(part);
         }
     } while (wish !== part.dataset.setOrderWish && dialog() === root);
     if (unanswered(part)) {
         sayWaiting(part, true);
+    } else if (drawn(part)) {
+        tellCard(root, String(part.dataset.setOrderSeries));
     }
     sync(root);
 }
@@ -532,6 +515,9 @@ async function readRows(root, chunk, keptOnly) {
             part.innerHTML = body.innerHTML;
             delete part.dataset.setOrderUnanswered;
             initComboboxAuto();
+            if (!keptOnly) {
+                tellCard(root, String(part.dataset.setOrderSeries));
+            }
         }
     }
     for (const part of keptOnly ? [] : chunk.filter((one) => !drawn(one))) {
@@ -539,6 +525,20 @@ async function readRows(root, chunk, keptOnly) {
         sayWaiting(part, true);
     }
     sync(root);
+}
+
+/**
+ * Tells the card of a series that the dialog read it from the server, so the card's Set panel asks
+ * for its sentence again and counts from this read. The event names the series and the connection,
+ * as OrderPrediction::readEvent() in PHP builds it, because the panel's trigger cannot pick one out
+ * by an event's detail. A series drawn from a kept read sends none, because the panel counts from
+ * that read already.
+ *
+ * @param {HTMLElement} root @param {string} titleId
+ */
+function tellCard(root, titleId) {
+    const connection = String(root.dataset.setOrderConnection ?? "").replace(/[^A-Za-z0-9_-]/g, "");
+    document.body.dispatchEvent(new CustomEvent("order-list-read-" + titleId + "-" + connection, {bubbles: true}));
 }
 
 /**
@@ -850,126 +850,6 @@ function turnPage(button) {
 }
 
 /**
- * Shows the filter the dialog was opened with once its series is read, such as the files that
- * change when Compare Episodes opened it, and only the first time.
- *
- * @param {HTMLElement} root @param {HTMLElement} part
- */
-function showFirst(root, part) {
-    const filter = root.dataset.setOrderShowFirst ?? "";
-    const button = filter === "" ? null : part.querySelector(`[data-action='set-episode-order.episodes'][data-set-order-filter='${filter}']`);
-    if (button instanceof HTMLElement) {
-        delete root.dataset.setOrderShowFirst;
-        filterEpisodes(button);
-    }
-}
-
-/**
- * Scrolls the first file the server shows as the wrong episode into view, where the series is drawn
- * on the order the server shows it in now, so a person who opened the dialog from that line on an
- * Episode Matching card sees the file at once among every episode.
- *
- * @param {HTMLElement} part
- */
-function showFirstShownWrong(part) {
-    const row = part.querySelector("[data-set-order-now] tr[data-set-order-shown='1']");
-    row?.scrollIntoView?.({block: "center"});
-}
-
-/**
- * Takes what the dialog was opened with: the filter to show first, the sentence that says why it
- * opened, and the Compare Episodes its Back goes back to.
- *
- * @param {HTMLElement} root
- */
-export function takeOpening(root) {
-    const {filter, note, back, into} = opening;
-    opening = {filter: "", note: "", back: "", into: ""};
-    if (filter !== "") {
-        root.dataset.setOrderShowFirst = filter;
-    }
-    const button = root.querySelector("[data-set-order-to-compare]");
-    if (back !== "" && button instanceof HTMLElement) {
-        button.dataset.setOrderBackTo = back;
-        button.dataset.setOrderBackInto = into;
-        button.hidden = false;
-        closeToCompare(root, back, into || MOUNT);
-    }
-    const why = root.querySelector("[data-set-order-why]");
-    // The callout's last element is its text, after its icon.
-    if (note !== "" && why instanceof HTMLElement && why.lastElementChild) {
-        // The note is markup Compare Episodes received, with each order's name in its own element.
-        why.lastElementChild.innerHTML = note;
-        why.hidden = false;
-    }
-}
-
-/**
- * Draws again the Compare Episodes that opened the dialog once the dialog closes by any way but
- * Back, which draws it itself: Set Order, Cancel, Close, Escape, or a click beside it. The person
- * is then where they left Compare Episodes, on the same order, with the focus on the button that
- * opened the dialog, or on Compare Episodes itself while a run keeps that button disabled. Back,
- * or another dialog drawn in the dialog's place, leaves the place filled, and a page that left
- * takes the place with it, so neither draws Compare Episodes.
- *
- * @param {HTMLElement} root @param {string} url @param {string} target
- */
-function closeToCompare(root, url, target) {
-    const backdrop = root.closest("#" + MODAL);
-    const place = backdrop?.parentElement;
-    if (!backdrop || !place) {
-        return;
-    }
-    const server = root.dataset.setOrderConnection ?? "";
-    const watch = new MutationObserver(() => {
-        if (backdrop.isConnected) {
-            return;
-        }
-        watch.disconnect();
-        if (!place.isConnected || place.childElementCount > 0 || !window.htmx) {
-            return;
-        }
-        reading++;
-        place.addEventListener("htmx:afterSettle", () => focusOpener(place, server), {once: true});
-        void Promise.resolve(/** @type {any} */ (window.htmx).ajax("GET", url, {target, swap: "innerHTML"}))
-            .catch(() => toast.error("Compare Episodes could not be opened again."));
-    });
-    watch.observe(place, {childList: true});
-}
-
-/**
- * Focuses the button of Compare Episodes that opens the dialog on `server`, or Compare Episodes
- * itself when that button is disabled.
- *
- * @param {HTMLElement} place @param {string} server
- */
-function focusOpener(place, server) {
-    const button = [...place.querySelectorAll("[data-action='episode-compare.set-in-server']")]
-        .find((one) => one instanceof HTMLElement && one.dataset.setOrderConnection === server);
-    if (button instanceof HTMLButtonElement && !button.disabled) {
-        button.focus();
-        return;
-    }
-    const dialog = place.querySelector("[role='dialog']");
-    if (dialog instanceof HTMLElement) {
-        dialog.tabIndex = -1;
-        dialog.focus();
-    }
-}
-
-/** Goes back to the Compare Episodes the dialog was opened from. @param {HTMLElement} button */
-function backToCompare(button) {
-    const url = button.dataset.setOrderBackTo ?? "";
-    if (url === "" || !window.htmx) {
-        return;
-    }
-    reading++;
-    const target = button.dataset.setOrderBackInto || MOUNT;
-    void Promise.resolve(/** @type {any} */ (window.htmx).ajax("GET", url, {target, swap: "innerHTML"}))
-        .catch(() => toast.error("Compare Episodes could not be opened again."));
-}
-
-/**
  * Shows the episodes of one filter, and what belongs to that filter alone, such as the step in the
  * server under the list in the Shown as Wrong view.
  *
@@ -977,17 +857,12 @@ function backToCompare(button) {
  */
 function filterEpisodes(button) {
     const filter = String(button.dataset.setOrderFilter);
-    const flag = {change: "setOrderChange", wrong: "setOrderWrong", mix: "setOrderMix", shown: "setOrderShown"}[filter] ?? "";
+    const flag = {change: "setOrderChange", wrong: "setOrderWrong", mix: "setOrderMix"}[filter] ?? "";
     press(button);
     const series = button.closest("[data-set-order-series]");
     for (const row of series?.querySelectorAll("tr[data-set-order-change]") ?? []) {
         if (row instanceof HTMLElement) {
             row.hidden = flag !== "" && row.dataset[flag] !== "1";
-        }
-    }
-    for (const part of series?.querySelectorAll("[data-set-order-in-filter]") ?? []) {
-        if (part instanceof HTMLElement) {
-            part.hidden = part.dataset.setOrderInFilter !== filter;
         }
     }
 }
@@ -1391,6 +1266,7 @@ async function start(dryRun, button) {
         say(root, "The dry run is queued. Its result is in the task's log.", {busy: true});
     } else {
         runs.set(jobId, {titles, wish: openedFor, connection: String(root.dataset.setOrderConnection ?? "")});
+        document.body.dispatchEvent(new CustomEvent(RUN_STARTED_EVENT, {bubbles: true, detail: {titleIds: [...titles]}}));
         close();
         markRunning();
         toast.info(name + " is queued.");
@@ -1503,7 +1379,6 @@ registerActions({
         connection: button.dataset.setOrderConnection ?? "",
     }),
     "set-episode-order.opened": (root) => {
-        takeOpening(root);
         // A dialog drawn again with series checked, as another order for every series draws it, keeps Choose Several on.
         if (picksOne(root) && parts(root).some((part) => "setOrderChecked" in part.dataset)) {
             pickSeveral(root, true);
@@ -1564,7 +1439,6 @@ registerActions({
     "set-episode-order.library": showLibrary,
     "set-episode-order.open-series": openSeries,
     "set-episode-order.back": back,
-    "set-episode-order.to-compare": backToCompare,
     "set-episode-order.review": (button) => void review(button),
     "set-episode-order.start": (button) => void start(false, button),
     "set-episode-order.dry-run": (button) => void start(true, button),

@@ -52,6 +52,9 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
 
     private bool $whole = true;
 
+    /** Whether an order other than Aired lists an episode Aired does not, as TVDB's DVD order of 12 Monkeys does. */
+    private bool $onlyInOrder = false;
+
     /** @var list<MetadataProviderEpisodeOrder>|null What the record offers, null for both orders. */
     private ?array $offered = null;
 
@@ -121,6 +124,24 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         self::assertSame([1, 1], [$orders[1]->score?->same, $orders[1]->score?->other]);
         self::assertNotNull($this->rows('SELECT episode_lists_fetched_at FROM metadataprovider_titles')[0]['episode_lists_fetched_at']);
         self::assertSame(2, $this->orders()->deleteFetchedBefore('2099-01-01 00:00:00')->getValue(), "The 180 days reach TVDB's orders too.");
+    }
+
+    /**
+     * 519 21 WILL-SHOW-CODE-WITHOUT-A-TITLE: an order other than Aired is stored with the places of
+     * its episodes alone, and their titles come from the provider's episodes Tabularr holds. An
+     * episode only that order lists, such as the one TheTVDB's DVD order of 12 Monkeys numbers
+     * S04E10 (8799175), had no title anywhere, so Will Show wrote "S04E10". Its title is kept in the
+     * order, and the titles held elsewhere are not stored twice.
+     */
+    public function testAnEpisodeOnlyAnOrderListsKeepsItsTitleInTheOrder(): void
+    {
+        $this->onTvdb();
+        $this->onlyInOrder = true;
+        $this->rebuild();
+        $this->pass();
+
+        $members = $this->rows("SELECT members_json FROM metadataprovider_episode_orders WHERE order_id = 'g1'")[0]['members_json'] ?? '';
+        self::assertSame('[[1,1,null,"41"],[2,1,null,"42"],[2,2,null,"43","The Beginning","2024-03-01"]]', $members);
     }
 
     public function testASeriesWhoseOrdersWereFetchedIsNotOwedAgainAndAChangedMapScoresThemAgain(): void
@@ -512,6 +533,7 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
                     : Result::successWithObject(new MetadataProviderEpisodeList($order, [], $order->id !== '' && $this->empty ? [] : [
                         new MetadataProviderEpisode(1, 1, null, '41', 'The Amber Gate', '2024-01-01', null),
                         new MetadataProviderEpisode($order->id === '' ? 1 : 2, $order->id === '' ? 2 : 1, null, '42', 'Salt and Copper', '2024-02-01', null),
+                        ...($order->id !== '' && $this->onlyInOrder ? [new MetadataProviderEpisode(2, 2, null, '43', 'The Beginning', '2024-03-01', null)] : []),
                     ]));
             }
 

@@ -237,10 +237,13 @@ row arrives present and unchanged, so no block waits on a share. Check Files on 
 ## Column widths
 
 The grid draws each column where its header cell stands, and the header's `col` widths are what
-`app/table-layout` sets. A fit measures cells through `MediaGrid.fitWidth()`: `fitColumnsAtOpen()`
+`app/table-layout` sets. The fits below run only while Auto-expand Columns
+(`ui.table_auto_expand_columns`, on by default) is on, and while it is off every column keeps the
+width its column preset sets. A fit measures cells through `MediaGrid.fitWidth()`: `fitColumnsAtOpen()`
 measures the rows the grid is built with, `growColumns()` each block of 200 rows a Flat or Folder
-view grid loads after that, folder rows included, and `growColumnsToRows()` the files a tree folder
-lists. Each stores an Auto column's width as `data-adaptive-base-width` and the width it measured
+view grid loads after that, folder rows included, and each row a live update puts in place through
+`MediaGrid.replaceRow()`, which hands it to `onReplace()` before the grid holds it, and
+`growColumnsToRows()` the files a tree folder lists. Each stores an Auto column's width as `data-adaptive-base-width` and the width it measured
 as `data-fitted-width`, and a fit only raises them, so Auto (up to its maximum) and Fit Content show
 what Fit Column to Content shows for the rows the grid holds, wherever the person has scrolled.
 When `document.fonts` is still loading as the grid is built, the fit at open runs again once the
@@ -296,6 +299,15 @@ draws with, so they stay even though no table row uses them. Grid Lines sets
 `data-grid-lines` on `#media-table-wrapper`, which changes the row edge the probe reads, and
 Folder Row Style sets `data-folder-row-style`, which changes a folder row's text and band. The
 grid reads its colors again when either flag changes, without fetching any rows.
+
+A cell whose text runs past its right edge ends with an ellipsis, as `text-overflow: ellipsis`
+ends a table cell. `drawLayout()` asks `layoutCut()` whether the text is cut, and cuts the text
+run that the ellipsis falls in so the ellipsis fits after it, even where that run's text would
+fit, and draws nothing after it. Where not one letter of that run fits beside the ellipsis, as
+when the edge falls on the divider between two values of a track column, the ellipsis stands
+alone after the text before it, in the cell's own font and color. A flag, an icon, or a mask the
+ellipsis falls on gives it its place, as an image in a table cell does, so a cut cell never reads
+as whole.
 
 A number a style draws as a shape is one element, as
 [PRESET_TEMPLATES.md](PRESET_TEMPLATES.md#number-display) describes. `app/grid-shapes` draws it. Its

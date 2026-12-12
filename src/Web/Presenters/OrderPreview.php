@@ -44,6 +44,9 @@ final readonly class OrderPreview
      * @param string $server The type of the media server the series is read from, such as Plex or Jellyfin, which the dialog names.
      * @param bool $goesOn Whether a provider says the series goes on, so new episodes still come, which says whether an order
      *                     Plex gets no new data for costs the series anything.
+     * @param bool $refused Whether `$problem` is Set Episode Order's refusal of the order, a whole sentence of why it is not set,
+     *                      such as that the server now matches the series to another show, rather than why Tabularr could not
+     *                      read the server's list.
      */
     public function __construct(
         public int $titleId,
@@ -58,6 +61,7 @@ final readonly class OrderPreview
         public bool $kept = false,
         public string $server = 'Plex',
         public bool $goesOn = false,
+        public bool $refused = false,
     ) {}
 
     /**
@@ -143,29 +147,15 @@ final readonly class OrderPreview
 
     /**
      * The options of the New Order list, which a combobox draws: the orders to choose from, after
-     * Choose… while the series has no order Tabularr knows. The order that fixes the files the
-     * server shows as the wrong episode carries its tag, as Closest does on an Episode Matching card.
+     * Choose… while the series has no order Tabularr knows.
      *
-     * The card reads the orders the server lists from its last sync, so where this answer of the
-     * server does not list that order, it is added under its name, and the dialog reads it when chosen.
-     *
-     * @param string $fixes The value of the order that fixes them, '' for none.
-     * @param string $fixesName The name of that order, which an order the answer does not list is shown by.
-     * @return list<array{value: string, label: string, badge?: string, badgeTone?: string}>
+     * @return list<array{value: string, label: string}>
      */
-    public function comboOptions(string $fixes = '', string $fixesName = ''): array
+    public function comboOptions(): array
     {
         $options = $this->orderId === null ? [['value' => '', 'label' => 'Choose…']] : [];
-        $tagged = false;
         foreach ($this->choices() as $choice) {
-            $fixing = $fixes !== '' && $choice['value'] === $fixes;
-            $tagged = $tagged || $fixing;
-            $options[] = $fixing
-                ? ['value' => $choice['value'], 'label' => $choice['label'], 'badge' => EpisodeOrderFix::TAG, 'badgeTone' => 'success']
-                : ['value' => $choice['value'], 'label' => $choice['label']];
-        }
-        if ($fixes !== '' && !$tagged && $fixesName !== '') {
-            $options[] = ['value' => $fixes, 'label' => $fixesName, 'badge' => EpisodeOrderFix::TAG, 'badgeTone' => 'success'];
+            $options[] = ['value' => $choice['value'], 'label' => $choice['label']];
         }
 
         return $options;
@@ -216,35 +206,22 @@ final readonly class OrderPreview
     /**
      * How many episodes of each library every filter of the dialog shows, by the filter and then by
      * the library's remote id. The list shows one library at a time, chosen in the toolbar, so a
-     * filter's count is that library's. `shown` counts the files the server shows as the wrong
-     * episode or as none in the order it shows the series in now, which the list on that order
-     * filters by.
+     * filter's count is that library's.
      *
-     * @return array{'': array<string, int>, change: array<string, int>, wrong: array<string, int>, mix: array<string, int>, shown: array<string, int>}
+     * @return array{'': array<string, int>, change: array<string, int>, wrong: array<string, int>, mix: array<string, int>}
      */
     public function filterCounts(): array
     {
-        $counts = ['' => [], 'change' => [], 'wrong' => [], 'mix' => [], 'shown' => []];
+        $counts = ['' => [], 'change' => [], 'wrong' => [], 'mix' => []];
         foreach ($this->plan->shows ?? [] as $show) {
             $episodes = $this->episodesOf($show);
             $counts[''][$show->remoteId] = count($episodes);
             $counts['change'][$show->remoteId] = count(array_filter($episodes, static fn(PlannedEpisode $episode): bool => $episode->changes()));
             $counts['wrong'][$show->remoteId] = count(array_filter($episodes, static fn(PlannedEpisode $episode): bool => $episode->result->notRight()));
             $counts['mix'][$show->remoteId] = count(array_filter($episodes, $this->marksCanMoveOn(...)));
-            $counts['shown'][$show->remoteId] = count(array_filter($episodes, self::shownWrong(...)));
         }
 
         return $counts;
-    }
-
-    /**
-     * Whether the dialog shows the order the server shows the series in now, which Set Order has
-     * nothing to do on, so the list says what the server shows of each file rather than what a
-     * change would do.
-     */
-    public function showsOrderNow(): bool
-    {
-        return $this->problem === '' && $this->plan !== null && $this->plan->isSame();
     }
 
     /** Whether the server shows the file as another episode than the one it holds, or as no episode, now. */

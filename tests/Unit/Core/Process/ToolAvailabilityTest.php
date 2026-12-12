@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Process;
 
+use App\Config\SettingsRegistry;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolAvailability;
 use App\Core\Process\ToolIdentityCheck;
 use App\Core\Process\VersionBannerCheck;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\ManagedTools;
 use Tests\Support\PortableExecutable;
+use Tests\Support\Process\CountingManagedToolLocations;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolAvailabilityFactory;
+use Tests\Support\ToolPaths;
 
 final class ToolAvailabilityTest extends TestCase
 {
@@ -86,6 +91,126 @@ final class ToolAvailabilityTest extends TestCase
         self::assertSame($ffmpeg, $availability->locate(ExternalTool::Ffmpeg));
 
         self::assertSame(['ffmpeg'], $identity->asked);
+    }
+
+    /**
+     * A copy Tabularr installed that an antivirus empties or deletes after the tools were found is
+     * no longer the copy that runs, so Settings, Media Tools and Status stop saying that it is ready
+     * and offer to install it again, and a copy put back is found again.
+     */
+    public function testAnInstalledProgramThatIsEmptiedOrDeletedIsNoLongerTheOneThatRuns(): void
+    {
+        $path = $this->programPrinting('mediainfo', 'MediaInfo Command line, MediaInfoLib - v26.10');
+        $content = (string) file_get_contents($path);
+        $clock = new SettableMonotonicClock();
+        $availability = ToolAvailabilityFactory::over(ToolPaths::settings([]), ManagedTools::at(['mediainfo' => $path]), clock: $clock);
+
+        self::assertSame($path, $availability->locate(ExternalTool::MediaInfo), 'The installed copy runs.');
+
+        self::assertNotFalse(file_put_contents($path, ''));
+        $clock->advance(SettingsRegistry::TOOL_FILES_CHECK_SECONDS);
+        self::assertNotSame($path, $availability->locate(ExternalTool::MediaInfo), 'An emptied copy does not run.');
+
+        self::assertNotFalse(file_put_contents($path, $content));
+        $clock->advance(SettingsRegistry::TOOL_FILES_CHECK_SECONDS);
+        self::assertSame($path, $availability->locate(ExternalTool::MediaInfo), 'A copy put back runs again.');
+
+        self::assertTrue(unlink($path));
+        $clock->advance(SettingsRegistry::TOOL_FILES_CHECK_SECONDS);
+        self::assertNotSame($path, $availability->locate(ExternalTool::MediaInfo), 'A deleted copy does not run.');
+    }
+
+    /**
+     * A page asks whether each tool can run dozens of times, and on Windows every look at a
+     * program's file costs time, so the programs Tabularr installed are looked at once in a
+     * moment rather than once per question, and again once the moment has passed.
+     */
+    public function testTheQuestionsOfOneMomentLookAtTheInstalledProgramsOnce(): void
+    {
+        $path = $this->programPrinting('mediainfo', 'MediaInfo Command line, MediaInfoLib - v26.10');
+        $managed = new CountingManagedToolLocations(['mediainfo' => $path]);
+        $clock = new SettableMonotonicClock();
+        $availability = ToolAvailabilityFactory::over(ToolPaths::settings([]), $managed, clock: $clock);
+
+        self::assertTrue($availability->isAvailable(ExternalTool::MediaInfo));
+        $first = $managed->asked;
+        for ($question = 0; $question < 20; $question++) {
+            $availability->isAvailable(ExternalTool::MediaInfo);
+            $availability->unavailableReason(ExternalTool::Ffmpeg);
+        }
+        self::assertSame($first, $managed->asked, 'The questions of the same moment look at nothing again.');
+
+        $clock->advance(SettingsRegistry::TOOL_FILES_CHECK_SECONDS);
+        $availability->isAvailable(ExternalTool::MediaInfo);
+        self::assertGreaterThan($first, $managed->asked, 'A later moment looks at the programs again.');
+    }
+
+    /**
+     * A program on the PATH or at a path a person typed that is emptied after it was found is no
+     * longer the one that runs, and says it is an empty file rather than that it is missing, the
+     * same as the copy Tabularr installed.
+     *
+     * @return iterable<string, array{bool}>
+     */
+    public static function placesAProgramIsFound(): iterable
+    {
+        yield 'on the PATH' => [true];
+        yield 'at a typed path' => [false];
+    }
+
+    #[DataProvider('placesAProgramIsFound')]
+    public function testAProgramThatIsEmptiedAfterItRanSaysItIsAnEmptyFile(bool $onThePath): void
+    {
+        $path = $this->programPrinting('mediainfo', 'MediaInfo Command line, MediaInfoLib - v26.10');
+        $previousPath = getenv('PATH');
+        if ($onThePath) {
+            putenv('PATH=' . dirname($path));
+        }
+        try {
+            $clock = new SettableMonotonicClock();
+            $availability = ToolAvailabilityFactory::over(
+                ToolPaths::settings($onThePath ? [] : ['mediainfo' => $path]),
+                ManagedTools::none(),
+                new VersionBannerCheck(new SettableMonotonicClock()),
+                $clock,
+            );
+            self::assertTrue($availability->isAvailable(ExternalTool::MediaInfo), 'The program runs.');
+
+            self::assertNotFalse(file_put_contents($path, ''));
+            $clock->advance(SettingsRegistry::TOOL_FILES_CHECK_SECONDS);
+
+            self::assertFalse($availability->isAvailable(ExternalTool::MediaInfo), 'An emptied program does not run.');
+            self::assertFalse($availability->isNotInstalled(ExternalTool::MediaInfo), 'It is there, so it is not missing.');
+            self::assertSame(
+                'The MediaInfo program at ' . $availability->emptyProgram(ExternalTool::MediaInfo) . ' is an empty file, so it cannot run.',
+                $availability->unavailableReason(ExternalTool::MediaInfo),
+            );
+            self::assertSame(realpath($path), realpath((string) $availability->emptyProgram(ExternalTool::MediaInfo)));
+        } finally {
+            putenv('PATH=' . (is_string($previousPath) ? $previousPath : ''));
+        }
+    }
+
+    /** The copy Tabularr installed that an antivirus emptied says so, rather than that it is not installed. */
+    public function testAnEmptiedInstalledCopySaysItIsAnEmptyFile(): void
+    {
+        $path = $this->programPrinting('mediainfo', 'MediaInfo Command line, MediaInfoLib - v26.10');
+        $previousPath = getenv('PATH');
+        putenv('PATH=' . $this->createTemporaryDirectory('tool-availability-empty-path'));
+        try {
+            $availability = ToolAvailabilityFactory::over(ToolPaths::settings([]), ManagedTools::at(['mediainfo' => $path]));
+            self::assertNotFalse(file_put_contents($path, ''));
+
+            self::assertFalse($availability->isAvailable(ExternalTool::MediaInfo));
+            self::assertFalse($availability->isNotInstalled(ExternalTool::MediaInfo));
+            self::assertSame($path, $availability->emptyProgram(ExternalTool::MediaInfo));
+            self::assertSame(
+                'The MediaInfo program at ' . $path . ' is an empty file, so it cannot run.',
+                $availability->unavailableReason(ExternalTool::MediaInfo),
+            );
+        } finally {
+            putenv('PATH=' . (is_string($previousPath) ? $previousPath : ''));
+        }
     }
 
     /** A script standing in for a tool, printing one line whatever it is asked. */

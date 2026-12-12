@@ -1298,6 +1298,95 @@ describe("MediaGrid style text", () => {
     });
 });
 
+describe("MediaGrid ellipsis on a cut cell", () => {
+    /**
+     * The text ops of a Subtitle Format cell of three values, ASS, SRT, and WEBVTT, as the row
+     * presenter writes them with a divider between each two, every character 7 pixels wide, as
+     * the context stub measures.
+     */
+    const ops = () => {
+        let x = 0;
+        return ["ASS", " ", "|", " ", "SRT", " ", "|", " ", "WEBVTT"].map((s) => {
+            const op = {t: "text", x, w: s.length * 7, s, font: s === "|" ? "11px sans" : "14px sans", color: "#000"};
+            x += op.w;
+            return op;
+        });
+    };
+
+    /**
+     * What the grid draws of the cell at each width, as one string.
+     *
+     * @param {any} grid
+     * @param {number} width
+     */
+    const drawnAt = (grid, width) => {
+        const ctx = /** @type {any} */ (grid.ctx);
+        /** @type {string[]} */
+        const drawn = [];
+        ctx.fillText = (/** @type {string} */ text) => {
+            drawn.push(text);
+        };
+        grid.drawLayout({ops: ops(), clip: false}, "cell", 0, 0, width, false, 0);
+        return drawn.join("");
+    };
+
+    it("ends a cut cell with an ellipsis at every width, whether the edge falls in a value, a space, or a divider, as a table cell's ellipsis does", () => {
+        const {grid} = mount(block(1, 1, 1));
+        vi.spyOn(grid.probe, "style").mockReturnValue(/** @type {any} */ ({paddingLeft: 0, paddingRight: 0, font: "14px sans", color: "#000"}));
+        const whole = ops().map((op) => op.s).join("");
+        /** @type {string[]} */
+        const silent = [];
+        for (let width = 7; width <= whole.length * 7 + 7; width++) {
+            const drawn = drawnAt(grid, width);
+            const cut = width < whole.length * 7;
+            if (cut ? !drawn.endsWith("\u2026") || !whole.startsWith(drawn.slice(0, -1)) : drawn !== whole) {
+                silent.push(`${width}: ${drawn}`);
+            }
+        }
+
+        expect(silent).toEqual([]);
+    });
+
+    it("cuts into the value before a divider rather than draw past the edge, so the ellipsis stays inside the cell", () => {
+        const {grid} = mount(block(1, 1, 1));
+        vi.spyOn(grid.probe, "style").mockReturnValue(/** @type {any} */ ({paddingLeft: 0, paddingRight: 0, font: "14px sans", color: "#000"}));
+
+        // "ASS | SRT" ends at 63 pixels, so at 63 the divider after it has no room, and the
+        // ellipsis takes the place of the last letter of SRT.
+        expect(drawnAt(grid, 63)).toBe("ASS | SR\u2026");
+        expect(drawnAt(grid, 70)).toBe("ASS | SRT\u2026");
+    });
+
+    it("gives a flag the ellipsis falls on its place, as a table cell's ellipsis takes an image's, so a Subtitle Language cell cut at a flag still ends with one", () => {
+        const {grid} = mount(block(1, 1, 1));
+        vi.spyOn(grid.probe, "style").mockReturnValue(/** @type {any} */ ({paddingLeft: 0, paddingRight: 0, font: "14px sans", color: "#000"}));
+        const images = vi.spyOn(grid, "drawImage").mockImplementation(() => {});
+        const flag = (/** @type {number} */ x) => ({t: "img", x, w: 16, h: 12, src: "/flags/us.svg"});
+        const text = (/** @type {string} */ s, /** @type {number} */ x) => ({t: "text", x, w: s.length * 7, s, font: "14px sans", color: "#000"});
+        const ops = [flag(0), text("EN", 22), text(" ", 36), text("|", 43), text(" ", 50), flag(57), text("EN", 79)];
+        const ctx = /** @type {any} */ (grid.ctx);
+        /** @type {{text: string, x: number}[]} */
+        const drawn = [];
+        ctx.fillText = (/** @type {string} */ s, /** @type {number} */ x) => {
+            drawn.push({text: s, x});
+        };
+
+        // The second flag ends at 73 pixels, past the room the ellipsis leaves in 75, so the
+        // ellipsis takes the flag's place.
+        grid.drawLayout({ops, clip: false}, "cell", 0, 0, 75, false, 0);
+        expect(drawn.map((op) => op.text).join("")).toBe("EN | \u2026");
+        expect(drawn.at(-1)?.x).toBe(57);
+        expect(images).toHaveBeenCalledTimes(1);
+
+        // In 80 the flag fits, and the ellipsis stands after it, where the cut language starts.
+        drawn.length = 0;
+        images.mockClear();
+        grid.drawLayout({ops, clip: false}, "cell", 0, 0, 80, false, 0);
+        expect(drawn.map((op) => op.text).join("")).toBe("EN | \u2026");
+        expect(images).toHaveBeenCalledTimes(2);
+    });
+});
+
 describe("MediaGrid style icons", () => {
     const html = "<span class=\"style-deco\" style=\"--style-deco-icon-color:var(--style-amber)\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-star\" aria-hidden=\"true\"></i></span><span class=\"style-deco-text\">HEVC</span></span>";
 

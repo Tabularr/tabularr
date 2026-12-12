@@ -16,7 +16,6 @@ use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore;
-use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonStatus;
 use App\MediaProcessing\Subtitles\Speech\SpeechAudioTrack;
 use App\MediaProcessing\Subtitles\Speech\SpeechChannel;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
@@ -33,6 +32,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechTrackChoice;
 use App\MediaProcessing\Subtitles\Speech\SpeechTrackReason;
 use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Speech\SpeechCheckExamples;
 use Tests\Support\Speech\SpeechProgram;
@@ -125,14 +125,35 @@ final class SpeechChecksTest extends TestCase
         self::assertSame(1, $this->checks->prune($now)->getValue(), 'The check of a gone video is dropped.');
     }
 
-    public function testANewSubtitleIsAskedForOnlyWhenTheTimingCheckHadNothingToSay(): void
+    /**
+     * For Every New Subtitle asks for every new subtitle, the one a timing check lined up with
+     * another subtitle too, because that other subtitle can be off as well. A subtitle that waits
+     * already is not asked for again.
+     */
+    public function testEveryNewSubtitleIsAskedForWhateverItsTimingCheckFound(): void
     {
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
 
-        self::assertFalse($this->checks->askForNewSubtitle($subject, SubtitleComparisonStatus::Found)->getValue(), 'A timing check that lined it up needs no speech.');
-        self::assertSame([], $this->checks->known([$subject]));
-        self::assertTrue($this->checks->askForNewSubtitle($subject, SubtitleComparisonStatus::NoReference)->getValue());
-        self::assertFalse($this->checks->askForNewSubtitle($subject, SubtitleComparisonStatus::Unsure)->getValue(), 'A subtitle that waits already is not asked for again.');
+        self::assertTrue($this->checks->askForNewSubtitle($subject)->getValue(), 'A subtitle its timing check lined up is checked too.');
+        self::assertSame(SpeechCheckKind::Waiting, $this->checks->known([$subject])[$subject->key()]->check->kind());
+        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = 7'));
+        self::assertFalse($this->checks->askForNewSubtitle($subject)->getValue(), 'A subtitle that waits already is not asked for again.');
+    }
+
+    /**
+     * A new subtitle of a video whose speech profile is kept waits for its check with no new read
+     * of the video, and the next run checks it from the kept profile.
+     */
+    public function testANewSubtitleOfAVideoWithAKeptProfileReadsNothingNew(): void
+    {
+        $this->keepProgram();
+        $subject = $this->subtitle(SpeechProgram::srt(7_300));
+
+        self::assertTrue($this->checks->askForNewSubtitle($subject)->getValue());
+
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'), 'The video is not read again.');
+        self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
+        self::assertNotSame(SpeechCheckKind::Waiting, $this->checks->known([$subject])[$subject->key()]->check->kind());
     }
 
     public function testNoNewSubtitleIsAskedForUnlessTheSettingIsForEveryNewSubtitle(): void
@@ -141,8 +162,9 @@ final class SpeechChecksTest extends TestCase
         foreach (['off', 'asked'] as $setting) {
             $this->setting = $setting;
 
-            self::assertFalse($this->checks->askForNewSubtitle($subject, SubtitleComparisonStatus::Unsure)->getValue());
+            self::assertFalse($this->checks->askForNewSubtitle($subject)->getValue());
         }
+        self::assertSame([], $this->checks->known([$subject]));
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'));
     }
 
@@ -152,7 +174,7 @@ final class SpeechChecksTest extends TestCase
         $this->newSubtitlesOn = false;
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
 
-        self::assertFalse($this->checks->askForNewSubtitle($subject, SubtitleComparisonStatus::NoReference)->getValue());
+        self::assertFalse($this->checks->askForNewSubtitle($subject)->getValue());
         self::assertFalse($this->checks->askUnlessKept($subject)->getValue(), 'Neither the Bazarr hook nor a timing reference asks.');
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'));
 
@@ -289,6 +311,52 @@ final class SpeechChecksTest extends TestCase
         self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
 
         self::assertSame(SpeechCheckKind::InSync, $this->checks->known([$subject])[$subject->key()]->check->kind());
+    }
+
+    /**
+     * A subtitle moved by half a second either way is never shown in sync on New Subtitles. The
+     * check left an answer within 500 ms of no change as no change, so such a subtitle read as in
+     * sync, and it now leaves only an answer within {@see SpeechAligner::VERDICT_UNCHANGED_MS} so.
+     *
+     * @return iterable<string, array{int, SpeechCheckKind}>
+     */
+    public static function shiftsOfHalfASecond(): iterable
+    {
+        yield 'half a second late' => [500, SpeechCheckKind::Late];
+        yield 'half a second early' => [-500, SpeechCheckKind::Early];
+    }
+
+    #[DataProvider('shiftsOfHalfASecond')]
+    public function testASubtitleMovedByHalfASecondIsNeverInSync(int $shiftMs, SpeechCheckKind $kind): void
+    {
+        $subject = $this->subtitle(SpeechProgram::srt($shiftMs));
+        self::assertTrue($this->checks->ask($subject)->isSuccess());
+        $this->keepProgram();
+
+        self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
+
+        $check = $this->checks->known([$subject])[$subject->key()]->check;
+        self::assertSame($kind, $check->kind());
+        self::assertEqualsWithDelta(-$shiftMs, $check->offsetMs(), 250);
+    }
+
+    /**
+     * Sync to Audio writes the change of the check a person's task asks for, which is the check
+     * New Subtitles shows, so a subtitle the row shows half a second early or late is moved by the
+     * sync. The task's check left an answer within 500 ms of no change as no change, so the row
+     * said Lines 0.5 s early and the sync moved no line.
+     */
+    #[DataProvider('shiftsOfHalfASecond')]
+    public function testATaskAPersonStartedChecksAsNewSubtitlesDoes(int $shiftMs, SpeechCheckKind $kind): void
+    {
+        $this->keepProgram();
+        $cues = CueListLoaderFactory::real()->fromText(SpeechProgram::srt($shiftMs), 'srt', 'program.en.srt')->getValue();
+
+        $check = $this->checks->checkCues(7, $cues, null)->getValue();
+
+        self::assertNotNull($check);
+        self::assertSame($kind, $check->kind());
+        self::assertEqualsWithDelta(-$shiftMs, $check->offsetMs(), 250);
     }
 
     public function testAVideoWithOnlyADubIsSettledWithTheReason(): void

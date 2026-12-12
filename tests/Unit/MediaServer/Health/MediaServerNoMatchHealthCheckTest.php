@@ -25,6 +25,7 @@ use App\MediaServer\Health\MediaServerNoMatchHealthCheck;
 use App\MediaServer\Repositories\MediaServerSweepRepository;
 use App\MediaServer\Repositories\MediaServerUnmatchedSyncRepository;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -37,6 +38,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  */
 final class MediaServerNoMatchHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     use CreatesTemporaryDirectories;
 
     private ?MainDatabase $mainDatabase = null;
@@ -127,8 +130,36 @@ final class MediaServerNoMatchHealthCheckTest extends TestCase
         self::assertSame('Emby matched no files', $issues[0]->title);
     }
 
+    /** A record of the syncs that cannot be read gives the muted row, because a server may have matched nothing. */
+    public function testAnUnreadableRecordSaysTheSyncsWereNotChecked(): void
+    {
+        $this->db()->exec('DROP TABLE "runtime"."mediaserver_unmatched_syncs"');
+
+        self::assertNotChecked($this->check()->issues(), MediaServerNoMatchHealthCheck::KEY);
+    }
+
+    /** A connection whose ID cannot be read is a server nobody checked, so the muted row stands beside nothing else. */
+    public function testAConnectionThatCannotBeReadSaysTheSyncsWereNotChecked(): void
+    {
+        $this->recordMiss('plex_main');
+        $this->db()->exec('DROP TABLE connections');
+
+        self::assertNotChecked($this->check()->issues(), MediaServerNoMatchHealthCheck::KEY);
+    }
+
+    /**
+     * Library paths that cannot be read are not library paths that name no server, so a
+     * recorded miss gives the muted row rather than a green check.
+     */
+    public function testLibraryPathsThatCannotBeReadSayTheSyncsWereNotChecked(): void
+    {
+        $this->recordMiss('plex_main');
+
+        self::assertNotChecked($this->check(pathsRead: false)->issues(), MediaServerNoMatchHealthCheck::KEY);
+    }
+
     /** @param list<int> $servedBy the connection row ids the one library path names */
-    private function check(array $servedBy = [10, 11], bool $plexEnabled = true): MediaServerNoMatchHealthCheck
+    private function check(array $servedBy = [10, 11], bool $plexEnabled = true, bool $pathsRead = true): MediaServerNoMatchHealthCheck
     {
         $registry = self::createStub(ConnectionRegistry::class);
         $registry->method('getEnabledConnections')->willReturn(array_values(array_filter([
@@ -138,9 +169,9 @@ final class MediaServerNoMatchHealthCheckTest extends TestCase
         ])));
 
         $paths = self::createStub(LibraryPathCache::class);
-        $paths->method('getAll')->willReturn([
+        $paths->method('getAll')->willReturn($pathsRead ? Result::successWithArray([
             ['path' => '/media/movies', 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => $servedBy],
-        ]);
+        ]) : Result::databaseFailure('no such table: library_path_media_servers'));
 
         $logger = self::createStub(LoggerInterface::class);
         $mainDatabase = $this->mainDatabase();

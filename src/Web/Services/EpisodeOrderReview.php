@@ -14,7 +14,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\TitlePage;
-use App\Core\Utils\DateFormatter;
+use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
@@ -27,6 +27,7 @@ use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MediaServer\EpisodeOrders\OrderChange;
 use App\MediaServer\EpisodeOrders\OrderChangeRepository;
+use App\MediaServer\EpisodeOrders\OrderFollowUpRepository;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\MediaServer\EpisodeOrders\ServerShow;
@@ -40,8 +41,11 @@ use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeMap\EpisodeMatch;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
+use App\MetadataProvider\EpisodeMap\EpisodeName;
 use App\MetadataProvider\EpisodeMap\EpisodeProof;
+use App\MetadataProvider\EpisodeMap\EpisodeTitleAgreement;
 use App\MetadataProvider\EpisodeMap\FileEpisode;
+use App\MetadataProvider\EpisodeMap\FileNamedOtherwise;
 use App\MetadataProvider\EpisodeOrderChain;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
@@ -65,7 +69,6 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
 use App\Tasks\User\Metadata\AbstractPlexmatchTask;
 use App\Web\Presenters\EpisodeCompareRow;
-use App\Web\Presenters\EpisodeCompareServer;
 use App\Web\Presenters\EpisodeOrderFailureText;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
@@ -110,7 +113,33 @@ class EpisodeOrderReview
         private readonly MediaRowEnricher $links,
         private readonly PlexmatchNoLineRepository $plexmatchNoLines,
         private readonly KeptOrderRepository $keptOrders,
+        private readonly OrderFollowUpRepository $followUps,
+        private readonly DateFormatterFactory $dates,
     ) {}
+
+    /**
+     * When Tabularr reads each of these series again on each media server that is still applying the
+     * order Set Episode Order set, as a time of day, by title and then by the connection's row id, so
+     * the card says that server is still applying the order and shows no count for it. A server that
+     * showed the same files otherwise at two reads in a row is left out, so the card counts them. It
+     * only changes what a card says, so a failed read is logged and the cards count as before.
+     *
+     * @param list<int> $titleIds
+     * @return array<int, array<int, string>>
+     */
+    public function applyingOrders(array $titleIds): array
+    {
+        $next = $this->followUps->nextReads($titleIds)->log($this->resultHandler, __METHOD__);
+        $zone = $this->dates->create()->timezone();
+        $applying = [];
+        foreach ($next->isSuccess() ? $next->getValue() : [] as $titleId => $byConnection) {
+            foreach ($byConnection as $connectionId => $at) {
+                $applying[$titleId][$connectionId] = EpisodeServerShows::readAgainAt($at, $zone, time());
+            }
+        }
+
+        return $applying;
+    }
 
     /**
      * Each series' files whose names hold no episode number, such as `Season 01/The Lonely
@@ -385,10 +414,21 @@ class EpisodeOrderReview
             [$managers, $apps, $wanted] = $this->appsOf($ids, $tmdb);
             $hints = $this->hintsOrders($chunk);
             $plexmatchOff = $this->plexmatchOff($ids);
-            $keptReads = $this->keptReads($apps->isSuccess() ? $apps->getValue() : [], $servers->isSuccess() ? $servers->getValue() : []);
+            $keptReads = $this->keptReads($apps->isSuccess() ? $apps->getValue() : []);
+            // The files named for other episodes than Sonarr's only add a warning and the Sonarr panel to a card, so a failed read draws the cards without them.
+            $toRename = $this->map->namedOtherwiseFiles($ids)->log($this->resultHandler, __METHOD__);
+            // The files to review keep a panel from saying Not needed, so a failed read is logged and every order is counted as one with files to review.
+            $toReview = $this->review->filesToReview($ids)->log($this->resultHandler, __METHOD__);
+            // The files known by their number alone only decide whether the card says that TVDB's order is randomized, so a failed read is logged and the card says it.
+            $byNumber = $this->review->filesKnownByNumberAlone($ids)->log($this->resultHandler, __METHOD__);
+            // The files to choose the episodes of only add the card's Choose Episodes button, so a failed read draws the cards without it.
+            $toChoose = $this->map->waitingUnmanaged($ids)->log($this->resultHandler, __METHOD__);
+            $applying = $this->applyingOrders($ids);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
+                // A server's count leaves the specials out, so the files it holds no episode of are counted beside the others on disk.
+                $diskFiles = array_sum(array_filter($of['files'], static fn(int $season): bool => $season !== 0, ARRAY_FILTER_USE_KEY));
                 $manager = $managers->isSuccess() ? $managers->getValue()[$titleId][0] ?? '' : '';
                 $rows[] = $this->row(
                     $row,
@@ -396,7 +436,7 @@ class EpisodeOrderReview
                     $of['files'],
                     $of['listed'],
                     $failures[$titleId] ?? [],
-                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->plexmatchReaders->forType($server['service']) !== null, ConnectionTypes::find($server['service'])->label ?? ''), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
+                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->readsHints($server['service']), ConnectionTypes::find($server['service'])->label ?? '', $diskFiles, $applying[$titleId][$server['connectionId']] ?? ''), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
                     $manager === '' ? '' : ConnectionTypes::find($manager)->label ?? $manager,
                     $nextEpisodes->isSuccess() ? $nextEpisodes->getValue()[$titleId] ?? null : null,
                     array_map(static fn(array $file): string => $file['path'], $unnumbered[$titleId] ?? []),
@@ -405,6 +445,11 @@ class EpisodeOrderReview
                     $hints[$titleId] ?? '',
                     $plexmatchOff[$titleId] ?? '',
                     $keptReads[$titleId] ?? [],
+                    $toRename->isSuccess() ? count($toRename->getValue()[$titleId] ?? []) : 0,
+                    $toRename->isSuccess() ? count($toRename->getValue()[$titleId] ?? []) : 0,
+                    $toReview->isSuccess() ? $toReview->getValue()[$titleId] ?? [] : null,
+                    $byNumber->isSuccess() ? $byNumber->getValue()[$titleId] ?? [] : null,
+                    $toChoose->isSuccess() ? $toChoose->getValue()[$titleId] ?? [] : [],
                 );
             }
         }
@@ -434,25 +479,23 @@ class EpisodeOrderReview
     }
 
     /**
-     * The connections of each series' media servers whose only read of the series is the one Set
-     * Episode Order in Media Servers kept, because no sync stored what the server shows of its
-     * episodes, by title, so the card counts that server's cell from the kept read rather than say
-     * Not read yet. It reads only which reads are kept, one query for each server, and a failed read
-     * is logged and the cells say Not read yet.
+     * The connections of each series' media servers that hold a read of the series Set Episode
+     * Order in Media Servers kept, by title. Each such cell asks for the count of the kept read as
+     * the page is drawn, which takes the place of the sync's count only where the kept read is
+     * newer, see {@see SetEpisodeOrderPreview::keptShows()}, so the list query stays as it is. It
+     * reads only which reads are kept, one query for each server, and a failed read is logged and
+     * the cells count from the sync.
      *
      * @param array<int, array{servers?: list<array{connectionId: int}>}> $apps The orders the apps use, by title, as {@see appsOf()} gives them.
-     * @param array<int, list<array{connectionId: int}>> $counted What the servers a sync read show, by title.
      * @return array<int, list<int>>
      */
-    private function keptReads(array $apps, array $counted): array
+    private function keptReads(array $apps): array
     {
         $waiting = [];
         foreach ($apps as $titleId => $orders) {
-            $done = array_column($counted[$titleId] ?? [], 'connectionId');
             foreach ($orders['servers'] ?? [] as $server) {
-                $connectionId = $server['connectionId'];
-                if ($connectionId > 0 && !in_array($connectionId, $done, true)) {
-                    $waiting[$connectionId][] = $titleId;
+                if ($server['connectionId'] > 0) {
+                    $waiting[$server['connectionId']][] = $titleId;
                 }
             }
         }
@@ -465,6 +508,12 @@ class EpisodeOrderReview
         }
 
         return $kept;
+    }
+
+    /** Whether a media server of this type reads the .plexmatch files Tabularr writes. */
+    public function readsHints(string $service): bool
+    {
+        return $this->plexmatchReaders->forType($service) !== null;
     }
 
     /**
@@ -819,19 +868,13 @@ class EpisodeOrderReview
     /**
      * The side by side list of a series in one order: every file with its episode there.
      *
-     * `servers` holds the button of each media server that holds the series, drawn from the panel
-     * the series' Episode Matching card shows for that server on the order compared, so Compare
-     * Episodes offers Set in Plex, Set in Jellyfin, and Set in Emby as the card does, with the
-     * card's states. `$dates` words the dates those panels name, such as the day Plex stopped
-     * offering TVDB's orders. `usedBy` holds, for every order the box offers, keyed as the box's
-     * values are, the apps that use it, as the card's Used By column shows them on that order's
-     * row, so each order in the box carries their icons. `usedInTabularr` says whether Tabularr
-     * numbers the series by the order compared, which the line's own mark does not, because each
-     * provider's title row holds an order of its own.
+     * The list starts blank, because nothing chooses an order for the person: asked for no order,
+     * or for an order the series does not have, it holds every order of the series to choose from
+     * and no file, with an empty service and value. Only an order the person chose fills it.
      *
-     * @return Result<array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, usedInTabularr: bool, servers: list<EpisodeCompareServer>, usedBy: array<string, list<EpisodeOrderUser>>}>
+     * @return Result<array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool}>
      */
-    public function compare(int $titleId, string $service, string $value, ?DateFormatter $dates = null): Result
+    public function compare(int $titleId, string $service, string $value): Result
     {
         $found = $this->review->find($this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb), $this->orderListServers(), $titleId);
         $lines = $this->linesFor($titleId);
@@ -839,11 +882,15 @@ class EpisodeOrderReview
             return Result::databaseFailure('The episode orders could not be read.')->withCategory(LogCategory::forClass(self::class));
         }
         $row = $found->getValue();
-        $line = array_find($lines->getValue(), static fn(EpisodeOrderLine $line): bool => $line->service === $service && $line->value === $value)
-            ?? array_find($lines->getValue(), static fn(EpisodeOrderLine $line): bool => $line->service === $service && $line->best)
-            ?? $lines->getValue()[0] ?? null;
-        if (!is_array($row) || $line === null) {
+        if (!is_array($row) || $lines->getValue() === []) {
             return Result::invalidArgumentFailure('The series holds no episode order to compare.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        $line = array_find($lines->getValue(), static fn(EpisodeOrderLine $line): bool => $line->service === $service && $line->value === $value);
+        $title = RowCast::string($row['title'] ?? null);
+        if ($line === null) {
+            return Result::successWithArray([
+                'title' => $title, 'service' => '', 'provider' => '', 'value' => '', 'lines' => $lines->getValue(), 'rows' => [], 'free' => [], 'held' => [], 'answered' => false,
+            ], 'No order is chosen to compare yet.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $members = $this->members($titleId, $line->service, $line->value);
         $files = $this->map->files($titleId);
@@ -851,16 +898,12 @@ class EpisodeOrderReview
         if ($members->isFailure() || $files->isFailure() || $matches->isFailure()) {
             return Result::databaseFailure('The episodes could not be read.')->withCategory(LogCategory::forClass(self::class));
         }
-        [$rows, $free, $held] = $this->compareRows($files->getValue(), $matches->getValue(), $members->getValue());
-        $card = $this->rowsOf([$row], $this->service(ExternalIdScheme::Tmdb));
-        if ($card->isFailure()) {
-            return $card;
-        }
-        $cardRow = $card->getValue()[0] ?? null;
-        $cardLine = $cardRow?->lineOf($line->service . '|' . $line->value);
+        // A file to play only adds a button, so a failed read draws the list without them.
+        $playable = $this->map->playable($titleId)->log($this->resultHandler, __METHOD__);
+        [$rows, $free, $held] = $this->compareRows($files->getValue(), $matches->getValue(), $members->getValue(), $playable->isSuccess() ? $playable->getValue() : []);
 
         return Result::successWithArray([
-            'title'    => RowCast::string($row['title'] ?? null),
+            'title'    => $title,
             'service'  => $line->service,
             'provider' => $line->provider,
             'value'    => $line->value,
@@ -868,33 +911,8 @@ class EpisodeOrderReview
             'rows'     => $rows,
             'free'     => $free,
             'held'     => $held,
-            'answered'  => array_any($rows, static fn(EpisodeCompareRow $compared): bool => $compared->state === EpisodeMatchState::Person),
-            // Each provider's line of the order its title row holds is in use, and Tabularr numbers
-            // the series by one provider's.
-            'usedInTabularr' => $line->inUse && ($line->service === $this->service(ExternalIdScheme::Tvdb)) === self::numberedByTvdb($row),
-            'servers'   => $cardRow === null || $cardLine === null ? [] : EpisodeCompareServer::listOf($cardRow, $cardLine, $dates ?? new DateFormatter()),
-            'usedBy'    => self::usersOfEachOrder($cardRow, $lines->getValue()),
+            'answered' => array_any($rows, static fn(EpisodeCompareRow $compared): bool => $compared->state === EpisodeMatchState::Person),
         ], 'Episodes compared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * The apps that use each order of the series, as the card's Used By column shows them on the
-     * order's row, keyed by the order's service and value, as the order box of Compare Episodes
-     * names its choices. An order the card has no row for has no apps.
-     *
-     * @param list<EpisodeOrderLine> $lines
-     * @return array<string, list<EpisodeOrderUser>>
-     */
-    private static function usersOfEachOrder(?EpisodeOrderReviewRow $cardRow, array $lines): array
-    {
-        $users = [];
-        foreach ($lines as $line) {
-            $key = $line->service . '|' . $line->value;
-            $cardLine = $cardRow?->lineOf($key);
-            $users[$key] = $cardRow === null || $cardLine === null ? [] : array_values(array_filter($cardRow->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line === $cardLine));
-        }
-
-        return $users;
     }
 
     /**
@@ -902,7 +920,7 @@ class EpisodeOrderReview
      * episodes it holds, one or more. The episodes are kept once each, in the order the provider
      * lists them, and an episode the provider no longer lists may stay only where the file's answer
      * holds it already, after those listed. The series is merged at once, so its name and date
-     * follow.
+     * follow. A file Sonarr manages takes no answer, because it is on the episode Sonarr has it on.
      *
      * @param list<string> $choice The first value is `auto`, `none`, or an episode, and the rest are further episodes.
      * @return Result<null>
@@ -911,6 +929,13 @@ class EpisodeOrderReview
     {
         if (!in_array($service, $this->titles->types(), true)) {
             return Result::invalidArgumentFailure('The provider matches no episodes.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        $files = $this->map->files($titleId);
+        if ($files->isFailure()) {
+            return Result::databaseFailure($files->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        if (array_any($files->getValue(), static fn(FileEpisode $file): bool => $file->entryId === $entryId && $file->managed)) {
+            return Result::invalidArgumentFailure('Sonarr manages this file, so it holds the episode Sonarr has it on, and nothing was changed.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
         $first = $choice[0] ?? null;
         if ($first === null) {
@@ -1109,12 +1134,23 @@ class EpisodeOrderReview
      * @param string $hintsOrder The Plex order of the hints of the `.plexmatch` Tabularr wrote for the series, '' for none.
      * @param string $plexmatchOff Why the last run of Write .plexmatch Files found no line for the series, '' for none.
      * @param list<int> $keptReads The connections whose only read of the series is the one Set Episode Order kept.
+     * @param int $namedOtherwise The series' files named for other episodes than the ones Sonarr has them under, {@see FileNamedOtherwise}.
+     * @param int $toRename The series' files Rename in Sonarr covers, which are the same files.
+     * @param array<string, int>|null $toReview The series' files to review by provider type, or null
+     *                                         where they could not be read, which counts one for each.
+     * @param array<string, int>|null $byNumber The series' files to review that only their episode number
+     *                                          speaks for, by provider type, or null where they could not be
+     *                                          read, which counts one for each.
+     * @param list<int> $toChoose The series' files Sonarr does not manage that wait for a person, by media entry.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = []): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = [], int $namedOtherwise = 0, int $toRename = 0, ?array $toReview = [], ?array $byNumber = [], array $toChoose = []): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
-        $shown = $this->lines($row, $orders, $listed);
+        $shown = array_map(
+            static fn(EpisodeOrderLine $line): EpisodeOrderLine => $line->withSeriesToReview($toReview === null ? 1 : $toReview[$line->service] ?? 0),
+            $this->lines($row, $orders, $listed),
+        );
         ksort($onDisk);
         $order = RowCast::string($row['remote_episode_order_name'] ?? null);
         $newestFits = RowCast::nullableInt($row['newest_episode_fits'] ?? null);
@@ -1159,6 +1195,10 @@ class EpisodeOrderReview
             $hintsOrder,
             $plexmatchOff,
             $keptReads,
+            $namedOtherwise,
+            $toRename,
+            tvdbByNumberAlone: $byNumber === null ? 1 : $byNumber[$this->service(ExternalIdScheme::Tvdb)] ?? 0,
+            toChoose: $toChoose,
         );
     }
 
@@ -1186,7 +1226,9 @@ class EpisodeOrderReview
             $users[] = $tabularr->withLink(TitlePage::path(RowCast::int($row['id'] ?? null), RowCast::string($row['title'] ?? null)), AppVersion::NAME);
         }
         $manager = $apps['manager'] ?? null;
-        $managed = $manager === null ? null : EpisodeOrder::fromMediaManager($manager['order']);
+        // A series manager that answers no order, such as Sonarr 4, numbers every series in TVDB's aired order, the only one it knows.
+        $managed = $manager === null ? null : EpisodeOrder::fromMediaManager($manager['order'])
+            ?? (trim($manager['order']) === '' ? EpisodeOrder::Aired : null);
         if ($manager !== null && $managed !== null) {
             $tvdb = array_find_key($lines, fn(EpisodeOrderLine $line): bool => $line->service === $this->service(ExternalIdScheme::Tvdb)
                 && explode(':', $line->value, 2)[0] === $managed->value
@@ -1195,7 +1237,7 @@ class EpisodeOrderReview
             $label = $type->label ?? $manager['service'];
             $name = $tvdb !== null ? $lines[$tvdb]->name() : self::providerLabel($this->service(ExternalIdScheme::Tvdb)) . ' ' . ($manager['name'] !== '' ? $manager['name'] : $managed->label());
             $link = $this->links->buildMediaManagerLink($manager['connectionId'] ?? null, $manager['slug'] ?? '', null);
-            $user = new EpisodeOrderUser($type->logo ?? '', $label, $label . ' numbers the files of this series in ' . $name . ', the episode order the series has in ' . $label . self::rowless($tvdb) . '.', $tvdb);
+            $user = new EpisodeOrderUser($type->logo ?? '', $label, $label . ' numbers the files of this series in ' . $name . ', the episode order the series has in ' . $label . self::rowless($tvdb) . '.', $tvdb, connectionId: $manager['connectionId'] ?? 0, typeLabel: $label, connectionName: $manager['connectionName'] ?? '');
             $users[] = $link['available'] && $link['in_use'] ? $user->withLink($link['url'], $label) : $user;
         }
         $servers = $apps['servers'] ?? [];
@@ -1438,7 +1480,7 @@ class EpisodeOrderReview
      * The icon of a Plex server that Set Episode Order in Media Servers is moving to another order: a spinner
      * on the order it is being set to while the run waits in the queue or runs, and the failure's
      * mark there when the run failed and Plex does not show that order. A run that asks for the
-     * library's order, the best order, TheTVDB's, or the order from before names no order Tabularr
+     * library's order, the TMDB order with the most files at their own number, TheTVDB's, or the order from before names no order Tabularr
      * knows before it reads Plex, so its spinner stands on the order Plex shows now. Null when no
      * run moves the server.
      *
@@ -1889,17 +1931,26 @@ class EpisodeOrderReview
      * The rows, and the order's episodes any file's list offers: those no file is sure to be, and
      * those one is, with the file that holds each.
      *
+     * A file named for another episode than the one Sonarr has it under, which no person decided yet,
+     * offers first the two episodes it can be, the one its name gives and Sonarr's, and its file to play.
+     *
      * @param list<FileEpisode> $files
      * @param array<int, EpisodeMatch> $matches
+     * @param array<int, array{fileId: int, extension: string, fileName: string}> $playable The file of each entry to play.
      * @return array{0: list<EpisodeCompareRow>, 1: list<array{value: string, label: string}>, 2: list<array{value: string, label: string}>}
      */
-    private function compareRows(array $files, array $matches, EpisodeOrderMembers $members): array
+    private function compareRows(array $files, array $matches, EpisodeOrderMembers $members, array $playable = []): array
     {
         $places = $members->places();
         $byId = [];
+        $byName = [];
         foreach ($members->members as $member) {
             if ($member['id'] !== '') {
                 $byId[$member['id']] ??= $member;
+                $name = EpisodeName::read($member['name']);
+                if (!$name->generic && $name->key !== '') {
+                    $byName[$name->key] ??= $member['id'];
+                }
             }
         }
         $holders = [];
@@ -1931,6 +1982,11 @@ class EpisodeOrderReview
             // Sonarr's name and date are of the episode at the file's number where the file's own name names another, so the file goes by the title its name holds, as a file Sonarr has no record of does.
             $sonarrDiffers = $match !== null && EpisodeProof::SonarrDiffers->in($match->proofs);
             $titleInName = EpisodeMatchRun::titleText($file->fileName);
+            $named = $sonarrDiffers && $state === EpisodeMatchState::Review;
+            $sonarrs = EpisodeName::read($file->name);
+            // A file Sonarr manages is on the episode Sonarr has it on, so a file name that gives another title is out of date.
+            $outOfDate = $file->managed && $titleInName !== '' && EpisodeTitleAgreement::differs($titleInName, [$file->name]);
+            $sonarrId = $named && !$sonarrs->generic ? $byName[$sonarrs->key] ?? null : null;
             $rows[] = new EpisodeCompareRow(
                 $file->entryId,
                 self::numberOf($file),
@@ -1946,17 +2002,44 @@ class EpisodeOrderReview
                 $state,
                 $match === null ? [] : EpisodeProof::labelsOf($match->proofs),
                 $file->seasonNumber < 1 ? null : EpisodeOrderScore::fit($file, $match, $members, $places),
-                self::choices($match, $members, $byId),
+                $named ? self::namedChoices($match, $members, $byId, $sonarrId) : self::choices($match, $members, $byId),
                 match (true) {
                     $state !== EpisodeMatchState::Person => 'auto',
                     $match === null || $match->providerIds === [] => 'none',
                     default => $match->providerIds[0],
                 },
                 $state === EpisodeMatchState::Person ? array_map(static fn(string $id): array => self::choice($id, $members, $byId), array_slice($match->providerIds ?? [], 1)) : [],
+                $named,
+                $named ? $playable[$file->entryId] ?? null : null,
+                $file->managed,
+                $named || $outOfDate,
             );
         }
 
         return [$rows, $free, $held];
+    }
+
+    /**
+     * What the first list of a file named for another episode than Sonarr's offers: Automatic, No
+     * Episode, the episode the file's name gives, and the episode Sonarr has it under, each of the
+     * two under its heading, so a person who watched the file chooses between them first.
+     *
+     * @param array<string, array{season: int, number: int, absolute: int|null, id: string, name: string, date: string|null}> $byId
+     * @return list<array{value: string, label: string, group?: string}>
+     */
+    private static function namedChoices(?EpisodeMatch $match, EpisodeOrderMembers $members, array $byId, ?string $sonarrId): array
+    {
+        $choices = [['value' => 'auto', 'label' => 'Automatic'], ['value' => 'none', 'label' => 'No Episode']];
+        foreach ($match->providerIds ?? [] as $id) {
+            if (isset($byId[$id])) {
+                $choices[] = [...self::choice($id, $members, $byId), 'group' => "By the File's Name"];
+            }
+        }
+        if ($sonarrId !== null && !in_array($sonarrId, $match->providerIds ?? [], true)) {
+            $choices[] = [...self::choice($sonarrId, $members, $byId), 'group' => "By Sonarr's Episode"];
+        }
+
+        return $choices;
     }
 
     /**

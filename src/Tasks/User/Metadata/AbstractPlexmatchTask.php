@@ -71,6 +71,9 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     #[SkipReason(when: 'Every file stands at its own number in the order Plex shows the series in, so no file needs a line.')]
     private const string EVERY_FILE_AT_ITS_NUMBER = 'No .plexmatch file was written. Every file is at its own episode number in {order}, the order Plex uses';
 
+    #[SkipReason(when: 'Every file stands at its own number in the order Plex shows the series in, and Plex shows none of them wrong, but no match proves the episode of some files, so Tabularr cannot tell whether Plex shows them right, as the In Plex cell of the series\' card under Episode Matching says Not known.', blocked: true)]
+    private const string FILES_NOT_KNOWN = 'No .plexmatch file was written. Tabularr cannot tell whether Plex shows every file as the right episode in {order}, the order Plex uses, because no match proves the episode of some files, or Plex does not show them by the episode a proving match names';
+
     #[SkipReason(when: 'Plex shows the series in an order that is not TMDB\'s, and a line holds TMDB\'s numbers. Set The Movie Database, or one of its groups, on the series in Plex first.', blocked: true)]
     private const string NOT_TMDB_ORDER = 'Plex shows the series in {order}, which is not an order of TMDB\'s';
 
@@ -83,11 +86,8 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     #[SkipReason(when: 'No file has a sure episode at another number, so a file would hold no line. The details say why.')]
     private const string NO_LINES = 'No file gets a line';
 
-    #[SkipReason(when: 'Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it. Plex takes two files at one number for two versions of one episode.')]
-    private const string NO_LINES_TAKEN = 'No .plexmatch file was written. Each number a line would give belongs to another file, which keeps its own number';
-
-    #[SkipReason(when: 'Each file Plex shows as the wrong episode would take the episode number of another file, which Plex already shows right or which gets no line itself. Plex takes two files at one number for two versions of one episode.')]
-    private const string NO_LINES_TAKEN_SHOWN_RIGHT = 'No .plexmatch file was written. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself';
+    #[SkipReason(when: 'Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it, because Plex already shows it right, or because it gets no line itself. Plex takes two files at one number for two versions of one episode.')]
+    private const string NO_LINES_TAKEN = 'No .plexmatch file was written, because each line would give a file an episode number that another file already has';
 
     #[SkipReason(when: 'Tabularr is not sure which episode each file holds that is not right by its file name. Compare, on the Order tab of the series, is where you say which it is.')]
     private const string NO_LINES_UNSURE = 'No .plexmatch file was written. Each file that is not right by its file name has no sure episode in {order}';
@@ -255,6 +255,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
             PlexmatchRefusal::NotInPlex              => TaskSkip::of(self::NOT_IN_PLEX),
             PlexmatchRefusal::ReadsNfo               => TaskSkip::of(self::READS_NFO),
             PlexmatchRefusal::OrderFits              => TaskSkip::of(self::EVERY_FILE_AT_ITS_NUMBER, order: $result->orderName),
+            PlexmatchRefusal::NotKnown               => TaskSkip::of(self::FILES_NOT_KNOWN, order: $result->orderName)->withDetail(FileReportDetail::text('Choose the episode of each such file in Choose Episodes, which the Choose Episodes button on the series\' card under Episode Matching opens.')),
             PlexmatchRefusal::NotTmdbOrder           => TaskSkip::of(self::NOT_TMDB_ORDER, order: $result->orderName !== '' ? $result->orderName : 'no order'),
             PlexmatchRefusal::OrdersDiffer           => TaskSkip::of(self::ORDERS_DIFFER),
             PlexmatchRefusal::OrdersUnread           => TaskSkip::of(self::ORDERS_UNREAD)->withDetail(FileReportDetail::text('Run Get Latest from TMDB, or choose Fetch Other Orders on the card of the series under Episode Matching.')),
@@ -283,7 +284,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
 
         return match ($cause) {
             PlexmatchNoLine::Taken           => TaskSkip::of(self::NO_LINES_TAKEN),
-            PlexmatchNoLine::TakenShownRight => TaskSkip::of(self::NO_LINES_TAKEN_SHOWN_RIGHT),
+            PlexmatchNoLine::TakenShownRight => TaskSkip::of(self::NO_LINES_TAKEN),
             PlexmatchNoLine::Unsure          => TaskSkip::of(self::NO_LINES_UNSURE, order: $order),
             PlexmatchNoLine::Doubles         => TaskSkip::of(self::NO_LINES_DOUBLES),
             PlexmatchNoLine::NotListed       => TaskSkip::of(self::NO_LINES_NOT_LISTED, order: $order),

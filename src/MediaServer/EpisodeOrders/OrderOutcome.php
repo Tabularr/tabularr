@@ -44,6 +44,7 @@ final readonly class OrderOutcome
         public string $briefShown = '',
         public string $unlisted = '',
         public string $logged = '',
+        public ?OrderOutcome $whenShown = null,
     ) {}
 
     /**
@@ -128,6 +129,8 @@ final readonly class OrderOutcome
     {
         $seen = SentenceEnd::joined([$shown->listedWrongText(), $shown->unlisted, $shown->waitingText()]);
         $brief = SentenceEnd::joined([$shown->listedWrongCounted(), $shown->unlisted, $shown->waitingShort()]);
+        // A read soon after the change may find the server showing every file that waited, and then the outcome says nothing of the wait.
+        $whenShown = $shown->waiting === [] ? null : $this->withShown(new OrderShown($shown->label, $shown->listedWrong, [], $shown->unlisted));
 
         return new self(
             text: SentenceEnd::joined([$this->text, $seen]),
@@ -142,7 +145,18 @@ final readonly class OrderOutcome
             briefShown: $brief,
             unlisted: $shown->unlisted,
             logged: SentenceEnd::joined([$this->logText(), $shown->listedWrongAll(), $shown->unlisted, $shown->waitingText()]),
+            whenShown: $whenShown,
         );
+    }
+
+    /**
+     * The outcome once a read finds the server showing every file that waited, which says nothing of
+     * the wait, as the toast and the closing line of a run that read the server soon after its change
+     * say it. The same outcome where no file waited.
+     */
+    public function shownAtLast(): self
+    {
+        return $this->whenShown ?? $this;
     }
 
     /** The same outcome with one more sentence, which makes it a warning. */
@@ -153,6 +167,7 @@ final readonly class OrderOutcome
             'briefText' => $this->briefText === '' ? '' : SentenceEnd::joined([$this->briefText, $sentence]),
             'logged' => $this->logged === '' ? '' : SentenceEnd::joined([$this->logged, $sentence]),
             'kind' => self::WARNING,
+            'whenShown' => $this->whenShown?->withWarning($sentence),
         ]);
     }
 }

@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tools\Provisioning;
 
+use App\Config\AppDataRoot;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Process\ExternalTool;
 use App\Tools\Provisioning\ExternalToolHealthCheck;
+use App\Tools\Provisioning\ManagedToolPaths;
+use App\Tools\Provisioning\ToolPackage;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ManagedTools;
 use Tests\Support\PortableExecutable;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolAvailabilityFactory;
+use Tests\Support\ToolPaths;
 
 /**
  * The health check that turns "return code: 127, hours later" into a named warning.
@@ -185,6 +190,63 @@ final class ExternalToolHealthCheckTest extends TestCase
         PortableExecutable::plant($this->binDir, 'mediainfo', PortableExecutable::SUBSYSTEM_CONSOLE);
 
         self::assertNull($this->issueFor($this->check(), ExternalTool::MediaInfo));
+    }
+
+    /**
+     * The copy Tabularr installed whose program an antivirus emptied is there, so it is not
+     * called missing. Its row says it is an empty file, and its action installs it again.
+     */
+    public function testAnEmptiedInstalledCopySaysItIsAnEmptyFileAndOffersTheInstall(): void
+    {
+        $managed = $this->createTemporaryDirectory('tool-health-managed') . DIRECTORY_SEPARATOR . 'MediaInfo.exe';
+        file_put_contents($managed, '');
+        chmod($managed, 0o755);
+        $check = new ExternalToolHealthCheck(ToolAvailabilityFactory::over(ToolPaths::settings([]), ManagedTools::at(['mediainfo' => $managed])));
+
+        $issue = $this->issueFor($check, ExternalTool::MediaInfo);
+
+        self::assertNotNull($issue);
+        self::assertSame('MediaInfo cannot run', $issue->title);
+        self::assertSame(
+            'The MediaInfo program at ' . $managed . ' is an empty file, so it cannot run. It is needed for this: ' . ExternalTool::MediaInfo->purpose(),
+            $issue->message,
+        );
+        self::assertSame(DIRECTORY_SEPARATOR === '\\' ? 'Install MediaInfo' : 'Set Its Location', $issue->actionLabel);
+    }
+
+    /**
+     * Programs missing from a copy Tabularr installed are named as missing from that copy,
+     * because the copy is installed and saying that it is not would send the reader looking for
+     * the wrong fault.
+     */
+    public function testProgramsMissingFromTheCopyTabularrInstalledAreNamedAsMissingFromIt(): void
+    {
+        $previous = getenv(AppDataRoot::ENV_VAR);
+        putenv(AppDataRoot::ENV_VAR . '=' . $this->createTemporaryDirectory('tool-health-root'));
+        AppDataRoot::resetForTests();
+        try {
+            mkdir(ManagedToolPaths::packageDir(ToolPackage::MkvToolNix), 0777, true);
+            file_put_contents(ManagedToolPaths::markerPath(ToolPackage::MkvToolNix), json_encode(['version' => '104.0']));
+            $this->plant('mkvmerge');
+
+            $issue = null;
+            foreach ($this->check()->issues() as $candidate) {
+                if ($candidate->key === 'tools.mkvtoolnix') {
+                    $issue = $candidate;
+                }
+            }
+
+            self::assertNotNull($issue);
+            self::assertSame('mkvextract and mkvpropedit cannot run', $issue->title);
+            self::assertSame(
+                'The copy of MKVToolNix that Tabularr installed is missing these programs: mkvextract and mkvpropedit. It is needed for this: '
+                . ExternalTool::MkvExtract->purpose() . ' ' . ExternalTool::MkvPropEdit->purpose(),
+                $issue->message,
+            );
+        } finally {
+            putenv($previous === false ? AppDataRoot::ENV_VAR : AppDataRoot::ENV_VAR . '=' . $previous);
+            AppDataRoot::resetForTests();
+        }
     }
 
     private function issueFor(ExternalToolHealthCheck $check, ExternalTool $tool): ?HealthIssue

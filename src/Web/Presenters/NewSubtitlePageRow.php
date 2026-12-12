@@ -41,8 +41,8 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * Only, or empty. `downloadAgainAt` is when the background asks the subtitle manager again about
  * a row whose last read no subtitle manager answered, as a UTC datetime, or null. `speech` is what
  * the check of the subtitle against the speech of its video found, or null when none was asked
- * for. `offersSpeechCheck` says that the timing of the subtitle is in question and no check is
- * kept, so the row offers Check Against Audio, and `speechHint` says that the row also says that the
+ * for. `offersSpeechCheck` says that Tabularr can check the subtitle against the audio and no
+ * check is kept, so the row offers Check Against Audio beside Audio not checked, and `speechHint` says that the row also says that the
  * check can run by itself, because Check New Subtitles Against the Audio is not For Every New
  * Subtitle. `managerConnected` says that a subtitle manager connection is turned on, so every
  * waiting row shows Delete and Blacklist, on or off.

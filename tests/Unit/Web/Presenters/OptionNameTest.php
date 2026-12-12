@@ -21,6 +21,13 @@ final class OptionNameTest extends TestCase
         self::assertSame('<span class="option-name">&lt;b&gt;</span>', OptionName::html('<b>'));
     }
 
+    /** A list marks each name, escapes it, and isolates it, so a right-to-left name turns no other name around. */
+    public function testNamesMarksEachNameOfAList(): void
+    {
+        self::assertSame('<span class="option-name"><bdi>Attic</bdi></span>', OptionName::names(['Attic']));
+        self::assertSame('<span class="option-name"><bdi>A&amp;B</bdi></span> and <span class="option-name"><bdi>שרת</bdi></span>', OptionName::names(['A&B', 'שרת']));
+    }
+
     public function testKeepMarksEscapesTheTextAndKeepsEachMark(): void
     {
         self::assertSame(

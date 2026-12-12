@@ -446,13 +446,22 @@ function waitForExtraction(root) {
             requestStepRender();
         }
     });
-    // While the check waits for the video's audio to be read, the line under the panel's sentence
-    // says how many minutes of the audio the read has read, in place, without drawing the step.
+    // While the check waits for the video's audio to be read, the panel says that it waits for its
+    // turn. The read's first progress, which it sends as it begins, puts the sentence the panel
+    // carries for the read in its place, and the line after it says how many minutes of the audio
+    // the read has read, in place, without drawing the step.
     const offProgress = pending.dataset.pendingEvent === "SPEECH_CHECKED"
         ? onMercureEvent(events.SPEECH_READ_PROGRESS || "subtitles.speech.read.progress", (frame) => {
             const payload = payloadOf(frame);
+            if (Number(payload?.media_file_id) !== videoId) {
+                return;
+            }
+            const text = root.querySelector("[data-step-pending] [data-speech-wait-text]");
+            if (text instanceof HTMLElement && text.dataset.speechReadingText) {
+                text.textContent = text.dataset.speechReadingText;
+            }
             const line = root.querySelector("[data-step-pending] [data-speech-read-progress]");
-            if (Number(payload?.media_file_id) === videoId && line instanceof HTMLElement) {
+            if (line instanceof HTMLElement) {
                 const total = payload.total_minutes;
                 line.textContent = readProgressText(Number(payload.read_minutes || 0), typeof total === "number" ? total : null);
             }

@@ -425,7 +425,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         self::assertSame(5, $repository->resolveMediaManagerConnectionForPath('/media/Series/Show')?->id);
         self::assertNull($repository->resolveMediaManagerConnectionForPath('/downloads/Show'));
         $db->exec("INSERT INTO library_paths VALUES (3, 1, '/media/Movies', 'movie', 5, NULL)");
-        self::assertCount(2, $repository->getLibraryPathConnections());
+        self::assertCount(2, $repository->getLibraryPathConnections()->getValue());
         self::assertSame(5, $repository->resolveMediaManagerConnectionForPath('/media/Movies/Film')?->id);
         self::assertNull($repository->resolveMediaManagerConnectionForPath('/media/Movies Extra/Film'));
     }

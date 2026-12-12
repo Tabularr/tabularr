@@ -889,6 +889,7 @@ meaning drawn twice.
 | A value an edit changed | The modified mark, a 1px `--modified` border over the `--modified-bg` tint, as `.control.is-modified` and `.lang-field.is-modified` draw, and the `--modified-bg` tint behind the changed part of a text. Buttons and track flags use the border alone because a fill reads as pressed. |
 | A filter for each kind of row | A `chip--sm chip--wash` per kind, in a strip whose every chip is `chip--wash`, which leads with a [state dot](#state-dot) in the tone of that kind's rows and then the kind's icon where its rows carry one |
 | What changed between an original and its output, a line per change | The [change list](#change-list), `partials/_change-list.php` |
+| A file's name now over the name it gets | The [name change](#name-change), as Bulk Rename and Rename in Sonarr draw their file lists |
 | What a change did, Before beside After | The diff in `diff-view.css`: a row per change, a tint on each side that holds content with one edge in its tone where the row's content starts, a striped side that has none, a note line under the row, which a track row draws as a callout of its own, and a fold over each unchanged run. A subtitle diff is `partials/_cue-diff.php` and the MediaInfo track map `partials/_track-diff.php`, whose rows open a `field-diff` table. An NFO file's tags are `nfo-diff__tag` cells of `partials/_nfo-diff.php`. In a dialog or a panel the diff is a bordered card inside its padding, as `compare.css` draws it |
 | A text file shown read only, such as an NFO file a run wrote | `.compare-text` in `compare.css`, a `<pre>` inside `.compare-scroll` under the `compare-files` header, as `partials/written-file-modal.php` draws it |
 | One choice of a few, such as what to do with a taken name | [Segmented control](#segmented-control) |
@@ -1516,10 +1517,7 @@ chevron, as the media toolbar's Filters and Libraries and the task dashboard's h
 do. `setMark()` draws the same with a badge after the value, for a state no option names, as
 the toolbar's Columns does while the preset has unsaved changes. An option's `badge` says what it is,
 as Removes Tracks on a track preset, and its `mark` draws a state of the moment before it, as Modified
-in Edit Tracks. An option's `marksHtml` is markup its caller built and escaped, such as the icons of
-the apps that use an episode order in Compare Episodes: the list draws it at the end of the option's
-row, and the field draws the chosen option's before the chevron, with the text stopping short of it
-and a press on it opening the list. `searchable` gives the list a
+in Edit Tracks. `searchable` gives the list a
 search box, and `searchAbove` shows it only while the list holds more options than that, which
 is 10 for a list of the user's presets. An option's `group` puts it under a heading, as the
 builders' lists put hidden presets under Hidden, and `outsideAll` keeps a multi-select that
@@ -4613,6 +4611,23 @@ as the summary of the MediaInfo compare.
 - A changed value reads `change-list__from`, struck through, then the `change-list__arrow` and
   `change-list__to`, with a muted `change-list__note` after it.
 - A plain item is a [badge](#badge).
+
+### Name change
+
+Stylesheet `change-list.css`, beside the change list. A file's name now over the name it gets,
+as one set, which Bulk Rename and Rename in Sonarr draw a row of their file lists with.
+
+- The set is a `name-change` element. Its first child is the name now, muted, and its second
+  child the new name, emphasized. A name never wraps and every space in it shows, so the list
+  around the sets scrolls across a long name.
+- `name-change__kept` in the new name's place says that the name stays, muted.
+- A feature that colors the names of its own states, as Bulk Rename does for a row left out
+  of a rename, puts its own class on the child. A child after the second, such as Bulk Rename's
+  name editor, keeps its own look.
+
+```html
+<div class="name-change"><div>Show - S01E02 - Old Title.mkv</div><div>Show - S01E02 - New Title.mkv</div></div>
+```
 
 ### Log pane
 

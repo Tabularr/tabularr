@@ -8,7 +8,6 @@ use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionChange;
 use App\Core\Models\LogLevel;
-use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
@@ -110,6 +109,121 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
         self::assertSame([], $this->orders->asked);
         self::assertSame(['Some Show' => 'The series changed in Plex while the run was going on.'], $report->left);
+    }
+
+    /**
+     * 519 4: a person matched the Plex item of the series to another show between the last read
+     * and Set Order, which gives the item another GUID, so the run sets nothing on it and says why,
+     * and keeps no change under the other show, where no Undo of this series would find it.
+     */
+    public function testAnItemMatchedToAnotherShowSinceTheLastReadIsLeftAndKeepsNoChange(): void
+    {
+        $this->orders->guid = 'plex://show/aaaa0874705e7a001e6ddd99';
+
+        $report = $this->setOrder('order:tvdbDvd');
+
+        self::assertSame([], $this->orders->asked);
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'], $report->left);
+        self::assertNull($this->changes()->find(2, 'server-a', $this->orders->guid)->getValue());
+    }
+
+    /**
+     * 519 4: IDs of TMDB or TheTVDB that the item holds now and that all differ from the ones the
+     * last read stored say the item was matched to another show, and one that agrees keeps it, as
+     * when a provider merged the series' ID into another one of the same show.
+     */
+    public function testTheItemsIdsTellWhetherItStillBelongsToTheSeries(): void
+    {
+        $this->exec("UPDATE mediaserver_titles SET tmdb_id = 10, tvdb_id = 20 WHERE remote_id = '900'");
+        $this->orders->ids = ['tmdb' => '11', 'tvdb' => '21'];
+
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'], $this->setOrder('order:tvdbDvd')->left);
+        self::assertSame([], $this->orders->asked);
+
+        $this->orders->ids = ['tmdb' => '11', 'tvdb' => '20'];
+        self::assertSame(['Some Show'], $this->setOrder('order:tvdbDvd')->set);
+        self::assertSame(['set 900 tvdbDvd'], $this->orders->asked);
+    }
+
+    /**
+     * 527 1, found on the lab: Plex 1.43 matched to another show keeps the TMDB and TVDB IDs of the
+     * show before until it reads the new show's metadata, so a GUID of Plex's own agent that changed
+     * says the item moved even while its IDs still agree.
+     */
+    public function testAPlexGuidOfTheSameAgentThatChangedSaysTheItemMovedWhateverItsIds(): void
+    {
+        $this->exec("UPDATE mediaserver_titles SET tmdb_id = 10, tvdb_id = 20 WHERE remote_id = '900'");
+        $this->orders->ids = ['tmdb' => '10', 'tvdb' => '20'];
+        $this->orders->guid = 'plex://show/bbbb0874705e7a001e6ddd99';
+
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'], $this->setOrder('order:tvdbDvd')->left);
+        self::assertSame([], $this->orders->asked);
+    }
+
+    /**
+     * 519 4: Jellyfin and Emby keep their own ID for an item that Identify matched to another show,
+     * so its IDs of TMDB and TheTVDB alone tell it, and the run sets nothing on it.
+     */
+    public function testAJellyfinItemIdentifiedAsAnotherShowIsLeft(): void
+    {
+        $this->exec("UPDATE mediaserver_titles SET tvdb_id = 20 WHERE remote_id = '900'");
+        $this->orders->numbersByFile = true;
+        $this->orders->ids = ['tvdb' => '31'];
+
+        $report = $this->setOrder('order:tvdbDvd');
+
+        self::assertSame([], $this->orders->asked);
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'], $report->left);
+    }
+
+    /**
+     * m527a: a sync between the rematch and the set judged the item another work, because the server
+     * gave it the other show's IDs, which Plex does when it reads the new show and Jellyfin and Emby
+     * do at once. Such an item is no item of the series, so the run sets nothing and says why rather
+     * than leave the series out without a word.
+     */
+    public function testASeriesWhoseItemTheSyncJudgedAnotherWorkIsLeftWithItsReason(): void
+    {
+        $this->exec("UPDATE mediaserver_titles SET matched_another_work = 1 WHERE remote_id = '900'");
+
+        $report = $this->setOrder('order:tvdbDvd');
+
+        self::assertSame([], $this->orders->asked);
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'], $report->left);
+
+        $review = self::createStub(\App\Web\Services\EpisodeOrderReview::class);
+        $dialog = $this->preview($review);
+        $plex = $dialog->connection('plex-1');
+        self::assertNotNull($plex);
+        self::assertSame('Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.', $dialog->read($plex, 1, self::wish('order:tvdbDvd'))->getMessage(), 'The dialog says it too.');
+    }
+
+    /**
+     * m527a: a person may connect two Plex servers, so a reason names the connection by its own name,
+     * as the dialog and the run's row name it, and never by the server's type alone.
+     */
+    public function testAReasonNamesTheConnectionByItsOwnName(): void
+    {
+        $this->connectionName = 'Lab Plex';
+        $this->orders->guid = 'plex://show/aaaa0874705e7a001e6ddd99';
+
+        self::assertSame(['Some Show' => 'Lab Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Lab Plex.'], $this->setOrder('order:tvdbDvd')->left);
+
+        $this->orders->guid = 'plex://show/5d9c0874705e7a001e6ddd35';
+        self::assertSame(['Some Show' => 'Lab Plex no longer lists this order.'], $this->setOrder('order:nonsense')->left);
+    }
+
+    /**
+     * m527a: Plex merged the item into another show's item, so it no longer holds the item Tabularr
+     * read, and the reason says what to do, since a sync finds where the files went.
+     */
+    public function testAnItemTheServerNoLongerHoldsSaysToSetTheOrderAfterTheNextSync(): void
+    {
+        $this->connectionName = 'Lab Plex';
+        $this->orders->items = [];
+
+        self::assertSame(['Some Show' => 'Lab Plex no longer holds the item Tabularr last read for this series. Set the order again after the next sync of Lab Plex.'], $this->setOrder('order:tvdbDvd')->left);
+        self::assertSame([], $this->orders->asked);
     }
 
     public function testAnOrderIsSetAndTheOneFromBeforeIsKept(): void
@@ -1034,11 +1148,11 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
         self::assertSame(['Some Show'], $report->set);
         self::assertSame([], $report->left);
-        self::assertSame('Plex does not show 3 files in the new order yet, so Tabularr reads the series again 1, 5, and 15 minutes after the change', $report->outcomes['Some Show']->text);
+        self::assertSame('Plex is still applying the new order, so Tabularr reads the series again within a minute, and 5 and 15 minutes after the change', $report->outcomes['Some Show']->text);
         self::assertSame('', $report->outcomes['Some Show']->kind);
         self::assertSame(
             [['reads' => 0, 'files' => 3]],
-            array_map(static fn(array $row): array => ['reads' => RowCast::int($row['reads'] ?? null), 'files' => count(Json::decodeArrayOrEmpty(RowCast::string($row['waiting_json'] ?? null)))], $this->rows('SELECT reads, waiting_json FROM runtime.mediaserver_order_follow_ups')),
+            array_map(static fn(array $row): array => ['reads' => RowCast::int($row['reads'] ?? null), 'files' => RowCast::int($row['files'] ?? null)], $this->rows("SELECT reads, json_array_length(waiting_json, '$.files') AS files FROM runtime.mediaserver_order_follow_ups")),
         );
     }
 
@@ -1058,7 +1172,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertStringStartsWith("Plex's list of this order puts 3 files at another episode or leaves them out", $report->outcomes['Some Show']->text);
         self::assertSame(
             [['files' => 1, 'rest' => "Plex's list of this order puts 3 files at another episode or leaves them out: S01E02 Two, S02E01 Three, and S02E02 Four"]],
-            array_map(static fn(array $row): array => ['files' => count(Json::decodeArrayOrEmpty(RowCast::string($row['waiting_json'] ?? null))), 'rest' => RowCast::string($row['outcome_rest'] ?? null)], $this->rows('SELECT waiting_json, outcome_rest FROM runtime.mediaserver_order_follow_ups')),
+            array_map(static fn(array $row): array => ['files' => RowCast::int($row['files'] ?? null), 'rest' => RowCast::string($row['outcome_rest'] ?? null)], $this->rows("SELECT json_array_length(waiting_json, '$.files') AS files, outcome_rest FROM runtime.mediaserver_order_follow_ups")),
         );
     }
 

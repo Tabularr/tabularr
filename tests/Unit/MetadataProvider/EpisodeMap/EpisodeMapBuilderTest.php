@@ -242,14 +242,41 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
 
     /**
      * TheTVDB marks a series whose own order it does not trust, as one a streaming service shows in
-     * another order to each viewer, so every match on its aired order is for a person to judge. The
-     * order stays the one the chain resolved, and a match at its own number still gives its text.
+     * another order to each viewer. The mark says its episode numbers prove nothing, and says nothing
+     * against a name or a date, so a match the file's episode title and air date prove stays sure.
      */
-    public function testARandomizedAiredOrderOnTheTvdbSendsEveryMatchToReview(): void
+    public function testARandomizedAiredOrderOnTheTvdbKeepsTheMatchesANameAndADateProve(): void
     {
-        $this->provider(4, 'thetvdb', array_map(static fn(int $n): array => [$n <= 3 ? 1 : 2, $n <= 3 ? $n : $n - 3, $n], range(1, 6)));
+        $this->provider(4, 'thetvdb', $this->numbered());
         $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1');
         $this->merge();
+
+        $rows = $this->stored('thetvdb');
+        self::assertSame(array_fill_keys([101, 102, 103, 201, 202, 203], 'sure'), array_map(static fn(array $row): mixed => $row['state'], $rows));
+        self::assertSame(['Name', 'Date', 'Place', 'Number'], json_decode(Cast::toString($rows[201]['proofs_json']), true));
+        self::assertSame(
+            [['episode_order' => 'aired', 'episodes_at_number' => 6, 'episodes_to_review' => 0, 'episodes_fit' => 1]],
+            $this->rows('SELECT episode_order, episodes_at_number, episodes_to_review, episodes_fit FROM metadataprovider_titles'),
+            'The order fits every file.',
+        );
+    }
+
+    /**
+     * A match on a randomized aired order of TheTVDB that only the file's episode number proves is
+     * for a person to judge, while the same match without the mark is sure. The order stays the one
+     * the chain resolved, and a match at its own number still gives its text.
+     */
+    public function testARandomizedAiredOrderOnTheTvdbSendsTheMatchesOnlyANumberProvesToReview(): void
+    {
+        $this->exec('DELETE FROM mediamanager_entries');
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->merge();
+        $rows = $this->stored('thetvdb');
+        self::assertSame(array_fill_keys([101, 102, 103, 201, 202, 203], 'sure'), array_map(static fn(array $row): mixed => $row['state'], $rows), 'Without the mark the numbers make the matches sure.');
+        self::assertSame(['Number'], json_decode(Cast::toString($rows[201]['proofs_json']), true), 'Nothing but the number proves it.');
+
+        $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1');
+        self::assertGreaterThan(0, $this->rebuild(), 'The mark rebuilds the map.');
 
         $rows = $this->stored('thetvdb');
         self::assertSame(array_fill_keys([101, 102, 103, 201, 202, 203], 'review'), array_map(static fn(array $row): mixed => $row['state'], $rows));
@@ -266,10 +293,68 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertSame('sure', $this->stored('thetvdb')[201]['state']);
     }
 
+    /**
+     * The mark is in the map's key only where it is set, so a series without it keeps the key it
+     * has and is not matched again, and a series with it gets a key of its own.
+     */
+    public function testTheMarkChangesOnlyTheKeyOfASeriesThatHasIt(): void
+    {
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->merge();
+        $plain = $this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key'];
+
+        $this->exec('UPDATE metadataprovider_titles SET order_randomized = 0');
+        self::assertSame(0, $this->rebuild(), 'A mark of false is no mark.');
+        self::assertSame($plain, $this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key']);
+
+        $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1');
+        $this->rebuild();
+        self::assertNotSame($plain, $this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key']);
+    }
+
+    /** A map's key starts with the version of the matcher that built it, so a map an older one built is found by its key. */
+    public function testTheKeyNamesTheVersionOfTheMatcherThatBuiltTheMap(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->merge();
+        $mark = 'v' . EpisodeMapBuilder::VERSION . ':';
+
+        self::assertSame($mark, $this->builder()->keyMark());
+        self::assertStringStartsWith($mark, Cast::toString($this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key']));
+        $repository = new EpisodeMapRepository($this->main, $this->logger, $this->factory);
+        self::assertSame([], $repository->seriesMatchedBefore($mark, 0, 10)->getValue());
+
+        $this->exec("UPDATE metadataprovider_titles SET episode_map_key = 'v1:" . str_repeat('0', 32) . "'");
+        self::assertSame([1], $repository->seriesMatchedBefore($mark, 0, 10)->getValue(), 'v1 is not v' . EpisodeMapBuilder::VERSION . ', and v1 is no start of v10.');
+        self::assertSame([], $repository->seriesMatchedBefore($mark, 1, 10)->getValue(), 'The list goes on after the series given.');
+    }
+
+    /** A test stands for an update: a matcher of a later version builds every map again, once, and its matches stay. */
+    public function testAMatcherOfALaterVersionBuildsEachMapAgainOnce(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->merge();
+        $this->exec("UPDATE metadataprovider_entry_matches SET updated_at = '2000-01-01 00:00:00'");
+        $later = new EpisodeMapBuilder(new EpisodeMapRepository($this->main, $this->logger, $this->factory), null, EpisodeMapBuilder::VERSION + 1);
+
+        $rebuilt = $later->rebuild([1]);
+
+        self::assertTrue($rebuilt->isSuccess(), $rebuilt->getMessage());
+        self::assertSame(0, $rebuilt->getValue(), 'The matcher answers as before, so no match is written.');
+        self::assertSame(['v' . (EpisodeMapBuilder::VERSION + 1) . ':'], array_values(array_unique(array_map(
+            static fn(array $row): string => strstr(Cast::toString($row['episode_map_key']), ':', true) . ':',
+            $this->rows('SELECT episode_map_key FROM metadataprovider_titles'),
+        ))), 'Both providers\' maps are of the later version.');
+        self::assertSame(0, $later->rebuild([1])->getValue());
+        self::assertSame([], $this->rows("SELECT media_entry_id FROM metadataprovider_entry_matches WHERE updated_at <> '2000-01-01 00:00:00'"));
+    }
+
     /** Only the aired order is the one TheTVDB doubts, so a DVD order or a person's answer of the same series stands. */
     public function testARandomizedSeriesKeepsItsOtherOrdersAndAPersonsAnswer(): void
     {
-        $this->provider(4, 'thetvdb', array_map(static fn(int $n): array => [$n <= 3 ? 1 : 2, $n <= 3 ? $n : $n - 3, $n], range(1, 6)));
+        $this->exec('DELETE FROM mediamanager_entries');
+        $this->provider(4, 'thetvdb', $this->numbered());
         $this->exec("UPDATE metadataprovider_titles SET order_randomized = 1, episode_order = 'dvd', episode_order_request = 'dvd'");
         $this->merge();
         self::assertSame('sure', $this->stored('thetvdb')[201]['state'], 'A DVD order is not the one doubted.');
@@ -279,6 +364,88 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         $this->rebuild();
 
         self::assertSame(['person', 'review'], [$this->stored('thetvdb')[201]['state'], $this->stored('thetvdb')[202]['state']]);
+    }
+
+    /**
+     * A file Sonarr lists is on the episode Sonarr has it on, and Sonarr numbers by TheTVDB's aired
+     * order, so on that order the match is sure though only its number speaks for it, and stays sure
+     * on an order TheTVDB marks randomized, while a file Sonarr does not list goes to review there
+     * when only its number speaks for it.
+     */
+    public function testAFileSonarrListsIsSureOnTheTvdbsAiredOrderWhereOnlyItsNumberSpeaksForIt(): void
+    {
+        $this->exec("UPDATE mediamanager_entries SET title = 'Another Title ' || media_entry_id, release_date = NULL");
+        $this->listInSonarr([101, 102, 103, 201, 202]);
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->exec("UPDATE metadataprovider_titles SET tvdb_id = 10, order_randomized = 1");
+        $this->merge();
+
+        $rows = $this->stored('thetvdb');
+        foreach ([101, 102, 103, 201, 202] as $entryId) {
+            self::assertSame('sure', $rows[$entryId]['state'], (string) $entryId);
+            self::assertContains('Sonarr', Cast::toStringList(json_decode(Cast::toString($rows[$entryId]['proofs_json']), true)), (string) $entryId);
+        }
+        self::assertSame('review', $rows[203]['state'], 'Sonarr does not list the file, so only its number speaks for it.');
+    }
+
+    /**
+     * A person's answer for a file Sonarr lists counts for nothing and stays in the database, set
+     * aside, while the match is the episode Sonarr has the file on, and it is the file's answer again
+     * once Sonarr no longer lists the file.
+     */
+    public function testAnAnswerForAFileSonarrListsIsSetAsideAndCountsAgainOnceSonarrNoLongerListsIt(): void
+    {
+        $this->listInSonarr([101, 102, 103, 201, 202, 203]);
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->exec('UPDATE metadataprovider_titles SET tvdb_id = 10');
+        $this->merge();
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'person', provider_id = '6', proofs_json = NULL, joined = 1 WHERE media_entry_id = 201");
+
+        self::assertGreaterThan(0, $this->rebuild());
+
+        $row = $this->stored('thetvdb')[201];
+        self::assertSame(['sure', '4', '["6"]'], [$row['state'], $row['provider_id'], $row['set_aside_answer_json']], 'Sonarr has the file on S02E01, the provider\'s 4th episode.');
+        self::assertSame(0, $this->rebuild(), 'A second build writes nothing.');
+        self::assertSame('["6"]', $this->stored('thetvdb')[201]['set_aside_answer_json']);
+
+        $this->exec('DELETE FROM mediamanager_files WHERE media_file_id = 201');
+        self::assertGreaterThan(0, $this->rebuild());
+
+        $row = $this->stored('thetvdb')[201];
+        self::assertSame(['person', '6', null], [$row['state'], $row['provider_id'], $row['set_aside_answer_json']], 'The answer counts again.');
+    }
+
+    /**
+     * A file Sonarr lists keeps Sonarr's episode title, air date, and plot in the merge, though its
+     * own file name names another episode, as a file Sonarr does not list then takes its file name's.
+     */
+    public function testTheMergeKeepsSonarrsTitleForAFileSonarrListsWhoseNameNamesAnotherEpisode(): void
+    {
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E01 - Paper Lanterns.mkv' WHERE id = 101");
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E02 - Paper Lanterns.mkv' WHERE id = 102");
+        $this->listInSonarr([101]);
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->merge();
+
+        $rows = $this->stored('themoviedb');
+        self::assertSame(['sure', '1'], [$rows[101]['state'], $rows[101]['provider_id']], 'Sonarr names it The Amber Gate.');
+        self::assertStringNotContainsString('Sonarr Differs', Cast::toString($rows[101]['proofs_json']));
+        self::assertSame([['name' => 'The Amber Gate', 'release_date' => '2024-01-01']], $this->rows('SELECT name, release_date FROM media_entries WHERE id = 101'));
+        self::assertStringContainsString('Sonarr Differs', Cast::toString($rows[102]['proofs_json']), 'Sonarr does not list this file, so its own file name is its evidence.');
+    }
+
+    /** @param list<int> $fileIds The files Sonarr lists, each the only file of the entry of the same id. */
+    private function listInSonarr(array $fileIds): void
+    {
+        foreach ($fileIds as $id) {
+            $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES ({$id}, 1, 'sonarr', '{$id}', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+    }
+
+    /** @return list<array{0: int, 1: int, 2: int}> The six episodes in two seasons of three, as the files number them. */
+    private function numbered(): array
+    {
+        return array_map(static fn(int $n): array => [$n <= 3 ? 1 : 2, $n <= 3 ? $n : $n - 3, $n], range(1, 6));
     }
 
     /** @return list<array{0: int, 1: int, 2: int}> */

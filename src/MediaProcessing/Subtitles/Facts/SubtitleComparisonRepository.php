@@ -191,17 +191,17 @@ class SubtitleComparisonRepository
     }
 
     /**
-     * Deletes the comparisons of one video's subtitles that used this reference, which a check of
-     * the reference against the speech asks for when it ends, so each is compared again with what
-     * the check found.
+     * Deletes the comparisons of one video's subtitles, which a check of any subtitle of the video
+     * against the speech asks for when it ends, because a subtitle the check found in sync may now
+     * be the reference of the others, and one the check found off may no longer be.
      *
      * @return Result<int> how many comparisons it deleted
      */
-    public function deleteWithReference(int $videoId, string $referenceKey): Result
+    public function deleteOfVideo(int $videoId): Result
     {
         return $this->runner->execute(
-            'DELETE FROM runtime.cache_subtitle_timing_comparisons WHERE video_file_id = :video AND reference_key = :reference',
-            [':video' => [$videoId, SQLITE3_INTEGER], ':reference' => [$referenceKey, SQLITE3_TEXT]],
+            'DELETE FROM runtime.cache_subtitle_timing_comparisons WHERE video_file_id = :video',
+            [':video' => [$videoId, SQLITE3_INTEGER]],
             __METHOD__,
             LogCategory::forClass(self::class),
         );

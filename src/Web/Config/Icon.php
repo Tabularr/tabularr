@@ -617,6 +617,9 @@ enum Icon: string
     /** Neutral information: hints and notes. */
     case StatusInfo = 'status-info';
 
+    /** A check that could not read what it looks at, so nobody knows whether its fault is there. */
+    case StatusNotChecked = 'status-not-checked';
+
     /** The help of one control, a thin ring that {@see \App\Web\Presenters\HelpIcon} draws. */
     case ControlHelp = 'control-help';
 
@@ -1197,10 +1200,10 @@ enum Icon: string
     case EpisodeOrder = 'episode-order';
 
     /** The .plexmatch Files panel of an Episode Matching card, which writes .plexmatch files beside a series' episodes. */
-    case EpisodeWayPlexmatch = 'episode-way-plexmatch';
+    case EpisodePlexmatchFiles = 'episode-plexmatch-files';
 
     /** The Files on Disk panel of an Episode Matching card, and a file with no episode number on it, which a rename gives the order's numbers. */
-    case EpisodeWayRename = 'episode-way-rename';
+    case EpisodeFilesOnDisk = 'episode-files-on-disk';
 
     /** Confirm a candidate as the title's match on a metadata provider. */
     case MatchConfirm = 'match-confirm';
@@ -1613,6 +1616,7 @@ enum Icon: string
             self::LogsPage          => 'fa-file-lines',
             self::ConfirmPrompt     => 'fa-circle-question',
             self::UnknownType       => 'fa-circle-question',
+            self::StatusNotChecked  => 'fa-circle-question',
 
             self::Health            => 'fa-heart-pulse',
 
@@ -1798,8 +1802,8 @@ enum Icon: string
             self::MatchConfirm      => 'fa-check',
             self::MatchNotOnProvider => 'fa-link-slash',
             self::EpisodeOrder => 'fa-list-ol',
-            self::EpisodeWayPlexmatch => 'fa-file-code',
-            self::EpisodeWayRename => 'fa-i-cursor',
+            self::EpisodePlexmatchFiles => 'fa-file-code',
+            self::EpisodeFilesOnDisk => 'fa-i-cursor',
             self::MetadataFieldOrder => 'fa-arrow-down-1-9',
             self::MetadataProviderSettings => 'fa-language',
             self::SearchMatch       => 'fa-magnifying-glass-arrow-right',

@@ -164,7 +164,10 @@ class SettingsStatusController
             // rather than showing zeroes. Sizes arrive pre-formatted, like dbSizeLabel
             // above, because the view renders strings and never builds a formatter of its
             // own.
-            'directorySizes'      => $this->directorySizeRows(),
+            'directorySizes'      => $this->directorySizeRows($directorySizesUnread),
+            // A report that is there but does not read is not a measurement still to come, so
+            // the section says it could not be read, as the Trash folder's Not checked row does.
+            'directorySizesUnread' => $directorySizesUnread,
             'healthSectionHtml'   => $this->renderHealthSection(),
             'updateCardHtml'      => $this->renderUpdateCard(),
         ]);
@@ -550,11 +553,16 @@ class SettingsStatusController
      * bar the table draws beside each row, so the trash at hundreds of gigabytes reads
      * without the numbers. The largest is 100 and an empty directory 0.
      *
+     * `$unread` is set true when the report is there but does not read, which is not the same
+     * as a report never written.
+     *
+     * @param-out bool $unread
      * @return array{measured_at: int, directories: list<array{key: string, label: string, path: string, sizeLabel: string, filesLabel: string, share: int}>}|null
      */
-    private function directorySizeRows(): ?array
+    private function directorySizeRows(?bool &$unread = null): ?array
     {
         $report = $this->directorySizeReport->read($problem);
+        $unread = $report === null && $problem !== null;
         Result::success($problem ?? '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
         if ($report === null) {
             return null;
@@ -599,13 +607,15 @@ class SettingsStatusController
      */
     private function renderHealthSection(?array $dismissOutcome = null, ?Result $note = null): string
     {
-        $issues = $this->systemHealth->issues();
+        $report = $this->systemHealth->report();
+        $issues = $report->issues;
         // What the last Update Webhooks did shows until another action says something, so a person
         // who left the page while its apps were asked reads each result when they come back.
         $note ??= $this->webhookPortMove->outcome();
 
         return $this->viewRenderer->render('partials/settings/status/health.php', [
-            'healthIssues'  => $issues,
+            'healthIssues'    => $issues,
+            'healthDismissed' => $report->dismissed,
             'bootErrorPath' => $this->bootErrorLog->path(),
             'bootErrorTail' => $this->bootErrorLog->tail(),
             // Handed over as the raw mtime. DateFormatter takes an int timestamp

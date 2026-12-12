@@ -23,7 +23,7 @@
     "hidden-line.css": {"kind": "component", "owns": ["hidden-line"]},
     "chip.css": {"kind": "component", "owns": ["chip"]},
     "diff-view.css": {"kind": "component", "owns": ["diff-view", "diff-kinds", "diff-kind", "cue-diff", "track-diff", "field-diff", "nfo-diff"]},
-    "change-list.css": {"kind": "component", "owns": ["change-list"]},
+    "change-list.css": {"kind": "component", "owns": ["change-list", "name-change"]},
     "compare.css": {"kind": "component", "owns": ["compare"]},
     "language-field.css": {"kind": "component", "owns": ["lang-field"]},
     "track-flag.css": {"kind": "component", "owns": ["track-flag"], "inputs": ["--track-flag-size"]},
@@ -296,7 +296,7 @@
   },
   "exceptions": [
     {"rule": "CO12", "class": "history-v-node", "file": "history-modal.css", "reason": "A node on the version history line, a circle in the color of its version rather than a label."},
-    {"rule": "CO12", "class": "pm-way__mark", "file": "provider-match.css", "reason": "The icon that leads a file without an episode number on an Episode Matching card, a circle edged in the accent, as a step's number is in step-progress, rather than a label."},
+    {"rule": "CO12", "class": "pm-unnumbered__mark", "file": "provider-match.css", "reason": "The icon that leads a file without an episode number on an Episode Matching card, a circle edged in the accent, as a step's number is in step-progress, rather than a label."},
     {"rule": "CO12", "class": "pm-step__num", "file": "provider-match.css", "reason": "The number of a step on the Metadata Matches overview, a circle edged in the accent on the suggested step, as a step's number is in step-progress, rather than a label."},
     {"rule": "CO12", "class": "setup-rail__num", "file": "setup.css", "reason": "The setup rail's step number, a circle that fills with a check mark once its step is set, as a step's number does in step-progress, rather than a label."},
     {"rule": "CO12", "class": "setup-check__mark", "file": "setup.css", "reason": "The setup checklist's mark, a circle that fills with a check mark once its part is set, as a step's number does in step-progress, rather than a label."},

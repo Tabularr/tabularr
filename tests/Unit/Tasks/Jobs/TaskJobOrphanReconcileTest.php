@@ -132,7 +132,7 @@ final class TaskJobOrphanReconcileTest extends TestCase
     }
 
     /** @param ?\Closure(): ProcessProbeTime $probeTimeOf */
-    private function repository(?\Closure $probeTimeOf = null): TaskJobLifecycleRepository
+    private function repository(?\Closure $probeTimeOf = null, ?\App\Core\Files\EndedOutputTemps $endedOutputs = null): TaskJobLifecycleRepository
     {
         $factory = new SqliteRunnerFactory();
         $logger = $this->spy;
@@ -150,6 +150,7 @@ final class TaskJobOrphanReconcileTest extends TestCase
             $this->closingRunUpdate($logger),
             self::createStub(\App\Tasks\Jobs\UnfinishedFirstScans::class),
             probeTimeOf: $probeTimeOf,
+            endedOutputs: $endedOutputs,
         );
     }
 
@@ -366,6 +367,22 @@ final class TaskJobOrphanReconcileTest extends TestCase
 
         self::assertSame('failed', $this->statusOf(2));
         self::assertStringContainsString('no longer running', $this->errorOf(2));
+    }
+
+    /**
+     * A worker that a signal or a crash ended never removed the output it was writing, as large
+     * as the file it was to replace, so the sweep that ends its run removes the outputs it was
+     * handed, once, and a second sweep that ends nothing removes nothing.
+     */
+    public function testAReapedRunsUnfinishedOutputsAreRemovedOnce(): void
+    {
+        $this->insertJob(2, 'running', self::DEAD_PID);
+        $outputs = $this->createMock(\App\Core\Files\EndedOutputTemps::class);
+        $outputs->expects($this->once())->method('removeOutputsOf')->with(self::DEAD_PID)->willReturn(1);
+        $this->repo = $this->repository(endedOutputs: $outputs);
+
+        self::assertSame(1, $this->sweep());
+        self::assertSame(0, $this->sweep(force: true));
     }
 
     /**

@@ -49,11 +49,12 @@ interface LoggerInterface
 
     /**
      * The full-fidelity write, which every level helper delegates to. `$subtype` is a
-     * ResultSubtype name or an exception class short name.
+     * ResultSubtype name or an exception class short name. `$chain` ties a warning's or an
+     * error's Events row to the rows its causes made, so a cause chain is one row.
      *
      * @param string|string[] $message
      */
-    public function log(LogLevel $level, string|array $message, ?string $category = null, ?string $origin = null, ?string $subtype = null): void;
+    public function log(LogLevel $level, string|array $message, ?string $category = null, ?string $origin = null, ?string $subtype = null, ?EventChain $chain = null): void;
 
     public function logThrowable(Throwable $e, bool $logToMain = true): void;
 

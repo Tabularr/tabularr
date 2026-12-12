@@ -29,6 +29,10 @@ Each item is a problem Tabularr checked for and found, with a sentence on what i
 
 A blue item is a reminder rather than a problem. It names a choice you may keep on purpose, such as using Tabularr without a password on a network you trust, or running an older version while a newer one is out, and you can dismiss it. The top bar's badge doesn't count a reminder as a problem: it counts the problems alone, and while only reminders are listed it shows their count in blue. The line under *Health* counts the reminders apart from the items that need attention.
 
+A gray item says that Tabularr could not check something, because a check could not read what it looks at, such as its record of the connections that stopped answering. Nobody knows then whether that problem is there, so the page never says that no problems were detected while a gray item is listed. Its link opens {page:Settings.Events}, which shows why the read failed, and the item goes away by itself once the read works again. While only gray items are listed, the top bar's badge shows their count in gray.
+
+The green line that says no problems were detected means that every check ran and found nothing. When you dismissed an item that is still there, the page says how many dismissed items it hides instead, because a dismissed item is still a problem.
+
 The checks cover, among others:
 
 - A library folder that doesn't exist, that Windows doesn't let Tabularr open, or that can't be read or written to.
@@ -38,7 +42,7 @@ The checks cover, among others:
 - An update feed whose signature doesn't check out.
 - A newer release of Tabularr, as a reminder that names the new version and the one you run. Its link opens the release notes on the website in a new tab. A dismissed reminder comes back when a still newer release is found, and it goes away once you install the update.
 - A task that failed or finished with errors, and one that failed only because a server on the internet didn't answer.
-- The trash or [Staged Files](../tasks/staged-files.md) past the size you set on {page:Settings.Trash} and {page:Settings.Tasks}.
+- The trash or [Staged Files](../tasks/staged-files.md) past the size you set on {page:Settings.Trash} and {page:Settings.Tasks}. Until the trash is measured, its item is gray, and its link opens *Storage*, where *Measure Now* measures it.
 - A media tool that doesn't work, and one of Tabularr's own folders it can't write to.
 - One of Tabularr's own folders where it can add files but can't delete them. The item names the folder and says what that stops there, such as that backups older than the number you chose to keep are never removed, so the folder keeps growing until the disk is full.
 - No sign-in while Tabularr is open to the local network, and a proxy in front of it that isn't trusted.
@@ -65,6 +69,8 @@ Some items can be dismissed, and a dismissed item comes back if the problem happ
 | Folders Measured | When the folder sizes were last measured |
 
 Folder sizes aren't live. {task:aa11a5b7} measures them on its daily schedule, and *Measure Now* runs {task:82ba9f5d} right away without deleting anything.
+
+When Tabularr cannot read the last measurement, the *Trash* tile and the line under the tiles say that it could not be read, and *Measure Now* measures the folders again. {page:Settings.Events} shows why the read failed.
 
 ## Version
 

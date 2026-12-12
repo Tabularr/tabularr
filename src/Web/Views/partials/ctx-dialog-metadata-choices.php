@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
+use App\Web\Presenters\EpisodeMatchingPlace;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\MetadataChoicesDialog;
 use App\Web\Presenters\ModalArt;
@@ -13,6 +14,11 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * Metadata Choices of one title or of a selection.
+ *
+ * The Episode Order of one series is no field: it shows the order Tabularr numbers the series by,
+ * beside Open in Episode Matching, which opens the series' card there in the same tab, because a
+ * series' order is changed only on its card. A series that no view of Episode Matching lists shows
+ * why under it in place of the button. A selection keeps an Episode Order field for all its series.
  *
  * Each field posts its choice, and a touched one draws What Changes again with the line under each
  * field. The last line of the body says once where the defaults come from, which the lines leave out. Save waits until something differs. app/metadata-choices sets every field to Use Default and
@@ -54,11 +60,35 @@ $art = ($art ?? null) instanceof ModalArt ? $art : null;
             <input type="hidden" name="title_ids" value="<?= ViewEscape::escape(implode(',', $dialog->titleIds)) ?>">
             <div class="modal-body">
                 <div class="modal-form-grid modal-form-grid--described">
-                    <?php foreach ($dialog->fields as $field):
-                        $choiceAttribute = 'data-metadata-choice';
-                        $choiceValue = $choiceName = $field['part'];
-                        require __DIR__ . '/metadata-choice-field.php';
-                    ?>
+                    <?php foreach ($dialog->fields as $field): ?>
+                        <?php if (isset($field['shown'])): ?>
+                            <?php // The episode order of one series is shown, not set, beside the button that opens its card.?>
+                            <div class="field modal-form-row">
+                                <div class="modal-form-key">
+                                    <span class="modal-form-label"><?= ViewEscape::escape($field['label']) ?></span>
+                                    <?php if ($field['description'] !== ''): ?>
+                                        <p class="modal-form-desc"><?= ViewEscape::escape($field['description']) ?></p>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="modal-form-control">
+                                    <div class="metadata-choices-order">
+                                        <span><?php if ($field['shown']['name'] === ''): ?><?= ViewEscape::escape(MetadataChoicesDialog::NO_ORDER) ?><?php else: ?><span class="option-name"><?= ViewEscape::name($field['shown']['name']) ?></span><?= $field['shown']['from'] !== '' ? ' (' . ViewEscape::escape($field['shown']['from']) . ')' : '' ?><?php endif; ?></span>
+                                        <?php if ($field['shown']['url'] !== ''): ?>
+                                            <a class="btn btn--sm" href="<?= ViewEscape::escape($field['shown']['url']) ?>" data-tooltip="<?= ViewEscape::escape($field['shown']['tooltip']) ?>"><?= Icon::EpisodeOrder->html('button-icon') ?><?= ViewEscape::escape(EpisodeMatchingPlace::LABEL) ?></a>
+                                        <?php endif; ?>
+                                    </div>
+                                    <?php if ($field['shown']['why'] !== ''): ?>
+                                        <p class="field-help"><?= ViewEscape::escape($field['shown']['why']) ?></p>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        <?php else: ?>
+                            <?php
+                            $choiceAttribute = 'data-metadata-choice';
+                            $choiceValue = $choiceName = $field['part'];
+                            require __DIR__ . '/metadata-choice-field.php';
+                            ?>
+                        <?php endif; ?>
                     <?php endforeach; ?>
                 </div>
                 <section class="metadata-choices-changes" aria-labelledby="metadata-choices-changes-heading">

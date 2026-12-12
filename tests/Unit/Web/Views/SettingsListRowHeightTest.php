@@ -109,6 +109,7 @@ final class SettingsListRowHeightTest extends TestCase
         'partials/review-matches-compare.php',
         'partials/review-matches-order-changes.php',
         'partials/review-matches-wrong.php',
+        'partials/server-shows-wrong-modal.php',
         'partials/set-episode-order/episodes.php',
         'partials/set-episode-order/several.php',
         'partials/subtitle-preview.php',

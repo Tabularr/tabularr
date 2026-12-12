@@ -59,10 +59,12 @@ final class StyleWhenQueryBuilderTest extends TestCase
     #[DataProvider('pageRules')]
     public function testARuleReadsNoTableWhole(string $source, string $field, string $operator, string $value): void
     {
-        // A list element is read through json_each, which is the one row's own list.
+        // A list element is read through json_each, which is the one row's own list, and the
+        // constant row is the one row a SELECT without a FROM gives, such as the one that reads the
+        // saved Metadata Priority once for a person rule, so neither reads a table.
         $scans = array_filter(
             $this->plan([self::rule($source, $field, $operator, $value)]),
-            static fn(string $step): bool => str_starts_with($step, 'SCAN ') && !str_starts_with($step, 'SCAN _jl '),
+            static fn(string $step): bool => str_starts_with($step, 'SCAN ') && !str_starts_with($step, 'SCAN _jl ') && $step !== 'SCAN CONSTANT ROW',
         );
 
         self::assertSame([], array_values($scans));

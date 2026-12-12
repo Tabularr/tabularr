@@ -17,6 +17,8 @@ use App\Core\Logging\LogThreshold;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\Result;
 use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\LanguageMatcher;
+use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\FileUse\FileUseCause;
@@ -29,12 +31,19 @@ use App\Library\Scanner\FilmDiscTrees;
 use App\Library\Scanner\FilmFileRoleParser;
 use App\Library\Services\LiveFileRegistrar;
 use App\Library\TitleTags\TitleTagPolicyService;
+use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\DetailedMediaInfoField;
+use App\MediaInfo\DetailedMediaInfoNeed;
+use App\MediaInfo\Models\MediaInfoAudio;
+use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\FilterEvaluator;
+use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
+use App\Tasks\Batch\DetailedMediaInfoCheck;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Processors\BatchItemProcessor;
@@ -402,10 +411,14 @@ final class BatchItemProcessorTest extends TestCase
  *
      * @param list<FileUseProbe> $probes
  */
-    private function runCheckItem(RunOptions $runOptions, array $probes, string $path, bool $leavesDiscTreesWhole = false, string $titlePath = '', ?ProcessorInterface $processor = null, bool $filterPasses = true, bool $taskEvaluatesFilters = false, ?\App\Tasks\Batch\DetailedMediaInfoCheck $detailedMediaInfoCheck = null): ?ProcessOutcome
+    private function runCheckItem(RunOptions $runOptions, array $probes, string $path, bool $leavesDiscTreesWhole = false, string $titlePath = '', ?ProcessorInterface $processor = null, bool $filterPasses = true, bool $taskEvaluatesFilters = false, ?\App\Tasks\Batch\DetailedMediaInfoCheck $detailedMediaInfoCheck = null, ?FilterEvaluator $filterEvaluator = null): ?ProcessOutcome
     {
-        $filter = self::createStub(FilterEvaluator::class);
-        $filter->method('passesFilters')->willReturn($filterPasses);
+        $filter = $filterEvaluator;
+        if ($filter === null) {
+            $filter = self::createStub(FilterEvaluator::class);
+            $filter->method('passesFilters')->willReturn($filterPasses);
+            $filter->method('detailedMediaInfoNeed')->willReturn(DetailedMediaInfoNeed::none());
+        }
 
         $reflection = new \ReflectionClass(BatchItemProcessor::class);
         /** @var BatchItemProcessor $instance */
@@ -460,6 +473,128 @@ final class BatchItemProcessorTest extends TestCase
             $check->expects(self::once())->method('outcomeFor')->willReturn($waits);
 
             self::assertSame($waits, $this->runCheckItem($this->checkUseConfig(checkUse: false), [], $file, detailedMediaInfoCheck: $check));
+        } finally {
+            @unlink($file);
+        }
+    }
+
+    /**
+     * Claims audit 2026-12-12, finding 11: a run's File Filters read the stored MediaInfo, and a
+     * fast read stores a DTS-HD Master Audio track as plain DTS with no commercial name. A filter
+     * for DTS-HD Master Audio must not leave such a file out as one the filter excluded, because
+     * nobody knows yet that it is not one. It waits for its Detailed MediaInfo, which the run names.
+     */
+    public function testAFileAFilterWouldLeaveOutOnlyByAFastReadWaitsForItsDetailedMediaInfo(): void
+    {
+        $file = $this->createTemporaryFile('bip', 'bip.tmp');
+        try {
+            $runOptions = self::createStub(RunOptions::class);
+            $runOptions->method('isCheckFileUse')->willReturn(false);
+            $runOptions->method('getFilters')->willReturn(['mediainfo:Audio.Format_Commercial_IfAny=DTS-HD Master Audio']);
+            $runOptions->method('isStartedByPersonOrSchedule')->willReturn(true);
+            $service = self::createStub(MediaInfoService::class);
+            $service->method('getMediaInfoWithInMemoryFallback')->willReturn(Result::successWithObject(new MediaInfoRecord(audioTracks: [new MediaInfoAudio(format: 'DTS')])));
+            $service->method('bringStoredUpToDate')->willReturn(Result::successWithBool(false));
+            $repository = self::createStub(MediaInfoRepository::class);
+            $repository->method('fastReadTracks')->willReturn(Result::successWithArray([
+                'audio' => [['format' => 'DTS', 'format_commercial_if_any' => '', 'channel_layout' => '', 'service_kind' => '']],
+                'video' => [],
+                'unreadable' => false,
+            ]));
+            $config = self::createStub(Config::class);
+            $config->method('settingString')->willReturn('after');
+            $check = new DetailedMediaInfoCheck($config, $runOptions, $repository, $service, new ResultHandler($this->silentLogger()), $this->silentLogger());
+            $filters = new FilterEvaluator($runOptions, $service, $this->silentLogger(), new ResultHandler($this->silentLogger()), new LanguageMatcher(new LanguageUtils()));
+
+            $outcome = $this->runCheckItem($runOptions, [], $file, detailedMediaInfoCheck: $check, filterEvaluator: $filters);
+
+            self::assertInstanceOf(ProcessOutcome::class, $outcome);
+            self::assertNotSame(FileReport::REASON_FILTERED, $outcome->report?->summary, 'Only a fast read says the track is not DTS-HD Master Audio.');
+            self::assertTrue($outcome->isDeferred());
+            self::assertSame(DetailedMediaInfoCheck::STILL_BEING_READ, $outcome->report?->summary);
+        } finally {
+            @unlink($file);
+        }
+    }
+
+    /**
+     * A file a filter lets in only by what a fast read stored waits too, such as a filter that keeps
+     * every track but DTS-HD Master Audio and a DTS track a fast read did not open, because the task
+     * would otherwise act on a file the filter is there to keep out.
+     */
+    public function testAFileAFilterLetsInOnlyByAFastReadWaitsForItsDetailedMediaInfo(): void
+    {
+        $file = $this->createTemporaryFile('bip', 'bip.tmp');
+        try {
+            $runOptions = self::createStub(RunOptions::class);
+            $runOptions->method('isCheckFileUse')->willReturn(false);
+            $runOptions->method('getFilters')->willReturn(['mediainfo:Audio.Format_Commercial_IfAny!=DTS-HD Master Audio']);
+            $runOptions->method('isStartedByPersonOrSchedule')->willReturn(true);
+            $service = self::createStub(MediaInfoService::class);
+            $service->method('getMediaInfoWithInMemoryFallback')->willReturn(Result::successWithObject(new MediaInfoRecord(audioTracks: [new MediaInfoAudio(format: 'DTS')])));
+            $service->method('bringStoredUpToDate')->willReturn(Result::successWithBool(false));
+            $repository = self::createStub(MediaInfoRepository::class);
+            $repository->method('fastReadTracks')->willReturn(Result::successWithArray([
+                'audio' => [['format' => 'DTS', 'format_commercial_if_any' => '', 'channel_layout' => '', 'service_kind' => '']],
+                'video' => [],
+                'unreadable' => false,
+            ]));
+            $config = self::createStub(Config::class);
+            $config->method('settingString')->willReturn('after');
+            $check = new DetailedMediaInfoCheck($config, $runOptions, $repository, $service, new ResultHandler($this->silentLogger()), $this->silentLogger());
+            $filters = new FilterEvaluator($runOptions, $service, $this->silentLogger(), new ResultHandler($this->silentLogger()), new LanguageMatcher(new LanguageUtils()));
+
+            $outcome = $this->runCheckItem($runOptions, [], $file, detailedMediaInfoCheck: $check, filterEvaluator: $filters);
+
+            self::assertInstanceOf(ProcessOutcome::class, $outcome, 'Only a fast read says the track is not DTS-HD Master Audio, so the task may not act on the file yet.');
+            self::assertTrue($outcome->isDeferred());
+            self::assertSame(DetailedMediaInfoCheck::STILL_BEING_READ, $outcome->report?->summary);
+        } finally {
+            @unlink($file);
+        }
+    }
+
+    /**
+     * A run nobody watches reads the file in detail when a filter on a fast-read field fails it,
+     * and the filters then judge the detailed row: a file that passes goes on, and one that still
+     * fails is excluded.
+     */
+    public function testAFileReadInDetailForTheFiltersIsJudgedAgainByThem(): void
+    {
+        $file = $this->createTemporaryFile('bip', 'bip.tmp');
+        try {
+            foreach ([[[false, true], null], [[false, false], FileReport::REASON_FILTERED]] as [$verdicts, $expected]) {
+                $filters = self::createStub(FilterEvaluator::class);
+                $filters->method('passesFilters')->willReturnOnConsecutiveCalls(...$verdicts);
+                $filters->method('detailedMediaInfoNeed')->willReturn(DetailedMediaInfoNeed::ofEveryTrack(DetailedMediaInfoField::AudioFormat));
+                $check = $this->createMock(DetailedMediaInfoCheck::class);
+                $check->expects(self::once())->method('outcomeForNeed')->willReturn(null);
+                $check->method('outcomeFor')->willReturn(null);
+
+                $outcome = $this->runCheckItem($this->checkUseConfig(checkUse: false), [], $file, detailedMediaInfoCheck: $check, filterEvaluator: $filters);
+
+                self::assertSame($expected, $outcome?->report?->summary);
+            }
+        } finally {
+            @unlink($file);
+        }
+    }
+
+    /** A filter on no field a fast read can get wrong excludes the file without asking about its Detailed MediaInfo. */
+    public function testAFilterOnAnotherFieldExcludesTheFileAtOnce(): void
+    {
+        $file = $this->createTemporaryFile('bip', 'bip.tmp');
+        try {
+            $filters = self::createStub(FilterEvaluator::class);
+            $filters->method('passesFilters')->willReturn(false);
+            $filters->method('detailedMediaInfoNeed')->willReturn(DetailedMediaInfoNeed::none());
+            $check = $this->createMock(DetailedMediaInfoCheck::class);
+            $check->expects(self::never())->method('outcomeForNeed');
+            $check->expects(self::never())->method('outcomeFor');
+
+            $outcome = $this->runCheckItem($this->checkUseConfig(checkUse: false), [], $file, detailedMediaInfoCheck: $check, filterEvaluator: $filters);
+
+            self::assertSame(FileReport::REASON_FILTERED, $outcome?->report?->summary);
         } finally {
             @unlink($file);
         }

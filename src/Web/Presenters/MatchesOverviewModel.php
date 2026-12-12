@@ -175,8 +175,10 @@ final readonly class MatchesOverviewModel
             new MatchesCount($switch, 'series is shown by a media server in an order that does not match every file, while the server offers one that does.', 'series are shown by a media server in an order that does not match every file, while the server offers one that does.', MatchesTone::Wait),
             new MatchesCount($needs, 'series has files a media server shows as the wrong episode, and no other order the server offers matches every file.', 'series have files a media server shows as the wrong episode, and no other order the server offers matches every file.', MatchesTone::Wait),
         ];
+        // Tabularr checks which episodes a server shows wrong, and knows a file is shown right only where
+        // the server shows the ID a proved match names, which only a series' card counts, so the step
+        // claims no episode right and fills no bar for them.
         $shown = array_sum(array_column($figures->servers, 'shown'));
-        $right = max(0, $shown - $figures->wrongFiles);
         [$suggestion, $opens] = self::firstSuggestion([
             [$switch, ['Set the order that matches every file on the media server that shows the series in another order.', 'Set the order that matches every file on the media servers that show the ' . CountFormatter::format($switch) . ' series in another order.'], [ReviewMatchesQuery::WRONG, EpisodeOrderGroup::Switch->value]],
             [$needs, ['Look at the series whose files a media server shows as the wrong episode.', 'Look at the ' . CountFormatter::format($needs) . ' series whose files a media server shows as the wrong episode.'], [ReviewMatchesQuery::WRONG, EpisodeOrderGroup::Needs->value]],
@@ -186,9 +188,9 @@ final readonly class MatchesOverviewModel
             MatchesArea::Servers,
             $counts,
             [],
-            $shown > 0 ? [[$right, 'accent']] : [],
+            [],
             $shown,
-            CountFormatter::format($right) . ' of ' . CountFormatter::format($shown) . ' episodes on your media servers ' . ($shown === 1 ? 'is the right one.' : 'are the right ones.'),
+            'Your media servers show ' . CountFormatter::format(min($figures->wrongFiles, $shown)) . ' of their ' . CountFormatter::withNoun($shown, 'episode', 'episodes') . ' as the wrong episode or as no episode.',
             self::serversSentence($figures->servers),
             $suggestion,
             ['series', 'series'],

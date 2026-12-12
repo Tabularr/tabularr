@@ -235,6 +235,8 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
     public function testAPlanOnAServerThatNumbersByFileCountsFromAFreshCopyOfTheProvidersOrder(): void
     {
         $this->byFileSeries();
+        // Sonarr manages none of these files, so Tabularr is sure of no episode a match does not prove.
+        $this->exec('DELETE FROM mediamanager_files');
         $asked = [];
         $fetch = self::createStub(EpisodeOrderFetch::class);
         $fetch->method('fetch')->willReturnCallback(function (int $titleId, mixed $notRead = null, ?ExternalIdScheme $only = null) use (&$asked): Result {
@@ -253,7 +255,8 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertSame([[1, ExternalIdScheme::Tvdb]], $asked, 'The provider the server reads the series from is asked once.');
         self::assertSame('tvdb://v2', $fresh->of()[1]->then?->guid, 'S01E02 is counted from the order TVDB lists now.');
         self::assertSame(['S02E01', 'S02E02'], self::unlistedFiles($fresh));
-        self::assertSame("Tabularr cannot tell where 2 files go in TVDB's DVD order, because TVDB lists no episode for them in that order.", $fresh->unlistedText());
+        self::assertSame("Tabularr cannot tell where 2 files go in TVDB's DVD order, because TVDB lists no episode for them in that order."
+            . " Tabularr cannot check whether 2 files show the right episode in TVDB's DVD order, because Tabularr is not sure which episode they hold. The Choose Episodes button on the series' card under Episode Matching opens such files.", $fresh->unlistedText(), 'The two listed files have no match, so no ID was compared for them.');
     }
 
     /** An order Tabularr could not fetch again tells no file's place, whatever an older copy says, and says why. */
@@ -270,10 +273,39 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertSame("Tabularr cannot tell where 4 files go in TVDB's DVD order, because Tabularr could not fetch that order from TVDB. TVDB did not answer.", $plan->unlistedText());
     }
 
-    /** The series on a server that numbers each file by its name, read from TVDB, whose stored DVD order lists S01E01 alone. */
-    private function byFileSeries(): void
+    /**
+     * 519 16 FRESH-FETCH-BLAMES-THE-WRONG-PROVIDER: where no episode of the server names TMDB or TVDB,
+     * Tabularr does not know which provider the server reads the series from, so it fetches the orders
+     * of both, and the note named the provider the series is counted from beside the error of the
+     * other (lab guest 1166, 2026-12-11: "could not fetch that order from TMDB. TVDB could not be
+     * reached"). It names the provider whose error it shows.
+     */
+    public function testAPlanThatCannotTellWhichProviderTheServerReadsFromNamesTheProviderThatFailed(): void
     {
-        $this->readFrom(2, 'plex', 'tvdb_id');
+        $this->byFileSeries('imdb_id');
+        $this->counted('themoviedb', 'dvd', '', 1);
+        $asked = [];
+        $fetch = self::createStub(EpisodeOrderFetch::class);
+        $fetch->method('fetch')->willReturnCallback(static function (int $titleId, mixed $notRead = null, ?ExternalIdScheme $only = null) use (&$asked): Result {
+            $asked[] = $only;
+
+            return $only === ExternalIdScheme::Tmdb ? Result::successWithArray(['TMDB']) : Result::dependencyFailure('TVDB did not answer.');
+        });
+        $this->providerOrders = $fetch;
+
+        $plan = $this->dvdPlan(fresh: true);
+
+        self::assertSame(
+            "Tabularr cannot tell where 4 files go in TMDB's DVD order, because Tabularr does not know whether the server reads this series from TMDB or TVDB, and could not fetch the orders from TVDB. TVDB did not answer.",
+            $plan->unlistedText(),
+        );
+        self::assertSame([ExternalIdScheme::Tmdb, ExternalIdScheme::Tvdb], $asked, 'Each provider is asked on its own, so a failure is known to be its own.');
+    }
+
+    /** The series on a server that numbers each file by its name, read from TVDB, whose stored DVD order lists S01E01 alone. */
+    private function byFileSeries(string $idColumn = 'tvdb_id'): void
+    {
+        $this->readFrom(2, 'plex', $idColumn);
         $this->orders->numbersByFile = true;
         $this->orders->offered = JellyfinFamilyItemMapper::offeredOrders(false);
         $now = self::NOW;

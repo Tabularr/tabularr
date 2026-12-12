@@ -25,13 +25,15 @@ use Override;
  * Delegates pending media-server reads to their scoped runner, and reads again each series whose
  * new episode order a media server did not show yet when Set Episode Order set it.
  *
- * Such a series is read 1, 5, and 15 minutes after its change, and a person who sets a few series
+ * Such a series is read 5 and 15 minutes after its change, and 1 minute after it where Set Episode
+ * Order stopped before its own reads, and a person who sets a few series
  * one after another leaves reads that fall due a minute or two apart. A run that has read the
  * series due now and still has one to read later waits in the queue through {@see RunWait} and
  * looks again as the same run when the next read falls due, so the task history keeps one row for
  * the whole wait rather than a row for each read. While it waits, the background duty starts no
  * other run of the task, so the run also looks again when the next titles fall due, if that comes
- * first, and reads them.
+ * first, and reads them, and the duty wakes it sooner when a new change adds a read that falls due
+ * before the run would look.
  */
 #[ReadsConnections]
 final class FinishMediaServerReadsSystemTask implements ExecutableTask
@@ -91,7 +93,17 @@ final class FinishMediaServerReadsSystemTask implements ExecutableTask
         }
         $titles = $this->runner->nextStart();
         $at = max(time(), $titles === null ? $series : min($series, $titles));
-        $time = $this->dateFormatters->create()->dateAndTime($at)['time'] ?? date('H:i', $at);
-        $this->runWait->waitUntil($at, 'A media server does not show a series in its new episode order yet, so this run looks again at ' . $time . '.');
+        $this->runWait->waitUntil($at, self::waitLine($this->dateFormatters, $at));
+    }
+
+    /**
+     * What the row of a run that waits says: that a media server does not show a series in its new
+     * order yet, and when the run looks again, in the person's time format.
+     */
+    public static function waitLine(DateFormatterFactory $dateFormatters, int $at): string
+    {
+        $time = $dateFormatters->create()->dateAndTime($at)['time'] ?? date('H:i', $at);
+
+        return 'A media server does not show a series in its new episode order yet, so this run looks again at ' . $time . '.';
     }
 }

@@ -289,6 +289,29 @@ final class FilterSqlCompilerTest extends TestCase
         self::assertNotContains($this->path('deleted.mkv'), $this->kept(['mediainfo:Video.Format=HEVC']));
     }
 
+    /**
+     * A file whose stored MediaInfo is a fast read is kept by a condition on a field a fast read can
+     * get wrong, such as a DTS track a fast read did not open, which may be DTS-HD Master Audio,
+     * because the run decides it by its Detailed MediaInfo and the SQL cannot. A file read in detail
+     * with the same tracks is left out, and so is a fast read under a condition on a field a fast
+     * read stores as the detailed read does.
+     */
+    public function testAFastReadFileIsKeptByAConditionOnAFieldAFastReadCanGetWrong(): void
+    {
+        $fast = $this->seedFile('fast-dts.mkv');
+        $this->insert('mediainfo_general_tracks', ['media_file_id' => $fast, 'source_mtime' => 1, 'source_size' => 1000, 'parse_speed' => '0']);
+        $this->insert('mediainfo_audio_tracks', ['media_file_id' => $fast, 'format' => 'DTS', 'format_commercial_if_any' => '']);
+        $detailed = $this->seedFile('detailed-dts.mkv');
+        $this->insert('mediainfo_general_tracks', ['media_file_id' => $detailed, 'source_mtime' => 1, 'source_size' => 1000, 'parse_speed' => '1']);
+        $this->insert('mediainfo_audio_tracks', ['media_file_id' => $detailed, 'format' => 'DTS', 'format_commercial_if_any' => '']);
+
+        $kept = $this->kept(['mediainfo:Audio[*].Format_Commercial_IfAny=DTS-HD Master Audio']);
+
+        self::assertContains($this->path('fast-dts.mkv'), $kept, 'Only a fast read says the track is not DTS-HD Master Audio.');
+        self::assertNotContains($this->path('detailed-dts.mkv'), $kept, 'The control: a detailed read says so for sure.');
+        self::assertNotContains($this->path('fast-dts.mkv'), $this->kept(['mediainfo:Audio[*].Language=fr']), 'A fast read stores the language as the detailed read does.');
+    }
+
     /** A task's own query narrowed by the filter keeps the rows both select. */
     public function testATaskQueryNarrowedByTheFilterKeepsTheRowsBothSelect(): void
     {

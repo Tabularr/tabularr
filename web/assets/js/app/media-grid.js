@@ -392,6 +392,13 @@ export function layoutCut(ops, room) {
 const ownWidthBar = (op) => op.t === "shape" && isOwnWidthBar(/** @type {{kind: string}} */ (op));
 
 /**
+ * The ops a cell's ellipsis can fall on: a text, which it cuts, and a flag, an icon, or a mask,
+ * whose place it takes, as an image's in a table cell. A box, a shape, a link, or a tip is not
+ * cut by it.
+ */
+const ELLIPSIS_TAKES = new Set(["text", "img", "glyph", "mask"]);
+
+/**
  * The least room a compiled cell needs for layoutCut() to cut nothing, so a column that gives
  * it this room plus the cell's padding shows it whole. Under Number and Above Number under a
  * number need only the number's width, because the bar is drawn as wide as the room left, and
@@ -3387,21 +3394,42 @@ export class MediaGrid {
             ctx.rect(clipLeft, y, x + width - clipLeft, this.rowHeight - 1);
             ctx.clip();
         }
+        // A cell whose text runs past its right edge ends with an ellipsis, as a table cell's
+        // `text-overflow: ellipsis` ends it. The text op the ellipsis falls in is cut, so the
+        // ellipsis stands right after the last text that fits, even where the edge falls on a
+        // space or a divider between two values. A flag, an icon, or a mask the ellipsis falls on
+        // gives its place to the ellipsis, as an image in a table cell does, and no op after the
+        // ellipsis is drawn.
+        const room = right - left;
+        const ellipsis = layoutCut(layout.ops.filter((op) => op.t === "text"), room) ? this.measure(root.font, "\u2026") : 0;
         // The crumb's box is painted under its text, and the text inside it takes the hover color.
         const lit = crumb && layout.ops.includes(crumb.op) ? crumb : null;
         if (lit) {
             this.drawBox({t: "rect", x: 0, w: lit.op.w, h: lit.op.h, radius: lit.op.radius, fill: lit.background}, left + lit.op.x, mid);
         }
+        const ellipsisColor = dimmed ? this.colors.dimmed.color : root.color;
         for (const op of layout.ops) {
             const opX = left + op.x;
-            if (opX >= right) {
+            const cut = ellipsis > 0 && ELLIPSIS_TAKES.has(op.t) && opX + (op.w ?? 0) > right - ellipsis;
+            if (opX >= right && !cut) {
                 break;
             }
             if (op.t === "text") {
                 const inCrumb = lit !== null && op.x >= lit.op.x && op.x < lit.op.x + (lit.op.w || 0);
                 const ink = op.ink && inkState > 0 ? this.probe.ink(context, op.ink, inkState) : op.color || root.color;
                 const color = inCrumb ? lit.color : dimmed && op.color === root.color ? this.colors.dimmed.color : ink;
-                this.drawText(op, color, opX, mid, right, struck === true || (struck === "plain" && !op.boxed));
+                const shown = this.drawText(op, color, Math.min(opX, right), mid, right, struck === true || (struck === "plain" && !op.boxed), cut);
+                if (cut && shown === "") {
+                    this.drawEllipsis(root.font, ellipsisColor, opX, mid, right);
+                }
+            } else if (cut) {
+                this.drawEllipsis(root.font, ellipsisColor, opX, mid, right);
+            }
+            if (cut) {
+                break;
+            }
+            if (op.t === "text") {
+                continue;
             } else if (op.t === "rect") {
                 this.drawBox(op, opX, mid);
             } else if (op.t === "shape") {
@@ -3498,8 +3526,11 @@ export class MediaGrid {
      * @param {number} mid
      * @param {number} right
      * @param {boolean} [struck] whether a line runs through the text
+     * @param {boolean} [cut] whether the cell's ellipsis falls in this op, which is then cut to
+     *     leave room for the ellipsis even where its text fits
+     * @returns {string} what was drawn, "" when not one letter fits
      */
-    drawText(op, color, x, mid, right, struck = false) {
+    drawText(op, color, x, mid, right, struck = false, cut = false) {
         const ctx = this.ctx;
         const font = /** @type {string} */ (op.font);
         const text = /** @type {string} */ (op.s);
@@ -3507,7 +3538,7 @@ export class MediaGrid {
         ctx.fillStyle = color;
         const available = Math.floor(right - x);
         let shown = text;
-        if ((op.w ?? 0) > available) {
+        if (cut || (op.w ?? 0) > available) {
             if (op.fitWidth !== available) {
                 op.fitWidth = available;
                 op.fitText = this.fit(font, text, available);
@@ -3530,6 +3561,27 @@ export class MediaGrid {
                 ctx.stroke();
             }
         }
+        return shown;
+    }
+
+    /**
+     * Draws a cell's ellipsis alone, where the edge falls on a part of the cell that not one
+     * letter of fits beside it, as a divider between two values or a flag. It stands where that
+     * part starts, right after what was drawn before it, or as far right as it fits.
+     *
+     * @param {string} font the cell's own font, which a table cell's ellipsis takes
+     * @param {string} color the cell's own text color
+     * @param {number} x where the part starts
+     * @param {number} mid
+     * @param {number} right
+     */
+    drawEllipsis(font, color, x, mid, right) {
+        const ctx = this.ctx;
+        const width = this.measure(font, "…");
+        this.setFont(font);
+        ctx.fillStyle = color;
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText("…", Math.min(x, right - width), mid + this.baseline(font, 0));
     }
 
     /**

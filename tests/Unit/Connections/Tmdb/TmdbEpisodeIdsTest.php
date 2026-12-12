@@ -40,6 +40,22 @@ final class TmdbEpisodeIdsTest extends TestCase
         self::assertStringContainsString('external_source=tvdb_id', $http->sent[0]['url']);
     }
 
+    /**
+     * A TheTVDB episode TMDB links to two episodes of the series is no link, so the match of a file
+     * Sonarr manages waits for a person rather than take either one (owner, 2026-12-12).
+     */
+    public function testAnIdTmdbLinksToTwoEpisodesOfTheSeriesNamesNone(): void
+    {
+        $http = TmdbFixtures::client([
+            self::answer('{"tv_episode_results":[{"id":63056,"show_id":1399},{"id":63057,"show_id":1399}]}'),
+            self::answer('{"tv_episode_results":[{"id":63056,"show_id":1399},{"id":63056,"show_id":1399},{"id":70001,"show_id":555}]}'),
+        ]);
+
+        $answers = $this->episodes($http)->episodeIds($this->connection(), [['seriesId' => '1399', 'episodeId' => '9'], ['seriesId' => '1399', 'episodeId' => '10']], new MetadataProviderPass());
+
+        self::assertSame(['', '63056'], array_map(static fn($answer): string => $answer->getValue(), $answers), 'The one episode named twice is one link.');
+    }
+
     public function testAFailureIsAnsweredForItsOwnId(): void
     {
         $http = TmdbFixtures::client([self::answer('{"status_code":34}', 404), self::answer('{"tv_episode_results":[{"id":7,"show_id":1}]}')]);

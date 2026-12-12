@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Kernel\Definitions;
 
+use App\Core\Files\EndedOutputTemps;
 use App\Library\Cleanup\TaskFileHistoryPurge;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\Scanner\Parallel\JobCancelRequests;
@@ -134,7 +135,16 @@ final class TasksDefinitions
                 ->constructorParameter('titleTagPolicyService', get(\App\Library\TitleTags\TitleTagPolicyService::class)),
             TrackEditLaunchPlanner::class                     => autowire(),
             TrackSnapshotService::class                       => autowire(),
-            \App\Tasks\Execution\TaskLifecycleService::class  => autowire(),
+            // The planner is optional for the same reason as TaskHandler's: Retry Deferred and Read
+            // Detailed MediaInfo and Run Again plan an Edit Tracks entry made from a fast read again
+            // with it, and without it they refuse every such retry.
+            \App\Tasks\Execution\TaskLifecycleService::class  => autowire()
+                ->constructorParameter('trackEditLaunchPlanner', get(TrackEditLaunchPlanner::class))
+                ->constructorParameter('endedOutputs', get(EndedOutputTemps::class)),
+            // Cancel and the reconciler remove the unfinished outputs of a worker that ended, which
+            // the parameter is optional for only so that a test of something else may leave it out.
+            TaskJobLifecycleRepository::class                 => autowire()
+                ->constructorParameter('endedOutputs', get(EndedOutputTemps::class)),
             TaskClassScanner::class                           => autowire(),
             CliTaskCatalog::class                             => autowire(),
             BatchProcessorFactory::class                      => autowire(),

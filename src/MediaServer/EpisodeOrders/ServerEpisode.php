@@ -4,14 +4,23 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
+use App\Library\EpisodeGuard\ShownEpisode;
+use App\MetadataProvider\EpisodeMap\EpisodeName;
+
 /** One episode as a media server shows it, or as its metadata service lists it in an order. */
 final readonly class ServerEpisode
 {
+    /** Days a server's date may lie from the date the order lists, as the wrong episode guard allows. */
+    private const int NEAR_DAYS = 2;
+
     /**
      * @param string $remoteId The server's id of the item, '' for one the metadata service lists.
      * @param string|null $date When it first aired, as YYYY-MM-DD.
      * @param array<string, list<string>> $ids Its provider ids by scheme, such as `tvdb`.
      * @param list<string> $paths The item's files as the server spells them.
+     * @param bool $byFile Whether the server numbers it by its file, as Jellyfin and Emby do, so an
+     *                     ID such as IMDb's, or its title at its number, tells which episode it shows
+     *                     where it holds no GUID of a provider.
      */
     public function __construct(
         public string $remoteId,
@@ -22,6 +31,7 @@ final readonly class ServerEpisode
         public ?string $date = null,
         public array $ids = [],
         public array $paths = [],
+        public bool $byFile = false,
     ) {}
 
     /**
@@ -34,11 +44,32 @@ final readonly class ServerEpisode
     }
 
     /**
+     * Whether the server tells which episode it shows: by a GUID of its own or of a provider, or, on
+     * a server that numbers each episode by its file ({@see $byFile}), by a provider's ID such as
+     * IMDb's, which Jellyfin may hold alone, or by a title that says something at a number, such as
+     * the file name Emby shows for a series it matched to nothing. Plex shows an episode it matched
+     * to nothing as no episode, whatever its title, and a server's "Episode 4" tells nothing.
+     */
+    public function identified(): bool
+    {
+        return $this->matched()
+            || ($this->byFile && (
+                array_any($this->ids, static fn(array $ids): bool => $ids !== [])
+                || (($this->season !== 0 || $this->number !== 0) && !EpisodeName::read($this->title)->generic)
+            ));
+    }
+
+    /**
      * Whether two name one episode. The server may hold it under an older GUID than its metadata
-     * service lists, and the provider ids are the same then.
+     * service lists, and the provider ids are the same then. Jellyfin and Emby hold an episode whose
+     * metadata came with no ID of TMDB or TheTVDB under no GUID of a provider, and such an episode is
+     * the one the other names where {@see standsFor()} says so.
      */
     public function isSameAs(?self $other): bool
     {
+        if ($other !== null && $this->matched() !== $other->matched()) {
+            return $this->matched() ? $other->standsFor($this) : $this->standsFor($other);
+        }
         if ($other === null || !$this->matched() || !$other->matched()) {
             return !$this->matched() && ($other === null || !$other->matched());
         }
@@ -48,12 +79,107 @@ final readonly class ServerEpisode
     }
 
     /**
+     * Whether its title names one of the names given: says the same name, as the wrong episode
+     * guard compares names, or holds its words in a row, as a file name such as "Berlin - S01E09 -
+     * An Endangered Elephant" holds "An Endangered Elephant". A name that says nothing, or is
+     * shorter than four letters and digits, is never found inside another.
+     *
+     * @param list<string> $names
+     */
+    public function holdsName(array $names): bool
+    {
+        if (trim($this->title) === '') {
+            return false;
+        }
+        if (new ShownEpisode(0, false, false, $this->title, null, $names, [], null)->nameAgrees()) {
+            return true;
+        }
+        $words = EpisodeName::words($this->title);
+        foreach ($names as $name) {
+            $known = EpisodeName::read($name);
+            $run = EpisodeName::words($name);
+            if (!$known->generic && strlen($known->baseKey) >= 4 && $run !== [] && self::holdsRun($words, $run)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether this episode, which the server holds under no GUID of a provider, is the matched one
+     * given: where an ID of a scheme both hold agrees, or else at the same number where its title
+     * names that episode, or where a date within two days agrees and no ID or title names another.
+     */
+    private function standsFor(self $listed): bool
+    {
+        if (!$this->identified()) {
+            return false;
+        }
+        $contradicts = false;
+        foreach ($this->ids as $scheme => $ids) {
+            $theirs = $listed->ids[$scheme] ?? [];
+            if ($ids === [] || $theirs === []) {
+                continue;
+            }
+            if (array_intersect($ids, $theirs) !== []) {
+                return true;
+            }
+            $contradicts = true;
+        }
+        if ($this->code() !== $listed->code() || ($this->season === 0 && $this->number === 0)) {
+            return false;
+        }
+        if ($this->holdsName([$listed->title])) {
+            return true;
+        }
+        $namesAnother = !EpisodeName::read($this->title)->generic && !EpisodeName::read($listed->title)->generic;
+
+        return !$contradicts && !$namesAnother && self::near($this->date, $listed->date);
+    }
+
+    /**
+     * Whether a list of words holds another as a run of words in a row.
+     *
+     * @param list<string> $words
+     * @param non-empty-list<string> $run
+     */
+    private static function holdsRun(array $words, array $run): bool
+    {
+        $length = count($run);
+        for ($start = 0, $last = count($words) - $length; $start <= $last; $start++) {
+            if (array_slice($words, $start, $length) === $run) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether two dates, as YYYY-MM-DD, lie within {@see NEAR_DAYS} of each other. */
+    private static function near(?string $date, ?string $other): bool
+    {
+        $day = static function (?string $value): ?int {
+            if ($value === null || preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $value, $found) !== 1) {
+                return null;
+            }
+
+            return intdiv((int) gmmktime(0, 0, 0, (int) $found[2], (int) $found[3], (int) $found[1]), 86400);
+        };
+        $a = $day($date);
+        $b = $day($other);
+
+        return $a !== null && $b !== null && abs($a - $b) <= self::NEAR_DAYS;
+    }
+
+    /**
      * What a person reads for it: its name, its number where the server or the stored order gives it
-     * no name, and "Not matched" where the server does not know which episode it is.
+     * no name, and "Not matched" where the server does not tell which episode it is, see
+     * {@see identified()}.
      */
     public function shownName(): string
     {
-        if (!$this->matched()) {
+        if (!$this->identified()) {
             return 'Not matched';
         }
 
@@ -77,11 +203,20 @@ final readonly class ServerEpisode
             return $this->code();
         }
         foreach ($this->paths as $path) {
-            if (preg_match('/(?<![a-z\d])s(\d{1,4})e(\d{1,4})(?!\d)/i', basename(str_replace('\\', '/', $path)), $match) === 1) {
-                return sprintf('S%02dE%02d', (int) $match[1], (int) $match[2]);
+            $code = self::codeInFileName($path);
+            if ($code !== '') {
+                return $code;
             }
         }
 
         return '';
+    }
+
+    /** The season and episode a file name gives, such as "S01E09", or '' where it gives none. */
+    public static function codeInFileName(string $path): string
+    {
+        return preg_match('/(?<![a-z\d])s(\d{1,4})e(\d{1,4})(?!\d)/i', basename(str_replace('\\', '/', $path)), $match) === 1
+            ? sprintf('S%02dE%02d', (int) $match[1], (int) $match[2])
+            : '';
     }
 }

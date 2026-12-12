@@ -23,6 +23,7 @@ enum HelpDialog: string
     case BulkRename = 'bulk-rename';
     case ColumnPresetBuilder = 'column-preset-builder';
     case Compare = 'compare';
+    case ChooseEpisodes = 'choose-episodes';
     case CompareEpisodes = 'compare-episodes';
     case CompareNfoFile = 'compare-nfo-file';
     case WrittenFile = 'written-file';
@@ -71,6 +72,7 @@ enum HelpDialog: string
     case OpeningRule = 'opening-rule';
     case ReleaseInfo = 'release-info';
     case Rename = 'rename';
+    case RenameInSonarr = 'rename-in-sonarr';
     case RestoreReport = 'restore-report';
     case RestoreWatchHistory = 'watch-history-restore';
     case RunTask = 'run-task';
@@ -81,6 +83,7 @@ enum HelpDialog: string
     case Schedule = 'schedule';
     case SetEpisodeOrder = 'set-episode-order';
     case SetupLibrary = 'setup-library';
+    case ServerShowsWrong = 'server-shows-wrong';
     case StylePresetBuilder = 'style-preset-builder';
     case TagAppearance = 'tag-appearance';
     case TagEditor = 'tag-editor';
@@ -142,6 +145,7 @@ enum HelpDialog: string
             self::PresetCollection => 'A Collection of Presets',
             self::SharePreset => 'Share a Preset',
             self::Compare => 'Compare',
+            self::ChooseEpisodes => 'Choose Episodes',
             self::CompareEpisodes => 'Compare Episodes',
             self::CompareNfoFile => 'Compare NFO File',
             self::WrittenFile => 'Written File',
@@ -190,6 +194,7 @@ enum HelpDialog: string
             self::OpeningRule => 'Edit Rule',
             self::ReleaseInfo => 'Release Info',
             self::Rename => 'Rename',
+            self::RenameInSonarr => 'Rename in Sonarr',
             self::RestoreReport => 'Restore Complete',
             self::RestoreWatchHistory => 'Restore Watch History',
             self::RunTask => 'Run Task',
@@ -198,6 +203,7 @@ enum HelpDialog: string
             self::Schedule => 'Add Schedule',
             self::SetupLibrary => 'Add Library',
             self::SetEpisodeOrder => 'Set Episode Order in Media Servers',
+            self::ServerShowsWrong => 'Files a Media Server Shows Wrong',
             self::StylePresetBuilder => 'Style Preset Builder',
             self::TagAppearance => 'Set Appearance',
             self::TagEditor => 'Edit Tag',

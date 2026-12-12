@@ -35,22 +35,46 @@ class NfoOtherWriterScope
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultRead());
     }
 
-    /** Whether Tabularr wrote a file where the connection does. */
+    /** Whether Tabularr wrote a file where the connection does, with a read that fails read as no. */
     public function tabularrWrote(NfoConnectionWriting $writing): bool
+    {
+        return $this->tabularrWroteIfRead($writing) ?? false;
+    }
+
+    /**
+     * Whether Tabularr wrote a file where the connection does, or null when the files did not
+     * read and none that did read was one, which the health check tells from no.
+     */
+    public function tabularrWroteIfRead(NfoConnectionWriting $writing): ?bool
     {
         $kind = ConnectionTypes::find($writing->connection->type)?->libraryKind;
         if ($kind !== null) {
-            return $this->tabularrWroteOfKind($kind);
+            return $this->tabularrWroteOfKindIfRead($kind);
         }
 
-        return array_any($writing->folders(), fn(string $folder): bool => $this->exists(
-            'SELECT 1 FROM nfo_files WHERE file_path >= :lo AND file_path < :hi AND written_hash IS NOT NULL AND content_hash = written_hash AND deleted_at IS NULL',
-            self::range($folder),
-        ));
+        $unread = false;
+        foreach ($writing->folders() as $folder) {
+            $found = $this->existsIfRead(
+                'SELECT 1 FROM nfo_files WHERE file_path >= :lo AND file_path < :hi AND written_hash IS NOT NULL AND content_hash = written_hash AND deleted_at IS NULL',
+                self::range($folder),
+            );
+            if ($found === true) {
+                return true;
+            }
+            $unread = $unread || $found === null;
+        }
+
+        return $unread ? null : false;
     }
 
-    /** Whether Tabularr wrote a file of a kind, or any for a null one. */
+    /** Whether Tabularr wrote a file of a kind, or any for a null one, with a read that fails read as no. */
     public function tabularrWroteOfKind(?MediaKind $kind): bool
+    {
+        return $this->tabularrWroteOfKindIfRead($kind) ?? false;
+    }
+
+    /** Whether Tabularr wrote a file of a kind, or any for a null one, or null when the files did not read. */
+    private function tabularrWroteOfKindIfRead(?MediaKind $kind): ?bool
     {
         $role = match ($kind) {
             MediaKind::Movie => NfoRole::Movie,
@@ -59,8 +83,8 @@ class NfoOtherWriterScope
         };
 
         return $kind === null
-            ? $this->exists(self::WRITTEN, [])
-            : $this->exists(self::WRITTEN . ' AND role_kind = :role', [':role' => [$role->value, SQLITE3_TEXT]]);
+            ? $this->existsIfRead(self::WRITTEN, [])
+            : $this->existsIfRead(self::WRITTEN . ' AND role_kind = :role', [':role' => [$role->value, SQLITE3_TEXT]]);
     }
 
     /**
@@ -123,10 +147,20 @@ class NfoOtherWriterScope
     /** @param array<string, array{0: mixed, 1: int}> $bindings */
     private function exists(string $sql, array $bindings): bool
     {
+        return $this->existsIfRead($sql, $bindings) ?? false;
+    }
+
+    /**
+     * Whether a row is there, or null when the query fails.
+     *
+     * @param array<string, array{0: mixed, 1: int}> $bindings
+     */
+    private function existsIfRead(string $sql, array $bindings): ?bool
+    {
         /* sql-identifier: literals of this class, the IN list a SqlFragment */
         $found = $this->runner->exists($sql, $bindings, 'nfoOtherWriterScope', LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
 
-        return $found->isSuccess() && $found->getValue();
+        return $found->isSuccess() ? $found->getValue() : null;
     }
 
     /** @return array{':lo': array{0: string, 1: int}, ':hi': array{0: string, 1: int}} */

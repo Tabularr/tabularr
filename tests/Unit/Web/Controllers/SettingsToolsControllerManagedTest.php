@@ -99,7 +99,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
                 'actionLabel' => $current ? 'Installed' : ($version === null ? 'Install' : 'Update'),
                 'actionable' => !$current, 'installedVersion' => $version ?? '', 'availableVersion' => $download->version,
                 'size' => (new ByteFormatter())->format($download->bytes), 'runnable' => $runnable,
-                'resolvedPath' => $firstPath === '' ? '' : str_replace('/', DIRECTORY_SEPARATOR, $firstPath), 'missing' => $runnable ? '' : implode(', ', array_map(static fn(\App\Core\Process\ExternalTool $tool): string => $tool->label(), $package->tools())),
+                'resolvedPath' => $firstPath === '' ? '' : str_replace('/', DIRECTORY_SEPARATOR, $firstPath), 'missing' => $runnable ? '' : implode(', ', array_map(static fn(\App\Core\Process\ExternalTool $tool): string => $tool->label(), $package->tools())), 'empty' => [],
                 'providedBySystem' => !$current && $index === 0, 'runsManagedCopy' => false, 'runningVersion' => '', 'homepageUrl' => $package->homepageUrl(),
             ];
         }
@@ -111,9 +111,27 @@ final class SettingsToolsControllerManagedTest extends TestCase
         unset($data['instruction']);
         self::assertSame([
             ['partials/settings-managed-tools.php', ['supported' => DIRECTORY_SEPARATOR === '\\', 'rows' => $expectedRows,
-                'anythingMissing' => !$current]],
+                'anythingMissing' => !$current, 'emptyPrograms' => [], 'reinstallInstruction' => null]],
             200, 'partials/settings-managed-tools.php',
         ], [[$template, $data], $response->getStatusCode(), $response->getBody()]);
+    }
+
+    /**
+     * A copy Tabularr installed at the pinned version whose program an antivirus removed is
+     * offered for install again, and its row never says that it is up to date.
+     */
+    public function testAnInstalledCopyThatDoesNotRunIsOfferedForInstallAgain(): void
+    {
+        $download = (new ToolDownloadCatalog())->for(ToolPackage::MediaInfo);
+        mkdir(ManagedToolPaths::packageDir(ToolPackage::MediaInfo), 0777, true);
+        file_put_contents(ManagedToolPaths::markerPath(ToolPackage::MediaInfo), json_encode(['version' => $download->version]));
+
+        $this->controller(paths: ['mediainfo' => $this->root . '/gone/mediainfo.exe'])->managedToolsPartial(new Request('GET', '/managed-tools'));
+        $rows = $this->rendered[0][1]['rows'] ?? [];
+        self::assertIsArray($rows);
+        $row = array_values(array_filter($rows, static fn(mixed $row): bool => is_array($row) && ($row['package'] ?? '') === 'mediainfo'))[0] ?? [];
+
+        self::assertSame([false, true, 'Install'], [$row['runnable'] ?? null, $row['actionable'] ?? null, $row['actionLabel'] ?? null]);
     }
 
     /** @return iterable<string, array{string, bool, array<string, mixed>, string, string, int}> */

@@ -247,6 +247,10 @@ final class JellyfinFamilyShowOrders implements MediaServerShowOrders
             // Emby keeps a watched mark on the episode number, so a change moves it to the file that
             // takes the number, and Jellyfin keeps it on the file (lab, 2026-12-07).
             marksFollowEpisode: $emby,
+            ids: array_filter([
+                ExternalIdScheme::Tmdb->value => JellyfinFamilyItemMapper::providerId($item, 'Tmdb') ?? '',
+                ExternalIdScheme::Tvdb->value => JellyfinFamilyItemMapper::providerId($item, 'Tvdb') ?? '',
+            ], static fn(string $id): bool => $id !== ''),
         );
     }
 
@@ -282,7 +286,8 @@ final class JellyfinFamilyShowOrders implements MediaServerShowOrders
     /**
      * An episode as the server shows it. Its GUID names the provider's episode it shows, by TMDB's ID
      * where it holds one and else by TheTVDB's, so an episode the server matched to nothing has a
-     * local one.
+     * local one. Either server numbers each episode by its file, so an IMDb ID alone, or the title
+     * it shows at its number, still tells which episode that is.
      *
      * @param array<array-key, mixed> $row
      */
@@ -316,6 +321,7 @@ final class JellyfinFamilyShowOrders implements MediaServerShowOrders
             $date === null ? null : substr($date, 0, 10),
             $ids,
             array_values(array_unique(array_filter($paths, static fn(string $path): bool => $path !== ''))),
+            byFile: true,
         );
     }
 

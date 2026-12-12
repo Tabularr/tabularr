@@ -545,6 +545,7 @@ class PlexApiClient
         bool   $checkFiles = false,
         bool   $includeMarkers = false,
         bool   $includePreferences = false,
+        bool   $classifyNotFound = false,
     ): Result {
         $keys = array_values(array_unique(array_filter($ratingKeys, static fn(int $k): bool => $k > 0)));
         if ($keys === []) {
@@ -554,8 +555,11 @@ class PlexApiClient
             . ($checkFiles ? '&checkFiles=1' : '')
             . ($includeMarkers ? '&includeMarkers=1' : '')
             . ($includePreferences ? '&includePreferences=1' : '');
-        $result = $this->getContainer($baseUrl, $token, $path);
+        $result = $this->getContainer($baseUrl, $token, $path, classifyNotFound: $classifyNotFound);
         if ($result->isFailure()) {
+            if ($result->isFileNotFoundFailure()) {
+                return $result;
+            }
             $reason = $result->getFailureReason();
             if ($reason !== null) {
                 return Result::runtimeFailure($result->getMessage(), LogLevel::Warning)->withFailureReason($reason);

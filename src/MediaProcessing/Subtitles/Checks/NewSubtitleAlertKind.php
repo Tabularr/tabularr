@@ -45,6 +45,12 @@ enum NewSubtitleAlertKind: string
     /** A check against the audio of the video found that the lines need a sync, or could not line them up. */
     case Speech = 'speech';
 
+    /** No check against the audio of the video has run on the subtitle yet, or its check waits. */
+    case AudioNotChecked = 'audio_not_checked';
+
+    /** The cleaner, the checks of the text, or the language check did not run on the subtitle, or the language check could not decide. */
+    case NotAllChecked = 'not_all_checked';
+
     /** The subtitle has so few lines that it may be a forced subtitle nobody marked as one. */
     case MayBeForced = 'may_be_forced';
 
@@ -77,6 +83,8 @@ enum NewSubtitleAlertKind: string
         self::Speech,
         self::MayBeForced,
         self::LinesMissing,
+        self::AudioNotChecked,
+        self::NotAllChecked,
     ];
 
     /** The name of the kind in the Alerts menu. */
@@ -89,6 +97,8 @@ enum NewSubtitleAlertKind: string
             self::LongLines => 'Long Lines',
             self::Timing => 'Timing',
             self::Speech => 'Audio Sync',
+            self::AudioNotChecked => 'Audio Not Checked',
+            self::NotAllChecked => 'Not All Checked',
             self::MayBeForced => 'May Be Forced',
             self::LinesMissing => 'Lines Missing',
             self::NoLanguageTag => 'No Language Tag',
@@ -108,6 +118,8 @@ enum NewSubtitleAlertKind: string
             self::LongLines => 'Subtitles that hold a line longer than the wrap length.',
             self::Timing => 'Subtitles whose cues stop early, start after the video, end late, run late against another subtitle, or fit another frame rate.',
             self::Speech => 'Subtitles that a check against the audio of the video found out of sync or could not line up.',
+            self::AudioNotChecked => 'Subtitles that no check against the audio of the video has checked yet, with those whose check is still running.',
+            self::NotAllChecked => 'Subtitles that the cleaner, the checks for long lines and text errors, or the language check has not checked, with those whose language it could not tell.',
             self::MayBeForced => 'Subtitles that nothing marks as forced but have so few lines that they may be forced subtitles.',
             self::LinesMissing => 'Subtitles with no lines for a minute or more where another subtitle of the video in their language has many.',
             self::NoLanguageTag => 'Subtitles that name no language while their text reads as one.',
@@ -129,8 +141,11 @@ enum NewSubtitleAlertKind: string
      * is Not Read, and the row is No Alerts when it waits for no reason and no fact asks for a
      * look, which is when the row draws the green check. A check against the audio that found
      * the lines out of sync is Audio Sync, and so is one that could not line them up, which
-     * confirmed nothing and so takes the green check away. A check that waits is no kind yet,
-     * but it takes the green check away too, because it may still find a change.
+     * confirmed nothing and so takes the green check away. A row with no check against the audio,
+     * or whose check waits, is Audio Not Checked, which takes the green check away too, because
+     * the green check says that every check ran and found nothing. A check of the text that did
+     * not run or could not decide, such as the cleaner on a track whose text is not read yet or
+     * a language the check could not tell, is Not All Checked for the same reason.
      */
     public static function maskOf(NewSubtitleReason $reason, SubtitleRowFacts $facts, ?SpeechCheck $speech = null): int
     {
@@ -140,7 +155,8 @@ enum NewSubtitleAlertKind: string
             if ($fact['warns'] || $fact['pending']) {
                 $quiet = false;
             }
-            $kind = $fact['pending'] ? self::NotRead : self::ofFact($fact['kind'], $fact['warns'], $fact['notes']);
+            $kind = $fact['kind'] === SubtitleRowFacts::NOT_ALL_CHECKED_KIND ? self::NotAllChecked
+                : ($fact['pending'] ? self::NotRead : self::ofFact($fact['kind'], $fact['warns'], $fact['notes']));
             if ($kind !== null) {
                 $mask |= $kind->bit();
             }
@@ -150,8 +166,10 @@ enum NewSubtitleAlertKind: string
             $mask |= self::Speech->bit();
             $quiet = false;
         }
-        if ($speech !== null && $speech->kind() === SpeechCheckKind::Waiting) {
-            // A check that waits may still find a change, so the row is not No Alerts yet.
+        if ($speech === null || $speech->kind() === SpeechCheckKind::Waiting) {
+            // A row the audio has not checked, or whose check may still find a change, is not
+            // No Alerts.
+            $mask |= self::AudioNotChecked->bit();
             $quiet = false;
         }
 

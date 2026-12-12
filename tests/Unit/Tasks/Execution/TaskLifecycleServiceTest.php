@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Execution;
 
 use App\Core\Events\EventRepository;
 use App\Core\Events\EventType;
+use App\Core\Files\EndedOutputTemps;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -32,6 +33,7 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Tasks\BuildsStoppedRunLogs;
 use Tests\Support\Tasks\RecordingTaskLogRepository;
 use Tests\Support\Tasks\TaskKeys;
@@ -50,8 +52,12 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 #[AllowMockObjectsWithoutExpectations]
 final class TaskLifecycleServiceTest extends TestCase
 {
+    use AssertsResults;
     use BuildsStoppedRunLogs;
     use CreatesTemporaryDirectories;
+
+    /** Above every Linux pid_max, so no process has it. */
+    private const int DEAD_PID = 4194304;
     public function testZeroJobIdIsRejectedAtEveryLifecycleDoor(): void
     {
         $this->jobRepo->method('getById')->willReturn(Result::fileNotFoundFailure('Absent.'));
@@ -133,6 +139,7 @@ final class TaskLifecycleServiceTest extends TestCase
         ?TaskRunEventRecorder $runEvents = null,
         ?EventRepository $events = null,
         ?ProviderLaneStateRepository $laneStates = null,
+        ?EndedOutputTemps $endedOutputs = null,
     ): TaskLifecycleService {
         return new TaskLifecycleService(
             $this->taskHandler,
@@ -153,6 +160,7 @@ final class TaskLifecycleServiceTest extends TestCase
                 self::createStub(ResultHandler::class),
             ),
             $laneStates ?? self::noProviderLaneStates(),
+            endedOutputs: $endedOutputs,
         );
     }
 
@@ -816,6 +824,50 @@ final class TaskLifecycleServiceTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame('canceled', $result->getValue()['status']);
+    }
+
+    /**
+     * A run whose worker is gone when Cancel ends it never removed the output it was writing, as
+     * large as the file it was to replace, so Cancel removes the outputs that worker was handed.
+     */
+    public function testCancelRemovesTheUnfinishedOutputsOfTheWorkerItFindsGone(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(
+            $this->job(status: 'running', workerPid: self::DEAD_PID),
+        ));
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::successWithInt(1));
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
+        $outputs = $this->createMock(EndedOutputTemps::class);
+        $outputs->expects($this->once())->method('removeOutputsOf')->with(self::DEAD_PID)->willReturn(1);
+
+        $result = $this->service(endedOutputs: $outputs)->cancel(7);
+
+        self::assertSame('canceled', self::assertSucceeded($result)['status']);
+    }
+
+    /** A second Cancel that force-finalizes a run whose worker is gone removes its outputs too. */
+    public function testAForcedCancelRemovesTheUnfinishedOutputsOfTheGoneWorker(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(
+            $this->job(status: 'running', cancelRequestedAt: '2026-07-17T00:00:00Z', workerPid: self::DEAD_PID),
+        ));
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
+        $outputs = $this->createMock(EndedOutputTemps::class);
+        $outputs->expects($this->once())->method('removeOutputsOf')->with(self::DEAD_PID)->willReturn(0);
+
+        self::assertSucceeded($this->service(endedOutputs: $outputs)->cancel(7));
+    }
+
+    /** A run that never started has no worker and no output to remove. */
+    public function testCancelingAQueuedRunRemovesNoOutput(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'queued', workerPid: self::DEAD_PID)));
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::successWithInt(1));
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
+        $outputs = $this->createMock(EndedOutputTemps::class);
+        $outputs->expects($this->never())->method('removeOutputsOf');
+
+        self::assertSucceeded($this->service(endedOutputs: $outputs)->cancel(7));
     }
 
     /**

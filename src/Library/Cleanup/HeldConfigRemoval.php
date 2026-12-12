@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Library\Cleanup;
 
 use App\Config\AppSettingsRepository;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 
@@ -25,33 +28,52 @@ final class HeldConfigRemoval
         private readonly ResultHandler         $resultHandler,
     ) {}
 
-    /** What was measured when the sync stopped, or null when nothing is held or the rows do not read. */
-    public function assessment(): ?BulkDeletionAssessment
+    /**
+     * The record the sync wrote when it stopped, null when nothing is held, or a failure when the
+     * rows do not read, which never reads as no hold, because a write of the libraries would then
+     * make the removal the guard holds.
+     *
+     * The sync writes the count of the files first and the live total after it, so a start stopped
+     * between the two leaves a count without its total. That record still holds the libraries, and
+     * it reads as a {@see HeldRecord} with no live total, so Settings, Status offers the same two
+     * answers for it as for a whole one.
+     *
+     * @return Result<HeldRecord|null>
+     */
+    public function record(): Result
     {
         $affected = $this->readInt(self::KEY_AFFECTED);
+        if ($affected->isFailure()) {
+            return $affected;
+        }
         $liveTotal = $this->readInt(self::KEY_LIVE_TOTAL);
-        if ($affected === null || $liveTotal === null || $affected <= 0) {
-            return null;
+        if ($liveTotal->isFailure()) {
+            return $liveTotal;
+        }
+        $affectedCount = $affected->getValue();
+        if ($affectedCount === null || $affectedCount <= 0) {
+            return Result::successWithNullableObject(null, HeldRecord::class, 'No removal is held.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        // Rebuilt from the two stored counts rather than from a stored sentence, so the wording
-        // lives with its reader. The pair of counts is what was measured.
-        return new BulkDeletionAssessment($affected, $liveTotal, 100);
+        return Result::successWithNullableObject(new HeldRecord($affectedCount, $liveTotal->getValue()), HeldRecord::class, 'A removal is held.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** The stored counter, or null when it is absent or unreadable. */
-    private function readInt(string $key): ?int
+    /**
+     * The stored counter, null when it is absent, or a failure when it does not read.
+     *
+     * @return Result<int|null>
+     */
+    private function readInt(string $key): Result
     {
         $result = $this->settings->getByKey($key)->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
-            return null;
+            return $result;
         }
 
         $row = $result->getValue();
-        if ($row === []) {
-            return null;
-        }
 
-        return Cast::toInt($row['value'] ?? 0);
+        return Result::successWithNullableInt($row === [] ? null : Cast::toInt($row['value'] ?? 0), 'Read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 }

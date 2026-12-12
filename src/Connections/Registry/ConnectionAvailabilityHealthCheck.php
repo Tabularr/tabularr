@@ -45,8 +45,14 @@ final readonly class ConnectionAvailabilityHealthCheck implements HealthCheck
             $this->connectionRegistry->getEnabledConnections(),
             static fn(Connection $connection): bool => $connection->isUsable(),
         ));
+        if ($connections === []) {
+            return [];
+        }
         $read = $this->healthLedger->outages($connections)->log($this->resultHandler, __METHOD__);
-        if ($read->isFailure() || $read->getValue() === []) {
+        if ($read->isFailure()) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check the connections', 'the record of which connections stopped answering', 'a connection stopped answering')];
+        }
+        if ($read->getValue() === []) {
             return [];
         }
         $outages = $read->getValue();

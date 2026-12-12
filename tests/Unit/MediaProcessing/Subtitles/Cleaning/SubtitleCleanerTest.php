@@ -330,6 +330,28 @@ final class SubtitleCleanerTest extends TestCase
         self::assertSame(LogLevel::Warning, $result->getLogLevel());
     }
 
+    /**
+     * Two closing credits from a real subtitle name captioning companies that put formal credits in
+     * real subtitles, so Keep Company Credits keeps them at the options Clean Subtitle Files runs
+     * with by default, while the ad beside them goes.
+     */
+    public function testTheCaptioningCompaniesTheKeepListNamesStayWithTheDefaultOptions(): void
+    {
+        $bytes = "1\n00:00:55,000 --> 00:00:58,000\nWe should go before the rain starts.\n\n"
+            . "2\n00:01:00,017 --> 00:01:03,000\nClosed Captions provided by\nScripps Networks, LLC.\n\n"
+            . "3\n00:01:03,087 --> 00:01:06,000\nCaptioned by\nClosed Captioning Services, Inc.\n\n"
+            . "4\n00:01:08,000 --> 00:01:10,000\nDownload more subtitles at www.example-subs.com\n\n";
+        $path = $this->makeTempFile($bytes, 'Episode.en.srt');
+
+        $result = $this->realCleaner()->cleanSubtitle(new SubtitleFile($path, new SubtitleCleanerFileData()), new SubtitleCleaningOptions());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $cleaned = (string) file_get_contents($path);
+        self::assertStringContainsString("00:01:00,017 --> 00:01:03,000\nClosed Captions provided by\nScripps Networks, LLC.", str_replace("\r\n", "\n", $cleaned));
+        self::assertStringContainsString("00:01:03,087 --> 00:01:06,000\nCaptioned by\nClosed Captioning Services, Inc.", str_replace("\r\n", "\n", $cleaned));
+        self::assertStringNotContainsString('example-subs', $cleaned, 'the ad beside the credits still goes, so the file was cleaned');
+    }
+
     /** Builds the cleaner with the real parser, detector and formatter. */
     private function realCleaner(): SubtitleCleaner
     {

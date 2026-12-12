@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Fixing;
 
+use App\MediaProcessing\Subtitles\Cleaning\StrayCueNumbers;
 use App\MediaProcessing\Subtitles\CueTime;
 use App\MediaProcessing\Subtitles\LegacyEncoding;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
@@ -19,6 +20,9 @@ class SrtFile
      * cue number, or at the end of the file, where the whitespace is optional. A blank line
      * after the timing line is therefore a cue with no text.
      */
+    /** How far from a cue's index a number below its text may be and still be the cue's own. */
+    private const int STRAY_NUMBER_VARIANCE = 5;
+
     public const string CUE_PATTERN = '/' . CueTime::TIMES . CueTime::REST_OF_LINE
         . '(?:\r\n?|\n)(' . CueTime::TEXT . '/su';
 
@@ -382,15 +386,21 @@ class SrtFile
     {
         $lines = $this->lines;
         $this->markQuotesAcrossCues($lines);
+        $numbersAreStray = StrayCueNumbers::inMostCues(
+            array_map(static fn(SrtLine $line): array => [$line->getIndex(), $line->getText()], array_values($lines)),
+            self::STRAY_NUMBER_VARIANCE,
+        );
 
         /** @var SrtLine[] $lines */
         foreach ($lines as $key => $line) {
             $line->setKey($key);
             $text = $line->getText();
 
-            // Font tags carry the color some broadcasters give each speaker.
+            // Font tags carry the color some broadcasters give each speaker. A tag ends at its own
+            // `>`, so a bare `<font>` or a `<font` that no `>` of its own closes never takes the
+            // words up to a later tag's `>` with it, which HalfWrittenTags reads the same way.
             $this->applyInitReplacements($line, $text, [
-                '/(<font.+?>|<\/font>)+/isum' => ''], FixRule::FontTags);
+                '/(<font(?:\s[^<>]*)?>|<\/font\s*>)+/iu' => ''], FixRule::FontTags);
 
             // A music note that a wrong encoding broke, or that a converter wrote as a tag.
             $this->applyInitReplacements($line, $text, [
@@ -465,8 +475,11 @@ class SrtFile
                 '/”|“/u' => "\""], FixRule::CurlyQuotationMarks);
 
             // Line breaks: a carriage return, and the \N and <br> escape codes of other formats.
+            // The spaces beside an escape code go with it, because a row that starts or ends with
+            // a space shows nothing more, and a row that starts with one is no row Wrap Long Lines
+            // can part.
             $this->applyInitReplacements($line, $text, [
-                '/\r\n|\r|\\\\N|(&lt;|&gt;|<)br ?\/?(&lt;|&gt;|>)/im' => "\n"], FixRule::LineBreakCodes);
+                '/\r\n|\r|\h*(?:\\\\N|(&lt;|&gt;|<)br ?\/?(&lt;|&gt;|>))\h*/im' => "\n"], FixRule::LineBreakCodes);
 
             // replace weird musical notes
             if (!preg_match('/episode|\bep\./im', $text)) {
@@ -501,10 +514,13 @@ class SrtFile
                     '/<\/i>/im' => ']'], FixRule::ItalicsToBrackets);
             }
 
-            // The cue's own number, left on a row of its own below its text.
-            $range = $this->generateRegexNumberRange($line->getIndex(), 5);
-            $this->applyInitReplacements($line, $text, [
-                '/\\n' . $range . '\Z/m' => ''], FixRule::StrayCueNumber);
+            // The cue's own number, left on a row of its own below its text by a writer that does so
+            // in most cues of the subtitle. A number below one cue's text is one a player shows.
+            if ($numbersAreStray) {
+                $range = $this->generateRegexNumberRange($line->getIndex(), self::STRAY_NUMBER_VARIANCE);
+                $this->applyInitReplacements($line, $text, [
+                    '/\\n' . $range . '\Z/m' => ''], FixRule::StrayCueNumber);
+            }
 
             // remove line breaks if there are 3 lines
             if (substr_count($text, "\n") >= 2) {
@@ -579,16 +595,17 @@ class SrtFile
             //            $this->applyInitReplacements($line, $text, [
             //                '/(?<=\S)"([,.])(?=\s|$)/mu' =>  '$1"'], __LINE__);
 
-            // add space after punctuations
+            // A space after punctuation, and none inside an override code, where a space would
+            // change the code, as in {\t(0,500, \frz360)}.
             $regexNotAfter = '$|["\s\].)<!?\'*♫♪♬]';
             $regexNotBeforePeriod = '(?<!\b\w|\W\.|\bno|\d|\bco|\bph)';
             $regexNotAfterPeriod = '(?!(com?|net|org|u(s|k)|gov|edu|me)\b|\d)';
             $this->applyInitReplacements($line, $text, [
-                '/(' . $regexNotBeforePeriod . '\.' . $regexNotAfterPeriod . '|\!|\?|;)(?!' . $regexNotAfter . ')/ium' => '$1 ',
+                OverrideCodes::skipping('/(' . $regexNotBeforePeriod . '\.' . $regexNotAfterPeriod . '|\!|\?|;)(?!' . $regexNotAfter . ')/ium') => '$1 ',
                 // account for time and thousands separator
-                '/(:|,)(?!' . $regexNotAfter . '|\d)/um'                                                               => '$1 ',
-                '/(?<=[a-zA-Z])([:,])(?=\d)/m'                                                                         => '$1 ',
-                '/(?<=\d)([:,])(?=[a-zA-Z])/m'                                                                         => '$1 '], FixRule::SpaceAfterPunctuation);
+                OverrideCodes::skipping('/(:|,)(?!' . $regexNotAfter . '|\d)/um')                                                               => '$1 ',
+                OverrideCodes::skipping('/(?<=[a-zA-Z])([:,])(?=\d)/m')                                                                         => '$1 ',
+                OverrideCodes::skipping('/(?<=\d)([:,])(?=[a-zA-Z])/m')                                                                         => '$1 '], FixRule::SpaceAfterPunctuation);
 
             // A possessive that OCR split from its name, as in sarah 's fate. Dutch writes 's
             // apart from the word before it, as in dan 's avonds, so this runs only for
@@ -823,9 +840,12 @@ class SrtFile
             }
         }
         // No rule leaves a bracket or a parenthesis open that the source closed, as removing the
-        // smiley of (laughs :) would. The rule is judged whole, because Italics to SDH writes the
-        // opening bracket with one pattern and the closing bracket with the next.
-        $text = BracketBalance::keep($origText, $text);
+        // smiley of (laughs :) would, and none joins a half-written tag into one that hides letters,
+        // as removing the underline tag of </i <u>> Hello would, and none joins two words that only
+        // markup and a space stood between, as removing the space of Hello{\an8} [laughs] would. The
+        // rule is judged whole, because Italics to SDH writes the opening bracket with one pattern
+        // and the closing bracket with the next.
+        $text = WordsBesideMarkup::keep($origText, HalfWrittenTags::keep($origText, BracketBalance::keep($origText, $text)));
         if ($text !== $origText) {
             $line->addFixRule($rule, FixStep::aspectsOfText($origText, $text));
         }

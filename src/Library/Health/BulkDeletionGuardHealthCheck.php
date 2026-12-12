@@ -32,6 +32,10 @@ use Override;
  * render, which on a large library is the topbar paying for an answered question. The
  * sync wrote down what it refused and this reads two settings rows.
  *
+ * A record a start left without its live total, because it stopped between the two writes, still
+ * holds the libraries, so it is shown as a hold with the same two answers, and its message says
+ * that the share of the library cannot be given.
+ *
  * It is sticky rather than dismissable. {@see \App\Library\Services\LibraryConfigSyncService}
  * retires the rows when a person answers it, and when a sync completes, so correcting config.json
  * and restarting ends it too.
@@ -46,26 +50,43 @@ final class BulkDeletionGuardHealthCheck implements HealthCheck
     #[Override]
     public function issues(): array
     {
-        $assessment = $this->held->assessment();
-        if ($assessment === null) {
+        $read = $this->held->record();
+        if ($read->isFailure()) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check whether libraries are on hold', 'its record of a removal the Bulk Delete Guard holds', 'libraries are on hold')];
+        }
+        $record = $read->getValue();
+        if ($record === null) {
             return [];
         }
+        $assessment = $record->assessment();
+        $answers = 'In the Health section of the ' . SettingsPath::Status->value . ' page, ' . lcfirst(HeldAnswer::choice());
 
         return [
             new HealthIssue(
                 key        : self::KEY,
                 severity   : HealthSeverity::Warning,
-                title      : 'Libraries are on hold, because config.json would remove most of the library',
-                message    : sprintf(
-                    'The libraries in config.json would take %s of %s indexed files (%.1f%%) out of the'
-                    . ' Media Table, so nothing was changed. This happens when config.json does not match'
-                    . ' the database, as it can after a restore. In the Health section of the ' . SettingsPath::Status->value
-                    . ' page, ' . lcfirst(HeldAnswer::choice()) . ' Or correct the libraries in config.json'
-                    . ' and restart Tabularr.',
-                    CountFormatter::format($assessment->affected),
-                    CountFormatter::format($assessment->liveTotal),
-                    $assessment->percent(),
-                ),
+                title      : $assessment === null
+                    ? 'Libraries are on hold, because config.json would remove libraries'
+                    : 'Libraries are on hold, because config.json would remove most of the library',
+                message    : $assessment === null
+                    ? sprintf(
+                        'The libraries in config.json would take %s indexed files out of the Media Table, so nothing'
+                        . ' was changed. Tabularr stopped while it wrote down this hold, so it does not know how many'
+                        . ' files your libraries hold. %s Either answer ends the hold. Or correct the libraries in'
+                        . ' config.json and restart Tabularr.',
+                        CountFormatter::format($record->affected),
+                        $answers,
+                    )
+                    : sprintf(
+                        'The libraries in config.json would take %s of %s indexed files (%.1f%%) out of the'
+                        . ' Media Table, so nothing was changed. This happens when config.json does not match'
+                        . ' the database, as it can after a restore. %s Or correct the libraries in config.json'
+                        . ' and restart Tabularr.',
+                        CountFormatter::format($assessment->affected),
+                        CountFormatter::format($assessment->liveTotal),
+                        $assessment->percent(),
+                        $answers,
+                    ),
                 actionUrl  : '/settings/status#health',
                 actionLabel: 'Settle the Hold',
             ),

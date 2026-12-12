@@ -15,10 +15,13 @@ use App\Library\Cleanup\MissingFilesGuard;
 use App\Library\Health\RefusedScanHealthCheck;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\Health\AssertsNotChecked;
 
 /** The Status row for a scan Bulk Delete Guard refused. */
 final class RefusedScanHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     public function testNothingIsReportedWhenNoScanWasRefused(): void
     {
         self::assertSame([], $this->check([])->issues());
@@ -107,12 +110,13 @@ final class RefusedScanHealthCheckTest extends TestCase
         self::assertSame([], $this->check([self::refusal(['/old/movies'], 42, 60)])->issues());
     }
 
-    public function testAnUnreadableSettingsStoreReportsNothing(): void
+    /** A read that fails gives the muted row that says what could not be checked, so Status never says No problems detected. */
+    public function testAnUnreadableSettingsStoreSaysTheScansWereNotChecked(): void
     {
         $settings = self::createStub(AppSettingsRepository::class);
         $settings->method('getByKey')->willReturn(Result::databaseFailure('app_settings unreadable'));
 
-        self::assertSame([], $this->checkOver($settings)->issues());
+        self::assertNotChecked($this->checkOver($settings)->issues(), RefusedScanHealthCheck::KEY);
     }
 
     /** It reads the one settings row the guard writes, and nothing else. */

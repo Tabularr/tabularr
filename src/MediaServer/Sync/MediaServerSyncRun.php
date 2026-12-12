@@ -25,7 +25,8 @@ use App\MediaServer\Support\MediaServerSyncStats;
  * several enabled connections, and the progress line then names this one. `$walkCover` is what
  * the connection's change feed, read up to the present by the scan this pass serves, lets the walk
  * leave out of its checks for new files, and null keeps those checks whole, see
- * {@see MediaServerWalkCover}.
+ * {@see MediaServerWalkCover}. `$keptReads` is what the episode order reads kept of the connection's
+ * series hold, which the pass checks against the file paths it sees, see {@see MediaServerKeptReadWatch}.
  */
 final readonly class MediaServerSyncRun
 {
@@ -61,6 +62,7 @@ final readonly class MediaServerSyncRun
         public ?MediaServerWalkCover  $walkCover = null,
         public bool                   $fenced = false,
         public array                  $feedItemIds = [],
+        public MediaServerKeptReadWatch $keptReads = new MediaServerKeptReadWatch(),
     ) {}
 
     /**

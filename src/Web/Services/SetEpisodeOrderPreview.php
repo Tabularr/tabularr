@@ -16,6 +16,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\Library\EpisodeGuard\HeldEpisodesRead;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
 use App\MediaServer\EpisodeOrders\KeptOrderRead;
@@ -34,6 +35,8 @@ use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowRefresh;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\OrderPreview;
 
 /**
@@ -166,6 +169,8 @@ class SetEpisodeOrderPreview
         foreach ($targets->getValue() as $target) {
             $byTitle[$target->titleId] = $target;
         }
+        $moved = $this->targets->movedAway($connection, array_values(array_diff(array_keys($wishes), array_keys($byTitle))))->log($this->resultHandler, __METHOD__);
+        $movedAway = $moved->isSuccess() ? $moved->getValue() : [];
         $round = new SetEpisodeOrderRound($rowId->getValue(), time());
         // A server the connection monitor holds unavailable is asked nothing, and each series says
         // so, since when, and why.
@@ -177,7 +182,8 @@ class SetEpisodeOrderPreview
         foreach ($wishes as $titleId => $wish) {
             $target = $byTitle[$titleId] ?? null;
             if ($server === null || $target === null) {
-                $previews[$titleId] = Result::invalidArgumentFailure(LogText::name($connection->name) . ' does not hold this series.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+                $why = isset($movedAway[$titleId]) ? EpisodeOrderPlanner::movedAway(LogText::name($connection->name), $connection->type) : LogText::name($connection->name) . ' does not hold this series.';
+                $previews[$titleId] = Result::invalidArgumentFailure($why, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
                 continue;
             }
             $kept = $fresh ? null : $this->kept->find($round->rowId, $titleId)->log($this->resultHandler, __METHOD__);
@@ -199,13 +205,76 @@ class SetEpisodeOrderPreview
     }
 
     /**
+     * What the server shows of the series by the read the dialog kept, as a card's cell and panel
+     * count it, or null where no read is kept, it holds no episode of the series, or a sync stored a
+     * change to one of the series' episodes there after it, because the newer read is the count.
+     * With `$read` the episodes the series' files hold are read once for the request that made it.
+     */
+    public function keptShows(Connection $connection, int $titleId, ?HeldEpisodesRead $read = null): ?EpisodeServerShows
+    {
+        $rowId = $this->connections->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
+        if ($rowId->isFailure()) {
+            return null;
+        }
+        $states = $this->kept->states($rowId->getValue(), [$titleId])->log($this->resultHandler, __METHOD__);
+        $state = $states->isSuccess() ? $states->getValue()[$titleId] ?? null : null;
+        $synced = $state === null ? null : $this->kept->syncedAt($rowId->getValue(), $titleId)->log($this->resultHandler, __METHOD__);
+        if ($state === null || $synced === null || $synced->isFailure() || $synced->getValue() > $state->readAt) {
+            return null;
+        }
+        $plan = $this->keptShownNow($connection, $titleId, $read);
+        $shows = $plan === null ? null : EpisodeServerShows::ofKeptRead($plan, $connection->name, OrderServer::labelOf($connection), $rowId->getValue(), $connection->type, $this->review->readsHints($connection->type));
+        $at = $shows === null ? '' : $this->applyingAt($connection, $titleId);
+
+        return $shows === null || $at === '' ? $shows : $shows->withApplying($at);
+    }
+
+    /**
+     * When Tabularr reads the series again on the server while the server does not show the order
+     * Set Episode Order set yet, as a time of day, '' when it does, so the cell and the dialog of the
+     * files the server shows wrong say that the server is still applying the order and count nothing.
+     */
+    public function applyingAt(Connection $connection, int $titleId): string
+    {
+        $rowId = $this->connections->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
+
+        return $rowId->isFailure() ? '' : $this->review->applyingOrders([$titleId])[$titleId][$rowId->getValue()] ?? '';
+    }
+
+    /**
+     * The row of a card drawn on its own, with each media server whose newest read of the series is
+     * the one the dialog kept counted from that read, so the season table's cell and the server's
+     * panel under it read one count. A server whose kept read is older than a sync's change, or gives
+     * no count, keeps what the sync stored. The episodes the series' files hold are read once for
+     * the card, however many servers and libraries count them.
+     */
+    public function withKeptReads(EpisodeOrderReviewRow $row): EpisodeOrderReviewRow
+    {
+        if ($row->keptReads === []) {
+            return $row;
+        }
+        $read = new HeldEpisodesRead();
+        $kept = [];
+        foreach ($row->usedBy as $user) {
+            $connection = in_array($user->connectionId, $row->keptReads, true) && $user->connectionKey !== '' ? $this->keptConnection($user->connectionKey) : null;
+            $shows = $connection === null ? null : $this->keptShows($connection, $row->titleId, $read);
+            if ($shows !== null) {
+                $kept[$user->connectionId] = $shows;
+            }
+        }
+
+        return $row->withKeptShows($kept);
+    }
+
+    /**
      * What the server shows of each file of the series now, from the read the dialog kept alone, so
      * the server is asked nothing: the server's episodes of the series, each judged against the
      * episode Tabularr knows its file holds, as a plan that lists no order. Null when no read of the
      * series is kept, or the kept read lacks the server's episodes. A connection without an address
-     * or a key still counts, because nothing is asked of its server.
+     * or a key still counts, because nothing is asked of its server. With `$read` the episodes the
+     * series' files hold are read once for the request that made it.
      */
-    public function keptShownNow(Connection $connection, int $titleId): ?EpisodeOrderPlan
+    public function keptShownNow(Connection $connection, int $titleId, ?HeldEpisodesRead $read = null): ?EpisodeOrderPlan
     {
         $server = $this->servers->forKeptRead($connection);
         $targets = $server === null ? null : $this->targets->targets($connection, [$titleId])->log($this->resultHandler, __METHOD__);
@@ -219,7 +288,7 @@ class SetEpisodeOrderPreview
         $orders = $this->servers->kept($server, $this->kept, $this->resultHandler, $rowId->getValue(), $keptRead, time(), keptOnly: true);
         $through = $this->servers->through($server, $orders);
         $shows = $this->planner->shows($through, $target)->log($this->resultHandler, __METHOD__);
-        $plan = $shows->isFailure() ? null : $this->planner->shownNow($through, $target, $shows->getValue())->log($this->resultHandler, __METHOD__);
+        $plan = $shows->isFailure() ? null : $this->planner->shownNow($through, $target, $shows->getValue(), $read)->log($this->resultHandler, __METHOD__);
 
         return $plan === null || $plan->isFailure() || $orders->lacked() ? null : $plan->getValue();
     }
@@ -350,10 +419,13 @@ class SetEpisodeOrderPreview
         $server = $this->servers->through($plain, $timed);
         $shows = $this->planner->shows($server, $target)->log($this->resultHandler, __METHOD__);
         if ($shows->isFailure()) {
-            return $orders->lacked() ? null : Result::successWithObject(new OrderPreview($target->titleId, $target->name, [], null, $this->notReadOf($round, $plain, $shows), null, server: $plain->typeLabel()), '', LogLevel::Debug);
+            $preview = new OrderPreview($target->titleId, $target->name, [], null, $this->notReadOf($round, $plain, $shows), null, server: $plain->typeLabel(), refused: $shows->isInvalidArgumentFailure());
+
+            return $orders->lacked() ? null : Result::successWithObject($preview, '', LogLevel::Debug);
         }
         $orderId = null;
         $problem = '';
+        $refused = false;
         if ($wish !== null) {
             $change = $wish->kind === OrderWishKind::Undo ? $this->change($round, $plain, $shows->getValue()[0]->guid) : Result::successWithArray([null, false], '', LogLevel::Debug);
             if ($change->isFailure()) {
@@ -361,12 +433,13 @@ class SetEpisodeOrderPreview
             }
             // A refusal is what the row says, and a group may hold a hundred of them.
             [$found, $elsewhere] = $change->getValue();
-            $resolved = $this->planner->resolve($target, $shows->getValue(), $wish, $found, $elsewhere, $plain->typeLabel())->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
+            $resolved = $this->planner->resolve($target, $shows->getValue(), $wish, $found, $elsewhere, $plain->name())->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
             $orderId = $resolved->isSuccess() ? $resolved->getValue() : null;
             $problem = $resolved->isFailure() ? ReaderMessage::of($resolved) : '';
+            $refused = $resolved->isInvalidArgumentFailure();
         }
         $planned = $this->clock->now();
-        $preview = $this->preview($server, $target, $shows->getValue(), $orderId, $problem, $orders->readAt(), $orders->isKept());
+        $preview = $this->preview($server, $target, $shows->getValue(), $orderId, $problem, $orders->readAt(), $orders->isKept(), $refused);
         $planMs = ($this->clock->now() - $planned) * 1000;
         if ($orders->lacked()) {
             return null;
@@ -464,14 +537,16 @@ class SetEpisodeOrderPreview
      *                   now plans a Jellyfin or Emby series from the provider's order as the provider
      *                   lists it now, see {@see EpisodeOrderPlanner::plan()}, and a kept read from the
      *                   copy that read fetched, so drawing a kept read asks no provider.
+     * @param bool $refused Whether `$problem` is the planner's refusal of the wish, which the plan's own refusal replaces.
      */
-    private function preview(OrderServer $server, OrderTarget $target, array $shows, ?string $orderId, string $problem, int $readAt, bool $kept): OrderPreview
+    private function preview(OrderServer $server, OrderTarget $target, array $shows, ?string $orderId, string $problem, int $readAt, bool $kept, bool $refused = false): OrderPreview
     {
         $plan = null;
         if ($orderId !== null) {
             $planned = $this->planner->plan($server, $target, $shows, $orderId, fresh: !$kept)->log($this->resultHandler, __METHOD__);
             $plan = $planned->isSuccess() ? $planned->getValue() : null;
             $problem = $planned->isFailure() ? ReaderMessage::of($planned) : $problem;
+            $refused = $planned->isFailure() ? $planned->isInvalidArgumentFailure() : $refused;
         }
         $lines = $this->review->linesFor($target->titleId)->log($this->resultHandler, __METHOD__);
         // Jellyfin and Emby list kinds of order rather than TMDB's groups, so the closest order is the one of their list that names it.
@@ -497,6 +572,7 @@ class SetEpisodeOrderPreview
             $kept,
             $server->typeLabel(),
             $target->goesOn(),
+            $refused && $problem !== '',
         );
     }
 

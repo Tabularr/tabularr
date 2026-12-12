@@ -51,13 +51,16 @@ final class ExternalToolHealthCheck implements HealthCheck
                     $absent[] = $tool;
                     continue;
                 }
+                // The copy Tabularr installed that an antivirus emptied is put back by installing
+                // it again, where every other fault of one program is fixed where its path is set.
+                $reinstall = HostPlatform::current()->isWindows() && $this->toolAvailability->isEmptiedInstalledCopy($tool);
                 $issues[] = new HealthIssue(
                     key: 'tool.' . $tool->value,
                     severity: HealthSeverity::Warning,
                     title: $tool->label() . ' cannot run',
                     message: $this->toolAvailability->unavailableReason($tool) . self::neededFor([$tool]),
                     actionUrl: self::TOOLS_PAGE,
-                    actionLabel: 'Set Its Location',
+                    actionLabel: $reinstall ? 'Install ' . $package->label() : 'Set Its Location',
                 );
             }
             if ($absent !== []) {
@@ -77,12 +80,22 @@ final class ExternalToolHealthCheck implements HealthCheck
             : array_map(static fn(ExternalTool $tool): string => $tool->label(), $absent);
         $subject = implode(' and ', $names);
 
+        // A copy Tabularr installed is installed, so what is gone from it is named as missing
+        // from that copy, and only a package with no copy is called not installed.
+        $installed = ToolInstallMarker::version($package, $markerProblem) !== null;
+        $what = $installed
+            ? sprintf(
+                'The copy of %s that Tabularr installed is missing these programs: %s.',
+                $package->label(),
+                implode(' and ', array_map(static fn(ExternalTool $tool): string => $tool->label(), $absent)),
+            )
+            : $subject . (count($names) === 1 ? ' is' : ' are') . ' not installed, or not on this machine\'s PATH.';
+
         return new HealthIssue(
             key: 'tools.' . $package->value,
             severity: HealthSeverity::Warning,
             title: $subject . ' cannot run',
-            message: $subject . (count($names) === 1 ? ' is' : ' are') . ' not installed, or not on this machine\'s PATH.'
-                . self::neededFor($absent),
+            message: $what . self::neededFor($absent),
             actionUrl: self::TOOLS_PAGE,
             actionLabel: HostPlatform::current()->isWindows() ? 'Install ' . $package->label() : 'Set Its Location',
         );

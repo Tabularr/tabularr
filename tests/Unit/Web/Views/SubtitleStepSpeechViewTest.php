@@ -54,6 +54,7 @@ final class SubtitleStepSpeechViewTest extends TestCase
         self::assertSame(['Take Out'], self::texts($html, '//tr[td[1]="3"][contains(@class, "is-kept")]//button[@data-action="subtitles.speech-keep"][@data-choice=""]'));
         self::assertCount(1, self::nodes($html, '//tr[td[1]="4"]//span[contains(@data-tooltip, "has no place")]'));
         self::assertSame(['Keep'], self::texts($html, '//tr[td[1]="4"]//button[@data-choice="keep"][contains(@data-tooltip, "though the video lacks its scene")]'));
+        self::assertSame(['Keep'], self::texts($html, '//tr[td[1]="5"]//button[@data-choice="keep"][contains(@data-tooltip, "at the start of the video for its own length, because the sync would move it before the video starts")]'));
         $tooltips = array_map(static fn(\DOMElement $button): string => $button->getAttribute('data-tooltip'), self::nodes($html, '//button[@data-action="subtitles.speech-keep"]'));
         self::assertNotSame([], $tooltips);
         foreach ($tooltips as $tooltip) {
@@ -98,12 +99,21 @@ final class SubtitleStepSpeechViewTest extends TestCase
         self::assertCount(0, self::nodes(self::render($panel), '//table[contains(@class, "is-unchanged")]'));
     }
 
-    /** While the audio is read, the step says that the read may take a few minutes and holds the place where its progress shows. */
-    public function testTheWaitingStepSaysTheReadMayTakeAFewMinutes(): void
+    /**
+     * A check that waits may wait for other videos or for a library scan before its audio is read,
+     * so the step first says that it waits for its turn, and carries the sentence the page shows in
+     * its place once the read begins, with the place where the read's progress shows.
+     */
+    public function testTheWaitingStepSaysTheCheckWaitsForItsTurnAndCarriesTheReadingSentence(): void
     {
         $html = self::render([...self::panel(), 'state' => 'waiting', 'rows' => [], 'strip' => null, 'after' => null]);
 
-        self::assertStringContainsString('The check reads the whole video file once, which can take a few minutes for a long video.', $html);
+        $wait = self::nodes($html, '//*[@data-step-pending]//*[@data-speech-wait-text]');
+        self::assertCount(1, $wait);
+        $text = $wait[0];
+        self::assertSame('The check waits for its turn, because Tabularr reads the audio of one video at a time and never during a library scan.', trim($text->textContent));
+        self::assertSame('Tabularr is reading the audio of the video, which can take a few minutes for a long video.', $text->getAttribute('data-speech-reading-text'));
+        self::assertStringNotContainsString('Tabularr is checking the subtitle', $html);
         self::assertCount(1, self::nodes($html, '//*[@data-step-pending]//*[@data-speech-read-progress]'));
     }
 
@@ -126,7 +136,7 @@ final class SubtitleStepSpeechViewTest extends TestCase
             'strip' => ['lengthMs' => 20_000, 'speech' => [[1_000, 2_000]], 'now' => [[4_000, 6_000]], 'after' => [[3_500, 5_500]], 'joins' => []],
             'parts' => [['number' => 1, 'lines' => '1', 'at' => '', 'moves' => '0.5 seconds earlier', 'speed' => 'No Change', 'sure' => 'Fairly sure', 'sureReason' => 'This part fits here 2.6 times better than anywhere else.', 'seekMs' => 0]],
             'keepEvery' => false,
-            'rows' => [$row(1, false, ''), $row(2, true, 'can_keep'), $row(3, false, 'kept'), $row(4, true, 'can_place')],
+            'rows' => [$row(1, false, ''), $row(2, true, 'can_keep'), $row(3, false, 'kept'), $row(4, true, 'can_place'), $row(5, true, 'can_hold')],
             'source' => ['kind' => 'text', 'text' => ''], 'after' => ['kind' => 'text', 'text' => ''],
             'audioTracks' => [['value' => '0', 'label' => 'Chosen by Tabularr']], 'audioTrack' => '0', 'otherTrack' => null,
             'speeds' => 'No Change', 'speedOptions' => [['value' => 'pal', 'label' => 'Changes to and from 25 fps']], 'speedChoice' => 'pal',

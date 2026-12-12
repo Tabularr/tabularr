@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\Automatic\AutomaticSettings;
+use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\Sync\MediaServerFollowUpPlan;
@@ -13,6 +17,7 @@ use App\MediaServer\Sync\MediaServerOwedReads;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\System\FinishMediaServerReadsDuty;
 use App\Tasks\System\FinishMediaServerReadsSystemTask;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -29,6 +34,7 @@ final class FinishMediaServerReadsDutyTest extends TestCase
     private MediaServerOwedReads&MockObject $pending;
     private TaskHandler&MockObject $handler;
     private TaskJobRepository&MockObject $jobs;
+    private ?TaskQueueRepository $queue = null;
     private SettableMonotonicClock $clock;
     private ?OrderFollowUps $orderFollowUps = null;
 
@@ -122,6 +128,42 @@ final class FinishMediaServerReadsDutyTest extends TestCase
         self::assertTrue($this->duty()->tick()->isNoOp());
     }
 
+    /**
+     * 519 19: a new Set Episode Order adds a read that falls due a minute later while a run waits in
+     * the queue to look again later, so the duty wakes that run for the read, at the time it falls due,
+     * with the time on its row.
+     */
+    public function testAWaitingRunIsWokenForASeriesReadThatFallsDueSooner(): void
+    {
+        $due = time() + 60;
+        $followUps = self::createStub(OrderFollowUps::class);
+        $followUps->method('firstDue')->willReturn($due);
+        $this->orderFollowUps = $followUps;
+        $this->pending->expects(self::never())->method('nextFollowUp');
+        $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(1));
+        $this->handler->expects(self::never())->method('launch');
+        $queue = $this->createMock(TaskQueueRepository::class);
+        $this->queue = $queue;
+        $queue->expects(self::once())->method('wakeWaitingRuns')
+            ->with(TaskKeys::of(FinishMediaServerReadsSystemTask::class), DbClock::fromTimestamp($due), self::stringStartsWith('A media server does not show a series in its new episode order yet, so this run looks again at '))
+            ->willReturn(Result::successWithInt(1));
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+    }
+
+    /** A run that waits while no series read waits is left to look when it asked. */
+    public function testAWaitingRunWithNoSeriesReadDueIsLeft(): void
+    {
+        $this->pending->expects(self::never())->method('nextFollowUp');
+        $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(1));
+        $this->handler->expects(self::never())->method('launch');
+        $queue = $this->createMock(TaskQueueRepository::class);
+        $this->queue = $queue;
+        $queue->expects(self::never())->method('wakeWaitingRuns');
+
+        self::assertTrue($this->duty()->tick()->isNoOp());
+    }
+
     public function testAPassRunsOncePerTickInterval(): void
     {
         $this->pending->expects(self::exactly(2))->method('nextFollowUp')->willReturn(null);
@@ -149,6 +191,8 @@ final class FinishMediaServerReadsDutyTest extends TestCase
             $this->jobs,
             $this->clock,
             new ResultHandler(self::createStub(LoggerInterface::class)),
+            $this->queue ?? self::createStub(TaskQueueRepository::class),
+            new DateFormatterFactory(self::createStub(Config::class), new AutomaticSettings()),
         );
     }
 }

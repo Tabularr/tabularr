@@ -9,11 +9,14 @@ use App\Core\Utils\SettingsPath;
 use App\Tasks\Scripts\ScriptTaskHealthCheck;
 use App\Tasks\Scripts\ScriptTaskProbeAnswer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\Tasks\UsesScriptTaskDatabase;
 
 /** One warning names every Changed file, one every Failed file, and each clears with its state. */
 final class ScriptTaskHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     use UsesScriptTaskDatabase;
 
     protected function setUp(): void
@@ -83,6 +86,14 @@ final class ScriptTaskHealthCheckTest extends TestCase
         $this->scriptTasksOn = false;
 
         self::assertSame([], $this->check()->issues());
+    }
+
+    /** A list of script tasks that did not read keeps Settings, Status from saying that no problem was detected. */
+    public function testAListThatDidNotReadIsNotChecked(): void
+    {
+        self::assertNotFalse($this->scriptMain->getDb()->exec('DROP TABLE script_tasks'));
+
+        self::assertNotChecked($this->check()->issues(), ScriptTaskHealthCheck::KEY_FAILED);
     }
 
     private function check(): ScriptTaskHealthCheck

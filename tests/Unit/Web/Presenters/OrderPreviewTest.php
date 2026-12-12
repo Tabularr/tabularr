@@ -274,9 +274,9 @@ final class OrderPreviewTest extends TestCase
     }
 
     /**
-     * EPISODE-MATCHING-WRONG-FILE-DIALOG item 1: on the order the server shows the series in now,
-     * the dialog counts the files the server shows as another episode or as none, in the words an
-     * Episode Matching card counts them with, and a chosen order that changes something does not.
+     * On the order the server shows the series in now, the files the server shows as another episode
+     * or as none are counted in the words an Episode Matching card counts them with, which the
+     * season table's cell of that server shows.
      */
     public function testTheOrderShownNowCountsTheFilesTheServerShowsWrong(): void
     {
@@ -285,14 +285,10 @@ final class OrderPreviewTest extends TestCase
         $right = self::planned('2', 'B', 'B', 'B');
         $none = new PlannedEpisode(new ServerEpisode('3', 1, 3, '', '', null, []), $right->held, null, ['3']);
 
-        self::assertTrue(self::shownNow($show, [$wrong])->showsOrderNow());
         self::assertSame(1, self::shownNow($show, [$wrong, $right])->shownWrongCount());
         self::assertSame(2, self::shownNow($show, [$wrong, $right, $none])->shownWrongCount());
         self::assertSame(0, self::shownNow($show, [$right])->shownWrongCount());
-        $counts = self::shownNow($show, [$wrong, $right, $none])->filterCounts();
-        self::assertSame([['900' => 3], ['900' => 2]], [$counts[''], $counts['shown']], 'The Shown as Wrong filter counts the files shown wrong now.');
-        self::assertFalse((new OrderPreview(7, 'Some Show', [$show], 'tvdbAiring', '', new EpisodeOrderPlan(7, [$show], 'tvdbAiring', ['900' => [$wrong]])))->showsOrderNow());
-        self::assertFalse((new OrderPreview(7, 'Some Show', [$show], 'tvdbDvd', 'Gone.', new EpisodeOrderPlan(7, [$show], 'tvdbDvd', ['900' => [$wrong]])))->showsOrderNow(), 'A problem says why instead.');
+        self::assertSame(['900' => 3], self::shownNow($show, [$wrong, $right, $none])->filterCounts()[''], 'The list counts every episode.');
     }
 
     /**
@@ -371,7 +367,7 @@ final class OrderPreviewTest extends TestCase
 
         return new PlannedEpisode(
             new ServerEpisode($id, $season, $number, 'plex://' . $now, $names[$now], '2019-01-0' . (ord($now) % 9 + 1), ['tmdb' => [$now]]),
-            new HeldEpisode($names[$holds], [$names[$holds]], ['2021-06-01'], ['tmdb' => [$holds]]),
+            new HeldEpisode($names[$holds], [$names[$holds]], ['2021-06-01'], ['tmdb' => [$holds]], provedIds: ['tmdb' => [$holds]]),
             $then === null ? null : new ServerEpisode('', $season, $number, 'plex://' . $then, $names[$then], null, ['tmdb' => [$then]]),
             $origins ?? [$id],
         );

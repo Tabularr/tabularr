@@ -113,14 +113,32 @@ final class ConnectionInUseSql
      * it, that credits the title, or NULL when no provider connection in use credits it. It visits each connection in use and
      * seeks the title's credits for one of that connection's, and the `+` keeps the seek on the
      * title rather than on the index of every credit the connection wrote.
+     *
+     * The first connection is the least of one number per connection, its place in the order times
+     * {@see RANK_SCALE} plus its id, and the id is that number's remainder. It is a `MIN()` rather than
+     * an `ORDER BY` with `LIMIT 1`, because SQLite 3.50 and earlier refuse an `ORDER BY` of a subquery
+     * that names a column of the statement around it, and the title is such a column. The place is
+     * shifted up by one, so a title's first source, which ranks -1, still gives a number of at least
+     * zero, whose remainder is the id.
      */
     private static function mainProviderOf(string $titleIdExpr): string
     {
-        return '(SELECT _cpm.connection_id FROM ' . self::rankedConnections() . ' _cpm'
-            . ' WHERE EXISTS (SELECT 1 FROM media_title_people _cpc WHERE _cpc.media_title_id = ' . $titleIdExpr . ' AND +_cpc.provider_connection_id = _cpm.connection_id)'
-            . ' ORDER BY (CASE WHEN EXISTS (SELECT 1 FROM media_title_metadata_choices _cpf WHERE _cpf.media_title_id = ' . $titleIdExpr
-            . ' AND _cpf.first_source = _cpm.type) THEN -1 ELSE _cpm.type_rank END), _cpm.connection_id LIMIT 1)';
+        $place = '(CASE WHEN EXISTS (SELECT 1 FROM media_title_metadata_choices _cpf WHERE _cpf.media_title_id = ' . $titleIdExpr
+            . ' AND _cpf.first_source = _cpm.type) THEN -1 ELSE _cpm.type_rank END)';
+
+        return '(SELECT MIN((' . $place . ' + 1) * ' . self::RANK_SCALE . ' + _cpm.connection_id) % ' . self::RANK_SCALE
+            . ' FROM ' . self::rankedConnections() . ' _cpm'
+            . ' WHERE EXISTS (SELECT 1 FROM media_title_people _cpc WHERE _cpc.media_title_id = ' . $titleIdExpr . ' AND +_cpc.provider_connection_id = _cpm.connection_id))';
     }
+
+    /**
+     * The scale that puts a connection's place in a title's order above its id in one number, so
+     * the least number is of the first connection, and the lower id breaks a tie. It holds while
+     * every connection id is under it, which holds because `connections` issues its ids one at a
+     * time from 1 through AUTOINCREMENT, and IdSequenceFloor raises the sequence only to an id
+     * already given out, so a billion connections would have to be made first.
+     */
+    private const int RANK_SCALE = 1000000000;
 
     /**
      * Every title a provider connection in use credits, with its main provider connection, as a
@@ -130,18 +148,25 @@ final class ConnectionInUseSql
     private static function mainProvidersOfAllTitles(): string
     {
         return '(SELECT _cpw.media_title_id, _cpw.connection_id FROM (SELECT _cpt.media_title_id, _cpm.connection_id,'
-            . ' MIN((CASE WHEN _cpf.first_source = _cpm.type THEN -1 ELSE _cpm.type_rank END) * 1000000000 + _cpm.connection_id) AS _cp_rank'
+            . ' MIN((CASE WHEN _cpf.first_source = _cpm.type THEN -1 ELSE _cpm.type_rank END) * ' . self::RANK_SCALE . ' + _cpm.connection_id) AS _cp_rank'
             . ' FROM (SELECT DISTINCT media_title_id, provider_connection_id FROM media_title_people WHERE provider_connection_id > 0) _cpt'
             . ' JOIN ' . self::rankedConnections() . ' _cpm ON _cpm.connection_id = _cpt.provider_connection_id'
             . ' LEFT JOIN media_title_metadata_choices _cpf ON _cpf.media_title_id = _cpt.media_title_id'
             . ' GROUP BY _cpt.media_title_id) _cpw)';
     }
 
-    /** The connections in use, each with its type and the rank of that type among the providers. */
+    /**
+     * The connections in use, each with its type and the rank of that type among the providers.
+     * The saved Metadata Priority is read once, as the one row of `_cpl`, and every lookup of a
+     * provider's place reads `_cpl.v`. A read inside each lookup made a statement that holds the
+     * rule in several subqueries, such as a person filter, deeper than SQLite 3.45 parses, which
+     * refuses it with "parser stack overflow".
+     */
     private static function rankedConnections(): string
     {
-        return '(SELECT _cpr.id AS connection_id, _cpr.type AS type, ' . self::providerTypeRank('_cpr.type') . ' AS type_rank'
-            . ' FROM connections _cpr WHERE _cpr.enabled = 1 AND _cpr.deleted_at IS NULL)';
+        return '(SELECT _cpr.id AS connection_id, _cpr.type AS type, ' . self::providerTypeRank('_cpr.type', '_cpl.v') . ' AS type_rank'
+            . " FROM connections _cpr CROSS JOIN (SELECT IFNULL((SELECT _cps.setting_value FROM app_settings _cps WHERE _cps.setting_key = '"
+            . self::PRECEDENCE_KEY . "'), '') AS v) _cpl WHERE _cpr.enabled = 1 AND _cpr.deleted_at IS NULL)";
     }
 
     /**
@@ -157,12 +182,11 @@ final class ConnectionInUseSql
      * its place in the list, and a quoted name matches only that whole value. It is scaled by 100,
      * so a type the list lacks fits between the source it follows and the next listed one, with its
      * place in the catalog after it. It is read with `instr()` rather than `json_each()`, so the
-     * statement reads no virtual table, and the setting is one seek of its key that names no outer
-     * column, which SQLite reads once per statement.
+     * statement reads no virtual table. `$stored` is the stored list, or an empty string when the
+     * setting is absent, which {@see rankedConnections()} reads once.
      */
-    private static function providerTypeRank(string $typeExpr): string
+    private static function providerTypeRank(string $typeExpr, string $stored): string
     {
-        $stored = "IFNULL((SELECT _cps.setting_value FROM app_settings _cps WHERE _cps.setting_key = '" . self::PRECEDENCE_KEY . "'), '')";
         $placeOf = static fn(string $source): string => 'instr(' . $stored . ", '\"" . $source . "\"')";
         $catalog = array_map(static fn(MetadataSource $source): string => $source->value, MetadataSource::cases());
         $rank = 'CASE ' . $typeExpr;

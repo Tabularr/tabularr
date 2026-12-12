@@ -24,6 +24,7 @@ use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\MetadataProviderPassOutcome;
 use App\MetadataProvider\Repositories\MetadataProviderPassRepository;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MetadataProvider\FakeMetadataProviderTitles;
 
@@ -33,6 +34,8 @@ use Tests\Support\MetadataProvider\FakeMetadataProviderTitles;
  */
 final class MetadataProviderPassHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     private SqliteConnection $db;
 
     private MetadataProviderPassRepository $passes;
@@ -143,6 +146,14 @@ final class MetadataProviderPassHealthCheckTest extends TestCase
         $sonarr = new Connection('sonarr-5', 'Sonarr', 'sonarr', true, 'host', 8989, false, '', 'key', '');
         $this->record(5, $sonarr, MetadataProviderPassOutcome::KeyRefused, 1, 0);
         self::assertSame([], $this->check([$sonarr])->issues());
+    }
+
+    /** A record of the passes that cannot be read gives the muted row, because a provider may refuse its key. */
+    public function testAnUnreadableRecordSaysTheProvidersWereNotChecked(): void
+    {
+        $this->db->exec('DROP TABLE "runtime"."metadataprovider_passes"');
+
+        self::assertNotChecked($this->check([self::tmdb()])->issues(), MetadataProviderPassHealthCheck::KEY_REFUSED_KEY);
     }
 
     private function record(int $connectionId, Connection $connection, MetadataProviderPassOutcome $outcome, int $answers, int $throttled): void

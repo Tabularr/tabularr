@@ -11,10 +11,13 @@ use App\Library\Libraries\TitleFolderEvidence;
 use App\Library\Libraries\TitleFolderFinding;
 use App\Library\Libraries\TitleFolderSignal;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /** The title folder health item fires on each finding, names its fix, and stays quiet without one. */
 final class TitleFoldersHoldTitlesHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     /** One folder is named with its fix and links to its path's exceptions. */
     public function testOneFolderIsNamedAndLinksToItsPath(): void
     {
@@ -94,8 +97,14 @@ final class TitleFoldersHoldTitlesHealthCheckTest extends TestCase
         self::assertSame([], self::check([])->issues());
     }
 
-    /** @param list<TitleFolderFinding> $findings */
-    private static function check(array $findings): TitleFoldersHoldTitlesHealthCheck
+    /** Evidence that did not read keeps Settings, Status from saying that no problem was detected. */
+    public function testEvidenceThatDidNotReadIsNotChecked(): void
+    {
+        self::assertNotChecked(self::check(null)->issues(), TitleFoldersHoldTitlesHealthCheck::KEY);
+    }
+
+    /** @param list<TitleFolderFinding>|null $findings */
+    private static function check(?array $findings): TitleFoldersHoldTitlesHealthCheck
     {
         $evidence = self::createStub(TitleFolderEvidence::class);
         $evidence->method('findings')->willReturn($findings);

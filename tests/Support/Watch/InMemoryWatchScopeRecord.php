@@ -23,6 +23,9 @@ final class InMemoryWatchScopeRecord extends WatchScopeRecord
     /** How many fills were recorded. */
     public int $records = 0;
 
+    /** When set, {@see read()} fails with this message, as a runtime database that cannot be read does. */
+    public ?string $readFailure = null;
+
     public function __construct() {}
 
     #[\Override]
@@ -52,6 +55,10 @@ final class InMemoryWatchScopeRecord extends WatchScopeRecord
     #[\Override]
     public function read(): Result
     {
+        if ($this->readFailure !== null) {
+            return Result::databaseFailure($this->readFailure);
+        }
+
         return Result::successWithArray($this->rows, 'Read.', LogLevel::Debug);
     }
 

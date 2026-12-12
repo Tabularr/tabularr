@@ -13,7 +13,6 @@ use App\Core\Models\Result;
 use App\Core\TitlePage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CsvWriter;
-use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
@@ -32,8 +31,10 @@ use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesViewName;
 use App\Web\Services\EpisodeOrderChoices;
 use App\Web\Services\EpisodeOrderReview;
+use App\Web\Services\EpisodeRenameOnCard;
 use App\Web\Services\NextEpisodeWarning;
 use App\Web\Services\ProviderMatchesNotifier;
+use App\Web\Services\SetEpisodeOrderPreview;
 use App\Web\Services\TitleModalArt;
 use App\Web\Services\WrongEpisodeReview;
 use App\Web\Templating\ViewRenderer;
@@ -41,8 +42,8 @@ use App\Web\Templating\ViewRenderer;
 /**
  * A series' episode orders on its Order tab, the side by side list, the actions of Metadata
  * Matches' Episode Matching and Media Server Matching areas, and their CSV files. None of these
- * routes is public. The Order tab only shows the orders, so every action answers the place on
- * Metadata Matches or in Compare Episodes it was taken from.
+ * routes is public. The Order tab only shows the orders, and Compare Episodes changes no order, so
+ * every action that changes one answers the card on Metadata Matches it was taken from.
  */
 final class EpisodeOrderController
 {
@@ -57,6 +58,8 @@ final class EpisodeOrderController
         private readonly LoggerInterface $logger,
         private readonly DateFormatterFactory $dates,
         private readonly ProviderMatchesNotifier $matchesChanged,
+        private readonly SetEpisodeOrderPreview $keptReads,
+        private readonly EpisodeRenameOnCard $renameOnCard,
     ) {}
 
     /**
@@ -93,7 +96,11 @@ final class EpisodeOrderController
             : ApiResponder::ok(['sentence' => $listed->getValue()]);
     }
 
-    /** GET /partials/title/{id}/episode-compare, the side by side list in a dialog. */
+    /**
+     * GET /partials/title/{id}/episode-compare, the side by side list in a dialog. Every button that
+     * opens it asks for no order, so it opens blank and waits for the person to choose one in its
+     * box, which then asks for the body again with that order as `pick`.
+     */
     public function compare(Request $request): Response
     {
         $titleId = $request->getRouteId();
@@ -111,9 +118,42 @@ final class EpisodeOrderController
     }
 
     /**
-     * POST /ui/title/{id}/episode-match, what a person says a file holds. Each of the file's lists
-     * sends one `provider_ids[]`: the first `auto`, `none`, or an episode, and each further list an
-     * episode the file holds too, or nothing.
+     * GET /partials/title/{id}/choose-episodes?service=&order=&entries=, Choose Episodes: the files
+     * `entries` names, by media entry, each with a list in which a person chooses its episode, in
+     * the order `service` and `order` name, which the dialog of the files a media server shows wrong
+     * passes as the order the server shows. Its order box asks for the body again with `pick`, as
+     * Compare Episodes' does, and keeps the same files.
+     */
+    public function choose(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+        [$service, $order] = [...explode('|', $request->getStringQuery('pick'), 2), ''];
+        if ($service === '') {
+            [$service, $order] = [$request->getStringQuery('service'), $request->getStringQuery('order')];
+        }
+
+        return $this->compareResponse($request, $titleId, $service, $order, $request->getBoolQuery('body'), self::entries($request->getStringQuery('entries')));
+    }
+
+    /**
+     * The media entries a Choose Episodes list names, from its comma-separated `entries`, each
+     * once, or none for every file of the series.
+     *
+     * @return list<int>
+     */
+    private static function entries(string $value): array
+    {
+        return array_values(array_unique(array_filter(array_map(intval(...), explode(',', $value)), static fn(int $entry): bool => $entry > 0)));
+    }
+
+    /**
+     * POST /ui/title/{id}/episode-match, what a person says a file holds in Choose Episodes. Each of
+     * the file's lists sends one `provider_ids[]`: the first `auto`, `none`, or an episode, and each
+     * further list an episode the file holds too, or nothing. The list is drawn again on the same
+     * files, which `entries` names.
      */
     public function answer(Request $request): Response
     {
@@ -129,10 +169,10 @@ final class EpisodeOrderController
             return Response::html(self::errorLine(ReaderMessage::of($done)), $done->isInvalidArgumentFailure() ? 400 : 500);
         }
 
-        return $this->compareResponse($request, $titleId, $service, $request->getStringInput('order'), true);
+        return $this->compareResponse($request, $titleId, $service, $request->getStringInput('order'), true, self::entries($request->getStringInput('entries')));
     }
 
-    /** POST /ui/title/{id}/episode-match/clear, taking back every answer for a provider. */
+    /** POST /ui/title/{id}/episode-match/clear, taking back every answer for a provider in Choose Episodes. */
     public function clearAnswers(Request $request): Response
     {
         $titleId = $request->getRouteId();
@@ -145,13 +185,13 @@ final class EpisodeOrderController
             return Response::html(self::errorLine(ReaderMessage::of($done)), 500);
         }
 
-        return $this->compareResponse($request, $titleId, $service, $request->getStringInput('order'), true);
+        return $this->compareResponse($request, $titleId, $service, $request->getStringInput('order'), true, self::entries($request->getStringInput('entries')));
     }
 
     /**
-     * POST /ui/title/{id}/episode-orders/use, the app following an order. On Metadata Matches the
-     * card draws itself again with what Use did and its Undo, so Set in Plex stays in reach, and in
-     * Compare Episodes the footer does.
+     * POST /ui/title/{id}/episode-orders/use, Set in Tabularr in the Tabularr panel of a card on
+     * Metadata Matches. The card draws itself again with what it did and its Undo, so Set in Plex
+     * stays in reach.
      */
     public function useOrder(Request $request): Response
     {
@@ -160,7 +200,7 @@ final class EpisodeOrderController
             return Response::html(self::errorLine('Invalid title ID.'), 400);
         }
 
-        return $request->getStringInput('from') === 'compare' ? $this->useInCompare($request, $titleId) : $this->useOnCard($request, $titleId);
+        return $this->useOnCard($request, $titleId);
     }
 
     /**
@@ -181,11 +221,6 @@ final class EpisodeOrderController
         $firstSource = $request->getStringInputIfSent('first_source');
         $done = $this->choices->undoUse($titleId, $request->getStringInput('service'), $request->getStringInput('order'), $firstSource)
             ->log($this->resultHandler, __METHOD__);
-        if ($request->getStringInput('from') === 'compare') {
-            $response = $this->compareFooter($request, $titleId, $request->getStringInput('compare_service'), $request->getStringInput('compare_order'), $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null);
-
-            return $done->isFailure() ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
-        }
         // Undo on a row of Set in Tabularr draws the page again in place, so the row leaves and the later rows move up.
         if ($request->getStringInput('refill') === '1' && $done->isSuccess()) {
             return MetadataChoicesController::announceOrder($this->matchesChanged->refill(Response::html(''), [$titleId]), $titleId, $this->logger);
@@ -193,26 +228,6 @@ final class EpisodeOrderController
         $response = $this->card($titleId, $request->getStringInput('card_order'), $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null, self::pressedAt($request), $request->getStringInput('used_service'), $request->getStringInput('used'), $request->getStringInput('view_group'));
 
         return $done->isFailure() ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
-    }
-
-    /**
-     * Set in Tabularr in the footer of Compare Episodes. It reads the order chosen before, so the
-     * Undo that takes the button's place can choose it again, and draws the footer again.
-     */
-    private function useInCompare(Request $request, int $titleId): Response
-    {
-        $service = $request->getStringInput('service');
-        $order = $request->getStringInput('order');
-        $before = $this->choices->chosenValue($titleId)->log($this->resultHandler, __METHOD__);
-        $chosen = $this->choices->choose($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
-        $used = self::used($chosen);
-        $moved = $chosen->isSuccess() ? $chosen->getValue()->undo : null;
-        $undo = $chosen->isSuccess() && $before->isSuccess()
-            ? array_filter(['service' => $service, 'order' => $before->getValue(), 'first_source' => $moved], static fn(?string $value): bool => $value !== null)
-            : null;
-        $response = $this->compareFooter($request, $titleId, $service, $order, $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo);
-
-        return $undo === null ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
     }
 
     /**
@@ -240,12 +255,12 @@ final class EpisodeOrderController
     }
 
     /**
-     * Where on a card of Metadata Matches a person pressed Set in Tabularr: `way` for the button in
-     * the Tabularr panel, or '' for anywhere else, such as Compare Episodes.
+     * Where on a card of Metadata Matches a person pressed Set in Tabularr: `panel` for the button in
+     * the Tabularr panel, or '' for anywhere else.
      */
     private static function pressedAt(Request $request): string
     {
-        return $request->getStringInput('at') === 'way' ? 'way' : '';
+        return $request->getStringInput('at') === 'panel' ? 'panel' : '';
     }
 
     /**
@@ -268,9 +283,11 @@ final class EpisodeOrderController
 
         $viewGroup = $request->getStringQuery('view_group');
 
+        $cardOrder = $request->getStringQuery('card_order');
+
         return Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
-            'row' => $row->getValue(),
-            'cardOrder' => $request->getStringQuery('card_order'),
+            'row' => $this->renameOnCard->forCard($this->keptReads->withKeptReads($row->getValue()), $cardOrder),
+            'cardOrder' => $cardOrder,
             'viewGroup' => $viewGroup,
             'serverNow' => $this->serverHalfNow($titleId, $viewGroup),
         ]));
@@ -301,7 +318,7 @@ final class EpisodeOrderController
         }
 
         return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
-            'row' => $row->getValue(),
+            'row' => $this->renameOnCard->forCard($this->keptReads->withKeptReads($row->getValue()), $cardOrder),
             'cardOrder' => $cardOrder,
             'viewGroup' => $viewGroup,
             'serverNow' => $this->serverHalfNow($titleId, $viewGroup),
@@ -438,7 +455,8 @@ final class EpisodeOrderController
     {
         $titleId = $request->getRouteId();
         $read = $titleId === null ? null : $this->orders->compare($titleId, $request->getStringQuery('service'), $request->getStringQuery('order'))->log($this->resultHandler, __METHOD__);
-        if ($read === null || $read->isFailure()) {
+        // A list with no order chosen holds no file, so it has no CSV file either.
+        if ($read === null || $read->isFailure() || $read->getValue()['value'] === '') {
             return Response::html(self::errorLine('The episodes could not be read.'), 404);
         }
         $compared = $read->getValue();
@@ -546,47 +564,32 @@ final class EpisodeOrderController
         ]));
     }
 
-    private function compareResponse(Request $request, int $titleId, string $service, string $order, bool $bodyOnly): Response
+    /**
+     * Compare Episodes, or Choose Episodes where `$entries` is given, which may be every file and
+     * is then empty, or its body alone.
+     *
+     * @param list<int>|null $entries The files Choose Episodes lists, or null for Compare Episodes.
+     */
+    private function compareResponse(Request $request, int $titleId, string $service, string $order, bool $bodyOnly, ?array $entries = null): Response
     {
-        $read = $this->orders->compare($titleId, $service, $order, $this->browserDates($request))->log($this->resultHandler, __METHOD__);
+        $read = $this->orders->compare($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return Response::html(self::errorLine(ReaderMessage::of($read)), $read->isInvalidArgumentFailure() ? 404 : 500);
         }
 
-        return Response::html($this->viewRenderer->render($bodyOnly ? 'partials/episode-compare-body.php' : 'partials/episode-compare-modal.php', [
+        // The filter pressed when an answer drew the list again, which the list keeps.
+        $fit = $request->getStringInput('fit');
+
+        $modal = $entries === null ? 'partials/episode-compare-modal.php' : 'partials/choose-episodes-modal.php';
+
+        return Response::html($this->viewRenderer->render($bodyOnly ? 'partials/episode-compare-body.php' : $modal, [
             'titleId'  => $titleId,
             'art'      => $bodyOnly ? null : $this->titleArt->forTitle($titleId, $read->getValue()['title']),
             'compared' => $read->getValue(),
-            'bodyOnly' => $bodyOnly,
+            'fit'      => $fit,
+            'choosing' => $entries !== null,
+            'entries'  => $entries ?? [],
         ]));
-    }
-
-    /**
-     * The footer of Compare Episodes drawn again after its Set in Tabularr or that one's Undo, with
-     * what it did and, after Set in Tabularr, the Undo in the button's place.
-     *
-     * @param array<string, string>|null $undo
-     */
-    private function compareFooter(Request $request, int $titleId, string $service, string $order, string $notice, bool $failed, ?array $undo): Response
-    {
-        $read = $this->orders->compare($titleId, $service, $order, $this->browserDates($request))->log($this->resultHandler, __METHOD__);
-        if ($read->isFailure()) {
-            return Response::html(self::errorLine(ReaderMessage::of($read)), $read->isInvalidArgumentFailure() ? 404 : 500);
-        }
-
-        return Response::html($this->viewRenderer->render('partials/episode-compare-footer.php', [
-            'titleId'      => $titleId,
-            'compared'     => $read->getValue(),
-            'footerNotice' => $notice,
-            'footerFailed' => $failed,
-            'footerUndo'   => $undo,
-        ]));
-    }
-
-    /** The dates the browser reads, which the media servers' sentences in Compare Episodes name. */
-    private function browserDates(Request $request): DateFormatter
-    {
-        return $this->dates->forBrowser((string) $request->getHeader('Accept-Language', ''));
     }
 
     /** @param list<list<string|int|float|null>> $rows */

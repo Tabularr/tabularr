@@ -350,7 +350,7 @@ final class ServarrProcessorTest extends TestCase
             new ServarrContextProcessor(
                 self::createStub(\App\Connections\Registry\ConnectionRegistry::class),
                 self::createStub(\App\Config\Registry\LibraryRegistry::class),
-                self::createStub(MediaManagerSatelliteRepository::class),
+                self::noLibraryPathRows(),
                 $logger,
             ),
             $lookup,
@@ -360,7 +360,7 @@ final class ServarrProcessorTest extends TestCase
             new ServarrTitleHolder(new \App\Connections\Servarr\Clients\ServarrItemClient($logger, $http, new \App\Connections\Servarr\Clients\ServarrFetchFailureTracker()), new ServarrContextProcessor(
                 self::createStub(\App\Connections\Registry\ConnectionRegistry::class),
                 self::createStub(\App\Config\Registry\LibraryRegistry::class),
-                self::createStub(MediaManagerSatelliteRepository::class),
+                self::noLibraryPathRows(),
                 $logger,
             ), $this->mediaRepository, new ResultHandler($logger), new NoOwedPathSender()),
         );
@@ -1396,5 +1396,14 @@ final class ServarrProcessorTest extends TestCase
         $this->mediaRepository->method('updateTitlePathById')->willReturn(Result::successWithInt(1));
         $this->folderRenameProcessor->expects(self::never())->method('updateItemPath');
         self::assertFalse($this->build()->syncTitleFolderPath('/old', '/new', rescan: false));
+    }
+
+    /** A satellite repository whose library path rows read and hold none. */
+    private static function noLibraryPathRows(): MediaManagerSatelliteRepository
+    {
+        $satellites = self::createStub(MediaManagerSatelliteRepository::class);
+        $satellites->method('getLibraryPathConnections')->willReturn(Result::successWithArray([]));
+
+        return $satellites;
     }
 }

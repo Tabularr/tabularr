@@ -1986,7 +1986,8 @@ const TITLE_SLOT_EDIT = '<div data-title-slot="edit" hidden></div>';
 
 /**
  * @typedef {{key: string, title_id: number, values: Record<string, string>}} RowTitleValues
- * @typedef {{id: number, name: string, path: string, edit_connections: Array<{connection_id: number, name: string}>, episode_orders?: boolean, matches?: boolean}} RowTitle
+ * @typedef {{url: string, tooltip: string} | {why: string}} EpisodeMatchingPlace
+ * @typedef {{id: number, name: string, path: string, edit_connections: Array<{connection_id: number, name: string}>, episode_orders?: boolean, episode_matching?: EpisodeMatchingPlace, matches?: boolean}} RowTitle
  * @typedef {{rows: RowTitleValues[], titles: RowTitle[], member: string}} RowTitles
  */
 
@@ -2170,21 +2171,43 @@ function editTitleRowsHtml(data, afterRows) {
     return (afterRows ? '<div class="menu-sep"></div>' : "") + html + orderRowsHtml(data);
 }
 
+/** The action of the row that opens the card of a menu's one series on Episode Matching. */
+export const EPISODE_MATCHING_ACTION = "open-episode-matching";
+
 /**
- * The episode order rows of an Edit submenu, offered when a media server holds one of the series
- * behind its rows. One series has TheTVDB's order in Set Episode Order in Media Servers, so Pin to TVDB
- * is for several.
+ * The episode order rows of an Edit submenu. Several series that media servers hold get Set Episode
+ * Order in Media Servers and Pin to TVDB, which set them all at once. The one series of a menu gets
+ * Open in Episode Matching instead, whether or not a media server holds it, because its order is
+ * changed only on its card there, or, when no view of Episode Matching lists it, a note that says
+ * why. The server names the place only for a menu whose rows hold one series.
  *
  * @param {Pick<RowTitles, "titles">} data
  * @returns {string}
  */
 function orderRowsHtml(data) {
-    const series = orderTitleIds(data);
-    if (series.length === 0) {
-        return "";
+    if (orderTitleIds(data).length > 1) {
+        return ctxItem("set-episode-order", `${iconHtml("episode-order")} Set Episode Order in Media Servers\u2026`)
+            + ctxItem("pin-episode-order", `${iconHtml("pin")} Pin to TVDB\u2026`);
     }
-    return ctxItem("set-episode-order", `${iconHtml("episode-order")} Set Episode Order in Media Servers\u2026`)
-        + (series.length > 1 ? ctxItem("pin-episode-order", `${iconHtml("pin")} Pin to TVDB\u2026`) : "");
+    const placed = (Array.isArray(data.titles) ? data.titles : []).filter((title) => title.episode_matching !== undefined);
+    const place = placed.length === 1 ? placed[0].episode_matching : undefined;
+    if (place && "url" in place && place.url.startsWith("/")) {
+        return ctxItem(EPISODE_MATCHING_ACTION, `${iconHtml("episode-order")} Open in Episode Matching`, "", ` data-url="${escapeHtml(place.url)}" data-tooltip="${escapeHtml(place.tooltip)}"`);
+    }
+    return place && "why" in place ? `<div class="menu-note">${escapeHtml(place.why)}</div>` : "";
+}
+
+/**
+ * Opens the page an Open in Episode Matching row names, the view that lists its series with the
+ * series found.
+ *
+ * @param {Element} item
+ */
+export function openEpisodeMatching(item) {
+    const url = String(item.getAttribute("data-url") || "");
+    if (url.startsWith("/")) {
+        window.location.assign(url);
+    }
 }
 
 /** @param {Pick<RowTitles, "titles">} data @returns {number[]} the titles a media server holds as series */
@@ -2202,8 +2225,12 @@ function orderTitleIds(data) {
  */
 function runRowTitleAction(item, menu) {
     const action = item.getAttribute("data-action");
-    if (!["copy-title-value", "edit-tags", "edit-title", "metadata-choices", "metadata-matches", "set-episode-order", "pin-episode-order"].includes(String(action))) {
+    if (!["copy-title-value", "edit-tags", "edit-title", "metadata-choices", "metadata-matches", "set-episode-order", "pin-episode-order", EPISODE_MATCHING_ACTION].includes(String(action))) {
         return false;
+    }
+    if (action === EPISODE_MATCHING_ACTION) {
+        openEpisodeMatching(item);
+        return true;
     }
     const data = rowTitlesByMenu.get(menu);
     if (!data) {

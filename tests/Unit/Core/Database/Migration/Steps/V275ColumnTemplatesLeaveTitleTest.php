@@ -54,7 +54,9 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
      * a copy saved then holds the old width: each Size column was 100 pixels until it became 110 so
      * that "1,023.99 MB" fits, schema step 313 widened each other column listed so its header fits, and
      * schema step 314 widened the Rotten Tomatoes columns of People and Ratings to write the name out,
-     * and schema step 315 widened the percent columns of Series Completion for their whole-word headers.
+     * schema step 315 widened the percent columns of Series Completion for their whole-word headers,
+     * and schema step 321 widened the rating columns of People and Ratings and Plex Details for headers
+     * that say they are ratings.
      */
     private const array WIDTHS_AT_V274 = [
         'Audio Review'               => ['calc_audio.max_channels' => '110px'],
@@ -66,7 +68,8 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
         'Metadata Compare'           => ['mediamanager_title.year' => '100px', 'mediamanager_title.original_language' => '140px'],
         'Movie Browser'              => ['file.file_size' => '100px'],
         'Music Browser'              => ['file.file_size' => '100px', 'music.track_position' => '110px'],
-        'People and Ratings'         => ['title.rating_rt_critic' => '90px', 'title.rating_rt_audience' => '110px'],
+        'People and Ratings'         => ['title.rating_imdb' => '100px', 'title.rating_tmdb' => '100px', 'title.rating_rt_critic' => '90px', 'title.rating_rt_audience' => '110px', 'title.rating_metacritic' => '100px'],
+        'Plex Details'               => ['plex_title.content_rating' => '90px', 'plex_title.rating_audience' => '90px'],
         'Playback Summary'           => ['file.file_size' => '100px', 'audio.language_normalized' => '120px'],
         'Quality Review'             => ['file.file_size' => '100px', 'audio.language_normalized' => '120px'],
         'Release Dates Compare'      => ['mediamanager_title.release_date' => '160px', 'mediamanager_entry.release_date' => '160px'],
@@ -84,7 +87,8 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
      * The labels a template's columns had at v274 where the template has changed them since, by the
      * key the column has now, because a copy saved then holds the old label: schema step 313 gave the
      * labels title case and wrote TVDB for TheTVDB, and gave Movie Browser and TV Episode Browser the Resolution column in place
-     * of Width, and schema step 314 wrote Rotten Tomatoes out, so such an entry holds the key and the label it had.
+     * of Width, schema step 314 wrote Rotten Tomatoes out, and schema step 321 headed the rating columns as
+     * ratings, so such an entry holds the key and the label it had.
      */
     private const array COLUMNS_AT_V274 = [
         'Audio Review' => ['audio.format_commercial_if_any' => 'Commercial name', 'audio.sampling_rate' => 'Sample rate', 'audio.bit_depth' => 'Bit depth', 'audio.title' => 'Track title', 'calc_audio.max_channels' => 'Max channels'],
@@ -96,10 +100,10 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
         'Library Links' => ['mediamanager_title.status' => 'Media manager status', 'mediamanager_title.monitored' => 'Title monitored', 'mediamanager_title.quality_profile' => 'Quality profile', 'mediamanager_entry.monitored' => 'Episode monitored', 'mediamanager_file.quality_cutoff_not_met' => 'Below cutoff', 'plex_title.library_title' => 'Plex library', 'plex_title.title' => 'Plex title', 'plex_file.file_exists' => 'Plex file exists', 'plex_file.file_accessible' => 'Plex accessible', 'plex_file.has_preview_thumbnails' => 'Plex thumbnails'],
         'Movie Browser' => ['video.resolution' => ['video.width', 'Resolution']],
         'Music Browser' => ['music.album_performer' => 'Album artist', 'music.track_position' => 'Track number', 'audio.bit_depth' => 'Bit depth', 'audio.sampling_rate' => 'Sample rate'],
-        'People and Ratings' => ['title.rating_rt_critic' => 'RT critic', 'title.rating_rt_audience' => 'RT audience', 'calc_title.genre_count' => 'Genre count'],
+        'People and Ratings' => ['title.rating_imdb' => 'IMDb', 'title.rating_tmdb' => 'TMDB', 'title.rating_rt_critic' => 'RT critic', 'title.rating_rt_audience' => 'RT audience', 'title.rating_metacritic' => 'Metacritic', 'calc_title.genre_count' => 'Genre count'],
         'Playback Summary' => ['audio.language_normalized' => 'Audio language', 'text.language_normalized' => 'Subtitle language'],
         'Plex Collections and Labels' => ['mediamanager_title.tags' => 'Media manager tags'],
-        'Plex Details' => ['plex_title.title' => 'Plex title', 'plex_file.file_exists' => 'File exists'],
+        'Plex Details' => ['plex_title.title' => 'Plex title', 'plex_title.content_rating' => 'Rating', 'plex_title.rating_audience' => 'Audience', 'plex_file.file_exists' => 'File exists'],
         'Quality Review' => ['video.format' => 'Video codec', 'video.bit_depth' => 'Bit depth', 'video.bit_rate' => 'Video bitrate', 'audio.format' => 'Audio codec', 'audio.language_normalized' => 'Audio language', 'general.overall_bit_rate' => 'Overall bitrate'],
         'Release Dates Compare' => ['thetvdb_title.release_date' => 'TheTVDB Release', 'thetvdb_entry.air_date' => 'TheTVDB Air Date'],
         'Release Details' => ['mediamanager_file.quality_name' => 'Media manager quality', 'mediamanager_file.quality_source' => 'Media manager source', 'mediamanager_file.custom_formats' => 'Custom formats', 'mediamanager_file.quality_cutoff_not_met' => 'Below cutoff'],

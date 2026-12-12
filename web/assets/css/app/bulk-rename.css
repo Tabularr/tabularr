@@ -202,24 +202,11 @@
     line-height: 1.5;
 }
 
+/* A row's names hold its name change, the name now over the new name from change-list.css, and
+   the sidecars under it. */
 .br-names {
     min-width: 0;
     white-space: nowrap;
-}
-
-/* A filename never wraps, and every space in it shows. */
-.br-old-name,
-.br-new-name,
-.br-name-editor {
-    white-space: pre;
-}
-
-.br-old-name {
-    color: var(--text-muted);
-}
-
-.br-new-name {
-    color: var(--text-emphasis);
 }
 
 .br-new-name[hidden] {
@@ -278,9 +265,11 @@
     user-select: text;
 }
 
-/* The direct editor takes the new name's place with the same font and size, so the text does
-   not move when it opens. The tail outside the editable part stays plain text after it. */
+/* The direct editor takes the new name's place with the same font and size and shows every
+   space of the name, as the set does, so the text does not move when it opens. The tail outside
+   the editable part stays plain text after it. */
 .br-name-editor {
+    white-space: pre;
     display: flex;
     align-items: baseline;
     min-width: 0;

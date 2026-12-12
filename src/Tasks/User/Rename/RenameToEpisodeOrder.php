@@ -23,6 +23,8 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarMove;
+use App\MediaManager\MediaManagerPathContexts;
+use App\MediaManager\MediaManagerTitleListings;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Plexmatch\PlexmatchNumbers;
 use App\MediaServer\SeriesWriters\SeriesWriters;
@@ -33,6 +35,7 @@ use App\MetadataProvider\EpisodeRename\EpisodeRenamePlanner;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameState;
 use App\MetadataProvider\EpisodeRename\SeriesRenamePlan;
+use App\MetadataProvider\EpisodeRename\SeriesRenameStop;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
@@ -89,8 +92,8 @@ use App\Tasks\User\Manage\MovedAlong;
         'include_extensions'                    => ['@video'],
         'skip_processed'                  => false,
         self::ORDER                       => EpisodeRenameOrders::EACH_SERIES,
-        self::SEASON_FOLDERS              => true,
-        self::IN_PART                     => false,
+        self::SEASON_FOLDERS              => self::SEASON_FOLDERS_DEFAULT,
+        self::IN_PART                     => self::IN_PART_DEFAULT,
         self::SAVE_WATCH_HISTORY          => true,
         LongNamesTaskOption::KEY          => LongNamesTaskOption::APP_SETTING,
     ],
@@ -139,6 +142,12 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     public const string ORDER = 'episode_order';
     public const string SEASON_FOLDERS = 'season_folders';
     public const string IN_PART = 'in_part';
+
+    /** Whether a file whose season changes moves to that season's folder, unless the run says otherwise. */
+    public const bool SEASON_FOLDERS_DEFAULT = true;
+
+    /** Whether a series is renamed without the files that stop it, unless the run says otherwise. */
+    public const bool IN_PART_DEFAULT = false;
     public const string SAVE_WATCH_HISTORY = 'save_watch_history';
 
     #[SkipReason(when: 'The file is no episode of a series in the library, as a movie, an extra, or a file no library scan has found.')]
@@ -147,10 +156,13 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     #[SkipReason(when: 'Sonarr manages the series and names its files by TVDB\'s episode numbers, so it would rename them back to those numbers.', blocked: true)]
     private const string NAMED_BY = '{manager} manages this series and would rename its files back';
 
+    #[SkipReason(when: 'Sonarr serves the series\' folder and did not answer when the task asked whether it still manages the series, so the task cannot know whether Sonarr would rename the files back.', blocked: true)]
+    private const string UNANSWERED = '{manager} did not answer, so Tabularr cannot tell whether it still manages this series';
+
     #[SkipReason(when: 'The series has no match on the provider Tabularr numbers it by, or the order was not fetched for it. What is missing follows the reason.', blocked: true)]
     private const string NO_ORDER = 'The series has no such order';
 
-    #[SkipReason(when: 'The order does not list the episode of one of the series\' files, or a file has no match or waits for your review. *Allow Partial Renames* renames the others.', blocked: true)]
+    #[SkipReason(when: 'The order does not list the episode of one of the series\' files, or a file has no match or Tabularr is not sure which episode it holds. *Allow Partial Renames* renames the others.', blocked: true)]
     private const string ORDER_LACKS = 'The order does not hold {files}';
 
     #[SkipReason(when: 'A file of the series holds two or more episodes that are not next to each other in the order, which no name can say.', blocked: true)]
@@ -245,6 +257,9 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     /** @var list<string> The series whose `.plexmatch` is not the app's, by name. */
     private array $foreign = [];
 
+    /** @var array<int, Result<bool>> Whether the media manager serving each series' folder holds it now, by title, asked once a run. */
+    private array $held = [];
+
     /** The NFO files that moved with their videos, or would. */
     private int $nfoFiles = 0;
 
@@ -255,12 +270,13 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         private readonly TaskRunOptions $taskRunOptions,
         private readonly EpisodeRenamePlanner $planner,
         private readonly EpisodeRenameRepository $repository,
-        private readonly EpisodeRenameOrders $orders,
         private readonly EpisodeRenameRunFactory $runs,
         private readonly FileTransfer $fileTransfer,
         private readonly SidecarFiles $sidecarFiles,
         private readonly FollowingSidecars $followingSidecars,
         private readonly PlexmatchNumbers $plexmatchNumbers,
+        private readonly MediaManagerPathContexts $managers,
+        private readonly MediaManagerTitleListings $listings,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -278,6 +294,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     public function beforeRun(array $files): void
     {
         $this->run = null;
+        $this->held = [];
         $this->notReady = null;
         $this->renumbered = 0;
         $this->nfoFiles = 0;
@@ -409,9 +426,11 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
             return ItemResult::skipped(TaskSkip::of(self::NOT_READ));
         }
         if ($plan->stop !== null && $plan->stop->state === null) {
-            return ItemResult::skipped($plan->stop->who !== ''
-                ? TaskSkip::of(self::NAMED_BY, manager: $plan->stop->who)
-                : TaskSkip::of(self::NO_ORDER)->withDetail(FileReportDetail::text($plan->stop->reason)));
+            return ItemResult::skipped(match (true) {
+                $plan->stop->unanswered => TaskSkip::of(self::UNANSWERED, manager: $plan->stop->who),
+                $plan->stop->who !== '' => TaskSkip::of(self::NAMED_BY, manager: $plan->stop->who),
+                default                 => TaskSkip::of(self::NO_ORDER)->withDetail(FileReportDetail::text($plan->stop->reason)),
+            });
         }
         $file = $plan->file($path);
         if ($file === null) {
@@ -725,19 +744,59 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         return Result::success();
     }
 
+    /**
+     * The plan of a run of this task on one series alone with the task's own options, as the Files on
+     * Disk panel of an Episode Matching card queues it, so the card can say what the run will do. It
+     * reads the library, the episode map, and the folders, and asks no media manager, because the
+     * card reads from Tabularr's records whether one manages the series.
+     *
+     * @return Result<SeriesRenamePlan>
+     */
+    public static function planAlone(EpisodeRenamePlanner $planner, int $titleId): Result
+    {
+        return $planner->plan($titleId, EpisodeRenameOrders::EACH_SERIES, self::SEASON_FOLDERS_DEFAULT, self::IN_PART_DEFAULT);
+    }
+
     /** @param array<string, true> $held The files the run holds. */
     private function planOf(int $titleId, array $held): ?SeriesRenamePlan
     {
         $planned = $this->planner->plan(
             $titleId,
             Cast::toString($this->taskRunOptions->get(self::ORDER, EpisodeRenameOrders::EACH_SERIES)),
-            Cast::toBool($this->taskRunOptions->get(self::SEASON_FOLDERS, true)),
-            Cast::toBool($this->taskRunOptions->get(self::IN_PART, false)),
+            Cast::toBool($this->taskRunOptions->get(self::SEASON_FOLDERS, self::SEASON_FOLDERS_DEFAULT)),
+            Cast::toBool($this->taskRunOptions->get(self::IN_PART, self::IN_PART_DEFAULT)),
             array_map(strval(...), array_keys($held)),
             LongNamesTaskOption::override($this->taskRunOptions),
         )->log($this->resultHandler, __METHOD__);
 
-        return $planned->isSuccess() ? $planned->getValue() : null;
+        return $planned->isSuccess() ? $this->stillFree($planned->getValue()) : null;
+    }
+
+    /**
+     * The plan, stopped where the media manager that serves the series' folder holds the series now,
+     * or does not answer whether it does. The stored records say a media manager let a series go
+     * only after its next read, and a person may have added the series again since, so the task asks
+     * once per series and run before it renames, and asks nothing about a series it leaves as it is.
+     */
+    private function stillFree(SeriesRenamePlan $plan): SeriesRenamePlan
+    {
+        if ($plan->stop !== null || $plan->moves === []) {
+            return $plan;
+        }
+        $manager = $this->managers->contextFor($plan->titlePath);
+        $listing = $manager === null ? null : $this->listings->forType($manager->type);
+        if ($manager === null || $listing === null) {
+            return $plan;
+        }
+        $this->held[$plan->titleId] ??= $listing->holdsTitle($plan->titlePath)->log($this->resultHandler, __METHOD__);
+        $held = $this->held[$plan->titleId];
+        $who = ConnectionTypes::find($manager->type)->label ?? $manager->type;
+
+        return match (true) {
+            $held->isFailure()  => $plan->withStop(SeriesRenameStop::unansweredBy($who)),
+            $held->getValue()   => $plan->withStop(SeriesRenameStop::namedBy($who)),
+            default             => $plan,
+        };
     }
 
     /** Why the series keeps its names, said of each of its files. */
@@ -790,7 +849,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         $sentences = [];
         foreach ([
             [EpisodeRenameState::NotHeld, '%s has no place in it.', '%s have no place in it.'],
-            [EpisodeRenameState::Review, '%s waits for your review.', '%s wait for your review.'],
+            [EpisodeRenameState::Review, 'Tabularr is not sure which episode %s holds.', 'Tabularr is not sure which episodes %s hold.'],
         ] as [$state, $one, $many]) {
             $count = count($plan->inState($state));
             if ($count > 0) {
@@ -870,7 +929,6 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
                 'skipped',
                 in_array($plan->stop->state, [EpisodeRenameState::NotHeld, EpisodeRenameState::Review], true) ? $this->unheld($plan) : '',
                 $compare ? $plan->titleId : 0,
-                $compare ? ($plan->service !== '' ? $plan->service : $this->orders->service()) : '',
             );
         }
         $live = !$this->runOptions->isDryRun() && $this->done !== [];
@@ -909,7 +967,11 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     private function stopSentence(SeriesRenamePlan $plan): string
     {
         if ($plan->stop !== null && $plan->stop->state === null) {
-            return ($plan->stop->who !== '' ? $plan->stop->who . ' manages this series and would rename its files back' : $plan->stop->reason) . '.';
+            return match (true) {
+                $plan->stop->unanswered => $plan->stop->who . ' did not answer, so Tabularr cannot tell whether it still manages this series',
+                $plan->stop->who !== '' => $plan->stop->who . ' manages this series and would rename its files back',
+                default                 => $plan->stop->reason,
+            } . '.';
         }
 
         return $this->stopped($plan)->report()->summary . '.';

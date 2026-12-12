@@ -29,6 +29,7 @@ use App\MediaProcessing\Subtitles\Naming\SubtitleFileNamer;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameConflict;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
+use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -358,5 +359,16 @@ class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionPro
         return $replaced
             ? $report->withDetail(FileReportDetail::tags($dryRun ? 'Would replace' : 'Replaced', [['text' => $newName, 'title' => 'The file that held this name went to the trash']], FileReportTagTone::Removed))
             : $report;
+    }
+
+    /**
+     * A run a person starts on Automatic reads its files from the library database, as the other
+     * subtitle tasks do, rather than walk the disk before it starts. A folder outside every
+     * library is still walked, and a run that Bazarr or another trigger starts walks as before.
+     */
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::DATABASE;
     }
 }

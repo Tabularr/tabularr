@@ -73,7 +73,7 @@ final readonly class ConnectionTypeDescriptor
      * @param string|null $folderFormatName The name of a media manager's setting that names its title folders, such as Series Folder Format, or null for another role.
      * @param array<string, string> $folderIdTokens A media manager's tokens for the IDs its folder format can write, keyed by provider in the order a title folder's name best carries them, such as `tvdb` for `{TvdbId}` in Sonarr, or none for another role.
      * @param array<string, list<string>> $takesIds The schemes of the other sites' IDs a metadata provider's record holds, keyed as `$titlePages`, such as `imdb`, which are the IDs its edit page has a field for. Metadata Matches compares no other ID with a record of that kind.
-     * @param string $rematchControl The name of a media server's own control that matches a series or a movie to its record again, which Metadata Matches names where no episode order fixes a file. Defaults to Identify, as Jellyfin and Emby name it.
+     * @param string $rematchControl The name of a media server's own control that matches a series or a movie to its record again, which Metadata Matches names where no episode order has the file at its own episode number. Defaults to Identify, as Jellyfin and Emby name it.
      * @param string $credentialName What the service calls the credential Tabularr sends it, which a sentence about a refused credential names, such as token for Plex. Defaults to API key.
      */
     public function __construct(

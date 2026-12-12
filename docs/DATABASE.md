@@ -298,8 +298,10 @@ has its own columns. CACHING.md "Shared Media table sets" describes them. `Runti
 Read New Subtitles or the page has read, as a bit mask, with the row's subtitle hash and listing time
 and the rules key of the facts, so the page's Alerts filter and its counts read them in the query.
 `RuntimeSchema` creates it, and R104 adds it to an existing `runtime.db`. It is safe to empty, because
-a row with no kinds kept counts as Not Read and Read New Subtitles reads it again.
-SUBTITLE_MANAGER.md "Reading the rows in the background" describes it.
+a row with no kinds kept counts as Not Read and Read New Subtitles reads it again. R113 empties it
+once, so every row is read again under the rule that a row the audio or a check of its text has
+not checked shows no green check. SUBTITLE_MANAGER.md "Reading the rows in the background"
+describes it.
 
 `cache_speech_profiles` in `runtime.db` holds the speech profile of each video a subtitle sync asked
 for, one row for each media file, with the file's size and modification time when it was read, the
@@ -321,7 +323,9 @@ the answer that `SpeechCheck` reads. `new_subtitle_id` names the row of New Subt
 which is drawn again when the check ends. `RuntimeSchema` creates it, and R108 adds it to an existing
 `runtime.db`. R111 sets every kept check that moves the lines in several parts and was made before the
 rule that refuses parts that cross to wait again, because it holds no times of the lines to apply the
-rule to. It is safe to empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
+rule to. R114 sets every kept check to wait again, because the rules that read and judge the lines
+changed after many were settled, and takes away the checks of videos that are gone. It is safe to
+empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
 "Sync to Audio" describes it.
 
 `cache_subtitle_timing_comparisons` in `runtime.db` keeps, beside each timing comparison of New
@@ -428,7 +432,7 @@ TMDB, TVDB, or IMDb ID through an index rather than by reading every provider re
 
 V309 adds `episode_order_read_at` to `mediaserver_titles`, when Tabularr last read the order a show
 is in from its media server. A sync and Set in Plex write it apart from the row's values, so a read
-that finds the same order journals no change, and Compare Episodes names it.
+that finds the same order journals no change.
 
 ### Change journal
 

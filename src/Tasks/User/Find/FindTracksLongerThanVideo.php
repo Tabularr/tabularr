@@ -124,14 +124,17 @@ class FindTracksLongerThanVideo extends AbstractBatchProcessor
     #[SkipReason(when: 'No audio or subtitle track that *Tracks to Compare* names carries a duration, so there is nothing to compare.', blocked: true)]
     private const string NO_TRACK_DURATION = 'No track to compare has a duration';
 
-    #[SkipReason(when: '*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track.')]
+    #[SkipReason(when: '*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track carries a duration and ends within *Track Overrun Tolerance* of the longest video track.')]
     private const string WITHIN_BOTH = 'Every audio and subtitle track ends within {tolerance} of the video';
 
-    #[SkipReason(when: '*Tracks to Compare* is Audio, and every audio track that carries a duration ends within *Track Overrun Tolerance* of the longest video track.')]
+    #[SkipReason(when: '*Tracks to Compare* is Audio, and every audio track carries a duration and ends within *Track Overrun Tolerance* of the longest video track.')]
     private const string WITHIN_AUDIO = 'Every audio track ends within {tolerance} of the video';
 
-    #[SkipReason(when: '*Tracks to Compare* is Subtitles, and every subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track.')]
+    #[SkipReason(when: '*Tracks to Compare* is Subtitles, and every subtitle track carries a duration and ends within *Track Overrun Tolerance* of the longest video track.')]
     private const string WITHIN_SUBTITLES = 'Every subtitle track ends within {tolerance} of the video';
+
+    #[SkipReason(when: 'No compared track runs past the video, but at least one of them carries no duration, so nobody knows where it ends. The details name those tracks.', blocked: true)]
+    private const string WITHIN_WHERE_DATED = 'Every track that has a duration ends within {tolerance} of the video';
 
     public function __construct(
         Config            $config,
@@ -222,13 +225,18 @@ class FindTracksLongerThanVideo extends AbstractBatchProcessor
         }
         if ($overruns === []) {
             $within = self::seconds($tolerance);
+            // A track with no duration was not compared, so the file is no file whose every track
+            // ends within the video, and its reason is one the task monitor lists under Blocked.
+            if ($undated !== []) {
+                return ItemResult::unchanged(TaskSkip::of(self::WITHIN_WHERE_DATED, tolerance: $within)->withDetail(self::undatedTags($undated)));
+            }
             $skip = match ($tracks) {
                 self::TRACKS_AUDIO     => TaskSkip::of(self::WITHIN_AUDIO, tolerance: $within),
                 self::TRACKS_SUBTITLES => TaskSkip::of(self::WITHIN_SUBTITLES, tolerance: $within),
                 default                => TaskSkip::of(self::WITHIN_BOTH, tolerance: $within),
             };
 
-            return ItemResult::unchanged($undated === [] ? $skip : $skip->withDetail(self::undatedTags($undated)));
+            return ItemResult::unchanged($skip);
         }
 
         usort($overruns, static fn(array $a, array $b): int => $b[1] <=> $a[1]);

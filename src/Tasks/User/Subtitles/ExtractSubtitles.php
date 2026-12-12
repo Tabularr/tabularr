@@ -34,6 +34,7 @@ use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
+use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -531,5 +532,16 @@ class ExtractSubtitles extends AbstractBatchProcessor implements ScheduleOptionG
     private function optionEnabled(string $key, bool $default): bool
     {
         return Cast::toBool($this->taskRunOptions->get($key, $default), $default);
+    }
+
+    /**
+     * A run a person starts on Automatic reads its files from the library database, as the other
+     * subtitle tasks do, rather than walk the disk before it starts. A folder outside every
+     * library is still walked, and a run that Bazarr or another trigger starts walks as before.
+     */
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::DATABASE;
     }
 }

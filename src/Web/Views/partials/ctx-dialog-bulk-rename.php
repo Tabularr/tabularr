@@ -176,8 +176,10 @@ foreach ($renamePresets as $preset) {
                                     <span class="br-mark" aria-hidden="true"></span>
                                 </div>
                                 <div class="br-names">
-                                    <div class="br-old-name"><?= ViewEscape::name($f['filename']) ?></div>
-                                    <div class="br-new-name"></div>
+                                    <div class="name-change">
+                                        <div class="br-old-name"><?= ViewEscape::name($f['filename']) ?></div>
+                                        <div class="br-new-name"></div>
+                                    </div>
                                 </div>
                             </div>
                         <?php endforeach; ?>

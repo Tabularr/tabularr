@@ -170,10 +170,10 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
     #[SkipReason(when: 'The run reads more than one subtitle of the file, and the text of each is in the language of its tag. The lines below the result name each subtitle.')]
     private const string EVERY_ONE_MATCHES = "Every subtitle's text matches its language tag";
 
-    #[SkipReason(when: 'The text of each subtitle the check could judge is in the language of its tag, and the lines below the result name the subtitles it could not judge and why.')]
+    #[SkipReason(when: 'The text of each subtitle the check could judge is in the language of its tag, and the lines below the result name the subtitles it could not judge and why. Nobody knows whether those match their tags.', blocked: true)]
     private const string EVERY_JUDGED_MATCHES = 'The text matches its language tag in every subtitle the check could judge';
 
-    #[SkipReason(when: 'The check could judge no subtitle of the file, because each is too short or mixed to tell its language, or is tagged with a language the check cannot read. The lines below the result say which.')]
+    #[SkipReason(when: 'The check could judge no subtitle of the file, because each is too short or mixed to tell its language, or is tagged with a language the check cannot read. The lines below the result say which.', blocked: true)]
     private const string NONE_JUDGED = 'The check could not judge the language of any subtitle';
 
     #[SkipReason(when: 'The run already flagged a subtitle of the file, under its video or on its own, so the subtitle is listed once.')]

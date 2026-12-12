@@ -208,7 +208,7 @@ final class JellyfinSyncCoverageTest extends RecordedSyncDatabaseTest
         $registry->method('getEnabledConnections')->willReturn([$this->connection()]);
         $registry->method('buildConnectionBaseUrl')->willReturn('http://jellyfin.fixture');
         $paths = self::createStub(LibraryPathCache::class);
-        $paths->method('getAll')->willReturn([['path' => $this->root, 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => [1]]]);
+        $paths->method('getAll')->willReturn(\App\Core\Models\Result::successWithArray([['path' => $this->root, 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => [1]]]));
         $merge = self::createStub(MetadataMergeService::class);
         $merge->method('mergeTitles')->willReturn(Result::successWithInt(0));
 
@@ -216,7 +216,7 @@ final class JellyfinSyncCoverageTest extends RecordedSyncDatabaseTest
 
         return new JellyfinFamilySyncService(
             new JellyfinFamilyApiClient($this->logger, $http),
-            new MediaServerSatelliteWriter($titles, new MediaServerVolumeRepository($this->main, $factory, $this->logger), new MediaServerEntryRepository($this->main, $factory, $this->logger), new MediaServerFileRepository($this->main, $factory, $this->logger), $targets, new \App\MediaServer\Repositories\MediaServerAnotherWorkRepository($this->main, $factory, $this->logger, new \App\Library\Identity\PeopleRepository($this->main, $factory, $this->logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($this->main, $this->logger, $factory)), new MediaWriteTransaction($this->main, $this->logger, $factory), $handler, $this->logger, sleeper: static function (int $seconds): void {}),
+            new MediaServerSatelliteWriter($titles, new MediaServerVolumeRepository($this->main, $factory, $this->logger), new MediaServerEntryRepository($this->main, $factory, $this->logger), new MediaServerFileRepository($this->main, $factory, $this->logger), $targets, new \App\MediaServer\Repositories\MediaServerAnotherWorkRepository($this->main, $factory, $this->logger, new \App\Library\Identity\PeopleRepository($this->main, $factory, $this->logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($this->main, $this->logger, $factory)), new MediaWriteTransaction($this->main, $this->logger, $factory), $handler, $this->logger, new \Tests\Support\MediaServer\NoKeptOrderReads(), sleeper: static function (int $seconds): void {}),
             $titles,
             $libraries,
             $targets,

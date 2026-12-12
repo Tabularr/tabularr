@@ -9,7 +9,9 @@ use App\MediaInfo\DetailedMediaInfoNeed;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Audio\ExtractAudio;
 use App\Tasks\User\Audio\FixAudioDelay;
+use App\Tasks\User\Audio\RemoveAudioTracks;
 use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Fix\RebuildFrameCountMetadata;
 use App\Tasks\User\Manage\RenameFiles;
@@ -42,6 +44,8 @@ final class DetailedMediaInfoTaskNeedsTest extends TestCase
         sort($found);
 
         self::assertSame([
+            ExtractAudio::class,
+            RemoveAudioTracks::class,
             EditTracks::class,
             RebuildFrameCountMetadata::class,
             RenameFiles::class,
@@ -90,6 +94,70 @@ final class DetailedMediaInfoTaskNeedsTest extends TestCase
     {
         self::assertSame([DetailedMediaInfoField::AudioFormat], $this->renameFromMediaInfo(['update_audio_tag' => true])->fields);
         self::assertTrue($this->renameFromMediaInfo(['update_audio_tag' => false])->isEmpty());
+    }
+
+    /**
+     * Remove Audio Tracks picks the tracks it deletes by codec and by role, which a fast read can
+     * leave unknown, such as a DTS-HD Master Audio track stored as DTS or a commentary track whose
+     * service kind is empty, so it names those fields while an option of the run tests them, and
+     * none for a run by language or channels alone.
+     *
+     * @return iterable<string, array{array<string, mixed>, list<DetailedMediaInfoField>}>
+     */
+    public static function audioTrackOptions(): iterable
+    {
+        yield 'languages only' => [['languages_to_keep' => ['en']], []];
+        yield 'channels only' => [['max_channels' => 6], []];
+        yield 'codecs to remove' => [['codecs_to_remove' => ['dts-hd ma']], [DetailedMediaInfoField::AudioFormat]];
+        yield 'codecs to keep' => [['codecs_to_keep' => ['aac']], [DetailedMediaInfoField::AudioFormat]];
+        yield 'commentary' => [['remove_commentary' => true], [DetailedMediaInfoField::AudioServiceKind]];
+        yield 'audio description' => [['remove_audio_description' => true], [DetailedMediaInfoField::AudioServiceKind]];
+        yield 'an excluded role' => [['excluded_track_roles' => ['commentary']], [DetailedMediaInfoField::AudioServiceKind]];
+        yield 'codecs and a role' => [['codecs_to_remove' => ['dts'], 'track_roles' => ['original']], [DetailedMediaInfoField::AudioFormat, DetailedMediaInfoField::AudioServiceKind]];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @param list<DetailedMediaInfoField> $fields
+     */
+    #[DataProvider('audioTrackOptions')]
+    public function testRemoveAudioTracksNamesTheFieldsItsOptionsPickTracksBy(array $options, array $fields): void
+    {
+        $task = $this->bare(RemoveAudioTracks::class);
+        $runOptions = new TaskRunOptions();
+        $runOptions->initialize($options + ['remove_commentary' => false, 'remove_audio_description' => false]);
+        (new \ReflectionProperty(RemoveAudioTracks::class, 'taskRunOptions'))->setValue($task, $runOptions);
+
+        self::assertSame($fields, $task->detailedMediaInfoNeed(new TaskRunFile('/media/Films/A (2020)/A.mkv'))->fields);
+    }
+
+    /**
+     * Extract Audio leaves out a track by its codec, and by its role while Extract Commentary
+     * Tracks is off, which it is by default, so a fast-read file waits while either test runs.
+     *
+     * @return iterable<string, array{array<string, mixed>, list<DetailedMediaInfoField>}>
+     */
+    public static function extractAudioOptions(): iterable
+    {
+        yield 'every track, commentary included' => [['commentary_tracks' => true], []];
+        yield 'commentary left out' => [['commentary_tracks' => false], [DetailedMediaInfoField::AudioServiceKind]];
+        yield 'codecs' => [['commentary_tracks' => true, 'audio_codecs' => ['truehd']], [DetailedMediaInfoField::AudioFormat]];
+        yield 'a required role' => [['commentary_tracks' => true, 'track_roles' => ['original']], [DetailedMediaInfoField::AudioServiceKind]];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @param list<DetailedMediaInfoField> $fields
+     */
+    #[DataProvider('extractAudioOptions')]
+    public function testExtractAudioNamesTheFieldsItsOptionsPickTracksBy(array $options, array $fields): void
+    {
+        $task = $this->bare(ExtractAudio::class);
+        $runOptions = new TaskRunOptions();
+        $runOptions->initialize($options);
+        (new \ReflectionProperty(\App\Tasks\Extraction\AbstractTrackExtractionTask::class, 'taskOptions'))->setValue($task, $runOptions);
+
+        self::assertSame($fields, $task->detailedMediaInfoNeed(new TaskRunFile('/media/Films/A (2020)/A.mkv'))->fields);
     }
 
     /** @param array<string, mixed> $options */

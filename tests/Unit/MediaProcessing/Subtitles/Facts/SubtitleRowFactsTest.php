@@ -15,6 +15,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Subtitles\SubtitleTextLanguages;
 
 /**
  * A row's facts as the approved mockup draws them, plans/mockups/new-subtitles-2026-11-28 in the
@@ -66,7 +67,7 @@ final class SubtitleRowFactsTest extends TestCase
     #[DataProvider('timingKinds')]
     public function testEachTimingKindHasItsLabelAndSentence(?SubtitleContentFacts $facts, ?int $video, ?float $fps, string $kind, string $label, string $sentence, bool $warns, bool $pending, ?string $speed): void
     {
-        $first = SubtitleRowFacts::describe($facts, $video, $fps)->facts()[0];
+        $first = SubtitleRowFacts::describe($facts, $video, $fps, language: SubtitleTextLanguages::english())->facts()[0];
 
         self::assertSame(['kind' => $kind, 'label' => $label, 'sentence' => $sentence, 'warns' => $warns, 'pending' => $pending, 'speed' => $speed, 'notes' => false, 'offset' => null], $first);
     }
@@ -82,14 +83,25 @@ final class SubtitleRowFactsTest extends TestCase
         yield 'one cue' => [1, '', 'Ads found', 'The cleaner would remove 1 cue as an advertisement. Clean in Edit Subtitles removes it.', true];
         yield 'three cues' => [3, '', 'Ads found', 'The cleaner would remove 3 cues as advertisements. Clean in Edit Subtitles removes them.', true];
         yield 'thousands' => [1234, '', 'Ads found', 'The cleaner would remove 1,234 cues as advertisements. Clean in Edit Subtitles removes them.', true];
-        yield 'not cleaned' => [null, 'The cleaner works on SRT and ASS subtitles, so it was not run on this WebVTT subtitle.', 'Not cleaned',
-            'The cleaner works on SRT and ASS subtitles, so it was not run on this WebVTT subtitle.', false];
+    }
+
+    /**
+     * A subtitle the cleaner did not run on, such as a WebVTT file, has no fact of the cleaner but
+     * a muted Not all checked that says why, because the green check says that every check ran.
+     */
+    public function testACleanerThatDidNotRunIsNotAllChecked(): void
+    {
+        $sentence = 'The cleaner works on SRT and ASS subtitles, so it was not run on this WebVTT subtitle.';
+        $facts = SubtitleRowFacts::describe(self::facts(1_000, 41 * self::MINUTE, null, $sentence), 42 * self::MINUTE, 25.0, language: SubtitleTextLanguages::english())->facts();
+
+        self::assertCount(2, $facts);
+        self::assertSame(['kind' => SubtitleRowFacts::NOT_ALL_CHECKED_KIND, 'label' => 'Not all checked', 'sentence' => $sentence, 'warns' => false, 'pending' => true, 'speed' => null, 'notes' => false, 'offset' => null], $facts[1]);
     }
 
     #[DataProvider('cleanerCounts')]
     public function testTheCleanersCountHasItsLabelAndSentence(?int $removals, string $note, string $label, string $sentence, bool $warns): void
     {
-        $facts = SubtitleRowFacts::describe(self::facts(1_000, 41 * self::MINUTE, $removals, $note), 42 * self::MINUTE, 25.0)->facts();
+        $facts = SubtitleRowFacts::describe(self::facts(1_000, 41 * self::MINUTE, $removals, $note), 42 * self::MINUTE, 25.0, language: SubtitleTextLanguages::english())->facts();
 
         self::assertCount(2, $facts);
         self::assertSame(['kind' => SubtitleRowFacts::CLEAN_KIND, 'label' => $label, 'sentence' => $sentence, 'warns' => $warns, 'pending' => false, 'speed' => null, 'notes' => false, 'offset' => null], $facts[1]);
@@ -98,8 +110,8 @@ final class SubtitleRowFactsTest extends TestCase
     /** A row whose subtitle cannot be read, or has not been read, says so once and has no cleaner fact. */
     public function testAnUnreadOrUnreadableRowHasOneFact(): void
     {
-        self::assertCount(1, SubtitleRowFacts::describe(null, 42 * self::MINUTE, 25.0)->facts());
-        self::assertCount(1, SubtitleRowFacts::describe(new SubtitleContentFacts(0, null, null, null, '', 'It is not text.'), 42 * self::MINUTE, 25.0)->facts());
+        self::assertCount(1, SubtitleRowFacts::describe(null, 42 * self::MINUTE, 25.0, language: SubtitleTextLanguages::english())->facts());
+        self::assertCount(1, SubtitleRowFacts::describe(new SubtitleContentFacts(0, null, null, null, '', 'It is not text.'), 42 * self::MINUTE, 25.0, language: SubtitleTextLanguages::english())->facts());
     }
 
     /** A comparison that found an offset is the row's second fact, asks for a look, and carries the Basic Sync change. */
@@ -107,7 +119,7 @@ final class SubtitleRowFactsTest extends TestCase
     {
         $comparison = SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, -1400, SubtitleSpeed::None, 300, 320, 330, 0.9), 'the English subtitle inside the video', 'track:text:order:2', 5);
 
-        $facts = SubtitleRowFacts::describe(self::facts(1_000, 41 * self::MINUTE, 0), 42 * self::MINUTE, 25.0, comparison: $comparison)->facts();
+        $facts = SubtitleRowFacts::describe(self::facts(1_000, 41 * self::MINUTE, 0), 42 * self::MINUTE, 25.0, comparison: $comparison, language: SubtitleTextLanguages::english())->facts();
 
         self::assertSame(SubtitleRowFacts::COMPARE_KIND, $facts[1]['kind']);
         self::assertSame('Runs 1.4 s late', $facts[1]['label']);
@@ -123,8 +135,8 @@ final class SubtitleRowFactsTest extends TestCase
         $long = self::facts(1_000, 43 * self::MINUTE + 30_000, 0);
         $comparison = SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, 0, SubtitleSpeed::FilmToPal, 300, 320, 330, 0.9), 'the English subtitle inside the video', 'k', 5);
 
-        self::assertSame('23.976_25', SubtitleRowFacts::describe($long, 42 * self::MINUTE, 25.0)->facts()[0]['speed']);
-        $facts = SubtitleRowFacts::describe($long, 42 * self::MINUTE, 25.0, comparison: $comparison)->facts();
+        self::assertSame('23.976_25', SubtitleRowFacts::describe($long, 42 * self::MINUTE, 25.0, language: SubtitleTextLanguages::english())->facts()[0]['speed']);
+        $facts = SubtitleRowFacts::describe($long, 42 * self::MINUTE, 25.0, comparison: $comparison, language: SubtitleTextLanguages::english())->facts();
 
         self::assertSame('Speed 23.976 to 25', $facts[0]['label']);
         self::assertNull($facts[0]['speed']);
@@ -136,16 +148,16 @@ final class SubtitleRowFactsTest extends TestCase
     {
         $facts = self::facts(1_000, 41 * self::MINUTE, 0);
 
-        self::assertFalse(SubtitleRowFacts::describe($facts, 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::pending())->read);
-        self::assertFalse(SubtitleRowFacts::describe($facts, 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::waiting('the English subtitle inside the video'))->read);
-        self::assertTrue(SubtitleRowFacts::describe($facts, 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::noReference(5))->read);
-        self::assertTrue(SubtitleRowFacts::describe($facts, 42 * self::MINUTE, 25.0)->read);
+        self::assertFalse(SubtitleRowFacts::describe($facts, 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::pending(), language: SubtitleTextLanguages::english())->read);
+        self::assertFalse(SubtitleRowFacts::describe($facts, 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::waiting('the English subtitle inside the video'), language: SubtitleTextLanguages::english())->read);
+        self::assertTrue(SubtitleRowFacts::describe($facts, 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::noReference(5), language: SubtitleTextLanguages::english())->read);
+        self::assertTrue(SubtitleRowFacts::describe($facts, 42 * self::MINUTE, 25.0, language: SubtitleTextLanguages::english())->read);
     }
 
     /** A video with no other subtitle gives the row no timing fact, because no comparison ran. */
     public function testNothingToCompareWithGivesNoComparisonFact(): void
     {
-        $facts = SubtitleRowFacts::describe(self::facts(1_000, 41 * self::MINUTE, 0), 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::noReference(5))->facts();
+        $facts = SubtitleRowFacts::describe(self::facts(1_000, 41 * self::MINUTE, 0), 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::noReference(5), language: SubtitleTextLanguages::english())->facts();
 
         self::assertNotContains(SubtitleRowFacts::COMPARE_KIND, array_column($facts, 'kind'));
         self::assertNotContains('', array_column($facts, 'label'));
@@ -154,7 +166,7 @@ final class SubtitleRowFactsTest extends TestCase
     /** A subtitle with no readable cues has no timing to compare, so it shows no comparison. */
     public function testASubtitleWithoutCuesShowsNoComparison(): void
     {
-        $facts = SubtitleRowFacts::describe(new SubtitleContentFacts(0, null, null, 0, '', ''), 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::noReference(5))->facts();
+        $facts = SubtitleRowFacts::describe(new SubtitleContentFacts(0, null, null, 0, '', ''), 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::noReference(5), language: SubtitleTextLanguages::english())->facts();
 
         self::assertNotContains(SubtitleRowFacts::COMPARE_KIND, array_column($facts, 'kind'));
     }
@@ -188,7 +200,7 @@ final class SubtitleRowFactsTest extends TestCase
      */
     public function testAFewLinesBesideAFullSubtitleMayBeForcedInPlaceOfStopsAt(): void
     {
-        $facts = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 38 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(31, 812)))->facts());
+        $facts = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 38 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(31, 812)), language: SubtitleTextLanguages::english())->facts());
 
         self::assertArrayNotHasKey(SubtitleTimingKind::EndsEarly->value, $facts, 'No Stops at.');
         self::assertFalse($facts[SubtitleTimingKind::EndsEarlyBySubtitle->value]['warns']);
@@ -206,7 +218,7 @@ final class SubtitleRowFactsTest extends TestCase
     public function testAComparisonWithTooFewLinesAddsNoNoteBesideMayBeForced(): void
     {
         $comparison = SubtitleComparison::of(SubtitleTimingMatch::tooFewLines(14, 477), 'the English subtitle inside the video', 'track:text:order:2', 5)->withLines(new SubtitleLineCounts(14, 477));
-        $facts = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: $comparison)->facts());
+        $facts = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: $comparison, language: SubtitleTextLanguages::english())->facts());
 
         self::assertArrayHasKey(SubtitleRowFacts::FORCED_KIND, $facts);
         self::assertArrayNotHasKey(SubtitleRowFacts::COMPARE_KIND, $facts, 'No Too few lines beside May be forced.');
@@ -215,7 +227,7 @@ final class SubtitleRowFactsTest extends TestCase
     /** A subtitle whose few lines spread over the whole video says it too, where the length alone said nothing. */
     public function testFewLinesOverTheWholeVideoMayBeForcedWithNoOtherSubtitle(): void
     {
-        $facts = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(48, null)))->facts());
+        $facts = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(48, null)), language: SubtitleTextLanguages::english())->facts());
 
         self::assertSame(SubtitleTimingKind::Fits->value, array_key_first($facts));
         self::assertSame(
@@ -227,9 +239,9 @@ final class SubtitleRowFactsTest extends TestCase
     /** A subtitle marked forced, or one with as many lines as a full one, is never said to be forced. */
     public function testAMarkedOrFullSubtitleIsNotSaidToBeForced(): void
     {
-        $marked = SubtitleRowFacts::describe(self::facts(1_000, 38 * self::MINUTE), 122 * self::MINUTE, 23.976, false, self::counted(new SubtitleLineCounts(31, 812)))->facts();
-        $full = SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(800, 812)))->facts();
-        $notCounted = SubtitleRowFacts::describe(self::facts(1_000, 38 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(800)))->facts();
+        $marked = SubtitleRowFacts::describe(self::facts(1_000, 38 * self::MINUTE), 122 * self::MINUTE, 23.976, false, self::counted(new SubtitleLineCounts(31, 812)), language: SubtitleTextLanguages::english())->facts();
+        $full = SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(800, 812)), language: SubtitleTextLanguages::english())->facts();
+        $notCounted = SubtitleRowFacts::describe(self::facts(1_000, 38 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(800)), language: SubtitleTextLanguages::english())->facts();
 
         self::assertArrayNotHasKey(SubtitleRowFacts::FORCED_KIND, self::byKind($marked));
         self::assertArrayNotHasKey(SubtitleRowFacts::FORCED_KIND, self::byKind($full));
@@ -246,8 +258,8 @@ final class SubtitleRowFactsTest extends TestCase
             new SubtitleLineGap(4_000_000, 4_090_000, 22),
         ]);
 
-        $fact = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted($one))->facts())[SubtitleRowFacts::GAP_KIND];
-        $many = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted($three))->facts())[SubtitleRowFacts::GAP_KIND];
+        $fact = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted($one), language: SubtitleTextLanguages::english())->facts())[SubtitleRowFacts::GAP_KIND];
+        $many = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted($three), language: SubtitleTextLanguages::english())->facts())[SubtitleRowFacts::GAP_KIND];
 
         self::assertSame(['label' => 'Lines missing 4 min', 'sentence' => 'This subtitle has no lines from 41:10 to 44:52, where the English subtitle inside the video has 38 spoken lines, so it may be missing the dialogue of that part.', 'warns' => true], $fact);
         self::assertSame('Lines missing 9 min', $many['label']);
@@ -258,8 +270,8 @@ final class SubtitleRowFactsTest extends TestCase
     public function testAForcedSubtitleIsNeverSaidToLackLines(): void
     {
         $gaps = [new SubtitleLineGap(2_470_000, 2_692_000, 38)];
-        $marked = SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, false, self::counted(new SubtitleLineCounts(700, 720, $gaps)))->facts();
-        $few = SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(40, 720, $gaps)))->facts();
+        $marked = SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, false, self::counted(new SubtitleLineCounts(700, 720, $gaps)), language: SubtitleTextLanguages::english())->facts();
+        $few = SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(40, 720, $gaps)), language: SubtitleTextLanguages::english())->facts();
 
         self::assertArrayNotHasKey(SubtitleRowFacts::GAP_KIND, self::byKind($marked));
         self::assertArrayNotHasKey(SubtitleRowFacts::GAP_KIND, self::byKind($few));

@@ -29,14 +29,19 @@ use App\Web\Services\HeldLibrariesAnswers;
  * icon, a title and a sentence, the action it offers and a dismiss button when it can
  * be dismissed. An action's button is disabled while its request runs, and htmx marks the row
  * meanwhile, which shows the button's working label and the row's working note, as the row's
- * is-working does on a page drawn while another request's action still runs. When nothing is
- * wrong the card is one green line. The whole section
+ * is-working does on a page drawn while another request's action still runs. A check that could
+ * not read what it looks at is a muted row, counted apart from the items that need attention.
+ * The card is one green line only when every check answered, found nothing, and no item is
+ * hidden by a dismissal, because a dismissed item is still there. An empty list that hides
+ * dismissed items says only that no problems are listed, and the header counts what it hides.
+ * The whole section
  * swaps, header included, because the header's sentence counts the items and a dismiss
  * changes the count. The controller renders it for the page and again for the two
  * actions, so a Clear or a Dismiss swaps the same markup back in without a reload.
  *
  * Variables injected by SettingsStatusController:
- * @param list<HealthIssue> $healthIssues Current issues, worst first ([] = healthy).
+ * @param list<HealthIssue> $healthIssues Current issues, worst first, without the dismissed ones.
+ * @param int $healthDismissed How many current issues a person dismissed, which the list leaves out.
  * @param string $bootErrorPath Path of the last-resort boot log.
  * @param list<string> $bootErrorTail Its trailing lines ([] = none recorded).
  * @param int $bootErrorAt Unix mtime of the last write (0 = never).
@@ -58,6 +63,7 @@ $issues = array_values(array_filter(
         is_array($healthIssues ?? null) ? $healthIssues : [],
         static fn(mixed $i): bool => $i instanceof HealthIssue,
 ));
+$dismissedCount = max(0, Cast::toInt($healthDismissed ?? 0));
 $bootErrorPath = Cast::toString($bootErrorPath ?? '');
 // $showHostPath, because the boot log lives on the machine running the app.
 require __DIR__ . '/../../_path-display.php';
@@ -83,10 +89,13 @@ $dismissOutcome = is_array($dismissOutcome ?? null) ? $dismissOutcome : null;
 $dialogId = static fn(string $key): string => 'health-dismiss-' . preg_replace('/[^a-z0-9]+/i', '-', $key);
 
 // The header's sentence counts the rows, which is why this island swaps its whole section. A
-// reminder needs no attention, so it is counted apart from the items that do.
-$reminderCount = count(array_filter($issues, static fn(HealthIssue $issue): bool => !$issue->severity->isProblem()));
-$issueCount = count($issues) - $reminderCount;
+// reminder needs no attention, so it is counted apart from the items that do, and so is a check
+// that could not read what it looks at, which says only that something could not be checked.
+$reminderCount = count(array_filter($issues, static fn(HealthIssue $issue): bool => $issue->severity === HealthSeverity::Reminder));
+$notCheckedCount = count(array_filter($issues, static fn(HealthIssue $issue): bool => $issue->severity === HealthSeverity::NotChecked));
+$issueCount = count($issues) - $reminderCount - $notCheckedCount;
 $healthDescription = match (true) {
+    $issueCount === 0 && $notCheckedCount > 0 => ($notCheckedCount === 1 ? '1 thing could not be checked.' : CountFormatter::format($notCheckedCount) . ' things could not be checked.'),
     $issueCount === 0 => 'Nothing needs attention.',
     $issueCount === 1 => '1 item needs attention' . ($reminderCount === 0 ? '.' : ','),
     default => $issueCount . ' items need attention' . ($reminderCount === 0 ? '.' : ','),
@@ -94,7 +103,11 @@ $healthDescription = match (true) {
     $reminderCount === 0 => '',
     $issueCount === 0 => ' ' . ($reminderCount === 1 ? '1 reminder is' : $reminderCount . ' reminders are') . ' listed below.',
     default => ' and ' . ($reminderCount === 1 ? '1 reminder is' : $reminderCount . ' reminders are') . ' listed below.',
-} . ' A dismissed item comes back if it happens again.';
+} . ($issueCount > 0 && $notCheckedCount > 0
+    ? ' ' . ($notCheckedCount === 1 ? '1 thing could not be checked.' : CountFormatter::format($notCheckedCount) . ' things could not be checked.')
+    : ''
+) . ($dismissedCount === 0 ? '' : ' ' . ($dismissedCount === 1 ? '1 item you dismissed is hidden.' : CountFormatter::format($dismissedCount) . ' items you dismissed are hidden.'))
+  . ' A dismissed item comes back if it happens again.';
 require __DIR__ . '/_sections.php';
 /** @var callable(string, string=): string $sectionHead */
 
@@ -164,10 +177,15 @@ if ($actionNote !== '') {
         <?php if ($outcomeHtml !== ''): ?>
             <p class="status-health-result" role="status"><?= $outcomeHtml ?></p>
         <?php endif; ?>
-        <?php if ($issues === []): ?>
+        <?php if ($issues === [] && $dismissedCount === 0): ?>
             <p class="status-health-ok">
                 <?= Icon::StatusSuccess->html(); ?>
                 <span>No problems detected.</span>
+            </p>
+        <?php elseif ($issues === []): ?>
+            <p class="status-health-ok status-health-ok--dismissed">
+                <?= Icon::StatusInfo->html(); ?>
+                <span>No problems are listed.</span>
             </p>
         <?php else: ?>
             <ul class="status-health-list">
@@ -175,10 +193,10 @@ if ($actionNote !== '') {
                     <?php
                     $held = $issue->key === BulkDeletionGuardHealthCheck::KEY ? $heldPanel : null;
                     ?>
-                    <li class="status-health-row <?= match ($issue->severity) { HealthSeverity::Reminder => 'status-health-row--reminder', HealthSeverity::Warning => 'status-health-row--warning', HealthSeverity::Error => 'status-health-row--error' } ?><?= $issue->button?->running === true ? ' is-working' : '' ?>"
+                    <li class="status-health-row <?= match ($issue->severity) { HealthSeverity::Reminder => 'status-health-row--reminder', HealthSeverity::NotChecked => 'status-health-row--not-checked', HealthSeverity::Warning => 'status-health-row--warning', HealthSeverity::Error => 'status-health-row--error' } ?><?= $issue->button?->running === true ? ' is-working' : '' ?>"
                         data-health-key="<?= ViewEscape::escape($issue->key) ?>">
                         <span class="status-health-icon" data-tooltip="<?= ViewEscape::escape($issue->severity->label()) ?>">
-                            <?= match ($issue->severity) { HealthSeverity::Reminder => Icon::StatusInfo->html(), HealthSeverity::Warning => Icon::StatusWarning->html(), HealthSeverity::Error => Icon::StatusError->html() } ?>
+                            <?= match ($issue->severity) { HealthSeverity::Reminder => Icon::StatusInfo->html(), HealthSeverity::NotChecked => Icon::StatusNotChecked->html(), HealthSeverity::Warning => Icon::StatusWarning->html(), HealthSeverity::Error => Icon::StatusError->html() } ?>
                         </span>
                         <div class="status-health-text">
                             <strong class="status-health-title"><?= ViewEscape::name($issue->title) ?></strong>

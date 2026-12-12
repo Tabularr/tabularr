@@ -21,6 +21,7 @@ use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
+use App\MediaServer\Plexmatch\PlexmatchSharedFolder;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\LookForNewOrdersSystemTask;
@@ -31,12 +32,14 @@ use App\Web\Http\ContentDisposition;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\EmptyState;
-use App\Web\Presenters\EpisodeOrderFix;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\OrderPrediction;
 use App\Web\Presenters\OrderPreview;
+use App\Web\Presenters\ServerShowsRightSentence;
+use App\Web\Presenters\ServerShowsWrongRow;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\SetEpisodeOrderPreview;
@@ -69,6 +72,7 @@ final class SetEpisodeOrderController
         private readonly TitleModalArt $titleArt,
         private readonly DateFormatterFactory $dates,
         private readonly LoggerInterface $logger,
+        private readonly PlexmatchSharedFolder $sharedHints,
     ) {}
 
     /** POST /partials/set-episode-order, a dialog for the series or the Metadata Matches group named. */
@@ -88,7 +92,10 @@ final class SetEpisodeOrderController
         $connections = $this->preview->connections($titleIds);
         $connection = array_find($connections, static fn(Connection $of): bool => $of->id === $request->getStringInput('connection')) ?? $connections[0] ?? null;
         $targets = $connection === null ? [] : $this->targets($connection, $titleIds);
-        $wish = OrderWish::of($request->getStringInput('wish'))?->toString() ?? self::defaultWish($mode, $targets);
+        // The dialog opens only to change an order, so it never opens on the order the server shows
+        // now, and what the server shows wrong has a dialog of its own.
+        $asked = OrderWish::of($request->getStringInput('wish'));
+        $wish = ($asked?->kind === OrderWishKind::Now ? null : $asked)?->toString() ?? self::defaultWish($mode, $targets);
         $kept = $connection !== null && count($targets) > 1 ? $this->preview->keptSummaries($connection, $targets, $wish) : [];
 
         return Response::html($this->viewRenderer->render('partials/set-episode-order/dialog.php', [
@@ -127,9 +134,7 @@ final class SetEpisodeOrderController
     }
 
     /**
-     * GET /partials/title/{id}/set-episode-order, one series in the order chosen. On the order the
-     * server shows the series in now, where the server shows files as the wrong episode, the series
-     * comes with what fixes them, read from the series' Episode Matching row.
+     * GET /partials/title/{id}/set-episode-order, one series in the order chosen.
      */
     public function series(Request $request): Response
     {
@@ -148,7 +153,7 @@ final class SetEpisodeOrderController
             'allowed'       => $connection?->allows(ConnectionChange::EpisodeOrders) ?? false,
             'dateFormatter' => $dates,
             'now'           => time(),
-            'fix'           => $row ? null : $this->fix($preview, $key, $dates),
+            'hintsElsewhere' => $row || $connection === null ? null : $this->hintsElsewhere($preview, $connection),
             'fetchOrders'   => !$row && $this->ordersUnfetched($preview),
             // One series' strip holds the Media Server menu, which lists the servers that hold the series.
             'connections'   => $row ? [] : $this->preview->connections([$preview->titleId]),
@@ -192,41 +197,137 @@ final class SetEpisodeOrderController
     }
 
     /**
-     * What fixes the files the server shows as the wrong episode, where the dialog shows the order
-     * the server shows the series in now and the server shows some, else null.
+     * The other Plex servers that read the series' folder and show it in the order of the hints
+     * Tabularr wrote, which setting the order the dialog shows empties, with how many files the hints
+     * number, or null where none would be left showing files wrong. A failed read only leaves the
+     * dialog without the warning, so it is logged.
+     *
+     * @return array{servers: list<string>, files: int}|null
      */
-    private function fix(OrderPreview $preview, string $connection, DateFormatter $dates): ?EpisodeOrderFix
+    private function hintsElsewhere(OrderPreview $preview, Connection $connection): ?array
     {
-        $wrong = $preview->showsOrderNow() ? $preview->shownWrongCount() : 0;
-        $found = $wrong === 0 ? null : $this->review->rowFor($preview->titleId)->log($this->resultHandler, __METHOD__);
-        $row = $found !== null && $found->isSuccess() ? $found->getValue() : null;
+        if ($preview->orderId === null || !$preview->canBeSet()) {
+            return null;
+        }
+        $found = $this->sharedHints->leftWrong($preview->titleId, $connection->id, $connection->type, $preview->orderId)->log($this->resultHandler, __METHOD__);
 
-        return $row === null ? null : EpisodeOrderFix::of($row, $connection, $dates);
+        return $found->isSuccess() && $found->getValue()['servers'] !== [] ? $found->getValue() : null;
+    }
+
+    /**
+     * The series' Episode Matching row, read once for the dialog of the files a server shows wrong,
+     * or null where it could not be read, which only leaves out what the row adds to the dialog.
+     */
+    private function reviewRow(int $titleId): ?EpisodeOrderReviewRow
+    {
+        $found = $this->review->rowFor($titleId)->log($this->resultHandler, __METHOD__);
+
+        return $found->isSuccess() ? $found->getValue() : null;
+    }
+
+    /**
+     * The sentence that says what has the server show its wrong files as the right episode, read
+     * from the series' Episode Matching row where the server shows some files wrong now, else ''.
+     */
+    private function rightSentence(OrderPreview $preview, ?EpisodeOrderReviewRow $row, string $connection, DateFormatter $dates): string
+    {
+        $files = $preview->problem === '' ? ServerShowsWrongRow::shownWrongFiles(ServerShowsWrongRow::listOf($preview), $preview->server) : '';
+
+        return $row === null || $files === '' ? '' : ServerShowsRightSentence::of($row, $connection, $dates, $files);
+    }
+
+    /**
+     * The order the server shows the series in, as `service|value` of the row of the season table
+     * its icon stands on, which Choose Episodes opens on, so it lists the order this dialog lists
+     * the files in. '' where the order has no row in the table, and Choose Episodes then waits for
+     * the person to choose an order in its box.
+     */
+    private static function shownOrder(?EpisodeOrderReviewRow $row, string $connection): string
+    {
+        if ($row === null || $connection === '') {
+            return '';
+        }
+        $user = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->connectionKey === $connection && $user->line !== null);
+        $line = $user === null || $user->line === null ? null : ($row->lines[$user->line] ?? null);
+
+        return $line === null ? '' : $line->service . '|' . $line->value;
+    }
+
+    /**
+     * GET /partials/title/{id}/server-shows-wrong?connection=, the dialog of the files a media
+     * server shows wrong, such as Files Jellyfin Shows Wrong: each file the media server shows as
+     * the wrong episode, as no episode, or as an episode Tabularr cannot tell, in the order it
+     * shows the series in now, with the episode title its file name gives, Sonarr's, and the
+     * server's, and under All Files every other file too. Under the list a sentence for each kind
+     * of file says what is wrong and ends in a button that opens the dialog where a person puts it
+     * right, Rename in Sonarr or Choose Episodes, and a sentence says what puts the files right
+     * where Tabularr knows. It reads this one series on this one server when a person opens it,
+     * and it changes nothing and sets no order, because Set Episode Order only changes an order,
+     * and its buttons only open another dialog. The server's cell in a card's season table and the
+     * server's line in the card's warning open it.
+     */
+    public function serverShowsWrong(Request $request): Response
+    {
+        $titleId = $request->getRouteId() ?? 0;
+        $key = $request->getStringQuery('connection');
+        $connection = $this->preview->connection($key);
+        // A server still applying the order Set Episode Order set is moving its files, so the dialog is not read and says so, as the card's cell does.
+        $applying = $connection === null ? '' : $this->preview->applyingAt($connection, $titleId);
+        if ($connection !== null && $applying !== '') {
+            return Response::html($this->viewRenderer->render('partials/server-shows-wrong-modal.php', [
+                'preview'    => new OrderPreview($titleId, '', [], null, '', null),
+                'serverName' => $connection->name,
+                'typeLabel'  => OrderServer::labelOf($connection),
+                'art'        => $this->titleArt->forTitle($titleId, facts: [$connection->name]),
+                'rightText'  => '',
+                'shownOrder' => '',
+                'applying'   => $connection->name . ' ' . EpisodeServerShows::applyingText($applying) . '.',
+            ]));
+        }
+        $read = $connection === null
+            ? Result::invalidArgumentFailure('That series is no longer on the media server.')->withCategory(LogCategory::forClass(self::class))
+            : $this->preview->read($connection, $titleId, OrderWish::of(OrderWishKind::Now->value))->log($this->resultHandler, __METHOD__);
+        $preview = $read->isSuccess() ? $read->getValue() : new OrderPreview($titleId, '', [], null, ReaderMessage::of($read), null);
+        $type = $connection === null ? 'the media server' : OrderServer::labelOf($connection);
+        $row = $preview->problem === '' ? $this->reviewRow($titleId) : null;
+        $right = $this->rightSentence($preview, $row, $key, $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')));
+
+        $response = Response::html($this->viewRenderer->render('partials/server-shows-wrong-modal.php', [
+            'preview'    => $preview,
+            'serverName' => $connection->name ?? '',
+            'typeLabel'  => $type,
+            'art'        => $connection === null ? null : $this->titleArt->forTitle($titleId, facts: [$connection->name]),
+            'rightText'  => $right,
+            'shownOrder' => self::shownOrder($row, $key),
+        ]));
+
+        // The dialog kept its read, so the card's cell of this series and server asks for its count and shows the same read.
+        return $read->isSuccess() && $preview->problem === ''
+            ? $response->withHeader('HX-Trigger', EpisodeServerShows::readEvent($titleId, $key))
+            : $response;
     }
 
     /**
      * GET /partials/title/{id}/set-episode-order/shows-now, the cell of a media server in a season
-     * table, on the row of the order it shows the series in, for a server no sync read the series'
-     * episodes of: how many files it shows as the wrong episode and as none, or All correct, counted
-     * from the read the Set dialog kept, or Not read yet where none is kept. A card is a preview,
-     * which asks a server nothing, so a connection without an address or a key still counts, as a
-     * sync's count does, and only one that is turned off counts nothing. With `opens=1` a count
-     * opens that server's Set Episode Order, as a card's does.
+     * table, on the row of the order it shows the series in, for a server whose newest read of the
+     * series is the one the Set dialog kept: how many files it shows as the wrong episode, how many
+     * are missing, and how many Tabularr cannot tell, or All correct, counted from that read. Where
+     * no read is kept, or it holds no episode of the series, the answer is empty with code 204, so
+     * the cell keeps what it shows. A card is a preview, which asks a server nothing, so a connection
+     * without an address or a key still counts, as a sync's count does, and only one that is turned
+     * off counts nothing. With `opens=1` a count opens that server's Set Episode Order, as a card's does.
      */
     public function showsNow(Request $request): Response
     {
         $titleId = $request->getRouteId() ?? 0;
         $connection = $this->preview->keptConnection($request->getStringQuery('connection'));
-        $shows = null;
-        $type = '';
-        if ($connection !== null) {
-            $type = OrderServer::labelOf($connection);
-            $shownNow = $this->preview->keptShownNow($connection, $titleId);
-            $shows = $shownNow === null ? null : EpisodeServerShows::ofKeptRead($shownNow, $connection->name, $type);
+        $shows = $connection === null ? null : $this->preview->keptShows($connection, $titleId);
+        if ($connection === null || $shows === null) {
+            return Response::html('', 204);
         }
 
         return Response::html($this->viewRenderer->render('partials/review-matches-server-cell.php', [
-            'serverShows'   => EpisodeOrderReviewRow::shownCell($shows, $connection->id ?? '', $type),
+            'serverShows'   => EpisodeOrderReviewRow::shownCell($shows, $connection->id, $shows->typeLabel),
             'serverOpens'   => $request->getStringQuery('opens') === '1',
             'seasonTitleId' => $titleId,
         ]));
@@ -245,13 +346,14 @@ final class SetEpisodeOrderController
     {
         $titleId = $request->getRouteId() ?? 0;
         $connection = $this->preview->connection($request->getStringQuery('connection'));
-        $server = $request->getStringQuery('server');
+        $asked = $request->getStringQuery('server');
         if ($connection === null) {
             return Response::html('');
         }
         $type = OrderServer::labelOf($connection);
-        $server = $server !== '' ? $server : $type;
-        $read = $this->preview->readMany($connection, [$titleId => OrderWish::of($request->getStringQuery('wish'))], keptOnly: true)->log($this->resultHandler, __METHOD__);
+        $server = $asked !== '' ? $asked : $type;
+        $wish = $request->getStringQuery('wish');
+        $read = $this->preview->readMany($connection, [$titleId => OrderWish::of($wish)], keptOnly: true)->log($this->resultHandler, __METHOD__);
         $one = $read->isSuccess() ? $read->getValue()[$titleId] ?? null : null;
         $failed = $read->isFailure() ? ReaderMessage::of($read) : ($one !== null && $one->isFailure() ? ReaderMessage::of($one) : '');
         $sentence = match (true) {
@@ -260,7 +362,13 @@ final class SetEpisodeOrderController
             default        => OrderPrediction::sentences($one->getValue(), $server),
         };
 
-        return Response::html($this->viewRenderer->render('partials/review-matches-would-show.php', ['sentence' => $sentence]));
+        return Response::html($this->viewRenderer->render('partials/review-matches-would-show.php', [
+            'sentence'   => $sentence,
+            'titleId'    => $titleId,
+            'connection' => $request->getStringQuery('connection'),
+            'wish'       => $wish,
+            'server'     => $asked,
+        ]));
     }
 
     /**

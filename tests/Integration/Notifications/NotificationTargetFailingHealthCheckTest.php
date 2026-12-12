@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Notifications;
 
+use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Notifications\NotificationDeliveryRepository;
 use App\Notifications\NotificationTargetFailingHealthCheck;
 use App\Notifications\NotificationTargetRepository;
 use App\Notifications\Webhook\WebhookTargetModule;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Web\ControllerDatabaseTest;
 
@@ -20,6 +22,8 @@ use Tests\Support\Web\ControllerDatabaseTest;
  */
 final class NotificationTargetFailingHealthCheckTest extends ControllerDatabaseTest
 {
+    use AssertsNotChecked;
+
     private NotificationTargetFailingHealthCheck $check;
 
     private int $now = 0;
@@ -96,6 +100,16 @@ final class NotificationTargetFailingHealthCheckTest extends ControllerDatabaseT
         $this->db->exec('UPDATE notification_targets SET is_enabled = 0 WHERE id = ' . $target);
 
         self::assertSame([], $this->check->issues());
+    }
+
+    /** A record of the deliveries that cannot be read gives the muted row, because a target may be failing. */
+    public function testAnUnreadableRecordSaysTheNotificationsWereNotChecked(): void
+    {
+        $deliveries = self::createStub(NotificationDeliveryRepository::class);
+        $deliveries->method('failingTargets')->willReturn(Result::databaseFailure('runtime.db is locked'));
+        $check = new NotificationTargetFailingHealthCheck($deliveries, new ResultHandler(new SpyLogger()), fn(): int => $this->now);
+
+        self::assertNotChecked($check->issues(), NotificationTargetFailingHealthCheck::KEY);
     }
 
     private function webhook(string $name): int

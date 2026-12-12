@@ -613,7 +613,7 @@ describe('column widths on the canvas grid', () => {
             + '<th data-column-key="file.file_size"><span class="media-table-header-label">Size</span><span class="media-table-resize-handle"></span></th></tr></thead></table></div></div>';
         const table = document.querySelector('table');
         const fits = {'file.filename': 140, 'file.file_size': 61};
-        const grid = {table, fitWidth: vi.fn((key) => fits[key] ?? 0), columnsChanged: vi.fn(), onFolderValues: vi.fn(() => () => {}), onRows: vi.fn(() => () => {})};
+        const grid = {table, fitWidth: vi.fn((key) => fits[key] ?? 0), columnsChanged: vi.fn(), onFolderValues: vi.fn(() => () => {}), onRows: vi.fn(() => () => {}), onReplace: vi.fn(() => () => {})};
         vi.mocked(getMediaGrid).mockReturnValue(/** @type {any} */ (grid));
         return {table, grid};
     }
@@ -908,6 +908,55 @@ describe('column widths on the canvas grid', () => {
         expect(widthOf(table, 'file.file_size')).toBe('50px');
         expect(fitColumnToResidentRows('audio.title')).toBe(420);
     });
+
+    /** A paged grid whose live updates replace one held row at a time, as row-mutation does. */
+    function mountReplacing(autoExpand) {
+        const {table, grid} = mountTree(autoExpand);
+        grid.listMode = false;
+        /** @type {Map<number, any>} */
+        const held = new Map([[1, {kind: 'file', id: 1, need: {'file.filename': 140, 'file.file_size': 40, 'audio.title': 300, 'video.format': 90}}]]);
+        grid.heldRows = () => held.values();
+        grid.fitWidth = vi.fn((key, rows) => Math.max(0, ...[...(rows ?? held.values())].map((row) => row.need[key] ?? 0)));
+        grid.columnsChanged = vi.fn(() => {
+            grid.columns = [...table.querySelectorAll('col[data-column-key]')].map((col) => ({key: col.dataset.columnKey, width: parseFloat(col.style.width)}));
+        });
+        /** @type {((row: any) => void) | null} */
+        let replacing = null;
+        grid.onReplace = vi.fn((handler) => {
+            replacing = handler;
+            return () => {};
+        });
+        const replace = (/** @type {any} */ row) => {
+            replacing?.(row);
+            held.set(row.id, row);
+        };
+        return {table, grid, replace};
+    }
+
+    it('widens its columns to a row a live update replaces, up to an Auto column\'s maximum, while it is on', () => {
+        // A file that showed one subtitle track gains two more, and its Subtitle Format cell
+        // reads "VobSub | ASS | VobSub" after the update.
+        const {table, grid, replace} = mountReplacing(true);
+        fitColumnsAtOpen(grid);
+        expect(widthOf(table, 'audio.title')).toBe('300px');
+
+        replace({kind: 'file', id: 1, need: {'file.filename': 140, 'file.file_size': 61, 'audio.title': 420, 'video.format': 300}});
+        expect(widthOf(table, 'audio.title')).toBe('420px');
+        expect(widthOf(table, 'file.file_size')).toBe('50px');
+        expect(widthOf(table, 'file.filename')).toBe('140px');
+        expect(widthOf(table, 'video.format')).toBe('90px');
+        expect(fitColumnToResidentRows('audio.title')).toBe(420);
+
+        // A replaced row that needs less never narrows a column.
+        replace({kind: 'file', id: 1, need: {'audio.title': 100}});
+        expect(widthOf(table, 'audio.title')).toBe('420px');
+    });
+
+    it('leaves the columns alone when a live update replaces a row while it is off', () => {
+        const {grid} = mountReplacing(false);
+        fitColumnsAtOpen(grid);
+        expect(grid.onReplace).not.toHaveBeenCalled();
+    });
 });
 
 describe('Auto and Fit Content show what Fit Column to Content shows, in every column', () => {
@@ -948,6 +997,8 @@ describe('Auto and Fit Content show what Fit Column to Content shows, in every c
         const held = [{kind: 'file', id: 1, need: {'file.filename': 300, [key]: 60}}];
         /** @type {((rows: any[]) => void) | null} */
         let arrived = null;
+        /** @type {((row: any) => void) | null} */
+        let replacing = null;
         const grid = /** @type {any} */ ({
             table,
             listMode: false,
@@ -962,6 +1013,10 @@ describe('Auto and Fit Content show what Fit Column to Content shows, in every c
                 return () => {};
             },
             onFolderValues: () => () => {},
+            onReplace: (/** @type {(row: any) => void} */ handler) => {
+                replacing = handler;
+                return () => {};
+            },
             heldRows: () => held.values(),
         });
         grid.columnsChanged();
@@ -971,7 +1026,13 @@ describe('Auto and Fit Content show what Fit Column to Content shows, in every c
             held.push(...rows);
             arrived?.(rows);
         };
-        return {table, grid, page};
+        // A live update puts a fresh copy of the first row in place, as row-mutation does.
+        const replace = (/** @type {number} */ need) => {
+            const row = {kind: 'file', id: 1, need: {'file.filename': 300, [key]: need}};
+            replacing?.(row);
+            held[0] = row;
+        };
+        return {table, grid, page, replace};
     }
 
     /** The width the grid draws the column at, and the width Fit Column to Content gives it. */
@@ -996,12 +1057,12 @@ describe('Auto and Fit Content show what Fit Column to Content shows, in every c
     });
 
     // A cell of three subtitle tracks needs 171 pixels, which a window under 1,600 pixels wide
-    // scaled down, and a long list needs 420.
+    // scaled down, a long list needs 420, and a file a live update gave more tracks needs 480.
     describe.each(['auto', 'fit-content'])('as %s', (mode) => {
-        it.each(keys)('%s at open, after a later page, and after the window narrows', (key) => {
+        it.each(keys)('%s at open, after a later page, after the window narrows, and after a live update', (key) => {
             vi.useFakeTimers();
             vi.stubGlobal('innerWidth', 1600);
-            const {table, grid, page} = mount(key, mode);
+            const {table, grid, page, replace} = mount(key, mode);
             fitColumnsAtOpen(grid);
             let {drawn, fit} = compare(table, grid, key);
             expect(drawn).toBeGreaterThanOrEqual(fit);
@@ -1014,6 +1075,10 @@ describe('Auto and Fit Content show what Fit Column to Content shows, in every c
             vi.stubGlobal('innerWidth', 1200);
             window.dispatchEvent(new Event('resize'));
             vi.advanceTimersByTime(150);
+            ({drawn, fit} = compare(table, grid, key));
+            expect(drawn).toBeGreaterThanOrEqual(fit);
+
+            replace(480);
             ({drawn, fit} = compare(table, grid, key));
             expect(drawn).toBeGreaterThanOrEqual(fit);
             expect(fitColumnToResidentRows(key)).toBe(fit);

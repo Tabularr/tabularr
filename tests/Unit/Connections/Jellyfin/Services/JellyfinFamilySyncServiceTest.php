@@ -4926,6 +4926,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                 $transaction ?? new MediaWriteTransaction($mainDatabase, $logger, $factory),
                 $resultHandler,
                 $logger,
+                new \Tests\Support\MediaServer\NoKeptOrderReads(),
                 sleeper: static function (int $seconds): void {},
             ),
             $titles,
@@ -4950,12 +4951,12 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     private function libraryPathCache(): LibraryPathCache&Stub
     {
         $cache = self::createStub(LibraryPathCache::class);
-        $cache->method('getAll')->willReturn([
+        $cache->method('getAll')->willReturn(\App\Core\Models\Result::successWithArray([
             ['path' => '/media/Movies', 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => [1, 2]],
             // Music is title_depth 2. The TITLE is the album (`<artist>/<album>`), which
             // is what makes a track's file resolve to its album's media_title_id.
             ['path' => '/media/Music', 'media_type' => 'music', 'title_depth' => 2, 'media_server_connection_ids' => [1, 2]],
-        ]);
+        ]));
 
         return $cache;
     }

@@ -25,6 +25,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\FolderRoots;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\Library\Identity\MusicTagIdentityRefiner;
 use App\Library\Libraries\LibraryPathCache;
 use App\Library\Merge\DeferredMerge;
@@ -190,7 +191,10 @@ final class MediaServerSyncPipeline
             return 0.0;
         }
         $costs = $service->scopeCosts();
-        $policy = MediaServerPathPolicy::fromLibraryPathRows($this->libraryPathCache->getAll());
+        $policy = $this->libraryPathPolicy(__METHOD__);
+        if ($policy === null) {
+            return 0.0;
+        }
         $microseconds = 0;
         foreach ($this->connectionRegistry->getEnabledConnections($service->value) as $connection) {
             $scopePaths = self::cleanPaths($scopeByConnection[$connection->id] ?? []);
@@ -341,8 +345,12 @@ final class MediaServerSyncPipeline
             // The media servers each path names, applied here as well as in the walk's
             // overlap gate, because the targeted path never opens a library listing and so
             // never reaches that gate.
-            $allowedScope = MediaServerPathPolicy::fromLibraryPathRows($this->libraryPathCache->getAll())
-                ->filterScope($connectionId, $scopePaths);
+            $policy = $this->libraryPathPolicy(__METHOD__);
+            if ($policy === null) {
+                $out[$connection->id] = $this->unreadPaths($connection);
+                continue;
+            }
+            $allowedScope = $policy->filterScope($connectionId, $scopePaths);
             if ($allowedScope === []) {
                 $this->logger->debug($connection->id . ': no scanned path is bound to this connection — nothing to do.', LogCategory::forClass(self::class));
                 $out[$connection->id] = new MediaServerSyncStats();
@@ -1266,7 +1274,7 @@ final class MediaServerSyncPipeline
             if (!$musicSections->allows($library->kind)) {
                 $this->logger->debug(sprintf('library "%s": held for the music-library split — skipped, watermark untouched.', LogText::name($library->label)), LogCategory::forClass(self::class));
                 $stats->incrementSectionsSkipped();
-                if ($this->overlapsAppLibrary($library, $run->pathMapper, $connectionId)) {
+                if (self::overlapsAppLibrary($library, $run)) {
                     $overlapping++;
                 }
                 continue;
@@ -1278,7 +1286,7 @@ final class MediaServerSyncPipeline
             $librariesSeen++;
 
             // Decorate the app's own library only.
-            if (!$this->overlapsAppLibrary($library, $run->pathMapper, $connectionId)) {
+            if (!self::overlapsAppLibrary($library, $run)) {
                 $this->logger->debug(sprintf('library "%s": no app-library overlap — skipped.', LogText::name($library->label)), LogCategory::forClass(self::class));
                 // Kept so a connection that skipped every library can say why once, in the
                 // vocabulary of the comparison. See MediaServerOverlapDiagnostic.
@@ -1485,14 +1493,14 @@ final class MediaServerSyncPipeline
                 ConnectionTypeCatalog::displayName($connection->name, $connection->type),
                 $overlapMisses,
                 $run->pathMapper,
-                MediaServerPathPolicy::fromLibraryPathRows($this->libraryPathCache->getAll())->pathsFor($connectionId),
+                $run->servedPaths->paths,
             ), LogCategory::forClass(self::class));
         }
 
         // A fenced pass, and a pass over the libraries a scan holds whole, read too little of the
         // server to say whether it matches Tabularr's libraries.
         if (!$fenced && $serverWide) {
-            $this->recordMatchVerdict($connection, $connectionId, $stats, $overlapping, count($walkedLibraryIds), $overlapMisses !== [], $run->runNow);
+            $this->recordMatchVerdict($connection, $connectionId, $run->servedPaths->paths !== [], $stats, $overlapping, count($walkedLibraryIds), $overlapMisses !== [], $run->runNow);
         }
 
         return $stats;
@@ -1543,13 +1551,13 @@ final class MediaServerSyncPipeline
     private function recordMatchVerdict(
         Connection           $connection,
         int                  $connectionId,
+        bool                 $bound,
         MediaServerSyncStats $stats,
         int                  $overlapping,
         int                  $walkedComplete,
         bool                 $overlapMissed,
         string               $now,
     ): void {
-        $bound = MediaServerPathPolicy::fromLibraryPathRows($this->libraryPathCache->getAll())->pathsFor($connectionId) !== [];
         if ($stats->getFiles() > 0 || !$bound) {
             $this->unmatchedSyncs->clear($connection->id)->log($this->resultHandler, __METHOD__);
             return;
@@ -1831,6 +1839,13 @@ final class MediaServerSyncPipeline
         bool                  $fenced = false,
         array                 $feedItemIds = [],
     ): ?MediaServerSyncRun {
+        // A connection saved without its API key is not a server that failed, so the pass ends
+        // here as a paused one ends, and the sync task says what is missing and where to add it.
+        // The placeholder older templates shipped is no key either, as Settings, Status says.
+        if ($connection->requiresApiKey() && !$connection->hasUsableApiKey()) {
+            $this->pauseForMissingKey($stats, $connection);
+            return null;
+        }
         $connectionId ??= $this->resolveConnectionId($connection);
         if ($connectionId < 1) {
             $stats->incrementPagesFailed();
@@ -1850,7 +1865,16 @@ final class MediaServerSyncPipeline
         // connections a bare library name does not say which server is being read.
         $namesConnection = count($this->connectionRegistry->getEnabledConnections($service->value)) > 1;
 
-        $run = MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, $stats, $progress, $scopePaths, $sweep, $respectWatermark, $musicSections, $this->servedPaths($connectionId), $this->resultHandler, $namesConnection, $cover, $fenced, $feedItemIds);
+        // Library paths that cannot be read are not paths that name no server, so the pass
+        // ends here, before it reads the server, writes a row, or judges the match, with the
+        // sentence the sync task shows for it.
+        $servedPaths = $this->servedPaths($connectionId);
+        if ($servedPaths === null) {
+            $this->pauseForUnreadPaths($stats, $connection);
+            return null;
+        }
+
+        $run = MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, $stats, $progress, $scopePaths, $sweep, $respectWatermark, $musicSections, $servedPaths, $this->resultHandler, $namesConnection, $cover, $fenced, $feedItemIds);
         $adapter->confirmServer($run);
         $paused = $this->pause->reason($connectionId, $connection->name);
         if ($paused !== '') {
@@ -1903,7 +1927,11 @@ final class MediaServerSyncPipeline
         if ($baseUrl === '' || $token === '') {
             return;
         }
-        $run = MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, new MediaServerSyncStats(), $progress, null, false, false, MusicSectionMode::Include, $this->servedPaths($connectionId), $this->resultHandler);
+        $servedPaths = $this->servedPaths($connectionId);
+        if ($servedPaths === null) {
+            return;
+        }
+        $run = MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, new MediaServerSyncStats(), $progress, null, false, false, MusicSectionMode::Include, $servedPaths, $this->resultHandler);
 
         $librariesResult = $adapter->listLibraries($run);
         $librariesResult->log($this->resultHandler, __METHOD__);
@@ -1933,13 +1961,52 @@ final class MediaServerSyncPipeline
     }
 
     /**
-     * The library paths that name this connection, which bound every write of its run.
+     * The library paths that name this connection, which bound every write of its run, or null
+     * when the library paths cannot be read.
      *
-     * @return list<string>
+     * @return list<string>|null
      */
-    private function servedPaths(int $connectionId): array
+    private function servedPaths(int $connectionId): ?array
     {
-        return MediaServerPathPolicy::fromLibraryPathRows($this->libraryPathCache->getAll())->pathsFor($connectionId);
+        return $this->libraryPathPolicy(__METHOD__)?->pathsFor($connectionId);
+    }
+
+    /** The stats of a pass that did not run because the library paths could not be read. */
+    private function unreadPaths(Connection $connection): MediaServerSyncStats
+    {
+        $stats = new MediaServerSyncStats();
+        $this->pauseForUnreadPaths($stats, $connection);
+
+        return $stats;
+    }
+
+    /**
+     * Ends a pass whose library paths could not be read before it reads anything, as a paused
+     * one ends, so the sync task says why the server was not read rather than that it could not
+     * be read completely, and the next sync, which reads the paths again, reads it.
+     */
+    private function pauseForUnreadPaths(MediaServerSyncStats $stats, Connection $connection): void
+    {
+        $why = sprintf('Tabularr could not read its library paths, so it did not read %s this time.', $connection->name);
+        $stats->pause($why);
+        $this->logger->error($why, LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Ends the pass of a connection that has no API key before it asks the server, as a paused
+     * one ends, so the sync task names the missing key and where to add it rather than saying the
+     * server could not be read completely. The line is a warning, because the connection cannot
+     * be read until a person adds the key.
+     */
+    private function pauseForMissingKey(MediaServerSyncStats $stats, Connection $connection): void
+    {
+        $why = sprintf(
+            '%s has no API key, so Tabularr did not read it. Add its API key to the connection on the %s page.',
+            $connection->name,
+            SettingsPath::Connections->value,
+        );
+        $stats->pause($why);
+        $this->logger->warning($why, LogCategory::forClass(self::class));
     }
 
     /**
@@ -1959,13 +2026,11 @@ final class MediaServerSyncPipeline
      * this connection. With no overlap the library is server-only content the app does not
      * track, and it is never walked. An empty library set is no overlap.
      */
-    private function overlapsAppLibrary(MediaServerLibrary $library, PathMapper $pathMapper, int $connectionId): bool
+    private static function overlapsAppLibrary(MediaServerLibrary $library, MediaServerSyncRun $run): bool
     {
         // Only the paths that name this connection reach its overlap test, so a path bound
         // to other servers is invisible to it.
-        $paths = MediaServerPathPolicy::fromLibraryPathRows($this->libraryPathCache->getAll())->pathsFor($connectionId);
-
-        return self::overlapsAnyPath($library->locations, $pathMapper, $paths);
+        return self::overlapsAnyPath($library->locations, $run->pathMapper, $run->servedPaths->paths);
     }
 
     /**
@@ -2103,5 +2168,16 @@ final class MediaServerSyncPipeline
         }
 
         return false;
+    }
+
+    /**
+     * The media servers each library path names, or null when the library paths cannot be
+     * read, which is logged.
+     */
+    private function libraryPathPolicy(string $origin): ?MediaServerPathPolicy
+    {
+        $read = $this->libraryPathCache->getAll()->log($this->resultHandler, $origin);
+
+        return $read->isFailure() ? null : MediaServerPathPolicy::fromLibraryPathRows($read->getValue());
     }
 }

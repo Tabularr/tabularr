@@ -506,6 +506,31 @@ class SubtitleDownloadRepository
     }
 
     /**
+     * The paths of the other files on disk of the media item that New Subtitles row `$id` belongs
+     * to, its video among them, which {@see SubtitleRequestNames} reads the video's name from.
+     *
+     * @return Result<list<string>>
+     */
+    public function pathsBeside(int $id): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT o.file_path
+               FROM media_new_subtitles n
+               JOIN media_files o ON o.media_item_id = n.media_item_id AND o.id <> n.media_file_id AND o.deleted_at IS NULL
+              WHERE n.id = :id
+              ORDER BY o.id',
+            [':id' => [$id, SQLITE3_INTEGER]],
+            'Read the files beside a subtitle a request names',
+            self::category(),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(array_map(static fn(array $row): string => RowCast::string($row['file_path'] ?? null), $rows->getValue()));
+    }
+
+    /**
      * The ids the media manager connection holds for the video of a media item: the episode ids
      * of the entries the item plays, or the title's own id, as Sonarr and Radarr answered them.
      *

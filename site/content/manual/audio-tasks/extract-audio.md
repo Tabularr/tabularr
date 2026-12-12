@@ -89,6 +89,10 @@ An existing file with an output's name is replaced only with *Replace Existing O
 
 With *Destination Folder* set, every output lands in one folder, so two videos named alike in different folders want the same audio file name. The first one in the run takes it, and the second reads "Name taken by another file in this run".
 
+### A file can wait for its Detailed MediaInfo
+
+*Audio Codecs to Extract* reads a track's codec, and while *Extract Commentary Tracks* is off, which it is unless you turn it on, the task reads each track's commentary and audio description mark. A library scan that finds more than 100 new files reads them with a fast MediaInfo read, which can give DTS for a DTS-HD Master Audio track and leave out the mark of a Dolby Digital track, so this task leaves out a file whose stored values a detailed read could change until {task:344efb6d} has read it, and a run that a trigger started reads such a file in detail itself. A file with only AAC, Opus, or FLAC audio never waits. The page of {task:344efb6d} has the whole rule and the button that reads the files left out and runs the task again.
+
 ### The language in the name comes from the track's tag
 
 A track tagged `und`, or with a tag that is not a language code, is named `.und.mka`. Fix the tag with {task:c89a360c} first when the names matter.

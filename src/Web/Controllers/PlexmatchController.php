@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\Plexmatch\PlexmatchDecider;
 use App\MediaServer\Plexmatch\PlexmatchSeries;
@@ -23,11 +24,13 @@ use App\Web\Http\Response;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
-use App\Web\Presenters\EpisodeOrderWayAction;
+use App\Web\Presenters\EpisodeOrderPanelAction;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\RenameInSonarrPreview;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\NfoScheduleOffer;
+use App\Web\Services\RenameInSonarr;
 use App\Web\Services\TaskLiveNotices;
 use App\Web\Templating\ViewRenderer;
 
@@ -48,6 +51,7 @@ final class PlexmatchController
         private readonly ViewRenderer $viewRenderer,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
+        private readonly RenameInSonarr $renameInSonarr,
     ) {}
 
     /** GET /partials/title/{id}/plexmatch, nothing where the app wrote no file. */
@@ -71,17 +75,17 @@ final class PlexmatchController
     }
 
     /**
-     * POST /ui/title/{id}/episode-ways/{way}, the button of an Episode Matching card's panel that
+     * POST /ui/title/{id}/episode-panels/{action}, the button of an Episode Matching card's panel that
      * queues a task for the series alone, Write .plexmatch Files or Rename Files to Episode Order. It
      * answers with the line the panel shows beside the button, marked to wait for the task, so the
      * card is drawn again in its own place with what the task did once a task ends.
      */
-    public function queueWay(Request $request): Response
+    public function queuePanelAction(Request $request): Response
     {
         $titleId = $request->getRouteId();
-        [$taskClass, $queued] = match (EpisodeOrderWayAction::tryFrom(Cast::toString($request->getRouteParam('way', '')))) {
-            EpisodeOrderWayAction::WritePlexmatch => [WritePlexmatchFiles::class, 'Write .plexmatch Files is queued for this series.'],
-            EpisodeOrderWayAction::Rename => [RenameToEpisodeOrder::class, 'Rename Files to Episode Order is queued for this series.'],
+        [$taskClass, $queued] = match (EpisodeOrderPanelAction::tryFrom(Cast::toString($request->getRouteParam('action', '')))) {
+            EpisodeOrderPanelAction::WritePlexmatch => [WritePlexmatchFiles::class, 'Write .plexmatch Files is queued for this series.'],
+            EpisodeOrderPanelAction::Rename => [RenameToEpisodeOrder::class, 'Rename Files to Episode Order is queued for this series.'],
             default => ['', ''],
         };
         if ($titleId === null || $taskClass === '') {
@@ -104,6 +108,58 @@ final class PlexmatchController
         }
 
         return Response::html(InlineStatus::html($queued, StatusTone::Success, small: true, attributes: ['role' => 'status', 'data-order-waiting' => '']));
+    }
+
+    /**
+     * GET /partials/title/{id}/rename-in-sonarr, the dialog that Rename in Sonarr, beside a card's
+     * warning of the files named for other episodes, opens, with the names Sonarr would give them.
+     */
+    public function renameInSonarr(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(InlineStatus::error('Invalid title ID.', small: true), 400);
+        }
+        $preview = $this->renameInSonarr->preview($titleId)->log($this->resultHandler, __METHOD__);
+        if ($preview->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($preview), small: true), 500);
+        }
+
+        return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', ['titleId' => $titleId, 'preview' => $preview->getValue()]));
+    }
+
+    /**
+     * POST /ui/title/{id}/rename-in-sonarr, Rename in Sonarr's Rename: starts Rename Files in Media
+     * Manager on the files the dialog listed for a new name, and draws the dialog again saying so.
+     */
+    public function startRenameInSonarr(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(InlineStatus::error('Invalid title ID.', small: true), 400);
+        }
+        $ids = array_values(array_filter(array_map(intval(...), explode(',', $request->getStringInput('file_ids'))), static fn(int $id): bool => $id > 0));
+        $started = $this->renameInSonarr->start($titleId, $ids)->log($this->resultHandler, __METHOD__);
+        if ($started->isSuccess()) {
+            // The dialog shows the sentence in place of its list, so it counts the files and says which were left out since the list was drawn.
+            $queued = count($started->getValue()['queued']);
+            $left = $started->getValue()['left'];
+
+            return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', [
+                'titleId' => $titleId,
+                'preview' => RenameInSonarrPreview::none(),
+                'queued'  => 'Rename Files in Media Manager is queued for ' . CountFormatter::withNoun($queued, 'file', 'files') . '.'
+                    . ($left > 0 ? ' Tabularr left out ' . CountFormatter::withNoun($left, 'file', 'files') . ' of the list, because ' . ($left === 1 ? 'it' : 'they') . ' changed in Sonarr since the list was drawn.' : ''),
+            ]));
+        }
+        $this->logger->notice('Rename in Sonarr was not queued title=' . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));
+        $preview = $this->renameInSonarr->preview($titleId)->log($this->resultHandler, __METHOD__);
+
+        return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', [
+            'titleId' => $titleId,
+            'preview' => $preview->isSuccess() ? $preview->getValue() : RenameInSonarrPreview::noAnswer(),
+            'error'   => ReaderMessage::of($started),
+        ]));
     }
 
     /** GET /partials/tasks/live-notices?task_key=, what a connected app does to the task's work now. */

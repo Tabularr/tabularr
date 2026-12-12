@@ -78,8 +78,10 @@ class PlexmatchDecider
             }
         }
         $order = $current->tmdb === '' ? null : self::storedAs($current->tmdb, $stored->getValue());
-        $shownWrong = array_sum(array_map(static fn(string $connection): int => $series->shownWrong[$connection] ?? 0, array_unique(array_map(static fn(PlexmatchPlace $place): string => $place->connection->id, $places))));
-        $facts = new PlexmatchFacts(count($places), false, false, $currentFits, $current->orderName, $current->tmdb !== '', $unread || $order === null, $shownWrong);
+        $connections = array_unique(array_map(static fn(PlexmatchPlace $place): string => $place->connection->id, $places));
+        $shownWrong = array_sum(array_map(static fn(string $connection): int => $series->shownWrong[$connection] ?? 0, $connections));
+        $notKnown = array_sum(array_map(static fn(string $connection): int => $series->notKnown[$connection] ?? 0, $connections));
+        $facts = new PlexmatchFacts(count($places), false, false, $currentFits, $current->orderName, $current->tmdb !== '', $unread || $order === null, $shownWrong, $notKnown);
         if ($currentFits === true && $shownWrong > 0) {
             return $this->planShownWrong($series, $places, $current);
         }

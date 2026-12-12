@@ -106,14 +106,20 @@ class MediaManagerSatelliteRepository
      *
      * Returns the typed {@see MediaManagerPathConnection} covering the path, or null when no
      * active library_path with a linked, enabled media manager covers it. A work folder's path
-     * never answers, because Servarr does not manage a work folder.
+     * never answers, because Servarr does not manage a work folder. A read of the rows that fails
+     * is logged, which makes it an Events row, and also answers null, so the caller falls back to
+     * the connection config.json names for the path.
      */
     public function resolveMediaManagerConnectionForPath(string $path): ?MediaManagerPathConnection
     {
         // Separators are normalized, so stored Linux-style paths compare correctly.
         $normalizedPath = PathNormalizer::normalize($path);
 
-        foreach ($this->getLibraryPathConnections() as $entry) {
+        $connections = $this->getLibraryPathConnections()->log($this->resultHandler, __METHOD__);
+        if ($connections->isFailure()) {
+            return null;
+        }
+        foreach ($connections->getValue() as $entry) {
             $candidate = $entry->candidatePath;
             if ($normalizedPath === $candidate || str_starts_with($normalizedPath, $candidate . '/')) {
                 return $entry;
@@ -137,17 +143,40 @@ class MediaManagerSatelliteRepository
      * a new API key, a disabled server or a changed port stays invisible to every sync until
      * the worker restarts.
      *
-     * @return list<MediaManagerPathConnection>
+     * A read that fails is returned as the failure and never kept, so the next read asks the
+     * database again, and no caller mistakes it for a library that no media manager covers.
+     *
+     * @return Result<list<MediaManagerPathConnection>>
      */
-    public function getLibraryPathConnections(): array
+    public function getLibraryPathConnections(): Result
     {
-        return $this->cache->get(CacheNamespace::LIBRARY_PATHS, 'mediamanager_path_connections', function (): array {
-            return $this->loadLibraryPathConnections();
-        });
+        $failure = null;
+        $entries = $this->cache->get(
+            CacheNamespace::LIBRARY_PATHS,
+            'mediamanager_path_connections',
+            function () use (&$failure): ?array {
+                $read = $this->loadLibraryPathConnections();
+                if ($read->isFailure()) {
+                    $failure = $read;
+
+                    return null;
+                }
+
+                return $read->getValue();
+            },
+            static fn(?array $entries): bool => $entries !== null,
+        );
+        if (!is_array($entries)) {
+            return $failure ?? Result::databaseFailure('The library paths of the media managers could not be read.')
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray($entries, 'Read the library paths of the media managers.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** @return list<MediaManagerPathConnection> */
-    private function loadLibraryPathConnections(): array
+    /** @return Result<list<MediaManagerPathConnection>> */
+    private function loadLibraryPathConnections(): Result
     {
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             'SELECT lp.path, lp.media_type,
@@ -164,7 +193,7 @@ class MediaManagerSatelliteRepository
         );
 
         if ($fetchResult->isFailure()) {
-            return [];
+            return $fetchResult;
         }
 
         $entries = [];
@@ -177,7 +206,7 @@ class MediaManagerSatelliteRepository
             $entries[] = $entry;
         }
 
-        return $entries;
+        return Result::successWithArray($entries, 'Read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -913,6 +942,67 @@ class MediaManagerSatelliteRepository
         )->log($this->resultHandler, __METHOD__);
 
         return $deleted->isSuccess() ? $deleted->getValue() : 0;
+    }
+
+    /**
+     * Deletes the file rows of one connection for the live files of a title that the connection
+     * no longer lists, after a read of the title that listed `$listedFileIds` whole. A file whose
+     * record Sonarr dropped while the file stays on disk is then one Sonarr does not manage, so its
+     * own file name is its evidence again. A row whose file record the connection still lists stays,
+     * because the connection keeps a record's ID when it renames or moves the file, and the library
+     * scan sees the new path only later. Only `mediamanager_files` rows go, and the file's
+     * `media_files` row and the title's identity chain stay.
+     *
+     * @param list<int> $listedFileIds The media file ids of the files the connection listed.
+     * @param list<string> $listedRecordIds The ids of every file record the connection listed.
+     * @return Result<list<int>> The media file ids whose rows were deleted.
+     */
+    public function deleteFileRowsOfTitleExcept(int $mediaTitleId, int $connectionId, array $listedFileIds, array $listedRecordIds = []): Result
+    {
+        $bindings = [':title_id' => [$mediaTitleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]];
+        $keep = '';
+        $allocator = new SqlPlaceholderAllocator();
+        if ($listedFileIds !== []) {
+            $in = SqlFragment::placeholders(array_values(array_unique($listedFileIds)), $allocator, SQLITE3_INTEGER);
+            $bindings += $in->bindings;
+            $keep = ' AND mmf.media_file_id NOT IN (' . $in->sql . ')';
+        }
+        if ($listedRecordIds !== []) {
+            $records = SqlFragment::placeholders(array_values(array_unique($listedRecordIds)), $allocator, SQLITE3_TEXT);
+            $bindings += $records->bindings;
+            $keep .= ' AND COALESCE(mmf.remote_file_id, \'\') NOT IN (' . $records->sql . ')';
+        }
+        /* sql-identifier: the listed ids are runs of bound placeholders */
+        $found = $this->sqliteStatementRunner->fetchAll(
+            'SELECT mmf.media_file_id AS media_file_id
+               FROM mediamanager_files mmf
+               JOIN media_files mf ON mf.id = mmf.media_file_id AND mf.deleted_at IS NULL
+               JOIN media_items mi ON mi.id = mf.media_item_id
+              WHERE mi.media_title_id = :title_id AND mmf.connection_id = :connection_id' . $keep,
+            $bindings,
+            'deleteFileRowsOfTitleExcept read',
+            LogCategory::forClass(self::class),
+        );
+        if ($found->isFailure()) {
+            return Result::databaseFailure($found->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $dropped = array_values(array_map(static fn(array $row): int => RowCast::int($row['media_file_id'] ?? null), $found->getValue()));
+        if ($dropped === []) {
+            return Result::successWithArray([], 'The connection lists every file of the title it has a row for.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $ids = SqlFragment::placeholders($dropped, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        /* sql-identifier: the dropped ids are a run of bound placeholders */
+        $deleted = $this->sqliteStatementRunner->execute(
+            'DELETE FROM mediamanager_files WHERE connection_id = :connection_id AND media_file_id IN (' . $ids->sql . ')',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER]] + $ids->bindings,
+            'deleteFileRowsOfTitleExcept',
+            LogCategory::forClass(self::class),
+        );
+        if ($deleted->isFailure()) {
+            return Result::databaseFailure($deleted->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray($dropped, sprintf('Deleted the rows of %d file(s) the connection no longer lists.', count($dropped)), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

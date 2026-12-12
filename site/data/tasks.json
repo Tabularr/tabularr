@@ -2212,6 +2212,10 @@
                     "when": "Every file stands at its own number in the order Plex shows the series in, so no file needs a line."
                 },
                 {
+                    "reason": "No .plexmatch file was written. Tabularr cannot tell whether Plex shows every file as the right episode in {order}, the order Plex uses, because no match proves the episode of some files, or Plex does not show them by the episode a proving match names",
+                    "when": "Every file stands at its own number in the order Plex shows the series in, and Plex shows none of them wrong, but no match proves the episode of some files, so Tabularr cannot tell whether Plex shows them right, as the In Plex cell of the series' card under Episode Matching says Not known."
+                },
+                {
                     "reason": "Plex shows the series in {order}, which is not an order of TMDB's",
                     "when": "Plex shows the series in an order that is not TMDB's, and a line holds TMDB's numbers. Set The Movie Database, or one of its groups, on the series in Plex first."
                 },
@@ -2228,12 +2232,8 @@
                     "when": "No file has a sure episode at another number, so a file would hold no line. The details say why."
                 },
                 {
-                    "reason": "No .plexmatch file was written. Each number a line would give belongs to another file, which keeps its own number",
-                    "when": "Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it. Plex takes two files at one number for two versions of one episode."
-                },
-                {
-                    "reason": "No .plexmatch file was written. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself",
-                    "when": "Each file Plex shows as the wrong episode would take the episode number of another file, which Plex already shows right or which gets no line itself. Plex takes two files at one number for two versions of one episode."
+                    "reason": "No .plexmatch file was written, because each line would give a file an episode number that another file already has",
+                    "when": "Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it, because Plex already shows it right, or because it gets no line itself. Plex takes two files at one number for two versions of one episode."
                 },
                 {
                     "reason": "No .plexmatch file was written. Each file that is not right by its file name has no sure episode in {order}",
@@ -2469,6 +2469,11 @@
                     "text": "Adds files",
                     "tone": "neutral",
                     "title": "Writes new files and leaves the files it reads as they are."
+                },
+                {
+                    "text": "Detailed MediaInfo",
+                    "tone": "muted",
+                    "title": "Waits for a file's Detailed MediaInfo before it picks the tracks to extract by their codec or their role, such as commentary, because a fast read can get those wrong."
                 }
             ],
             "scope": "user",
@@ -2836,7 +2841,7 @@
                 },
                 {
                     "reason": "The text matches its language tag in every subtitle the check could judge",
-                    "when": "The text of each subtitle the check could judge is in the language of its tag, and the lines below the result name the subtitles it could not judge and why."
+                    "when": "The text of each subtitle the check could judge is in the language of its tag, and the lines below the result name the subtitles it could not judge and why. Nobody knows whether those match their tags."
                 },
                 {
                     "reason": "The check could not judge the language of any subtitle",
@@ -3903,6 +3908,50 @@
             "requires_one_of": [],
             "skips": []
         },
+        "2546dd68": {
+            "label": "Rebuild Episode Matches",
+            "description": "Every series that an earlier version of Tabularr matched to its episodes is matched again, from what Tabularr already stores, so its Episode Matching card shows what this version answers. Tabularr starts it by itself after an update that changed how it matches, and it asks no provider or server anything.",
+            "notice": "",
+            "category": "system",
+            "labels": [],
+            "scope": "system",
+            "class_file": "src/Tasks/System/RebuildEpisodeMatchesSystemTask.php",
+            "launch": {
+                "picker": false,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "system"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": []
+            },
+            "options": [
+                {
+                    "key": "run_time_limit_seconds",
+                    "label": "Time Limit Per Run",
+                    "type": "number",
+                    "description": "The task stops after this long, and the next run matches the rest. 0 means no limit.",
+                    "default": 3600,
+                    "min": 0,
+                    "unit": "seconds"
+                }
+            ],
+            "run_options": [],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": []
+        },
         "2b024fe0": {
             "label": "Fix Embedded Subtitles",
             "description": "The timing, line breaks, SDH placement, and pacing of the SRT tracks inside a video are fixed.",
@@ -4076,7 +4125,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Cleaning",
                     "folded": true
@@ -5455,12 +5504,16 @@
                     "when": "Sonarr manages the series and names its files by TVDB's episode numbers, so it would rename them back to those numbers."
                 },
                 {
+                    "reason": "{manager} did not answer, so Tabularr cannot tell whether it still manages this series",
+                    "when": "Sonarr serves the series' folder and did not answer when the task asked whether it still manages the series, so the task cannot know whether Sonarr would rename the files back."
+                },
+                {
                     "reason": "The series has no such order",
                     "when": "The series has no match on the provider Tabularr numbers it by, or the order was not fetched for it. What is missing follows the reason."
                 },
                 {
                     "reason": "The order does not hold {files}",
-                    "when": "The order does not list the episode of one of the series' files, or a file has no match or waits for your review. *Allow Partial Renames* renames the others."
+                    "when": "The order does not list the episode of one of the series' files, or a file has no match or Tabularr is not sure which episode it holds. *Allow Partial Renames* renames the others."
                 },
                 {
                     "reason": "A file's episodes are not next to each other in the order",
@@ -6825,7 +6878,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Fix Cleaning",
                     "folded": true
@@ -8280,7 +8333,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Text Corrections"
                 },
@@ -9317,6 +9370,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Detailed MediaInfo",
+                    "tone": "muted",
+                    "title": "Waits for a file's Detailed MediaInfo before it removes a track by its codec or its role, such as commentary, because a fast read can get those wrong."
                 }
             ],
             "scope": "user",
@@ -10878,6 +10936,10 @@
                     "when": "Every file stands at its own number in the order Plex shows the series in, so no file needs a line."
                 },
                 {
+                    "reason": "No .plexmatch file was written. Tabularr cannot tell whether Plex shows every file as the right episode in {order}, the order Plex uses, because no match proves the episode of some files, or Plex does not show them by the episode a proving match names",
+                    "when": "Every file stands at its own number in the order Plex shows the series in, and Plex shows none of them wrong, but no match proves the episode of some files, so Tabularr cannot tell whether Plex shows them right, as the In Plex cell of the series' card under Episode Matching says Not known."
+                },
+                {
                     "reason": "Plex shows the series in {order}, which is not an order of TMDB's",
                     "when": "Plex shows the series in an order that is not TMDB's, and a line holds TMDB's numbers. Set The Movie Database, or one of its groups, on the series in Plex first."
                 },
@@ -10894,12 +10956,8 @@
                     "when": "No file has a sure episode at another number, so a file would hold no line. The details say why."
                 },
                 {
-                    "reason": "No .plexmatch file was written. Each number a line would give belongs to another file, which keeps its own number",
-                    "when": "Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it. Plex takes two files at one number for two versions of one episode."
-                },
-                {
-                    "reason": "No .plexmatch file was written. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself",
-                    "when": "Each file Plex shows as the wrong episode would take the episode number of another file, which Plex already shows right or which gets no line itself. Plex takes two files at one number for two versions of one episode."
+                    "reason": "No .plexmatch file was written, because each line would give a file an episode number that another file already has",
+                    "when": "Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it, because Plex already shows it right, or because it gets no line itself. Plex takes two files at one number for two versions of one episode."
                 },
                 {
                     "reason": "No .plexmatch file was written. Each file that is not right by its file name has no sure episode in {order}",
@@ -14146,7 +14204,11 @@
                 },
                 {
                     "reason": "No track synced to the audio",
-                    "when": "The *Sync Method* is Against the Audio, and no selected track lines up clearly with the audio, has enough spoken lines, or needs a change. The details list each track with its reason."
+                    "when": "The *Sync Method* is Against the Audio, no selected track changed, and the audio could not line up at least one of them, because it does not line the track up clearly, the track has too few spoken lines, or the read of the audio was stopped. Nobody knows whether that track is in sync. The details list each track with its reason."
+                },
+                {
+                    "reason": "Every track is already in sync with the audio",
+                    "when": "The *Sync Method* is Against the Audio, and the audio found every selected track that holds cues already in sync. The details list each track."
                 },
                 {
                     "reason": "Not named by the plan",
@@ -16271,15 +16333,19 @@
                 },
                 {
                     "reason": "Every audio and subtitle track ends within {tolerance} of the video",
-                    "when": "*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                    "when": "*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track carries a duration and ends within *Track Overrun Tolerance* of the longest video track."
                 },
                 {
                     "reason": "Every audio track ends within {tolerance} of the video",
-                    "when": "*Tracks to Compare* is Audio, and every audio track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                    "when": "*Tracks to Compare* is Audio, and every audio track carries a duration and ends within *Track Overrun Tolerance* of the longest video track."
                 },
                 {
                     "reason": "Every subtitle track ends within {tolerance} of the video",
-                    "when": "*Tracks to Compare* is Subtitles, and every subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                    "when": "*Tracks to Compare* is Subtitles, and every subtitle track carries a duration and ends within *Track Overrun Tolerance* of the longest video track."
+                },
+                {
+                    "reason": "Every track that has a duration ends within {tolerance} of the video",
+                    "when": "No compared track runs past the video, but at least one of them carries no duration, so nobody knows where it ends. The details name those tracks."
                 }
             ]
         },
@@ -16673,7 +16739,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Text Corrections"
                 },
@@ -17316,7 +17382,7 @@
                     "key": "remove_stray_cue_numbers",
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
-                    "description": "A cue number left on the last row of a cue is removed.",
+                    "description": "The cue number that a broken subtitle repeats on the last row of most cues is removed.",
                     "default": true,
                     "heading": "Cleaning",
                     "folded": true
@@ -19357,7 +19423,7 @@
                 },
                 {
                     "reason": "Not synced to the audio, because {reason}",
-                    "when": "The *Sync Method* is Against the Audio, and the audio does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film's original language. The file is left as it was."
+                    "when": "The *Sync Method* is Against the Audio, and the audio does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film's original language. The file is left as it was, and nobody knows whether it is in sync."
                 },
                 {
                     "reason": "Already in sync with the audio",
@@ -19365,7 +19431,7 @@
                 },
                 {
                     "reason": "No video to listen to",
-                    "when": "The *Sync Method* is Against the Audio, and Tabularr holds no video for the subtitle file to listen to."
+                    "when": "The *Sync Method* is Against the Audio, and Tabularr holds no video for the subtitle file to listen to, or could not read which video it belongs to."
                 },
                 {
                     "reason": "The read of the audio was stopped",

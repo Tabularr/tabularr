@@ -24,6 +24,8 @@ The other way, an SRT file has no style of its own, so each player draws it in i
 
 <!-- task:summary a5f62764 -->
 
+A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library, and a library whose first scan has not finished, is read from the disk.
+
 1. It takes each subtitle file of the run, or each file beside a video the run names. A run from Sonarr or Radarr names the imported video, and the task works on the subtitle files beside it.
 2. It checks the file's format against *Output Subtitle Format*. It converts ASS to SRT, VTT to SRT, and SRT to ASS, and leaves any other pair as it is, an SSA file among them.
 3. It never overwrites a file: when a file with the subtitle's name and the new extension is already beside it, the subtitle is skipped.

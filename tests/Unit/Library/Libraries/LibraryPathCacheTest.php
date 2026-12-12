@@ -40,7 +40,7 @@ final class LibraryPathCacheTest extends TestCase
         $this->runMigration();
         $cache = $this->createCache();
 
-        self::assertSame([], $cache->getAll());
+        self::assertSame([], $cache->getAll()->getValue());
     }
 
     public function testGetAllReturnsSinglePath(): void
@@ -49,7 +49,7 @@ final class LibraryPathCacheTest extends TestCase
         $this->insertLibraryPath($db, '/media/Series/ANIME', 'series', 1);
 
         $cache = $this->createCache();
-        $all = $cache->getAll();
+        $all = $cache->getAll()->getValue();
 
         self::assertCount(1, $all);
         self::assertSame('/media/Series/ANIME', $all[0]['path']);
@@ -65,7 +65,7 @@ final class LibraryPathCacheTest extends TestCase
         $this->insertLibraryPath($db, '/media/Videos', 'movie', 1);
 
         $cache = $this->createCache();
-        $paths = array_column($cache->getAll(), 'path');
+        $paths = array_column($cache->getAll()->getValue(), 'path');
 
         // Longest path (/media/Series/ANIME = 18 chars) must come before /media/Series (13 chars)
         self::assertSame('/media/Series/ANIME', $paths[0]);
@@ -83,7 +83,7 @@ final class LibraryPathCacheTest extends TestCase
         $db = $this->runMigration();
         $this->insertLibraryPath($db, '/media/Series/ANIME', 'series', 1);
 
-        self::assertSame([], $this->createCache()->getAll()[0]['media_server_connection_ids']);
+        self::assertSame([], $this->createCache()->getAll()->getValue()[0]['media_server_connection_ids']);
     }
 
     /** A bound path surfaces its connection ids, so the policy can act on them. */
@@ -97,7 +97,7 @@ final class LibraryPathCacheTest extends TestCase
         $db->exec("INSERT INTO library_path_media_servers (library_path_id, connection_id, created_at) VALUES ({$bound}, 1, CURRENT_TIMESTAMP)");
         $db->exec("INSERT INTO library_path_media_servers (library_path_id, connection_id, created_at) VALUES ({$bound}, 2, CURRENT_TIMESTAMP)");
 
-        self::assertSame([1, 2], $this->createCache()->getAll()[0]['media_server_connection_ids']);
+        self::assertSame([1, 2], $this->createCache()->getAll()->getValue()[0]['media_server_connection_ids']);
     }
 
     public function testGetAllExcludesDeletedPaths(): void
@@ -108,7 +108,7 @@ final class LibraryPathCacheTest extends TestCase
 
         $cache = $this->createCache();
 
-        self::assertSame([], $cache->getAll());
+        self::assertSame([], $cache->getAll()->getValue());
     }
 
     public function testGetAllExcludesPathsFromDeletedLibraries(): void
@@ -120,7 +120,25 @@ final class LibraryPathCacheTest extends TestCase
 
         $cache = $this->createCache();
 
-        self::assertSame([], $cache->getAll());
+        self::assertSame([], $cache->getAll()->getValue());
+    }
+
+    /**
+     * A read that fails is never kept as the answer, so the next read asks the database again
+     * rather than finding no library path until the cache moves on.
+     */
+    public function testAFailedReadOfTheLibraryPathsIsNotKept(): void
+    {
+        $db = $this->runMigration();
+        $this->insertLibraryPath($db, '/media/Series/ANIME', 'series', 1);
+        $cache = $this->createCache();
+
+        $db->exec('ALTER TABLE library_path_media_servers RENAME TO library_path_media_servers_away');
+        $failed = $cache->getAll();
+        $db->exec('ALTER TABLE library_path_media_servers_away RENAME TO library_path_media_servers');
+
+        self::assertTrue($failed->isFailure(), 'A read that fails says so rather than answering no library path.');
+        self::assertSame(['/media/Series/ANIME'], array_column($cache->getAll()->getValue(), 'path'));
     }
 
     public function testGetAllCachesResultAfterFirstCall(): void
@@ -130,10 +148,10 @@ final class LibraryPathCacheTest extends TestCase
 
         $cache = $this->createCache();
 
-        $first = $cache->getAll();
+        $first = $cache->getAll()->getValue();
         // Insert another path AFTER first call. Should NOT appear due to cache
         $this->insertLibraryPath($db, '/media/Videos', 'movie', 1);
-        $second = $cache->getAll();
+        $second = $cache->getAll()->getValue();
 
         self::assertCount(1, $first);
         self::assertCount(1, $second);
@@ -179,7 +197,7 @@ final class LibraryPathCacheTest extends TestCase
         $id = $this->insertLibraryPath($db, '/media/Series', 'series', 3);
         $db->exec("UPDATE library_paths SET title_depth = 0 WHERE id = {$id}");
 
-        self::assertSame(1, $this->createCache()->getAll()[0]['title_depth']);
+        self::assertSame(1, $this->createCache()->getAll()->getValue()[0]['title_depth']);
     }
 
     // Helpers
@@ -193,7 +211,7 @@ final class LibraryPathCacheTest extends TestCase
         $db->exec("UPDATE libraries SET kind = 'work_folder' WHERE id = {$workFolderId}");
         $this->insertLibraryPathForLibrary($db, $workFolderId, '/downloads', 'unknown', 1);
 
-        self::assertSame(['/media/Series/ANIME'], array_column($this->createCache()->getAll(), 'path'));
+        self::assertSame(['/media/Series/ANIME'], array_column($this->createCache()->getAll()->getValue(), 'path'));
     }
 
     private function runMigration(): SqliteConnection

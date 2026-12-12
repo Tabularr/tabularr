@@ -35,6 +35,11 @@ use App\Core\Utils\ResultHandler;
  * the longest conceivable remux safe by an order of magnitude. A file that has a row is
  * left to the sweeper that can see its PID.
  *
+ * A name is the other guard, because a person can keep a file in a `.tmp/` too, named with eight
+ * hex characters the way Tabularr names its outputs, such as `Show - S01E02.7be41a0c.mp4`. A file
+ * is taken only when its name is the output name of a file in the folder that holds the `.tmp/`,
+ * which every output Tabularr leaves beside its source is, and every other file stays.
+ *
  * A staged output has no process and outlives the age guard by design, because it waits for
  * the user. {@see HeldOutputTemps} names those files, and a sweep that cannot read it
  * deletes nothing.
@@ -106,6 +111,11 @@ class OrphanedOutputTempSweeper
             return 0;
         }
 
+        // The folder that holds the `.tmp/` holds the files Tabularr names its outputs after, read
+        // once and only when a name could be an output, so a folder that cannot be read keeps
+        // every file.
+        $beside = null;
+
         $removed = 0;
         foreach ($entries as $entry) {
             if ($entry === '.' || $entry === '..') {
@@ -118,6 +128,13 @@ class OrphanedOutputTempSweeper
             $phpPath = WindowsLongPath::forPhp($path);
             // A person can keep a folder of this name too, so only a name the app gives is its own.
             if (!is_file($phpPath) || !TempDirectoryNames::isAppOutputName($entry)) {
+                continue;
+            }
+
+            // A person's file can hold eight hex characters too, so a file is Tabularr's output
+            // only when a file beside the `.tmp/` has the name Tabularr would have made it from.
+            $beside ??= self::namesBeside($directory);
+            if (!self::isOutputOfAFileBeside($directory, $entry, $beside)) {
                 continue;
             }
 
@@ -150,5 +167,35 @@ class OrphanedOutputTempSweeper
         }
 
         return $removed;
+    }
+
+    /**
+     * The names in the folder that holds this `.tmp/`, or an empty list when it cannot be read.
+     *
+     * @return list<string>
+     */
+    private static function namesBeside(string $directory): array
+    {
+        $entries = @FolderListing::scan(WindowsLongPath::forPhp(dirname($directory)));
+
+        return $entries === false ? [] : array_values(array_filter($entries, static fn(string $name): bool => $name !== '.' && $name !== '..' && $name !== TempDirectoryNames::OUTPUT));
+    }
+
+    /**
+     * Whether `$entry` is named as the output of a file in the folder that holds `$directory`,
+     * which a folder of that name is not.
+     *
+     * @param list<string> $beside
+     */
+    private static function isOutputOfAFileBeside(string $directory, string $entry, array $beside): bool
+    {
+        $folder = dirname($directory);
+        foreach (TempDirectoryNames::sourcesOfAppOutput($entry, $beside) as $source) {
+            if (is_file(WindowsLongPath::forPhp($folder . DIRECTORY_SEPARATOR . $source))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

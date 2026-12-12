@@ -43,12 +43,16 @@ final readonly class SubtitleSyncChange
      *        lines around them, each by its number with a part of its own line, which
      *        {@see keeping()} places after the line before it. They are in no part of `$parts`, so
      *        no join is made at them and no line of a part ends where they start.
+     * @param array<int, true> $atStart The kept lines that the change would end at or before the
+     *        start of the video, by number, which {@see keeping()} holds at the start for their own
+     *        length instead of taking them out.
      */
     private function __construct(
         public array $parts,
         private SubtitleSpeed $speed,
         public ?int $untilMs = null,
         public array $placed = [],
+        public array $atStart = [],
     ) {}
 
     /**
@@ -170,6 +174,11 @@ final readonly class SubtitleSyncChange
      * in the order they start. A line with no line before it ends where the line after it starts.
      * {@see isPlaced()} names such a line.
      *
+     * A line that the change would end at or before the start of the video is kept at the start
+     * for its own length, so a sync that moves the first lines earlier than the video starts, such
+     * as the Comment events that mark an episode's chapters at 0:00, takes none of them out.
+     * {@see isHeldAtStart()} names such a line.
+     *
      * @param list<int> $lines The lines to keep, numbered from 1.
      * @param array<int, array{int, int}> $spansMs Each line's start and end before the change, by its number.
      */
@@ -198,7 +207,61 @@ final readonly class SubtitleSyncChange
             $parts = array_map(static fn(SubtitleSyncPart $other): SubtitleSyncPart => $other === $part ? $grown : $other, $parts);
         }
 
-        return new self($parts, $this->speed, $this->untilMs, self::placedAfter($parts, $noPlace, $spansMs, $this->placed));
+        $kept = new self($parts, $this->speed, $this->untilMs, self::placedAfter($parts, $noPlace, $spansMs, $this->placed), $this->atStart);
+        $atStart = $this->atStart;
+        foreach ($lines as $line) {
+            if (isset($spansMs[$line]) && $kept->endsBeforeTheStart($line, $spansMs[$line])) {
+                $atStart[$line] = true;
+            }
+        }
+
+        return $atStart === $this->atStart ? $kept : new self($kept->parts, $this->speed, $this->untilMs, $kept->placed, $atStart);
+    }
+
+    /** Whether this line is kept at the start of the video, where the change would end it at or before the start, so {@see keeping()} holds it there. */
+    public function isHeldAtStart(int $line): bool
+    {
+        return isset($this->atStart[$line]);
+    }
+
+    /**
+     * The numbers of the lines the change takes out of a subtitle with these lines, in order:
+     * every line no part covers and {@see keeping()} did not place, and every line the change ends
+     * at or before the start of the video that {@see keeping()} did not hold there, which
+     * {@see cueTimes()} removes.
+     *
+     * @param array<int, array{int, int}> $spansMs Each line's start and end before the change, by its number.
+     * @return list<int>
+     */
+    public function takenOutOf(array $spansMs): array
+    {
+        $out = [];
+        ksort($spansMs);
+        foreach ($spansMs as $line => $span) {
+            if ($this->partOf($line) === null || (!$this->isHeldAtStart($line) && $this->endsBeforeTheStart($line, $span))) {
+                $out[] = $line;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Whether the change moves this line, which ends after the start before the change, to end at
+     * or before the start, in milliseconds or in the hundredths ASS writes, so {@see cueTimes()}
+     * removes it unless it is held there. A line a cut ends the subtitle before is no such line.
+     *
+     * @param array{int, int} $span The line's start and end before the change.
+     */
+    private function endsBeforeTheStart(int $line, array $span): bool
+    {
+        $part = $this->partOf($line);
+        if ($part === null || $span[1] <= 0 || ($this->untilMs !== null && $span[0] >= $this->untilMs)) {
+            return false;
+        }
+        $end = $part->timeOf($this->untilMs === null ? $span[1] : min($span[1], $this->untilMs));
+
+        return min($end, (int) round($end / 10) * 10) <= 0;
     }
 
     /**
@@ -399,7 +462,8 @@ final readonly class SubtitleSyncChange
 
     /**
      * A cue's start and end after the change, or null when the change takes its line out or ends
-     * it at or before zero, which removes it. A start before zero becomes zero, and a cue that
+     * it at or before zero, which removes it. A line {@see keeping()} holds at the start instead
+     * starts at zero and keeps its own length. A start before zero becomes zero, and a cue that
      * already ends at zero, as an ASS template comment does, stays there. A window's end removes
      * a cue that starts at or after it and ends a cue that runs past it. `$hundredths` rounds both
      * as ASS writes them.
@@ -426,7 +490,11 @@ final readonly class SubtitleSyncChange
         }
 
         if ($end <= 0) {
-            return $endMs <= 0 ? [0, 0] : null;
+            return match (true) {
+                $endMs <= 0 => [0, 0],
+                $this->isHeldAtStart($line) => [0, max(0, $end - $start)],
+                default => null,
+            };
         }
 
         return [max(0, $start), $end];

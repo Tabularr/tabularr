@@ -56,7 +56,7 @@ The file holds episode lines alone and never a title or an ID, so what Plex matc
 1. It works one series at a time, and each series is one row of the run, named after the series.
 2. It leaves alone a `.plexmatch` it did not write. It knows its own files by a fingerprint of the whole text, so a single line that you or another program adds makes the file yours, and the task stops touching it.
 3. It asks Plex which order it shows the series in. A series whose files are all at the same episode numbers in that order, and that Plex shows right, gets no file, and the result names the order. A series that Plex could show in another order with every file at its own number still gets the file for the order Plex shows it in, because the task never changes the order. To use that other order instead, set it with [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers), which writes nothing beside your videos.
-4. It plans a line for each file whose episode Tabularr is sure of and whose name says another number, in the numbers of the TMDB order Plex uses now. [Episode orders](/manual/media-table/episode-orders) explains how Tabularr knows, and where you say which episode a file holds.
+4. It plans a line for each file whose episode Tabularr is sure of and whose name says another number, in the numbers of the TMDB order Plex uses now. [Episode orders](/manual/media-table/episode-orders) explains how Tabularr knows, and where you say which episode a file holds. Which episode Plex shows for each file comes from Tabularr's last read of Plex, so the task asks Plex for it only when Plex shows the series in another order than it did then.
 5. With *Keep Watch History* on, it saves what people watched of the series. One run writes one save for each Plex server, listed under {page:Settings.Backups}, and those of the ten newest runs are kept. Each series after the first is read again right before its turn, and gets a save of its own where a mark was set since. A series whose watch history cannot be read then is left as it is.
 6. It writes the file.
 7. With *Refresh Series in Plex* on, it:
@@ -75,7 +75,7 @@ In [the task monitor](/manual/tasks/task-monitor) of a finished run, the view bu
 
 ### After an import
 
-A new episode has no line until the task runs again. To have that happen by itself, add a trigger under {page:Settings.Triggers} that runs this task when Sonarr imports a file. The task matches the new file before it plans the lines, by the episode's title in the file name and by what TMDB and Sonarr said of it before. Where that is not enough, the line comes with the next run after a library scan. Plex may show the new episode wrong for a moment, until the scan of the series folder that the task asks for.
+A new episode has no line until the task runs again. To have that happen by itself, add a trigger under {page:Settings.Triggers} that runs this task when Sonarr imports a file. The task matches the new file before it plans the lines, by the episode Sonarr has it on once Sonarr lists the file, and until then by the episode's title in the file name and by what TMDB and Sonarr said of it before. Where that is not enough, the line comes with the next run after a library scan. Plex may show the new episode wrong for a moment, until the scan of the series folder that the task asks for.
 
 ### After a rename
 
@@ -87,7 +87,7 @@ When Tabularr moves or renames the whole series folder, its file goes along: the
 
 ### After an order change
 
-Plex keeps the episode a file's line gave it after the series' order changes in Plex, so a file Tabularr wrote for one order would show the files at the wrong episodes in another order. When [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers) sets another order, it empties the file Tabularr wrote and has Plex scan the series' folder, and the next run of {task:7338df0c} deletes the empty file. Its *Undo* writes the lines back while the empty file is still there, when it returns the series to the order the lines are for. A file you changed is left as it is.
+Plex keeps the episode a file's line gave it after the series' order changes in Plex, so a file Tabularr wrote for one order would show the files at the wrong episodes in another order. When [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers) sets another order, it empties the file Tabularr wrote and has Plex scan the series' folder, and the next run of {task:7338df0c} deletes the empty file. Its *Undo* writes the lines back while the empty file is still there, when it returns the series to the order the lines are for. A file you changed is left as it is. When another Plex server you connected reads the same folder, the dialog of {task:79e7bc1a} names that server before you set the order, because that server then shows those files as the wrong episode.
 
 ## What it needs
 
@@ -107,7 +107,7 @@ Plex keeps what you watched by the episode, and a file that moves to another num
 
 <!-- task:skips 1708a5da -->
 
-A file that holds two episodes gets no line, because a line can name only one, and Plex shows it as before. Neither does a file whose episode Tabularr is not sure of, nor one whose number another file already has, because Plex takes two files at one number for two versions of one episode. The result says how many got none. When no file of a series gets a line, the task writes no file for it, and the row of the series says why in one sentence, such as that each number a line would give belongs to another file, which Plex shows right or which gets no line itself. The *Write .plexmatch Files* button on the series' card under *Episode Matching* then stays off with that sentence as its tooltip, until a sync of the Plex server changes what Plex shows of the series or you say which episode a file holds.
+A file that holds two episodes gets no line, because a line can name only one, and Plex shows it as before. Neither does a file whose episode Tabularr is not sure of, nor one whose number another file already has, because Plex takes two files at one number for two versions of one episode. The result says how many got none. When no file of a series gets a line, the task writes no file for it, and the row of the series says why in one sentence, such as "No .plexmatch file was written, because each line would give a file an episode number that another file already has". The *Write .plexmatch Files* button on the series' card under *Episode Matching* then stays off with that sentence as its tooltip, until a sync of the Plex server changes what Plex shows of the series or you say which episode a file holds.
 
 ## What overrides it
 

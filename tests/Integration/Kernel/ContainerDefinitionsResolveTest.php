@@ -219,6 +219,235 @@ final class ContainerDefinitionsResolveTest extends TestCase
     }
 
     /**
+     * PHP-DI never fills an optional constructor parameter, so a service that takes a collaborator
+     * as `?Type $name = null` gets null in production unless its definition names the parameter,
+     * and the feature that collaborator powers is then absent while every test that builds the
+     * service by hand passes. This resolves every registered service and fails for each such
+     * parameter that came out null while the container holds its type, unless
+     * {@see nullByDesign()} gives the reason it may stay null.
+     */
+    public function testNoOptionalCollaboratorIsLeftNullWhileTheContainerHoldsIt(): void
+    {
+        $container = $this->bootstrap->getContainer();
+        $allowed = $this->nullByDesign();
+        $left = $this->leftForTheirOwners();
+        $missing = [];
+        foreach ($this->bootstrap->definitionKeys() as $key) {
+            try {
+                $service = $container->get($key);
+                // @phpstan-ignore catch.swallowedException
+            } catch (Throwable) {
+                continue;
+            }
+            if (!is_object($service)) {
+                continue;
+            }
+            $reflection = new ReflectionClass($service);
+            foreach ($reflection->getConstructor()?->getParameters() ?? [] as $parameter) {
+                $type = $parameter->getType();
+                if (!$parameter->isPromoted() || !$parameter->isDefaultValueAvailable() || $parameter->getDefaultValue() !== null
+                    || !$type instanceof \ReflectionNamedType || $type->isBuiltin()) {
+                    continue;
+                }
+                $name = $reflection->getName() . '::$' . $parameter->getName();
+                $property = $reflection->getProperty($parameter->getName());
+                if ($property->getValue($service) === null && $container->has($type->getName()) && !isset($allowed[$name]) && !isset($left[$name])) {
+                    $missing[] = $name . ' (' . $type->getName() . ')';
+                }
+            }
+        }
+
+        self::assertSame([], $missing, 'These optional collaborators resolved to null although the container holds them, so name each in its definition.');
+    }
+
+    /**
+     * Optional collaborators that stay null in production on purpose, each with its reason.
+     *
+     * @return array<string, string>
+     */
+    private function nullByDesign(): array
+    {
+        return [
+            'App\Library\Access\LibraryPathGuard::$rootGuard' => 'A task asks the disk itself and waits for a share to wake, and a request asks through bounded(), which passes the guard.',
+            'App\Tools\Provisioning\HostPackageManager::$repository' => 'forThisHost() passes the repository, and null is a host that never has it.',
+            'App\Web\Services\WebRuntimeBootstrapper::$launches' => 'Null makes the latch under the data root that production uses; a test passes its own.',
+        ];
+    }
+
+    /**
+     * Optional collaborators found null in production by the test above that belong to other
+     * work, each with what wiring it would change. Wiring one turns on a step that has never run in
+     * production, so it is measured before it is wired. An entry here is removed when its
+     * definition names the parameter.
+     *
+     * @return array<string, string>
+     */
+    private function leftForTheirOwners(): array
+    {
+        return [];
+    }
+
+    /**
+     * A scan counts the titles each metadata provider will fetch before that provider's pass, and
+     * its progress bar sizes the pass by that count rather than by the titles the walk found. The
+     * runner is the one the container builds, so this fails when LibraryDefinitions leaves the
+     * counter out.
+     */
+    public function testTheContainersScanSizesItsProgressByEachMetadataProvidersFetches(): void
+    {
+        $this->withATheTvdbConnection();
+        $db = $this->scanDatabase();
+        foreach ([['/tv/One', 'series'], ['/tv/Two', 'series'], ['/movies/Three (2001)', 'movie']] as [$path, $kind]) {
+            $statement = $db->prepare("INSERT INTO media_titles (title, title_path, kind, created_at, updated_at) VALUES (:t, :p, :k, '2026-12-12', '2026-12-12')");
+            self::assertNotFalse($statement);
+            $statement->bindValue(':t', basename($path));
+            $statement->bindValue(':p', $path);
+            $statement->bindValue(':k', $kind);
+            self::assertNotFalse($statement->execute());
+        }
+
+        $gates = new \App\Library\ValueObjects\ScanGates(metadataProviderPasses: ['thetvdb' => \App\MetadataProvider\Models\MetadataProviderPassKind::Every]);
+        $factory = $this->bootstrap->getContainer()->get(\App\Library\Scanner\ScanProgressReporterFactory::class);
+        self::assertInstanceOf(\App\Library\Scanner\ScanProgressReporterFactory::class, $factory);
+        $progress = $factory->create($gates, new \App\Library\Scanner\NullScanProgressListener());
+        $runner = $this->scanRunner();
+        (new \ReflectionProperty($runner, 'progress'))->setValue($runner, $progress);
+
+        (new \ReflectionMethod($runner, 'expectProviderFetches'))->invoke($runner, $gates, new \App\Library\Scanner\ScanState());
+
+        self::assertSame(
+            ['thetvdb' => ['titles' => 3, 'due' => 3, 'dueSeries' => 2]],
+            (new \ReflectionProperty(\App\Library\Scanner\ScanProgressReporter::class, 'providerDue'))->getValue($progress),
+            'The TheTVDB pass is sized by its three fetches, two of them series.',
+        );
+    }
+
+    /**
+     * Opens the container again with one usable TheTVDB connection, so a scan has a metadata
+     * provider pass to count. The key is a made-up test value, and nothing here sends a request.
+     */
+    private function withATheTvdbConnection(): void
+    {
+        $document = json_decode((string) file_get_contents($this->configPath), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($document);
+        $document['connections'] = [[
+            'id' => 'thetvdb_test', 'name' => 'TheTVDB', 'type' => 'thetvdb', 'enabled' => true,
+            'address' => '', 'port' => 0, 'ssl' => true, 'base_url' => '', 'api_key' => 'test-key-not-real',
+            'web_url' => '', 'path_mappings' => [],
+        ]];
+        file_put_contents($this->configPath, json_encode($document, JSON_PRETTY_PRINT));
+        unset($this->bootstrap);
+        gc_collect_cycles();
+        $this->bootstrap = new Bootstrap();
+        $this->bootstrap->initialize([], $this->configPath);
+
+        $db = $this->scanDatabase();
+        if ($db->querySingle("SELECT COUNT(*) FROM connections WHERE config_key = 'thetvdb_test'") === 0) {
+            self::assertTrue($db->exec("INSERT INTO connections (config_key, name, type) VALUES ('thetvdb_test', 'TheTVDB', 'thetvdb')"));
+        }
+    }
+
+    /**
+     * A pass that does not fetch every title takes at most a thousand titles of the owed list
+     * beyond its own scope, oldest first, see {@see \App\MetadataProvider\MetadataProviderTitleSync},
+     * so the count that sizes the scan's bar holds no more of them than the pass fetches. A plain
+     * scan of a library whose provider owes 8,303 titles would otherwise size the pass by all of
+     * them while it fetches about a thousand.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('passesThatTakeAShareOfTheOwedList')]
+    public function testACountHoldsOnlyTheOwedTitlesThePassTakes(\App\MetadataProvider\Models\MetadataProviderPassKind $kind, int $titles, int $due): void
+    {
+        $this->withATheTvdbConnection();
+        $db = $this->scanDatabase();
+        self::assertTrue($db->exec('BEGIN'));
+        $statement = $db->prepare("INSERT INTO media_titles (title, title_path, kind, created_at, updated_at) VALUES (:t, :p, 'movie', '2026-12-12', '2026-12-12')");
+        self::assertNotFalse($statement);
+        for ($i = 0; $i <= 1_002; $i++) {
+            $statement->bindValue(':t', 'Title ' . $i);
+            $statement->bindValue(':p', '/movies/Title ' . $i);
+            self::assertNotFalse($statement->execute());
+            $statement->reset();
+        }
+        self::assertTrue($db->exec('COMMIT'));
+        $connectionId = \App\Core\Utils\Cast::toInt($db->querySingle("SELECT id FROM connections WHERE config_key = 'thetvdb_test'"));
+        $found = \App\Core\Utils\Cast::toInt($db->querySingle("SELECT id FROM media_titles WHERE title_path = '/movies/Title 0'"));
+        $owed = [];
+        foreach ($this->rowsOf($db, "SELECT id FROM media_titles WHERE title_path LIKE '/movies/Title %' AND id <> " . $found) as $row) {
+            $owed[] = \App\Core\Utils\Cast::toInt($row['id']);
+        }
+        self::assertCount(1_002, $owed);
+        $owedFetches = $this->bootstrap->getContainer()->get(\App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository::class);
+        self::assertInstanceOf(\App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository::class, $owedFetches);
+        self::assertTrue($owedFetches->owe([$connectionId], $owed)->isSuccess());
+        $count = $this->bootstrap->getContainer()->get(\App\MetadataProvider\MetadataProviderDueTitles::class);
+        self::assertInstanceOf(\App\MetadataProvider\MetadataProviderDueTitles::class, $count);
+        $fence = \App\Library\Scanner\ScanFence::everyLibrary();
+
+        self::assertSame(
+            ['titles' => $titles, 'due' => $due, 'dueSeries' => 0],
+            $count->count('thetvdb', $kind, \App\Library\Scanner\ScanPaths::inside($fence, ['/movies/Title 0']), $fence),
+        );
+    }
+
+    /** @return iterable<string, array{\App\MetadataProvider\Models\MetadataProviderPassKind, int, int}> */
+    public static function passesThatTakeAShareOfTheOwedList(): iterable
+    {
+        yield 'a plain scan, the title it found and a thousand owed' => [\App\MetadataProvider\Models\MetadataProviderPassKind::Changed, 1, 1_001];
+        yield 'the owed list alone, a thousand of it' => [\App\MetadataProvider\Models\MetadataProviderPassKind::Owed, 0, 1_000];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function rowsOf(\App\Core\Database\SqliteConnection $db, string $sql): array
+    {
+        $result = $db->query($sql);
+        self::assertNotFalse($result);
+        $rows = [];
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[] = $row;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * A scan that takes up the merge an interrupted scan left merges the whole library, so it
+     * sizes the memory of the scanning process by the library's files, although its own walk
+     * counted none. The runner is the one the container builds, so this fails when
+     * LibraryDefinitions leaves the file counter out.
+     */
+    public function testTheContainersScanThatTakesUpAnInterruptedMergeSizesItsMemoryByTheLibrarysFiles(): void
+    {
+        $db = $this->scanDatabase();
+        for ($i = 1; $i <= 7; $i++) {
+            $statement = $db->prepare("INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (:p, :n, 'mkv', 1, 1, '2026-12-12')");
+            self::assertNotFalse($statement);
+            $statement->bindValue(':p', '/tv/Show/S01E0' . $i . '.mkv');
+            $statement->bindValue(':n', 'S01E0' . $i . '.mkv');
+            self::assertNotFalse($statement->execute());
+        }
+        $runner = $this->scanRunner();
+        (new \ReflectionProperty($runner, 'abandonedOwedMerges'))->setValue($runner, [41 => '/tv/Show']);
+
+        self::assertSame(7, (new \ReflectionMethod($runner, 'filesTheScanHolds'))->invoke($runner, new \App\Library\Scanner\ScanState()));
+    }
+
+    private function scanRunner(): \App\Library\Scanner\ScanEnrichmentRunner
+    {
+        $runner = $this->bootstrap->getContainer()->get(\App\Library\Scanner\ScanEnrichmentRunner::class);
+        self::assertInstanceOf(\App\Library\Scanner\ScanEnrichmentRunner::class, $runner);
+
+        return $runner;
+    }
+
+    private function scanDatabase(): \App\Core\Database\SqliteConnection
+    {
+        $main = $this->bootstrap->getContainer()->get(MainDatabase::class);
+        self::assertInstanceOf(MainDatabase::class, $main);
+
+        return $main->getDb();
+    }
+
+    /**
      * The reconcile stack is autowired rather than registered, so the definition sweep above
      * never touches it, and it is only ever constructed inside a scan. I.e. in a worker,
      * where a wiring break surfaces as a job that dies on pickup rather than as a failed

@@ -161,8 +161,25 @@ final class FolderWatchStatusStoreTest extends TestCase
         }
     }
 
+    /**
+     * Library paths that cannot be read say nothing about which libraries are the server's, so
+     * the status is Unknown, as it is when the server's libraries cannot be read. A status found
+     * earlier is never answered as what this check found, and Test Connection answers with it.
+     */
+    public function testLibraryPathsThatCannotBeReadReplaceAnEarlierDiscoveryWithUnknown(): void
+    {
+        [$store] = $this->store(pathsRead: false);
+        $store->record(1, FolderWatchStatus::No);
+
+        $store->recordJellyfin(1, new PathMapper([['remote' => '/remote', 'local' => '/local']]), [
+            ['Locations' => ['/remote/TV'], 'LibraryOptions' => ['EnableRealtimeMonitor' => true]],
+        ]);
+
+        self::assertSame(FolderWatchStatus::Unknown, $store->statuses()['server']);
+    }
+
     /** @return array{FolderWatchStatusStore, SqliteConnection} */
-    private function store(): array
+    private function store(bool $pathsRead = true): array
     {
         $db = new SqliteConnection(':memory:');
         $db->exec("CREATE TABLE connections (id INTEGER PRIMARY KEY, config_key TEXT, properties_json TEXT, updated_at TEXT, deleted_at TEXT);
@@ -172,11 +189,11 @@ final class FolderWatchStatusStoreTest extends TestCase
         $logger = new SpyLogger();
         $repository = new ConnectionRepository($main, new SqliteRunnerFactory(), $logger, self::createStub(ConnectionTypeChangePurge::class), new \App\Connections\Registry\ConnectionDataClearRepository($main, $logger, new SqliteRunnerFactory()));
         $paths = self::createStub(LibraryPathCache::class);
-        $paths->method('getAll')->willReturn([
+        $paths->method('getAll')->willReturn($pathsRead ? \App\Core\Models\Result::successWithArray([
             ['id' => 1, 'path' => '/local/TV', 'media_type' => 'series', 'title_depth' => 1, 'media_server_connection_ids' => [1]],
             ['id' => 2, 'path' => '/local/OtherServer', 'media_type' => 'series', 'title_depth' => 1, 'media_server_connection_ids' => [2]],
             ['id' => 3, 'path' => '/local/Disabled', 'media_type' => 'series', 'title_depth' => 1, 'media_server_connection_ids' => []],
-        ]);
+        ]) : \App\Core\Models\Result::databaseFailure('no such table: library_path_media_servers'));
         return [new FolderWatchStatusStore($repository, $paths, new ResultHandler($logger)), $db];
     }
 }

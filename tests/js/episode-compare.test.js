@@ -62,6 +62,55 @@ describe("episode compare", () => {
         expect(hidden()).toEqual([false, false, false]);
     });
 
+    it("switches the dialog of the files a server shows wrong between the files with a problem and every file", () => {
+        document.body.innerHTML = `
+            <div class="modal-body">
+                <div>
+                    <button data-fit="problem" aria-pressed="true">Files with a Problem</button>
+                    <button data-fit="" aria-pressed="false">All Files</button>
+                </div>
+                <table><tbody><tr data-fit="problem"></tr><tr data-fit="right" hidden></tr></tbody></table>
+            </div>`;
+        const [problems, all] = [...document.querySelectorAll("button")];
+        const hidden = () => [...document.querySelectorAll("tr")].map((row) => row.hidden);
+
+        filterRows(all);
+        expect(hidden()).toEqual([false, false]);
+        expect([problems, all].map((button) => button.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+
+        filterRows(problems);
+        expect(hidden()).toEqual([false, true]);
+    });
+
+    it("shows under Named Otherwise only the files whose names give another title than Sonarr", () => {
+        document.body.innerHTML = `
+            <div class="modal-body">
+                <div>
+                    <button data-fit="" aria-pressed="true">All</button>
+                    <button data-fit="named" aria-pressed="false">Named Otherwise</button>
+                </div>
+                <table><tbody><tr data-fit="same"></tr><tr data-fit="review" data-named></tr><tr data-fit="review"></tr></tbody></table>
+            </div>`;
+        const [, named] = [...document.querySelectorAll("button")];
+
+        filterRows(named);
+
+        expect([...document.querySelectorAll("tr")].map((row) => row.hidden)).toEqual([true, false, true]);
+    });
+
+    it("sends the filter pressed with an answer, so the list drawn again stays on it", () => {
+        document.body.innerHTML = `
+            <div id="episode-compare-body">
+                <button data-action="episode-compare.filter" data-fit="named" aria-pressed="true">Named Otherwise</button>
+                <div class="eo-choice"></div>
+            </div>`;
+        const parameters = /** @type {Record<string, string>} */ ({entry_id: "7"});
+
+        document.dispatchEvent(new CustomEvent("htmx:configRequest", {detail: {elt: document.querySelector(".eo-choice"), parameters}}));
+
+        expect(parameters).toEqual({entry_id: "7", fit: "named"});
+    });
+
     it("adds the free episodes to a list once, when it is opened", () => {
         document.body.innerHTML = choice("7", [{value: "auto", label: "Automatic"}, {value: "7", label: "S01E07"}])
             + free([{value: "7", label: "S01E07"}, {value: "8", label: "S01E08"}]);

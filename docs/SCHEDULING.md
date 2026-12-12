@@ -431,7 +431,13 @@ reads the due batch and settles it, and it runs no disk discovery, MediaInfo, or
 No job exists while a read waits. The due times live on the pending rows, and
 `FinishMediaServerReadsDuty` checks them every 15 seconds. It asks first whether a run of
 the task is unfinished, and when none is, it launches the task once
-`MediaServerOwedReads::nextFollowUp()` reports a due batch. The plan is read as aggregates
+`MediaServerOwedReads::nextFollowUp()` reports a due batch. When a run is unfinished, the duty
+wakes it instead through `TaskQueueRepository::wakeWaitingRuns()`, which moves the run's
+`not_before` back to the first series read of `OrderFollowUps` that falls due sooner than
+the run would look, and rewrites the run's line with the new time. A run waiting in the queue
+for a read 10 minutes away thus reads a series Set Episode Order in Media Servers changed a
+minute ago at its 1-minute read rather than at the run's own. A run that is running, has been
+asked to cancel, or already looks sooner is left as it is. The plan is read as aggregates
 over the rows a timed read may confirm, so the runner holds the batch's title paths and never
 its rows. A first scan of a large library leaves a row for each file a media server has not
 listed yet, and loading those rows held about a kilobyte each, which stopped the runner at its

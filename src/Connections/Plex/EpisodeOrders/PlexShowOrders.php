@@ -19,6 +19,7 @@ use App\MediaServer\EpisodeOrders\MediaServerShowOrders;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
+use App\MetadataProvider\Models\ExternalIdScheme;
 use Override;
 
 /**
@@ -58,7 +59,15 @@ final class PlexShowOrders implements MediaServerShowOrders
     public function shows(Connection $connection, string $baseUrl, array $remoteIds): Result
     {
         $keys = array_values(array_unique(array_filter(array_map(Cast::toInt(...), $remoteIds), static fn(int $key): bool => $key > 0)));
-        $named = $this->plex->getMetadataBatch($baseUrl, $connection->apiKey, $keys, includePreferences: true);
+        $named = $this->plex->getMetadataBatch($baseUrl, $connection->apiKey, $keys, includePreferences: true, classifyNotFound: true);
+        // Plex answers 404 when it holds none of the keys, as for an item it merged into another
+        // show's item, which says it no longer holds the series there once the server answers as
+        // Plex, and a 404 from something else at the address is that failure.
+        if ($named->isFileNotFoundFailure()) {
+            $identity = $this->plex->getIdentity($baseUrl, $connection->apiKey);
+
+            return $identity->isFailure() ? self::translate($connection, $identity) : Result::successWithArray([], '', LogLevel::Debug);
+        }
         if ($named->isFailure()) {
             return self::translate($connection, $named);
         }
@@ -223,7 +232,24 @@ final class PlexShowOrders implements MediaServerShowOrders
             Cast::toPositiveIntOrNull($item['updatedAt'] ?? null),
             Cast::toInt($item['leafCount'] ?? 0),
             self::fingerprint($item),
+            ids: self::ids($item),
         );
+    }
+
+    /**
+     * The IDs of TMDB and TheTVDB Plex holds for the show now, from its `Guid` tags.
+     *
+     * @param array<array-key, mixed> $item
+     * @return array<string, string>
+     */
+    private static function ids(array $item): array
+    {
+        $found = PlexItemMapper::extractExternalIds($item);
+
+        return array_filter([
+            ExternalIdScheme::Tmdb->value => $found['tmdb_id'] === null ? '' : (string) $found['tmdb_id'],
+            ExternalIdScheme::Tvdb->value => $found['tvdb_id'] === null ? '' : (string) $found['tvdb_id'],
+        ], static fn(string $id): bool => $id !== '');
     }
 
     /**

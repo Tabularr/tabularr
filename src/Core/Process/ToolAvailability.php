@@ -117,6 +117,56 @@ final class ToolAvailability
         return !$this->isAvailable($tool) && $this->faultReason($tool) === null;
     }
 
+    /**
+     * The program of this tool that is there and empty, or null. It is the program found
+     * earlier, wherever it was found, when its file is now empty, or the copy Tabularr installed
+     * that the search passed by because it is empty. An antivirus leaves a file of 0 bytes where
+     * it removed a program, and such a file is there, so it is never called missing.
+     */
+    public function emptyProgram(ExternalTool $tool): ?string
+    {
+        $entry = $this->probe()[$tool->value] ?? null;
+        $location = $entry['location'] ?? null;
+        if ($location !== null) {
+            $stamp = $this->toolLocator->fileStamp($location->path);
+
+            return $stamp !== null && $stamp['size'] === 0 ? $location->path : null;
+        }
+
+        return $entry['empty'] ?? null;
+    }
+
+    /**
+     * The sentence that names a program of this tool that is there and empty, which Status and
+     * the Media Tools page both show, so the two say the same of one file.
+     */
+    public static function emptyProgramSentence(ExternalTool $tool, string $path): string
+    {
+        return sprintf('The %s program at %s is an empty file, so it cannot run.', $tool->label(), $path);
+    }
+
+    /**
+     * The sentence that names the programs of one package that are there and empty, in the
+     * singular for one program, so a single emptied MediaInfo is not called "these programs".
+     *
+     * @param non-empty-list<string> $labels
+     */
+    public static function emptyProgramsSentence(array $labels): string
+    {
+        return count($labels) === 1
+            ? sprintf('This program is an empty file, so it cannot run: %s.', $labels[0])
+            : sprintf('These programs are empty files, so they cannot run: %s.', implode(', ', $labels));
+    }
+
+    /**
+     * Whether the tool cannot run because the copy Tabularr installed is there and empty, so
+     * installing it again fixes it.
+     */
+    public function isEmptiedInstalledCopy(ExternalTool $tool): bool
+    {
+        return !$this->isAvailable($tool) && ($this->probe()[$tool->value]['empty'] ?? null) !== null;
+    }
+
     /** Why a tool that is there, or that a path is configured for, cannot run. Null when it is not installed. */
     private function faultReason(ExternalTool $tool): ?string
     {
@@ -138,6 +188,11 @@ final class ToolAvailability
                 $tool->label(),
                 $gui,
             );
+        }
+
+        $empty = $this->emptyProgram($tool);
+        if ($empty !== null) {
+            return self::emptyProgramSentence($tool, $empty);
         }
 
         $found = $this->found($tool);
@@ -165,22 +220,30 @@ final class ToolAvailability
         return $this->unavailableReason($tool) . ' ' . self::FIX_HINT;
     }
 
-    /** Where the probe found the tool, before anything asked whether it is the tool. */
+    /**
+     * Where the probe found the tool, before anything asked whether it is the tool. A program
+     * found earlier that is gone or empty now is found nowhere, because the cached answer
+     * outlives the file, and a person must not read that a tool is ready when it cannot run.
+     */
     private function found(ExternalTool $tool): ?ToolLocation
     {
-        return $this->probe()[$tool->value]['location'] ?? null;
+        $location = $this->probe()[$tool->value]['location'] ?? null;
+
+        return $location !== null && $this->toolLocator->isStillRunnable($location) ? $location : null;
     }
 
     /**
-     * Why the found program is not the tool, or null when it is, asked once per tool, path and
-     * cache generation. The path is part of the key, so a verdict never outlives the file it
-     * was about.
+     * Why the found program is not the tool, or null when it is, asked once per tool, program
+     * and cache generation. The program's path, size and modification time are part of the key,
+     * so a verdict never outlives the file it was about, and a program emptied or replaced
+     * where it was found is asked again.
      */
     private function identityMismatch(ExternalTool $tool, ToolLocation $found): ?string
     {
+        $stamp = $this->toolLocator->fileStamp($found->path);
         $stored = $this->cache->get(
             CacheNamespace::CONFIG_GLOBAL,
-            'external_tool_identity.' . $tool->value . '.' . sha1($found->path),
+            'external_tool_identity.' . $tool->value . '.' . sha1($found->path . '|' . ($stamp === null ? 'none' : $stamp['size'] . '|' . $stamp['modified'])),
             fn(): array => ['mismatch' => $this->identity->mismatch($tool, $found->path)],
         );
         $mismatch = is_array($stored) ? ($stored['mismatch'] ?? null) : null;
@@ -203,12 +266,19 @@ final class ToolAvailability
      * the second walk costs nothing, and on a broken one it runs once per cache generation
      * rather than once per failing command.
      *
-     * @return array<string, array{location: ToolLocation|null, gui: string|null, refused: string|null}>
+     * The copy Tabularr installed that the search passed by because it is empty is kept as well,
+     * so the reason the tool cannot run can say so. The key changes when that copy does.
+     *
+     * @return array<string, array{location: ToolLocation|null, gui: string|null, refused: string|null, empty: string|null}>
      */
     private function probe(): array
     {
+        // The key carries the state of the copies Tabularr installed, so a copy an antivirus
+        // emptied or deleted, or one installed again, is probed again at once rather than at
+        // the next settings write.
+        $key = 'external_tool_locations.trust.' . $this->toolLocator->managedState();
         /** @var array<string, mixed> $stored */
-        $stored = $this->cache->get(CacheNamespace::CONFIG_GLOBAL, 'external_tool_locations.trust', function (): array {
+        $stored = $this->cache->get(CacheNamespace::CONFIG_GLOBAL, $key, function (): array {
             $probed = [];
             foreach (ExternalTool::cases() as $tool) {
                 $location = $this->toolLocator->locate($tool);
@@ -218,6 +288,7 @@ final class ToolAvailability
                     'gui'      => $location !== null
                         ? null
                         : $this->toolLocator->locateGuiCandidate($tool, $this->toolPaths->configured($tool)),
+                    'empty'    => $location === null ? $this->toolLocator->emptiedManagedCopy($tool) : null,
                 ];
             }
 
@@ -228,10 +299,12 @@ final class ToolAvailability
         foreach ($stored as $name => $entry) {
             $gui = is_array($entry) ? ($entry['gui'] ?? null) : null;
             $refused = is_array($entry) ? ($entry['refused'] ?? null) : null;
+            $empty = is_array($entry) ? ($entry['empty'] ?? null) : null;
             $probed[$name] = [
                 'location' => ToolLocation::fromArray(is_array($entry) ? ($entry['location'] ?? null) : null),
                 'gui'      => is_string($gui) ? $gui : null,
                 'refused'  => is_string($refused) ? $refused : null,
+                'empty'    => is_string($empty) ? $empty : null,
             ];
         }
 

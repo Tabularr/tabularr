@@ -35,7 +35,10 @@ final readonly class ProviderPrimaryHealthCheck implements HealthCheck
     #[Override]
     public function issues(): array
     {
-        $held = $this->libraries->held();
+        $held = $this->libraries->heldIfRead();
+        if ($held === null) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check which media server libraries use Tabularr first', 'its record of the libraries that use Tabularr as their first metadata provider', 'a library uses Tabularr as its first metadata provider')];
+        }
         $issues = [];
         foreach ($this->connections->getEnabledConnections() as $connection) {
             $titles = $held[$connection->id] ?? [];

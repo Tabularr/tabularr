@@ -44,7 +44,7 @@ abstract class HeldLibrariesTestCase extends ControllerDatabaseTest
         $synced = $this->service(LibraryConfigSyncService::class)->syncFromConfigIfNeeded();
 
         self::assertTrue($synced->isNoOp(), $synced->getMessage());
-        self::assertNotNull($this->held()->assessment());
+        self::assertNotNull($this->held()->record()->getValue());
         self::assertSame(2, $this->liveFiles());
     }
 

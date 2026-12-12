@@ -48,6 +48,18 @@ final class MediaManagerWinningRow
         return self::winningIdSubquery('mediamanager_entries', 'media_entry_id', $idExpr, $connectionPlaceholder, $everyConnection);
     }
 
+    /**
+     * The condition that a media manager in use lists the media file `$fileIdExpr`, such as
+     * `mf.id`, which for a series' file means Sonarr imported it onto the episode of the entry the
+     * file is on. Such a file is on the episode Sonarr has it on, whatever its own name says, see
+     * docs/METADATA_PROVIDERS.md "A file Sonarr manages".
+     */
+    public static function listsFile(string $fileIdExpr): string
+    {
+        return '(' . $fileIdExpr . ' IS NOT NULL AND EXISTS (SELECT 1 FROM mediamanager_files lf WHERE lf.media_file_id = ' . $fileIdExpr
+            . ' AND ' . ConnectionInUseSql::predicate('lf.connection_id') . '))';
+    }
+
     /** Static SQL identifiers and expressions come from the caller, and connection values stay bound outside this builder. */
     private static function winningIdSubquery(string $table, string $canonicalColumn, string $idExpr, ?string $connectionPlaceholder, bool $everyConnection): string
     {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 /** The button of a panel under an Episode Matching card, which the card's view draws with its request. */
-enum EpisodeOrderWayAction: string
+enum EpisodeOrderPanelAction: string
 {
     /** Set the card's order in Tabularr. */
     case UseOrder = 'use-order';
@@ -24,6 +24,12 @@ enum EpisodeOrderWayAction: string
 
     /** Fetch and count every other order of TMDB and TVDB for the series, as the card's Fetch Other Orders does. */
     case FetchOrders = 'fetch-orders';
+
+    /**
+     * Open the series in Sonarr. Rename in Sonarr stands beside the card's warning of the files named
+     * for other episodes, above the table.
+     */
+    case OpenInManager = 'open-in-manager';
 
     /** Ask the panel's Plex server to refresh the series, as Set Episode Order's Refresh in Plex does. */
     case RefreshInPlex = 'refresh-in-plex';

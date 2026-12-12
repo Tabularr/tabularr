@@ -124,8 +124,6 @@ $commit = match ($mode) {
                 <?php if ($subject !== '' && $description !== ''): ?>
                     <p class="modal-description"<?= $several ? ' data-set-order-on="choose"' : '' ?>><?= ViewEscape::escape($description) ?></p>
                 <?php endif; ?>
-                <?php // Why Compare Episodes opened the dialog rather than set the order at once, filled by `app/set-episode-order`.?>
-                <?= Callout::html('', CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-set-order-why' => true, 'hidden' => true]) ?>
                 <?php if ($titleIds === [] && $mode === SetEpisodeOrderController::UNDO): ?>
                     <?= Callout::html('Each order was changed on its media server after Tabularr set it, or its series is no longer in the library, so none can be undone.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
                 <?php elseif ($connection === null): ?>
@@ -171,8 +169,8 @@ $commit = match ($mode) {
                         </div>
                     </div>
                     <p class="field-help" data-set-order-untouched hidden><?= $several
-                        ? 'Watch history stays as it is, because no file of the chosen series becomes a different episode.'
-                        : 'Watch history stays as it is, because no file becomes a different episode.' ?></p>
+                        ? 'Watch history stays as it is, because each file of the chosen series keeps its own watch marks.'
+                        : 'Watch history stays as it is, because each file keeps its own watch marks.' ?></p>
                     <?php if ($several): ?></div><?php endif; ?>
                 <?php endif; ?>
                 <?php if ($mode === SetEpisodeOrderController::PIN): ?>
@@ -194,9 +192,8 @@ $commit = match ($mode) {
                 </div>
             </div>
         <?php else: ?>
-            <?php // Back shows when Compare Episodes opened the dialog, and leads back to it on the same order.?>
+            <?php // One series has no step to go back to, so its actions take the whole footer, ending at its right edge.?>
             <div class="modal-footer modal-footer--split">
-                <button class="btn btn--ghost" type="button" data-action="set-episode-order.to-compare" data-set-order-to-compare hidden><?= Icon::Back->html() ?> Back</button>
                 <div class="modal-footer__actions">
                     <span class="so-footnote">No file on your disks changes.</span>
                     <button class="btn btn--ghost" type="button" data-action="modal.remove">Cancel</button>

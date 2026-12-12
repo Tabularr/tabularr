@@ -15,6 +15,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 
 /**
@@ -68,6 +69,31 @@ class KeptOrderRepository
         }
 
         return Result::successWithArray($states, '', LogLevel::Debug);
+    }
+
+    /**
+     * When a sync last stored a change to one of the series' episodes on the server, as a Unix
+     * time, 0 where no sync stored any, so a card counts from the kept read only where it is newer.
+     * It seeks the series' episodes and each one's rows, so it reads one series' rows alone.
+     *
+     * @return Result<int>
+     */
+    public function syncedAt(int $connectionId, int $titleId): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT MAX(s.updated_at) AS synced_at
+               FROM media_entries me
+              CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
+              WHERE me.media_title_id = :media_title_id AND s.connection_id = :connection_id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'last sync of a series on a server',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+
+        return Result::successWithInt(DbClock::parse(RowCast::string($row->getValue()['synced_at'] ?? null)) ?? 0, '', LogLevel::Debug);
     }
 
     /**
@@ -248,6 +274,79 @@ class KeptOrderRepository
         }
 
         return Result::successWithInt($forgotten, '', LogLevel::Debug);
+    }
+
+    /**
+     * Forgets the kept reads of the series of these files on every media server, so the next look
+     * reads each server again. A rename calls it, because a kept read names the files by the names
+     * they had when it was read and matches no file once they are renamed.
+     *
+     * @param list<int> $fileIds
+     * @return Result<int> how many were forgotten
+     */
+    public function forgetSeriesOf(array $fileIds): Result
+    {
+        $forgotten = 0;
+        foreach (array_chunk(array_values(array_unique($fileIds)), SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $in = SqlFragment::inList('mf.id', $chunk, new SqlPlaceholderAllocator());
+            /* sql-identifier: the bound list is a placeholder list of this method */
+            $done = $this->runner->execute(
+                'DELETE FROM "runtime"."mediaserver_order_reads"
+                  WHERE media_title_id IN (SELECT mi.media_title_id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id WHERE ' . $in->sql . ')',
+                $in->bindings,
+                'forget the episode order reads of renamed files',
+                LogCategory::forClass(self::class),
+            );
+            if ($done->isFailure()) {
+                return $done;
+            }
+            $forgotten += $done->getValue();
+        }
+
+        return Result::successWithInt($forgotten, '', LogLevel::Debug);
+    }
+
+    /**
+     * The file paths each kept read of a connection holds, as the server gave them, by series, so a
+     * sync can tell when the server holds a file of the series at a path the read does not, as after
+     * a rename. A read that does not read back whole holds none, which is how a sync leaves it.
+     *
+     * @return Result<array<int, list<string>>>
+     */
+    public function keptPaths(int $connectionId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT media_title_id, server_id, read_at, shows_json, episodes_json
+               FROM "runtime"."mediaserver_order_reads"
+              WHERE connection_id = :connection_id',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'paths of the kept episode order reads',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $paths = [];
+        foreach ($rows->getValue() as $row) {
+            $read = KeptOrderJson::read(
+                RowCast::string($row['server_id'] ?? null),
+                RowCast::int($row['read_at'] ?? null),
+                RowCast::string($row['shows_json'] ?? null),
+                RowCast::string($row['episodes_json'] ?? null),
+            );
+            if ($read === null) {
+                continue;
+            }
+            $held = [];
+            foreach ($read->episodes as $episodes) {
+                foreach ($episodes as $episode) {
+                    array_push($held, ...$episode->paths);
+                }
+            }
+            $paths[RowCast::int($row['media_title_id'] ?? null)] = array_values(array_unique($held));
+        }
+
+        return Result::successWithArray($paths, '', LogLevel::Debug);
     }
 
     /**

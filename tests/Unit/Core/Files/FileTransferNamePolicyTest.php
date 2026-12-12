@@ -65,7 +65,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Tasks\User\Manage\UploadFiles::restoreFromTrash' => 'Returns the overwritten occupant to its exact original path after a failed upload.',
         'App\Tasks\User\Manage\MoveFiles::restorePlannedSources' => 'Gives a source that a stopped move set aside its exact name back, and names nothing new.',
         'App\Tasks\User\Manage\ImportFiles::restorePlannedSources' => 'Gives a source that a stopped move set aside its exact name back, and names nothing new.',
-        'App\Tasks\Housekeeping\TempDirectorySweeper::settleSetAsideSource' => 'Removes a source that a stopped move set aside or gives it its exact name back, and names nothing new.',
+        'App\Core\Files\EndedOutputTemps::settleSetAsideSource' => 'Removes a source that a stopped move set aside or gives it its exact name back, and names nothing new.',
         'App\Tasks\Staging\JoinedInstallUndo::backFromTrash' => 'Returns a part of a join from its trash path to the exact library path it left.',
         'App\Tasks\Staging\JoinedInstallUndo::undo' => 'Gives a file named after part 1 the exact name it had before the join.',
         'App\Tasks\Staging\SplitInstallUndo::backFromTrash' => 'Returns a file of a split original from its trash path to the exact library path it left.',

@@ -66,7 +66,13 @@ it. The releases of one pass run in one transaction, so a failed delete leaves e
 pass as it was. A connection whose answer would release every title it holds releases
 none of them, because an empty catalog or a wrong path mapping answers that way for all of them at
 once, and the pass logs a warning that names the connection and how many titles it kept, which the
-Events page shows.
+Events page shows. A pass that already warned that the connection matched none of the titles it
+asked about logs no second warning. The guard holds only for a connection that holds more than one
+title, so the one title of a one-title connection is released when the manager's complete answer no
+longer lists it. A connection that answered only in part releases nothing in that pass, because a
+title the failed part would have found looks the same as one the manager no longer holds: a title it
+did not answer for, a detail read or a file read that failed, a source row it could not save, or an
+artist list Lidarr could not read. It is the same for Sonarr, Radarr, and Lidarr.
 
 A scan of some folders asks only the managers a library path over them is assigned to, so Lidarr
 takes no part in a scan of a movie folder. The decision reads the assignments and sends no
@@ -117,12 +123,22 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
   `media_titles` uses.
 - A file has one manager row. Two managers holding one file would need a winning-row rule for
   files.
+- A Sonarr sync that read a series whole, the series, its episodes, and every file record, deletes
+  the `mediamanager_files` rows of the series' live files that Sonarr no longer lists, because such
+  a row makes the file one Sonarr manages, on the episode Sonarr last had it on. A row whose file
+  record Sonarr still lists stays, by the record's `remote_file_id`, whatever path Sonarr gives the
+  file, because Sonarr keeps a record's ID when it renames or moves the file and the library scan
+  sees the new path only later. A read with a failed request, or with a file record a library
+  exclusion keeps from being looked up, deletes nothing, and the identity chain and the file stay. Radarr's and Lidarr's rows are not pruned so.
+  [METADATA_PROVIDERS.md](METADATA_PROVIDERS.md) "A file Sonarr manages" says what follows.
 - The merge, the Media Table, a rename, the statistics, and matching read a title's, a season's,
   and an episode's manager row through `MediaManagerWinningRow`, which reads only a connection in
   use, so the row of a connection that is off or deleted gives the title nothing while it stays
   stored, and a toggle owes a merge of every title the connection holds. A read of a connection's
   own rows, as the Sources tab makes, passes `everyConnection`. METADATA_SOURCES.md
   [A connection that is off](METADATA_SOURCES.md#a-connection-that-is-off) has the whole rule.
+  `MediaManagerWinningRow::listsFile()` asks the same of a file, which matching reads to tell a file Sonarr
+  manages, and so holds the episode Sonarr has it on, from one it does not.
 - The rows mirror the manager and a sync refills them. A deleted key that is added again as another
   type loses them through `MediaManagerConnectionPurge`, and a connection that is deleted or cleared
   through `MediaManagerDataPurge`, see CONNECTIONS.md [Deleting a connection's data](CONNECTIONS.md#deleting-a-connections-data).
@@ -547,6 +563,10 @@ row end the wait the same way.
 - A file that still has the name Shorten Long Paths for Windows gave it, which
   `media_file_shortened_names` records by its path, is skipped while Rename Shortened Files is off,
   and the manager is not asked to rename it, because its suggestion is the long name again.
+- A run that renamed a file forgets what Set Episode Order in Media Servers kept of each media
+  server's read of the file's series, `KeptOrderRepository::forgetSeriesOf()`, because that read
+  names the files by their old names. Sonarr has each file on its episode, so a person's answer in
+  Choose Episodes holds no rename back.
 - A media manager on Windows lists paths in backslashes. `ServarrRenamePath::pathMatchesFilter()`
   finds the file of such a path on Linux and macOS too.
 - Each file is renamed by its own `RenameFiles` command under its mutation claim, and recorded

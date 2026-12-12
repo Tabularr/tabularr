@@ -337,6 +337,61 @@ final class SpeechAlignerTest extends TestCase
         self::assertSame($second + 1, $alignment->parts[1]->firstLine());
     }
 
+    /**
+     * The cues that share some time with another cue, which a check whose verdict New Subtitles
+     * shows leaves out, as a sign shown over the dialogue. Cues that only touch end to start share
+     * no time, and a cue held inside a longer one overlaps it.
+     */
+    public function testFindsTheCuesThatShareTimeWithAnother(): void
+    {
+        $cues = self::cues([
+            [0, 1_000, 'Hello'],
+            [500, 1_500, 'SIGN'],
+            [2_000, 3_000, 'There'],
+            [3_000, 4_000, 'Now'],
+            [5_000, 9_000, 'A long line'],
+            [6_000, 7_000, 'Inside it'],
+            [10_000, 11_000, 'Alone'],
+        ]);
+
+        self::assertSame([0 => true, 1 => true, 4 => true, 5 => true], self::sorted(SpeechAligner::overlapping($cues)));
+    }
+
+    /**
+     * The lines left out when every spoken line shares time with another: the second of two lines
+     * with the same times, a credit over more than two lines, and both of two lines where one is
+     * shown over most of the other, but not a line held a moment into the next, not the lines
+     * under the credit, and not a line beside a Comment event, which no player shows.
+     */
+    public function testReadsASubtitleWhoseEveryLineSharesTimeByTheLinesThatStandOut(): void
+    {
+        $lines = self::cues([
+            [0, 60_000, 'A credit over the rest'],
+            [1_000, 2_000, 'Hello'],
+            [1_000, 2_000, 'Hola'],
+            [2_000, 3_200, 'Held a moment into the next'],
+            [3_000, 4_000, 'Next'],
+            [5_000, 7_000, 'A line'],
+            [5_200, 6_900, 'SIGN over most of it'],
+            [8_000, 9_000, 'Beside a comment'],
+            [8_000, 9_000, 'The comment'],
+        ])->cues;
+        $lines = [...array_slice($lines, 0, 8), $lines[8]->asComment()];
+
+        self::assertSame([0 => true, 2 => true, 5 => true, 6 => true], self::sorted(SpeechAligner::sharingTimeWithAll(new CueList($lines))));
+    }
+
+    /**
+     * @param array<int, true> $positions
+     * @return array<int, true>
+     */
+    private static function sorted(array $positions): array
+    {
+        ksort($positions);
+
+        return $positions;
+    }
+
     public function testLeavesOutTheCuesOfAnAssDrawing(): void
     {
         $lines = self::program();
@@ -365,6 +420,122 @@ final class SpeechAlignerTest extends TestCase
 
         self::assertSame(count($lines), $alignment->spokenLines);
         self::assertCount(1, $alignment->parts);
+    }
+
+    /**
+     * An ASS subtitle lists its typeset signs after its dialogue, and its last line in the file
+     * can start after the video ends, as a chapter note does. The search takes that line out, and
+     * every sign listed after it went with it, so Keep Every Line placed each sign after the line
+     * before it in the file, minutes from where it was shown (guest 1214, 2026-12-12: a sign of
+     * S03E14 at 2:21 written at 22:43). A sign now takes the part of the spoken line nearest it in
+     * time, so an in-sync subtitle's signs are all covered and stay where they are.
+     */
+    public function testASignListedAfterTheDialogueTakesThePartOfTheSpokenLineNearestItInTime(): void
+    {
+        $lines = self::program();
+        $end = intdiv(strlen(self::profile()), 100) * 1_000;
+        $lines[] = [$end + 5_000, $end + 7_000, 'A chapter note past the end'];
+        $last = $lines[count($lines) - 2][1];
+        for ($at = 15_000, $sign = 1; $at < $last; $at += 30_000, $sign++) {
+            $lines[] = [$at, $at + 4_000, '{\pos(320,40)}Sign ' . $sign];
+        }
+
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($lines), null, true, SpeechAligner::VERDICT_UNCHANGED_MS);
+
+        self::assertCount(1, $alignment->parts);
+        self::assertTrue($alignment->parts[0]->movesNothing());
+        self::assertSame([count(self::program()) + 1], $alignment->removedLines(), 'only the line past the end is taken out');
+    }
+
+    /**
+     * An ASS Comment event is shown by no player, so it is no spoken line: one past the end of the
+     * video, such as the OP, ED, and TS chapter markers of the lab's anime, moves with the spoken line
+     * nearest it rather than being taken out and placed after another line.
+     */
+    public function testAnAssCommentEventIsNoSpokenLine(): void
+    {
+        $lines = self::program();
+        $end = intdiv(strlen(self::profile()), 100) * 1_000;
+        $cues = self::cues($lines)->cues;
+        $cues[] = (new CueFactory(new CueAnalyzer()))->create(count($cues), $end + 1_000, $end + 3_000, 'ED')->asComment();
+
+        $alignment = (new SpeechAligner())->align(self::profile(), new CueList($cues), null, true, SpeechAligner::VERDICT_UNCHANGED_MS);
+
+        self::assertSame(count($lines), $alignment->spokenLines);
+        self::assertSame([], $alignment->removedLines());
+    }
+
+    /**
+     * Subtitles in which every spoken line shares time with another line, each as the program's
+     * lines and the truth of each line's start, or null for a line that has none.
+     *
+     * @return iterable<string, array{list<array{int, int, string}>, list<int|null>, bool}>
+     */
+    public static function linesThatAllShareTime(): iterable
+    {
+        $program = self::program();
+        $starts = array_map(static fn(array $line): int => $line[0], $program);
+
+        $twins = [];
+        foreach ($program as $line) {
+            array_push($twins, $line, [$line[0], $line[1], 'EN ' . $line[2]]);
+        }
+        yield 'two languages, each line twice with the same times' => [$twins, array_merge(...array_map(static fn(int $s): array => [$s, $s], $starts)), false];
+
+        $commented = [];
+        foreach ($program as $line) {
+            array_push($commented, $line, [$line[0], $line[1], 'Original ' . $line[2]]);
+        }
+        yield 'each line beside a Comment event with the same times' => [$commented, array_merge(...array_map(static fn(int $s): array => [$s, $s], $starts)), true];
+
+        $end = intdiv(strlen(self::profile()), 100) * 1_000;
+        yield 'a credit shown over the whole video' => [[[0, $end, 'Subtitles by the fan group'], ...$program], [null, ...$starts], false];
+
+        foreach ([40 => 'a frame', 300 => 'a third of a second'] as $overlap => $name) {
+            $rolling = [];
+            foreach ($program as $i => [$start, $end, $text]) {
+                $next = $program[$i + 1][0] ?? null;
+                $rolling[] = [$start, $next !== null && $next - $end < 1_000 ? max($end, $next + $overlap) : $end, $text];
+            }
+            yield "each line held {$name} into the next" => [$rolling, $starts, false];
+        }
+    }
+
+    /**
+     * A subtitle whose every spoken line shares time with another is no subtitle of signs beside
+     * the dialogue: a subtitle in two languages shows each line twice, a fansub keeps the original
+     * line as a Comment event with the same times, a credit stays on screen over the whole video,
+     * and a broadcast or a rolling caption holds each line a little into the next. Lining up only
+     * the lines that overlap no other left none of them, so Sync to Audio refused every such
+     * subtitle as one of "0 spoken lines", at every shift. Such a subtitle is lined up by the
+     * lines that stand out from the rest in time: each line once, without the line over them all,
+     * and without the overlap a line holds into the next.
+     *
+     * @param list<array{int, int, string}> $lines
+     * @param list<int|null> $truth
+     */
+    #[DataProvider('linesThatAllShareTime')]
+    public function testLinesUpASubtitleWhoseEverySpokenLineSharesTimeWithAnother(array $lines, array $truth, bool $twinsAreComments): void
+    {
+        foreach ([0, 2_000, -1_000] as $shift) {
+            $moved = array_map(static fn(array $line): array => [$line[0] + $shift, $line[1] + $shift, $line[2]], $lines);
+            $cues = self::cues($moved)->cues;
+            if ($twinsAreComments) {
+                foreach ($cues as $position => $cue) {
+                    $cues[$position] = $position % 2 === 1 ? $cue->asComment() : $cue;
+                }
+            }
+
+            $alignment = (new SpeechAligner())->align(self::profile(), new CueList($cues), null, true, SpeechAligner::VERDICT_UNCHANGED_MS);
+
+            self::assertFalse($alignment->isRefused(), "Shift {$shift}: refused as " . $alignment->refusal?->value . ' with ' . $alignment->spokenLines . ' spoken lines.');
+            self::assertSame([], $alignment->removedLines(), "Shift {$shift}: no line is taken out.");
+            if ($shift === 0) {
+                self::assertCount(1, $alignment->parts);
+                self::assertTrue($alignment->parts[0]->movesNothing(), 'An in-sync subtitle is left as it is.');
+            }
+            self::assertGreaterThanOrEqual(0.95, self::share($alignment, $moved, $truth), "Shift {$shift}");
+        }
     }
 
     /**

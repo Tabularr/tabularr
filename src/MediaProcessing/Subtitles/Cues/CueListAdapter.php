@@ -37,12 +37,13 @@ final readonly class CueListAdapter
     {
         $cues = [];
         foreach ($lines as $line) {
-            $cues[] = $this->cueFactory->create(
+            $cue = $this->cueFactory->create(
                 $line->getIndex(),
                 self::toMs($line->getStartTime()),
                 self::toMs($line->getEndTime()),
                 $line->getText(),
             );
+            $cues[] = str_starts_with(ltrim($line->getFullLine()), 'Comment:') ? $cue->asComment() : $cue;
         }
 
         return new CueList($cues);

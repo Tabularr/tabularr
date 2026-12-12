@@ -15,6 +15,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Files\MediaWriteTransaction;
+use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\Repositories\MediaServerAnotherWorkRepository;
 use App\MediaServer\Repositories\MediaServerEntryRepository;
 use App\MediaServer\Repositories\MediaServerFileRepository;
@@ -76,6 +77,7 @@ final class MediaServerSatelliteWriter
         private readonly MediaWriteTransaction       $mediaWriteTransaction,
         private readonly ResultHandler               $resultHandler,
         private readonly LoggerInterface             $logger,
+        private readonly KeptOrderRepository         $keptOrders,
         private readonly MonotonicClock              $clock = new SystemMonotonicClock(),
         ?\Closure                                    $sleeper = null,
     ) {
@@ -116,6 +118,7 @@ final class MediaServerSatelliteWriter
             }
             // A file under a served path admits its title, so writeTitle() asks no query.
             $run->servedPaths->rememberTitle($target['media_title_id'], true);
+            $this->forgetOutdatedKeptRead($run, $target['media_title_id'], $file['path']);
             $updates = $this->updatesTitle($run, $target['media_title_id']);
             $result = $this->fileRepository->upsertFile($run->connectionId, $run->service, $target['media_file_id'], $file['data'], $run->runNow, $updates);
             if (!$this->acceptWrite($run->stats, $result)) {
@@ -129,6 +132,24 @@ final class MediaServerSatelliteWriter
         }
 
         return $targets;
+    }
+
+    /**
+     * Forgets the read Set Episode Order in Media Servers kept of the series on this server when
+     * the server now holds a file of the series at a path that read does not hold, as after the
+     * files were renamed, because that read names the files by their old names and would match none
+     * of them. The next look at the series reads the server again.
+     */
+    private function forgetOutdatedKeptRead(MediaServerSyncRun $run, int $titleId, string $path): void
+    {
+        $read = function () use ($run): array {
+            $paths = $this->keptOrders->keptPaths($run->connectionId)->log($this->resultHandler, __METHOD__);
+
+            return $paths->isSuccess() ? $paths->getValue() : [];
+        };
+        if ($run->keptReads->outdates($titleId, $path, $read)) {
+            $this->keptOrders->forget($run->connectionId, [$titleId])->log($this->resultHandler, __METHOD__);
+        }
     }
 
     /**

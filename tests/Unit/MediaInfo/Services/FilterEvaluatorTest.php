@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\MediaInfo\DetailedMediaInfoField;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -87,6 +88,24 @@ final class FilterEvaluatorTest extends TestCase
         );
         self::assertTrue($evaluator->passesFilters($this->taskRunFile()));
         self::assertSame(['Audio[1].Language' => 'en'], $evaluator->getPrintedValues());
+    }
+
+    /**
+     * The run's filters name the fields a fast read can get wrong, so a file that fails them by a
+     * fast read can wait for its Detailed MediaInfo rather than be excluded, and a filter on any
+     * other field names none.
+     */
+    public function testTheFiltersNameTheFieldsAFastReadCanGetWrong(): void
+    {
+        $need = $this->createEvaluator(
+            ['mediainfo:Audio.Format_Commercial_IfAny=DTS-HD Master Audio', 'mediainfo:video.hdr_format~Dolby', 'mediainfo:Audio[1].Language=en'],
+            Result::successWithObject(new MediaInfoRecord()),
+        )->detailedMediaInfoNeed();
+
+        self::assertSame([DetailedMediaInfoField::AudioFormat, DetailedMediaInfoField::VideoHdrFormat], $need->fields);
+        self::assertFalse($need->firstTracksOnly, 'A condition may name any track.');
+        self::assertTrue($this->createEvaluator(['mediainfo:Audio.Language=en', 'preset:hevc'], Result::successWithObject(new MediaInfoRecord()))->detailedMediaInfoNeed()->isEmpty());
+        self::assertTrue($this->createEvaluator([], Result::successWithObject(new MediaInfoRecord()))->detailedMediaInfoNeed()->isEmpty());
     }
 
     public function testFetchFailureReturnsFalse(): void

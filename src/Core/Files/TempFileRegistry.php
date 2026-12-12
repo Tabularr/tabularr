@@ -152,6 +152,36 @@ class TempFileRegistry
     }
 
     /**
+     * Every recorded temp file the process `$pid` was handed, as `path => pid`, which a canceled
+     * or stopped run's worker leaves when it is ended before it cleans up.
+     *
+     * @return Result<array<string, int>>
+     */
+    public function recordedBy(int $pid): Result
+    {
+        $fetchResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT path, pid FROM "runtime"."temp_files" WHERE pid = :pid ORDER BY created_at',
+            [':pid' => [$pid, SQLITE3_INTEGER]],
+            'recordedBy',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+
+        $rows = [];
+        foreach ($fetchResult->getValue() as $row) {
+            $path = RowCast::string($row['path'] ?? null);
+            if ($path !== '') {
+                $rows[$path] = RowCast::int($row['pid'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($rows, 'Temp files of one process loaded.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Every recorded temp file issued for `$sourcePath`, as `path => pid`.
      *
      * {@see OutputTempPathProvider} asks it before issuing a new path for the same file, so a

@@ -8,6 +8,7 @@ use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\TitleSearch;
 use App\Core\Utils\RowCast;
+use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
@@ -188,6 +189,43 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $plans = $this->plansOfWhatRuns(static fn(): bool => $kept->states(2, [7, 8])->isSuccess());
 
         self::assertMatchesRegularExpression('/SEARCH runtime\.mediaserver_order_reads USING (COVERING )?INDEX sqlite_autoindex_mediaserver_order_reads_1 \(connection_id=\? AND media_title_id=\?\)/', $this->naming($plans, 'mediaserver_order_reads'));
+    }
+
+    /**
+     * m519j item 2: a card asks when a sync last changed one series' episodes on one server, to tell
+     * whether the read Set Episode Order kept is newer, and reads that series' episodes alone.
+     */
+    public function testTheLastSyncOfACardsSeriesSeeksItsEpisodes(): void
+    {
+        $kept = $this->service(KeptOrderRepository::class);
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $kept->syncedAt(2, 7)->isSuccess());
+
+        self::assertMatchesRegularExpression('/SEARCH me USING (COVERING )?INDEX idx_media_entries_title \(media_title_id=\?\)/', $this->naming($plans, 'media_entries'));
+        self::assertMatchesRegularExpression('/SEARCH s USING INDEX idx_mediaserver_entries_media_entry \(media_entry_id=\?/', $this->naming($plans, 'mediaserver_entries'));
+    }
+
+    /**
+     * 562-LONG-SERIES-CARD-SPEED: a card reads which episodes the files of its series hold, and the
+     * statement that reads the matches of the episode map seeks no provider episode, because a seek
+     * for each match can narrow the provider episodes only to the series, so a long series read every
+     * one of them once for each match: 1,802 ms against 7 ms for Pokémon's 2,755 provider episodes.
+     * The provider episodes are read in one statement of their own, one seek of the series.
+     */
+    public function testTheKnownEpisodesOfACardsSeriesReadItsProviderEpisodesOnce(): void
+    {
+        $held = $this->service(HeldEpisodeRepository::class);
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $held->ofTitle(7)->isSuccess());
+
+        $known = array_filter($plans, static fn(string $sql): bool => str_contains($sql, ':known_name'), ARRAY_FILTER_USE_KEY);
+        self::assertNotSame([], $known, 'No statement read the known matches. It ran: ' . implode("\n", array_keys($plans)));
+        foreach ($known as $sql => $plan) {
+            self::assertDoesNotMatchRegularExpression('/idx_metadataprovider_entries_|CORRELATED/', $plan, 'The known matches seek provider episodes for each match: ' . $sql);
+        }
+        $episodes = array_filter($plans, static fn(string $sql): bool => str_contains($sql, 'provider_id IS NOT NULL') && preg_match('/\bmetadataprovider_entries\b/', $sql) === 1 && !str_contains($sql, 'JOIN'), ARRAY_FILTER_USE_KEY);
+        self::assertCount(1, $episodes, 'The provider episodes of the series are read in one statement of their own.');
+        self::assertMatchesRegularExpression('/^SEARCH metadataprovider_entries USING INDEX idx_metadataprovider_entries_absolute \(media_title_id=\?\)$/', (string) reset($episodes));
     }
 
     /**

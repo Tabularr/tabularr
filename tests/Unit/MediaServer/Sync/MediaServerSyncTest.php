@@ -198,9 +198,9 @@ final class MediaServerSyncTest extends TestCase
         $registry->method('getEnabledConnections')->willReturn([$this->fakeServer()]);
 
         $libraryPathCache = self::createStub(LibraryPathCache::class);
-        $libraryPathCache->method('getAll')->willReturn([
+        $libraryPathCache->method('getAll')->willReturn(\App\Core\Models\Result::successWithArray([
             ['id' => 1, 'path' => '/media', 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => [1]],
-        ]);
+        ]));
 
         $merge = self::createStub(MetadataMergeService::class);
         $merge->method('mergeTitles')->willReturn(Result::successWithInt(0, 'merged', LogLevel::Debug)->withCategory('test'));

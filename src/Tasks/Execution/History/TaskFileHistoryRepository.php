@@ -304,7 +304,7 @@ class TaskFileHistoryRepository
         // The inner query pages positions off the list's index before any join, so a deep
         // page skips rows without joining them. CROSS JOIN keeps that page as the outer loop.
         // The page's rows are put in order below rather than by an outer ORDER BY, which
-        // SQLite before 3.53, which the Mac app ships, sorts in a temporary tree.
+        // SQLite before 3.53, which a checkout started with an older PHP runs, sorts in a temporary tree.
         // The inner query's LIMIT bounds the page, and each correlated subquery reads one
         // file's rows, which is what the bulk-read marker vouches for.
         /* sql-identifier: the WHERE is a literal predicate list built above, with every value bound */

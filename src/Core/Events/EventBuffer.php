@@ -39,6 +39,18 @@ final class EventBuffer implements LogSink, AfterLogCallSink
     /** @var array<string, int> The index in {@see $buffer} of each coalescing entry, by what makes a repeat the same. */
     private array $coalescing = [];
     private int $dropped = 0;
+
+    /**
+     * The stored row each chain key landed in, by key, newest last, so an outer line logged
+     * after a flush still folds the row its cause made. It holds the newest
+     * {@see LANDED_KEYS_KEPT} keys, because a chain is logged within moments.
+     *
+     * @var array<string, int>
+     */
+    private array $landedRows = [];
+
+    /** How many chain keys {@see $landedRows} keeps. */
+    private const int LANDED_KEYS_KEPT = 256;
     private ?int $jobId = null;
     private bool $suppressed = false;
     /** @var (\Closure(): void)|null Called after a warning or error reaches the buffer, outside any flush. */
@@ -130,7 +142,7 @@ final class EventBuffer implements LogSink, AfterLogCallSink
 
         $type = $record->level === LogLevel::Error ? EventType::Error : EventType::Warning;
         $now = $this->utcNow();
-        $this->append(new EventEntry(
+        $entry = new EventEntry(
             createdAt: $now,
             lastAt: $now,
             level: $type->level()->value,
@@ -140,7 +152,97 @@ final class EventBuffer implements LogSink, AfterLogCallSink
             sourceTag: $record->sourceTag,
             pid: $record->pid,
             jobId: $this->jobId,
-        ));
+            chainKeys: $record->eventChain !== null ? [$record->eventChain->key] : [],
+        );
+        $folds = $record->eventChain->folds ?? [];
+        $this->append($folds === [] ? $entry : $this->folding($entry, $folds));
+    }
+
+    /**
+     * Notes the stored row each landed entry went to, so a line logged after the flush still
+     * folds the row its cause made. `$rowIds` holds the row of each entry, in the same order.
+     *
+     * @param list<EventEntry> $entries
+     * @param list<int> $rowIds
+     */
+    public function landed(array $entries, array $rowIds): void
+    {
+        foreach ($entries as $index => $entry) {
+            $rowId = $rowIds[$index] ?? 0;
+            if ($rowId <= 0) {
+                continue;
+            }
+            foreach ($entry->chainKeys as $key) {
+                unset($this->landedRows[$key]);
+                $this->landedRows[$key] = $rowId;
+            }
+        }
+        if (count($this->landedRows) > self::LANDED_KEYS_KEPT) {
+            $this->landedRows = array_slice($this->landedRows, -self::LANDED_KEYS_KEPT, null, true);
+        }
+    }
+
+    /**
+     * `$entry` in the place of the entries and rows its causes made, which `$folds` names by
+     * their chain keys.
+     *
+     * A buffered cause entry goes, or stands for one occurrence fewer when it had coalesced
+     * repeats, and a landed one is replaced at the next flush, which turns its row into this
+     * entry. A cause whose line made no row, or whose row was dropped, has nothing to replace,
+     * so this entry is added as it is.
+     *
+     * @param list<string> $folds
+     */
+    private function folding(EventEntry $entry, array $folds): EventEntry
+    {
+        $removed = [];
+        $kept = [];
+        $keys = [];
+        foreach ($this->buffer as $buffered) {
+            $named = array_values(array_intersect($buffered->chainKeys, $folds));
+            if ($named === []) {
+                $kept[] = $buffered;
+                continue;
+            }
+            $keys = [...$keys, ...$named];
+            $fewer = $buffered->withoutOccurrence($named);
+            if ($fewer === null) {
+                $removed[] = $buffered;
+            } else {
+                $kept[] = $fewer;
+            }
+        }
+        if ($keys !== []) {
+            $this->buffer = $kept;
+            // The indexes moved, and an entry that could absorb a repeat still can once it is
+            // found again, so the map is rebuilt from the entries the window still holds.
+            $this->reindexCoalescing();
+        }
+
+        // A stored row is folded once, by the first fault that names its key, so another fault
+        // that carries the same cause leaves the row that fault turned it into alone.
+        $rows = [];
+        foreach ($folds as $key) {
+            if (isset($this->landedRows[$key])) {
+                $rows[] = $this->landedRows[$key];
+                unset($this->landedRows[$key]);
+            }
+        }
+
+        return $entry->folding($removed, $rows);
+    }
+
+    /** Rebuilds the coalescing map from the buffered entries the coalesce window still holds. */
+    private function reindexCoalescing(): void
+    {
+        $this->coalescing = [];
+        $cutoff = $this->coalesceCutoff();
+        foreach ($this->buffer as $index => $buffered) {
+            $key = $this->coalescingKey($buffered);
+            if ($key !== null && $buffered->createdAt >= $cutoff) {
+                $this->coalescing[$key] = $index;
+            }
+        }
     }
 
     public function beginJobScope(int $jobId): void
@@ -200,15 +302,23 @@ final class EventBuffer implements LogSink, AfterLogCallSink
         $this->coalescing = [];
     }
 
+    /** What makes a buffered entry the same as another for coalescing, or null for a type that does not coalesce. */
+    private function coalescingKey(EventEntry $entry): ?string
+    {
+        return $entry->eventType()?->coalesces() === true
+            ? $entry->type . "\n" . ($entry->origin ?? "\0") . "\n" . ($entry->jobId ?? "\0") . "\n" . $entry->matchKey()
+            : null;
+    }
+
     /** Adds an entry, or counts it on the buffered entry it repeats. */
     private function append(EventEntry $entry): void
     {
-        $key = $entry->eventType()?->coalesces() === true
-            ? $entry->type . "\n" . ($entry->origin ?? "\0") . "\n" . ($entry->jobId ?? "\0") . "\n" . $entry->matchKey()
-            : null;
+        $key = $this->coalescingKey($entry);
         $index = $key === null ? null : ($this->coalescing[$key] ?? null);
-        if ($index !== null && $this->buffer[$index]->createdAt >= $this->coalesceCutoff()) {
-            array_splice($this->buffer, $index, 1, [$this->buffer[$index]->repeated($entry->lastAt)]);
+        // An entry that replaces stored rows is added as it is, because the flush must turn
+        // those rows into it, and a repeat counted on another entry would lose them.
+        if ($index !== null && $entry->replacesRows === [] && $this->buffer[$index]->createdAt >= $this->coalesceCutoff()) {
+            array_splice($this->buffer, $index, 1, [$this->buffer[$index]->repeated($entry->lastAt, $entry)]);
             return;
         }
         if (!$this->hasRoom()) {

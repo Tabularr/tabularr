@@ -1,0 +1,521 @@
+{
+  "column/people-and-ratings": {
+    "name": "People and Ratings",
+    "description": "Shows genres, people, studios, and ratings alongside title information.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.kind",
+        "label": "Kind",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.release_year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.certification",
+        "label": "Certification",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.genres",
+        "label": "Genres",
+        "width": "200px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.studio",
+        "label": "Studio",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_imdb",
+        "label": "IMDb",
+        "width": "100px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_tmdb",
+        "label": "TMDB",
+        "width": "100px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_rt_critic",
+        "label": "Rotten Tomatoes Critics",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_rt_audience",
+        "label": "Rotten Tomatoes Audience",
+        "width": "200px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_metacritic",
+        "label": "Metacritic",
+        "width": "100px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "people.director",
+        "label": "Director",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "people.actor",
+        "label": "Cast",
+        "width": "240px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "people.writer",
+        "label": "Writer",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.genre_count",
+        "label": "Genre Count",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/plex-details": {
+    "name": "Plex Details",
+    "description": "Shows the Plex library, title, rating, genres, labels, collections, edition, file availability, markers, and preview thumbnails of each file. File availability fills in once the Get Latest from All Plex Libraries task runs with its Check Files on Disk option on, and markers once it runs with Fetch Episode Details on.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.library_title",
+        "label": "Library",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.title",
+        "label": "Plex Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.content_rating",
+        "label": "Rating",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.studio",
+        "label": "Studio",
+        "width": "150px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.genres",
+        "label": "Genres",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.labels",
+        "label": "Labels",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.collections",
+        "label": "Collections",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.rating_audience",
+        "label": "Audience",
+        "width": "90px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_entry.title",
+        "label": "Episode",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_entry.has_intro_marker",
+        "label": "Intro",
+        "width": "80px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_entry.has_credits_marker",
+        "label": "Credits",
+        "width": "90px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_file.edition_title",
+        "label": "Edition",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_file.file_exists",
+        "label": "File Exists",
+        "width": "110px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_file.has_preview_thumbnails",
+        "label": "Thumbnails",
+        "width": "110px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/jellyfin-details": {
+    "name": "Jellyfin Details",
+    "description": "Shows the Jellyfin library, title, ratings, genres, collections, editions, file availability, and preview thumbnails of each file.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.library_title",
+        "label": "Library",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.title",
+        "label": "Jellyfin Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.content_rating",
+        "label": "Rating",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.studio",
+        "label": "Studio",
+        "width": "150px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.genres",
+        "label": "Genres",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.collections",
+        "label": "Collections",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.rating_audience",
+        "label": "Audience",
+        "width": "90px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_entry.title",
+        "label": "Episode",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_file.edition_title",
+        "label": "Edition",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_file.file_exists",
+        "label": "File Exists",
+        "width": "110px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_file.has_preview_thumbnails",
+        "label": "Thumbnails",
+        "width": "110px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/emby-details": {
+    "name": "Emby Details",
+    "description": "Shows the Emby library, title, ratings, genres, collections, and editions of each file.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.library_title",
+        "label": "Library",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.title",
+        "label": "Emby Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.content_rating",
+        "label": "Rating",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.studio",
+        "label": "Studio",
+        "width": "150px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.genres",
+        "label": "Genres",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.collections",
+        "label": "Collections",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.rating_audience",
+        "label": "Audience",
+        "width": "90px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_entry.title",
+        "label": "Episode",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_file.edition_title",
+        "label": "Edition",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  }
+}

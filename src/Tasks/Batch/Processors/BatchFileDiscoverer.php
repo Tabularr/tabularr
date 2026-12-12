@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Files\LiveFileSnapshotRepository;
+use App\Library\Libraries\LibraryFirstScans;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\SidecarFiles;
@@ -63,6 +64,7 @@ class BatchFileDiscoverer
         private readonly LibraryRegistry            $libraryRegistry,
         private readonly FilterSqlCompiler          $filterSqlCompiler,
         private readonly LiveFileQuery              $liveFileQuery,
+        private readonly LibraryFirstScans          $libraryFirstScans,
     ) {}
 
     /**
@@ -194,7 +196,12 @@ class BatchFileDiscoverer
      * library database. Named files are always walked. Named folders and run_all are walked
      * in `filesystem` mode. When File List Source leaves the choice to the task, they are read
      * from the library instead if the run's MediaInfo filter compiles and every named folder
-     * is inside a library, because a folder outside every library holds no listed file.
+     * is inside a library and has finished its first scan. A `database` or `query` run that File
+     * List Source leaves to the task walks its folders, or every library, for the same reason when
+     * it names a folder outside every library, such as a work folder no scan lists, or reaches a
+     * library whose first scan has not finished, whose files the database does not hold yet. The
+     * run then records that it walks, so the task checks each file itself and a second call
+     * answers the same.
      */
     public function source(ProcessorInterface $processor, string $effectiveSearchMode, ?FilterPrefilter $prefilter = null): string
     {
@@ -202,9 +209,17 @@ class BatchFileDiscoverer
             return $effectiveSearchMode;
         }
         $runOptions = $this->runOptions;
+        if ($runOptions->walksWhereTheLibraryLacksFiles()) {
+            return SearchMode::FILESYSTEM;
+        }
         // A filesystem run with no target reaches the walk, which says there is nothing to walk.
         // A query-mode task with no query of its own lists the live files.
         if (!SearchMode::walksTargets($runOptions, $effectiveSearchMode)) {
+            if ($effectiveSearchMode !== SearchMode::FILESYSTEM && $this->hasTargets() && FileSource::effective($runOptions) === FileSource::AUTOMATIC
+                && $this->libraryLacksTheRunsFiles()) {
+                return SearchMode::FILESYSTEM;
+            }
+
             return $effectiveSearchMode === SearchMode::QUERY && !SearchMode::hasOwnQuery($effectiveSearchMode, $processor)
                 ? SearchMode::DATABASE
                 : $effectiveSearchMode;
@@ -216,13 +231,58 @@ class BatchFileDiscoverer
         if ($prefilter === null) {
             return SearchMode::FILESYSTEM;
         }
-        foreach ($runOptions->getDirectories() as $directory) {
+
+        return $this->libraryLacksTheRunsFiles() ? SearchMode::FILESYSTEM : SearchMode::DATABASE;
+    }
+
+    /** Whether the run names a folder or runs over every library, so a walk has something to walk. */
+    private function hasTargets(): bool
+    {
+        return $this->runOptions->getDirectories() !== [] || $this->runOptions->isRunAll();
+    }
+
+    /**
+     * Whether the library database may not hold every file the run's folders hold, because a
+     * folder is outside every library or a library the run reaches has not finished its first
+     * scan, and if so record that the run walks.
+     */
+    private function libraryLacksTheRunsFiles(): bool
+    {
+        $lacks = !$this->everyFolderInALibrary() || $this->aFirstScanIsPending();
+        if ($lacks) {
+            $this->runOptions->setWalksWhereTheLibraryLacksFiles(true);
+        }
+
+        return $lacks;
+    }
+
+    /**
+     * Whether a library the run reaches has not finished its first scan, so the library database
+     * does not hold all its files yet. A run that names no folder reaches every library, and a
+     * failed read answers yes, so the run walks rather than miss a file.
+     */
+    private function aFirstScanIsPending(): bool
+    {
+        $pending = $this->libraryFirstScans->pendingFor(array_values($this->runOptions->getDirectories()));
+        if ($pending->isFailure()) {
+            $this->logger->warning('The run walks its folders, because Tabularr could not read which libraries have finished their first scan: ' . $pending->getMessage(), LogCategory::forClass(self::class));
+
+            return true;
+        }
+
+        return $pending->getValue() !== [];
+    }
+
+    /** Whether a library holds every folder the run names, which a run that names none passes. */
+    private function everyFolderInALibrary(): bool
+    {
+        foreach ($this->runOptions->getDirectories() as $directory) {
             if ($this->libraryRegistry->findLibraryPathForPath($directory) === null) {
-                return SearchMode::FILESYSTEM;
+                return false;
             }
         }
 
-        return SearchMode::DATABASE;
+        return true;
     }
 
     /**

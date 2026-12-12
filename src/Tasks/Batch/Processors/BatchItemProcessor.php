@@ -762,9 +762,24 @@ class BatchItemProcessor
             }
         }
 
-        if (!$this->taskEvaluatesFilters && !$this->filterEvaluator->passesFilters($taskRunFile)) {
-            $this->logger->verbose('Skipped by --filters condition');
-            return ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_FILTERED));
+        if (!$this->taskEvaluatesFilters) {
+            // A filter on a field a fast read can get wrong decides nothing about a fast-read file,
+            // whether it would leave the file out or let it in: the file waits for its Detailed
+            // MediaInfo, which the run names, or is read in detail here by a run nobody watches,
+            // and then the filters judge the detailed row.
+            $passes = $this->filterEvaluator->passesFilters($taskRunFile);
+            $need = $this->detailedMediaInfoCheck === null ? null : $this->filterEvaluator->detailedMediaInfoNeed();
+            if ($need !== null && !$need->isEmpty() && $this->detailedMediaInfoCheck !== null) {
+                $waits = $this->detailedMediaInfoCheck->outcomeForNeed($need, $taskRunFile);
+                if ($waits !== null) {
+                    return $waits;
+                }
+                $passes = $this->filterEvaluator->passesFilters($taskRunFile);
+            }
+            if (!$passes) {
+                $this->logger->verbose('Skipped by --filters condition');
+                return ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_FILTERED));
+            }
         }
 
         // Last, so a file the run leaves out for another reason never waits for, or pays for, a
@@ -1157,7 +1172,7 @@ class BatchItemProcessor
         // run that was allowed to write none of its files reads as a filter that matched
         // nothing without it.
         if ($outcome->isSkippedReadOnly()) {
-            $this->processState->incrementTotalSkippedReadOnly();
+            $this->processState->incrementTotalSkippedReadOnly($outcome->report->summary ?? '');
         }
 
         if ($outcome->isSkipped() && $outcome->protectedBy !== null) {

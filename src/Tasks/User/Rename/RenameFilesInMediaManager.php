@@ -20,8 +20,10 @@ use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\SidecarFiles;
 use App\MediaManager\MediaManagerFileRenamers;
 use App\MediaManager\MediaManagerTitles;
+use App\MediaManager\Models\MediaManagerFileRename;
 use App\MediaManager\Models\MediaManagerRenameAdjustments;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -123,6 +125,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
         private readonly TaskRunOptions $taskRunOptions,
         StoppedMoveLibraryRows          $libraryRows,
         private readonly ShortenedFileNameRepository $shortenedNames,
+        private readonly KeptOrderRepository $keptOrders,
     ) {
         parent::__construct(
             $config,
@@ -149,20 +152,37 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     {
         $this->shortened = [];
         parent::beforeBatch($batch);
+        $paths = array_values(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch->getTaskRunFiles()));
         if ($this->flag(self::OPTION_RENAME_SHORTENED, self::DEFAULT_RENAME_SHORTENED)) {
             return;
         }
-        $paths = array_values(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch->getTaskRunFiles()));
         $found = $this->shortenedNames->shortenedAmong($paths)->log($this->resultHandler, __METHOD__);
         $this->shortened = $found->isSuccess() ? $found->getValue() : [];
     }
 
     #[\Override]
-    protected function keepsItsName(TaskRunFile $taskRunFile): ?TaskSkip
+    protected function keepsItsName(TaskRunFile $taskRunFile, MediaManagerFileRename $rename): ?TaskSkip
     {
         $from = $this->shortened[$taskRunFile->getRealPath()] ?? null;
 
         return $from === null ? null : TaskSkip::of(self::SHORTENED)->withDetail(FileReportDetail::text('Its name was ' . $from . ' before Shorten Long Paths for Windows shortened it.'));
+    }
+
+    /**
+     * Forgets what Set Episode Order in Media Servers kept of a media server's read of the series
+     * once a file of it was renamed, on every media server, because that read names the files by
+     * their old names and would match no file of the series any more. The next look at the series
+     * reads the server again.
+     */
+    #[\Override]
+    protected function afterBatch(BatchContext $batch): void
+    {
+        parent::afterBatch($batch);
+        if (!$this->renamedAny()) {
+            return;
+        }
+        $fileIds = array_values(array_filter(array_map(static fn(TaskRunFile $file): ?int => $file->getMediaFileId(), $batch->getTaskRunFiles()), is_int(...)));
+        $this->keptOrders->forgetSeriesOf($fileIds)->log($this->resultHandler, __METHOD__);
     }
 
     #[\Override]

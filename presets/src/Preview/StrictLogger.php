@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PresetSite\Preview;
 
+use App\Core\Logging\EventChain;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use RuntimeException;
@@ -34,7 +35,7 @@ final class StrictLogger implements LoggerInterface
         $this->stop($message);
     }
 
-    public function log(LogLevel $level, string|array $message, ?string $category = null, ?string $origin = null, ?string $subtype = null): void
+    public function log(LogLevel $level, string|array $message, ?string $category = null, ?string $origin = null, ?string $subtype = null, ?EventChain $chain = null): void
     {
         if ($level === LogLevel::Warning || $level === LogLevel::Error) {
             $this->stop($message);

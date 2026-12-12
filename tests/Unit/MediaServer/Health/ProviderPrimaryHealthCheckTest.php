@@ -10,6 +10,7 @@ use App\Core\Health\HealthSeverity;
 use App\MediaServer\Health\ProviderPrimaryHealthCheck;
 use App\MediaServer\ProviderSetup\ProviderPrimaryLibraries;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /**
  * Settings, Status warns while a library's agent has Tabularr as its primary provider, one warning
@@ -19,6 +20,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class ProviderPrimaryHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     public function testItIsQuietWhileNoLibraryHasTabularrAsItsPrimaryProvider(): void
     {
         self::assertSame([], $this->check([])->issues());
@@ -49,13 +52,19 @@ final class ProviderPrimaryHealthCheckTest extends TestCase
         self::assertSame('A,B', $issues[0]->fingerprint, 'A third library makes it a new warning.');
     }
 
-    /** @param array<string, list<string>> $held */
-    private function check(array $held): ProviderPrimaryHealthCheck
+    /** A record of the libraries that did not read keeps Settings, Status from saying that no problem was detected. */
+    public function testARecordThatDidNotReadIsNotChecked(): void
+    {
+        self::assertNotChecked($this->check(null)->issues(), ProviderPrimaryHealthCheck::KEY);
+    }
+
+    /** @param array<string, list<string>>|null $held */
+    private function check(?array $held): ProviderPrimaryHealthCheck
     {
         $registry = self::createStub(ConnectionRegistry::class);
         $registry->method('getEnabledConnections')->willReturn([new Connection('plex_main', 'Attic', 'plex', true, 'localhost', 32400, false, '', 'key', '')]);
         $libraries = self::createStub(ProviderPrimaryLibraries::class);
-        $libraries->method('held')->willReturn($held);
+        $libraries->method('heldIfRead')->willReturn($held);
 
         return new ProviderPrimaryHealthCheck($registry, $libraries);
     }

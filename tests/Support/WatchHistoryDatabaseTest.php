@@ -41,6 +41,9 @@ abstract class WatchHistoryDatabaseTest extends LibraryMutationDatabaseTest
 
     protected string $address = '127.0.0.1';
 
+    /** The connection's own name, which every reason a run gives names. */
+    protected string $connectionName = 'Plex';
+
     /** The key the connection holds, which a test empties for a connection Tabularr cannot use. */
     protected string $key = 'owner-token';
 
@@ -140,9 +143,12 @@ abstract class WatchHistoryDatabaseTest extends LibraryMutationDatabaseTest
         return new WatchFileRepository($this->main, $this->factory, $this->logger);
     }
 
+    /** The local folder the server's /data maps to, which a test that needs the series' folder on disk points at a temporary folder. */
+    protected string $localRoot = '/tv';
+
     protected function connection(): Connection
     {
-        return new Connection('plex-1', 'Plex', 'plex', $this->enabled, $this->address, 32400, false, '', $this->key, '', [['remote' => '/data', 'local' => '/tv']], allowedChanges: $this->allowed);
+        return new Connection('plex-1', $this->connectionName, 'plex', $this->enabled, $this->address, 32400, false, '', $this->key, '', [['remote' => '/data', 'local' => $this->localRoot]], allowedChanges: $this->allowed);
     }
 
     /** @param list<int> $numbers */

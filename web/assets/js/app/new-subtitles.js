@@ -968,6 +968,69 @@ export function dropRowsNoLongerShown(event) {
 document.addEventListener("htmx:beforeSwap", dropRowsNoLongerShown);
 
 /**
+ * Where the keyboard focus stood in a row that an answer draws again on its own, out of band,
+ * as a live update and a row's own buttons do. HTMX puts the focus back after a swap only on a
+ * control with an id, which a row's buttons have none of, so the focus would fall to the page and
+ * the next Tab would start from its top.
+ *
+ * @type {{key: string, group: boolean, control: string, index: number, place: number} | null}
+ */
+let rowFocus = null;
+
+/**
+ * Notes the focus of a row about to be drawn again on its own, when the focus is in that row, and
+ * forgets any focus noted before otherwise, because an answer that drew no row in its place left
+ * that note behind, and a later redraw of the row would take the focus back from wherever the
+ * person moved it since.
+ *
+ * A row the answer removes, as `hx-swap-oob="delete"` does when its subtitle left the list, raises
+ * no `htmx:oobAfterSwap`, so once the answer is swapped the focus goes to the row that took the
+ * row's place, as a drawing of the whole list puts it, rather than fall to the page, unless
+ * {@see restoreRowFocus} put it back on the row drawn again meanwhile.
+ *
+ * @param {Event} event `htmx:oobBeforeSwap`
+ */
+export function keepRowFocus(event) {
+    const target = /** @type {any} */ (/** @type {CustomEvent} */ (event).detail)?.target;
+    const root = page();
+    rowFocus = root && target instanceof HTMLElement && target.matches("[data-new-subtitle-row]") && target.contains(document.activeElement)
+        ? focusInList(root)
+        : null;
+    const noted = rowFocus;
+    if (noted !== null) {
+        queueMicrotask(() => {
+            const now = page();
+            if (rowFocus !== noted || !now) {
+                return;
+            }
+            rowFocus = null;
+            restoreFocus(now, noted, {preventScroll: true});
+        });
+    }
+}
+
+/**
+ * Puts the focus back on the same control of the row drawn again, or on the control in the same
+ * place when the row no longer has it, as {@see restoreFocus} does for the whole list, without
+ * scrolling, because the row is drawn where it was and the page stays where the person left it.
+ *
+ * @param {Event} event `htmx:oobAfterSwap`, raised on the row drawn again
+ */
+export function restoreRowFocus(event) {
+    const drawn = event.target;
+    const root = page();
+    if (!rowFocus || !root || !(drawn instanceof HTMLElement) || !drawn.matches("[data-new-subtitle-row]") || drawn.dataset.id !== rowFocus.key) {
+        return;
+    }
+    const focus = rowFocus;
+    rowFocus = null;
+    restoreFocus(root, focus, {preventScroll: true});
+}
+
+document.addEventListener("htmx:oobBeforeSwap", keepRowFocus);
+document.addEventListener("htmx:oobAfterSwap", restoreRowFocus);
+
+/**
  * Counts again what Select All Shown holds. A list that holds a selection is not drawn again, so
  * its line and the bar would keep the count of the moment the box was checked, while the action
  * takes every subtitle that waits when it runs.
@@ -1094,8 +1157,10 @@ function controlName(control) {
  *
  * @param {HTMLElement} root the page
  * @param {{key: string, group: boolean, control: string, index: number, place: number}} focus
+ * @param {FocusOptions} [options] `preventScroll` for a row drawn again in place, so the page
+ *     stays where the person scrolled it
  */
-function restoreFocus(root, focus) {
+function restoreFocus(root, focus, options = {}) {
     const active = document.activeElement;
     if (active instanceof HTMLElement && active !== document.body && root.contains(active)) {
         return;
@@ -1110,7 +1175,7 @@ function restoreFocus(root, focus) {
     const controls = focusables(holder);
     const named = focus.control === "" ? null : controls.find((control) => control.matches(focus.control));
     const target = named ?? controls[Math.min(Math.max(focus.index, 0), controls.length - 1)];
-    target?.focus();
+    target?.focus(options);
 }
 
 /**

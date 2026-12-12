@@ -16,7 +16,6 @@ use App\Core\Process\ExternalTool;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
-use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Utils\RemuxProcessorResolver;
 use App\Tasks\Batch\Models\SearchMode;
@@ -31,8 +30,6 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Facts\LiveFileQuery;
-use DI\DependencyException;
-use DI\NotFoundException;
 
 /** @return Result<null> */
 #[Task(
@@ -73,7 +70,6 @@ class FixIsStreamable extends AbstractBatchProcessor
         ResultHandler          $resultHandler,
         private readonly MediaInfoService       $mediainfoService,
         private readonly RemuxProcessorResolver $remuxProcessorResolver,
-        private readonly TaskRunFileFactory       $taskRunFileFactory,
         private readonly LiveFileQuery          $liveFileQuery,
     ) {
         parent::__construct($config, $logger, $resultHandler);
@@ -151,21 +147,13 @@ class FixIsStreamable extends AbstractBatchProcessor
             return Result::runtimeFailure('Could not remux the file')->withCause($remuxResult);
         }
 
+        // The rebuilt file is a temporary output that no library lists, so it is read from the
+        // disk. Its stored MediaInfo does not exist, and asking for it would log an error.
         $tempFile = $this->remuxProcessorResolver->resolveTempFile($remuxProcessor);
-        try {
-            $tempTaskRunFile = $this->taskRunFileFactory->createTaskRunFile($tempFile);
-        } catch (DependencyException|NotFoundException $e) {
-            return Result::dependencyFailure("Could not read the output file\n" . $e->getMessage());
-        }
-
-        $getTempMediaInfoResult = $this->mediainfoService->getMediaInfo($tempTaskRunFile)
+        $getTempMediaInfoResult = $this->mediainfoService->getMediaInfoForPathInMemory($tempFile)
             ->log($this->resultHandler, __METHOD__);
         if ($getTempMediaInfoResult->isFailure()) {
-            $getTempMediaInfoResult = $this->mediainfoService->getMediaInfoForPathInMemory($tempFile)
-                ->log($this->resultHandler, __METHOD__);
-            if ($getTempMediaInfoResult->isFailure()) {
-                return Result::runtimeFailure('Could not read the output file')->withCause($getTempMediaInfoResult);
-            }
+            return Result::runtimeFailure('Could not read the output file')->withCause($getTempMediaInfoResult);
         }
         /** @var MediaInfoRecord $tempMediaInfo */
         $tempMediaInfo = $getTempMediaInfoResult->getValue();

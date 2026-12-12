@@ -73,7 +73,7 @@ final class SpyLogger implements LoggerInterface
     }
 
     /** @param string|string[] $message */
-    public function log(LogLevel $level, string|array $message, ?string $category = null, ?string $origin = null, ?string $subtype = null): void
+    public function log(LogLevel $level, string|array $message, ?string $category = null, ?string $origin = null, ?string $subtype = null, ?\App\Core\Logging\EventChain $chain = null): void
     {
         $this->entries[] = [
             'level' => $level,

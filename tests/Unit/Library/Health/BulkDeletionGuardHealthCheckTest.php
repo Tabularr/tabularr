@@ -13,6 +13,7 @@ use App\Core\Utils\SettingsPath;
 use App\Library\Cleanup\HeldConfigRemoval;
 use App\Library\Health\BulkDeletionGuardHealthCheck;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /**
  * The half of the refusal that makes it usable.
@@ -23,6 +24,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class BulkDeletionGuardHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     public function testNothingIsReportedWhenNoSyncHasBeenRefused(): void
     {
         self::assertSame([], $this->check([])->issues());
@@ -78,23 +81,37 @@ final class BulkDeletionGuardHealthCheckTest extends TestCase
         ])->issues());
     }
 
-    /** Half a record cannot be described, so it is not reported as half a fault. */
-    public function testAPartialRecordIsNotReported(): void
+    /**
+     * Half a record, a count without its live total, is what a start stopped between the two writes
+     * leaves. It holds the libraries, so it is a hold with its two answers rather than a check that
+     * could not read, and the message gives the count it has and no share.
+     */
+    public function testAPartialRecordIsAHoldThatNamesItsCountAndBothAnswers(): void
     {
-        self::assertSame([], $this->check(['config_sync.blocked_affected' => 136787])->issues());
+        $issues = $this->check(['config_sync.blocked_affected' => 136787])->issues();
+
+        self::assertCount(1, $issues);
+        self::assertSame(BulkDeletionGuardHealthCheck::KEY, $issues[0]->key);
+        self::assertSame(HealthSeverity::Warning, $issues[0]->severity);
+        self::assertSame('Libraries are on hold, because config.json would remove libraries', $issues[0]->title);
+        self::assertStringContainsString('would take 136,787 indexed files out of the Media Table, so nothing was changed.', $issues[0]->message);
+        self::assertStringContainsString('so it does not know how many files your libraries hold.', $issues[0]->message);
+        self::assertStringContainsString('page, press Remove Held Libraries when the libraries were taken out of config.json on purpose, or press Keep Held Libraries when config.json is wrong', $issues[0]->message);
+        self::assertStringContainsString('Either answer ends the hold.', $issues[0]->message);
+        self::assertStringNotContainsString('%', $issues[0]->message);
+        self::assertSame('/settings/status#health', $issues[0]->actionUrl);
     }
 
     /**
-     * "I could not tell" is not a fault to report, the HealthCheck contract, and a check
-     * that reported its own read failure would make the health list the thing needing
-     * debugging.
+     * A hold record that does not read keeps Settings, Status from saying that no problem was
+     * detected, because nobody knows then whether libraries are on hold.
      */
-    public function testAnUnreadableSettingsStoreReportsNothing(): void
+    public function testAnUnreadableSettingsStoreIsNotChecked(): void
     {
         $settings = self::createStub(AppSettingsRepository::class);
         $settings->method('getByKey')->willReturn(Result::databaseFailure('app_settings unreadable'));
 
-        self::assertSame([], $this->checkOver($settings)->issues());
+        self::assertNotChecked($this->checkOver($settings)->issues(), BulkDeletionGuardHealthCheck::KEY);
     }
 
     /** @param array<string, int> $stored */

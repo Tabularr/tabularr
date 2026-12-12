@@ -15,6 +15,8 @@ use App\Core\Process\ToolAvailability;
 use App\Core\Process\ToolIdentityCheck;
 use App\Core\Process\ToolLocator;
 use App\Core\Process\ToolPathSettings;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\SystemMonotonicClock;
 use Tests\Support\Logging\SpyLogger;
 
 /**
@@ -51,15 +53,19 @@ final class ToolAvailabilityFactory
      * config.json, or a test could configure a path the probe never sees.
      *
      * The identity check trusts every program unless a test passes one, because most tests
-     * stand a script in for a tool and assert what the app does with it.
+     * stand a script in for a tool and assert what the app does with it. A test that changes a
+     * program's file after asking about it passes a clock it moves past
+     * {@see \App\Config\SettingsRegistry::TOOL_FILES_CHECK_SECONDS}, because what the locator
+     * read of the files stands that long.
      */
     public static function over(
         ToolPathSettings $settings,
         ?ManagedToolLocations $managedTools = null,
         ?ToolIdentityCheck $identity = null,
+        MonotonicClock $clock = new SystemMonotonicClock(),
     ): ToolAvailability {
         return new ToolAvailability(
-            new ToolLocator($settings, $managedTools ?? ManagedTools::none(), []),
+            new ToolLocator($settings, $managedTools ?? ManagedTools::none(), [], $clock),
             $settings,
             self::cache(),
             $identity ?? new TrustingToolIdentityCheck(),

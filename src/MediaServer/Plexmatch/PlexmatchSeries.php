@@ -27,12 +27,22 @@ final readonly class PlexmatchSeries
          * @var array<string, int>
          */
         public array $shownWrong = [],
+        /**
+         * How many of its other files each media server holds that Tabularr cannot tell, because no
+         * match proves which episode the file holds, by the key of the server's connection.
+         *
+         * @var array<string, int>
+         */
+        public array $notKnown = [],
     ) {}
 
-    /** @param array<string, int> $shownWrong */
-    public function withShownWrong(array $shownWrong): self
+    /**
+     * @param array<string, int> $shownWrong
+     * @param array<string, int> $notKnown
+     */
+    public function withShownWrong(array $shownWrong, array $notKnown = []): self
     {
-        return clone($this, ['shownWrong' => $shownWrong]);
+        return clone($this, ['shownWrong' => $shownWrong, 'notKnown' => $notKnown]);
     }
 
     /** @param array<string, mixed> $row */

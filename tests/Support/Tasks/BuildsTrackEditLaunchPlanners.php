@@ -24,23 +24,25 @@ use Tests\Support\TrackRecipes;
 /**
  * A real {@see TrackEditLaunchPlanner} over stubbed repositories, for a test of a launch that
  * reaches the planner but plans no file of its own, such as a delayed launch that leaves its plan
- * to the start of the run.
+ * to the start of the run, or one that plans from the MediaInfo the test's repository answers with.
  */
 trait BuildsTrackEditLaunchPlanners
 {
-    private function trackEditLaunchPlanner(MediaFileRepository $mediaFiles, SpyLogger $logger): TrackEditLaunchPlanner
+    private function trackEditLaunchPlanner(MediaFileRepository $mediaFiles, SpyLogger $logger, ?MediaInfoRepository $mediainfo = null, ?MediaInfoService $mediainfoService = null): TrackEditLaunchPlanner
     {
         $recipes = new TrackRecipes();
         $normalizer = new TrackLanguageNormalizer(new LanguageUtils());
         $snapshots = new TrackSnapshotService($normalizer);
-        $mediainfoService = self::createStub(MediaInfoService::class);
-        $mediainfoService->method('bringStoredUpToDate')->willReturn(Result::successWithBool(false));
+        if ($mediainfoService === null) {
+            $mediainfoService = self::createStub(MediaInfoService::class);
+            $mediainfoService->method('bringStoredUpToDate')->willReturn(Result::successWithBool(false));
+        }
         $compiler = $recipes->compiler();
 
         return new TrackEditLaunchPlanner(
             $mediaFiles,
             self::createStub(MediaFileScopeRepository::class),
-            self::createStub(MediaInfoRepository::class),
+            $mediainfo ?? StoredDetailedReads::on(self::createStub(MediaInfoRepository::class)),
             $mediainfoService,
             self::createStub(LiveFileRegistrar::class),
             self::createStub(TitlePathResolver::class),

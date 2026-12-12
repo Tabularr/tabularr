@@ -79,7 +79,7 @@ A fourth area, *Compare Providers*, lists where TMDB and TVDB disagree about you
 - Teal waits for you to decide.
 - Gray needs nothing from you.
 
-A card with nothing waiting says *Nothing waiting*. Under its counts, a bar shows how much of the area is right, with a sentence such as “46,521 of 46,605 titles have every match they need.” The card's button opens the area. The card of *Compare Providers* comes after the three steps, with a dashed circle in place of a step number, and counts in gray what each of its views lists for each site.
+A card with nothing waiting says *Nothing waiting*. Under its counts, a bar shows how much of the area is right, with a sentence such as “46,521 of 46,605 titles have every match they need.” The card of *Media Server Matching* has no bar, because Tabularr cannot tell for every episode that a server shows it right, and its sentence counts the episodes your media servers show as the wrong episode or as no episode instead, such as “Your media servers show 84 of their 46,605 episodes as the wrong episode or as no episode.” Each server counts its own episodes, so a file two servers hold counts once on each, and the count includes the files you hid, because the sentence says what the servers show. The card's button opens the area. The card of *Compare Providers* comes after the three steps, with a dashed circle in place of a step number, and counts in gray what each of its views lists for each site.
 
 You can open the areas in any order, but work on an earlier one often clears work on a later one. A series that gets its match under *Title Matching* can be checked under *Episode Matching* and *Media Server Matching*, and the order with every file at the same episode number that you find under *Episode Matching* is often the order a media server should show the series in. So the overview suggests the first area that has something waiting, in the order *Title Matching*, *Episode Matching*, and *Media Server Matching*. The *Suggested* box at the top says what to do first there, such as “Choose a match for the 28 titles that Tabularr could not match by itself,” and ends with a button that opens the view it names and is named after it, such as “*Open Title: No Match*” in that example. The area's card is marked *Suggested*. The same box, with its button, shows at the top of the other views of that area, but not on the view it names, where it would only repeat the view's own heading. While nothing waits anywhere, the overview says so and suggests nothing.
 
@@ -143,7 +143,7 @@ Each view is named by a short term for the state of what it lists, and the term 
 |---|---|
 | *No Match* | A media server shows some files of the series as the wrong episode, or as no episode. The page has two halves, Wrong Order and No Perfect Match. |
 | *Wrong Order* | The server shows the series in an order that does not match every file, and it offers another order that matches every file. |
-| *No Perfect Match* | The order the server shows the series in matches every file already, no order the server offers matches every file, or the server shows only specials wrong. |
+| *No Perfect Match* | The order the server shows the series in matches every file already, no order the server offers matches every file, the server shows only specials wrong, or Tabularr has not read which order the server shows the series in yet. |
 
 ### Compare Providers, or Compare
 
@@ -346,14 +346,14 @@ Each of those signals gets a percentage of its own, which the *Details* table sh
 A signal that has no value on either side is left out with its weight, so it neither helps nor hurts. A movie has no seasons, so its candidates never list a Seasons signal. A movie whose files name no audio language is scored on the other five signals, and a candidate's seasons and runtime count only when Tabularr read its details, which it does for the three candidates that score highest on the rest. For example, a candidate whose name scores 92%, whose year is one year off, and which the provider answered first, with nothing else known, scores 45 × 92% + 20 × 60% + 5 × 100% out of 70, which is 83%.
 
 <!-- fold What is a weighted mean? -->
-A plain mean adds the percentages and divides by how many there are, so every signal counts the same. A weighted mean first multiplies each percentage by how much its signal counts, adds those, and divides by the sum of the weights that were used. The name counts 45 and the provider's order counts 5, so a name that fits moves the score nine times as far as a first place in the provider's answer.
+A plain mean adds the percentages and divides by how many there are, so every signal counts the same. A weighted mean first multiplies each percentage by how much its signal counts, adds those, and divides by the sum of the weights that were used. The name counts 45 and the provider's order counts 5, so a name that matches moves the score nine times as far as a first place in the provider's answer.
 <!-- /fold -->
 
 A candidate is a clear winner, and is matched without you, only when all three of these hold:
 
 - Its score is at least 85%.
 - Its score is at least 10 points above the second candidate's. A candidate that is the only one leads by its whole score.
-- Its name scores at least 90%, whatever its score. Another title of a similar name can fit the year, the runtime, and the seasons as well, and only the name tells the two apart, so a candidate whose name is not close waits for you even with a high score.
+- Its name scores at least 90%, whatever its score. Another title of a similar name can match the year, the runtime, and the seasons as well, and only the name tells the two apart, so a candidate whose name is not close waits for you even with a high score.
 
 A clear winner also needs a name close to the folder's. A candidate whose name has the same words in another order, such as “Man Bites Dog” for a folder named `Dog Bites Man (1992)`, waits for you, because one word moved can name another title. Two parts of the name swapped around a colon, as in “Jason Lives: Friday the 13th Part VI”, and two neighboring words swapped still match. A candidate found only once a country tag such as `(US)` was cut from the folder's name waits for you too, unless its name is exactly the rest, because the tag is often what tells two shows of the same name apart.
 

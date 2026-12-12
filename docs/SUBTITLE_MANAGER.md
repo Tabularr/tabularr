@@ -243,8 +243,45 @@ refuses is listed under "Can't be processed" with the gate's reason.
   `CueTextTransformer::withRepairedBraces()` turns a brace that opens no ASS tag into the bracket
   that closes it, or removes it with its words kept, and closes an ASS tag left open right after
   its codes, and `withoutNewDashRows()` drops a line a repair left holding only a dialogue dash.
+  It reads only the code names a player knows, so a word that touches a code with no number in
+  its value, as the Hello of `{\kfHello` does, stays a word, and a font's or a style's name after
+  `\fn` or `\r` runs up to a space, as a player reads it in a closed block. A code whose name
+  holds a number, such as the color `\1c&HFFFFFF&` or the transparency `\4a&H00&`, is a code, a
+  transform that holds a clip keeps its parentheses, and a code the cue ends inside, as the cut
+  `{\pos(320,`, is closed at the end of the cue. The repair reads the rows of a cue apart only
+  outside override blocks, so a block that a wrap split over two rows, such as `{\pos(320,` with
+  `50)}` on the next row, or whose row break follows its brace, stays a block rather than losing its
+  braces and showing its codes.
+  A repair between two words keeps them apart, because a player draws a tag or an override block
+  with no width: the tag closed after a word keeps the space after its codes, as in
+  `now{\an8} go`, the tag closed between two words its codes touched gets a space after it, as
+  `1,000{\c&H00FF00&} Hello`, and a brace or an empty pair of brackets removed between two words,
+  even beside a tag, leaves a space.
+  A half-written tag, an `<i` or a `</i` with no `>` of its own, stays text a player shows:
+  every rule's change passes through `HalfWrittenTags::keep()`, as it passes through
+  `BracketBalance::keep()`, and a change that would join such a `<` and a later `>` into one tag,
+  as removing the underline tag of `</i <u>> Hello` would, leaves the cue as it was. The same guard
+  counts what override blocks and the codes of an override tag nothing closes hide, because those
+  codes end at the first space: a change that removes that space, as the restyle's spacing of
+  `{\i1 ...42` would, makes the number one of the codes, so the cue keeps its space.
   The restyle adds no bracket or parenthesis that such a stray brace pairs, as in `{Heyman]`,
   because `CueTextTransformer::strayBracePairs()` finds the brace and leaves it to that repair.
+  The restyle's spacing writes no space inside an override block or the codes of an override tag
+  nothing closes, because a space changes a code such as `{\pos(320,50)}` into text a player no
+  longer reads, so each spacing pattern passes through `OverrideCodes::skipping()`. The font tag
+  rule removes a tag that ends at its own `>`, so a bare `<font>` or a `<font` that no `>` of its
+  own closes never takes the words up to a later tag's `>` with it.
+  Two words that only markup and a space stand between stay apart, because a player shows the
+  space and not the markup: every change also passes through `WordsBesideMarkup::keep()`, which
+  refuses one that leaves more words touching an override block or a tag on both sides than the
+  cue had, as removing the space of `Hello{\an8} [laughs]` would, and it reads a number written
+  with a leading dot or an ellipsis, as `.5` and `...3:30` are, as a word. The rule that removes
+  the space inside brackets counts a brace only inside the block it opens or closes, because a
+  brace that pairs with no other is text, as in `Hello }{ world`, and the rule that removes a space
+  before punctuation keeps the space before a number with a leading dot, as in `a .45 caliber`.
+  The rule that moves a space out
+  of a tag runs before the one that removes spaces inside it, so the space of `Hello<i> world`
+  moves before the tag rather than going.
   `FixKeepsEveryWordTest` runs Fix over the subtitle fixtures and counts the words a player shows
   before and after each repair. Only Subtitle Cleaning, Remove Translator Notes, Remove Chinese
   Characters, and the options whose names say they remove text may remove words.
@@ -332,6 +369,16 @@ mapper lays them under a run's own options.
   such a cue is never wrapped, and New Subtitles counts it as a text error rather than a long
   line, because `SubtitleFixChecks` runs the fixer with the cleaner's text corrections and
   without its ad checks.
+- Remove Stray Cue Numbers, and Repair Text Errors' rule `FixRule::StrayCueNumber`, take away a
+  last row that holds only a number near the cue's own only when `StrayCueNumbers::inMostCues()`
+  finds such a row in at least half of the subtitle's cues, and in two at least. A writer that
+  repeats each cue's number below its text does so in every cue, and a missing blank line before
+  the next cue's number never leaves the number in the text, because the parser ends a cue at the
+  next timing line. A number below one cue's text among many is a count or a score a player shows,
+  so it stays. The cleaner allows a number within 2 of the cue's index, the fixer within 5.
+- A line break code takes the spaces beside it, so `Hello\N there` becomes two rows with no space
+  at the start of the second, and Wrap Long Lines drops a part of a row that holds only spaces,
+  because a part with no letters measures zero after trimming.
 - The VTT and SRT conversions and the SRT trimmer run every correction, and the Convert
   preview does the same. ASS to SRT runs none.
 - The patterns live in `src/MediaProcessing/Subtitles/Cleaning/SubtitleCleanerRegex.php`,
@@ -537,6 +584,33 @@ another part's line comes after, and the offset and factor ranges above.
 - `SpeechAligner` hands its answer over as such parts, one for each piece of the subtitle that
   moves alike, through `SpeechAlignment::change()`, which Sync to Audio and the method Against the
   Audio of both sync tasks write.
+- Every check against the audio, the one whose verdict New Subtitles shows (`SpeechChecks::settle()`)
+  and the one a person's task asks for through `SpeechChecks::checkCues()`, whose change Sync to Audio
+  writes, lines up only the cues that overlap no other cue in time, which
+  `SpeechAligner::overlapping()` finds, because a plain subtitle shows a sign or a song beside the
+  dialogue in a cue that overlaps it, and leaves an answer as no change only within
+  `SpeechAligner::VERDICT_UNCHANGED_MS`, 250 ms. A subtitle in sync measures up to about 200 ms
+  early, because the fine step puts a line on the onset of the speech, and one moved by a quarter of
+  a second late or by half a second either way at least about 270 ms, so the check shows the first
+  in sync and the second late or early, and Sync to Audio moves every subtitle the row shows early or
+  late. A subtitle less than a quarter of a second early measures inside the window, so it reads in
+  sync and the sync leaves it as it is, which `SpeechCheckWords::syncLeavesIt()` adds to the green
+  check's tooltip. An ASS `Comment:` event, which no player shows (`Cue::$shown`), is no spoken line
+  either. The proof on real episodes is in the private
+  `verify/session-555-after-0-2-0-task-fixes-2026-12-12` "Item 1".
+- A subtitle in which fewer than `SpeechAligner::MIN_SPOKEN_LINES` cues overlap no other is no
+  subtitle of signs beside the dialogue but one whose every line shares time with another, such as a
+  subtitle in two languages, one that keeps each original line as a Comment event, or one with a
+  credit over the whole video. Its lines are read by `SpeechAligner::sharingTimeWithAll()` instead:
+  cues with the same start and end are one line, a cue over more than two others is left out without
+  setting the rest aside, two cues share time only when it is more than half of the shorter one, and
+  each line ends where the next one starts. A subtitle that holds each line on screen until the next,
+  across the silences, still reads too unclearly to line up and is left as it is.
+- A line that is no spoken line, such as a sign, a song, or a Comment event, takes the part of the
+  spoken line nearest it in time (`SpeechSearch::ownersByTime()`), and is taken out only when the
+  spoken lines on both sides of it in time are, because an ASS subtitle lists its typeset signs
+  apart from its dialogue, and the next spoken line in the file can be minutes away from the sign.
+  A subtitle of two discs keeps the order of the file for this, because its times start again.
 
 - A line that no part covers is taken out, unless Keep Every Line placed it as a line of its own
   after the line before it (`SubtitleSyncChange::keeping()`, `isPlaced()`). It starts where the
@@ -545,6 +619,16 @@ another part's line comes after, and the offset and factor ranges above.
   itself starts after the next part's first line, and then the placed line still waits for it. `takenOut()` lists the
   numbers a change takes out, and `SubtitleRetiming::$takenOut` the numbers a retime took out,
   which count among its removed cues.
+- A line the change would end at or before the start of the video, in milliseconds or in the
+  hundredths ASS writes, is taken out too, as Basic Sync takes it out, and
+  `SubtitleSyncChange::takenOutOf()` lists it with the lines no part covers. Keep Every Line, or a
+  person's Keep, holds it at the start for its own length (`keeping()`, `isHeldAtStart()`), so a
+  sync that moves an episode's first lines, such as the Comment events that mark its chapters at
+  0:00, earlier than the video starts takes none of them out. A held line makes no join, so no line
+  of an earlier part ends where it starts, and an SRT or WebVTT file is written in the order its
+  cues start whenever a held line starts before a line above it. The step offers Keep for such a
+  line as `can_hold`, whose tooltip says it is kept at the start. Offset and Speed has no Keep Every
+  Line, so its offset still removes a cue that would end before the video starts.
 - `SpeechJoins::inOrder()` mends the parts `SpeechAligner` answers with: where two neighboring
   parts cross, the few lines of one part on the wrong side of the join move to the other part,
   never across a disc break, and no line is taken out.
@@ -564,6 +648,15 @@ another part's line comes after, and the offset and factor ranges above.
   matches its key before it asks for a profile, so no video is read again for a check that nothing
   shows. Read Audio for Subtitle Checks takes batch after batch of `SpeechChecks::RUN_BATCH` checks
   while each batch settles a full one, so such a backlog is checked in one run.
+- A check is settled once and kept until its subtitle or its video changes, so a change to how a
+  check reads or judges the lines leaves every kept check with the old rule's verdict, such as a
+  green check on a subtitle the new rule reads early. Such a change comes with a runtime step that
+  sets every kept check to wait again. `R114KeptSpeechChecksMeetTodaysRules` does it for the
+  verdict that lines up only the spoken lines within a quarter of a second, for ASS Comment events,
+  and for subtitles whose every line shares time with another: every kept check waits with the audio
+  track and the speeds it tried, a check of a video that is gone or changed is taken away, and every
+  New Subtitles row of a kept check is read again, all in one transaction. A waiting check shows no
+  green check, and the rows wait for Read Audio for Subtitle Checks as a new subtitle does.
 - `SubtitleRetimer` moves each line by its own part, and an ASS event's override lengths by its
   part's factor. A line of one part that would run past the earliest start of a later part ends
   there, so the written file never overlaps a join. A line that would still start at or before a
@@ -691,7 +784,7 @@ hash is the key the caller gives the track's content.
 | Split Multi-Episode Files installs a part's subtitle, cut from a subtitle file beside the original | `subtitleCut($fromFileId, $partFileId)`, through `TaskSubtitleCheckFollower` from the `IndependentAdded` fact that names the file it was cut from | Gives the part the row of the subtitle it was cut from: a checked or waiting row waits with the reason `VideoCut`, an ignored one stays ignored, and a subtitle the page never held is listed as new when the settings keep its language. |
 | A person marks rows on the page, or chooses Still Fits the Video | `markChecked($ids, $kind)` | Reads each subtitle file again and records the check on the video it belongs to now, so the check holds the content the person looked at. |
 | Tabularr writes a new version of a subtitle file | `subtitleRewritten($oldId, $newId, $how)` | `SubtitleRewrite::TimingKept`, such as a cleaning that only removes lines, carries the check. `TimingChanged`, such as Retime Subtitle Files, or Basic Sync and Sync to Audio in Edit Subtitles, puts a checked subtitle back on the list and leaves one that waits waiting, because only a person marks a subtitle as checked. The row takes the hash of the new content either way, so the page reads the subtitle's alerts again as it is after the change. A subtitle the page did not hold stays off it, because the page lists the subtitles that arrive and those changed from outside Tabularr, and a change Tabularr made is neither. |
-| Tabularr makes a new video from another | `videoRewritten($oldId, $newId, $how)` | `VideoRewrite::TimingKept`, such as Edit Tracks, a remux, or a conversion that keeps the frame rate, carries every check on the old video to the new one. `Cut`, a task that cuts, splits, or joins, puts the checked subtitles of the old and the new video back on the list. A media item with one live video has every subtitle put back, and one with several versions only the subtitles named after the cut version, which are the files in its folder whose names start with its name. |
+| Tabularr makes a new video from another | `videoRewritten($oldId, $newId, $how)` | `VideoRewrite::TimingKept`, such as Edit Tracks, a remux, or a conversion that keeps the frame rate, carries every check on the old video to the new one. `Cut`, a task that cuts, splits, or joins, puts the checked subtitles of the old and the new video back on the list. A media item with one live video has every subtitle put back, and one with several versions only the subtitles named after the cut version, which are the files in its folder whose names start with its name. A subtitle of the cut video that still waits, and that nobody ignored, is listed again as `videoArrived()` lists one, so Read New Subtitles reads it under the cut video. |
 | A scan finds a video for a media item | `videoArrived($videoFileId)` | Puts every checked subtitle of the item back on the list whose check is not on this video's content, with the reason `VideoChanged`, which offers Still Fits the Video. When the item has several live videos, such as two versions of a film, only the subtitles named after the arrived video are put back, so a second version leaves the checked subtitles of the first alone. A subtitle of the video that still waits, and that nobody ignored, keeps its reason and is listed again at the time of the scan (`NewSubtitleRow::listedAgain()`), so the alerts kept from the old video no longer hold and Read New Subtitles reads it, and asks for its check against the audio, under the new video. |
 | Tabularr embeds a subtitle file into a video | `subtitleEmbedded($subtitleFileId, $newVideoFileId, $trackNumber, $trackHash)` | Moves the subtitle's row and its check into the new track. |
 | Tabularr embeds a subtitle file it knows by content | `contentEmbedded($subtitleHash, $newVideoFileId, $trackNumber, $trackHash)` | Finds the media item's file row with that content and calls `subtitleEmbedded()`. A content the page holds no file of is an existing subtitle the page never listed, so nothing is listed. |
@@ -800,7 +893,12 @@ and an open New Subtitles page draws the page it shows again when the event carr
 any status, with no row checked and no row just crossed out, because drawing it again would lose them.
 It keeps the keyboard focus on the control of the same row, or of the row that took that row's
 place, because the swap removes the focused button, and it keeps the line an action wrote above
-the list. It waits while an action of the page itself is on its way, because the hub's event for
+the list. A row drawn again on its own, out of band, as a live update and a row's own buttons
+draw it, keeps the focus the same way through `keepRowFocus()` and `restoreRowFocus()`, and the
+strip of Edit Subtitles, which a live update and its own buttons draw again whole, keeps it on the
+control in the same place through `keepStripFocus()` and `restoreStripFocus()`, because HTMX
+puts the focus back only on a control with an ID, which none of these buttons has, and neither
+scrolls the page. It waits while an action of the page itself is on its way, because the hub's event for
 that action can arrive before the action's answer, and a redraw sent then would land after the
 answer and wipe the rows and the line it drew. A row a mark of this tab crossed out carries
 `data-just-marked`, because every row of Checked is drawn crossed out as well.
@@ -855,6 +953,10 @@ alerts are known when `runtime.cache_new_subtitle_alerts`, runtime step R104, ke
 `SubtitleRowFacts` the row draws. A row listed again, such as a checked subtitle that waits again,
 changes its `listed_at`, and a subtitle rewritten in place changes its hash, so its kept kinds no
 longer count, and an update that changes the rules key reads every row again.
+`R113NewSubtitlesReadAgainForTheirAudioCheck` takes every kept row away once, so every row is
+read again under the rule that a row the audio has not checked is Audio Not Checked, with a
+comparison that uses only a reference the audio found in sync, and while Check New Subtitles
+Against the Audio is For Every New Subtitle the read asks for the row's own check.
 
 `ReadNewSubtitlesDuty`, a duty of the background runner, starts the task, whatever listed the
 subtitle: a scan, the folder watcher, a subtitle manager, a task, or List Existing Subtitles. Every
@@ -919,7 +1021,9 @@ alone, because counts of 0 would say no row holds a kind when nobody knows.
 | `no_language_tag` | The `language` fact as a note |
 | `video_changed` | A `reason_kind` that is not `new` |
 | `not_read` | A pending fact, `not_read`, `no_cues`, `unreadable`, or `no_video_length`, and a row whose kinds are not kept |
-| `no_alerts` | A row of `NewSubtitleAlerts::isQuiet()`, the green check, which a row whose check against the audio waits is not, because the check may still find a change |
+| `audio_not_checked` | A row with no check against the audio, which draws Audio not checked in the muted color with why in its tooltip and offers Check Against Audio, or whose check waits |
+| `not_all_checked` | A `not_all_checked` fact of `SubtitleRowFacts`: the cleaner did not run, as on a track whose text is not read yet, an image subtitle, or a WebVTT file, or the language verdict is Undetermined or Unchecked, drawn muted as Not all checked, Language unclear, or Language not checked |
+| `no_alerts` | A row of `NewSubtitleAlerts::isQuiet()`, the green check, which says that every check ran and found nothing, so a row the audio has not checked, or whose check waits, is not, and neither is one of `not_all_checked` |
 
 ### Mark as Checked of a large selection
 
@@ -1117,8 +1221,15 @@ because the timing fact already says why.
 A track inside a video is measured from what MediaInfo read of it, which
 `NewSubtitleDetailsRepository::trackReadings()` reads for the page's videos: its cue count, the
 `element_count` or the `frame_count`, and its length, which MediaInfo counts from the first cue
-to the end of the last. A track MediaInfo counted no cue in says "No cues", and the cleaner is
-never run on a track. MediaInfo reads no time for the first cue, so a length that is short can
+to the end of the last. A track MediaInfo counted no cue in says "No cues". A text track
+measured this way has had neither the cleaner, nor the checks of `SubtitleFixChecks`, nor the
+language check, so its row shows the muted Not all checked of `NewSubtitleRows::TRACK_NOT_CLEANED`
+in place of the green check until its text is read. `readMissing()` reads the text of every text
+track from a video the cache has extracted already, with `EmbeddedTrackCueFacts::read()` and
+`$startsExtraction` off, so it never starts a read of the video for this, and the check against
+the audio of the track extracts it: `SpeechCheckFollowUp` reads the row again when the check
+ends, which then finds the text. An image track holds no text, so its row says why with
+`IMAGE_NOT_CHECKED` and never shows the green check. MediaInfo reads no time for the first cue, so a length that is short can
 mean a first cue that comes late as well as cues that stop early. A track whose length is under
 half the video's, or that has no length, therefore has its own cues read before its row says
 where they stop, as `NewSubtitleRows::readsTrackCues()` decides:
@@ -1126,7 +1237,9 @@ where they stop, as `NewSubtitleRows::readsTrackCues()` decides:
 - The page draws such a track as "Not read yet" until its cues are kept, and the request that
   follows the page, `NewSubtitleRows::readMissing()`, reads them through
   `EmbeddedTrackCueFacts`, which reads the embedded text cache that Edit Subtitles' preview
-  reads, and keeps them with `keep()` under the row's subtitle hash.
+  reads, and keeps them with `keep()` under the row's subtitle hash. A text track's file goes
+  through `SubtitleContentFactsReader::read()`, as a subtitle file's bytes do, so the cleaner,
+  the text checks, and the language check run on it in the same read.
 - The cache answers at once for a video it extracted before. Otherwise it starts one extraction
   of the video in a detached worker and answers pending, and the row names the subscribe
   address of `MercureTopics::embeddedText()` in `data-facts-wait`, so the page asks for the row
@@ -1248,7 +1361,14 @@ subtitle key and the video, with the video's size and modification time, so a re
 compared again. The reference is, in order, a text track of the video whose analysis is kept, a
 subtitle file beside the video that `CueListLoader` can read, a PGS track whose analysis holds
 its timing, and then a track not extracted yet, text before PGS, whose
-`EmbeddedTextCache::lookup()` starts the worker and answers `Waiting`. Within each tier a
+`EmbeddedTextCache::lookup()` starts the worker and answers `Waiting`. Each of them is a reference
+only once a check against the speech found it in sync, `SpeechCheckKind::InSync`, because two
+subtitles off by the same amount line up with each other: `inSyncReferences()` reads the kept
+checks, a file by its path and stamp, and while the setting is For Every New Subtitle asks for the
+check of a text reference that has none, which is passed over meanwhile. A PGS track has no text
+whose times a check reads, so it is never one. Without a checked reference the answer is
+`NoReference`, and the subtitle's own check decides. `RULES_KEY` 6 made every answer of an
+unchecked reference again. Within each tier a
 subtitle in the row's language comes first, then one neither forced nor for the hearing impaired,
 then the one with the most cues, and a commentary is never used. A text reference with so few
 lines beside the row that `SubtitleLineCoverage::mayBeForced()` holds counts only when the row lines

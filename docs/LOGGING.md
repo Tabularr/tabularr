@@ -207,6 +207,16 @@ There are two feeders and no others.
   `ConnectionFailure::requestLine()` ends with, its method, its address, and the transfer
   library's or the service's words, so the row says each fact once and the request stays in the
   log file.
+- One cause chain is one row. `ResultHandler` gives each Result it logs at warning or error a key,
+  and a Result that carries such a Result as its cause, through `withCause()`, names that key in the
+  `EventChain` of its own line. `EventBuffer` then puts the new row in the place of the cause's: a
+  buffered entry goes, or counts one occurrence fewer when it had coalesced repeats, and a row an
+  earlier flush stored is turned into the new one by the next flush, keeping its row ID and its time,
+  or counts one fewer when it had repeats. The row keeps the outermost line's words, which name
+  every cause, and its origin, while every layer's own line stays in the log files. A cause whose
+  outer Result is logged below warning keeps its row, because nothing takes its place. A row
+  answers only to its own key and a stored row is folded once, so two faults that carry the same
+  cause, as each file's failure carries the one failure a run kept, keep a row each.
 
 `EventBuffer` holds entries in memory and does no I/O, so recording an event never takes
 down the work being recorded. It caps at `EventBuffer::BUFFER_CAP` entries, and past the cap

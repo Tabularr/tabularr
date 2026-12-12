@@ -12,6 +12,12 @@ namespace App\MetadataProvider\EpisodeRename;
  */
 final readonly class SeriesRenamePlan
 {
+    /** The same plan, stopped as `$stop` says, so no file of it is renamed. */
+    public function withStop(SeriesRenameStop $stop): self
+    {
+        return clone($this, ['stop' => $stop]);
+    }
+
     /**
      * @param array<string, EpisodeRenameFile> $files By path.
      * @param list<string> $moves Paths of $files.

@@ -29,6 +29,7 @@ use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Speech\SpeechCheckExamples;
+use Tests\Support\Subtitles\SubtitleTextLanguages;
 
 /**
  * The tooltip of each button of a New Subtitles row, Review, Checked, Move to Trash, Delete and
@@ -70,7 +71,7 @@ final class NewSubtitleButtonTooltipsTest extends TestCase
         $listing = new NewSubtitleListing(8, 108, null, 'Show - S01E08.en.srt', '/media/tv/Show/Show - S01E08.en.srt', NewSubtitleSource::Scan, NewSubtitleReason::VideoChanged, '2026-11-28 10:00:00', null, 1, 'Show', 2020, 'series', 1, 8);
         $download = new SubtitleDownloadRecord('hash', SubtitleDownloadOutcome::Found, 'opensubtitlescom', 91.67, [], [], SubtitleDownloadAction::Downloaded, 1, '2026-11-30 10:00:00', null, 2, 'bazarr');
         $comparison = SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, 2_300, SubtitleSpeed::None, 412, 450, 430, 0.85), 'English (track 2)', 'track:text:order:2', 5);
-        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::VideoChanged, SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, 2_522_000, 0, '', ''), 2_580_000, 23.976, comparison: $comparison));
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::VideoChanged, SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, 2_522_000, 0, '', ''), 2_580_000, 23.976, comparison: $comparison, language: SubtitleTextLanguages::english()));
         $synced = new SubtitleManagerRequest(3, 8, 108, SubtitleManagerRequestAction::Resync, SubtitleManagerRequestState::Done, 1_764_000_000, 1_764_000_060, 'Bazarr synced this subtitle with the sound of its video.', 0, null, true);
         $row = static fn(NewSubtitlesView $status, ?SubtitleManagerRequest $request): string => self::render(self::ROW, ['pageRow' => new NewSubtitlePageRow(
             $listing,
@@ -127,7 +128,7 @@ final class NewSubtitleButtonTooltipsTest extends TestCase
     {
         $listing = new NewSubtitleListing(8, 108, null, 'Show - S01E08.en.srt', '/media/tv/Show/Show - S01E08.en.srt', NewSubtitleSource::Scan, NewSubtitleReason::New, '2026-11-28 10:00:00', null, 1, 'Show', 2020, 'series', 1, 8);
         $download = new SubtitleDownloadRecord('hash', SubtitleDownloadOutcome::Found, 'opensubtitlescom', 91.67, [], [], SubtitleDownloadAction::Downloaded, 1, '2026-11-30 10:00:00', null, 2, 'bazarr');
-        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, 2_522_000, 0, '', ''), 2_580_000, 23.976), $speech);
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, 2_522_000, 0, '', ''), 2_580_000, 23.976, language: SubtitleTextLanguages::english()), $speech);
 
         return new NewSubtitlePageRow($listing, NewSubtitlesView::Waiting, '', 'en', 'English', false, false, false, '', '', $alerts, videoId: 30, download: $download, asksManager: SubtitleManagerOffer::offers($listing, $download), speech: $speech, offersSpeechCheck: $speech === null, managerConnected: true);
     }

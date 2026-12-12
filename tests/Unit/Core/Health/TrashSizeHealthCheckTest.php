@@ -12,6 +12,7 @@ use App\Core\Health\TrashSizeHealthCheck;
 use App\Core\Utils\ByteFormatter;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -24,6 +25,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  */
 final class TrashSizeHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
     use AssertsResults;
     use CreatesTemporaryDirectories;
 
@@ -77,12 +79,6 @@ final class TrashSizeHealthCheckTest extends TestCase
     }
 
     /**
-     * Never measured is NOT zero. A check that warned here would fire on every fresh
-     * install; one that treated it as 0 would stay silent forever on installs whose
-     * cleanup schedule is disabled. Silence is right. But only because the Status page
-     * says "not measured yet" in the same breath.
-     */
-    /**
      * Exactly at the threshold is not over it.
      *
      * The setting reads "warn above this size", and a row that fires the moment the trash
@@ -112,13 +108,64 @@ final class TrashSizeHealthCheckTest extends TestCase
         self::assertSame([], $this->check(-1)->issues());
     }
 
-    public function testAnUnmeasuredTrashDirectoryProducesNoWarningRatherThanAZeroReading(): void
+    /**
+     * Never measured is not zero, and it is not fine either: once a person set a warning size, a
+     * Trash folder nobody measured yet is a check that did not run, so Settings, Status says so
+     * rather than that no problem was detected, and points at Measure Now.
+     */
+    public function testAnUnmeasuredTrashDirectoryIsNotCheckedRatherThanAZeroReading(): void
     {
-        self::assertSame([], $this->check(thresholdGb: 1)->issues());
+        self::assertNotMeasuredYet($this->check(thresholdGb: 1)->issues());
 
         // ...and specifically not because it read a zero.
         $this->writeReport(bytes: 0);
         self::assertSame([], $this->check(thresholdGb: 1)->issues());
+    }
+
+    /** A report written before the Trash folder was measured holds no Trash row, which is no measurement of it either. */
+    public function testAReportWithoutTheTrashFolderIsNotChecked(): void
+    {
+        self::assertSucceeded((new DirectorySizeReport())->write([
+            ['key' => 'logs', 'label' => 'Logs', 'path' => '/data/logs', 'bytes' => 1, 'files' => 1, 'complete' => true],
+        ], time()));
+
+        self::assertNotMeasuredYet($this->check(thresholdGb: 1)->issues());
+    }
+
+    /** An empty report file is a write that did not finish, so it does not read, as a file cut short does not. */
+    public function testAnEmptyReportFileIsNotChecked(): void
+    {
+        file_put_contents(DirectorySizeReport::path(), '');
+
+        $issues = $this->check(thresholdGb: 1)->issues();
+        self::assertNotChecked($issues, 'trash.oversized');
+        self::assertSame('Could not check the size of the Trash folder', $issues[0]->title);
+    }
+
+    /**
+     * A measurement that stopped short, because the walk hit its entry budget or a Trash folder was
+     * not there, is a lower bound, so a figure under the warning size does not show that the Trash
+     * folder is under it.
+     */
+    public function testAnIncompleteMeasurementUnderTheThresholdIsNotChecked(): void
+    {
+        $this->writeReport(bytes: 20 * self::GB, complete: false);
+
+        $issues = $this->check(thresholdGb: 100)->issues();
+        self::assertNotChecked($issues, 'trash.oversized');
+        self::assertStringStartsWith('Tabularr could not read all of the Trash folder at its last measurement, so', $issues[0]->message);
+    }
+
+    /**
+     * A report that is there but does not read is no measurement, so the size is not known, and
+     * Settings, Status says it could not check it rather than that no problem was detected.
+     */
+    public function testAReportThatDoesNotReadIsNotChecked(): void
+    {
+        $this->writeReport(bytes: 0);
+        file_put_contents(DirectorySizeReport::path(), '{"directories": [');
+
+        self::assertNotChecked($this->check(thresholdGb: 1)->issues(), 'trash.oversized');
     }
 
     /**
@@ -134,6 +181,16 @@ final class TrashSizeHealthCheckTest extends TestCase
 
         self::assertCount(1, $issues);
         self::assertStringContainsString('at least', $issues[0]->message);
+    }
+
+    /** @param list<\App\Core\Health\HealthIssue> $issues */
+    private static function assertNotMeasuredYet(array $issues): void
+    {
+        self::assertCount(1, $issues);
+        self::assertSame(['trash.oversized.not_checked', HealthSeverity::NotChecked, 'Could not check the size of the Trash folder', '/settings/status#storage', 'Open Storage', false], [
+            $issues[0]->key, $issues[0]->severity, $issues[0]->title, $issues[0]->actionUrl, $issues[0]->actionLabel, $issues[0]->dismissable,
+        ]);
+        self::assertStringStartsWith('Tabularr has not measured the Trash folder yet, so it does not know whether', $issues[0]->message);
     }
 
     private function check(int $thresholdGb): TrashSizeHealthCheck
