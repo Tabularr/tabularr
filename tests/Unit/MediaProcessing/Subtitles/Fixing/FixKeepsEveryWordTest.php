@@ -265,6 +265,88 @@ final class FixKeepsEveryWordTest extends TestCase
         self::assertStringStartsWith($code, $fixed);
     }
 
+    /**
+     * An override block whose row break stands inside it, as a wrap at the comma of a position
+     * leaves it. A player hides the block across the break, and the repair of a brace nothing
+     * closes on its row broke it into `{\pos}(320,` and showed the values as words.
+     *
+     * @return iterable<string, array{string, string, bool}>
+     */
+    public static function overrideBlocksOverTwoRows(): iterable
+    {
+        $blocks = [
+            '{\\pos(320,' . "\n" . '50)}',
+            '{\\move(0,0,' . "\n" . '100,100)}',
+            '{\\clip(m 0 0 l 100' . "\n" . '0 100 100)}',
+            '{\\fade(255,0,255,' . "\n" . '0,100,200,300)}',
+            '{\\an8\\pos(320,50)' . "\n" . '\\fad(200,200)}',
+        ];
+        foreach ($blocks as $block) {
+            foreach ([false, true] as $restyle) {
+                $label = str_replace("\n", ' + row break + ', $block) . ($restyle ? ', with the restyle' : ', repairs only');
+                yield $label => [$block . 'Hello there, now.', $block, $restyle];
+            }
+        }
+    }
+
+    #[DataProvider('overrideBlocksOverTwoRows')]
+    public function testNoRepairOrRestyleBreaksAnOverrideBlockOverTwoRows(string $cue, string $block, bool $restyle): void
+    {
+        $fixed = implode("\n", $this->fixedCues([$cue], self::textOptions($restyle)));
+
+        self::assertStringContainsString($block, $fixed, $cue . ' => ' . $fixed);
+        self::assertSame([], self::lettersLost($fixed, $cue), $cue . ' => ' . $fixed);
+    }
+
+    /**
+     * An override tag nothing closes whose first code has a number in its name, as the colors and
+     * the transparencies `\1c` to `\4c` and `\1a` to `\4a` have. The repair took the brace for one
+     * that opens no tag and removed it, which left the codes on screen as text.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function overrideTagsWithANumberedCode(): iterable
+    {
+        yield 'a fourth color before words' => ['go {\\4a&H00& 1,000 now', 'go {\\4a&H00&}1,000 now'];
+        yield 'a first color at the start' => ['{\\1c&HFFFFFF& Hello there', '{\\1c&HFFFFFF&}Hello there'];
+        yield 'a second color with a transform' => ['{\\2c&H0000FF&\\t(0,500,\\frz360) Hello there', '{\\2c&H0000FF&\\t(0,500,\\frz360)}Hello there'];
+        yield 'a third transparency after a code' => ['Go {\\i1\\3a&H80& now', 'Go {\\i1\\3a&H80&}now'];
+    }
+
+    #[DataProvider('overrideTagsWithANumberedCode')]
+    public function testRepairTextErrorsClosesAnOverrideTagWhoseCodeHasANumberInItsName(string $cue, string $fixed): void
+    {
+        self::assertSame([$fixed], $this->fixedCues([$cue], self::textOptions(restyle: false)));
+    }
+
+    /**
+     * Two words a player shows apart, with only an override block or a tag standing between them
+     * and a space beside it. The restyle removed the space after an opening tag or before a
+     * bracket, which a player then shows with the words joined, as `007<i>007` or
+     * `Hello[laughs]`. Most cues are ones a fuzz of hostile cues found.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function wordsApartAcrossMarkup(): iterable
+    {
+        yield 'a block before an italic tag and a font tag' => ['007{\\4a&H00&}<I> <font color="red"> 007'];
+        yield 'a block before an italic tag' => ['Hello{\\an8}<i> world</i>'];
+        yield 'a block before a bracket' => ['Hello{\\an8} [laughs]'];
+        yield 'a block before a parenthesis' => ['Hello{\\an8} (laughs)'];
+        yield 'two codes, the first closed by nothing' => ['Speed{\\kf50\\clip(0,0,320,240) {\\t(\\fs40)}go now'];
+        yield 'a block before an italic tag and right-to-left words' => ['2.5{\\xshad2}<i> كيف there'];
+        yield 'a block before an italic tag and a bold tag' => ['Hello{\\i1}<i> </b> world'];
+        yield 'a code closed by nothing before a block' => ["x 1,000{\\t(0,500,\\frz360) {\\yshad2}1,000 now"];
+    }
+
+    #[DataProvider('wordsApartAcrossMarkup')]
+    public function testTheRestyleKeepsTwoWordsApartWhenOnlyMarkupStandsBetweenThem(string $cue): void
+    {
+        $fixed = implode("\n", $this->fixedCues([$cue], self::textOptions(restyle: true)));
+
+        self::assertCount(count(self::wordsApart($cue)), self::wordsApart($fixed), $cue . ' => ' . $fixed);
+    }
+
     public function testRestyleKeepsEveryRowOfARepeatedLine(): void
     {
         self::assertSame(['No! No! No!'], $this->fixedCues(["No!\nNo!\nNo!"], self::textOptions(restyle: true)));
@@ -371,6 +453,21 @@ final class FixKeepsEveryWordTest extends TestCase
         preg_match_all('/[\p{L}\p{N}]/u', mb_strtolower($text), $letters);
 
         return $letters[0];
+    }
+
+    /**
+     * The runs of text a player shows with a space between them, each holding a letter or a
+     * digit, in either case. An override block, the codes of an override tag nothing closes, and
+     * a tag take no width, and a line break code or a hard space parts two runs.
+     *
+     * @return list<string>
+     */
+    private static function wordsApart(string $markup): array
+    {
+        $text = (string) preg_replace(['/\{[^{}]*\}|\{\\\\[^\s{}]*|<\/?(?:[ibus]|font)(?:\s[^<>]*)?>/iu', '/\\\\[Nnh]/'], ['', ' '], $markup);
+        $runs = preg_split('/\s+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_values(array_filter($runs, static fn(string $run): bool => preg_match('/[\p{L}\p{N}]/u', $run) === 1));
     }
 
     /** How many rows of a cue's markup hold only a dialogue dash. */
