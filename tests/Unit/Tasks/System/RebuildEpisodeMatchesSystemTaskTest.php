@@ -43,7 +43,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
     /** @var list<string> */
     private array $lines = [];
 
-    /** Whether a library scan runs or waits, by the look the run takes before each step. */
+    /** @var \Closure(int): bool Whether a library scan runs or waits, by the look the run takes before each step. */
     private \Closure $scanning;
 
     private bool $cancel = false;
@@ -142,7 +142,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
         $this->lines = [];
         $rest = $this->runTask(new EpisodeMapBuilder($this->repository()), 1);
         self::assertSame('2 series were matched again, and 6 matches of 2 series changed.', $rest->message);
-        self::assertSame('Matching 2 series again.', $this->lines[0], 'The next run starts at the first series the last one left.');
+        self::assertSame(['Matching 2 series again.', 'Matched 1 of 2 series again.', 'Matched 2 of 2 series again.'], $this->lines, 'The next run starts at the first series the last one left.');
     }
 
     public function testStopEndsTheRunBeforeTheNextStep(): void
