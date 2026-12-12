@@ -458,6 +458,12 @@
     white-space: normal;
 }
 
+/* A server cell with files the server shows as the wrong episode is a link button, which lines up
+   its text as the column does, at the end, one line or two, as every other cell of the column. */
+.pm-seasons .pm-seasons__plex [data-server-shows] {
+    text-align: inherit;
+}
+
 /* Used By: the icons of the apps that use a row's order, side by side in one order, Tabularr, the
    media manager, then the media servers, with no gap kept for an app that uses another order. The
    heading and the icons are centered, and the column is as wide as the icons of its widest row,
