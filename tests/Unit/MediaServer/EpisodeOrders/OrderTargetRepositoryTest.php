@@ -253,7 +253,8 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertSame([[1, ExternalIdScheme::Tvdb]], $asked, 'The provider the server reads the series from is asked once.');
         self::assertSame('tvdb://v2', $fresh->of()[1]->then?->guid, 'S01E02 is counted from the order TVDB lists now.');
         self::assertSame(['S02E01', 'S02E02'], self::unlistedFiles($fresh));
-        self::assertSame("Tabularr cannot tell where 2 files go in TVDB's DVD order, because TVDB lists no episode for them in that order.", $fresh->unlistedText());
+        self::assertSame("Tabularr cannot tell where 2 files go in TVDB's DVD order, because TVDB lists no episode for them in that order."
+            . " Tabularr cannot check whether 2 files show the right episode in TVDB's DVD order, because their matches wait for a person in Compare Episodes.", $fresh->unlistedText(), 'The two listed files have no match, so no ID was compared for them.');
     }
 
     /** An order Tabularr could not fetch again tells no file's place, whatever an older copy says, and says why. */

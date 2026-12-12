@@ -566,7 +566,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertNotSame([], $reads, 'The dialog reads the series and keeps what it read.');
         $kept = $this->controller()->wouldShow(self::routed('GET', $query))->getBody();
         self::assertSame($reads, $this->orders->reads, 'The kept read answers without asking the server again.');
-        self::assertStringContainsString('Plex would show 0 of the 4 files as the right episode', $kept);
+        self::assertStringContainsString('Tabularr cannot tell whether Plex would show the 4 files as the right episode.', $kept, 'No match of the files proves an episode, so the kept read counts none right.');
     }
 
     /**

@@ -20,8 +20,11 @@ use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\SidecarFiles;
 use App\MediaManager\MediaManagerFileRenamers;
 use App\MediaManager\MediaManagerTitles;
+use App\MediaManager\Models\MediaManagerFileRename;
 use App\MediaManager\Models\MediaManagerRenameAdjustments;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
+use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -105,6 +108,12 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     /** @var array<string, string> The files of this title that keep the name Shorten Long Paths for Windows gave them, by path. */
     private array $shortened = [];
 
+    #[SkipReason(when: 'A person chose, in *Compare Episodes*, another episode for the file than the one Sonarr has it under, and Sonarr\'s new name names Sonarr\'s episode, so the file keeps its name until it is moved to the chosen episode with Manage Episodes in Sonarr.')]
+    private const string ANOTHER_EPISODE = 'A person chose another episode for the file than the one Sonarr has it under, so it keeps its name';
+
+    /** @var array<string, string> The episode a person chose for each file of this title that Sonarr has under another, by path. */
+    private array $chosen = [];
+
     public const bool DEFAULT_RESCAN_FIRST = true;
     public const bool DEFAULT_STRIP_SPECIAL_CHARACTERS = false;
     public const bool DEFAULT_REMOVE_REPEATED_YEAR = false;
@@ -123,6 +132,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
         private readonly TaskRunOptions $taskRunOptions,
         StoppedMoveLibraryRows          $libraryRows,
         private readonly ShortenedFileNameRepository $shortenedNames,
+        private readonly EpisodeMapRepository $episodeMap,
     ) {
         parent::__construct(
             $config,
@@ -148,18 +158,28 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     protected function beforeBatch(BatchContext $batch): void
     {
         $this->shortened = [];
+        $this->chosen = [];
         parent::beforeBatch($batch);
+        $paths = array_values(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch->getTaskRunFiles()));
+        // Read when the run starts, because a person may choose a file's episode while the run waits in the queue.
+        $chosen = $this->episodeMap->chosenAmong($paths)->log($this->resultHandler, __METHOD__);
+        $this->chosen = $chosen->isSuccess() ? $chosen->getValue() : [];
         if ($this->flag(self::OPTION_RENAME_SHORTENED, self::DEFAULT_RENAME_SHORTENED)) {
             return;
         }
-        $paths = array_values(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch->getTaskRunFiles()));
         $found = $this->shortenedNames->shortenedAmong($paths)->log($this->resultHandler, __METHOD__);
         $this->shortened = $found->isSuccess() ? $found->getValue() : [];
     }
 
     #[\Override]
-    protected function keepsItsName(TaskRunFile $taskRunFile): ?TaskSkip
+    protected function keepsItsName(TaskRunFile $taskRunFile, MediaManagerFileRename $rename): ?TaskSkip
     {
+        $chosen = $this->chosen[$taskRunFile->getRealPath()] ?? null;
+        $newName = basename(str_replace('\\', '/', $rename->newPath));
+        // Sonarr's name for a file a person moved to the chosen episode names that episode, as Rename in Sonarr's dialog checks it.
+        if ($chosen !== null && !EpisodeMatchRun::sameEpisodeName($chosen, EpisodeMatchRun::titleText($newName))) {
+            return TaskSkip::of(self::ANOTHER_EPISODE)->withDetail(FileReportDetail::text('The file holds ' . $chosen . ', and Sonarr would name it ' . $newName . '.'));
+        }
         $from = $this->shortened[$taskRunFile->getRealPath()] ?? null;
 
         return $from === null ? null : TaskSkip::of(self::SHORTENED)->withDetail(FileReportDetail::text('Its name was ' . $from . ' before Shorten Long Paths for Windows shortened it.'));

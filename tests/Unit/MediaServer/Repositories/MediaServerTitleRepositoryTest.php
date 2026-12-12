@@ -136,6 +136,29 @@ final class MediaServerTitleRepositoryTest extends TestCase
         self::assertSame(['plex://show/us2', 'Shameless', 2011], $stored(), 'A new GUID under the same title and year is written.');
     }
 
+    /**
+     * Review 542, F11: a provider that corrects a show's year, as TMDB does, changes the year Plex
+     * shows under the same GUID, so the write takes the new year, and Set Episode Order, which sees a
+     * move only in a GUID that changed, still holds the item as the series'.
+     */
+    public function testAYearCorrectedUnderTheSameGuidIsWrittenAndTheItemStaysTheSeries(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex-1', 'Plex', 'plex')");
+        $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '/lib/Fosters Home', '{$this->now}', '{$this->now}')");
+        $plex = MediaServerService::from('plex');
+        $ids = ['tmdb_id' => 2729, 'tvdb_id' => 79323, 'imdb_id' => 'tt0419326'];
+        $stored = fn(): array => array_values((array) $db->querySingle("SELECT guid, title, year FROM mediaserver_titles WHERE remote_id = '99'", true));
+
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/fh', 'title' => 'Foster\'s Home for Imaginary Friends', 'year' => 2005] + $ids, $this->now));
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/fh', 'title' => 'Foster\'s Home for Imaginary Friends', 'year' => 2004] + $ids, $this->now));
+        self::assertSame(['plex://show/fh', 'Foster\'s Home for Imaginary Friends', 2004], $stored());
+
+        $target = new \App\MediaServer\EpisodeOrders\OrderTarget(1, 'Foster\'s Home for Imaginary Friends', ['99'], items: ['p99' => ['guid' => 'plex://show/fh', 'ids' => ['tmdb' => '2729', 'tvdb' => '79323']]]);
+        $show = new \App\MediaServer\EpisodeOrders\ServerShow('p99', 'plex://show/fh', 'Foster\'s Home for Imaginary Friends', 2004, '1', 'TV', '', [], '', null, 79, ids: ['tmdb' => '2729', 'tvdb' => '79323']);
+        self::assertTrue($target->stillHolds($show));
+    }
+
     public function testNullLabelsKeepTheStoredOnesAndAListReplacesThem(): void
     {
         $db = $this->db();

@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\Plexmatch\PlexmatchDecider;
 use App\MediaServer\Plexmatch\PlexmatchSeries;
@@ -139,16 +140,25 @@ final class PlexmatchController
         }
         $ids = array_values(array_filter(array_map(intval(...), explode(',', $request->getStringInput('file_ids'))), static fn(int $id): bool => $id > 0));
         $started = $this->renameInSonarr->start($titleId, $ids)->log($this->resultHandler, __METHOD__);
-        $preview = $this->renameInSonarr->preview($titleId)->log($this->resultHandler, __METHOD__);
-        if ($started->isFailure()) {
-            $this->logger->notice('Rename in Sonarr was not queued title=' . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));
+        if ($started->isSuccess()) {
+            // The dialog shows the sentence in place of its list, so it counts the files and says which were left out since the list was drawn.
+            $queued = count($started->getValue()['queued']);
+            $left = $started->getValue()['left'];
+
+            return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', [
+                'titleId' => $titleId,
+                'preview' => RenameInSonarrPreview::none(),
+                'queued'  => 'Rename Files in Media Manager is queued for ' . CountFormatter::withNoun($queued, 'file', 'files') . '.'
+                    . ($left > 0 ? ' Tabularr left out ' . CountFormatter::withNoun($left, 'file', 'files') . ' of the list, because ' . ($left === 1 ? 'it' : 'they') . ' changed in Sonarr or in Compare Episodes since the list was drawn.' : ''),
+            ]));
         }
+        $this->logger->notice('Rename in Sonarr was not queued title=' . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));
+        $preview = $this->renameInSonarr->preview($titleId)->log($this->resultHandler, __METHOD__);
 
         return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', [
             'titleId' => $titleId,
             'preview' => $preview->isSuccess() ? $preview->getValue() : RenameInSonarrPreview::noAnswer(),
-            'queued'  => $started->isSuccess() ? 'Rename Files in Media Manager is queued for these files.' : '',
-            'error'   => $started->isFailure() ? ReaderMessage::of($started) : '',
+            'error'   => ReaderMessage::of($started),
         ]));
     }
 

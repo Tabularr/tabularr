@@ -181,7 +181,7 @@ class SetEpisodeOrderPreview
         foreach ($wishes as $titleId => $wish) {
             $target = $byTitle[$titleId] ?? null;
             if ($server === null || $target === null) {
-                $why = isset($movedAway[$titleId]) ? EpisodeOrderPlanner::movedAway(LogText::name($connection->name)) : LogText::name($connection->name) . ' does not hold this series.';
+                $why = isset($movedAway[$titleId]) ? EpisodeOrderPlanner::movedAway(LogText::name($connection->name), $connection->type) : LogText::name($connection->name) . ' does not hold this series.';
                 $previews[$titleId] = Result::invalidArgumentFailure($why, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
                 continue;
             }

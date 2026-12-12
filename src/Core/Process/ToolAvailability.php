@@ -165,10 +165,16 @@ final class ToolAvailability
         return $this->unavailableReason($tool) . ' ' . self::FIX_HINT;
     }
 
-    /** Where the probe found the tool, before anything asked whether it is the tool. */
+    /**
+     * Where the probe found the tool, before anything asked whether it is the tool. A program
+     * found earlier that is gone or empty now is found nowhere, because the cached answer
+     * outlives the file, and a person must not read that a tool is ready when it cannot run.
+     */
     private function found(ExternalTool $tool): ?ToolLocation
     {
-        return $this->probe()[$tool->value]['location'] ?? null;
+        $location = $this->probe()[$tool->value]['location'] ?? null;
+
+        return $location !== null && $this->toolLocator->isStillRunnable($location) ? $location : null;
     }
 
     /**
@@ -207,8 +213,12 @@ final class ToolAvailability
      */
     private function probe(): array
     {
+        // The key carries the state of the copies Tabularr installed, so a copy an antivirus
+        // emptied or deleted, or one installed again, is probed again at once rather than at
+        // the next settings write.
+        $key = 'external_tool_locations.trust.' . $this->toolLocator->managedState();
         /** @var array<string, mixed> $stored */
-        $stored = $this->cache->get(CacheNamespace::CONFIG_GLOBAL, 'external_tool_locations.trust', function (): array {
+        $stored = $this->cache->get(CacheNamespace::CONFIG_GLOBAL, $key, function (): array {
             $probed = [];
             foreach (ExternalTool::cases() as $tool) {
                 $location = $this->toolLocator->locate($tool);

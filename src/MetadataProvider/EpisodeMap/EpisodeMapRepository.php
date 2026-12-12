@@ -20,6 +20,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Extensions\FileTypeService;
 use App\MediaManager\MediaManagerWinningRow;
@@ -252,6 +253,63 @@ class EpisodeMapRepository
         }
 
         return Result::successWithArray(FileNamedOtherwise::ofRows($rows), 'Files to rename in Sonarr read.', LogLevel::Debug);
+    }
+
+    /**
+     * The episode a person decided each of these files holds, by the file's path as given, for the
+     * files whose episode Sonarr has another one under, as {@see namedOtherwiseFiles()} reads them:
+     * a file that is none of those is left out. Rename Files in Media Manager reads it when it runs,
+     * because Sonarr's name for such a file is the wrong episode's until Sonarr has it under the
+     * chosen one.
+     *
+     * @param list<string> $paths
+     * @return Result<array<string, string>>
+     */
+    public function chosenAmong(array $paths): Result
+    {
+        $byKey = [];
+        foreach ($paths as $path) {
+            $byKey[PathNormalizer::normalize($path)][] = $path;
+        }
+        $titleIds = [];
+        foreach (array_chunk(array_keys($byKey), 500) as $chunk) {
+            $bindings = [];
+            foreach ($chunk as $index => $path) {
+                $bindings[':p' . $index] = [(string) $path, SQLITE3_TEXT];
+            }
+            /* sql-identifier: a run of named placeholders, one per bound path */
+            $rows = $this->runner->fetchAll(
+                'SELECT /* bulk-read-allow: one id per series of at most 500 bound file paths, the files of one rename batch */ DISTINCT me.media_title_id
+                   FROM media_files mf
+                   JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id
+                   JOIN media_entries me ON me.id = mei.media_entry_id
+                  WHERE mf.deleted_at IS NULL AND mf.file_path IN (' . implode(', ', array_keys($bindings)) . ')',
+                $bindings,
+                'series of the files to rename',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            array_push($titleIds, ...array_map(static fn(array $row): int => RowCast::int($row['media_title_id'] ?? null), $rows->getValue()));
+        }
+        if ($titleIds === []) {
+            return Result::successWithArray([], 'No series of these files.', LogLevel::Debug);
+        }
+        $named = $this->namedOtherwiseFiles(array_values(array_unique($titleIds)));
+        if ($named->isFailure()) {
+            return $named;
+        }
+        $chosen = [];
+        foreach ($named->getValue() as $files) {
+            foreach ($files as $file) {
+                foreach ($file->chosen === '' ? [] : $byKey[PathNormalizer::normalize($file->path)] ?? [] as $path) {
+                    $chosen[$path] = $file->chosen;
+                }
+            }
+        }
+
+        return Result::successWithArray($chosen, 'Episodes a person chose read.', LogLevel::Debug);
     }
 
     /**

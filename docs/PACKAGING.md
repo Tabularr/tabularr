@@ -386,9 +386,12 @@ one of those features. Its probe makes a trigram FTS5 table through `SQLite3` an
 the Windows library's probe does, and refuses a binary where either fails, so a runtime without the
 tokenizer stops the build rather than the first start of the schema step that makes the index.
 
-Both architectures' runtimes carry this SQLite, and so does the macOS one built here. FrankenPHP's
-macOS release carries SQLite 3.45.2, and the Mac app ships it while the pin names it, so a query that plans worse before 3.53 keeps a form that holds there too, as the
-task monitor's files page and the orphan sweep do.
+Both architectures' runtimes carry this SQLite, and so does the macOS one built here, which the Mac
+app and the Homebrew formula ship, so every runtime Tabularr ships runs SQLite 3.54.1. FrankenPHP's
+own macOS release carries SQLite 3.45.2, and Tabularr ships none of its releases. A checkout
+started with another PHP runs that PHP's SQLite, which can be older, as Ubuntu 24.04's 3.45 is, so
+a query that plans worse before 3.53 keeps a form that holds there too, as the task monitor's files
+page and the orphan sweep do.
 
 Two builds of one recipe give the same bytes. The build sets `SOURCE_DATE_EPOCH` to the
 FrankenPHP commit's time, `PHP_UNAME` to `Linux`, Go's `-trimpath`, and the FrankenPHP module's
@@ -2021,7 +2024,11 @@ Settings → Media Tools queue the [Install External Tools](../site/content/manu
 - `7za.exe` extracts both `.7z` and `.zip`. The build fetches it from two pinned downloads. Its
   `License.txt` ships beside it. Both are pinned too, and the build checks them on cache hits.
 - The install bumps `CacheNamespace::CONFIG_GLOBAL`, because `ToolAvailability` caches every
-  location there.
+  location there. The cached locations are also keyed to the size and modification time of each
+  program Tabularr installed, and a location read from the cache is used only while its program
+  is still there, so a copy an antivirus empties or deletes stops reading as ready at once, and
+  Settings, Media Tools offers to install it again. A copy Tabularr installed that holds 0 bytes
+  is never one that runs.
 - Installing all three skips a package the system already provides, because a managed copy
   would shadow it. A named package installs regardless.
 

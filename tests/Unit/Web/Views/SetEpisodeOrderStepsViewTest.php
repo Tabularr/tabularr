@@ -262,7 +262,7 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
 
         return new PlannedEpisode(
             new ServerEpisode($id, 1, $number, 'plex://' . $now, $now, '2002-09-20', ['tmdb' => [$now]]),
-            new HeldEpisode($now, [$now], ['2002-09-20'], ['tmdb' => [$now]]),
+            new HeldEpisode($now, [$now], ['2002-09-20'], ['tmdb' => [$now]], provedIds: ['tmdb' => [$now]]),
             new ServerEpisode('', 1, $number, 'plex://' . $then, $then, '2002-12-20', ['tmdb' => [$then]]),
             [$id],
         );

@@ -19,10 +19,10 @@ final readonly class RenameInSonarrPreview
     /** Every file the dialog covers is one a person decided holds another episode, which Sonarr has not moved yet. */
     public const string MOVE_FIRST = 'Sonarr still has the files you checked under other episodes, so there is nothing to rename yet. Move each file to its episode in Manage Episodes first.';
 
-    /** No file of the series is named for another episode than Sonarr's any longer, as after a rename. */
     /** Sonarr answered that it holds no such series, as after a person deleted it there since the last sync. */
     public const string NOT_HELD = 'Sonarr no longer holds this series, so it gives its files no new names.';
 
+    /** No file of the series is named for another episode than Sonarr's any longer, as after a rename. */
     public const string NONE = 'No file of this series is named for another episode than the one Sonarr has it under.';
 
     /** The sentence under the list, which says why a person watches a file before renaming it. */

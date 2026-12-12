@@ -42,6 +42,25 @@ final class OrderPredictionTest extends TestCase
         );
     }
 
+    /**
+     * Review 542: where Tabularr can check no file in the order, because it knows the files only by
+     * the numbers in their file names, the sentence says it cannot tell, rather than that the server
+     * would show none of them right.
+     */
+    public function testNoFileTabularrCanCheckSaysItCannotTell(): void
+    {
+        $byNumber = static function (int $number, string $holds): PlannedEpisode {
+            $episode = new ServerEpisode((string) $number, 1, $number, 'plex://episode/' . $number, $holds, '2019-01-01', ['tmdb' => [md5($holds)]]);
+
+            return new PlannedEpisode($episode, new HeldEpisode($holds, [$holds], ['2019-01-01'], ['tmdb' => [md5($holds)]], unproved: HeldEpisode::BY_NUMBER), $episode, [(string) $number]);
+        };
+
+        self::assertSame(
+            'Tabularr cannot tell whether Plex would show the 2 files as the right episode.',
+            OrderPrediction::sentences(self::preview([$byNumber(1, 'Pilot'), $byNumber(2, 'Two')]), 'Plex'),
+        );
+    }
+
     public function testAListThatCouldNotBeReadSaysWhy(): void
     {
         self::assertSame(
@@ -67,6 +86,6 @@ final class OrderPredictionTest extends TestCase
         $now = new ServerEpisode((string) $number, 1, $number, 'plex://episode/' . $number, $holds, '2019-01-01', ['tmdb' => [md5($holds)]]);
         $then = new ServerEpisode('', 1, $number, 'plex://episode/' . md5($listed), $listed, $holds === $listed ? '2019-01-01' : '2019-02-02', ['tmdb' => [md5($listed)]]);
 
-        return new PlannedEpisode($now, new HeldEpisode($holds, [$holds], ['2019-01-01'], ['tmdb' => [md5($holds)]]), $then, [(string) $number]);
+        return new PlannedEpisode($now, new HeldEpisode($holds, [$holds], ['2019-01-01'], ['tmdb' => [md5($holds)]], provedIds: ['tmdb' => [md5($holds)]]), $then, [(string) $number]);
     }
 }
