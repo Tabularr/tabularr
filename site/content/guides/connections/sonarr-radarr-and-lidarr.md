@@ -132,7 +132,7 @@ A task you start can still ask for a rescan with its *Ask Connections to Rescan*
 
 A connection only feeds the library paths you link it to. Open {page:Settings.Libraries}, edit a path, and choose the connection under *Media Manager*. A path holds one media manager, and the list offers only those that fit the path's *Media Type*: Sonarr for *Series*, Radarr for *Movie*, and Lidarr for *Music*.
 
-The *Bound To* column on {page:Settings.Connections} counts the paths that name each connection, and *Not bound* marks one that no path names yet.
+The *Bound To* column on {page:Settings.Connections} counts the paths that name each connection, and *Not bound* marks one that no path names yet. *Could not read* there means Tabularr could not read the library paths, so it can't count them.
 
 The first path you give a connection queues {task:0a44d5f0} over the libraries it now serves, so titles Tabularr already holds get its data without waiting. You can cancel that run in the task queue, and the next *Library Scan* then asks the connection once about each title it has no data for. The same happens when you turn a connection back on or choose it on another path later.
 
