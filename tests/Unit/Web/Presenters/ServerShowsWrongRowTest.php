@@ -83,7 +83,7 @@ final class ServerShowsWrongRowTest extends TestCase
     }
 
     /**
-     * OPEN_PICKS 534 2: Emby shows each file by its file name with no episode ID, so the dialog lists
+     * Emby shows each file by its file name with no episode ID, so the dialog lists
      * every file as Not known, and says in one sentence why, which it did not.
      */
     public function testTheDialogSaysWhyAServerThatShowsNoEpisodeIdsCannotBeChecked(): void

@@ -108,7 +108,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     /** @var array<string, string> The files of this title that keep the name Shorten Long Paths for Windows gave them, by path. */
     private array $shortened = [];
 
-    #[SkipReason(when: 'A person chose, in *Compare Episodes*, another episode for the file than the one Sonarr has it under, and Sonarr\'s new name names Sonarr\'s episode, so the file keeps its name until it is moved to the chosen episode in Sonarr\'s *Manage Episodes*.')]
+    #[SkipReason(when: 'A person chose, in *Compare Episodes*, another episode for the file than the one Sonarr has it under, and Sonarr\'s new name names Sonarr\'s episode, so the file keeps its name until it is moved to the chosen episode with Manage Episodes in Sonarr.')]
     private const string ANOTHER_EPISODE = 'A person chose another episode for the file than the one Sonarr has it under, so it keeps its name';
 
     /** @var array<string, string> The episode a person chose for each file of this title that Sonarr has under another, by path. */

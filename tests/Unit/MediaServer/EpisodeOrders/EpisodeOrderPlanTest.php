@@ -172,7 +172,7 @@ final class EpisodeOrderPlanTest extends TestCase
     }
 
     /**
-     * OPEN_PICKS 534 1: a Plex item matched again to another show of the same title and the same
+     * A Plex item matched again to another show of the same title and the same
      * year keeps its IDs and gets a new GUID, so a sync cannot tell the two shows apart. The list of
      * an order Plex reads for the item is the new show's, though, and holds none of the episode IDs
      * of the files Tabularr knows, which a list of the same show in another order always does.
