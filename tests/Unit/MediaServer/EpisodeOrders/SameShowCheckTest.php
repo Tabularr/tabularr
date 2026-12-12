@@ -72,6 +72,32 @@ final class SameShowCheckTest extends EpisodeOrderDatabaseTest
         self::assertTrue($this->planner()->shows($server, $target)->isSuccess(), 'Set Episode Order holds the item as the series again.');
     }
 
+    /**
+     * A sync stopped after it moved the changes, or after it moved the follow-ups too, leaves the row
+     * on the GUID it held, so the series stays refused, Undo finds the change by the GUID Plex shows,
+     * and the next sync moves what is left and writes the row.
+     */
+    public function testASyncStoppedBetweenTheStepsIsFinishedByTheNextSync(): void
+    {
+        foreach (['after the changes' => [self::NEW, self::OLD], 'after the follow-ups' => [self::NEW, self::NEW]] as $stop => [$change, $followUp]) {
+            $this->exec('DELETE FROM mediaserver_order_changes');
+            $this->exec('DELETE FROM runtime.mediaserver_order_follow_ups');
+            $this->exec("UPDATE mediaserver_titles SET guid = '" . self::OLD . "', title = 'Some Show', year = 2018 WHERE remote_id = '900'");
+            $this->listsTmdb(['T2', 'T1', 'T3', 'T4']);
+            self::assertSucceeded($this->changes()->record(2, 'server-a', new ServerShow('900', $change, 'Some Show', 2018, '1', 'Library 1', 'tmdbAiring', [], 'tmdbAiring', null, 4), 'tvdbDvd'));
+            self::assertSucceeded($this->followUps()->owe(new OrderFollowUp(2, 1, 'server-a', $followUp, 0, [], '', '')));
+            $this->syncWrite();
+            self::assertNotNull(self::assertSucceeded($this->changes()->find(2, 'server-a', self::NEW)), "Stopped {$stop}, Undo finds the change by the GUID Plex shows.");
+            $this->assertRefused();
+
+            self::assertTrue($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW), "Stopped {$stop}, the next sync settles the GUID.");
+
+            self::assertSame([self::NEW, 'Some Show (US)', 2019], $this->stored(), "Stopped {$stop}.");
+            self::assertSame([self::NEW], array_map(static fn(OrderFollowUp $owed): string => $owed->guid, $this->allFollowUps()), "Stopped {$stop}, the follow-up reads the new GUID.");
+            self::assertSame(0, (int) $this->main->getDb()->querySingle("SELECT COUNT(*) FROM mediaserver_order_changes WHERE guid = '" . self::OLD . "'"), "Stopped {$stop}, no change keeps the old GUID.");
+        }
+    }
+
     public function testANewGuidWhoseOrderListsOtherEpisodesStaysRefused(): void
     {
         $this->listsTmdb(['X1', 'X2', 'X3', 'X4']);
