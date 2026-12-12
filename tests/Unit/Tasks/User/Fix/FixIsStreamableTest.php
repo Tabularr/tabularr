@@ -40,7 +40,7 @@ use PHPUnit\Framework\TestCase;
 #[AllowMockObjectsWithoutExpectations]
 final class FixIsStreamableTest extends TestCase
 {
-    /** @var MediaInfoService&Stub|MediaInfoService&MockObject */
+    /** @var (MediaInfoService&Stub)|(MediaInfoService&MockObject) */
     private MediaInfoService $mediainfoService;
     /** @var RemuxProcessorResolver&MockObject */
     private RemuxProcessorResolver $remuxResolver;
