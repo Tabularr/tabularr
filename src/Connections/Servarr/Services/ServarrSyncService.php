@@ -2632,7 +2632,7 @@ class ServarrSyncService implements MediaManagerScanSync
      * whole, so a file whose record Sonarr dropped while the file stays on disk is one Sonarr does
      * not manage again: its own file name is its evidence, and Choose Episodes offers it. A row whose
      * file record Sonarr still lists stays, whatever path Sonarr gives it, because Sonarr keeps a
-     * record's id when it renames or moves the file and the library scan sees the new path later.
+     * record's ID when it renames or moves the file and the library scan sees the new path later.
      * Each file counts as changed, so the merge after the sync matches the series again. Only the
      * `mediamanager_files` rows go.
      *

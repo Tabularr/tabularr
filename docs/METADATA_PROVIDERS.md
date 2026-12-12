@@ -1357,7 +1357,7 @@ disagrees.
   failed and every file record looked up, `ServarrSyncService::dropFilesNoLongerListed()`. A read
   that failed, or a file record a library exclusion keeps from being looked up, deletes nothing, and
   a row whose file record Sonarr still lists stays, whatever path Sonarr gives the file, because
-  Sonarr keeps a record's id when it renames or moves the file and the scan sees the new path later. A
+  Sonarr keeps a record's ID when it renames or moves the file and the scan sees the new path later. A
   file whose record Sonarr dropped while it stays on disk is then one Sonarr does not manage, so its
   own name is its evidence and Choose Episodes offers it. The file and the identity chain stay.
   Tabularr does not store which Sonarr episode a file is on, so it reads the file's place from the

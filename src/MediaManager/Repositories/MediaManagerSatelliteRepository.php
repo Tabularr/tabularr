@@ -949,7 +949,7 @@ class MediaManagerSatelliteRepository
      * no longer lists, after a read of the title that listed `$listedFileIds` whole. A file whose
      * record Sonarr dropped while the file stays on disk is then one Sonarr does not manage, so its
      * own file name is its evidence again. A row whose file record the connection still lists stays,
-     * because the connection keeps a record's id when it renames or moves the file, and the library
+     * because the connection keeps a record's ID when it renames or moves the file, and the library
      * scan sees the new path only later. Only `mediamanager_files` rows go, and the file's
      * `media_files` row and the title's identity chain stay.
      *
