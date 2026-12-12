@@ -18,7 +18,9 @@ use App\Web\Presenters\ViewEscape;
  * would give it, from Sonarr's rename preview. A file whose name Sonarr keeps stays in the list,
  * and the Rename button names how many files Sonarr renames. Where the list is empty, a sentence
  * says why and only Close is left. After Rename, the dialog says the task is queued in place of the
- * list, so the page under it stays as it was.
+ * list, so the page under it stays as it was, and puts that line in the Sonarr panel of the series'
+ * card too, marked as waiting, so the card is drawn again in its place with the new names when a
+ * task ends, through the live update that a task ended.
  *
  * @var int $titleId
  * @var RenameInSonarrPreview $preview
@@ -75,3 +77,6 @@ $button = $queued === '' ? $preview->buttonLabel() : '';
         </div>
     </div>
 </div>
+<?php if ($queued !== ''): ?>
+<div hx-swap-oob="innerHTML:#episode-card-<?= (int) $titleId ?> [data-reach=manager] [data-reach-status]"><?= InlineStatus::html('Rename Files in Media Manager is queued for the files named for other episodes.', StatusTone::Success, small: true, attributes: ['role' => 'status', 'data-order-waiting' => '']) ?></div>
+<?php endif; ?>

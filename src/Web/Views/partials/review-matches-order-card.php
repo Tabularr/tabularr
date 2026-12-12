@@ -288,7 +288,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                             <?php endif; ?>
                         </div>
                     </div>
-                    <?php if (in_array($panel->action, [EpisodeOrderWayAction::WritePlexmatch, EpisodeOrderWayAction::Rename, EpisodeOrderWayAction::RefreshInPlex], true) && $panel->off === ''): ?><span class="pm-reach__status"></span><?php endif; ?>
+                    <?php if (in_array($panel->action, [EpisodeOrderWayAction::WritePlexmatch, EpisodeOrderWayAction::Rename, EpisodeOrderWayAction::RefreshInPlex, EpisodeOrderWayAction::RenameInManager], true) && $panel->off === ''): ?><span class="pm-reach__status" data-reach-status></span><?php endif; ?>
                     <?php if ($panel->warn !== ''): ?><p class="pm-reach__warn"><?= Icon::StatusWarning->html() ?> <?= ViewEscape::escape($panel->warn) ?></p><?php endif; ?>
                     <?php if ($panel->predicts): ?>
                         <?php // A card asks a server nothing, so the count comes from the read the Set dialog kept, and until it arrives the panel says no read is kept.?>
