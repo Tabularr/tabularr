@@ -204,6 +204,32 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
         self::assertSame(['1 not known'], $this->cell(), 'Plex shows another title under an ID nothing links.');
     }
 
+    /**
+     * A server shows an episode's whole title, so a title that is only the start of Sonarr's, as
+     * "A Quiet" of "A Quiet Harbor" or "Day 1" of "Day 10", names another episode and proves nothing,
+     * and a placeholder such as "Episode 3" says only a number, which proves nothing either. Neither
+     * makes the cell All correct for a file Sonarr manages that Plex shows under an ID nothing links.
+     */
+    public function testAServerTitleThatOnlyStartsSonarrsOrIsAPlaceholderIsNotKnown(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (103, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 103, 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            VALUES (103, 103, '/tv/Some Show/S01E03.mkv', 'S01E03.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (103, 1, 'sonarr', '3', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("UPDATE mediaserver_entries SET tmdb_id = 77, title = 'A Quiet' WHERE media_entry_id = 103");
+        self::assertSame(['1 not known'], $this->cell(), 'Plex shows a title that only starts Sonarr\'s.');
+
+        $this->exec("UPDATE mediamanager_entries SET title = 'Episode 3' WHERE media_entry_id = 103");
+        $this->exec("UPDATE mediaserver_entries SET title = 'Episode 3' WHERE media_entry_id = 103");
+        self::assertSame(['1 not known'], $this->cell(), 'Plex and Sonarr both give only a placeholder.');
+
+        $this->exec("UPDATE mediamanager_entries SET title = 'A Quiet Harbor' WHERE media_entry_id = 103");
+        $this->exec("UPDATE mediaserver_entries SET title = 'A Quiet Harbor!' WHERE media_entry_id = 103");
+        self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell(), 'Plex shows Sonarr\'s title, its punctuation aside.');
+    }
+
     /** @return list<string> What the In Plex cell says, each value with a plain space. */
     private function cell(): array
     {

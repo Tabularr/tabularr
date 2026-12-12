@@ -177,8 +177,9 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
 
     /**
      * A file Sonarr manages that a server shows under an ID no match of Tabularr names is right where
-     * the server's episode title agrees with Sonarr's, case, punctuation, and spacing aside, or is cut
-     * from it, while a file Sonarr does not manage stays not known there.
+     * the server's episode title is Sonarr's, case, punctuation, and spacing aside, while a file Sonarr
+     * does not manage stays not known there. A server shows whole titles, so one that is only the start
+     * of Sonarr's proves nothing.
      */
     public function testAServerThatShowsAFileSonarrManagesUnderAnUnlinkedIdWithSonarrsTitleShowsItRight(): void
     {
@@ -193,7 +194,7 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertNotNull($held);
         self::assertNull($held->whyNotKnown(['tmdb' => ['T9']], 'The Quicksand Girlfriend'));
         self::assertNull($held->whyNotKnown(['tvdb' => ['901']], 'the quicksand girlfriend!'));
-        self::assertNull($held->whyNotKnown(['tmdb' => ['T9']], 'The Quicksand Girl...'), 'A cut title agrees.');
+        self::assertSame(HeldEpisode::UNCOMPARED, $held->whyNotKnown(['tmdb' => ['T9']], 'The Quicksand Girl...'), 'A server title that only starts Sonarr\'s proves nothing.');
         self::assertSame(HeldEpisode::UNCOMPARED, $held->whyNotKnown(['tmdb' => ['T9']], 'Bo Fight'));
     }
 
