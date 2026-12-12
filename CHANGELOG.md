@@ -664,9 +664,6 @@ All notable changes to this project are documented here. The format follows
 - **Library — A file Sonarr does not manage keeps its own name as its evidence.** Where its name
   names another episode than the one Sonarr has at its number, nothing else speaks for either, so
   its match is never Sure until you choose its episode in Choose Episodes, and until then the
-- **Library — A file named for another episode than the one Sonarr has it under waits for you to
-  check it.** Sonarr names a file when it imports it and never renames it on its own, so such a name
-  is out of date, and Rename in Sonarr gives the file the name of the episode Sonarr has it on. Its match is never Sure until you choose its episode in Compare Episodes, and until then the
   Episode Matching card and Set Episode Order in Media Servers count the file as not known.
 - **Library — A file Sonarr manages is the episode Sonarr has it on.** Sonarr numbers by TVDB's
   aired order, and its import is where you check which episode a file holds, so a file name that
