@@ -112,7 +112,8 @@ final class CauseChainEventsTest extends TestCase
         self::assertSame($firstId, $row['id'], 'the row keeps its id and its time');
         self::assertSame('error', $row['level']);
         self::assertSame('App\Tasks\Batch\Processors\AbstractBatchProcessor::processBatch', $row['origin']);
-        self::assertStringStartsWith('Could not remux the file.', (string) $row['message']);
+        self::assertIsString($row['message']);
+        self::assertStringStartsWith('Could not remux the file.', $row['message']);
         self::assertSame(1, $row['repeat_count']);
     }
 
@@ -132,7 +133,8 @@ final class CauseChainEventsTest extends TestCase
         self::assertNotFalse($messages);
         $rows = [];
         while (($row = $messages->fetchArray(SQLITE3_ASSOC)) !== false) {
-            $rows[] = (string) $row['message'];
+            self::assertIsString($row['message']);
+            $rows[] = $row['message'];
         }
         self::assertCount(3, $rows);
         self::assertStringStartsWith('Could not remux the file.', $rows[0]);
