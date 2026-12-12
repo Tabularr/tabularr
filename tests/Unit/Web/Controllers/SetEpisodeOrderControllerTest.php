@@ -387,6 +387,8 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
      */
     public function testTheDialogSaysWhyItCannotTellTheEpisodeOfAFile(): void
     {
+        // Sonarr manages none of these files, so only a match proves which episode each holds.
+        $this->exec('DELETE FROM mediamanager_files');
         $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
         $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
         $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', true, tmdbService: 'themoviedb', usedBy: [$plex]);

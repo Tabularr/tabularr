@@ -235,6 +235,8 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
     public function testAPlanOnAServerThatNumbersByFileCountsFromAFreshCopyOfTheProvidersOrder(): void
     {
         $this->byFileSeries();
+        // Sonarr manages none of these files, so Tabularr is sure of no episode a match does not prove.
+        $this->exec('DELETE FROM mediamanager_files');
         $asked = [];
         $fetch = self::createStub(EpisodeOrderFetch::class);
         $fetch->method('fetch')->willReturnCallback(function (int $titleId, mixed $notRead = null, ?ExternalIdScheme $only = null) use (&$asked): Result {
