@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
 use App\MediaServer\EpisodeOrders\OrderOutcome;
+use App\MediaServer\EpisodeOrders\OrderShown;
+use App\MediaServer\EpisodeOrders\OrderWaitingFile;
+use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\WatchHistory\WatchRestoreAction;
 use App\MediaServer\WatchHistory\WatchRestoreLine;
 use App\MediaServer\WatchHistory\WatchRestoreReport;
@@ -34,5 +37,25 @@ final class OrderOutcomeTest extends TestCase
         self::assertSame(['1 mark not put back', OrderOutcome::WARNING, false], [$owed->text, $owed->kind, $owed->settled]);
         self::assertSame(['1 mark not put back', OrderOutcome::WARNING, true], [$left->text, $left->kind, $left->settled]);
         self::assertTrue(OrderOutcome::of($refused, false)->settled, 'A comparison alone owes nothing.');
+    }
+
+    /**
+     * Once a read soon after the change finds the server showing every file that waited, the outcome
+     * says nothing of the wait, and keeps the rest, a warning added later included.
+     */
+    public function testTheOutcomeOnceTheServerShowsEveryFileNamesNoWait(): void
+    {
+        $waiting = [new OrderWaitingFile('5101', new ServerEpisode('', 1, 2, 'plex://b', 'Two'), 'S01E02 Two')];
+        $outcome = new OrderOutcome('All as saved', OrderOutcome::GOOD)->withShown(new OrderShown('Plex', ['S06E06 One'], $waiting));
+        self::assertStringContainsString('Plex is still applying the new order', $outcome->text);
+
+        $shown = $outcome->withWarning('Tabularr could not empty the .plexmatch file it wrote for the series')->shownAtLast();
+
+        self::assertSame([], $shown->waiting);
+        self::assertStringNotContainsString('still applying', $shown->text . $shown->briefText . $shown->logText());
+        self::assertStringContainsString("Plex's list of this order puts 1 file at another episode", $shown->text);
+        self::assertStringContainsString('.plexmatch file', $shown->text, 'A warning added after the read stays.');
+        self::assertSame(OrderOutcome::WARNING, $shown->kind);
+        self::assertSame($shown, $shown->shownAtLast(), 'An outcome with no wait stays as it is.');
     }
 }

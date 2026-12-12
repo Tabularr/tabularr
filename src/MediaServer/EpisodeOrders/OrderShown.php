@@ -114,7 +114,7 @@ final readonly class OrderShown
      */
     public function waitingText(): string
     {
-        return $this->waiting === [] ? '' : $this->label . ' is still applying the new order, so Tabularr reads the series again 1, 5, and 15 minutes after the change';
+        return $this->waiting === [] ? '' : $this->label . ' is still applying the new order, so Tabularr reads the series again within a minute, and 5 and 15 minutes after the change';
     }
 
     /** The sentence that names the files the server still shows elsewhere after its last read, '' for none. */

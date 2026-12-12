@@ -1586,7 +1586,7 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     public function testAServerStillApplyingANewOrderShowsTheBusyIconAndUpdating(): void
     {
-        $shows = new \App\Web\Presenters\EpisodeServerShows(2, 'Plex Main', 'plex', 10, 4, 0, true, 'Plex', applyingAt: '10:58 AM');
+        $shows = new \App\Web\Presenters\EpisodeServerShows(2, 'Plex Main', 'plex', 10, 4, 0, true, 'Plex', applyingAt: 'at 10:58 AM');
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-server-cell.php', [
             'serverShows'   => \App\Web\Presenters\EpisodeOrderReviewRow::shownCell($shows, 'plex_main', 'Plex'),
             'serverOpens'   => true,

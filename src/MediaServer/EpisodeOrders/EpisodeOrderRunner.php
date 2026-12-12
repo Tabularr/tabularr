@@ -34,10 +34,11 @@ use App\MediaServer\WatchHistory\WatchRestoreRequest;
  *
  * Each series is read again right before its change, and only an order the server offers then is
  * sent, because Plex takes any other text and unmatches the show, Jellyfin keeps any text, and Emby
- * drops one it does not know. The run does not wait for the server after a change: what the server
- * will show is known from its own list of the order before the change, so the series is read once
- * right after it, and a file the server does not show as its list gives it yet is read again by
- * Finish Media Server Reads after 1, 5, and 15 minutes. Jellyfin and Emby list no order, so for
+ * drops one it does not know. The run makes every change first and waits on no series before the
+ * next: what the server will show is known from its own list of the order before the change, so the
+ * series is read once right after it, and a file the server does not show as its list gives it yet is
+ * read again by the task 5, 15, 30, and 60 seconds after the change, see
+ * {@see OrderFollowUps::readSoon()}, and by Finish Media Server Reads 5 and 15 minutes after it. Jellyfin and Emby list no order, so for
  * them the provider's order is fetched again right before the change and stands in for that list.
  * Each series' line goes to the run's log as well as to its progress line, because the closing line
  * names only the first series of each kind. The order from before is kept
@@ -322,6 +323,7 @@ final class EpisodeOrderRunner
         $report->set[] = $target->name;
         $report->setIds[] = $target->titleId;
         $report->outcomes[$target->name] = $outcome;
+        $report->namesById[$target->titleId] = $target->name;
         $this->tell(SentenceEnd::of(SentenceEnd::joined([LogText::name($target->name) . ' is set.', $outcome->logText()])), $say, $percent);
     }
 

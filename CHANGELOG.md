@@ -580,6 +580,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — The Updating spinner on an Episode Matching card clears as soon as the media server
+  is done.** Set Episode Order now keeps running after its last change while a server is still
+  applying the new order, and reads those series again 5, 15, 30, and 60 seconds after the change,
+  all of them together, so the card shows its counts at the first read that finds the server done.
+  A series still updating after a minute is read again 5 and 15 minutes after the change.
 - **Connections — Rename in Sonarr offers every file whose episode title disagrees with Sonarr's.**
   The warning on an Episode Matching card and Rename in Sonarr count each file Sonarr manages whose
   file name gives another episode title than Sonarr's, whatever Tabularr matched it to, where they
@@ -2797,6 +2802,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A media server that stops answering after Set Episode Order no longer leaves its card
+  saying Updating.** Tabularr kept reading such a server again every 10 minutes for good, so its
+  Episode Matching card said the server was still applying the order long after the change. The
+  last of the reads 1, 5, and 15 minutes after the change now ends the wait, as it does when the
+  server answers, and the card shows its counts again.
+- **UI — A card whose next read of a media server is late no longer names a time that has
+  passed.** While Finish Media Server Reads waits behind other work, the Updating cell, its
+  dialog, and the card's line said Tabularr reads the series again at a time already gone. They
+  now say Tabularr reads it when Finish Media Server Reads runs.
 - **Processing — Sync to Audio and New Subtitles check a subtitle whose every line shares time with
   another.** A subtitle in two languages, one that keeps each original line as a Comment event, or one
   with a credit on screen over the whole video was refused as having no spoken lines, at any shift. Such

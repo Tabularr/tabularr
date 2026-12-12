@@ -26,7 +26,7 @@ final readonly class EpisodeServerShows
      *                     Order in Media Servers says Not known of.
      * @param int $notHeld The files on disk, specials left out, that the server holds no episode of.
      * @param string $applyingAt When Tabularr reads the series again while the server does not show
-     *                           the order Set Episode Order set yet, such as 10:42 AM, '' when it does.
+     *                           the order Set Episode Order set yet, such as "at 10:42 AM", '' when it does.
      *                           Its counts then say nothing, so none is shown, see {@see applying()}.
      */
     public function __construct(
@@ -72,14 +72,14 @@ final readonly class EpisodeServerShows
     }
 
     /**
-     * What a server still applying a new order shows, after its name, with the time of day Tabularr
-     * reads the series again, such as "is still applying the new order. Tabularr reads this series
-     * again at 10:58 AM", which the cell's tooltip, the server's line on the card, and the dialog of
-     * the files it shows wrong all say.
+     * What a server still applying a new order shows, after its name, with when Tabularr reads the
+     * series again, such as "is still applying the new order. Tabularr reads this series again at
+     * 10:58 AM", which the cell's tooltip, the server's line on the card, and the dialog of the files
+     * it shows wrong all say.
      */
     public static function applyingText(string $at): string
     {
-        return 'is still applying the new order. Tabularr reads this series again at ' . $at;
+        return 'is still applying the new order. Tabularr reads this series again ' . $at;
     }
 
     /**
@@ -93,10 +93,15 @@ final readonly class EpisodeServerShows
         return 'server-shows-read-' . $titleId . '-' . preg_replace('/[^A-Za-z0-9_-]/', '', $connectionKey);
     }
 
-    /** The time of day Tabularr reads a series again, such as 10:42 AM, in the zone of the app's dates. */
-    public static function readAgainAt(int $at, \DateTimeZone $zone): string
+    /**
+     * When Tabularr reads a series again, after "again": the time of day, such as "at 10:42 AM", in the
+     * zone of the app's dates, or, once that time is over a minute past, that it reads the series when
+     * Finish Media Server Reads runs, because the task waits behind other work or its queue is paused,
+     * and a time that has passed would say a read that did not happen.
+     */
+    public static function readAgainAt(int $at, \DateTimeZone $zone, int $now): string
     {
-        return new \DateTimeImmutable('@' . $at)->setTimezone($zone)->format('g:i A');
+        return $at + 60 < $now ? 'when Finish Media Server Reads runs' : 'at ' . new \DateTimeImmutable('@' . $at)->setTimezone($zone)->format('g:i A');
     }
 
     /**

@@ -19,6 +19,7 @@ final readonly class OrderFollowUp
      * @param list<OrderWaitingFile> $waiting The files the server did not show as its list gives them yet.
      * @param string $outcomeRest What the run said of the series besides the files that wait, such as the marks it put back.
      * @param string $outcomeKind The kind of that outcome, {@see OrderOutcome::GOOD}, {@see OrderOutcome::WARNING}, or ''.
+     * @param int $setAt When the order was set, as a Unix time, 0 where the caller did not read it.
      */
     public function __construct(
         public int $connectionId,
@@ -29,5 +30,6 @@ final readonly class OrderFollowUp
         public array $waiting,
         public string $outcomeRest,
         public string $outcomeKind,
+        public int $setAt = 0,
     ) {}
 }

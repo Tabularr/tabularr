@@ -133,7 +133,7 @@ class EpisodeOrderReview
         $applying = [];
         foreach ($next->isSuccess() ? $next->getValue() : [] as $titleId => $byConnection) {
             foreach ($byConnection as $connectionId => $at) {
-                $applying[$titleId][$connectionId] = EpisodeServerShows::readAgainAt($at, $zone);
+                $applying[$titleId][$connectionId] = EpisodeServerShows::readAgainAt($at, $zone, time());
             }
         }
 

@@ -22,6 +22,9 @@ final class OrderRunReport
     /** @var array<string, OrderOutcome> what became of each series' watch marks, by its name */
     public array $outcomes = [];
 
+    /** @var array<int, string> the name each set series' outcome is kept under, by its title */
+    public array $namesById = [];
+
     /** The save the run made, '' when it made none. */
     public string $save = '';
 
@@ -30,6 +33,24 @@ final class OrderRunReport
 
     /** Whether marks are left for Restore Watch History After Renames. */
     public bool $owed = false;
+
+    /**
+     * The report once a read soon after the change found the server showing every file of these series
+     * that waited, so what it says of them names no wait.
+     *
+     * @param list<int> $titleIds
+     */
+    public function shownAtLast(array $titleIds): self
+    {
+        foreach ($titleIds as $titleId) {
+            $name = $this->namesById[$titleId] ?? null;
+            if ($name !== null && isset($this->outcomes[$name])) {
+                $this->outcomes[$name] = $this->outcomes[$name]->shownAtLast();
+            }
+        }
+
+        return $this;
+    }
 
     /** Whether anything needs a look. */
     public function hasWarnings(): bool
