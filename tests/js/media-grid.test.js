@@ -1298,7 +1298,7 @@ describe("MediaGrid style text", () => {
     });
 });
 
-describe("MediaGrid cut cells", () => {
+describe("MediaGrid ellipsis on a cut cell", () => {
     /**
      * The text ops of a Subtitle Format cell of three values, ASS, SRT, and WEBVTT, as the row
      * presenter writes them with a divider between each two, every character 7 pixels wide, as
