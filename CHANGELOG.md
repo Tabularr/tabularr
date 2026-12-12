@@ -580,6 +580,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — The Updating spinner on an Episode Matching card clears as soon as the media server
+  is done.** Set Episode Order now keeps running after its last change while a server is still
+  applying the new order, and reads those series again 5, 15, 30, and 60 seconds after the change,
+  all of them together, so the card shows its counts at the first read that finds the server done.
+  A series still updating after a minute is read again 5 and 15 minutes after the change.
+
 - **Connections — Rename in Sonarr offers every file whose episode title disagrees with Sonarr's.**
   The warning on an Episode Matching card and Rename in Sonarr count each file Sonarr manages whose
   file name gives another episode title than Sonarr's, whatever Tabularr matched it to, where they

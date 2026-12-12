@@ -83,7 +83,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
             SetEpisodeOrderSystemTask::sentence($report, new OrderRequest([], false, false)),
         );
         self::assertSame(
-            "1 mark moved. Emby's list of this order puts 2 files at another episode or leaves them out: S01E21 Goodbye and S01E22 The End? Emby is still applying the new order, so Tabularr reads the series again 1, 5, and 15 minutes after the change",
+            "1 mark moved. Emby's list of this order puts 2 files at another episode or leaves them out: S01E21 Goodbye and S01E22 The End? Emby is still applying the new order, so Tabularr reads the series again within a minute, and 5 and 15 minutes after the change",
             $outcome->text,
             'The log keeps every name, with no full stop after the question mark.',
         );

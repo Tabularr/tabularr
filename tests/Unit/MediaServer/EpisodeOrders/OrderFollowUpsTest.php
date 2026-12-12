@@ -74,7 +74,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
             self::assertSame(1, $this->service()->run());
             self::assertSame(1, $this->owed(), 'The files still wait after read ' . $read . '.');
             self::assertSame(
-                'Plex is still applying the new order, so Tabularr reads the series again 1, 5, and 15 minutes after the change',
+                'Plex is still applying the new order, so Tabularr reads the series again within a minute, and 5 and 15 minutes after the change',
                 $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue()?->outcome,
             );
             $this->due();
@@ -169,6 +169,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         $this->setLagging(due: false);
         $this->orders->catchUp();
         $clock = $this->soonClock();
+        $this->logger = $spy = new SpyLogger();
 
         $done = $this->service()->readSoon($this->connection(), [1], static function (): void {}, static fn(): bool => false, $clock['now'], $clock['wait']);
 
@@ -178,6 +179,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         self::assertSame([['topic' => MercureTopics::tasks(), 'event' => (new ProviderMatchesChangedEvent([1], redraw: true))->toArray()]], $this->publisher->events);
         $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
         self::assertSame('', $change?->outcome, 'The kept outcome names no wait.');
+        self::assertContains('Plex shows Some Show in the new order 5 seconds after the change.', $spy->messagesAt(LogLevel::Info), 'The run\'s log says which read found the server done.');
     }
 
     /**

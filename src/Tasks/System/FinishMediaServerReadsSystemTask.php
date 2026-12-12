@@ -25,7 +25,8 @@ use Override;
  * Delegates pending media-server reads to their scoped runner, and reads again each series whose
  * new episode order a media server did not show yet when Set Episode Order set it.
  *
- * Such a series is read 1, 5, and 15 minutes after its change, and a person who sets a few series
+ * Such a series is read 5 and 15 minutes after its change, and 1 minute after it where Set Episode
+ * Order stopped before its own reads, and a person who sets a few series
  * one after another leaves reads that fall due a minute or two apart. A run that has read the
  * series due now and still has one to read later waits in the queue through {@see RunWait} and
  * looks again as the same run when the next read falls due, so the task history keeps one row for

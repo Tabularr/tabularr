@@ -24,7 +24,8 @@ use App\Realtime\Mercure\MercureTopics;
 
 /**
  * Reads again each series whose new order a media server did not show yet right after Set Episode
- * Order set it, at the times of the owed reads, 1, 5, and 15 minutes after the change. Each read asks
+ * Order set it, at the times of the owed reads, 1, 5, and 15 minutes after the change, of which Set
+ * Episode Order makes the first itself, see {@see readSoon()}. Each read asks
  * the server for the series' episodes once, and reads what the server says of the series into the
  * app's own tables. The Media Table follows over the change feed of the page, and every open page
  * draws again a view of Metadata Matches that shows a series it read, as it does after the run that
@@ -197,7 +198,7 @@ class OrderFollowUps
             $due = array_values(array_filter(array_keys($step), static fn(int $titleId): bool => $dueAt($titleId) <= $now()));
             // A read due as the last of these, or late enough to be, is the first owed read of the series.
             $counted = array_values(array_filter($due, static fn(int $titleId): bool => $step[$titleId] === $last || $setAt[$titleId] + self::SOON_READ_SECONDS[$last] <= $now()));
-            $done = [...$done, ...$this->readSoonOnce($connection, $rowId->getValue(), $due, $counted)];
+            $done = [...$done, ...$this->readSoonOnce($connection, $rowId->getValue(), $due, $counted, array_map(static fn(int $titleId): int => max(0, (int) round($now() - $setAt[$titleId])), array_combine($due, $due)))];
             foreach ($due as $titleId) {
                 $step[$titleId]++;
                 if (in_array($titleId, $done, true) || in_array($titleId, $counted, true)) {
@@ -216,9 +217,10 @@ class OrderFollowUps
      *
      * @param list<int> $due
      * @param list<int> $counted
+     * @param array<int, int> $after How many seconds after its change each series is read, by title.
      * @return list<int> The series whose wait ended with every file shown in the new order.
      */
-    private function readSoonOnce(Connection $connection, int $rowId, array $due, array $counted): array
+    private function readSoonOnce(Connection $connection, int $rowId, array $due, array $counted, array $after): array
     {
         $owed = $this->followUps->owedOf($rowId, $due)->log($this->resultHandler, __METHOD__);
         $created = $this->servers->create($connection);
@@ -249,6 +251,10 @@ class OrderFollowUps
                 $this->note($followUp, '', $followUp->outcomeKind);
                 $read[] = $followUp;
                 $done[] = $followUp->titleId;
+                Result::success(
+                    $server->name() . ' shows ' . self::seriesName($first, $followUp) . ' in the new order ' . CountFormatter::withNoun($after[$followUp->titleId] ?? 0, 'second', 'seconds') . ' after the change.',
+                    LogLevel::Info,
+                )->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
             }
         }
         $this->syncRead($connection, $read);
