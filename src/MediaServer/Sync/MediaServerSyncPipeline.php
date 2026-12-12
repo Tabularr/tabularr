@@ -1841,7 +1841,8 @@ final class MediaServerSyncPipeline
     ): ?MediaServerSyncRun {
         // A connection saved without its API key is not a server that failed, so the pass ends
         // here as a paused one ends, and the sync task says what is missing and where to add it.
-        if (trim($connection->apiKey) === '' && $connection->requiresApiKey()) {
+        // The placeholder older templates shipped is no key either, as Settings, Status says.
+        if ($connection->requiresApiKey() && !$connection->hasUsableApiKey()) {
             $this->pauseForMissingKey($stats, $connection);
             return null;
         }
