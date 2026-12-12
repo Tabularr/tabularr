@@ -17,18 +17,19 @@ use App\Core\Utils\TitleNormalizer;
  * case, punctuation, colons, spacing, and accents do not count, because Sonarr's own naming writes
  * a colon as a spaced dash or as a dash between dots and leaves out what a file name cannot hold.
  * A part number counts alike in parentheses, after "Part", or alone, as "Maris Returns 1", "Maris
- * Returns, Part 1", and "Maris Returns (1)" do, because Sonarr writes a part either way. A title cut
+ * Returns, Part 1", and "Maris Returns (1)" do, and "Part 1 of 2" is part 1, because Sonarr writes
+ * a part either way. A title cut
  * short agrees with the title it is the start of, with "..." at its end or none, because Tabularr's
  * file name shortener writes "..." and Sonarr's {Episode Title:N} cuts a title where N ends.
  *
  * The titles compared with are those of every episode the file holds, in their order. A file of
- * several episodes agrees with them joined, as Sonarr joins them with " + ", or with the one title
- * Sonarr writes for the parts of one episode, such as "Pilot" for "Pilot (1)" and "Pilot (2)".
+ * several episodes agrees with them joined by " + ", "&", or "and", or with the one title Sonarr
+ * writes for the parts of one episode, such as "Pilot" for "Pilot (1)" and "Pilot (2)".
  */
 final class EpisodeTitleAgreement
 {
     /** A part number after "Part" or "Pt." at the end of a title, which Sonarr writes as "(1)" too. */
-    private const string PART_PATTERN = '/[\s,:;(\[-]*\b(?:part|pt)\.?\s*#?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|i{1,3}|iv|vi{0,3}|ix|x)\s*[)\]]?\s*$/';
+    private const string PART_PATTERN = '/[\s,:;(\[-]*\b(?:part|pt)\.?\s*#?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|i{1,3}|iv|vi{0,3}|ix|x)(?:\s+of\s+\d{1,2})?\s*[)\]]?\s*$/';
 
     /** The number each part word stands for. */
     private const array PART_WORDS = [
@@ -92,22 +93,23 @@ final class EpisodeTitleAgreement
      */
     private static function forms(array $titles): array
     {
-        $forms = [self::fold(implode(' ', $titles))];
+        $forms = [self::fold(implode(' + ', $titles))];
         if (count($titles) > 1) {
             $bare = array_values(array_unique(array_map(static fn(string $title): string => trim((string) preg_replace(self::PARENTHESIZED_PART, '', $title)), $titles)));
-            $forms[] = self::fold(implode(' ', $bare));
+            $forms[] = self::fold(implode(' + ', $bare));
         }
 
         return array_values(array_unique($forms));
     }
 
     /**
-     * A title in the form two titles are compared in: in Latin letters and lower case, with "&"
-     * read as "and", a part after "Part" as its bare number, and nothing but its letters and digits.
+     * A title in the form two titles are compared in: in Latin letters and lower case, with "&" and
+     * "+" read as "and", because a file of two episodes joins their titles with any of the three, a
+     * part after "Part" as its bare number, and nothing but its letters and digits.
      */
     private static function fold(string $title): string
     {
-        $folded = str_replace('&', ' and ', TitleNormalizer::normalize($title));
+        $folded = str_replace(['&', '+'], ' and ', TitleNormalizer::normalize($title));
         $folded = (string) preg_replace_callback(self::PART_PATTERN, static fn(array $part): string => ' ' . (self::PART_WORDS[$part[1]] ?? $part[1]), $folded);
 
         return (string) preg_replace('/[^a-z0-9]+/', '', $folded);

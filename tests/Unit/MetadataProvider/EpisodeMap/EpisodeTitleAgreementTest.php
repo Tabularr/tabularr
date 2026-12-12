@@ -41,6 +41,9 @@ final class EpisodeTitleAgreementTest extends TestCase
             'a file of two parts, Sonarr\'s one title' => ['Pilot', ['Pilot (1)', 'Pilot (2)']],
             'a file of two episodes, cut'         => ['The First One + The Sec...', ['The First One', 'The Second One']],
             'titles in another script'            => ['東京', ['東京']],
+            'a part of a count'                   => ['Into The Hornets Nest Part 1 of 2', ["Into The Hornet's Nest (Part 1 of 2)"]],
+            'a file of two episodes joined by and' => ['Be Stella My Heart and House of Lies', ['Be Stella My Heart', 'House of Lies']],
+            'a file of two episodes joined by &'  => ['Be Stella My Heart & House of Lies', ['Be Stella My Heart', 'House of Lies']],
         ];
     }
 
@@ -87,5 +90,29 @@ final class EpisodeTitleAgreementTest extends TestCase
             self::assertFalse(EpisodeTitleAgreement::agrees($fileTitle, $titles), $fileTitle . ' against ' . implode(', ', $titles));
             self::assertFalse(EpisodeTitleAgreement::differs($fileTitle, $titles), $fileTitle . ' against ' . implode(', ', $titles));
         }
+    }
+
+    /**
+     * Found on the database copy, 2026-12-12: a release group that holds an underscore, a dash, or a
+     * second word stayed in the file name's title, so every file of Arthur, Castle, and Sailor Moon
+     * disagreed with Sonarr's titles by the group's name alone.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function fileNames(): array
+    {
+        return [
+            'a group of letters'       => ['Happy Endings - S01E02 - [Bluray-1080p] - Bo Fight -GROUP.mkv', 'Bo Fight'],
+            'a group with an underscore' => ['Sailor Moon (1992) - S01E04 - 004 - [DVD][10bit][x265] - Learn How to Be Skinny from Usagi -Koten_Gars.mkv', 'Learn How to Be Skinny from Usagi'],
+            'a group with a dash'      => ['Yu-Gi-Oh! Duel Monsters (2000) - S01E01 - 001 - [SDTV][x265] - The Heart of the Cards -F-R.mkv', 'The Heart of the Cards'],
+            'a group of two words'     => ['Castle (2009) - S01E02 - [WEBDL-1080p][EAC3 5.1][x265] - Nanny McDead -cYpHer HONE.mkv', 'Nanny McDead'],
+            'a dash with spaces stays' => ['Star Trek - S01E01 - [HDTV-720p] - Star Trek - The Cage.mkv', 'Star Trek - The Cage'],
+        ];
+    }
+
+    #[DataProvider('fileNames')]
+    public function testTheFileNamesTitleLeavesOutTheReleaseGroup(string $fileName, string $title): void
+    {
+        self::assertSame($title, \App\MetadataProvider\EpisodeMap\EpisodeMatchRun::titleText($fileName));
     }
 }
