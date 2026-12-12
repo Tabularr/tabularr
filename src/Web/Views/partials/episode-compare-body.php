@@ -34,8 +34,8 @@ use App\Web\Presenters\ViewEscape;
  * A file named for another episode than the one Sonarr has it under, which no person decided yet,
  * is under Sonarr Differs, the proof its Proofs column shows, beside the filters by fit. The
  * card's warning opens the list on it through `$fit`. Its list offers first the episode its name
- * gives and Sonarr's, each under its heading, and a Play button before its number opens the file in the player, so a person can watch
- * it and decide here. The filter pressed stays when the list is drawn again after an answer.
+ * gives and Sonarr's, each under its heading, and a Play button before its number opens the
+ * file in the player, so a person can watch it and decide here. The filter pressed stays when the list is drawn again after an answer.
  *
  * The order's box is Tabularr's own combo box, because a browser's list cannot show a picture: every
  * order in its open list carries at the end of its row the marks of the apps that use it, as the
