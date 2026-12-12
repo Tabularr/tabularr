@@ -571,6 +571,16 @@ All notable changes to this project are documented here. The format follows
   under.** Compare Episodes beside the warning opens on those files under Sonarr Differs, where each
   file has a Play button and its list starts with the episode its file name names and Sonarr's
   episode.
+- **UI — The toast of a failed Bazarr request names its subtitle.** When Delete and Blacklist or Ask
+  Bazarr to Sync did not end as asked, the toast said why but not which subtitle it was about, so two
+  failures at once raised two toasts with the same sentence. Each toast now names the subtitle by its
+  language, the end of its file name, and its episode or movie, such as "the English subtitle file
+  ending in .en.hi.srt of Copper Valley (2019), Season 2, Episode 3".
+- **UI — Sync to Audio says whether its check waits for its turn or reads the audio.** While the
+  check against the audio waited behind another video or a library scan, the Sync to Audio step said
+  that Tabularr was checking the subtitle and reading the whole video file. It now says that the
+  check waits for its turn until the read of the audio begins, and then that Tabularr is reading the
+  audio, with how far the read has got.
 - **Connections — A sync that would release every title of a connection releases none.** When
   Sonarr, Radarr, or Lidarr lists none of the titles Tabularr holds for it, as after a wrong path
   mapping, Tabularr keeps all of them as managed by that connection and says why in the log and on
@@ -2686,6 +2696,11 @@ All notable changes to this project are documented here. The format follows
   which episode it shows for each file, yet its cell on the Episode Matching page said All correct. The
   cell now counts those files as not known.
 
+- **Processing — A subtitle that waits is read again when a Tabularr task cuts its video.** When a
+  task such as Fix Audio Sync Delay, Split Multi-Episode Files, or Join Video Parts rewrites a video, a
+  subtitle of that video that still waits on the New Subtitles page now has its alerts read again
+  against the new video, as it already does when the video is replaced from outside Tabularr. Before,
+  it kept the alerts it had shown for the video before the cut.
 - **UI — Set Episode Order never calls a file right when the server will show another episode.** Where
   a file's own name names its episode and Sonarr numbers another, as in a series whose files carry the
   Blu-ray order's numbers, the window named Sonarr's episode under *File Holds* and counted both
