@@ -76,7 +76,7 @@ final class SettingsToolsControllerTest extends TestCase
         $resultHandler = self::createStub(ResultHandler::class);
         $resultHandler->method('log')->willReturnArgument(0);
 
-        $this->controller = new SettingsToolsController(
+        $this->controllerOver = fn(\App\Core\Process\ToolAvailability $availability, ?\App\Core\Process\ManagedToolLocations $managed = null): SettingsToolsController => new SettingsToolsController(
             $viewRenderer,
             $csrfService,
             new MercureSettings('', null, null, false),
@@ -87,15 +87,19 @@ final class SettingsToolsControllerTest extends TestCase
                 $this->config,
                 $resultHandler,
             ),
-            new ToolLocator(ToolPaths::settings([]), ManagedTools::none(), []),
-            new ToolInventory(new ToolDownloadCatalog(), ToolAvailabilityFactory::configured(), resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()), ),
+            new ToolLocator(ToolPaths::settings([]), $managed ?? ManagedTools::none(), []),
+            new ToolInventory(new ToolDownloadCatalog(), $availability, resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()), ),
             self::createStub(TaskHandler::class),
             $resultHandler,
             new ByteFormatter(),
             new HostPackageManager(HostDistribution::Debian, 'Debian GNU/Linux 13 (trixie)'),
             new TaskRegistry(),
         );
+        $this->controller = ($this->controllerOver)(ToolAvailabilityFactory::configured());
     }
+
+    /** @var \Closure(\App\Core\Process\ToolAvailability, ?\App\Core\Process\ManagedToolLocations=): SettingsToolsController */
+    private \Closure $controllerOver;
 
     /**
      * The page wraps its content partial in the shared layout, and the sidebar highlight
@@ -215,7 +219,8 @@ final class SettingsToolsControllerTest extends TestCase
     {
         $folder = $this->createTemporaryDirectory('settings-tool');
         $existingFile = $folder . '/ffmpeg' . (DIRECTORY_SEPARATOR === '\\' ? '.exe' : '');
-        file_put_contents($existingFile, '');
+        // It holds something, because an empty program is named as an empty file rather than found.
+        file_put_contents($existingFile, 'stand-in');
         chmod($existingFile, 0o755);
         $originalPath = getenv('PATH');
         putenv('PATH=' . $folder);
@@ -319,6 +324,103 @@ final class SettingsToolsControllerTest extends TestCase
             @unlink($gui);
             @rmdir($directory);
         }
+    }
+
+    /**
+     * A program on the PATH that an antivirus emptied is there and cannot run. Status names it as
+     * an empty file, so the field Status's Set Its Location opens says the same rather than that
+     * it was found.
+     */
+    public function testTheFieldOfAnEmptyProgramOnThePathNamesItAsAnEmptyFile(): void
+    {
+        $empty = $this->emptyProgramOnThePath('mediainfo');
+        try {
+            $this->controller->toolsSettings(new Request('GET', '/settings/tools'));
+
+            $row = $this->renderedArray(0, 'external_tools')['tools.mediainfo_path'];
+            self::assertIsArray($row);
+            self::assertSame('mediainfo', $row['resolved'], 'An empty program is not offered as the one found.');
+            self::assertIsString($row['status']);
+            self::assertStringContainsString('The MediaInfo program at ' . $empty . ' is an empty file, so it cannot run.', html_entity_decode(strip_tags($row['status'])));
+        } finally {
+            $this->restorePath();
+        }
+    }
+
+    /**
+     * The copy Tabularr installed that an antivirus emptied is passed by in the search, so nothing
+     * is found, and the field Status's Set Its Location opens names the empty copy as Status does
+     * rather than saying the program is not on the PATH.
+     */
+    public function testTheFieldOfAnEmptiedInstalledCopyNamesItAsAnEmptyFile(): void
+    {
+        $managed = $this->createTemporaryDirectory('settings-tools-emptied-copy') . DIRECTORY_SEPARATOR . 'MediaInfo.exe';
+        file_put_contents($managed, '');
+        $previous = getenv('PATH');
+        $this->previousPath = is_string($previous) ? $previous : '';
+        putenv('PATH=' . $this->createTemporaryDirectory('settings-tools-empty-path'));
+        try {
+            $locations = ManagedTools::at(['mediainfo' => $managed]);
+            $controller = ($this->controllerOver)(ToolAvailabilityFactory::over(ToolPaths::settings([]), $locations), $locations);
+            $controller->toolsSettings(new Request('GET', '/settings/tools'));
+
+            $row = $this->renderedArray(0, 'external_tools')['tools.mediainfo_path'];
+            self::assertIsArray($row);
+            self::assertSame('mediainfo', $row['resolved'], 'An empty program is not offered as the one found.');
+            self::assertIsString($row['status']);
+            self::assertStringContainsString('The MediaInfo program at ' . $managed . ' is an empty file, so it cannot run.', html_entity_decode(strip_tags($row['status'])));
+            self::assertStringContainsString('<code>' . $managed . '</code>', $row['status'], 'The path is code, which breaks anywhere rather than running past the box.');
+        } finally {
+            $this->restorePath();
+        }
+    }
+
+    /**
+     * On a platform where the system provides the tools, the callout names the programs that are
+     * empty files and gives the command that installs their package again, because the command
+     * that installs a package does nothing for one that is installed.
+     */
+    public function testThePlatformCalloutNamesAnEmptyProgramAndInstallsItsPackageAgain(): void
+    {
+        $this->emptyProgramOnThePath('mediainfo');
+        try {
+            // The version check runs the program, which an empty file cannot answer, as on a real install.
+            $controller = ($this->controllerOver)(ToolAvailabilityFactory::configured([], new \App\Core\Process\VersionBannerCheck(new \Tests\Support\Clock\SettableMonotonicClock())));
+            $controller->managedToolsPartial(new Request('GET', '/partials/settings/managed-tools'));
+
+            $data = $this->rendered[0]['data'];
+            self::assertSame(['MediaInfo'], $data['emptyPrograms'] ?? null);
+            $instruction = $data['reinstallInstruction'] ?? null;
+            self::assertInstanceOf(\App\Tools\Provisioning\InstallInstruction::class, $instruction);
+            self::assertSame(['sudo apt install --reinstall mediainfo'], $instruction->commands);
+            $install = $data['instruction'] ?? null;
+            if ($install instanceof \App\Tools\Provisioning\InstallInstruction) {
+                self::assertNotContains('sudo apt install mediainfo', $install->commands, 'Installing an installed package does nothing.');
+            }
+        } finally {
+            $this->restorePath();
+        }
+    }
+
+    private ?string $previousPath = null;
+
+    /** An empty file standing for `$name` in a folder that is the whole PATH, as the locator finds it. */
+    private function emptyProgramOnThePath(string $name): string
+    {
+        $directory = $this->createTemporaryDirectory('settings-tools-empty-program');
+        $path = $directory . '/' . $name . (DIRECTORY_SEPARATOR === '\\' ? '.cmd' : '');
+        file_put_contents($path, '');
+        chmod($path, 0o755);
+        $previous = getenv('PATH');
+        $this->previousPath = is_string($previous) ? $previous : '';
+        putenv('PATH=' . $directory);
+
+        return DIRECTORY_SEPARATOR === '\\' ? str_replace('/', '\\', $path) : $path;
+    }
+
+    private function restorePath(): void
+    {
+        putenv('PATH=' . ($this->previousPath ?? ''));
     }
 
     /**

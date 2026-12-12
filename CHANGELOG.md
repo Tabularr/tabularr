@@ -2725,6 +2725,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Settings — Media Tools names a media tool program that is an empty file, as Status does.** When
+  an antivirus left a program as an empty file, the Media Tools page said it was found, or not on the
+  PATH, and the install command it gave does nothing for a package already installed. The program's
+  field now names the empty file, and the page gives the command that installs it again, such as
+  `sudo apt install --reinstall mediainfo`.
+- **Tasks — Retry Deferred edits the files Edit Tracks planned from a fast MediaInfo read.** Once
+  the Detailed MediaInfo of such a file was read, Retry Deferred and Read Detailed MediaInfo and Run
+  Again still refused it and asked for Edit Tracks to be run again. They now plan the file again from
+  its Detailed MediaInfo and edit it.
+- **Processing — Fix keeps the words after a font tag that has no color.** With Restyle Text on,
+  a cue such as `<font>Hello</font> there` lost Hello, and one with a half-written `<font` lost every
+  word up to the next tag, because the restyle took the words up to a later tag's `>` as part of the
+  font tag. Fix now removes only the font tag itself.
+- **Processing — Fix leaves the values of a styling code as they are.** With Restyle Text on, a code
+  that places, moves, fades, or clips a line, such as `{\pos(320,50)}`, got a space before its
+  values and after each comma, which a player no longer reads as the code. Fix now leaves every such
+  code as it is.
 - **Processing — Fix keeps a styling code that runs over two rows hidden.** Repair Text Errors broke
   a code that a wrap split over two rows, such as `{\pos(320,` with `50)}` on the next row, into
   `{\pos}` and the values after it, which a player showed as words. Fix now leaves such a code as it

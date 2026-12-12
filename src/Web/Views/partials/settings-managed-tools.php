@@ -18,8 +18,11 @@ declare(strict_types=1);
  * @param list<array<string, mixed>> $rows One per package; see managedToolRows().
  * @param bool $anythingMissing Whether the "install everything missing" button has work.
  * @param InstallInstruction|null $instruction What installs the packages that do not run, where this app does not install tools, or null when all run.
+ * @param list<string> $emptyPrograms The labels of the programs that are there and empty, as an antivirus leaves one it removed.
+ * @param InstallInstruction|null $reinstallInstruction What installs again the packages whose programs are only emptied, or null.
  */
 
+use App\Core\Process\ToolAvailability;
 use App\Core\Utils\Cast;
 use App\Tools\Provisioning\InstallInstruction;
 use App\Web\Config\Icon;
@@ -38,6 +41,9 @@ $rows = is_array($rows ?? null) ? $rows : [];
 $anythingMissing = !empty($anythingMissing ?? false);
 $offersOwnCopy = false;
 $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instruction : null;
+/** @var list<string> $emptyPrograms */
+$emptyPrograms = is_array($emptyPrograms ?? null) ? $emptyPrograms : [];
+$reinstallInstruction = ($reinstallInstruction ?? null) instanceof InstallInstruction ? $reinstallInstruction : null;
 ?>
 <?php if (!$supported): ?>
     <?php
@@ -47,7 +53,7 @@ $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instructi
     // paragraph it reads like more of the description above it. Alone it explains how the
     // platform works, so it is a tip the person can hide, but with the command to run it says
     // what to do now and stays.
-    $toolsTip = $instruction === null ? HelpTip::ToolsPlatformCopies : null;
+    $toolsTip = $instruction === null && $reinstallInstruction === null ? HelpTip::ToolsPlatformCopies : null;
     ?>
     <?php if ($toolsTip === null || HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::ToolsPlatformCopies)): ?>
     <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true, tip: $toolsTip) ?>
@@ -56,6 +62,10 @@ $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instructi
             updates them, so Tabularr does not keep private copies.
             <?php if ($instruction !== null): ?>
                 <?= InstallInstructionPresenter::html($instruction) ?>
+            <?php endif; ?>
+            <?php if ($emptyPrograms !== [] && $reinstallInstruction !== null): ?>
+                <?= ViewEscape::escape(ToolAvailability::emptyProgramsSentence($emptyPrograms)) ?>
+                <?= InstallInstructionPresenter::html($reinstallInstruction) ?>
             <?php endif; ?>
         </span>
     <?= Callout::close() ?>
@@ -71,7 +81,7 @@ $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instructi
             $availableVersion = Cast::toString($row['availableVersion'] ?? '');
             $resolvedPath = Cast::toString($row['resolvedPath'] ?? '');
             $missing = Cast::toString($row['missing'] ?? '');
-            $empty = Cast::toString($row['empty'] ?? '');
+            $empty = Cast::toStringList($row['empty'] ?? [], dropEmpty: true);
             $runnable = !empty($row['runnable'] ?? false);
             $actionable = !empty($row['actionable'] ?? false);
             $providedBySystem = !empty($row['providedBySystem'] ?? false);
@@ -112,9 +122,9 @@ $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instructi
                             <?= Badge::html($badgeText, $badgeTone, icon: $badgeIcon, attributes: $badgeAttributes) ?>
                         <?php endforeach; ?>
                     </span>
-                    <?php if (!$runnable && $empty !== ''): ?>
+                    <?php if (!$runnable && $empty !== []): ?>
                         <?php /* A program an antivirus emptied is there, so it is not among the programs Tabularr cannot find. */ ?>
-                        <span class="settings-row-desc">These programs are empty files, so they cannot run: <?= ViewEscape::escape($empty) ?>.</span>
+                        <span class="settings-row-desc"><?= ViewEscape::escape(ToolAvailability::emptyProgramsSentence($empty)) ?></span>
                     <?php endif; ?>
                     <?php if (!$runnable && $missing !== ''): ?>
                         <?php /* What is missing is a sentence under the name rather than words in the chip, because a chip holds a short label. */ ?>
