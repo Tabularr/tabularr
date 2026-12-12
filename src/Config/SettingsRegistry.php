@@ -346,7 +346,7 @@ final class SettingsRegistry
         'ui.table_styled_dividers' => ['type' => 'bool', 'category' => 'ui', 'default' => '1', 'store' => self::STORE_DB],
         // Grow Auto and Fit Content columns to the widest value in view. Off keeps the
         // preset's configured widths.
-        'ui.table_auto_expand_columns' => ['type' => 'bool', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB],
+        'ui.table_auto_expand_columns' => ['type' => 'bool', 'category' => 'ui', 'default' => '1', 'store' => self::STORE_DB],
         // Thin scrollbars on every scrolling area in the app except the media table, which
         // follows `ui.table_thin_scrollbars`. Off uses the operating system's own, wider
         // scrollbar, which is easier to grab and see.
