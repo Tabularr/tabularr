@@ -133,6 +133,7 @@ class EpisodeMapRepository
             return $entries;
         }
         // CROSS JOIN keeps the read inside the title. Without it the planner may start at the live files.
+        /* sql-identifier: listsFile() is literal SQL over a column of this statement */
         $items = $this->runner->fetchAll(
             'SELECT mei.media_entry_id, mei.media_item_id, mf.filename, mf.file_extension, g.duration, ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
                FROM media_entries me

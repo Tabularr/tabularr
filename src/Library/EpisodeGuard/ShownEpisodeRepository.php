@@ -23,6 +23,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MetadataProvider\EpisodeMap\EpisodeProof;
+use App\MetadataProvider\EpisodeMap\SonarrTitleAgreement;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
 
@@ -694,7 +695,10 @@ class ShownEpisodeRepository
      * A file the server does not show wrong counts as right only where {@see shownKnown()} holds,
      * and as one whose episode Tabularr cannot tell otherwise: the server shows no provider's
      * episode of it, as Emby does whose metadata fetchers are off and which shows each file by its
-     * file name, or one no proved match ({@see PROVED}) of that provider names.
+     * file name, or one no proved match ({@see PROVED}) of that provider names. A file Sonarr manages
+     * that the server shows under IDs no proved match names counts as right where the server's episode
+     * title agrees with Sonarr's, by {@see SonarrTitleAgreement::agrees()}, because Sonarr has the
+     * file on that episode, as the dialog of the cell judges it, see `HeldEpisode::whyNotKnown()`.
      *
      * @param list<int> $titleIds
      * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials: int, unknown: int}>>> By series, the servers by name.
@@ -733,9 +737,15 @@ class ShownEpisodeRepository
         if ($rows->isFailure()) {
             return $rows;
         }
+        $agreeing = $this->agreeingWithSonarr($titleIds);
+        if ($agreeing->isFailure()) {
+            return $agreeing;
+        }
         $servers = [];
         foreach ($rows->getValue() as $row) {
-            $servers[RowCast::int($row['media_title_id'] ?? null)][] = [
+            $titleId = RowCast::int($row['media_title_id'] ?? null);
+            $connectionId = RowCast::int($row['connection_id'] ?? null);
+            $servers[$titleId][] = [
                 'connectionId' => RowCast::int($row['connection_id'] ?? null),
                 'name'         => RowCast::string($row['name'] ?? null),
                 'service'      => RowCast::string($row['type'] ?? null),
@@ -743,11 +753,64 @@ class ShownEpisodeRepository
                 'another'      => RowCast::int($row['another'] ?? null),
                 'unmatched'    => RowCast::int($row['unmatched'] ?? null),
                 'specials'     => RowCast::int($row['specials'] ?? null),
-                'unknown'      => RowCast::int($row['unknown'] ?? null),
+                'unknown'      => max(0, RowCast::int($row['unknown'] ?? null) - ($agreeing->getValue()[$titleId][$connectionId] ?? 0)),
             ];
         }
 
         return Result::successWithArray($servers, 'Media servers of series counted.', LogLevel::Debug);
+    }
+
+    /**
+     * How many of the files outside the specials that {@see seriesOnServers()} would count as not
+     * known each server shows right by the rule for a file Sonarr manages: every row of the file the
+     * server holds shows a provider's ID that no proved match names, a match proves the file's episode,
+     * Sonarr lists the file, and the server's episode title agrees with Sonarr's.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @return Result<array<int, array<int, int>>> By series, then by connection.
+     */
+    private function agreeingWithSonarr(array $titleIds): Result
+    {
+        $allocator = new SqlPlaceholderAllocator();
+        $in = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
+        $known = $this->shownKnown($allocator);
+        $rows = $this->runner->fetchAll(
+            /* sql-identifier: JUDGED and PROVED are literal constants of this class, shownKnown() and listsFile() are literal SQL over bound lists, and the series are bound lists */
+            /* bulk-read-allow: the rows a page of series' servers count as not known */
+            'SELECT me.media_title_id, c.id AS connection_id, me.id AS entry_id, s.title, mme.title AS sonarr_title,
+                    (s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL)
+                    AND EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE m.media_entry_id = me.id AND m.provider_id IS NOT NULL AND ' . self::PROVED . ')
+                    AND EXISTS (SELECT 1 FROM media_entry_items lei JOIN media_files lmf ON lmf.media_item_id = lei.media_item_id AND lmf.deleted_at IS NULL
+                                 WHERE lei.media_entry_id = me.id AND ' . MediaManagerWinningRow::listsFile('lmf.id') . ') AS placed
+               FROM media_entries me
+              CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
+               JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+               JOIN media_volumes mv ON mv.id = me.media_volume_id
+               LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
+              WHERE ' . $in->sql . ' AND mv.number <> 0 AND s.shown_episode IS NULL AND NOT ' . $known->sql . '
+                AND EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = c.id AND t.matched_another_work = 0)',
+            $in->bindings + $known->bindings + self::provedBindings(),
+            'files a media server shows under IDs Tabularr cannot link',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $agrees = [];
+        foreach ($rows->getValue() as $row) {
+            $key = RowCast::int($row['media_title_id'] ?? null) . ':' . RowCast::int($row['connection_id'] ?? null);
+            $entryId = RowCast::int($row['entry_id'] ?? null);
+            $sonarr = RowCast::nullableString($row['sonarr_title'] ?? null);
+            $right = RowCast::int($row['placed'] ?? null) === 1 && $sonarr !== null && SonarrTitleAgreement::agrees(RowCast::string($row['title'] ?? null), $sonarr);
+            $agrees[$key][$entryId] = ($agrees[$key][$entryId] ?? true) && $right;
+        }
+        $counts = [];
+        foreach ($agrees as $key => $entries) {
+            [$titleId, $connectionId] = array_map(intval(...), explode(':', $key));
+            $counts[$titleId][$connectionId] = count(array_filter($entries));
+        }
+
+        return Result::successWithArray($counts, 'Files shown under unlinked IDs read.', LogLevel::Debug);
     }
 
     /**

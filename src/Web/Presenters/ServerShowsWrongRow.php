@@ -221,7 +221,7 @@ final readonly class ServerShowsWrongRow
      */
     private static function shownAs(PlannedEpisode $episode): array
     {
-        $why = $episode->held === null ? HeldEpisode::TO_CHECK : $episode->held->whyNotKnown($episode->now->ids);
+        $why = $episode->held === null ? HeldEpisode::TO_CHECK : $episode->held->whyNotKnown($episode->now->ids, $episode->now->title);
 
         return match (true) {
             $episode->shownNow === ShownAs::Another => ['Wrong episode', ''],
