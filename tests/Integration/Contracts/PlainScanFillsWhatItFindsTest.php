@@ -145,7 +145,7 @@ final class PlainScanFillsWhatItFindsTest extends RecordedSyncDatabaseTest
         $registry->method('getEnabledConnections')->willReturnCallback(static fn(?string $type = null): array => $type === 'plex' ? [$plex] : []);
         $registry->method('buildConnectionBaseUrl')->willReturn('http://plex.fixture:32400');
         $paths = self::createStub(LibraryPathCache::class);
-        $paths->method('getAll')->willReturn([['id' => 1, 'path' => '/media', 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => [4]]]);
+        $paths->method('getAll')->willReturn(\App\Core\Models\Result::successWithArray([['id' => 1, 'path' => '/media', 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => [4]]]));
         $watch = self::createStub(FolderWatchStatusStore::class);
         $watch->method('statuses')->willReturn(['plex_main' => FolderWatchStatus::No]);
         $factory = new SqliteRunnerFactory();

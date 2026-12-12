@@ -2733,6 +2733,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Fix keeps the words after a font tag that has no color.** With Restyle Text on,
+  a cue such as `<font>Hello</font> there` lost Hello, and one with a half-written `<font` lost every
+  word up to the next tag, because the restyle took the words up to a later tag's `>` as part of the
+  font tag. Fix now removes only the font tag itself.
+- **Processing — Fix leaves the values of a styling code as they are.** With Restyle Text on, a code
+  that places, moves, fades, or clips a line, such as `{\pos(320,50)}`, got a space before its
+  values and after each comma, which a player no longer reads as the code. Fix now leaves every such
+  code as it is.
+- **UI — The keyboard focus stays on New Subtitles when a live update removes its row.** When the
+  subtitle whose row held the focus was no longer listed, as when Bazarr deleted it, the focus fell
+  to the top of the page. It now moves to the same button of the next row, or of the row before
+  when the removed row was the last.
 - **Tasks — A subtitle or video task reads the disk where the library does not list the files yet.**
   Convert ASS to SRT and the other tasks that run their own search of the library found nothing in a
   work folder outside every library, or in a library whose first scan had not finished, when File
@@ -2782,6 +2794,10 @@ All notable changes to this project are documented here. The format follows
   checkout started with the system's PHP, because the read that picks the provider whose cast a title
   shows named the title inside an `ORDER BY`, which SQLite 3.50 and earlier refuse. The read now
   picks the provider in a form SQLite 3.45 accepts, and the runtimes Tabularr ships run SQLite 3.54.1.
+- **UI — A person filter and the Actors column's folder value work on an older SQLite.** A filter on a
+  person, such as Actors is not empty, and the Actors column's value on a folder row in Folder view
+  could fail on SQLite 3.45 with "parser stack overflow", because the rule that picks whose cast a title
+  shows read the saved Metadata Priority 17 times. It now reads it once.
 - **Processing — Fix keeps the words after a half-written tag on screen.** A cue with an `<i` or a
   `</i` that has no `>` of its own, before a later `>`, lost the words between the two when Restyle
   Punctuation and Capitals removed an underline or a font tag between them, or a repair removed a brace
@@ -2836,6 +2852,19 @@ All notable changes to this project are documented here. The format follows
   Plex matches the series to another show, with the step in Plex if that show is wrong. A list of the
   series' own show that holds only some seasons, as a DVD order can, is still set. Before, a rematch
   to a show with the same title and year kept the old show's IDs and the order was set on the wrong show.
+  list of the order holds none of the episodes of the series' files, Set Episode Order now stops and
+  says that Plex matches the series to another show, with the step in Plex if that show is wrong.
+  Before, a rematch to a show with the same title and year kept the old show's IDs and the order was
+  set on the wrong show.
+- **Processing — Set Episode Order works again on a series Plex gives a new ID of the same show.**
+  When Plex gave a series a new ID with another year, Tabularr kept the old ID and refused the
+  series as matched to another show. A sync of Plex now reads the list of the series' order for the
+  new ID, and where it holds the episodes of the files Tabularr knows, Tabularr takes the new ID,
+  title, and year, so the order can be set and undone again.
+- **Docs — The manual says that a match Sonarr's episode title or air date confirms counts as
+  known.** The help for a media server's All correct cell and the Set Episode Order in Media Servers
+  page now say that Tabularr knows a file's episode when Sonarr's episode title or air date for it
+  agrees with TMDB's or TVDB's, although Sonarr took the episode from the number in the file name.
 - **UI — The overview counts every episode your media servers show wrong.** The Media Server Matching
   card now counts the files you hid and the files a server shows as no episode, and says so.
 - **UI — An Episode Matching card is drawn again after Rename in Sonarr.** The card kept its
@@ -2907,6 +2936,11 @@ All notable changes to this project are documented here. The format follows
   library paths linked to Sonarr, Radarr, or Lidarr did not read, Tabularr kept the empty answer until
   something changed, as if no media manager covered a library. The next read now asks again, the
   failure is a row on the Events page, and Settings → Status shows the albums check as Not checked.
+- **Connections — Library paths that cannot be read are never taken for no library path.** When the
+  library paths did not read, a media server sync went on as if no path named the server, which
+  cleared the warning that a server matched no files, and the owed reads ended the files they were
+  waiting on. A sync now fails its run and says why on the Events page, the owed reads and the folder
+  monitoring status stay as they were, and Settings → Status shows the media server check as Not checked.
 - **Diagnostics — The Storage section says when the Trash size could not be read.** A folder size
   measurement that Tabularr could not read showed the Trash as not measured yet. The Trash tile and
   the line under the tiles now say it could not be read, as the Health section's row above them does.

@@ -1738,6 +1738,32 @@ final class MediaServerSyncPipelineTest extends TestCase
         $this->pipeline(owedReads: $kept)->syncConnection($matched, $this->plex(), new stdClass(), ['/media'], false, true, null, MusicSectionMode::Include);
     }
 
+    /**
+     * Library paths that cannot be read are not paths that name no server, so the pass fails
+     * before it reads the server, and it neither clears nor records the no-match verdict.
+     */
+    public function testAPassWhoseLibraryPathsCannotBeReadFailsAndLeavesTheRecordAlone(): void
+    {
+        $misses = $this->createMock(MediaServerUnmatchedSyncRepository::class);
+        $misses->expects(self::never())->method('recordMiss');
+        $misses->expects(self::never())->method('clear');
+        $adapter = new FakeMediaServerSyncAdapter([$this->library('1', MediaKind::Movie)], unmatchedFiles: 3);
+
+        $stats = $this->pipeline(misses: $misses, pathsRead: false)->syncConnection($adapter, $this->plex(), new stdClass(), null, true, false, null, MusicSectionMode::Include);
+
+        self::assertSame([1, []], [$stats->getPagesFailed(), $adapter->walked]);
+    }
+
+    /** A scoped pass whose library paths cannot be read fails too, rather than finding nothing to do. */
+    public function testAScopedPassWhoseLibraryPathsCannotBeReadFails(): void
+    {
+        $adapter = new FakeMediaServerSyncAdapter([$this->library('1', MediaKind::Movie)]);
+
+        $stats = $this->pipeline(pathsRead: false)->syncScopedForPaths($adapter, MediaServerService::from('plex'), new stdClass(), ['/media/Movies'], false, true, null, MusicSectionMode::Include)['plex_main'];
+
+        self::assertSame(1, $stats->getPagesFailed());
+    }
+
     /** Any matched file clears the record, on a scoped pass as on a full one. */
     public function testAMatchedFileClearsTheRecord(): void
     {
@@ -2145,7 +2171,7 @@ final class MediaServerSyncPipelineTest extends TestCase
      * @param list<array{id: int, path: string, media_type: string, title_depth: int, media_server_connection_ids: list<int>}>|null $paths
      *        library path rows that replace the one `/media` row
      */
-    private function pipeline(?MetadataMergeService $merge = null, ?MediaServerUnmatchedSyncRepository $misses = null, array $servedBy = [1, 2], string $baseUrl = 'http://plex.local:32400', ?array $connections = null, ?MediaServerOwedReadRepository $owedReads = null, ?LoggerInterface $logger = null, ?array $paths = null, bool $realPause = false, ?\App\MediaServer\Repositories\MediaServerTargetRepository $targets = null, ?ConnectionReach $reach = null, ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null): MediaServerSyncPipeline
+    private function pipeline(?MetadataMergeService $merge = null, ?MediaServerUnmatchedSyncRepository $misses = null, array $servedBy = [1, 2], string $baseUrl = 'http://plex.local:32400', ?array $connections = null, ?MediaServerOwedReadRepository $owedReads = null, ?LoggerInterface $logger = null, ?array $paths = null, bool $realPause = false, ?\App\MediaServer\Repositories\MediaServerTargetRepository $targets = null, ?ConnectionReach $reach = null, ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null, bool $pathsRead = true): MediaServerSyncPipeline
     {
         $logger ??= self::createStub(LoggerInterface::class);
         $database = $this->mainDatabase();
@@ -2156,9 +2182,9 @@ final class MediaServerSyncPipelineTest extends TestCase
         $registry->method('getEnabledConnections')->willReturn($connections ?? [$this->plex()]);
 
         $libraryPathCache = self::createStub(LibraryPathCache::class);
-        $libraryPathCache->method('getAll')->willReturn($paths ?? [
+        $libraryPathCache->method('getAll')->willReturn($pathsRead ? Result::successWithArray($paths ?? [
             ['id' => 1, 'path' => '/media', 'media_type' => 'movie', 'title_depth' => 1, 'media_server_connection_ids' => $servedBy],
-        ]);
+        ]) : Result::databaseFailure('no such table: library_path_media_servers'));
 
         if ($merge === null) {
             $merge = self::createStub(MetadataMergeService::class);

@@ -137,6 +137,31 @@ final class MediaServerTitleRepositoryTest extends TestCase
     }
 
     /**
+     * A write that kept the GUID it held says so, and a sync that found the new
+     * GUID is the same show writes the new GUID, slug, titles, and year, only over the GUID it kept.
+     */
+    public function testAKeptGuidIsToldAndTheSameShowsNewGuidIsWrittenOverIt(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex-1', 'Plex', 'plex')");
+        $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '/lib/Some Show', '{$this->now}', '{$this->now}')");
+        $plex = MediaServerService::from('plex');
+        $ids = ['tmdb_id' => 4545, 'tvdb_id' => 7878];
+        $stored = fn(): array => array_values((array) $db->querySingle("SELECT guid, slug, title, title_sort, year FROM mediaserver_titles WHERE remote_id = '99'", true));
+        $moved = ['remote_id' => '99', 'guid' => 'plex://show/new', 'slug' => 'some-show-us', 'title' => 'Some Show (US)', 'title_sort' => 'Some Show (US)', 'year' => 2019] + $ids;
+
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, ['remote_id' => '99', 'guid' => 'plex://show/old', 'slug' => 'some-show', 'title' => 'Some Show', 'title_sort' => 'Some Show', 'year' => 2018] + $ids, $this->now));
+        self::assertSame('', self::assertSucceeded($this->titles()->keptGuid(1, '99', 'plex://show/old')), 'A GUID the write took is not kept.');
+        self::assertSucceeded($this->titles()->upsertTitle(1, $plex, 1, $moved, $this->now));
+        self::assertSame('plex://show/old', self::assertSucceeded($this->titles()->keptGuid(1, '99', 'plex://show/new')));
+
+        self::assertSame(0, self::assertSucceeded($this->titles()->takeShow(1, '99', 'plex://show/other', $moved, $this->now)), 'Nothing is written over a GUID the row does not hold.');
+        self::assertSame(1, self::assertSucceeded($this->titles()->takeShow(1, '99', 'plex://show/old', $moved, $this->now)));
+        self::assertSame(['plex://show/new', 'some-show-us', 'Some Show (US)', 'Some Show (US)', 2019], $stored());
+        self::assertSame('', self::assertSucceeded($this->titles()->keptGuid(1, '99', 'plex://show/new')));
+    }
+
+    /**
      * Review 542, F11: a provider that corrects a show's year, as TMDB does, changes the year Plex
      * shows under the same GUID, so the write takes the new year, and Set Episode Order, which sees a
      * move only in a GUID that changed, still holds the item as the series'.

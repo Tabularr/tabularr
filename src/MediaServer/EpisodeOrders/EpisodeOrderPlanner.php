@@ -492,6 +492,48 @@ final class EpisodeOrderPlanner
     }
 
     /**
+     * Whether an order's list holds the episodes of the files Tabularr knows, which tells the show
+     * the list is of. Of a provider whose episode IDs Tabularr knows for at least three files, a list
+     * that holds one of them is the same show's, because the same show lists the files' episodes in
+     * every order of that provider, at other numbers where the orders differ, and a list that holds
+     * none of them is another show's. It is null where no provider can tell, because fewer than three
+     * files have its IDs or the list holds none of its IDs, so a list of one or two odd files decides
+     * nothing.
+     *
+     * @param array<array-key, list<HeldEpisode>> $held The episodes each file holds, by the file.
+     * @param array<array-key, ServerEpisode> $list The episodes the order lists.
+     * @return bool|null true for the same show, false for another, null where it cannot tell
+     */
+    public static function listsKnownEpisodes(array $held, array $list): ?bool
+    {
+        $known = [];
+        foreach ($held as $file => $episodes) {
+            foreach ($episodes as $episode) {
+                foreach ($episode->ids as $scheme => $ids) {
+                    if ($ids !== []) {
+                        $known[$scheme] ??= ['files' => [], 'ids' => []];
+                        $known[$scheme]['files'][$file] = true;
+                        array_push($known[$scheme]['ids'], ...$ids);
+                    }
+                }
+            }
+        }
+        $compared = false;
+        foreach ($known as $scheme => $of) {
+            $listed = array_merge(...array_values(array_map(static fn(ServerEpisode $episode): array => $episode->ids[$scheme] ?? [], $list)));
+            if (count($of['files']) < 3 || $listed === []) {
+                continue;
+            }
+            if (array_intersect($listed, $of['ids']) !== []) {
+                return true;
+            }
+            $compared = true;
+        }
+
+        return $compared ? false : null;
+    }
+
+    /**
      * Why an order is not set on a series the server named `$server`, of the type `$type`, such as
      * plex, now matches to another show, and what a person does where that show is wrong: the
      * server's own control that matches the series again, such as Fix Match in Plex and Identify

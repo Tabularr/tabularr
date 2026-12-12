@@ -205,6 +205,23 @@ final class EpisodeOrderPlanTest extends TestCase
     }
 
     /**
+     * A sync writes a new GUID Plex gives a series only where the list of its
+     * order holds the episodes of the files Tabularr knows, so the check says three things: the
+     * list holds them, it holds none of them, or it cannot tell, and only the first lets the GUID in.
+     */
+    public function testAListHoldsTheKnownEpisodesHoldsNoneOfThemOrCannotTell(): void
+    {
+        $held = static fn(string $id): HeldEpisode => new HeldEpisode('Episode', ['Episode'], [], ['tvdb' => [$id]], 1);
+        $files = ['/tv/S01E01.mkv' => [$held('101')], '/tv/S01E02.mkv' => [$held('102')], '/tv/S01E03.mkv' => [$held('103')]];
+
+        self::assertTrue(EpisodeOrderPlanner::listsKnownEpisodes($files, self::listed(['103', '101', '102', '104'])), 'The same show in another order.');
+        self::assertFalse(EpisodeOrderPlanner::listsKnownEpisodes($files, self::listed(['901', '902', '903'])), 'Another show.');
+        self::assertNull(EpisodeOrderPlanner::listsKnownEpisodes(array_slice($files, 0, 2, true), self::listed(['101', '102'])), 'Two known files are too few to tell.');
+        self::assertNull(EpisodeOrderPlanner::listsKnownEpisodes($files, [new ServerEpisode('', 1, 1, 'plex://x', 'Listed', null, ['tmdb' => ['55']])]), 'A list of another provider\'s IDs compares nothing.');
+        self::assertNull(EpisodeOrderPlanner::listsKnownEpisodes([], self::listed(['101'])), 'No known file tells nothing.');
+    }
+
+    /**
      * The episodes of an order's list, each with only its TVDB ID.
      *
      * @param list<string> $ids

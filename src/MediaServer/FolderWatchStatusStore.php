@@ -42,7 +42,12 @@ class FolderWatchStatusStore
     /** @param list<array<array-key, mixed>>|null $libraries */
     public function recordJellyfin(int $connectionId, PathMapper $mapper, ?array $libraries): void
     {
-        $paths = MediaServerPathPolicy::fromLibraryPathRows($this->paths->getAll())->pathsFor($connectionId);
+        // Library paths that cannot be read say nothing about which libraries are the
+        // server's, so the status found earlier stays.
+        $paths = $this->libraryPathPolicy(__METHOD__)?->pathsFor($connectionId);
+        if ($paths === null) {
+            return;
+        }
         $states = [];
         foreach ($libraries ?? [] as $library) {
             $locations = array_values(array_filter((array) ($library['Locations'] ?? []), is_string(...)));
@@ -88,5 +93,16 @@ class FolderWatchStatusStore
             (new PathMapper(ConfigNormalizer::normalizePathMappings($definition['path_mappings'] ?? null)))->withRefusalLog($this->resultHandler, __METHOD__),
             $libraries,
         );
+    }
+
+    /**
+     * The media servers each library path names, or null when the library paths cannot be
+     * read, which is logged.
+     */
+    private function libraryPathPolicy(string $origin): ?MediaServerPathPolicy
+    {
+        $read = $this->paths->getAll()->log($this->resultHandler, $origin);
+
+        return $read->isFailure() ? null : MediaServerPathPolicy::fromLibraryPathRows($read->getValue());
     }
 }

@@ -245,7 +245,11 @@ class MediaServerTitleRepository
      * {@see \App\MediaServer\EpisodeOrders\OrderTarget::stillHolds()}, and keeps the other
      * show's name out of the title. The new show is told by its title or its year, because a remake
      * often carries its original's title. A write whose IDs changed, or that keeps the title and year
-     * under a new GUID, as when Plex gives a show a new GUID of its own, writes every column.
+     * under a new GUID, as when Plex gives a show a new GUID of its own, writes every column. Where
+     * Plex gives the same show a new GUID and another year, this keeps the old ones too, and the sync
+     * then writes the new ones through {@see takeShow()} once
+     * {@see \App\MediaServer\EpisodeOrders\SameShowCheck} found the list of the show's order
+     * holds the episodes of its files.
      *
      * @return array<string, string>
      */
@@ -393,6 +397,63 @@ class MediaServerTitleRepository
         }
 
         return $written->getValue() > 0;
+    }
+
+    /**
+     * The GUID an item's row kept where the sync's write gave it another, '' where the row holds
+     * the GUID the write gave. Only {@see identityKeeps()} keeps a GUID, while the item moved to a
+     * show Plex has not read, so a GUID answered here is one a sync held back.
+     *
+     * @return Result<string>
+     */
+    public function keptGuid(int $connectionId, string $remoteId, string $guid): Result
+    {
+        $row = $this->sqliteStatementRunner->fetchOne(
+            "SELECT guid FROM mediaserver_titles
+              WHERE connection_id = :connection_id AND remote_id = :remote_id AND COALESCE(guid, '') <> '' AND guid <> :guid",
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':remote_id' => [$remoteId, SQLITE3_TEXT], ':guid' => [$guid, SQLITE3_TEXT]],
+            'kept guid of a title',
+            LogCategory::forClass(self::class),
+        );
+
+        return $row->isFailure() ? $row : Result::successWithString(RowCast::string(($row->getValue() ?? [])['guid'] ?? null), '', LogLevel::Debug);
+    }
+
+    /**
+     * Writes the show a sync found the item's new GUID names, its GUID, slug, titles, and year from
+     * the sync's `$data`, over a row that still holds the GUID `$kept`, which {@see identityKeeps()}
+     * held back. A sync writes it only once Plex's list of the item's order showed the new GUID is
+     * the same show, see {@see \App\MediaServer\EpisodeOrders\SameShowCheck}. It answers how many
+     * rows it wrote, 0 where the row holds another GUID by then.
+     *
+     * @param MediaServerTitleData $data
+     * @return Result<int>
+     */
+    public function takeShow(int $connectionId, string $remoteId, string $kept, array $data, string $now): Result
+    {
+        $bindings = [
+            ':now'           => [$now, SQLITE3_TEXT],
+            ':connection_id' => [$connectionId, SQLITE3_INTEGER],
+            ':remote_id'     => [$remoteId, SQLITE3_TEXT],
+            ':kept'          => [$kept, SQLITE3_TEXT],
+        ];
+        foreach (['guid', 'slug', 'title', 'title_sort', 'original_title', 'year'] as $column) {
+            $value = $data[$column] ?? null;
+            $bindings[':' . $column] = [$value, match (true) {
+                $value === null => SQLITE3_NULL,
+                is_int($value)  => SQLITE3_INTEGER,
+                default         => SQLITE3_TEXT,
+            }];
+        }
+
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE mediaserver_titles
+                SET guid = :guid, slug = :slug, title = :title, title_sort = :title_sort, original_title = :original_title, year = :year, updated_at = :now
+              WHERE connection_id = :connection_id AND remote_id = :remote_id AND guid = :kept',
+            $bindings,
+            'take the show of a new guid',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**

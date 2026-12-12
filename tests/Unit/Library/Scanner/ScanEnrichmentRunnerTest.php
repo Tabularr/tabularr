@@ -2316,7 +2316,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $registry->method('getEnabledConnections')->willReturnCallback(static fn(?string $type = null): array => $type !== null && isset($connections[$type]) ? [$connections[$type]] : array_values($connections));
         $registry->method('buildConnectionBaseUrl')->willReturn('http://server.test');
         $paths = self::createStub(\App\Library\Libraries\LibraryPathCache::class);
-        $paths->method('getAll')->willReturn([['id' => 1, 'path' => '/media', 'media_type' => 'series', 'title_depth' => 2, 'media_server_connection_ids' => [1, 2, 3]]]);
+        $paths->method('getAll')->willReturn(\App\Core\Models\Result::successWithArray([['id' => 1, 'path' => '/media', 'media_type' => 'series', 'title_depth' => 2, 'media_server_connection_ids' => [1, 2, 3]]]));
         $titles = new \App\MediaServer\Repositories\MediaServerTitleRepository($main, $factory, $logger);
         $entries = new \App\MediaServer\Repositories\MediaServerEntryRepository($main, $factory, $logger);
         $files = new \App\MediaServer\Repositories\MediaServerFileRepository($main, $factory, $logger);
@@ -2337,7 +2337,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $plexApi->expects(self::once())->method('getMetadata')->willReturn(Result::successWithArray(['Location' => [['path' => $oldPath]]]));
         $plexApi->expects(self::never())->method('getSectionItems');
         $plexApi->expects(self::never())->method('getAllLeaves');
-        $plex = new \App\Connections\Plex\Services\PlexSyncService($plexApi, $writer, $titles, $entries, $files, new \App\MediaServer\Repositories\MediaServerTagRepository($main, $factory, $logger), $targets, new \App\Library\Identity\PeopleRepository($main, $factory, $logger), $connectionRepo, $handler, self::createStub(\App\MediaServer\FolderWatchStatusStore::class), new \App\Core\Utils\SystemMonotonicClock(), self::createStub(\App\MediaServer\ProviderSetup\ProviderPrimaryLibraries::class), new \App\Connections\Plex\ProviderSetup\PlexProviderAgentLibraries(self::createStub(\App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient::class)), self::createStub(\App\MediaServer\ProviderSetup\ProviderAgentLibraries::class), $libraries);
+        $plex = new \App\Connections\Plex\Services\PlexSyncService($plexApi, $writer, $titles, $entries, $files, new \App\MediaServer\Repositories\MediaServerTagRepository($main, $factory, $logger), $targets, new \App\Library\Identity\PeopleRepository($main, $factory, $logger), $connectionRepo, $handler, self::createStub(\App\MediaServer\FolderWatchStatusStore::class), new \App\Core\Utils\SystemMonotonicClock(), self::createStub(\App\MediaServer\ProviderSetup\ProviderPrimaryLibraries::class), new \App\Connections\Plex\ProviderSetup\PlexProviderAgentLibraries(self::createStub(\App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient::class)), self::createStub(\App\MediaServer\ProviderSetup\ProviderAgentLibraries::class), $libraries, self::createStub(\App\MediaServer\EpisodeOrders\SameShowCheck::class));
         $familyApi = $this->createMock(\App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient::class);
         $familyApi->expects(self::exactly(2))->method('getLibraries')->willReturn(Result::successWithArray([['ItemId' => 'tv', 'CollectionType' => 'tvshows', 'Locations' => ['/media']]]));
         $familyApi->expects(self::exactly(2))->method('findTitlesByName')->with(self::anything(), self::anything(), 'tv', 'Series', 'Scrubs')->willReturn(Result::successWithArray([
