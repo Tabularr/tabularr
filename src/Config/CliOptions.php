@@ -71,6 +71,8 @@ class CliOptions
     private ?int $retriedJobId = null;
     /** Whether the run reads the Detailed MediaInfo of a file that waits for it, which Read Detailed MediaInfo and Run Again asks for. A CLI run keeps false. */
     private bool $readsDetailedMediaInfoFirst = false;
+    /** Whether the run walks its folders although its File List Source left the choice to the task, because the library database does not hold their files yet. */
+    private bool $walksWhereTheLibraryLacksFiles = false;
     /** The dry run a worker run carries out for real, which it keeps its File List Source from, or null. */
     private ?int $realRunOfJobId = null;
     private bool $showProgress = true;
@@ -250,6 +252,11 @@ class CliOptions
     public function readsDetailedMediaInfoFirst(): bool
     {
         return $this->readsDetailedMediaInfoFirst;
+    }
+
+    public function walksWhereTheLibraryLacksFiles(): bool
+    {
+        return $this->walksWhereTheLibraryLacksFiles;
     }
 
     public function getRealRunOfJobId(): ?int
@@ -500,6 +507,11 @@ class CliOptions
     public function setReadsDetailedMediaInfoFirst(bool $readsDetailedMediaInfoFirst): void
     {
         $this->readsDetailedMediaInfoFirst = $readsDetailedMediaInfoFirst;
+    }
+
+    public function setWalksWhereTheLibraryLacksFiles(bool $walksWhereTheLibraryLacksFiles): void
+    {
+        $this->walksWhereTheLibraryLacksFiles = $walksWhereTheLibraryLacksFiles;
     }
 
     public function setRealRunOfJobId(?int $realRunOfJobId): void
