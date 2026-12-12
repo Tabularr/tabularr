@@ -3040,6 +3040,10 @@ All notable changes to this project are documented here. The format follows
   Where Set Episode Order read a server's list of the order and refused it, such as because Plex now
   matches the series to another show, the panel said that Tabularr could not read the list. It now
   says only why the order is not set.
+- **UI — The Set panel of an Episode Matching card counts from the Set dialog's read at once.** After
+  Set in Plex, Set in Jellyfin, or Set in Emby read the server's list of the order, the panel kept
+  saying that Tabularr had not read the list until the card was drawn again. It now counts from that
+  read as soon as the dialog has it.
 - **UI — Each panel of an Episode Matching card says what Tabularr cannot tell yet.** The .plexmatch
   Files, Files on Disk, and provider panels that held only a Not known badge now say what Tabularr
   cannot tell about the clicked order. The Files on Disk panel asks you to set the order in a media
@@ -3055,10 +3059,6 @@ All notable changes to this project are documented here. The format follows
   Plex matches the series to another show, with the step in Plex if that show is wrong. A list of the
   series' own show that holds only some seasons, as a DVD order can, is still set. Before, a rematch
   to a show with the same title and year kept the old show's IDs and the order was set on the wrong show.
-  list of the order holds none of the episodes of the series' files, Set Episode Order now stops and
-  says that Plex matches the series to another show, with the step in Plex if that show is wrong.
-  Before, a rematch to a show with the same title and year kept the old show's IDs and the order was
-  set on the wrong show.
 - **Processing — Set Episode Order works again on a series Plex gives a new ID of the same show.**
   When Plex gave a series a new ID with another year, Tabularr kept the old ID and refused the
   series as matched to another show. A sync of Plex now reads the list of the series' order for the
