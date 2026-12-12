@@ -68,11 +68,11 @@ A task you started that leaves files out because their *Detailed MediaInfo* was 
 
 ### A task says it cannot act on a file yet
 
-A task that acts on a file by one of the details a fast read can get wrong checks the file first. {task:edf12298} with an audio codec token is the usual case: a fast read gives DTS for a DTS-HD Master Audio track, so the new name would be wrong.
+A task that acts on a file by one of the details a fast read can get wrong checks the file first. {task:edf12298} with an audio codec token is the usual case: a fast read gives DTS for a DTS-HD Master Audio track, so the new name would be wrong. A run's file filters check the same way: a file that a filter on such a detail would leave out or let in only because of a fast read, such as a filter for DTS-HD Master Audio or one that keeps every track but DTS-HD Master Audio, is treated as below rather than as excluded or processed by the filter.
 
 - A run a trigger started, such as one your media manager starts after an import, reads the file in detail itself and then acts. When the file is replaced while it is read, the run leaves it out, because the new file's *Detailed MediaInfo* is not read yet.
 - A run you started, and a dry run, leave the file out and say why. Run this task on the file, or try again once the background read has reached it.
-- A schedule leaves the file out and takes it on its next run.
+- A schedule leaves the file out and takes it on a later run, once this task has read it. While {setting:scan.detailed_mediainfo} is *Fast Scan Only*, nothing reads it by itself, so the file's row says to run this task on it or to choose *Automatic*.
 
 A file whose tracks read the same either way never waits. An AAC or Opus track is one of those.
 

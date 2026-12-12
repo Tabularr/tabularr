@@ -16,6 +16,7 @@ use App\Library\OwedRefreshes\OpenOwedRefresh;
 use App\Library\OwedRefreshes\OpenOwedRefreshes;
 use App\Library\OwedRefreshes\OwedRefreshReader;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /**
  * One sticky Warning while any owed refresh is open, linking to Settings → Libraries.
@@ -24,6 +25,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class OwedRefreshHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     public function testAnOpenRefreshRaisesOneStickyWarning(): void
     {
         $refresh = new OwedRefresh('tvmaze_ids', 'scan-and-update', [], 'TVmaze IDs', 'Matches series.', OwedRefreshCost::Heavy);
@@ -49,9 +52,10 @@ final class OwedRefreshHealthCheckTest extends TestCase
         self::assertSame([], $this->check(Result::successWithObject(new OpenOwedRefreshes([], [1])))->issues());
     }
 
-    public function testAFailedReadRaisesNothing(): void
+    /** A read that fails gives the muted row that says what could not be checked, so Status never says No problems detected. */
+    public function testAFailedReadSaysTheRefreshesWereNotChecked(): void
     {
-        self::assertSame([], $this->check(Result::databaseFailure('no such table: notices'))->issues());
+        self::assertNotChecked($this->check(Result::databaseFailure('no such table: notices'))->issues(), OwedRefreshHealthCheck::KEY);
     }
 
     /** @param Result<OpenOwedRefreshes> $open */

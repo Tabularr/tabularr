@@ -13,6 +13,8 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\ResultHandler;
+use App\MediaInfo\DetailedMediaInfoField;
+use App\MediaInfo\DetailedMediaInfoNeed;
 use App\MediaInfo\Filter\FilterCondition;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Parsing\MediaInfoFieldNames;
@@ -35,12 +37,46 @@ class FilterEvaluator
         private readonly LanguageMatcher   $languageMatcher,
     ) {}
 
-    /** Whether the file passes the run's filters, with a file that cannot be read counted as not passing. */
+    /**
+     * Whether the file passes the run's filters, with a file that cannot be read counted as not
+     * passing. A second call can answer otherwise, because a detailed read stored in between
+     * changes what the filters read.
+     *
+     * @phpstan-impure
+     */
     public function passesFilters(TaskRunFile $taskRunFile): bool
     {
         $evaluation = $this->evaluate($taskRunFile);
 
         return $evaluation->isSuccess() && $evaluation->getValue() === true;
+    }
+
+    /**
+     * The fields the run's filters test that a fast read can get wrong, of every track of their
+     * kind, because a condition may name any track.
+     *
+     * A file that fails such a filter by its stored MediaInfo is not known to fail it while that
+     * MediaInfo comes from a fast read that can hide a value of the field, such as a DTS-HD Master
+     * Audio track a fast read stores as plain DTS. The run then asks
+     * {@see \App\Tasks\Batch\DetailedMediaInfoCheck} about the file with this need, so the file
+     * waits for its Detailed MediaInfo and the run names it, rather than the filter leaving it out
+     * as a file it excluded.
+     */
+    public function detailedMediaInfoNeed(): DetailedMediaInfoNeed
+    {
+        $fields = [];
+        foreach (FilterCondition::expand($this->runOptions->getFilters())['conditions'] as $filter) {
+            if (!str_starts_with($filter, 'mediainfo:')) {
+                continue;
+            }
+            $condition = FilterCondition::parse(substr($filter, 10));
+            $field = $condition->problem === null ? DetailedMediaInfoField::forFilterKey($condition->trackType, $condition->key) : null;
+            if ($field !== null) {
+                $fields[] = $field;
+            }
+        }
+
+        return $fields === [] ? DetailedMediaInfoNeed::none() : DetailedMediaInfoNeed::ofEveryTrack(...$fields);
     }
 
     /**

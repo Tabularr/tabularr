@@ -2469,6 +2469,11 @@
                     "text": "Adds files",
                     "tone": "neutral",
                     "title": "Writes new files and leaves the files it reads as they are."
+                },
+                {
+                    "text": "Detailed MediaInfo",
+                    "tone": "muted",
+                    "title": "Waits for a file's Detailed MediaInfo before it picks the tracks to extract by their codec or their role, such as commentary, because a fast read can get those wrong."
                 }
             ],
             "scope": "user",
@@ -2836,7 +2841,7 @@
                 },
                 {
                     "reason": "The text matches its language tag in every subtitle the check could judge",
-                    "when": "The text of each subtitle the check could judge is in the language of its tag, and the lines below the result name the subtitles it could not judge and why."
+                    "when": "The text of each subtitle the check could judge is in the language of its tag, and the lines below the result name the subtitles it could not judge and why. Nobody knows whether those match their tags."
                 },
                 {
                     "reason": "The check could not judge the language of any subtitle",
@@ -9321,6 +9326,11 @@
                     "text": "Modifies",
                     "tone": "neutral",
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                },
+                {
+                    "text": "Detailed MediaInfo",
+                    "tone": "muted",
+                    "title": "Waits for a file's Detailed MediaInfo before it removes a track by its codec or its role, such as commentary, because a fast read can get those wrong."
                 }
             ],
             "scope": "user",
@@ -14150,7 +14160,11 @@
                 },
                 {
                     "reason": "No track synced to the audio",
-                    "when": "The *Sync Method* is Against the Audio, and no selected track lines up clearly with the audio, has enough spoken lines, or needs a change. The details list each track with its reason."
+                    "when": "The *Sync Method* is Against the Audio, no selected track changed, and the audio could not line up at least one of them, because it does not line the track up clearly, the track has too few spoken lines, or the read of the audio was stopped. Nobody knows whether that track is in sync. The details list each track with its reason."
+                },
+                {
+                    "reason": "Every track is already in sync with the audio",
+                    "when": "The *Sync Method* is Against the Audio, and the audio found every selected track that holds cues already in sync. The details list each track."
                 },
                 {
                     "reason": "Not named by the plan",
@@ -16275,15 +16289,19 @@
                 },
                 {
                     "reason": "Every audio and subtitle track ends within {tolerance} of the video",
-                    "when": "*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                    "when": "*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track carries a duration and ends within *Track Overrun Tolerance* of the longest video track."
                 },
                 {
                     "reason": "Every audio track ends within {tolerance} of the video",
-                    "when": "*Tracks to Compare* is Audio, and every audio track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                    "when": "*Tracks to Compare* is Audio, and every audio track carries a duration and ends within *Track Overrun Tolerance* of the longest video track."
                 },
                 {
                     "reason": "Every subtitle track ends within {tolerance} of the video",
-                    "when": "*Tracks to Compare* is Subtitles, and every subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                    "when": "*Tracks to Compare* is Subtitles, and every subtitle track carries a duration and ends within *Track Overrun Tolerance* of the longest video track."
+                },
+                {
+                    "reason": "Every track that has a duration ends within {tolerance} of the video",
+                    "when": "No compared track runs past the video, but at least one of them carries no duration, so nobody knows where it ends. The details name those tracks."
                 }
             ]
         },
@@ -19361,7 +19379,7 @@
                 },
                 {
                     "reason": "Not synced to the audio, because {reason}",
-                    "when": "The *Sync Method* is Against the Audio, and the audio does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film's original language. The file is left as it was."
+                    "when": "The *Sync Method* is Against the Audio, and the audio does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film's original language. The file is left as it was, and nobody knows whether it is in sync."
                 },
                 {
                     "reason": "Already in sync with the audio",
@@ -19369,7 +19387,7 @@
                 },
                 {
                     "reason": "No video to listen to",
-                    "when": "The *Sync Method* is Against the Audio, and Tabularr holds no video for the subtitle file to listen to."
+                    "when": "The *Sync Method* is Against the Audio, and Tabularr holds no video for the subtitle file to listen to, or could not read which video it belongs to."
                 },
                 {
                     "reason": "The read of the audio was stopped",

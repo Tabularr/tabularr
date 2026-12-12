@@ -169,8 +169,8 @@ the fast read stored Dolby Vision without SMPTE ST 2086.
 
 ## Tasks that need Detailed MediaInfo
 
-Nothing shown waits for a detailed read: columns, filters, statistics, and pages show what is
-stored. A task checks at the moment it is about to act on a file, through
+Nothing shown waits for a detailed read: columns, the Media Table's filters, statistics, and
+pages show what is stored. A task checks at the moment it is about to act on a file, through
 `DetailedMediaInfoCheck`, which `BatchItemProcessor` asks last in its pre-check, so a file the
 run leaves out for another reason is never asked about. A file with no stored row, or one that
 changed since it was read, is read first at the scan's level, as the task would read it, so the
@@ -187,6 +187,8 @@ says a detailed read can change one of those fields for one of the file's tracks
 | Rename from MediaInfo | Audio format | Update Audio Tag is on |
 | Edit Tracks | Audio format, channel layout, bit rate, service kind, HDR format | Always, because a recipe can pick, sort, or title a track by each of them |
 | Rebuild Frame Count Metadata | Video frame count | Always |
+| Remove Audio Tracks | Audio format, service kind | Audio Codecs to Keep or Audio Codecs to Remove names a codec, or a role decides, because Remove Commentary Tracks or Remove Audio Description Tracks is on or the run names a required or excluded track role |
+| Extract Audio | Audio format, service kind | Audio Codecs to Extract names a codec, or a role decides, because Extract Commentary Tracks is off or the run names a required or excluded track role |
 
 `DetailedMediaInfoTaskNeedsTest` holds the same list. Run Task shows a Detailed MediaInfo label
 beside the name of each of these tasks but Rename Files, which only Bulk Rename runs, and the
@@ -207,7 +209,22 @@ each for its reason:
   detail by `getMediaInfoForPathInMemory()` at that moment, and nothing is stored. A file in
   another container is measured by FFprobe and fixed in an MKV of it, which is read in memory
   and so in detail. `FixAudioDelayFastReadTest` holds this.
-- The track list of an extraction and the detail panel only show a value.
+- The detail panel only shows a value.
+
+A run's File Filters read the stored MediaInfo too, and they run before this check, so a filter
+on a field a fast read can get wrong would decide a fast-read file by a value nobody checked: it
+would leave the file out, as a filter for DTS-HD Master Audio leaves out a track a fast read stored
+as plain DTS, or let it in, as a filter that keeps every track but DTS-HD Master Audio lets that
+track in. `FilterEvaluator::detailedMediaInfoNeed()` names the fields the filters test, with
+`DetailedMediaInfoField::forFilterKey()`, and `DetailedMediaInfoCheck::outcomeForNeed()` judges
+every file by them, whether the filters pass it or not, as it judges a task's own fields. A file
+whose fast read can hide a value of one of them waits, as below, and the run names it. A run that
+reads the file in detail itself judges the filters again by the detailed row. The search of a
+library-wide run narrows its files by the filters in SQL, and `FilterSqlCompiler` keeps every
+fast-read file for a condition on such a field, because the stored value cannot tell it out.
+A query-mode task's search keeps every file its per-file check could act on, so no search leaves
+a fast-read file out: the start offset searches keep a track with no stored delay, and Rebuild
+Frame Count Metadata finds a file with no stored frame count.
 
 What happens to a file that waits depends on who started the run:
 
@@ -218,7 +235,9 @@ What happens to a file that waits depends on who started the run:
   task reads a new file fast, nothing is stored, and the check judges the row again: a row
   another read stored in detail lets the task act, and a row that is still a fast read defers
   the file as one whose Detailed MediaInfo is still being read.
-- A run a schedule started defers the file, and the schedule takes it on its next run.
+- A run a schedule started defers the file, and the schedule takes it on a later run, once
+  Read Detailed MediaInfo has read it. While the setting is Fast Scan Only, which reads no file
+  in detail by itself, the file's row says how to get the read instead, as for a person's run.
 - A run a person started defers the file with a sentence: while Read Detailed MediaInfo reads
   files in the background, which it does unless the setting is Fast Scan Only, that Tabularr
   cannot act on the file yet because its Detailed MediaInfo is still being read, and otherwise

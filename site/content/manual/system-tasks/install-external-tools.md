@@ -49,7 +49,7 @@ It needs Windows and a network connection to the download. On any other system i
 
 <!-- task:skips 34c8eda0 -->
 
-With no package named, a tool your system already provides is skipped, so Tabularr does not replace your own copy. A copy of the right version that Tabularr installed earlier counts as up to date. Naming a package installs Tabularr's own copy even when your system has one.
+With no package named, a tool your system already provides is skipped, so Tabularr does not replace your own copy. A copy of the right version that Tabularr installed earlier counts as up to date while all of its programs are still in place. If one of them is gone, for example because an antivirus program removed it, the task installs the copy again. Naming a package installs Tabularr's own copy even when your system has one.
 
 ## What overrides it
 

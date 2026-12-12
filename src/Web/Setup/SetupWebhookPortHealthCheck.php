@@ -54,8 +54,15 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
     public function issues(): array
     {
         $change = $this->notice->read();
-        ['on' => $apps, 'off' => $off] = $change === null ? ['on' => [], 'off' => []] : $this->appsSetUp($change['reached']);
-        if ($change === null || ($apps === [] && $off === [])) {
+        if ($change === null) {
+            return [];
+        }
+        $setUp = $this->appsSetUp($change['reached']);
+        if ($setUp === null) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check the webhooks after the port changed', 'its list of the triggers', 'a webhook still calls the old port')];
+        }
+        ['on' => $apps, 'off' => $off] = $setUp;
+        if ($apps === [] && $off === []) {
             return [];
         }
         $former = ListWords::joined(array_map('strval', $change['from']), 'or');
@@ -210,13 +217,13 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
      * connection is on, which the button asks, apart from those whose connection is turned off, each by name.
      *
      * @param list<string> $reached the keys of the connections a move already reached
-     * @return array{on: list<string>, off: list<string>}
+     * @return array{on: list<string>, off: list<string>}|null null when the triggers do not read
      */
-    private function appsSetUp(array $reached): array
+    private function appsSetUp(array $reached): ?array
     {
         $all = $this->triggers->listAll()->log($this->resultHandler, __METHOD__);
         if ($all->isFailure()) {
-            return ['on' => [], 'off' => []];
+            return null;
         }
         $on = [];
         $off = [];

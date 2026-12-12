@@ -111,6 +111,132 @@ final class ToolInstallerTest extends TestCase
     }
 
     /**
+     * Claims audit 2026-12-12, finding 7: a managed ffmpeg whose program is gone, as an antivirus
+     * that quarantines it leaves it, is not up to date because its marker says so. The install
+     * puts the program back rather than say it is already installed.
+     */
+    public function testAPackageWhoseProgramIsGoneIsNotUpToDate(): void
+    {
+        $download = $this->download('1.0');
+        $installer = new ToolInstaller(
+            $this->downloaderYielding('payload'),
+            $this->extractorPlanting(['bin/tool.exe' => 'binary']),
+            resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
+        );
+        self::assertTrue($installer->install($download)->isSuccess(), 'The control: the first install puts the program in place.');
+        self::assertTrue($installer->isCurrent($download), 'The control: a complete install is current.');
+        $installed = ManagedToolPaths::packageDir(ToolPackage::Ffmpeg) . '/bin/tool.exe';
+        unlink($installed);
+
+        self::assertFalse($installer->isCurrent($download), 'The program the marker names is gone, so nothing says the install is current.');
+        $again = $installer->install($download);
+        self::assertTrue($again->isSuccess());
+        self::assertFalse($again->isNoOp(), 'A second install must put the program back rather than say it is already installed.');
+        self::assertFileExists($installed);
+        self::assertTrue($installer->isCurrent($download));
+    }
+
+    /**
+     * A program an antivirus emptied rather than removed is still there by name, but it cannot
+     * run, so the copy is not up to date and the install puts the program back.
+     */
+    public function testAPackageWhoseProgramIsEmptyIsNotUpToDate(): void
+    {
+        $download = $this->download('1.0');
+        $installer = new ToolInstaller(
+            $this->downloaderYielding('payload'),
+            $this->extractorPlanting(['bin/tool.exe' => 'binary']),
+            resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
+        );
+        self::assertTrue($installer->install($download)->isSuccess(), 'The control: the first install puts the program in place.');
+        $installed = ManagedToolPaths::packageDir(ToolPackage::Ffmpeg) . '/bin/tool.exe';
+        file_put_contents($installed, '');
+
+        self::assertFalse($installer->isCurrent($download), 'An empty program cannot run, so nothing says the install is current.');
+        $again = $installer->install($download);
+        self::assertTrue($again->isSuccess(), $again->getMessage());
+        self::assertFalse($again->isNoOp(), 'A second install must put the program back rather than say it is already installed.');
+        self::assertSame('binary', file_get_contents($installed));
+    }
+
+    /** A package folder that is gone, marker and all, is installed again. */
+    public function testAPackageWhoseFolderIsGoneIsInstalledAgain(): void
+    {
+        $download = $this->download('1.0');
+        $installer = new ToolInstaller(
+            $this->downloaderYielding('payload'),
+            $this->extractorPlanting(['bin/tool.exe' => 'binary']),
+            resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
+        );
+        self::assertTrue($installer->install($download)->isSuccess(), 'The control: the first install puts the program in place.');
+        $packageDir = ManagedToolPaths::packageDir(ToolPackage::Ffmpeg);
+        unlink($packageDir . '/bin/tool.exe');
+        unlink(ManagedToolPaths::markerPath(ToolPackage::Ffmpeg));
+        rmdir($packageDir . '/bin');
+        rmdir($packageDir);
+
+        self::assertFalse($installer->isCurrent($download));
+        $again = $installer->install($download);
+        self::assertTrue($again->isSuccess(), $again->getMessage());
+        self::assertFalse($again->isNoOp());
+        self::assertFileExists($packageDir . '/bin/tool.exe');
+    }
+
+    /**
+     * Without a network a copy whose program is gone fails the install, which never reads as up to
+     * date, and the marker stays, so the next run tries again.
+     */
+    public function testAProgramThatIsGoneFailsTheInstallWithoutANetwork(): void
+    {
+        $download = $this->download('1.0');
+        $installer = new ToolInstaller(
+            $this->downloaderYielding('payload'),
+            $this->extractorPlanting(['bin/tool.exe' => 'binary']),
+            resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
+        );
+        self::assertTrue($installer->install($download)->isSuccess(), 'The control: the first install puts the program in place.');
+        unlink(ManagedToolPaths::packageDir(ToolPackage::Ffmpeg) . '/bin/tool.exe');
+
+        $offline = new ToolInstaller(
+            new class implements ToolDownloader {
+                public function download(ToolDownload $download, string $destinationPath, ?callable $onProgress = null): Result
+                {
+                    return Result::runtimeFailure('No network.')->withFailureReason(\App\Core\Models\FailureCause::Internet);
+                }
+            },
+            $this->extractorPlanting(['bin/tool.exe' => 'binary']),
+            resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
+        );
+        $result = $offline->install($download);
+
+        self::assertTrue($result->isFailure(), 'A program that is gone and cannot be downloaded is a failure, never a no-op.');
+        self::assertSame(\App\Core\Models\FailureCause::Internet, $result->getFailureReason());
+        self::assertFalse($offline->isCurrent($download));
+    }
+
+    /**
+     * Windows finds a file whatever the case of its name, so a program whose name an unpacker or a
+     * person wrote in another case still counts as there and is not downloaded again.
+     */
+    public function testAProgramInAnotherCaseIsCurrentOnWindows(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::markTestSkipped('Only Windows finds a file whatever the case of its name, and the task installs on Windows only.');
+        }
+        $download = $this->download('1.0');
+        $installer = new ToolInstaller(
+            $this->downloaderYielding('payload'),
+            $this->extractorPlanting(['bin/tool.exe' => 'binary']),
+            resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
+        );
+        self::assertTrue($installer->install($download)->isSuccess());
+        $bin = ManagedToolPaths::packageDir(ToolPackage::Ffmpeg) . '/bin';
+        rename($bin . '/tool.exe', $bin . '/TOOL.EXE');
+
+        self::assertTrue($installer->isCurrent($download));
+    }
+
+    /**
      * A tampered archive is refused, and nothing is unpacked.
      *
      * The assertion that matters is the second one: the package directory must not exist.

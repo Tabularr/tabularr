@@ -49,6 +49,9 @@ class SubtitlesWorkflow
     /** Why the fix pipeline leaves a track that holds no cue, as an empty track of a video does. */
     public const string TRACK_IS_EMPTY = 'The track is empty, so there is nothing to change.';
 
+    /** The reason of a fixed track that came out the same as the track in the video, which needed nothing. */
+    public const string SAME_AS_VIDEO = 'The fixed track is the same as in the video';
+
     public function __construct(
         private readonly RunOptions                     $runOptions,
         private readonly LoggerInterface                $logger,
@@ -543,7 +546,7 @@ class SubtitlesWorkflow
         }
         if ($embedResult->getStatus() === ResultStatus::NoOp) {
             foreach ($fixed as $track) {
-                $unchanged[] = ['track' => $track, 'reason' => 'The fixed track is the same as in the video'];
+                $unchanged[] = ['track' => $track, 'reason' => self::SAME_AS_VIDEO];
             }
             return Result::successWithObject(EmbeddedFixOutcome::unchanged($unchanged), $embedResult->getMessage());
         }

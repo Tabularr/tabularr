@@ -13,6 +13,7 @@ use App\Core\Utils\SettingsPath;
 use App\Library\Cleanup\HeldConfigRemoval;
 use App\Library\Health\BulkDeletionGuardHealthCheck;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /**
  * The half of the refusal that makes it usable.
@@ -23,6 +24,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class BulkDeletionGuardHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     public function testNothingIsReportedWhenNoSyncHasBeenRefused(): void
     {
         self::assertSame([], $this->check([])->issues());
@@ -85,16 +88,15 @@ final class BulkDeletionGuardHealthCheckTest extends TestCase
     }
 
     /**
-     * "I could not tell" is not a fault to report, the HealthCheck contract, and a check
-     * that reported its own read failure would make the health list the thing needing
-     * debugging.
+     * A hold record that does not read keeps Settings, Status from saying that no problem was
+     * detected, because nobody knows then whether libraries are on hold.
      */
-    public function testAnUnreadableSettingsStoreReportsNothing(): void
+    public function testAnUnreadableSettingsStoreIsNotChecked(): void
     {
         $settings = self::createStub(AppSettingsRepository::class);
         $settings->method('getByKey')->willReturn(Result::databaseFailure('app_settings unreadable'));
 
-        self::assertSame([], $this->checkOver($settings)->issues());
+        self::assertNotChecked($this->checkOver($settings)->issues(), BulkDeletionGuardHealthCheck::KEY);
     }
 
     /** @param array<string, int> $stored */

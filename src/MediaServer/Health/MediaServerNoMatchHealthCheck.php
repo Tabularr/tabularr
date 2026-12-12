@@ -50,7 +50,10 @@ final readonly class MediaServerNoMatchHealthCheck implements HealthCheck
     public function issues(): array
     {
         $missesResult = $this->unmatchedSyncs->listMisses()->log($this->resultHandler, __METHOD__);
-        if ($missesResult->isFailure() || $missesResult->getValue() === []) {
+        if ($missesResult->isFailure()) {
+            return [self::notChecked()];
+        }
+        if ($missesResult->getValue() === []) {
             return [];
         }
         $misses = $missesResult->getValue();
@@ -58,23 +61,30 @@ final readonly class MediaServerNoMatchHealthCheck implements HealthCheck
 
         /** @var array<string, string> $affected config key to display name */
         $affected = [];
+        $unread = false;
         foreach ($this->connectionRegistry->getEnabledConnections() as $connection) {
             if (!isset($misses[$connection->id]) || MediaServerService::tryFrom($connection->type) === null) {
                 continue;
             }
             $idResult = $this->connectionRepository->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
-            if ($idResult->isFailure() || $policy->pathsFor($idResult->getValue()) === []) {
+            if ($idResult->isFailure()) {
+                $unread = true;
+                continue;
+            }
+            if ($policy->pathsFor($idResult->getValue()) === []) {
                 continue;
             }
             $affected[$connection->id] = $connection->name !== '' ? $connection->name : $connection->id;
         }
 
+        $issues = $unread ? [self::notChecked()] : [];
         if ($affected === []) {
-            return [];
+            return $issues;
         }
         ksort($affected);
 
         return [
+            ...$issues,
             new HealthIssue(
                 key        : self::KEY,
                 severity   : HealthSeverity::Warning,
@@ -88,6 +98,12 @@ final readonly class MediaServerNoMatchHealthCheck implements HealthCheck
                 fingerprint: implode(',', array_keys($affected)),
             ),
         ];
+    }
+
+    /** The row that says the syncs' results could not be read. */
+    private static function notChecked(): HealthIssue
+    {
+        return HealthIssue::notChecked(self::KEY, 'Could not check the media server syncs', 'the results of the last media server syncs', 'a media server matched none of its files');
     }
 
     /**

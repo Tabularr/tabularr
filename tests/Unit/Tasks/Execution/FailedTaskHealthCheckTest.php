@@ -23,6 +23,7 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\InMemoryNoticeRepository;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -33,6 +34,8 @@ use Tests\Support\Tasks\TaskKeys;
 #[AllowMockObjectsWithoutExpectations]
 final class FailedTaskHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     public function testIncompleteSnapshotsProduceNoIssue(): void
     {
         $this->jobs->method('alertableFailureSnapshot')->willReturnCallback($this->localOnly(
@@ -298,14 +301,15 @@ final class FailedTaskHealthCheckTest extends TestCase
         self::assertSame('retired-task: gone', $this->check()->issues()[0]->message);
     }
 
-    public function testQueryFailureReturnsNothingAfterLogging(): void
+    /** A read that fails gives one muted row for both items, so Status never says No problems detected. */
+    public function testAFailedQueryGivesOneNotCheckedRow(): void
     {
         $this->jobs->method('alertableFailureSnapshot')->willReturnCallback($this->localOnly(
             Result::databaseFailure('jobs unavailable')->withCategory('TaskJobRepository'),
         ));
         $this->registry->expects($this->never())->method('get');
 
-        self::assertSame([], $this->check()->issues());
+        self::assertNotChecked($this->check()->issues(), FailedTaskHealthCheck::KEY);
     }
 
     public function testTruncatesALongErrorSnippetAndDropsAStackTrace(): void

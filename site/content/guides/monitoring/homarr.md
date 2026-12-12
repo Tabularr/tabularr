@@ -53,7 +53,7 @@ In Homarr, open the account menu at the top right and choose Management, then Cu
     }
   },
   "options": {},
-  "template": "<Stack gap=\"sm\" p=\"md\">\n  <Group justify=\"space-between\" wrap=\"nowrap\"><Text fw={700}>Tabularr</Text><RefreshButton label=\"Refresh\" /></Group>\n  {status.summary?.loading ? <Skeleton height={56} radius=\"md\" /> : status.summary?.ok === false ? <Alert color=\"red\" title=\"No answer from Tabularr\">{status.summary?.status ? \"Tabularr answered \" + status.summary.status + \".\" : \"Tabularr did not answer.\"}</Alert> : <SimpleGrid cols={4} spacing=\"sm\">\n    <Stack gap={2}><Text size=\"xs\" c=\"dimmed\">Titles</Text><Text fw={700}>{(data.summary?.data?.library?.titles ?? 0).toLocaleString(\"en-US\")}</Text></Stack>\n    <Stack gap={2}><Text size=\"xs\" c=\"dimmed\">Size</Text><Text fw={700}>{(data.summary?.data?.library?.bytes ?? 0) >= 1e12 ? ((data.summary?.data?.library?.bytes ?? 0) / 1e12).toFixed(1) + \" TB\" : ((data.summary?.data?.library?.bytes ?? 0) / 1e9).toFixed(0) + \" GB\"}</Text></Stack>\n    <Stack gap={2}><Text size=\"xs\" c=\"dimmed\">Running</Text><Text fw={700}>{data.summary?.data?.tasks?.running ?? 0}</Text></Stack>\n    <Stack gap={2}><Text size=\"xs\" c=\"dimmed\">Health</Text><Badge variant=\"light\" color={data.summary?.data?.health?.status === \"ok\" ? \"green\" : data.summary?.data?.health?.status === \"warning\" ? \"yellow\" : \"red\"}>{data.summary?.data?.health?.status === \"ok\" ? \"OK\" : data.summary?.data?.health?.status === \"warning\" ? \"Warning\" : \"Error\"}</Badge></Stack>\n  </SimpleGrid>}\n</Stack>"
+  "template": "<Stack gap=\"sm\" p=\"md\">\n  <Group justify=\"space-between\" wrap=\"nowrap\"><Text fw={700}>Tabularr</Text><RefreshButton label=\"Refresh\" /></Group>\n  {status.summary?.loading ? <Skeleton height={56} radius=\"md\" /> : status.summary?.ok === false ? <Alert color=\"red\" title=\"No answer from Tabularr\">{status.summary?.status ? \"Tabularr answered \" + status.summary.status + \".\" : \"Tabularr did not answer.\"}</Alert> : <SimpleGrid cols={4} spacing=\"sm\">\n    <Stack gap={2}><Text size=\"xs\" c=\"dimmed\">Titles</Text><Text fw={700}>{(data.summary?.data?.library?.titles ?? 0).toLocaleString(\"en-US\")}</Text></Stack>\n    <Stack gap={2}><Text size=\"xs\" c=\"dimmed\">Size</Text><Text fw={700}>{(data.summary?.data?.library?.bytes ?? 0) >= 1e12 ? ((data.summary?.data?.library?.bytes ?? 0) / 1e12).toFixed(1) + \" TB\" : ((data.summary?.data?.library?.bytes ?? 0) / 1e9).toFixed(0) + \" GB\"}</Text></Stack>\n    <Stack gap={2}><Text size=\"xs\" c=\"dimmed\">Running</Text><Text fw={700}>{data.summary?.data?.tasks?.running ?? 0}</Text></Stack>\n    <Stack gap={2}><Text size=\"xs\" c=\"dimmed\">Health</Text><Badge variant=\"light\" color={data.summary?.data?.health?.status === \"ok\" ? \"green\" : data.summary?.data?.health?.status === \"not_checked\" ? \"gray\" : data.summary?.data?.health?.status === \"warning\" ? \"yellow\" : \"red\"}>{data.summary?.data?.health?.status === \"ok\" ? \"OK\" : data.summary?.data?.health?.status === \"not_checked\" ? \"Not checked\" : data.summary?.data?.health?.status === \"warning\" ? \"Warning\" : \"Error\"}</Badge></Stack>\n  </SimpleGrid>}\n</Stack>"
 }
 ```
 
@@ -90,9 +90,10 @@ The tile shows four values from one call that answers them all. A value in the t
 | `staged.files` | The outputs waiting in {page:Staged} for you to accept or reject |
 | `events.errors` | The errors on {page:Settings.Events} in the last 24 hours |
 | `events.warnings` | The warnings on {page:Settings.Events} in the last 24 hours |
-| `health.status` | `ok`, `warning`, or `error` |
+| `health.status` | `ok`, `not_checked`, `warning`, or `error`, where `not_checked` means a check could not run and no problem was found |
 | `health.issues` | The problems {page:Settings.Status} lists, which the badge in the top bar counts |
 | `health.reminders` | The reminders {page:Settings.Status} lists, such as no password set, which are no problem |
+| `health.notChecked` | The things {page:Settings.Status} lists as not checked, because a check could not run |
 | `update.available` | `true` when a newer release is out |
 | `update.latestVersion` | The newest release the last update check found |
 
@@ -100,4 +101,4 @@ The block counts sizes in thousands, as Homepage does, so 609 GB is the size a f
 
 ## What the tile shows
 
-Health reads `OK` in green, `Warning` in yellow, and `Error` in red. When Tabularr is down, the tile reads "No answer from Tabularr" in red until it answers again. While Tabularr waits for you, such as after a failed update, the same red box adds "Tabularr answered 503." A new install with no password shows `OK`, because no password set is a reminder rather than a problem, as [Uptime monitors](uptime-monitors.md) explains.
+Health reads `OK` in green, `Not checked` in gray when a check of {page:Settings.Status} could not run and no problem was found, `Warning` in yellow, and `Error` in red. When Tabularr is down, the tile reads "No answer from Tabularr" in red until it answers again. While Tabularr waits for you, such as after a failed update, the same red box adds "Tabularr answered 503." A new install with no password shows `OK`, because no password set is a reminder rather than a problem, as [Uptime monitors](uptime-monitors.md) explains.

@@ -80,15 +80,27 @@ class ProviderPrimaryLibraries
     }
 
     /**
-     * The kept titles by connection key, for the connections that have any.
+     * The kept titles by connection key, for the connections that have any, and none when the
+     * record does not read.
      *
      * @return array<string, list<string>>
      */
     public function held(): array
     {
+        return $this->heldIfRead() ?? [];
+    }
+
+    /**
+     * The kept titles by connection key, for the connections that have any, or null when the
+     * record does not read, which the health check tells from none.
+     *
+     * @return array<string, list<string>>|null
+     */
+    public function heldIfRead(): ?array
+    {
         $held = $this->repository->propertyByConfigKey(ConnectionProperty::ProviderPrimaryLibraries)->log($this->resultHandler, __METHOD__);
         if ($held->isFailure()) {
-            return [];
+            return null;
         }
 
         return array_filter(array_map(Cast::toNonEmptyStringList(...), $held->getValue()), static fn(array $titles): bool => $titles !== []);

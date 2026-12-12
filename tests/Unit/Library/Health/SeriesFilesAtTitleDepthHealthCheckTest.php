@@ -15,6 +15,7 @@ use App\Library\Health\SeriesFilesAtTitleDepthHealthCheck;
 use App\Library\Libraries\TitleFolderEvidenceRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Database\KeptValuesOnATemporaryDatabase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /**
  * A Series path whose episode files sit where its series folders belong is named with an example
@@ -24,6 +25,8 @@ use Tests\Support\Database\KeptValuesOnATemporaryDatabase;
  */
 final class SeriesFilesAtTitleDepthHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     use KeptValuesOnATemporaryDatabase;
 
     /** One Series path is named with its count, its first file, and a link to edit it. */
@@ -71,11 +74,16 @@ final class SeriesFilesAtTitleDepthHealthCheckTest extends TestCase
         self::assertSame('Review Library Paths', $issues[0]->actionLabel);
     }
 
-    /** A Series path without such files, and one whose read failed, report nothing. */
-    public function testNoFileAndAFailedReadReportNothing(): void
+    /** A Series path without such files reports nothing. */
+    public function testNoFileReportsNothing(): void
     {
         self::assertSame([], $this->check([self::path('/media/TV', 'series')], ['/media/TV' => ['count' => 0, 'first' => '']])->issues());
-        self::assertSame([], $this->check([self::path('/media/TV', 'series')], [])->issues());
+    }
+
+    /** A path whose read failed keeps Settings, Status from saying that no problem was detected. */
+    public function testAFailedReadIsNotChecked(): void
+    {
+        self::assertNotChecked($this->check([self::path('/media/TV', 'series')], [])->issues(), SeriesFilesAtTitleDepthHealthCheck::KEY);
     }
 
     /**

@@ -107,6 +107,10 @@ A track tagged `und`, or with no language, is outside every language list, so *A
 
 Commentary is a track flagged as commentary or titled with the word "Commentary". Audio description is a track flagged as for the visually impaired, and its title is not read. A track titled "Director's Notes" with no flag stays.
 
+### A file can wait for its Detailed MediaInfo
+
+A codec rule and a role rule read a track's codec and its commentary or audio description mark. A library scan that finds more than 100 new files reads them with a fast MediaInfo read, which can give DTS for a DTS-HD Master Audio track and leave out the mark of a Dolby Digital track, so while such a rule is set, this task leaves out a file whose stored values a detailed read could change until {task:344efb6d} has read it, and a run that a trigger started reads such a file in detail itself. A rule by language or by channels never makes a file wait, and neither does a file with only AAC, Opus, or FLAC audio. The page of {task:344efb6d} has the whole rule and the button that reads the files left out and runs the task again.
+
 ### An AVI or WebM is skipped
 
 Only MKV, MP4, M4V, and MOV files are rewritten. Convert other files with {task:4c0462e8} first.

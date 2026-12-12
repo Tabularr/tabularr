@@ -12,6 +12,7 @@ use App\Library\Watch\WatchLimitHealthCheck;
 use App\Library\Watch\WatchPathMeasure;
 use App\Library\Watch\WatchPathState;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\Watch\InMemoryWatchScopeRecord;
 
 /**
@@ -20,6 +21,8 @@ use Tests\Support\Watch\InMemoryWatchScopeRecord;
  */
 final class WatchLimitHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     private InMemoryWatchScopeRecord $record;
 
     protected function setUp(): void
@@ -113,6 +116,22 @@ final class WatchLimitHealthCheckTest extends TestCase
         $this->rows([['/media/series', WatchPathState::Off, 9_000]]);
 
         self::assertSame([], $this->check(['/media/series'])->issues());
+    }
+
+    /** A record that cannot be read gives the muted row, because a path may be left unwatched. */
+    public function testAnUnreadableRecordSaysMonitoringWasNotChecked(): void
+    {
+        $this->record->readFailure = 'runtime.db is locked';
+
+        self::assertNotChecked($this->check(['/media/films'])->issues(), WatchLimitHealthCheck::KEY);
+    }
+
+    /** With no monitored path there is nothing to check, so a record that cannot be read says nothing. */
+    public function testNoMonitoredPathReadsNothing(): void
+    {
+        $this->record->readFailure = 'runtime.db is locked';
+
+        self::assertSame([], $this->check([])->issues());
     }
 
     /** @param list<array{0: string, 1: WatchPathState, 2: int, 3?: bool}> $rows */

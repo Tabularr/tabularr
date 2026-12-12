@@ -84,7 +84,7 @@ MediaInfo gives a duration for the text and picture subtitles stored inside a fi
 
 - A subtitle file beside the video, such as `Movie (2010).en.srt`, is not part of the video's media information, so the task never reads it.
 - Closed captions carried inside the video stream, such as EIA-608, share the video's duration, so they always fit.
-- A track with no duration, or an empty track that reads 0, cannot be compared. The file report names it under *No duration to check*, and a file whose every compared track has no duration is skipped as "No track to compare has a duration".
+- A track with no duration, or an empty track that reads 0, cannot be compared. The file report names it under *No duration to check*. When no other track runs past the video, the file reads "Every track that has a duration ends within 10.0 s of the video" and is listed under *Blocked*, because nobody knows where the track without a duration ends. A file whose every compared track has no duration is skipped as "No track to compare has a duration".
 - In an MKV that mkvmerge wrote, a subtitle track's duration runs from its first line to its last. A track whose first line comes late can end after the video while its duration still reads shorter, and the task misses it. In an MKV that FFmpeg wrote, the duration runs to the end of the last line, so the track is caught.
 
 ## Examples

@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace App\Tasks\User\Audio;
 
 use App\Core\Process\ExternalTool;
+use App\Core\Utils\Cast;
 use App\Core\ValueCatalog;
+use App\MediaInfo\DetailedMediaInfoField;
+use App\MediaInfo\DetailedMediaInfoNeed;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -51,4 +56,32 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         self::OVERWRITE_FIELD,
     ],
 )]
-class ExtractAudio extends AbstractTrackExtractionTask {}
+class ExtractAudio extends AbstractTrackExtractionTask implements UsesDetailedMediaInfoInterface
+{
+    /**
+     * The codec of a track and its role, such as commentary, which a fast read can leave unknown,
+     * as for a DTS-HD Master Audio track it stores as DTS or an AC-3 track whose service kind it
+     * did not read. The run names them while it leaves tracks out by them, which Extract
+     * Commentary Tracks does while it is off, so a fast-read file waits rather than gives the
+     * wrong tracks.
+     */
+    public function detailedMediaInfoNeed(TaskRunFile $taskRunFile): DetailedMediaInfoNeed
+    {
+        $fields = [];
+        if ($this->taskOptions->getList('audio_codecs', self::DEFAULT_AUDIO_CODECS) !== []) {
+            $fields[] = DetailedMediaInfoField::AudioFormat;
+        }
+        $rule = TrackTaskOption::rule($this->taskOptions);
+        if (!Cast::toBool($this->taskOptions->get('commentary_tracks', self::DEFAULT_COMMENTARY_TRACKS))
+            || $rule->requiredRoles !== [] || $rule->excludedRoles !== []) {
+            $fields[] = DetailedMediaInfoField::AudioServiceKind;
+        }
+
+        return $fields === [] ? DetailedMediaInfoNeed::none() : DetailedMediaInfoNeed::ofEveryTrack(...$fields);
+    }
+
+    public static function detailedMediaInfoLabelTitle(): string
+    {
+        return "Waits for a file's Detailed MediaInfo before it picks the tracks to extract by their codec or their role, such as commentary, because a fast read can get those wrong.";
+    }
+}

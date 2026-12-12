@@ -52,7 +52,10 @@ final readonly class MetadataProviderPassHealthCheck implements HealthCheck
     public function issues(): array
     {
         $read = $this->passes->lastPasses()->log($this->resultHandler, __METHOD__);
-        if ($read->isFailure() || $read->getValue() === []) {
+        if ($read->isFailure()) {
+            return [HealthIssue::notChecked(self::KEY_REFUSED_KEY, 'Could not check the metadata providers', 'the results of the last metadata provider updates', 'a metadata provider refused its API key or is throttling requests')];
+        }
+        if ($read->getValue() === []) {
             return [];
         }
         $passes = $read->getValue();

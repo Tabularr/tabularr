@@ -238,7 +238,7 @@
 }
 
 /* The system health badge in the topbar.
-   It is visible only while something is wrong or a reminder waits. A hidden #topbar-health span holds
+   It is visible only while something is wrong, a check could not run, or a reminder waits. A hidden #topbar-health span holds
    the id while the app is healthy, so that an HTMX out-of-band swap from Status has
    a node to replace. It is the bar's own control, like Tasks and Settings beside it, and
    carries only its count, with no icon or name. The edge and the count chip carry the
@@ -276,6 +276,20 @@
 
 .topbar-health--reminder .topbar-health-count {
     background: var(--info-bg-emphasis);
+    color: var(--topbar-btn-text-hover);
+    box-shadow: none;
+}
+
+/* Only checks that could not read what they look at: no known problem, so the edge and the count
+   chip are a muted gray, which still keeps the badge on screen, because nothing was found to be
+   fine either. */
+.topbar-health--not-checked {
+    --topbar-btn-border: var(--neutral-border);
+    --topbar-btn-border-hover: var(--neutral-border);
+}
+
+.topbar-health--not-checked .topbar-health-count {
+    background: var(--neutral-bg-emphasis);
     color: var(--topbar-btn-text-hover);
     box-shadow: none;
 }

@@ -48,6 +48,9 @@ final readonly class LibraryPathTitleDepthHealthCheck implements HealthCheck
     public function issues(): array
     {
         $findings = $this->evidence->pathFindings();
+        if ($findings === null) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check the title folders of the library paths', 'the root folders of the media managers', 'a library path reads its titles at the wrong depth')];
+        }
         if ($findings === []) {
             return [];
         }

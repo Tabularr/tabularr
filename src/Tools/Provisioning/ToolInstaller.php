@@ -62,17 +62,27 @@ final class ToolInstaller
         return $version;
     }
 
-    /** Whether the installed copy is the one this download describes. */
+    /**
+     * Whether the installed copy is the one this download describes and still holds every
+     * program the download names.
+     *
+     * The marker says which release was installed, and only the files say whether it is still
+     * there, so both are read. An antivirus that quarantines a fresh ffmpeg leaves the marker in
+     * place, and a copy judged by the marker alone would be called up to date and never put back,
+     * while the tools card of Settings, which looks for the program, says it is missing.
+     */
     public function isCurrent(ToolDownload $download): bool
     {
-        return $this->installedVersion($download->package) === $download->version;
+        return $this->installedVersion($download->package) === $download->version
+            && $this->missingExecutables($download, ManagedToolPaths::packageDir($download->package)) === [];
     }
 
     /**
      * Installs or re-installs one package.
      *
-     * Returns a no-op rather than a failure when the pinned version is already installed,
-     * so a caller that always asks for all three need not know which are present.
+     * Returns a no-op rather than a failure when the pinned version is already installed with
+     * every program it names, so a caller that always asks for all three need not know which
+     * are present. A copy whose program is gone is installed again.
      *
      * @param null|callable(int, int): void $onProgress  (bytesReceived, bytesExpected)
      * @return Result<null>
@@ -275,13 +285,20 @@ final class ToolInstaller
         return Result::success('Marker written.');
     }
 
-    /** @return list<string> */
+    /**
+     * The programs the download names that are not in $sourceDir, where an empty file counts as
+     * missing, because an antivirus can empty a program rather than remove it and an empty
+     * program cannot run.
+     *
+     * @return list<string>
+     */
     private function missingExecutables(ToolDownload $download, string $sourceDir): array
     {
         $missing = [];
         foreach ($download->executables as $toolValue => $relative) {
             $path = $sourceDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
-            if (!is_file($path)) {
+            clearstatcache(true, $path);
+            if (!is_file($path) || (int) @filesize($path) === 0) {
                 $missing[] = $toolValue;
             }
         }

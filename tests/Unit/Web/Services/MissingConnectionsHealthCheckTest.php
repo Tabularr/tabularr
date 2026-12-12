@@ -15,10 +15,13 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Web\Services\MissingConnectionsHealthCheck;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /** The issue names each connection config.json lost and what the app holds of it, and clears with the last one. */
 final class MissingConnectionsHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     public function testNothingIsReportedWhileNoneIsMissing(): void
     {
         self::assertSame([], $this->check(Result::successWithArray([]))->issues());
@@ -57,10 +60,10 @@ final class MissingConnectionsHealthCheckTest extends TestCase
         );
     }
 
-    /** A check never throws, and an unreadable table is another check's issue. */
-    public function testAnUnreadableTableReportsNothing(): void
+    /** A read that fails gives the muted row that says what could not be checked, so Status never says No problems detected. */
+    public function testAnUnreadableTableSaysTheConnectionsWereNotChecked(): void
     {
-        self::assertSame([], $this->check(Result::databaseFailure('unreadable'))->issues());
+        self::assertNotChecked($this->check(Result::databaseFailure('unreadable'))->issues(), MissingConnectionsHealthCheck::KEY);
     }
 
     /** @param list<MissingConnection> $missing */

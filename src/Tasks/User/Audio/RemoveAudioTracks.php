@@ -7,6 +7,10 @@ namespace App\Tasks\User\Audio;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\ValueCatalog;
+use App\MediaInfo\DetailedMediaInfoField;
+use App\MediaInfo\DetailedMediaInfoNeed;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
@@ -73,7 +77,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
 )]
-class RemoveAudioTracks extends AbstractTrackRemovalTask implements TaskOptionValidator, ScheduleOptionGuard, TriggerOptionGuard
+class RemoveAudioTracks extends AbstractTrackRemovalTask implements TaskOptionValidator, ScheduleOptionGuard, TriggerOptionGuard, UsesDetailedMediaInfoInterface
 {
     /** The option keys of every removal rule but the positions. */
     private const array RULES_BESIDE_POSITIONS = ['languages_to_keep', 'languages_to_remove', 'codecs_to_keep', 'codecs_to_remove', 'min_channels', 'max_channels', 'remove_commentary', 'remove_audio_description', 'remove_untagged'];
@@ -102,6 +106,34 @@ class RemoveAudioTracks extends AbstractTrackRemovalTask implements TaskOptionVa
     protected function streamKind(): StreamKind
     {
         return StreamKind::Audio;
+    }
+
+    /**
+     * The codec of a track and its role, such as commentary or audio description, which a fast
+     * read can leave unknown, as for a DTS-HD Master Audio track it stores as DTS or an AC-3 track
+     * whose service kind it did not read. The run names them while one of its options picks the
+     * tracks it removes by them, so a fast-read file waits rather than loses the wrong track.
+     */
+    public function detailedMediaInfoNeed(TaskRunFile $taskRunFile): DetailedMediaInfoNeed
+    {
+        $fields = [];
+        if (RemovalOptionList::read($this->taskRunOptions->get('codecs_to_keep', self::DEFAULT_CODECS_TO_KEEP)) !== []
+            || RemovalOptionList::read($this->taskRunOptions->get('codecs_to_remove', self::DEFAULT_CODECS_TO_REMOVE)) !== []) {
+            $fields[] = DetailedMediaInfoField::AudioFormat;
+        }
+        $rule = TrackTaskOption::rule($this->taskRunOptions);
+        if (Cast::toBool($this->taskRunOptions->get('remove_commentary', self::DEFAULT_REMOVE_COMMENTARY))
+            || Cast::toBool($this->taskRunOptions->get('remove_audio_description', self::DEFAULT_REMOVE_AUDIO_DESCRIPTION))
+            || $rule->requiredRoles !== [] || $rule->excludedRoles !== []) {
+            $fields[] = DetailedMediaInfoField::AudioServiceKind;
+        }
+
+        return $fields === [] ? DetailedMediaInfoNeed::none() : DetailedMediaInfoNeed::ofEveryTrack(...$fields);
+    }
+
+    public static function detailedMediaInfoLabelTitle(): string
+    {
+        return "Waits for a file's Detailed MediaInfo before it removes a track by its codec or its role, such as commentary, because a fast read can get those wrong.";
     }
 
     #[\Override]

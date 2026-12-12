@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Health;
 
+use App\Core\Utils\SettingsPath;
+
 /**
  * One thing that is wrong with this installation, phrased for the person who has to fix it.
  *
@@ -46,6 +48,34 @@ final readonly class HealthIssue
         public array          $commands = [],
         public ?HealthAction  $button = null,
     ) {}
+
+    /**
+     * The muted row of a check that could not read what it looks at, so Settings, Status never
+     * says that no problem was detected when the check did not answer.
+     *
+     * The row says what Tabularr could not read and which fault it therefore cannot rule out,
+     * and it links to the Events page, because the failed read was logged and every warning or
+     * error log line is an Events row. Its key is the check's own key with `.not_checked`
+     * appended, so it never takes the place of the fault's row. It is sticky, because it goes
+     * away by itself once the read works again.
+     *
+     * @param string $key      The key of the check's fault row, such as `connections.unavailable`.
+     * @param string $title    What could not be checked, as a sentence-case noun phrase.
+     * @param string $source   What Tabularr could not read, as it reads after "could not read".
+     * @param string $question What it cannot rule out, as it reads after "does not know whether".
+     */
+    public static function notChecked(string $key, string $title, string $source, string $question): self
+    {
+        return new self(
+            key        : $key . '.not_checked',
+            severity   : HealthSeverity::NotChecked,
+            title      : $title,
+            message    : 'Tabularr could not read ' . $source . ', so it does not know whether ' . $question . '.'
+                . ' The ' . SettingsPath::Events->value . ' page shows why the read failed.',
+            actionUrl  : '/settings/events',
+            actionLabel: 'Open Events',
+        );
+    }
 
     /** Whether this issue points somewhere the user can go. */
     public function hasAction(): bool

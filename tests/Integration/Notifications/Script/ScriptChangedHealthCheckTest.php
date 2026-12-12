@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Notifications\Script;
 
+use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Notifications\NotificationTargetRepository;
 use App\Notifications\Script\ScriptChangedHealthCheck;
 use App\Notifications\Script\ScriptTargetModule;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Web\ControllerDatabaseTest;
 
@@ -18,6 +20,8 @@ use Tests\Support\Web\ControllerDatabaseTest;
  */
 final class ScriptChangedHealthCheckTest extends ControllerDatabaseTest
 {
+    use AssertsNotChecked;
+
     private const string SHA256 = 'f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0';
 
     private ScriptChangedHealthCheck $check;
@@ -65,6 +69,16 @@ final class ScriptChangedHealthCheckTest extends ControllerDatabaseTest
         self::assertCount(1, $issues);
         self::assertSame('2 targets were switched off because their scripts changed.', $issues[0]->title);
         self::assertSame('Alpha was switched off because its script, a.sh, changed. Beta was switched off because its script, b.sh, changed. Switch a target on again to run its new version.', $issues[0]->message);
+    }
+
+    /** Targets that cannot be read give the muted row, because a script may have been turned off. */
+    public function testUnreadableTargetsSayTheScriptsWereNotChecked(): void
+    {
+        $targets = self::createStub(NotificationTargetRepository::class);
+        $targets->method('all')->willReturn(Result::databaseFailure('notification_targets is unreadable'));
+        $check = new ScriptChangedHealthCheck($targets, new ResultHandler(new SpyLogger()));
+
+        self::assertNotChecked($check->issues(), ScriptChangedHealthCheck::KEY);
     }
 
     private function script(string $name, string $file): int

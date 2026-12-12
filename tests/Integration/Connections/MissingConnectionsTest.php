@@ -20,11 +20,14 @@ use App\Library\TitleTags\Sync\TagSyncScheduleStore;
 use App\Web\Services\MissingConnectionsHealthCheck;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\ClearsConnectionData;
+use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 
 /** A connection config.json lost is not used and keeps its data until someone answers for it. */
 final class MissingConnectionsTest extends TestCase
 {
+    use AssertsNotChecked;
+
     use ClearsConnectionData;
     use CreatesMigratedJobDatabase;
 
@@ -302,7 +305,7 @@ final class MissingConnectionsTest extends TestCase
         self::assertStringContainsString(': Plex with 2 labels; Plex A (Plex)', $this->issue($check)->message, 'It names what it holds besides titles, and a service it is named after once.');
 
         $this->db->exec('ALTER TABLE connections RENAME TO gone_connections');
-        self::assertSame([], $check->issues(), 'An unreadable table is another check\'s issue.');
+        self::assertNotChecked($check->issues(), MissingConnectionsHealthCheck::KEY);
     }
 
     private function issue(MissingConnectionsHealthCheck $check): HealthIssue
