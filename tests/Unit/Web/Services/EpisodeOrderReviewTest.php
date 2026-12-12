@@ -1828,7 +1828,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1, episodes_at_number = 0, episodes_to_review = 2, episodes_fit = 0 WHERE connection_id = 4');
         $this->tvdbMatch(1101, 'review', '["Number"]');
         $this->tvdbMatch(1201, 'review', '["Server ID","Number"]');
-        $line = 'TVDB marks the episode order of this series as randomized, so Tabularr asks you to check each episode before it trusts the order.';
+        // Plex counts the series' files as not known, so the line names that count, whose dialog chooses their episodes.
+        $line = 'TVDB marks the episode order of this series as randomized, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches. ' . EpisodeOrderReviewRow::WHERE_TO_CHOOSE_ON_THE_CARD;
 
         $row = $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0];
         self::assertSame([$line, 2], [$row->orderDoubt(), $row->tvdbByNumberAlone]);

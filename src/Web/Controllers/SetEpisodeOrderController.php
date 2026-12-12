@@ -34,6 +34,7 @@ use App\Web\Http\Response;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\OrderPrediction;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ServerShowsRightSentence;
@@ -213,27 +214,56 @@ final class SetEpisodeOrderController
     }
 
     /**
+     * The series' Episode Matching row, read once for the dialog of the files a server shows wrong,
+     * or null where it could not be read, which only leaves out what the row adds to the dialog.
+     */
+    private function reviewRow(int $titleId): ?EpisodeOrderReviewRow
+    {
+        $found = $this->review->rowFor($titleId)->log($this->resultHandler, __METHOD__);
+
+        return $found->isSuccess() ? $found->getValue() : null;
+    }
+
+    /**
      * The sentence that says what has the server show its wrong files as the right episode, read
      * from the series' Episode Matching row where the server shows some files wrong now, else ''.
      */
-    private function rightSentence(OrderPreview $preview, string $connection, DateFormatter $dates): string
+    private function rightSentence(OrderPreview $preview, ?EpisodeOrderReviewRow $row, string $connection, DateFormatter $dates): string
     {
         $files = $preview->problem === '' ? ServerShowsWrongRow::shownWrongFiles(ServerShowsWrongRow::listOf($preview)) : '';
-        $found = $files === '' ? null : $this->review->rowFor($preview->titleId)->log($this->resultHandler, __METHOD__);
-        $row = $found !== null && $found->isSuccess() ? $found->getValue() : null;
 
-        return $row === null ? '' : ServerShowsRightSentence::of($row, $connection, $dates, $files);
+        return $row === null || $files === '' ? '' : ServerShowsRightSentence::of($row, $connection, $dates, $files);
+    }
+
+    /**
+     * The order the server shows the series in, as `service|value` of the row of the season table
+     * its icon stands on, which Choose Episodes opens on, so it lists the order this dialog lists
+     * the files in. '' where the order has no row in the table, and Choose Episodes then waits for
+     * the person to choose an order in its box.
+     */
+    private static function shownOrder(?EpisodeOrderReviewRow $row, string $connection): string
+    {
+        if ($row === null || $connection === '') {
+            return '';
+        }
+        $user = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->connectionKey === $connection && $user->line !== null);
+        $line = $user === null || $user->line === null ? null : ($row->lines[$user->line] ?? null);
+
+        return $line === null ? '' : $line->service . '|' . $line->value;
     }
 
     /**
      * GET /partials/title/{id}/server-shows-wrong?connection=, the dialog of the files a media
      * server shows wrong, such as Files Jellyfin Shows Wrong: each file the media server shows as
-     * the wrong episode, as no episode, or as an episode Tabularr cannot tell, in
-     * the order it shows the series in now, with what it shows for the file, and in a sentence what
-     * puts the files right where Tabularr knows. It reads this one series on this one server when a
-     * person opens it, and it changes nothing and sets no order, because Set Episode Order only
-     * changes an order. The server's cell in a card's season table and the server's line in the
-     * card's warning open it.
+     * the wrong episode, as no episode, or as an episode Tabularr cannot tell, in the order it
+     * shows the series in now, with the episode title its file name gives, Sonarr's, and the
+     * server's, and under All Files every other file too. Under the list a sentence for each kind
+     * of file says what is wrong and ends in a button that opens the dialog where a person puts it
+     * right, Rename in Sonarr or Choose Episodes, and a sentence says what puts the files right
+     * where Tabularr knows. It reads this one series on this one server when a person opens it,
+     * and it changes nothing and sets no order, because Set Episode Order only changes an order,
+     * and its buttons only open another dialog. The server's cell in a card's season table and the
+     * server's line in the card's warning open it.
      */
     public function serverShowsWrong(Request $request): Response
     {
@@ -245,7 +275,8 @@ final class SetEpisodeOrderController
             : $this->preview->read($connection, $titleId, OrderWish::of(OrderWishKind::Now->value))->log($this->resultHandler, __METHOD__);
         $preview = $read->isSuccess() ? $read->getValue() : new OrderPreview($titleId, '', [], null, ReaderMessage::of($read), null);
         $type = $connection === null ? 'the media server' : OrderServer::labelOf($connection);
-        $right = $this->rightSentence($preview, $key, $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')));
+        $row = $preview->problem === '' ? $this->reviewRow($titleId) : null;
+        $right = $this->rightSentence($preview, $row, $key, $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')));
 
         return Response::html($this->viewRenderer->render('partials/server-shows-wrong-modal.php', [
             'preview'    => $preview,
@@ -253,6 +284,7 @@ final class SetEpisodeOrderController
             'typeLabel'  => $type,
             'art'        => $connection === null ? null : $this->titleArt->forTitle($titleId, facts: [$connection->name]),
             'rightText'  => $right,
+            'shownOrder' => self::shownOrder($row, $key),
         ]));
     }
 

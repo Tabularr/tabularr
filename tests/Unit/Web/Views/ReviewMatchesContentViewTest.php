@@ -455,7 +455,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $random = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null, 10), true, best: true);
         $randomized = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 10], [$random], '', '', '', true, null, orderRandomized: true, tmdbService: 'themoviedb', tvdbByNumberAlone: 10);
         $html = $render($randomized);
-        self::assertStringContainsString('TVDB lists this series in a random order, so Tabularr asks a person to check each file. All 10 files are to review in <span class="order-name">TVDB Aired</span>.', $html);
+        self::assertStringContainsString('TVDB lists this series in a random order, so Tabularr is not sure of the episode of a file in TVDB&#039;s orders when only its episode number matches. All 10 files are to review in <span class="order-name">TVDB Aired</span>.', $html);
         self::assertStringNotContainsString('TVDB marks the episode order of this series as randomized', $html, 'The card says it once.');
     }
 
@@ -1156,7 +1156,7 @@ final class ReviewMatchesContentViewTest extends TestCase
             'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS),
         ]);
 
-        self::assertStringContainsString('TVDB lists this series in a random order, so Tabularr asks a person to check each file.', str_replace('&nbsp;', ' ', $render(true)));
+        self::assertStringContainsString('TVDB lists this series in a random order, so Tabularr is not sure of the episode of a file in TVDB&#039;s orders when only its episode number matches.', str_replace('&nbsp;', ' ', $render(true)));
         self::assertStringNotContainsString('random order', str_replace('&nbsp;', ' ', $render(false)));
         self::assertStringNotContainsString('random order', str_replace('&nbsp;', ' ', $render(true, 0)), 'No file waits because of the mark.');
     }

@@ -18,7 +18,8 @@ use App\Web\Presenters\ViewEscape;
  * named for another episode than the one Sonarr has it under, as a name change, its name now over
  * the one Sonarr would give it, from Sonarr's rename preview. A file whose name Sonarr keeps stays
  * in the list, and the Rename button names how many files Sonarr renames. The dialog is as wide as
- * the longest name, as Bulk Rename is. Where the list is empty, a sentence says why in a compact
+ * the longest name, as Bulk Rename is, and only the list scrolls, filling the height the dialog has,
+ * so the sentence under it and the buttons stay in view. Where the list is empty, a sentence says why in a compact
  * dialog and only Close is left. After Rename, the dialog says the task is queued in place of the
  * list, so the page under it stays as it was, and puts that line beside the warning's Rename in
  * Sonarr on the series' card too, marked as waiting, so the card is drawn again in its place with the new names when a
@@ -43,7 +44,8 @@ $listed = $queued === '' && $preview->emptyText() === '';
                 <?= ModalChrome::close('Close', ['data-action' => 'modal.remove']) ?>
             </div>
         </div>
-        <div class="modal-body modal-body--scrollable">
+        <?php // A list of files scrolls alone and fills the height the dialog has, so the sentence under it and the buttons stay in view with one scrollbar.?>
+        <div class="modal-body <?= $listed ? 'eo-rename__body' : 'modal-body--scrollable' ?>">
             <?php if ($queued !== ''): ?>
                 <?= InlineStatus::html($queued, StatusTone::Success, attributes: ['role' => 'status']) ?>
             <?php elseif ($preview->emptyText() !== ''): ?>

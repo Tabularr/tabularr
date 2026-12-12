@@ -86,8 +86,14 @@ final class EpisodeOrderReachesTest extends TestCase
         $row = self::row([self::tvdb(new EpisodeOrderScore(10, 0, 0, 0, null, 10))], randomized: true);
 
         self::assertSame(
-            'TVDB lists this series in a random order, so Tabularr asks a person to check each file. All 10 files are to review in TVDB Aired.',
+            'TVDB lists this series in a random order, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches. All 10 files are to review in TVDB Aired.',
             (string) $row->reason(),
+        );
+        $counted = self::row([self::tvdb(new EpisodeOrderScore(10, 0, 0, 0, null, 10))], servers: [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex', unknown: 10)], randomized: true);
+        self::assertStringStartsWith(
+            'TVDB lists this series in a random order, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches. A media server\'s not known count on this card lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.',
+            (string) $counted->reason(),
+            'A server that counts the files as not known is where the card sends a person to choose them.',
         );
     }
 
@@ -722,7 +728,10 @@ final class EpisodeOrderReachesTest extends TestCase
     /**
      * Claims audit 2026-12-12, finding 2: while files of the card's order wait for a person, the
      * Files on Disk, .plexmatch Files, and provider panels say Not known with why, about their own
-     * order and with no count, never Not needed, and say Not needed once none waits.
+     * order and with no count, never Not needed, and say Not needed once none waits. The why is the
+     * plain reason, and never that files wait for a person or that Compare Episodes chooses (the
+     * owner, 2026-12-12). Where a media server counts files as not known, the sentence names that
+     * count, whose dialog chooses their episodes, because a panel holds no button for them.
      */
     public function testThePanelsSayNotKnownWhileFilesOfTheOrderWaitForAPerson(): void
     {
@@ -730,8 +739,15 @@ final class EpisodeOrderReachesTest extends TestCase
         $panels = self::row($waiting, [self::tabularr(0), self::plex(0, [0])], self::allRight())->reaches(0, new DateFormatter());
         foreach (self::WAITING_SENTENCES as $name => $sentence) {
             $panel = self::named($panels, $name);
-            self::assertSame([EpisodeOrderReach::NOT_KNOWN, 'Not known', $sentence . EpisodeOrderReaches::WAITS_FOR_A_PERSON, null], [$panel->state, $panel->stateWords(), $panel->why, $panel->action], $name);
+            self::assertSame([EpisodeOrderReach::NOT_KNOWN, 'Not known', $sentence . ', because Tabularr is not sure which episode some files hold.', null], [$panel->state, $panel->stateWords(), $panel->why, $panel->action], $name);
             self::assertDoesNotMatchRegularExpression('~\\d~', $panel->why, $name . ' repeats no count.');
+        }
+        $notKnown = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex', unknown: 2)];
+        $panels = self::row($waiting, [self::tabularr(0), self::plex(0, [0])], $notKnown)->reaches(0, new DateFormatter());
+        foreach (self::WAITING_SENTENCES as $name => $sentence) {
+            self::assertSame($sentence . ', because Tabularr is not sure which episode some files hold. A media server\'s not known count on this card lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.', self::named($panels, $name)->why, $name);
+            self::assertStringNotContainsString('Compare Episodes', self::named($panels, $name)->why, $name);
+            self::assertNull(self::named($panels, $name)->action, $name . ' gets no new button.');
         }
 
         $panels = self::row([self::dvd()], [self::tabularr(0), self::plex(0, [0])], self::allRight())->reaches(0, new DateFormatter());
