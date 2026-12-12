@@ -327,7 +327,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
     {
         $soon = self::createStub(OrderFollowUps::class);
         $soon->method('readSoon')->willReturnCallback(function (mixed $connection, array $titleIds): array {
-            $this->soonAsked[] = array_values(array_map(intval(...), $titleIds));
+            $this->soonAsked[] = array_values(array_map(static fn(mixed $id): int => is_int($id) ? $id : 0, $titleIds));
 
             return $this->soonShown;
         });
