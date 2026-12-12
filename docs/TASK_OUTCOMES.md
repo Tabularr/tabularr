@@ -235,7 +235,10 @@ worker and the CLI alike. A run a person started always records its end. A backg
 such as a schedule or a trigger, records its end only when its outcome is `notable()`: it
 changed, failed, would change, hit its time limit, covered less than its scope, or did
 nothing because its files were busy, read only, outside every library, or protected by a safety
-policy. A scheduled scan that found nothing adds no row.
+policy. A scheduled scan that found nothing adds no row. The end row of a run that did nothing for
+one of those reasons says why, as the run's own sentence does, and a run whose files Tabularr may
+not write adds the reason the files report, such as the library folder Tabularr cannot write to,
+which `ProcessState` counts by each refusal's sentence.
 
 A failed run and a run that ended Completed with errors are both recorded as `task.failed`,
 whose label on the Events page is "Task failed or finished with errors", so the sentence says
