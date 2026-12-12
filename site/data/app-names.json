@@ -3121,6 +3121,7 @@
         "status-failed": "fa-circle-xmark",
         "status-info": "fa-circle-info",
         "status-negative": "fa-xmark",
+        "status-not-checked": "fa-circle-question",
         "status-page": "fa-circle-info",
         "status-skipped": "fa-forward",
         "status-success": "fa-circle-check",

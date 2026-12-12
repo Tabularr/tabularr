@@ -29,9 +29,9 @@ Each item is a problem Tabularr checked for and found, with a sentence on what i
 
 A blue item is a reminder rather than a problem. It names a choice you may keep on purpose, such as using Tabularr without a password on a network you trust, or running an older version while a newer one is out, and you can dismiss it. The top bar's badge doesn't count a reminder as a problem: it counts the problems alone, and while only reminders are listed it shows their count in blue. The line under *Health* counts the reminders apart from the items that need attention.
 
-A gray item says that Tabularr could not check something, because a check could not read what it looks at, such as its record of the connections that stopped answering. Nobody knows then whether that problem is there, so the page doesn't say *No problems detected* while a gray item is listed. Its link opens {page:Settings.Events}, which shows why the read failed, and the item goes away by itself once the read works again. While only gray items are listed, the top bar's badge shows their count in gray.
+A gray item says that Tabularr could not check something, because a check could not read what it looks at, such as its record of the connections that stopped answering. Nobody knows then whether that problem is there, so the page never says that no problems were detected while a gray item is listed. Its link opens {page:Settings.Events}, which shows why the read failed, and the item goes away by itself once the read works again. While only gray items are listed, the top bar's badge shows their count in gray.
 
-*No problems detected* means that every check ran and found nothing. When you dismissed an item that is still there, the page says how many dismissed items it hides instead, because a dismissed item is still a problem.
+The green line that says no problems were detected means that every check ran and found nothing. When you dismissed an item that is still there, the page says how many dismissed items it hides instead, because a dismissed item is still a problem.
 
 The checks cover, among others:
 
