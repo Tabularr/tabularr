@@ -4,12 +4,22 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
+use App\Library\EpisodeGuard\HeldEpisodeRepository;
+use App\Library\Factories\EpisodeParserFactory;
+use App\Library\Factories\LibraryOptionsFactory;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
+use App\MediaServer\Plexmatch\PlexmatchLibrary;
+use App\MediaServer\Plexmatch\PlexmatchPlace;
+use App\MediaServer\Plexmatch\PlexmatchSeries;
+use App\MediaServer\Plexmatch\PlexmatchSeriesRepository;
+use App\MediaServer\Plexmatch\PlexmatchShow;
+use App\MediaServer\Plexmatch\PlexmatchShownWrong;
 use App\MetadataProvider\MetadataProviderTitles;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use Tests\Support\EpisodeOrderDatabaseTest;
+use Tests\Support\FakePlexmatchReader;
 
 /**
  * EPISODE-MATCHING-WRONG-FILE-DIALOG: where a media server shows a file as the wrong episode, the
@@ -65,5 +75,72 @@ final class ShownWrongPlacesTest extends EpisodeOrderDatabaseTest
         $tmdb->method('idScheme')->willReturn(ExternalIdScheme::Tmdb);
 
         return new MetadataProviderTitlesRegistry(['themoviedb' => $tmdb]);
+    }
+
+    /**
+     * 519 15: Write .plexmatch Files plans from what the last sync stored, the number at which Plex
+     * lists each file and the episode it shows there, so it asks Plex for no listing. Plex lists
+     * Four at S02E01 and Three at S02E02, the other way round from TMDB, and shows each file as the
+     * other, so each file gets the number its own episode stands at.
+     */
+    public function testWritePlexmatchFilesPlansFromTheNumbersTheSyncStored(): void
+    {
+        $this->storeSwappedSeason('tmdbAiring');
+
+        $places = self::assertSucceeded($this->shownWrong()->places($this->series(), [$this->place('tmdbAiring')]));
+
+        self::assertSame(['S02E01.mkv' => [2, 2], 'S02E02.mkv' => [2, 1]], $places);
+        self::assertSame([], $this->orders->reads, 'Plex is asked for nothing.');
+    }
+
+    /**
+     * 519 15: a sync that stored the series in another order than Plex shows it in now, as right
+     * after a change Tabularr has not read back, says nothing of the numbers, so the run reads Plex's
+     * own listing of the order Plex shows now.
+     */
+    public function testANumberStoredInAnotherOrderIsReadFromPlexAgain(): void
+    {
+        $this->storeSwappedSeason('tvdbDvd');
+
+        self::assertSucceeded($this->shownWrong()->places($this->series(), [$this->place('tmdbAiring')]));
+
+        self::assertContains('shows', $this->orders->reads);
+    }
+
+    /** The rows of the swapped season as a sync of Plex stores them, in the order given. */
+    private function storeSwappedSeason(string $order): void
+    {
+        $now = self::NOW;
+        foreach ([2010 => '33', 2020 => '44'] as $entry => $id) {
+            $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, joined, created_at, updated_at)
+                VALUES ({$entry}, 'themoviedb', 'sure', '{$id}', '[\"{$id}\"]', 1, '{$now}', '{$now}')");
+        }
+        $this->exec("UPDATE mediamanager_entries SET release_date = CASE title WHEN 'Three' THEN '2020-01-03' WHEN 'Four' THEN '2020-03-04' END");
+        $this->exec("UPDATE mediaserver_titles SET remote_episode_order = '{$order}' WHERE remote_id = '900'");
+        $this->exec("UPDATE mediaserver_entries SET volume_number = 1, entry_number = 1, guid = 'plex://a', title = 'One' WHERE media_entry_id = 1010");
+        $this->exec("UPDATE mediaserver_entries SET volume_number = 1, entry_number = 2, guid = 'plex://b', title = 'Two' WHERE media_entry_id = 1020");
+        $this->exec("UPDATE mediaserver_entries SET volume_number = 2, entry_number = 1, guid = 'plex://c', title = 'Four', originally_available_at = '2020-03-04', tmdb_id = 44, shown_episode = 'another', shown_episode_since = '{$now}' WHERE media_entry_id = 2010");
+        $this->exec("UPDATE mediaserver_entries SET volume_number = 2, entry_number = 2, guid = 'plex://e', title = 'Three', originally_available_at = '2020-01-03', tmdb_id = 33, shown_episode = 'another', shown_episode_since = '{$now}' WHERE media_entry_id = 2020");
+    }
+
+    private function shownWrong(): PlexmatchShownWrong
+    {
+        return new PlexmatchShownWrong(
+            $this->orderServers(),
+            $this->targets(),
+            $this->planner(),
+            new PlexmatchSeriesRepository($this->main, $this->logger, $this->factory, self::createStub(EpisodeParserFactory::class), self::createStub(LibraryOptionsFactory::class)),
+            new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()),
+        );
+    }
+
+    private function series(): PlexmatchSeries
+    {
+        return new PlexmatchSeries(1, 'Some Show', '/tv/Some Show', true, true, true, false, ['plex-1' => 2]);
+    }
+
+    private function place(string $order): PlexmatchPlace
+    {
+        return new PlexmatchPlace($this->connection(), 'http://plex', new FakePlexmatchReader('/tv/Some Show', '/data/Some Show'), new PlexmatchLibrary('1', 'TV', false, 'tmdbAiring'), new PlexmatchShow('900', '1', $order, []), $order, $order, $order === 'tmdbAiring' ? 'aired' : '');
     }
 }
