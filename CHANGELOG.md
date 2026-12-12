@@ -2797,6 +2797,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A media server still applying a new episode order shows no count until it is done.** A
+  server needs from under a minute to a few minutes to move a series' files after Set Episode Order
+  changes its order, and the card counted files on their way as wrong and not known while its dialog
+  read the server again and said otherwise. Until a read finds the server done, the cell shows a
+  spinning icon and Updating, its tooltip, the server's line on the card, and the dialog say when
+  Tabularr reads the series again, and the counts then appear by themselves, the cell always
+  showing the dialog's own read.
+- **UI — An Episode Matching card says only what it checked about Plex and the next episode.** The
+  Set in Plex panel no longer warns that Plex would show fewer files right, which it took from
+  Tabularr's own count of the order rather than from Plex's list, and the warning of the next
+  episode names only the media servers that show the series in Tabularr's order.
 - **Connections — A file Sonarr no longer lists counts as one Sonarr does not manage.** Tabularr kept
   counting a file Sonarr had dropped while the file stayed on disk as a file Sonarr manages, so it
   stayed on Sonarr's old episode and Choose Episodes could not offer it. Get Latest from Media

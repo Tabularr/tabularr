@@ -241,8 +241,8 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $read = $render(true);
         self::assertSame(2, substr_count($read, "Not\u{a0}read\u{a0}yet"), 'Each cell shows what a sync stored, here nothing, until the count of the kept read takes its place.');
-        self::assertStringContainsString('hx-get="/partials/title/5/set-episode-order/shows-now?connection=plex_main&amp;opens=1" hx-trigger="load" hx-swap="outerHTML"', $read);
-        self::assertStringContainsString('hx-get="/partials/title/5/set-episode-order/shows-now?connection=jellyfin_den&amp;opens=1" hx-trigger="load" hx-swap="outerHTML"', $read);
+        self::assertStringContainsString(substr(self::following(5, 'plex_main', '', kept: true), 0, -7), $read);
+        self::assertStringContainsString(substr(self::following(5, 'jellyfin_den', '', kept: true), 0, -7), $read);
     }
 
     /**
@@ -335,8 +335,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
         $card = static fn(string $order): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
         $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" class="btn btn--link btn--inline" hx-get="/partials/title/5/server-shows-wrong?connection=' . $connection . '" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the files ' . $type . ' shows wrong, and what puts them right."' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
-        $plexCell = '<td class="pm-seasons__plex">' . $button('plex_main', 'Plex', "1\u{a0}wrong", ' data-server-shows') . '</td>';
-        $jellyfinCell = '<td class="pm-seasons__plex">' . $button('jellyfin_den', 'Jellyfin', "2\u{a0}wrong<br>1\u{a0}missing", ' data-server-shows') . '</td>';
+        $plexCell = '<td class="pm-seasons__plex">' . self::following(5, 'plex_main', $button('plex_main', 'Plex', "1\u{a0}wrong", ' data-server-shows')) . '</td>';
+        $jellyfinCell = '<td class="pm-seasons__plex">' . self::following(5, 'jellyfin_den', $button('jellyfin_den', 'Jellyfin', "2\u{a0}wrong<br>1\u{a0}missing", ' data-server-shows')) . '</td>';
 
         $open = $card('themoviedb|alternate:g1');
         self::assertStringNotContainsString('pm-reach__fact', $open, 'No panel repeats the count the table shows (m507a item 4).');
@@ -375,7 +375,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<span data-card-wrong>' . $button('plex_main', 'Plex', 'Plex Main shows 3 files as the wrong episode') . '</span>.', $reason[1] ?? '', 'The server the table has no cell for keeps its line in the callout.');
         self::assertSame(1, substr_count($html, 'data-card-wrong'), 'Only that server has a line in the callout.');
         self::assertStringNotContainsString('Jellyfin Den shows', $reason[1] ?? '', 'The server with a cell says nothing in the callout.');
-        self::assertStringContainsString('<td class="pm-seasons__plex">' . $button('jellyfin_den', 'Jellyfin', "2\u{a0}wrong", ' data-server-shows') . '</td>', $html, 'The server with a cell says its count in its column.');
+        self::assertStringContainsString('<td class="pm-seasons__plex">' . self::following(5, 'jellyfin_den', $button('jellyfin_den', 'Jellyfin', "2\u{a0}wrong", ' data-server-shows')) . '</td>', $html, 'The server with a cell says its count in its column.');
         self::assertStringNotContainsString("3\u{a0}wrong", $html, 'The server without a row has no cell.');
     }
 
@@ -1554,4 +1554,39 @@ final class ReviewMatchesContentViewTest extends TestCase
             'query' => $query,
         ]);
     }
+
+    /**
+     * Round 2 item 6, as the owner chose its look (m561c): a server still applying a new order shows
+     * the app's busy icon and Updating in place of any count, its tooltip says why and when Tabularr
+     * reads the series again, and the cell opens the dialog, which says the same, in no warning color.
+     */
+    public function testAServerStillApplyingANewOrderShowsTheBusyIconAndUpdating(): void
+    {
+        $shows = new \App\Web\Presenters\EpisodeServerShows(2, 'Plex Main', 'plex', 10, 4, 0, true, 'Plex', applyingAt: '10:58 AM');
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-server-cell.php', [
+            'serverShows'   => \App\Web\Presenters\EpisodeOrderReviewRow::shownCell($shows, 'plex_main', 'Plex'),
+            'serverOpens'   => true,
+            'seasonTitleId' => 5,
+        ]);
+
+        self::assertStringContainsString('fa-circle-notch fa-spin', $html, 'The busy icon, which Font Awesome stills where the person asked for reduced motion.');
+        self::assertStringContainsString('</i> Updating</button>', $html);
+        self::assertStringContainsString('data-tooltip="Plex Main is still applying the new order. Tabularr reads this series again at 10:58 AM."', $html);
+        self::assertStringContainsString('hx-get="/partials/title/5/server-shows-wrong?connection=plex_main"', $html);
+        self::assertStringNotContainsString('pm-reach__wrong', $html);
+        self::assertStringNotContainsString('wrong<', $html, 'No count of the files on their way.');
+    }
+
+    /**
+     * The span a card's server cell stands in, which asks for the cell again when the dialog of the
+     * files that server shows wrong read the server, so the cell shows the dialog's own read (round 2
+     * item 6), and on `load` too where the server holds a read the Set dialog kept.
+     */
+    private static function following(int $titleId, string $connection, string $cell, bool $kept = false): string
+    {
+        $trigger = ($kept ? 'load, ' : '') . 'server-shows-read[detail.title==' . $titleId . '&amp;&amp;detail.connection==&#039;' . $connection . '&#039;] from:body';
+
+        return '<span hx-get="/partials/title/' . $titleId . '/set-episode-order/shows-now?connection=' . $connection . '&amp;opens=1" hx-trigger="' . $trigger . '" hx-target="this" hx-swap="outerHTML" data-live-morph>' . $cell . '</span>';
+    }
+
 }

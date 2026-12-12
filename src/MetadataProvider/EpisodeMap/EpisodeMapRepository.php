@@ -461,10 +461,10 @@ class EpisodeMapRepository
      * lists one no entry has, and that another provider's map is sure of. A title's entries past
      * {@see SettingsRegistry::EPISODE_ID_CONVERSIONS_PER_TITLE} wait for its next fetch.
      *
-     * An entry with a file Sonarr manages is asked too, whenever the provider's match of it is not
-     * sure or an earlier answer made it so, because the provider's link to the TheTVDB episode Sonarr
-     * has the file on is its episode there, see {@see EpisodeMatchRun}. That is one request for each
-     * such episode, asked once and again only when Sonarr's episode changes or the answer ages.
+     * Every entry with a file Sonarr manages is asked too, whatever the provider's match of it says,
+     * because the provider's link to the TheTVDB episode Sonarr has the file on is its episode there,
+     * even where a title or a date names another, see {@see EpisodeMatchRun}. That is one request for
+     * each such episode, asked once and again only when Sonarr's episode changes or the answer ages.
      *
      * @param non-empty-list<int> $titleIds
      * @param list<string> $from The provider types whose episode ids can be converted.
@@ -487,7 +487,7 @@ class EpisodeMapRepository
                                          WHERE lei.media_entry_id = me.id AND " . MediaManagerWinningRow::listsFile('lmf.id') . ")) AS managed
                        FROM media_entries me WHERE " . $titles->sql . ") me
                JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service AND m.state <> 'person'
-                AND (m.joined = 0 OR (me.managed AND (m.state <> 'sure' OR m.converted_from IS NOT NULL)))
+                AND (m.joined = 0 OR me.managed)
                JOIN metadataprovider_entry_matches o ON o.media_entry_id = me.id AND o.joined = 1 AND o.state IN ('sure', 'person') AND " . $types->sql . "
                JOIN metadataprovider_titles p ON p.media_title_id = me.media_title_id AND p.connection_id = :connection_id
               WHERE (m.converted_from IS NOT o.provider_id OR m.converted_at < :asked_before)

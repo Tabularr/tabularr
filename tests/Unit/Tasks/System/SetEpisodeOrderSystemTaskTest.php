@@ -78,11 +78,11 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $report->outcomes['Kodocha (1996)'] = $outcome;
 
         self::assertSame(
-            "The order of 1 series is set. Kodocha (1996): 1 mark moved. Emby's list of this order puts 2 files at another episode or leaves them out, and the log of the run names them. Emby does not show 1 file in the new order yet, so Tabularr reads the series again.",
+            "The order of 1 series is set. Kodocha (1996): 1 mark moved. Emby's list of this order puts 2 files at another episode or leaves them out, and the log of the run names them. Emby is still applying the new order, so Tabularr reads the series again.",
             SetEpisodeOrderSystemTask::sentence($report, new OrderRequest([], false, false)),
         );
         self::assertSame(
-            "1 mark moved. Emby's list of this order puts 2 files at another episode or leaves them out: S01E21 Goodbye and S01E22 The End? Emby does not show 1 file in the new order yet, so Tabularr reads the series again 1, 5, and 15 minutes after the change",
+            "1 mark moved. Emby's list of this order puts 2 files at another episode or leaves them out: S01E21 Goodbye and S01E22 The End? Emby is still applying the new order, so Tabularr reads the series again 1, 5, and 15 minutes after the change",
             $outcome->text,
             'The log keeps every name, with no full stop after the question mark.',
         );

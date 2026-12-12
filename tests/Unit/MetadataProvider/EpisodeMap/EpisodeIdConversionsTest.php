@@ -109,11 +109,11 @@ final class EpisodeIdConversionsTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * A file Sonarr manages is asked for whenever TMDB's match of it is not sure, though TMDB lists
-     * no episode no entry holds, because TMDB's link to the TheTVDB episode Sonarr has the file on is
-     * its episode on TMDB, sure (owner, 2026-12-12, OPEN_PICKS 559 2).
+     * A file Sonarr manages is asked for though TMDB lists no episode no entry holds, because TMDB's
+     * link to the TheTVDB episode Sonarr has the file on is its episode on TMDB, sure (owner,
+     * 2026-12-12, OPEN_PICKS 559 2).
      */
-    public function testAFileSonarrManagesIsAskedWhereTmdbsMatchIsNotSure(): void
+    public function testAFileSonarrManagesIsAskedThoughNoEpisodeIsFree(): void
     {
         // Another entry holds both of TMDB's episodes, so TMDB lists none that no entry holds.
         $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (202, 12, 1, 2, '" . self::NOW . "', '" . self::NOW . "')");
@@ -132,6 +132,26 @@ final class EpisodeIdConversionsTest extends LibraryMutationDatabaseTest
         self::assertIsString($row['proofs_json']);
         self::assertStringContainsString('"Converted ID"', $row['proofs_json']);
         self::assertStringContainsString('"Sonarr"', $row['proofs_json']);
+    }
+
+    /**
+     * A file Sonarr manages whose TMDB match is sure by its title and date is asked for too, because
+     * TMDB's link wins over a title that names another TMDB episode, and the link then decides.
+     */
+    public function testAFileSonarrManagesWhoseMatchIsSureIsAskedAndTheLinkWins(): void
+    {
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (201, 1, 'sonarr', '7', '" . self::NOW . "', '" . self::NOW . "')");
+        // TMDB titles its episode 42 as Sonarr titles the file's, and links Sonarr's TheTVDB episode to 41.
+        $this->exec("UPDATE metadataprovider_entries SET name = 'The Amber Gate' WHERE provider_id = '42'");
+        self::assertTrue($this->builder()->rebuild([1])->isSuccess());
+        self::assertSame('42', $this->rows("SELECT provider_id FROM metadataprovider_entry_matches WHERE service = 'themoviedb' AND media_entry_id = 201")[0]['provider_id']);
+
+        $this->ask();
+
+        self::assertSame([['seriesId' => '1399', 'episodeId' => '9']], $this->asked);
+        self::assertTrue($this->builder()->rebuild([1])->isSuccess());
+        $row = $this->rows("SELECT state, provider_id FROM metadataprovider_entry_matches WHERE service = 'themoviedb' AND media_entry_id = 201")[0];
+        self::assertSame(['sure', '41'], [$row['state'], $row['provider_id']]);
     }
 
     /**

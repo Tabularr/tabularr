@@ -15,6 +15,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CsvWriter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\OrderServer;
@@ -35,6 +36,7 @@ use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderUser;
+use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\OrderPrediction;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ServerShowsRightSentence;
@@ -270,6 +272,19 @@ final class SetEpisodeOrderController
         $titleId = $request->getRouteId() ?? 0;
         $key = $request->getStringQuery('connection');
         $connection = $this->preview->connection($key);
+        // A server still applying the order Set Episode Order set is moving its files, so the dialog is not read and says so, as the card's cell does.
+        $applying = $connection === null ? '' : $this->preview->applyingAt($connection, $titleId);
+        if ($connection !== null && $applying !== '') {
+            return Response::html($this->viewRenderer->render('partials/server-shows-wrong-modal.php', [
+                'preview'    => new OrderPreview($titleId, '', [], null, '', null),
+                'serverName' => $connection->name,
+                'typeLabel'  => OrderServer::labelOf($connection),
+                'art'        => $this->titleArt->forTitle($titleId, facts: [$connection->name]),
+                'rightText'  => '',
+                'shownOrder' => '',
+                'applying'   => $connection->name . ' ' . EpisodeServerShows::applyingText($applying) . '.',
+            ]));
+        }
         $read = $connection === null
             ? Result::invalidArgumentFailure('That series is no longer on the media server.')->withCategory(LogCategory::forClass(self::class))
             : $this->preview->read($connection, $titleId, OrderWish::of(OrderWishKind::Now->value))->log($this->resultHandler, __METHOD__);
@@ -278,7 +293,7 @@ final class SetEpisodeOrderController
         $row = $preview->problem === '' ? $this->reviewRow($titleId) : null;
         $right = $this->rightSentence($preview, $row, $key, $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')));
 
-        return Response::html($this->viewRenderer->render('partials/server-shows-wrong-modal.php', [
+        $response = Response::html($this->viewRenderer->render('partials/server-shows-wrong-modal.php', [
             'preview'    => $preview,
             'serverName' => $connection->name ?? '',
             'typeLabel'  => $type,
@@ -286,7 +301,15 @@ final class SetEpisodeOrderController
             'rightText'  => $right,
             'shownOrder' => self::shownOrder($row, $key),
         ]));
+
+        // The dialog kept its read, so the card's cell of this series and server asks for its count and shows the same read.
+        return $read->isSuccess() && $preview->problem === ''
+            ? $response->withHeader('HX-Trigger', Json::encodeValue([self::SERVER_READ_EVENT => ['title' => $titleId, 'connection' => $key]]) ?? '{}')
+            : $response;
     }
+
+    /** The event the dialog of the files a server shows wrong sends when it read the server, which the card's cell of that server follows. */
+    public const string SERVER_READ_EVENT = 'server-shows-read';
 
     /**
      * GET /partials/title/{id}/set-episode-order/shows-now, the cell of a media server in a season

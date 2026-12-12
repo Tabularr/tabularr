@@ -25,6 +25,9 @@ final readonly class EpisodeServerShows
      * @param int $unknown The files it holds whose episode Tabularr cannot tell, which Set Episode
      *                     Order in Media Servers says Not known of.
      * @param int $notHeld The files on disk, specials left out, that the server holds no episode of.
+     * @param string $applyingAt When Tabularr reads the series again while the server does not show
+     *                           the order Set Episode Order set yet, such as 10:42 AM, '' when it does.
+     *                           Its counts then say nothing, so none is shown, see {@see applying()}.
      */
     public function __construct(
         public int $connectionId,
@@ -38,7 +41,52 @@ final readonly class EpisodeServerShows
         public int $specials = 0,
         public int $unknown = 0,
         public int $notHeld = 0,
+        public string $applyingAt = '',
     ) {}
+
+    /**
+     * The same count while the server is still applying the order Set Episode Order set, with when
+     * Tabularr reads the series again, from {@see readAgainAt()}.
+     */
+    public function withApplying(string $at): self
+    {
+        return clone($this, ['applyingAt' => $at]);
+    }
+
+    /**
+     * Whether the server is still applying the order Set Episode Order set to the series, which a
+     * media server needs from under a minute to a few minutes for. Its files are then moving, so a
+     * read counts files as wrong, missing, or not known that are only on their way, and the card's
+     * cell, the server's line in the card's warning, and the dialog of the files the server shows
+     * wrong say so and show no count until a later read finds the server done.
+     */
+    public function applying(): bool
+    {
+        return $this->applyingAt !== '';
+    }
+
+    /** What the server shows while it is still applying a new order, after its name. */
+    public function applyingSentence(): string
+    {
+        return self::applyingText($this->applyingAt);
+    }
+
+    /**
+     * What a server still applying a new order shows, after its name, with the time of day Tabularr
+     * reads the series again, such as "is still applying the new order. Tabularr reads this series
+     * again at 10:58 AM", which the cell's tooltip, the server's line on the card, and the dialog of
+     * the files it shows wrong all say.
+     */
+    public static function applyingText(string $at): string
+    {
+        return 'is still applying the new order. Tabularr reads this series again at ' . $at;
+    }
+
+    /** The time of day Tabularr reads a series again, such as 10:42 AM, in the zone of the app's dates. */
+    public static function readAgainAt(int $at, \DateTimeZone $zone): string
+    {
+        return new \DateTimeImmutable('@' . $at)->setTimezone($zone)->format('g:i A');
+    }
 
     /**
      * What a sync stored of the server's episodes of the series, where the season table counts
@@ -49,10 +97,11 @@ final readonly class EpisodeServerShows
      * @param array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials?: int, unknown?: int} $row
      * @param bool $readsHints Whether the server reads the .plexmatch files Tabularr writes.
      * @param string $typeLabel The name of the server's type, such as Jellyfin.
+     * @param string $applyingAt See the constructor.
      */
-    public static function of(array $row, bool $readsHints, string $typeLabel, int $onDisk = 0): self
+    public static function of(array $row, bool $readsHints, string $typeLabel, int $onDisk = 0, string $applyingAt = ''): self
     {
-        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['specials'] ?? 0, $row['unknown'] ?? 0, max(0, $onDisk - $row['files']));
+        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['specials'] ?? 0, $row['unknown'] ?? 0, max(0, $onDisk - $row['files']), $applyingAt);
     }
 
     /**

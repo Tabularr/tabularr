@@ -1149,7 +1149,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
         self::assertSame(['Some Show'], $report->set);
         self::assertSame([], $report->left);
-        self::assertSame('Plex does not show 3 files in the new order yet, so Tabularr reads the series again 1, 5, and 15 minutes after the change', $report->outcomes['Some Show']->text);
+        self::assertSame('Plex is still applying the new order, so Tabularr reads the series again 1, 5, and 15 minutes after the change', $report->outcomes['Some Show']->text);
         self::assertSame('', $report->outcomes['Some Show']->kind);
         self::assertSame(
             [['reads' => 0, 'files' => 3]],

@@ -1294,10 +1294,10 @@ does, see `RebuildEpisodeMatchesSystemTaskTest`.
 
 `EpisodeIdConversions` asks for a Converted ID in the provider's own pass, over the series whose
 episodes that pass wrote: a file the map gives none of the provider's episodes, sure on a provider
-whose IDs the port converts, while the provider lists an episode no file has. A file Sonarr manages is
-asked for too whenever the provider's match of it is not sure, or an earlier answer made it sure,
-because the answer is the provider's link to the episode Sonarr has the file on, as "A file Sonarr
-manages" below says. TMDB is the one provider that converts, from TheTVDB's IDs, by `/find`, one
+whose IDs the port converts, while the provider lists an episode no file has. Every file Sonarr
+manages is asked for too, whatever its match says, because the answer is the provider's link to the
+episode Sonarr has the file on, which wins over a title or a date that names another episode, as "A
+file Sonarr manages" below says. TMDB is the one provider that converts, from TheTVDB's IDs, by `/find`, one
 request for each such episode, at most `EPISODE_ID_CONVERSIONS_PER_TITLE` of a series in one pass. An
 answer that names two episodes of the series is kept as none, because it tells neither. The answer
 stays on the map's row and is asked again only when the other provider's ID changes or after
