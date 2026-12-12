@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\EpisodeGuard;
 
 use App\Config\Model\MediaKind;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
@@ -23,6 +24,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MetadataProvider\EpisodeMap\EpisodeProof;
+use App\MetadataProvider\EpisodeMap\EpisodeTitleAgreement;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
 
@@ -45,10 +47,12 @@ class ShownEpisodeRepository
      * The match `m` says which episode the file holds: it is sure and joined, or it waits for review
      * while the file's own name names the episode exactly and nothing refutes it. Two files whose
      * names name the same episode both wait for review, and a server that shows either as another
-     * episode still shows it wrong. A file whose own name names another episode than Sonarr's, and
-     * which waits for review with Sonarr Differs, is not known until a person decides, because only
-     * watching it tells which of the two it holds, so the guard marks no server wrong for it
-     * meanwhile, and a server's cell on an Episode Matching card counts it as not known. Set Episode
+     * episode still shows it wrong. A file Sonarr does not manage, whose own name names another
+     * episode than the one Sonarr has at its number, and which waits for review with Sonarr Differs,
+     * is not known until a person chooses its episode, because nothing but its name speaks for either,
+     * so the guard marks no server wrong for it meanwhile, and a server's cell on an Episode Matching
+     * card counts it as not known. A file Sonarr manages never waits so, because it is on the episode
+     * Sonarr has it on, see `EpisodeMatchRun::bySonarr()`. Set Episode
      * Order reads what a file holds by the same rule, see {@see HeldEpisodeRepository}, so its window
      * and this guard judge a file alike. A server's cell asks more than this rule before it counts a
      * file shown right, see {@see PROVED}.
@@ -64,14 +68,16 @@ class ShownEpisodeRepository
 
     /**
      * The match `m` proves which episode the file holds, for a media server's cell on an Episode
-     * Matching card: a person said so, or the match is sure by a name, a similar name, a date, or a
-     * converted ID. A match that is sure by the file's own episode number alone, or by that number
+     * Matching card: a person said so, or the match is sure by a name, a similar name, a date, a
+     * converted ID, or Sonarr's placement of the file, which a person checked when Sonarr imported it,
+     * see {@see EpisodeProof::Sonarr}. A match that is sure by the file's own episode number alone, or by that number
      * and a server's ID, is not proof, because the server took its ID from the same file name, so a
      * server that shows the file at that number only agrees with the file name. A match that waits
      * for review is not proof either. Such a match still numbers the file everywhere else.
      */
     public const string PROVED = "(m.joined = 1 AND (m.state = 'person' OR (m.state = 'sure' AND (instr(COALESCE(m.proofs_json, ''), :proved_name) > 0
-        OR instr(COALESCE(m.proofs_json, ''), :proved_similar) > 0 OR instr(COALESCE(m.proofs_json, ''), :proved_date) > 0 OR instr(COALESCE(m.proofs_json, ''), :proved_converted) > 0))))";
+        OR instr(COALESCE(m.proofs_json, ''), :proved_similar) > 0 OR instr(COALESCE(m.proofs_json, ''), :proved_date) > 0 OR instr(COALESCE(m.proofs_json, ''), :proved_converted) > 0
+        OR instr(COALESCE(m.proofs_json, ''), :proved_sonarr) > 0))))";
 
     /**
      * The name of the episode a file holds, for the On Disk column of Hidden Files: the episode of
@@ -690,7 +696,10 @@ class ShownEpisodeRepository
      * A file the server does not show wrong counts as right only where {@see shownKnown()} holds,
      * and as one whose episode Tabularr cannot tell otherwise: the server shows no provider's
      * episode of it, as Emby does whose metadata fetchers are off and which shows each file by its
-     * file name, or one no proved match ({@see PROVED}) of that provider names.
+     * file name, or one no proved match ({@see PROVED}) of that provider names. A file Sonarr manages
+     * that the server shows under IDs no proved match names counts as right where the server's episode
+     * title agrees with Sonarr's, by {@see EpisodeTitleAgreement::agrees()}, because Sonarr has the
+     * file on that episode, as the dialog of the cell judges it, see `HeldEpisode::whyNotKnown()`.
      *
      * @param list<int> $titleIds
      * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials: int, unknown: int}>>> By series, the servers by name.
@@ -729,9 +738,15 @@ class ShownEpisodeRepository
         if ($rows->isFailure()) {
             return $rows;
         }
+        $agreeing = $this->agreeingWithSonarr($titleIds);
+        if ($agreeing->isFailure()) {
+            return $agreeing;
+        }
         $servers = [];
         foreach ($rows->getValue() as $row) {
-            $servers[RowCast::int($row['media_title_id'] ?? null)][] = [
+            $titleId = RowCast::int($row['media_title_id'] ?? null);
+            $connectionId = RowCast::int($row['connection_id'] ?? null);
+            $servers[$titleId][] = [
                 'connectionId' => RowCast::int($row['connection_id'] ?? null),
                 'name'         => RowCast::string($row['name'] ?? null),
                 'service'      => RowCast::string($row['type'] ?? null),
@@ -739,11 +754,64 @@ class ShownEpisodeRepository
                 'another'      => RowCast::int($row['another'] ?? null),
                 'unmatched'    => RowCast::int($row['unmatched'] ?? null),
                 'specials'     => RowCast::int($row['specials'] ?? null),
-                'unknown'      => RowCast::int($row['unknown'] ?? null),
+                'unknown'      => max(0, RowCast::int($row['unknown'] ?? null) - ($agreeing->getValue()[$titleId][$connectionId] ?? 0)),
             ];
         }
 
         return Result::successWithArray($servers, 'Media servers of series counted.', LogLevel::Debug);
+    }
+
+    /**
+     * How many of the files outside the specials that {@see seriesOnServers()} would count as not
+     * known each server shows right by the rule for a file Sonarr manages: every row of the file the
+     * server holds shows a provider's ID that no proved match names, Sonarr lists the file, and the
+     * server's episode title agrees with Sonarr's. Sonarr's placement is what Tabularr knows of such a
+     * file, so no match of it has to prove the episode.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @return Result<array<int, array<int, int>>> By series, then by connection.
+     */
+    private function agreeingWithSonarr(array $titleIds): Result
+    {
+        $allocator = new SqlPlaceholderAllocator();
+        $in = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
+        $known = $this->shownKnown($allocator);
+        $rows = $this->runner->fetchAll(
+            /* sql-identifier: JUDGED is a literal constant of this class, shownKnown(), listsFile(), and the in-use predicate are literal SQL over bound lists, and the series are bound lists */
+            /* bulk-read-allow: the rows a page of series' servers count as not known */
+            'SELECT me.media_title_id, c.id AS connection_id, me.id AS entry_id, s.title, mme.title AS sonarr_title,
+                    (s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL)
+                    AND EXISTS (SELECT 1 FROM media_entry_items lei JOIN media_files lmf ON lmf.media_item_id = lei.media_item_id AND lmf.deleted_at IS NULL
+                                 WHERE lei.media_entry_id = me.id AND ' . MediaManagerWinningRow::listsFile('lmf.id') . ') AS placed
+               FROM media_entries me
+              CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
+               JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+               JOIN media_volumes mv ON mv.id = me.media_volume_id
+               LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
+              WHERE ' . $in->sql . ' AND mv.number <> 0 AND s.shown_episode IS NULL AND NOT ' . $known->sql . '
+                AND EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = c.id AND ' . ConnectionInUseSql::predicate('t.connection_id') . ' AND t.matched_another_work = 0)',
+            $in->bindings + $known->bindings,
+            'files a media server shows under IDs Tabularr cannot link',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $agrees = [];
+        foreach ($rows->getValue() as $row) {
+            $key = RowCast::int($row['media_title_id'] ?? null) . ':' . RowCast::int($row['connection_id'] ?? null);
+            $entryId = RowCast::int($row['entry_id'] ?? null);
+            $sonarr = RowCast::nullableString($row['sonarr_title'] ?? null);
+            $right = RowCast::int($row['placed'] ?? null) === 1 && $sonarr !== null && EpisodeTitleAgreement::agrees(RowCast::string($row['title'] ?? null), [$sonarr]);
+            $agrees[$key][$entryId] = ($agrees[$key][$entryId] ?? true) && $right;
+        }
+        $counts = [];
+        foreach ($agrees as $key => $entries) {
+            [$titleId, $connectionId] = array_map(intval(...), explode(':', $key));
+            $counts[$titleId][$connectionId] = count(array_filter($entries));
+        }
+
+        return Result::successWithArray($counts, 'Files shown under unlinked IDs read.', LogLevel::Debug);
     }
 
     /**
@@ -861,6 +929,7 @@ class ShownEpisodeRepository
             ':proved_similar'   => ['"' . EpisodeProof::Similar->label() . '"', SQLITE3_TEXT],
             ':proved_date'      => ['"' . EpisodeProof::Date->label() . '"', SQLITE3_TEXT],
             ':proved_converted' => ['"' . EpisodeProof::ConvertedId->label() . '"', SQLITE3_TEXT],
+            ':proved_sonarr'    => ['"' . EpisodeProof::Sonarr->label() . '"', SQLITE3_TEXT],
         ];
     }
 

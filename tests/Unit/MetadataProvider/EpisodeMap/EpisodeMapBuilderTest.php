@@ -366,6 +366,82 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertSame(['person', 'review'], [$this->stored('thetvdb')[201]['state'], $this->stored('thetvdb')[202]['state']]);
     }
 
+    /**
+     * A file Sonarr lists is on the episode Sonarr has it on, and Sonarr numbers by TheTVDB's aired
+     * order, so on that order the match is sure though only its number speaks for it, and stays sure
+     * on an order TheTVDB marks randomized, while a file Sonarr does not list goes to review there
+     * when only its number speaks for it.
+     */
+    public function testAFileSonarrListsIsSureOnTheTvdbsAiredOrderWhereOnlyItsNumberSpeaksForIt(): void
+    {
+        $this->exec("UPDATE mediamanager_entries SET title = 'Another Title ' || media_entry_id, release_date = NULL");
+        $this->listInSonarr([101, 102, 103, 201, 202]);
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->exec("UPDATE metadataprovider_titles SET tvdb_id = 10, order_randomized = 1");
+        $this->merge();
+
+        $rows = $this->stored('thetvdb');
+        foreach ([101, 102, 103, 201, 202] as $entryId) {
+            self::assertSame('sure', $rows[$entryId]['state'], (string) $entryId);
+            self::assertContains('Sonarr', Cast::toStringList(json_decode(Cast::toString($rows[$entryId]['proofs_json']), true)), (string) $entryId);
+        }
+        self::assertSame('review', $rows[203]['state'], 'Sonarr does not list the file, so only its number speaks for it.');
+    }
+
+    /**
+     * A person's answer for a file Sonarr lists counts for nothing and stays in the database, set
+     * aside, while the match is the episode Sonarr has the file on, and it is the file's answer again
+     * once Sonarr no longer lists the file.
+     */
+    public function testAnAnswerForAFileSonarrListsIsSetAsideAndCountsAgainOnceSonarrNoLongerListsIt(): void
+    {
+        $this->listInSonarr([101, 102, 103, 201, 202, 203]);
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->exec('UPDATE metadataprovider_titles SET tvdb_id = 10');
+        $this->merge();
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'person', provider_id = '6', proofs_json = NULL, joined = 1 WHERE media_entry_id = 201");
+
+        self::assertGreaterThan(0, $this->rebuild());
+
+        $row = $this->stored('thetvdb')[201];
+        self::assertSame(['sure', '4', '["6"]'], [$row['state'], $row['provider_id'], $row['set_aside_answer_json']], 'Sonarr has the file on S02E01, the provider\'s 4th episode.');
+        self::assertSame(0, $this->rebuild(), 'A second build writes nothing.');
+        self::assertSame('["6"]', $this->stored('thetvdb')[201]['set_aside_answer_json']);
+
+        $this->exec('DELETE FROM mediamanager_files WHERE media_file_id = 201');
+        self::assertGreaterThan(0, $this->rebuild());
+
+        $row = $this->stored('thetvdb')[201];
+        self::assertSame(['person', '6', null], [$row['state'], $row['provider_id'], $row['set_aside_answer_json']], 'The answer counts again.');
+    }
+
+    /**
+     * A file Sonarr lists keeps Sonarr's episode title, air date, and plot in the merge, though its
+     * own file name names another episode, as a file Sonarr does not list then takes its file name's.
+     */
+    public function testTheMergeKeepsSonarrsTitleForAFileSonarrListsWhoseNameNamesAnotherEpisode(): void
+    {
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E01 - Paper Lanterns.mkv' WHERE id = 101");
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E02 - Paper Lanterns.mkv' WHERE id = 102");
+        $this->listInSonarr([101]);
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->merge();
+
+        $rows = $this->stored('themoviedb');
+        self::assertSame(['sure', '1'], [$rows[101]['state'], $rows[101]['provider_id']], 'Sonarr names it The Amber Gate.');
+        self::assertStringNotContainsString('Sonarr Differs', Cast::toString($rows[101]['proofs_json']));
+        self::assertSame([['name' => 'The Amber Gate', 'release_date' => '2024-01-01']], $this->rows('SELECT name, release_date FROM media_entries WHERE id = 101'));
+        self::assertStringContainsString('Sonarr Differs', Cast::toString($rows[102]['proofs_json']), 'Sonarr does not list this file, so its own file name is its evidence.');
+    }
+
+    /** @param list<int> $fileIds The files Sonarr lists, each the only file of the entry of the same id. */
+    private function listInSonarr(array $fileIds): void
+    {
+        foreach ($fileIds as $id) {
+            $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES ({$id}, 1, 'sonarr', '{$id}', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+    }
+
     /** @return list<array{0: int, 1: int, 2: int}> The six episodes in two seasons of three, as the files number them. */
     private function numbered(): array
     {

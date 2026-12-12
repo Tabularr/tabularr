@@ -43,6 +43,8 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
                 VALUES (1, 0, 'themoviedb', {$season}, {$number}, '{$id}', '{$name}', '{$date}', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
         }
         $this->exec("UPDATE mediamanager_entries SET title = 'The Quicksand Girlfriend', release_date = '2011-04-13' WHERE media_entry_id = 1020");
+        // Each test says whether Sonarr manages its file, because that decides which episode the file holds.
+        $this->exec('DELETE FROM mediamanager_files');
         $this->orders->offered = [new ShowOrder('tvdbAiring', 'Deprecated - TheTVDB (Aired)'), new ShowOrder(self::BLU_RAY, 'The Movie Database (Blu-ray Order)')];
         $this->orders->order = 'tvdbAiring';
         $this->orders->lists[self::BLU_RAY] = ['S01E01' => 'plex://a', 'S01E02' => 'plex://bo', 'S02E01' => 'plex://c', 'S02E02' => 'plex://e'];
@@ -130,24 +132,68 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
     }
 
     /**
-     * The file S01E02 is named "Bo Fight" and Sonarr has it under
-     * The Quicksand Girlfriend. Sonarr never renames a file after TVDB renames or reorders its
-     * episodes, so only a person who watched it knows which it holds, and until a person decides, the
-     * map leaves the match for review and nothing calls the file right or wrong: File Holds names both
-     * episodes, Shows Now and Will Show are Not known, and the guard counts no wrong episode for it.
+     * The file S01E02 is named "Bo Fight", Sonarr does not list it, and Sonarr has The Quicksand
+     * Girlfriend at its number. Nothing but the file's name speaks for either episode, so until a
+     * person chooses its episode the map leaves the match for review and nothing calls the file right
+     * or wrong: File Holds names the episode the file's name gives, never two joined with "or", Shows
+     * Now and Will Show are Not known, and the guard counts no wrong episode for it.
      */
-    public function testAFileNamedForAnotherEpisodeThanSonarrsIsNotKnownUntilAPersonDecides(): void
+    public function testAFileSonarrDoesNotManageNamedForAnotherEpisodeIsNotKnownUntilAPersonChooses(): void
     {
         $this->knows('T10', '["Name","Sonarr Differs"]', 'review');
         $this->orders->listed['plex://bo'] = ['date' => '2011-05-18', 'ids' => ['tmdb' => ['T10']]];
 
         $file = $this->fileTwo($this->plan());
 
-        self::assertSame('The Quicksand Girlfriend or Bo Fight', $file->held?->name, "File Holds names Sonarr's episode and the one the file's name gives.");
+        self::assertSame('Bo Fight', $file->held?->name, "File Holds names the episode the file's name gives.");
+        self::assertFalse($file->held->managed);
         self::assertSame(['Bo Fight'], $file->held->disputed);
         self::assertSame(ShownAs::Unknown, $file->shownNow);
         self::assertSame(ShownAs::Unknown, $file->shownThen);
         self::assertSame(OrderResult::Unknown, $file->result);
+    }
+
+    /**
+     * The same file where Sonarr lists it: it holds The Quicksand Girlfriend, the episode Sonarr has it
+     * on, whose title File Holds shows, so Plex set to the Blu-ray order, which shows Bo Fight at its
+     * number, shows the wrong episode, and the window says so before the set.
+     */
+    public function testAFileSonarrManagesHoldsSonarrsEpisodeAndTheBluRayOrderShowsItWrong(): void
+    {
+        $this->listInSonarr();
+        $this->knows('T2', '["Name","Date","Sonarr"]');
+        $this->orders->listed['plex://bo'] = ['date' => '2011-05-18', 'ids' => ['tmdb' => ['T10']]];
+
+        $file = $this->fileTwo($this->plan());
+
+        self::assertSame('The Quicksand Girlfriend', $file->held?->name);
+        self::assertTrue($file->held->managed);
+        self::assertSame([], $file->held->disputed);
+        self::assertSame(ShownAs::Right, $file->shownNow, 'Plex shows The Quicksand Girlfriend now.');
+        self::assertSame(ShownAs::Another, $file->shownThen, 'The Blu-ray order shows Bo Fight for it.');
+        self::assertSame(OrderResult::BecomesWrong, $file->result);
+    }
+
+    /**
+     * A file Sonarr manages that a server shows under an ID no match of Tabularr names is right where
+     * the server's episode title agrees with Sonarr's, case, punctuation, and spacing aside, or is cut
+     * from it, while a file Sonarr does not manage stays not known there.
+     */
+    public function testAServerThatShowsAFileSonarrManagesUnderAnUnlinkedIdWithSonarrsTitleShowsItRight(): void
+    {
+        $this->knows('T2', '["Name","Date","Sonarr"]');
+        $unmanaged = $this->fileTwo($this->plan())->held;
+        self::assertNotNull($unmanaged);
+        self::assertSame(HeldEpisode::UNCOMPARED, $unmanaged->whyNotKnown(['tmdb' => ['T9']], 'The Quicksand Girlfriend'), 'Sonarr does not list the file.');
+
+        $this->listInSonarr();
+        $held = $this->fileTwo($this->plan())->held;
+
+        self::assertNotNull($held);
+        self::assertNull($held->whyNotKnown(['tmdb' => ['T9']], 'The Quicksand Girlfriend'));
+        self::assertNull($held->whyNotKnown(['tvdb' => ['901']], 'the quicksand girlfriend!'));
+        self::assertNull($held->whyNotKnown(['tmdb' => ['T9']], 'The Quicksand Girl...'), 'A cut title agrees.');
+        self::assertSame(HeldEpisode::UNCOMPARED, $held->whyNotKnown(['tmdb' => ['T9']], 'Bo Fight'));
     }
 
     /**
@@ -215,6 +261,14 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
         $this->orders->listed['plex://bo'] = ['date' => '2011-04-20', 'ids' => ['tmdb' => ['T2']]];
 
         self::assertSame(ShownAs::Right, $this->fileTwo($this->plan())->shownThen, 'Neighbors and Neighbours, & and and, name one episode.');
+    }
+
+    /** Sonarr lists the file S01E02 on the episode at its number, on a connection that is in use. */
+    private function listInSonarr(): void
+    {
+        $this->exec("UPDATE connections SET enabled = 1 WHERE id = 2");
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at)
+            SELECT id, 2, 'sonarr', '1020', '" . self::NOW . "', '" . self::NOW . "' FROM media_files WHERE file_path = '/tv/Some Show/S01E02.mkv'");
     }
 
     private function knows(string $providerId, string $proofs, string $state = 'sure'): void

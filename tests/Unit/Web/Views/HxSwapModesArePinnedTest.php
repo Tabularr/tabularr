@@ -327,6 +327,8 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/review-matches-order-card.php' => [
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
+            // Choose Episodes beside Compare Episodes opens its dialog on the files Sonarr does not manage that wait.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             // A server's line in the warning opens the dialog of the files the server shows wrong.
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             // Fetch Other Orders, both Hides, the Undo, Set in Tabularr, and the next episode's Hide for This Series draw the card again,

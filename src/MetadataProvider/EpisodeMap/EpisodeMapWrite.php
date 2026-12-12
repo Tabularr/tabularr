@@ -14,6 +14,8 @@ final readonly class EpisodeMapWrite
      * @param EpisodeMapTitle $title The row as it was read, whose key has to stand for the write to be kept.
      * @param array<int, EpisodeMatch> $matches Keyed by entry id.
      * @param list<int> $joinedSeasons
+     * @param array<int, true> $setAside The entries of files Sonarr manages whose stored match is a person's
+     *                                   answer, which the new match sets aside, keyed by entry id.
      */
     public function __construct(
         public EpisodeMapTitle $title,
@@ -26,6 +28,7 @@ final readonly class EpisodeMapWrite
         public int $toReview,
         public ?bool $newestFits = null,
         public int $atSpecial = 0,
+        public array $setAside = [],
     ) {}
 
     /** Whether every file outside the specials is the episode of its own number. */

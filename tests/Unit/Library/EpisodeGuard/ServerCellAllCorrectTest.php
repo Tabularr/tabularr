@@ -172,6 +172,38 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
         self::assertSame(['1 not known'], $this->cell(), 'Plex names no provider\'s episode for S01E03, while it does for the other files.');
     }
 
+    /** Sonarr's placement of a file it manages proves the episode, so the cell can say All correct. */
+    public function testAFileSureBySonarrsPlacementIsKnown(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Sonarr\",\"Number\"]'");
+
+        self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell());
+    }
+
+    /**
+     * Plex shows S01E03 under a TMDB ID no match of Tabularr names, with the title Sonarr gives the
+     * episode. Where Sonarr does not list the file nothing compared what Plex shows, so it is not
+     * known, and where Sonarr lists it, it is the episode Sonarr has it on, so Plex shows it right.
+     */
+    public function testAFileSonarrManagesShownUnderAnUnlinkedIdWithSonarrsTitleIsRight(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec("UPDATE mediaserver_entries SET tmdb_id = 77, title = 'a quiet harbor' WHERE media_entry_id = 103");
+        self::assertSame(['1 not known'], $this->cell(), 'Sonarr does not list the file.');
+
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (103, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 103, 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            VALUES (103, 103, '/tv/Some Show/S01E03 - Landfall.mkv', 'S01E03 - Landfall.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (103, 1, 'sonarr', '3', '" . self::NOW . "', '" . self::NOW . "')");
+
+        self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell(), 'Sonarr lists the file, and Plex shows Sonarr\'s title.');
+
+        $this->exec("UPDATE mediaserver_entries SET title = 'Landfall' WHERE media_entry_id = 103");
+        self::assertSame(['1 not known'], $this->cell(), 'Plex shows another title under an ID nothing links.');
+    }
+
     /** @return list<string> What the In Plex cell says, each value with a plain space. */
     private function cell(): array
     {

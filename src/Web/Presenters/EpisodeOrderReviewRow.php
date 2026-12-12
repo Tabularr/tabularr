@@ -75,6 +75,9 @@ final readonly class EpisodeOrderReviewRow
      * @param int $tvdbByNumberAlone The series' files whose TheTVDB match waits for a person while only
      *                               the file's episode number speaks for it, which the card's line about
      *                               TVDB's random order needs, {@see randomOrderWaits()}.
+     * @param list<int> $toChoose The media entries of the series' files that Sonarr does not manage and whose
+     *                            match waits for a person, which the card's Choose Episodes button opens
+     *                            Choose Episodes on, none where no such file waits.
      */
     public function __construct(
         public int $titleId,
@@ -115,6 +118,7 @@ final readonly class EpisodeOrderReviewRow
         public string $renameStop = '',
         public ?int $renameFiles = null,
         public int $tvdbByNumberAlone = 0,
+        public array $toChoose = [],
     ) {}
 
     /**
@@ -184,15 +188,11 @@ final readonly class EpisodeOrderReviewRow
     }
 
     /**
-     * Where a card sends a person to choose the episodes of the files Tabularr is not sure of: a
-     * media server's not known count on the card, whose dialog has the button that opens Choose
-     * Episodes on those files. A series no media server counts a file of as not known has no such
-     * count, so '' is all a sentence can add then.
+     * The sentence of the Order tab that names where a person chooses the episodes of the files
+     * Sonarr does not manage whose episode Tabularr is not sure of: the Choose Episodes button on the
+     * series' card under Episode Matching, because the tab's table opens no dialog.
      */
-    public const string WHERE_TO_CHOOSE = 'A media server\'s not known count on this card lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.';
-
-    /** {@see WHERE_TO_CHOOSE} for the series' Order tab, whose table opens no dialog, so it names the card. */
-    public const string WHERE_TO_CHOOSE_ON_THE_CARD = 'A media server\'s not known count on the series\' card under Episode Matching lists the files Tabularr is not sure of, and its dialog has a Choose Episodes button.';
+    public const string WHERE_TO_CHOOSE_ON_THE_CARD = 'The Choose Episodes button on the series\' card under Episode Matching opens those files.';
 
     /**
      * The line of the Order tab that says why Tabularr is not sure of TVDB's episodes of some of the
@@ -201,23 +201,18 @@ final readonly class EpisodeOrderReviewRow
     public function orderDoubt(): string
     {
         return $this->randomOrderWaits()
-            ? self::joinedSentences('TVDB marks the episode order of this series as randomized, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches.', $this->notKnownOnAServer() ? self::WHERE_TO_CHOOSE_ON_THE_CARD : '')
+            ? self::joinedSentences('TVDB marks the episode order of this series as randomized, so Tabularr is not sure of the episode of ' . $this->unmanagedFile() . ' in TVDB\'s orders when only its episode number matches.', $this->toChoose !== [] ? self::WHERE_TO_CHOOSE_ON_THE_CARD : '')
             : '';
     }
 
     /**
-     * Whether a media server counts a file of the series as not known, so its count opens the
-     * dialog whose Choose Episodes button a sentence about the files Tabularr is not sure of names.
+     * What a sentence about a file Tabularr is not sure of calls it: a file the series' media manager
+     * does not manage, such as "a file Sonarr does not manage", because a file Sonarr manages is on
+     * the episode Sonarr has it on, or "a file" for a series no media manager names.
      */
-    public function notKnownOnAServer(): bool
+    private function unmanagedFile(): string
     {
-        return array_any($this->servers, static fn(EpisodeServerShows $server): bool => $server->unknown > 0);
-    }
-
-    /** Where a card's sentence sends a person to choose episodes, {@see WHERE_TO_CHOOSE}, or '' where no count lists the files. */
-    public function whereToChoose(): string
-    {
-        return $this->notKnownOnAServer() ? self::WHERE_TO_CHOOSE : '';
+        return $this->managedBy === '' ? 'a file' : 'a file ' . $this->managedBy . ' does not manage';
     }
 
     private static function joinedSentences(string ...$sentences): string
@@ -843,7 +838,7 @@ final readonly class EpisodeOrderReviewRow
      */
     public function reason(): OrderNamedText
     {
-        $random = $this->randomOrderWaits() ? self::joinedSentences('TVDB lists this series in a random order, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches.', $this->whereToChoose()) : '';
+        $random = $this->randomOrderWaits() ? 'TVDB lists this series in a random order, so Tabularr is not sure of the episode of ' . $this->unmanagedFile() . ' in TVDB\'s orders when only its episode number matches.' : '';
         $best = $this->counted();
         if ($best?->score === null || $best->total() === 0) {
             return OrderNamedText::of($random);

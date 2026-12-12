@@ -448,10 +448,12 @@ later, writes, fills, replaces, or deletes one.
   keeps watched state by that. `nfo_files.pinned_id` holds it. A changed ID is written with Write Changed IDs alone.
 - An episode's IDs are written only where the episode map is sure or a person matched it, and an ID two
   episodes hold is written for neither.
-- An episode's name, date, and plot are the merge's, so a file Sonarr put on another episode than its
-  own name names, as in a show kept in its DVD order, is written as the episode its name names. The
-  episode map marks it `Sonarr Differs`, as [METADATA_PROVIDERS.md "The episode map"](METADATA_PROVIDERS.md#the-episode-map)
-  says, and the media servers and the provider give the values.
+- An episode's name, date, and plot are the merge's, so a file Sonarr manages is written as the
+  episode Sonarr has it on, whatever its own name says, and a file Sonarr does not manage whose own
+  name names another episode than the one Sonarr has at its number, as in a show kept in its DVD
+  order, is written as the episode its name names. The episode map marks the second `Sonarr Differs`,
+  as [METADATA_PROVIDERS.md "The episode map"](METADATA_PROVIDERS.md#the-episode-map) says, and the
+  media servers and the provider give its values.
 - A block's numbers are the ones the video's name gives a player, because Plex reads no file whose numbers
   are others. A video named in absolute numbers, as `Show - 076 - Title.mkv`, holds Sonarr's episodes of
   those numbers, and its block says the season of its season folder, or season 1 without one, and the
