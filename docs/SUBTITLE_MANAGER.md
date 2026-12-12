@@ -808,7 +808,7 @@ the list. A row drawn again on its own, out of band, as a live update and a row'
 draw it, keeps the focus the same way through `keepRowFocus()` and `restoreRowFocus()`, and the
 strip of Edit Subtitles, which a live update and its own buttons draw again whole, keeps it on the
 control in the same place through `keepStripFocus()` and `restoreStripFocus()`, because HTMX
-puts the focus back only on a control with an id, which none of these buttons has, and neither
+puts the focus back only on a control with an ID, which none of these buttons has, and neither
 scrolls the page. It waits while an action of the page itself is on its way, because the hub's event for
 that action can arrive before the action's answer, and a redraw sent then would land after the
 answer and wipe the rows and the line it drew. A row a mark of this tab crossed out carries
