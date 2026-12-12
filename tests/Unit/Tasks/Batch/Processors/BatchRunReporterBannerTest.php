@@ -138,7 +138,7 @@ final class BatchRunReporterBannerTest extends TestCase
      * run, or Automatic for the way the run started. A filesystem scan that found no files and
      * a query that returned none are not the same problem.
      *
-     * @return iterable<string, array{0: string, 1: string, 2: bool, 3: list<string>, 4: string, 5?: int|null, 6?: int}>
+     * @return iterable<string, array{0: string, 1: string, 2: bool, 3: list<string>, 4: string, 5?: int|null, 6?: int|null, 7?: bool}>
      */
     public static function sources(): iterable
     {
@@ -157,13 +157,15 @@ final class BatchRunReporterBannerTest extends TestCase
         yield 'a walk a real run kept' => [SearchMode::FILESYSTEM, 'disk', true, [], 'File List Source: Disk (kept from dry run #812, which this run runs for real)', null, 812];
         yield 'the listing a real run kept' => [SearchMode::DATABASE, 'database', true, [], 'File List Source: Library Database (kept from dry run #812, which this run runs for real)', null, 812];
         yield 'a real run on Automatic' => [SearchMode::DATABASE, 'automatic', true, [], 'File List Source: Library Database (Automatic, as the task chooses for a run a person or a schedule started)', null, 812];
+        yield 'a walk where the library lacks the files' => [SearchMode::FILESYSTEM, 'automatic', true, [], 'File List Source: Disk (Automatic, because a folder of the run is outside every library or its library has not finished its first scan)', null, null, true];
     }
 
     /** @param list<string> $files */
     #[DataProvider('sources')]
-    public function testTheSourceLineNamesTheSourceAndWhy(string $source, string $fileSource, bool $startedByPerson, array $files, string $expected, ?int $retriedJobId = null, ?int $realRunOfJobId = null): void
+    public function testTheSourceLineNamesTheSourceAndWhy(string $source, string $fileSource, bool $startedByPerson, array $files, string $expected, ?int $retriedJobId = null, ?int $realRunOfJobId = null, bool $walksWhereTheLibraryLacksFiles = false): void
     {
         $runOptions = self::createStub(RunOptions::class);
+        $runOptions->method('walksWhereTheLibraryLacksFiles')->willReturn($walksWhereTheLibraryLacksFiles);
         $runOptions->method('getRetriedJobId')->willReturn($retriedJobId);
         $runOptions->method('getRealRunOfJobId')->willReturn($realRunOfJobId);
         $runOptions->method('isShowProgress')->willReturn(true);

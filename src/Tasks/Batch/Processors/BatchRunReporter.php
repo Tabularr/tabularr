@@ -130,6 +130,7 @@ class BatchRunReporter
             $chosen !== FileSource::AUTOMATIC && $this->runOptions->getRetriedJobId() !== null => 'kept from run #' . $this->runOptions->getRetriedJobId() . ', which this run retries',
             $chosen !== FileSource::AUTOMATIC && $this->runOptions->getRealRunOfJobId() !== null => 'kept from dry run #' . $this->runOptions->getRealRunOfJobId() . ', which this run runs for real',
             $chosen !== FileSource::AUTOMATIC => 'chosen for this run',
+            $this->runOptions->walksWhereTheLibraryLacksFiles() => 'Automatic, because a folder of the run is outside every library or its library has not finished its first scan',
             FileSource::effective($this->runOptions) === FileSource::DISK => 'Automatic, because a trigger or another app started the run',
             default => 'Automatic, as the task chooses for a run a person or a schedule started',
         };

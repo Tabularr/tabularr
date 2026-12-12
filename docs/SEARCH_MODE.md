@@ -145,9 +145,18 @@ the library is read.
   from the library's history, such as List Library File History, reads its folders the same way.
 - A `filesystem` run of named folders or `run_all` on Automatic, started by a person, a
   schedule, or the CLI, reads the library as `database` mode does when the run's MediaInfo
-  filter compiles and every named folder is inside a library. A folder outside every library
-  holds no listed file, so it is walked. Disk, and Automatic for a trigger's run, always walk.
+  filter compiles and every named folder is inside a library that has finished its first scan.
+  Disk, and Automatic for a trigger's run, always walk.
   See [The run's MediaInfo filter](#the-runs-mediainfo-filter).
+- A `database` or `query` run of named folders or `run_all` on Automatic walks instead of
+  reading the library when a named folder is outside every library, such as a work folder, or
+  when a library the run reaches has not finished its first scan, because the library database
+  does not hold those files yet, and a failed read of the first scans walks too. The run records
+  that it walks through `RunOptions::walksWhereTheLibraryLacksFiles()`, so
+  `SearchMode::filesComeFromQuery()` answers false and a task that skips its own check of a file
+  when its query chose the file checks every walked file, and the banner names the reason. A run
+  with no folder that is not a run over every library has nothing to walk, so it reads the library
+  as before. Library Database reads the library whatever the folders hold.
 - A `database` run on Automatic that names a folder outside every library, such as a work folder
   no scan lists, walks for the same reason, so a task whose default is `database` finds the files
   of a work folder as a walk does. It also walks when it reaches a library whose first scan has

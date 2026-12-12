@@ -526,6 +526,23 @@ class RunOptions
         $this->cliOptions->setReadsDetailedMediaInfoFirst($readsDetailedMediaInfoFirst);
     }
 
+    /**
+     * Whether the run walks its folders although its File List Source left the choice to a task
+     * that reads the library, because a folder of the run is outside every library or a library
+     * it reaches has not finished its first scan. The task then checks each file itself, because
+     * its query did not choose them. {@see beginRun()} resets it for the next run.
+     */
+    public function walksWhereTheLibraryLacksFiles(): bool
+    {
+        return $this->cliOptions->walksWhereTheLibraryLacksFiles();
+    }
+
+    /** Record that the run walks where the library lacks its files, which {@see BatchFileDiscoverer::source()} decides. */
+    public function setWalksWhereTheLibraryLacksFiles(bool $walks): void
+    {
+        $this->cliOptions->setWalksWhereTheLibraryLacksFiles($walks);
+    }
+
     /** The dry run this run carries out for real, whose File List Source it keeps, or null. */
     public function getRealRunOfJobId(): ?int
     {
