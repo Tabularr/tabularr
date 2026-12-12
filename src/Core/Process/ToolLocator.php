@@ -88,6 +88,47 @@ final class ToolLocator
     }
 
     /**
+     * The state of the copies Tabularr installed, as each program's path, size and modification
+     * time, so a cached answer of where the tools are can be keyed to it and found again as soon
+     * as an antivirus empties or deletes one of them, or the copy is installed again.
+     */
+    public function managedState(): string
+    {
+        $state = [];
+        foreach (ExternalTool::cases() as $tool) {
+            $path = $this->managedTools->pathFor($tool);
+            if ($path === null) {
+                continue;
+            }
+            clearstatcache(true, $path);
+            $state[] = $path . ':' . (is_file($path) ? (int) @filesize($path) . ':' . (int) @filemtime($path) : 'none');
+        }
+
+        return sha1(implode("\n", $state));
+    }
+
+    /**
+     * Whether a program found earlier is still there to run, which a cached answer is checked
+     * against. A copy Tabularr installed must also hold something, because an antivirus can
+     * leave a file of 0 bytes where it removed the program.
+     */
+    public function isStillRunnable(ToolLocation $location): bool
+    {
+        clearstatcache(true, $location->path);
+
+        return $this->search->isRunnable($location->path)
+            && ($location->source !== ToolSource::Managed || self::holdsSomething($location->path));
+    }
+
+    /** Whether a file holds anything, which a program an antivirus emptied does not. */
+    private static function holdsSomething(string $path): bool
+    {
+        clearstatcache(true, $path);
+
+        return (int) @filesize($path) > 0;
+    }
+
+    /**
      * The same question for a path that has not been saved, which the settings page asks
      * while the user is typing.
      *
@@ -169,7 +210,7 @@ final class ToolLocator
     private function locateUnconfigured(ExternalTool $tool): ?ToolLocation
     {
         $managed = $this->managedTools->pathFor($tool);
-        if ($managed !== null && $this->isRunnable($managed)) {
+        if ($managed !== null && $this->isRunnable($managed) && self::holdsSomething($managed)) {
             return new ToolLocation($this->canonical($managed), ToolSource::Managed);
         }
 
