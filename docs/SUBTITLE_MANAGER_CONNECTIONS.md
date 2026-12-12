@@ -240,9 +240,16 @@ whose toast already said why, and how many did what was asked for several.
 - Every request that ends calls `NewSubtitlesNotifier::changed()`, so each open page redraws the
   row. A canceled run ends every request it had not finished as failed.
 - A request that ends as failed also calls `NewSubtitlesNotifier::requestFailed()`, which
-  publishes `subtitle.request.failed` with the sentence, and `app/subtitle-request-toast` raises
-  one error toast for it on every open page, because the request can end a minute after the
-  button was pressed. A subtitle manager that was not reached or refused the API key is worded
+  publishes `subtitle.request.failed` with the toast's sentence, and `app/subtitle-request-toast`
+  raises one error toast for it on every open page, because the request can end a minute after the
+  button was pressed. Each failure is a `SubtitleRequestSentence`: the row's sentence says "the
+  subtitle", because the row shows which one it is, and the toast's names it as
+  `SubtitleRequestName` words it, such as "the English subtitle file ending in .en.hi.srt of Copper
+  Valley (2019), Season 2, Episode 3", so two failures at once are told apart. The end of the file
+  name is what the row shows after the video's name, which `SubtitleRequestNames` reads from the
+  other files of the subtitle's media item in its folder. A row Tabularr cannot read gives no name,
+  and its toast says the row's sentence. A Read Only refusal keeps its own words after the name, so
+  its toast keeps the button to the switch. A subtitle manager that was not reached or refused the API key is worded
   by `ConnectionFailure::sentence()`, as the Test button words it, because the failure's own
   message ends with the request the client sent, which the client's line on the Events page keeps. The row shows the sentence no longer as text: it shows the Danger alert
   Not blacklisted or Not synced, which `NewSubtitlePageRow::requestFailedLabel()` names, with

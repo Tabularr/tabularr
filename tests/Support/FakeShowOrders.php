@@ -62,6 +62,9 @@ final class FakeShowOrders implements MediaServerShowOrders
 
     public string $guid = 'plex://show/5d9c0874705e7a001e6ddd35';
 
+    /** @var array<string, string> the IDs of TMDB and TheTVDB the server holds for the show, by scheme */
+    public array $ids = [];
+
     /** @var null|\Closure(): void called after an order is set */
     public ?\Closure $onSet = null;
 
@@ -134,7 +137,7 @@ final class FakeShowOrders implements MediaServerShowOrders
         }
         $shows = [];
         foreach ($this->items as $remoteId => $library) {
-            $shows[] = new ServerShow((string) $remoteId, $this->guid, 'Some Show', 2019, $library, 'Library ' . $library, $this->order, $this->offered, $this->libraryOrders[$library], $this->refreshedAt, 4, $this->fingerprintOf((string) $remoteId), numbersByFile: $this->numbersByFile);
+            $shows[] = new ServerShow((string) $remoteId, $this->guid, 'Some Show', 2019, $library, 'Library ' . $library, $this->order, $this->offered, $this->libraryOrders[$library], $this->refreshedAt, 4, $this->fingerprintOf((string) $remoteId), numbersByFile: $this->numbersByFile, ids: $this->ids);
         }
 
         return Result::successWithArray($shows);

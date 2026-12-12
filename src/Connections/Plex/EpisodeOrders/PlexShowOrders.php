@@ -19,6 +19,7 @@ use App\MediaServer\EpisodeOrders\MediaServerShowOrders;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
+use App\MetadataProvider\Models\ExternalIdScheme;
 use Override;
 
 /**
@@ -223,7 +224,24 @@ final class PlexShowOrders implements MediaServerShowOrders
             Cast::toPositiveIntOrNull($item['updatedAt'] ?? null),
             Cast::toInt($item['leafCount'] ?? 0),
             self::fingerprint($item),
+            ids: self::ids($item),
         );
+    }
+
+    /**
+     * The IDs of TMDB and TheTVDB Plex holds for the show now, from its `Guid` tags.
+     *
+     * @param array<array-key, mixed> $item
+     * @return array<string, string>
+     */
+    private static function ids(array $item): array
+    {
+        $found = PlexItemMapper::extractExternalIds($item);
+
+        return array_filter([
+            ExternalIdScheme::Tmdb->value => $found['tmdb_id'] === null ? '' : (string) $found['tmdb_id'],
+            ExternalIdScheme::Tvdb->value => $found['tvdb_id'] === null ? '' : (string) $found['tvdb_id'],
+        ], static fn(string $id): bool => $id !== '');
     }
 
     /**

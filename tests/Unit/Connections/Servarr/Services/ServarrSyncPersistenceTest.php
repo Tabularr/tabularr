@@ -294,9 +294,13 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         );
     }
 
-    /** A connection that holds one title keeps it when the answer lists none, as it keeps many. */
+    /**
+     * 519 26: the one title of a connection that holds one title is released when the app's
+     * complete answer no longer lists it, as an app whose one series a person deleted answers, and
+     * no warning says it was kept.
+     */
     #[DataProvider('products')]
-    public function testAnAnswerThatListsNotTheOneTitleAConnectionHoldsKeepsIt(string $product): void
+    public function testTheOneTitleOfAConnectionIsReleasedWhenTheCompleteAnswerNoLongerListsIt(string $product): void
     {
         $spy = new SpyLogger();
         $this->logger = $spy;
@@ -306,13 +310,56 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
 
         $service->syncForceForDirectories($product, [$this->titlePath], preferBulkPathLookup: true);
 
-        self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles WHERE media_title_id = 1'));
-        $title = $product === 'sonarr' ? 'series' : 'movie';
-        self::assertContains(
-            $product . ' did not list the one ' . $title . ' Tabularr holds for it, so Tabularr kept it as managed by ' . $product
-            . '. Check ' . SettingsPath::Connections->then('Path Mappings') . '.',
-            $spy->messagesAt(LogLevel::Warning),
-        );
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles WHERE media_title_id = 1'));
+        self::assertSame([], array_values(array_filter($spy->messagesAt(LogLevel::Warning), static fn(string $line): bool => str_contains($line, 'kept'))));
+    }
+
+    /**
+     * 519 26: a pass whose answer from a connection held a failure releases none of its titles,
+     * because a partial answer may leave out a title the app holds. Here the stored ID of one title
+     * goes unanswered while the catalog lists no title, which would release the other.
+     */
+    #[DataProvider('products')]
+    public function testAPartialAnswerReleasesNoTitle(string $product): void
+    {
+        $service = $this->service($product);
+        $service->syncChangedTitles($product, [$this->titlePath]);
+        $this->holdTitle(2, $product);
+        $this->removed = true;
+        $this->detailFailure = true;
+
+        $stats = $service->syncForceForDirectories($product, [dirname($this->titlePath), dirname(Cast::toString(self::recordedRows($product, 'bulk-catalog')[1]['path']))]);
+
+        self::assertGreaterThan(0, $this->failures->count(), 'The stored ID of title 1 went unanswered.');
+        self::assertSame(2, $stats->getFailed());
+        self::assertSame('1,2', $this->db->querySingle('SELECT group_concat(media_title_id ORDER BY media_title_id) FROM mediamanager_titles'));
+    }
+
+    /**
+     * 519 26: a sync whose answer matched none of ten or more titles and kept every title the
+     * connection holds logs one warning, the one that names the libraries and the path mappings,
+     * and not a second that it kept them.
+     */
+    #[DataProvider('products')]
+    public function testASyncThatKeepsEveryTitleLogsOneWarning(string $product): void
+    {
+        $spy = new SpyLogger();
+        $this->logger = $spy;
+        $service = $this->service($product);
+        $kind = $product === 'sonarr' ? 'series' : 'movie';
+        $root = dirname($this->titlePath);
+        foreach (range(3, 12) as $id) {
+            $this->seedTrackedFile($id, $root . '/Gone ' . $id . '/gone.mkv', 'Gone ' . $id, $kind);
+            $this->holdTitle($id, $product);
+        }
+        $this->removed = true;
+
+        $service->syncForceForDirectories($product, [$root], preferBulkPathLookup: true);
+
+        self::assertSame(10, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles'), 'Every title stays.');
+        $warnings = $spy->messagesAt(LogLevel::Warning);
+        self::assertCount(1, $warnings, implode("\n", $warnings));
+        self::assertStringContainsString('matched none of the', $warnings[0]);
     }
 
     /**

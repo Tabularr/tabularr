@@ -450,6 +450,21 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
+     * 519 13: what a sync stored of a server that shows every file by its file name alone, with no
+     * episode ID, counts each file as one Tabularr cannot tell, so the cell says not known and never
+     * All correct, on Emby as on Plex and Jellyfin.
+     */
+    public function testAStoredServerThatShowsFilesByNameAloneIsNotKnownNeverAllCorrect(): void
+    {
+        foreach (['emby' => 'Emby', 'jellyfin' => 'Jellyfin', 'plex' => 'Plex'] as $service => $label) {
+            $shows = EpisodeServerShows::of(['connectionId' => 8, 'name' => 'Attic', 'service' => $service, 'files' => 38, 'another' => 0, 'unmatched' => 0, 'specials' => 0, 'unknown' => 38], false, $label, 38);
+
+            self::assertFalse($shows->allCorrect(), $label);
+            self::assertSame(['values' => ["38\u{a0}not\u{a0}known"], 'connection' => 'attic', 'type' => $label, 'wrong' => true], EpisodeOrderReviewRow::shownCell($shows, 'attic', $label), $label);
+        }
+    }
+
+    /**
      * A server whose only wrong files are specials says how many in its cell, and the words after
      * the count wrap at their space, because the column is narrow and "1 special wrong" kept whole
      * by non-breaking spaces would break inside a word. The number still never stands apart from

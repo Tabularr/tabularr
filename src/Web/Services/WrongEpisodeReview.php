@@ -42,7 +42,7 @@ class WrongEpisodeReview
      * the line under each series on Metadata Matches' Episode Matching area.
      *
      * @param list<int> $titleIds
-     * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int}>>> By series.
+     * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials: int, unknown: int}>>> By series.
      */
     public function seriesOnServers(array $titleIds): Result
     {

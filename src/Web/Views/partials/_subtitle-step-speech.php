@@ -21,7 +21,9 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  *
  * Included by partials/subtitle-step.php. While the check waits, the panel subscribes to the
  * video's speech topic and draws itself again when Read Audio for Subtitle Checks publishes the
- * check's end. A check that found no change says why in one sentence, lists the figures behind
+ * check's end. It says that the check waits for its turn, because the read may wait for other
+ * videos or a library scan, and carries the sentence the page shows in its place once the read's
+ * first progress arrives. A check that found no change says why in one sentence, lists the figures behind
  * it, and offers Basic Sync and another audio track of the video. `app/subtitle-step-speech`
  * switches the video between the two texts and plays a part from its Check button. See
  * docs/SUBTITLE_MANAGER.md.
@@ -86,7 +88,7 @@ $strip = $panel['strip'];
             <?php if ($panel['state'] === 'waiting'): ?>
                 <?= EmptyState::open(small: true, attributes: ['role' => 'status', 'data-step-pending' => true, 'data-pending-event' => 'SPEECH_CHECKED', 'data-video-id' => (string) $panel['videoId'], 'data-mercure-url' => $panel['mercureUrl']]) ?>
                     <?= Spinner::html() ?>
-                    <span>Tabularr is checking the subtitle against the audio of the video. The check reads the whole video file once, which can take a few minutes for a long video. <span class="sm-speech-read-progress" data-speech-read-progress></span></span>
+                    <span><span data-speech-wait-text data-speech-reading-text="Tabularr is reading the audio of the video, which can take a few minutes for a long video.">The check waits for its turn, because Tabularr reads the audio of one video at a time and never during a library scan.</span> <span class="sm-speech-read-progress" data-speech-read-progress></span></span>
                     <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
                 <?= EmptyState::close() ?>
             <?php elseif ($panel['state'] === 'pending'): ?>

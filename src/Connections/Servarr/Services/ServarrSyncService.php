@@ -901,6 +901,10 @@ class ServarrSyncService implements MediaManagerScanSync
         $releasedConnectionOf = [];
         /** @var array<int, ServarrContext> $releasingContexts the context of each connection in $releasedConnectionOf, by connection */
         $releasingContexts = [];
+        /** @var array<int, true> $answeredInPart connections a lookup, a write, or a read of files failed for in this pass, by connection */
+        $answeredInPart = [];
+        /** @var array<int, true> $warnedNoMatch connections warnIfNoTitleMatched() warned of, by connection */
+        $warnedNoMatch = [];
         /** @var list<int> $matchedTitleIds titles that matched, so any stale absence row must go */
         $matchedTitleIds = [];
         /** @var list<int> $unplacedTitleIds albums no answer placed or ruled out, so any absence row must go */
@@ -1113,6 +1117,7 @@ class ServarrSyncService implements MediaManagerScanSync
                     $reason = $service . ' lists no title in this folder';
                 } else {
                     $titleVerdicts[$verdictConnectionId]['failed']++;
+                    $answeredInPart[$verdictConnectionId] = true;
                     $unansweredTitleIds[(int) $titleRow['id']] = true;
                     $reason = match (true) {
                         $consultedFailedBulkMap => $service . "'s list of its titles could not be read",
@@ -1188,6 +1193,7 @@ class ServarrSyncService implements MediaManagerScanSync
                     LogText::path($titlePath),
                 ), LogCategory::forClass(self::class));
                 $stats->noteFailure(basename($titlePath), "Tabularr could not save what it read, which the line above names");
+                $answeredInPart[$context->getDbId() ?? 0] = true;
                 $unansweredTitleIds[$mediaTitleId] = true;
                 $completeTitle(basename($titlePath));
                 continue;
@@ -1227,6 +1233,7 @@ class ServarrSyncService implements MediaManagerScanSync
             }
             $this->withdrawStampIfFetchFailed($mediaTitleId, $resolvedConnectionId, $fetchFailuresBefore, $titlePath);
             if ($this->fetchFailures->count() !== $fetchFailuresBefore) {
+                $answeredInPart[$context->getDbId() ?? 0] = true;
                 $unansweredTitleIds[$mediaTitleId] = true;
             }
             $completeTitle(basename($titlePath));
@@ -1241,7 +1248,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 LogText::name($name),
             ), LogCategory::forClass(self::class));
         }
-        $this->warnIfNoTitleMatched($titleVerdicts);
+        $warnedNoMatch = $this->warnIfNoTitleMatched($titleVerdicts);
         $this->warnIfItemsSitBelowATitle($titleVerdicts, $bulkMaps, $bulkMapFailed);
         // Read every connection this pass resolved, the Lidarr ones included, for the title
         // folder warning. The recorder skips a connection it read within its interval.
@@ -1340,6 +1347,7 @@ class ServarrSyncService implements MediaManagerScanSync
             // it leaves every album of the bucket unanswered, and a walk that failed keeps no
             // pace, because the failure's wait is not the connection's pace.
             if ($this->fetchFailures->count() !== $bucketFailuresBefore) {
+                $answeredInPart[$bucket['context']->getDbId() ?? 0] = true;
                 foreach ($bucketTitles as $bucketTitle) {
                     $unansweredTitleIds[(int) ($bucketTitle['id'] ?? 0)] = true;
                 }
@@ -1378,13 +1386,14 @@ class ServarrSyncService implements MediaManagerScanSync
             // A title is managed only while its manager holds it, so the rows of a manager that
             // answered that it lists no title in the folder go, and the merge below draws a title
             // that lost rows again from the sources that still hold it. A manager that did not
-            // answer is in neither list and changes nothing.
+            // answer is in neither list and changes nothing, and neither does one whose answer
+            // in this pass held a failure, because a partial answer may leave out a title it holds.
             $releasing = array_filter(
                 $releasedConnectionOf,
-                static fn(int $connectionId, int $titleId): bool => $connectionId > 0 && !isset($syncedTitleIds[$titleId]),
+                static fn(int $connectionId, int $titleId): bool => $connectionId > 0 && !isset($syncedTitleIds[$titleId]) && !isset($answeredInPart[$connectionId]),
                 ARRAY_FILTER_USE_BOTH,
             );
-            foreach ($this->releaseTitles($releasing, $releasingContexts) as $releasedTitleId) {
+            foreach ($this->releaseTitles($releasing, $releasingContexts, $warnedNoMatch) as $releasedTitleId) {
                 $syncedTitleIds[$releasedTitleId] = true;
             }
             $this->logger->verbose(sprintf(
@@ -1450,16 +1459,20 @@ class ServarrSyncService implements MediaManagerScanSync
      * Releases each title whose manager answered that it lists no title in the title's folder, all
      * in one transaction, and returns the titles that lost rows.
      *
-     * A connection whose answer lists none of the titles it holds keeps all of them, because an
-     * empty catalog or a wrong path mapping answers that way for every title at once, and the
-     * releases would empty the connection until a later sync wrote every row again. A failed
+     * A connection whose answer lists none of the two or more titles it holds keeps all of them,
+     * because an empty catalog or a wrong path mapping answers that way for every title at once,
+     * and the releases would empty the connection until a later sync wrote every row again. It
+     * warns of it once, so a connection {@see warnIfNoTitleMatched()} already warned of in the pass
+     * is not named again. A connection that holds one title releases it, because its complete
+     * answer no longer lists it, as an app whose one series a person deleted answers. A failed
      * delete rolls back every release of the pass, so no title is left half released.
      *
      * @param array<int, int> $releasing the connection of each title to release, by title
      * @param array<int, ServarrContext> $contexts each connection's context, by connection
+     * @param array<int, true> $warned the connections the pass already warned matched no title, by connection
      * @return list<int>
      */
-    private function releaseTitles(array $releasing, array $contexts): array
+    private function releaseTitles(array $releasing, array $contexts, array $warned = []): array
     {
         /** @var array<int, array<int, true>> $byConnection */
         $byConnection = [];
@@ -1475,8 +1488,10 @@ class ServarrSyncService implements MediaManagerScanSync
                 continue;
             }
             $heldIds = array_fill_keys($held->getValue(), true);
-            if ($heldIds !== [] && array_diff_key($heldIds, $titleIds) === []) {
-                $this->warnEveryTitleKept($contexts[$connectionId] ?? null, $connectionId, count($heldIds));
+            if (count($heldIds) > 1 && array_diff_key($heldIds, $titleIds) === []) {
+                if (!isset($warned[$connectionId])) {
+                    $this->warnEveryTitleKept($contexts[$connectionId] ?? null, $connectionId, count($heldIds));
+                }
                 continue;
             }
             foreach (array_keys($titleIds) as $titleId) {
@@ -1526,12 +1541,12 @@ class ServarrSyncService implements MediaManagerScanSync
             default => $context->getEntityLabel(),
         };
         $plural = $singular === 'series' ? $singular : $singular . 's';
-        $check = ' Check ' . SettingsPath::Connections->then('Path Mappings') . '.';
-        $message = $held === 1
-            ? sprintf('%1$s did not list the one %2$s Tabularr holds for it, so Tabularr kept it as managed by %1$s.', $name, $singular)
-            : sprintf('%1$s listed none of the %2$s Tabularr holds for it, so Tabularr kept all of them as managed by %1$s.', $name, CountFormatter::withNoun($held, $singular, $plural));
 
-        $this->logger->warning($message . $check, LogCategory::forClass(self::class));
+        $this->logger->warning(
+            sprintf('%1$s listed none of the %2$s Tabularr holds for it, so Tabularr kept all of them as managed by %1$s.', LogText::name($name), CountFormatter::withNoun($held, $singular, $plural))
+                . ' Check ' . SettingsPath::Connections->then('Path Mappings') . '.',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /** The connection's own name, or its type's label when it has none. */
@@ -1630,14 +1645,17 @@ class ServarrSyncService implements MediaManagerScanSync
      * failure to report. A failed lookup's own line explains its pass, so that pass stays quiet.
      *
      * @param array<int, array{context: ServarrContext, matched: int, failed: int, unmatched: list<string>}> $titleVerdicts
+     * @return array<int, true> The connections it warned of, by connection.
      */
-    private function warnIfNoTitleMatched(array $titleVerdicts): void
+    private function warnIfNoTitleMatched(array $titleVerdicts): array
     {
-        foreach ($titleVerdicts as $verdicts) {
+        $warned = [];
+        foreach ($titleVerdicts as $connectionId => $verdicts) {
             $unmatched = count($verdicts['unmatched']);
             if ($verdicts['matched'] > 0 || $verdicts['failed'] > 0 || $unmatched < SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES) {
                 continue;
             }
+            $warned[$connectionId] = true;
 
             $context = $verdicts['context'];
             $this->logger->warning(sprintf(
@@ -1650,6 +1668,8 @@ class ServarrSyncService implements MediaManagerScanSync
                 implode(', ', $this->libraryPathsOf($context->getType(), $verdicts['unmatched'])),
             ), LogCategory::forClass(self::class));
         }
+
+        return $warned;
     }
 
     /**

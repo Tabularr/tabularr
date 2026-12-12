@@ -55,6 +55,9 @@ final readonly class ServerShow
      * @param array<string, string> $knownNames The names Tabularr holds for orders by the server's id,
      *                                          such as a TMDB episode group's, which {@see nameOf()}
      *                                          uses where the server lists no name for the order.
+     * @param array<string, string> $ids The IDs of TMDB and TheTVDB the server holds for the item now,
+     *                                   by {@see ExternalIdScheme} value, which tell whether it is
+     *                                   still matched to the series Tabularr holds it under.
      */
     public function __construct(
         public string $remoteId,
@@ -73,6 +76,7 @@ final readonly class ServerShow
         public bool $matchedByServer = true,
         public bool $marksFollowEpisode = true,
         public array $knownNames = [],
+        public array $ids = [],
     ) {}
 
     /**

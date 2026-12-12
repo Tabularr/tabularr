@@ -1,7 +1,7 @@
 /**
- * While Sync to Audio waits for its check, the line under the waiting panel's sentence says how
- * many minutes of the video's audio the read has read, from the progress events of that video
- * alone, and stops listening once the check's end arrives.
+ * While Sync to Audio waits for its check, the panel says that the check waits for its turn until
+ * the read of the video's audio begins, then that the audio is being read, and the line after it
+ * says how many minutes the read has read, from the progress events of that video alone.
  */
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
@@ -30,7 +30,7 @@ describe('the minutes a Sync to Audio check has read', () => {
         window.mediaUiBootstrap = /** @type {any} */ ({mercure: {events: {SPEECH_CHECKED: 'subtitles.speech.checked', SPEECH_READ_PROGRESS: 'subtitles.speech.read.progress'}}});
         document.body.innerHTML = `<div id="subtitle-manager">
             <div data-step-pending data-video-id="5" data-mercure-url="/.well-known/mercure?topic=%2Fsubtitles%2Fspeech%2F5" data-pending-event="SPEECH_CHECKED">
-                <p>Tabularr is checking the subtitle against the audio of the video.</p><span data-speech-read-progress></span>
+                <span><span data-speech-wait-text data-speech-reading-text="Tabularr is reading the audio of the video.">The check waits for its turn.</span> <span data-speech-read-progress></span></span>
             </div></div>`;
         paintStep(/** @type {HTMLElement} */ (document.getElementById('subtitle-manager')));
     });
@@ -47,6 +47,17 @@ describe('the minutes a Sync to Audio check has read', () => {
 
         progress({data: {media_file_id: 5, read_minutes: 1, total_minutes: null}});
         expect(line.textContent).toBe('It has read 1 minute of the video.');
+    });
+
+    it('says that the audio is being read in place of the wait once the read of its own video begins', () => {
+        const progress = handlerOf('subtitles.speech.read.progress');
+        const text = /** @type {HTMLElement} */ (document.querySelector('[data-speech-wait-text]'));
+
+        progress({data: JSON.stringify({media_file_id: 6, read_minutes: 0, total_minutes: 90})});
+        expect(text.textContent).toBe('The check waits for its turn.');
+
+        progress({data: JSON.stringify({media_file_id: 5, read_minutes: 0, total_minutes: 43})});
+        expect(text.textContent).toBe('Tabularr is reading the audio of the video.');
     });
 
     it('says the minutes read of the minutes the track plays, with a minute alone in the singular', () => {

@@ -30,6 +30,7 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
+use App\Tasks\System\FinishMediaServerReadsSystemTask;
 use App\Tasks\System\FinishRestoresSystemTask;
 use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Convert\ConvertToMp4;
@@ -2638,6 +2639,31 @@ final class TaskQueueRepositoryTest extends TestCase
         $this->assertTrue($extended->getValue());
         $this->assertNotNull($before);
         $this->assertGreaterThan($before, (string) $this->storedNotBefore(65));
+    }
+
+    /**
+     * 519 19: a run that waits in the queue to look again is woken sooner when work falls due
+     * before its wait ends, and its row says the new time. A run that would look sooner anyway,
+     * one of another task, one that never asked to wait, and one a person stopped stay as they are.
+     */
+    public function testAWaitingRunIsWokenSoonerOnlyWhereItWouldLookLater(): void
+    {
+        $key = TaskKeys::of(FinishMediaServerReadsSystemTask::class);
+        $this->insertQueuedJob(70, $key, 600);
+        $this->insertQueuedJob(71, $key, 30);
+        $this->insertQueuedJob(72, TaskKeys::of(CleanSubtitleFiles::class), 600);
+        $this->insertQueuedJob(73, $key);
+        $this->insertQueuedJob(74, $key, 600);
+        $this->db->exec("UPDATE \"jobs\" SET cancel_requested_at = CURRENT_TIMESTAMP WHERE id = 74");
+        $before = array_map($this->storedNotBefore(...), [71, 72, 73, 74]);
+
+        $woken = $this->repo->wakeWaitingRuns($key, $this->inSeconds(60), 'This run looks again at 12:35 AM.');
+
+        $this->assertTrue($woken->isSuccess());
+        $this->assertSame(1, $woken->getValue());
+        $this->assertSame($this->inSeconds(60), $this->storedNotBefore(70));
+        $this->assertSame('This run looks again at 12:35 AM.', $this->db->querySingle('SELECT latest_log_line FROM "jobs" WHERE id = 70'));
+        $this->assertSame($before, array_map($this->storedNotBefore(...), [71, 72, 73, 74]));
     }
 
     /** The wait only ever moves forward, so a late repeat cannot pull a job earlier. */

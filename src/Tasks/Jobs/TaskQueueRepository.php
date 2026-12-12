@@ -25,6 +25,7 @@ use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ProcessPresence;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -2091,6 +2092,31 @@ class TaskQueueRepository
         $result->finalize();
 
         return Result::successWithBool($this->db->changes() > 0, 'Queued job claim attempted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Brings the look of each run of a task that waits in the queue forward to `$notBefore`, where
+     * it would look later, with `$line` as the sentence its row shows meanwhile. A run waits so as
+     * to look again when its next piece of work falls due, so work that falls due sooner, such as a
+     * read a new change adds, wakes it then rather than at the time it asked for. A run with no
+     * `not_before` never asked to wait, and one a person stopped is left as it is.
+     *
+     * @param string $notBefore The instant the run looks again, as canonical naive-UTC text.
+     * @return Result<int> How many runs look sooner now.
+     */
+    public function wakeWaitingRuns(string $taskKey, string $notBefore, string $line): Result
+    {
+        return $this->sqliteStatementRunner->execute(
+            "UPDATE \"jobs\" SET not_before = :not_before, latest_log_line = :line, updated_at = CURRENT_TIMESTAMP
+              WHERE task_key = :task_key AND status = 'queued' AND not_before IS NOT NULL AND not_before > :not_before AND cancel_requested_at IS NULL",
+            [
+                ':not_before' => [$notBefore, SQLITE3_TEXT],
+                ':line'       => [DisplayUtils::stripColor($line), SQLITE3_TEXT],
+                ':task_key'   => [$taskKey, SQLITE3_TEXT],
+            ],
+            'wake waiting runs',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**

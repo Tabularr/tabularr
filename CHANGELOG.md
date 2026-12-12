@@ -39,6 +39,11 @@ All notable changes to this project are documented here. The format follows
   Manager on those files alone. A file you said holds another episode waits until it is moved to
   that episode in Sonarr's Manage Episodes. On Sonarr 4, the card's Used By now puts Sonarr on TVDB
   Aired, the only order Sonarr 4 knows.
+- **UI — The Set Episode Order dialog names another Plex server that reads the same .plexmatch file.**
+  Setting an order in Plex empties the .plexmatch file Tabularr wrote for the series. When another
+  connected Plex server reads the same folder, the dialog now names that server and says that it then
+  shows those files as the wrong episode.
+
 - **Docs — The website's home page shows Sync to Audio under New Subtitles.** A row says what Sync to
   Audio in Edit Subtitles does, beside a picture of a real check that moves every line of a subtitle
   22.2 seconds earlier to where people speak.
@@ -558,6 +563,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Processing — Write .plexmatch Files plans from what the last sync of Plex stored.** Each sync of a
+  Plex server keeps the episode number Plex lists for each file, and Write .plexmatch Files now plans
+  from those numbers instead of reading each series from Plex again. A series that Plex shows in
+  another order than the one its last sync stored is still read from Plex.
+
 - **Library — A file named for another episode than the one Sonarr has it under waits for you to
   check it.** Sonarr names a file when it imports it and never renames it on its own, so such a name
   is out of date or Sonarr has the file under the wrong episode, and only watching the file tells
@@ -572,6 +582,16 @@ All notable changes to this project are documented here. The format follows
   under.** Compare Episodes beside the warning opens on those files under Sonarr Differs, where each
   file has a Play button and its list starts with the episode its file name names and Sonarr's
   episode.
+- **UI — The toast of a failed Bazarr request names its subtitle.** When Delete and Blacklist or Ask
+  Bazarr to Sync did not end as asked, the toast said why but not which subtitle it was about, so two
+  failures at once raised two toasts with the same sentence. Each toast now names the subtitle by its
+  language, the end of its file name, and its episode or movie, such as "the English subtitle file
+  ending in .en.hi.srt of Copper Valley (2019), Season 2, Episode 3".
+- **UI — Sync to Audio says whether its check waits for its turn or reads the audio.** While the
+  check against the audio waited behind another video or a library scan, the Sync to Audio step said
+  that Tabularr was checking the subtitle and reading the whole video file. It now says that the
+  check waits for its turn until the read of the audio begins, and then that Tabularr is reading the
+  audio, with how far the read has got.
 - **Connections — A sync that would release every title of a connection releases none.** When
   Sonarr, Radarr, or Lidarr lists none of the titles Tabularr holds for it, as after a wrong path
   mapping, Tabularr keeps all of them as managed by that connection and says why in the log and on
@@ -2669,6 +2689,33 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Connections — Set Episode Order in Media Servers leaves a series whose server item now belongs to
+  another show.** When a person matched a series in Plex, Jellyfin, or Emby to another show after
+  Tabularr last read the server, the task set the order on that other show and kept the change, and its
+  Undo, under the series. It now sets nothing on such an item and says in the task's result that the
+  server now matches the series to another show.
+- **Tasks — A media server is read again one minute after Set Episode Order, as promised.** When a set
+  added a read while a run of Finish Media Server Reads waited in the queue, the read waited for that
+  run, up to about 10 minutes. The waiting run now starts when the new read falls due.
+- **Connections — A media manager sync releases titles only on a complete answer.** The one title of a
+  Sonarr, Radarr, or Lidarr connection that holds one title is now released when the manager no longer
+  lists it, and an answer that failed in part releases no title. A sync that keeps every title logs
+  one warning instead of two.
+- **UI — A media server that shows a series by its file names alone is Not known, never All correct.**
+  When Plex, Jellyfin, or Emby holds no episode ID for any episode of a series, Tabularr cannot tell
+  which episode it shows for each file, yet its cell on the Episode Matching page said All correct. The
+  cell now counts those files as not known.
+
+- **Processing — A subtitle that waits is read again when a Tabularr task cuts its video.** When a
+  task such as Fix Audio Sync Delay, Split Multi-Episode Files, or Join Video Parts rewrites a video, a
+  subtitle of that video that still waits on the New Subtitles page now has its alerts read again
+  against the new video, as it already does when the video is replaced from outside Tabularr. Before,
+  it kept the alerts it had shown for the video before the cut.
+- **UI — An Auto or Fit Content column widens when a live update changes a row.** With
+  *Auto-expand Columns* on, a row that a live update replaces, such as a file that gained subtitle
+  tracks, now widens its columns as a page of rows that arrives does, an *Auto* column up to its
+  maximum, where before *Subtitle Format* kept its width and cut the file's new formats.
 
 - **UI — Set Episode Order never calls a file right when the server will show another episode.** Where
   a file's own name names its episode and Sonarr numbers another, as in a series whose files carry the

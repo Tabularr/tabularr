@@ -38,6 +38,9 @@ class ShownEpisodeRepository
     /** The connection `c` is on and its rows are what it shows now. */
     public const string JUDGED = 'c.enabled = 1 AND c.deleted_at IS NULL AND c.episodes_unread_since IS NULL';
 
+    /** The row `ix` holds an ID of the episode it shows, which tells which episode that is. */
+    private const string NAMES_AN_EPISODE = '(ix.tmdb_id IS NOT NULL OR ix.tvdb_id IS NOT NULL OR ix.imdb_id IS NOT NULL)';
+
     /**
      * The match `m` says which episode the file holds: it is sure and joined, or it waits for review
      * while the file's own name names the episode exactly and nothing refutes it. Two files whose
@@ -115,7 +118,7 @@ class ShownEpisodeRepository
         $rows = $this->runner->fetchAll(
             'WITH identified(media_title_id, connection_id) AS MATERIALIZED (
                 SELECT DISTINCT ox.media_title_id, ix.connection_id FROM media_entries ox CROSS JOIN mediaserver_entries ix ON ix.media_entry_id = ox.id
-                 WHERE ' . $of->sql . ' AND (ix.tmdb_id IS NOT NULL OR ix.tvdb_id IS NOT NULL OR ix.imdb_id IS NOT NULL))
+                 WHERE ' . $of->sql . ' AND ' . self::NAMES_AN_EPISODE . ')
              SELECT s.id, me.id AS entry_id, s.title, s.originally_available_at, s.shown_episode, mme.title AS manager_name, mme.release_date AS manager_date,
                     ((s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL) AND ' . $byId . ' AND EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE ' . $sure . ' AND ((' . $tmdb->sql . ' AND ' . $differs('tmdb_id') . ')
                         OR (' . $tvdb->sql . ' AND ' . $differs('tvdb_id') . ")))) AS id_contradicts,
@@ -668,24 +671,35 @@ class ShownEpisodeRepository
      * the series of one page, through the index on `media_entry_id`, so it reads only the episodes of
      * those series.
      *
+     * A server that holds no episode ID of any file of a series, as Emby does whose metadata fetchers
+     * are off and which shows each file by its file name, tells nothing of which episode it shows,
+     * and the wrong episode guard judges none of its files, so each file it shows is counted as one
+     * whose episode Tabularr cannot tell. Plex and Jellyfin are counted alike.
+     *
      * @param list<int> $titleIds
      * @param list<ShownEpisodeKind> $kinds The kinds of wrong file counted.
-     * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials: int}>>> By series, the servers by name.
+     * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials: int, unknown: int}>>> By series, the servers by name.
      */
     public function seriesOnServers(array $titleIds, array $kinds): Result
     {
         if ($titleIds === []) {
             return Result::successWithArray([], 'No series asked about.', LogLevel::Debug);
         }
-        $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $allocator = new SqlPlaceholderAllocator();
+        $in = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
+        $of = SqlBoundList::in('ox.media_title_id', $titleIds, $allocator);
         $counted = array_map(static fn(ShownEpisodeKind $kind): string => $kind->value, $kinds);
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: JUDGED is a literal constant of this class, and the series are a bound list */
+            /* sql-identifier: JUDGED and NAMES_AN_EPISODE are literal constants of this class, and the series are bound lists */
             /* bulk-read-allow: one row per series and media server, a page of series at a time */
-            'SELECT me.media_title_id, c.id AS connection_id, c.name, c.type, COUNT(DISTINCT CASE WHEN mv.number <> 0 THEN me.id END) AS files,
+            'WITH identified(media_title_id, connection_id) AS MATERIALIZED (
+                SELECT DISTINCT ox.media_title_id, ix.connection_id FROM media_entries ox CROSS JOIN mediaserver_entries ix ON ix.media_entry_id = ox.id
+                 WHERE ' . $of->sql . ' AND ' . self::NAMES_AN_EPISODE . ')
+             SELECT me.media_title_id, c.id AS connection_id, c.name, c.type, COUNT(DISTINCT CASE WHEN mv.number <> 0 THEN me.id END) AS files,
                     COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode = :another AND s.shown_episode_hidden_at IS NULL THEN me.id END) AS another,
                     COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode = :unmatched AND s.shown_episode_hidden_at IS NULL THEN me.id END) AS unmatched,
-                    COUNT(DISTINCT CASE WHEN mv.number = 0 AND s.shown_episode = :another AND s.shown_episode_hidden_at IS NULL THEN me.id END) AS specials
+                    COUNT(DISTINCT CASE WHEN mv.number = 0 AND s.shown_episode = :another AND s.shown_episode_hidden_at IS NULL THEN me.id END) AS specials,
+                    COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode IS NULL AND (me.media_title_id, c.id) NOT IN (SELECT media_title_id, connection_id FROM identified) THEN me.id END) AS unknown
                FROM media_entries me
               CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
                JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
@@ -694,7 +708,7 @@ class ShownEpisodeRepository
                 AND EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = c.id AND t.matched_another_work = 0)
               GROUP BY me.media_title_id, c.id, c.name, c.type
               ORDER BY me.media_title_id, c.name COLLATE NOCASE, c.id',
-            $in->bindings + [
+            $in->bindings + $of->bindings + [
                 ':another'   => [in_array(ShownEpisodeKind::Another->value, $counted, true) ? ShownEpisodeKind::Another->value : '', SQLITE3_TEXT],
                 ':unmatched' => [in_array(ShownEpisodeKind::Unmatched->value, $counted, true) ? ShownEpisodeKind::Unmatched->value : '', SQLITE3_TEXT],
             ],
@@ -714,6 +728,7 @@ class ShownEpisodeRepository
                 'another'      => RowCast::int($row['another'] ?? null),
                 'unmatched'    => RowCast::int($row['unmatched'] ?? null),
                 'specials'     => RowCast::int($row['specials'] ?? null),
+                'unknown'      => RowCast::int($row['unknown'] ?? null),
             ];
         }
 

@@ -39,6 +39,7 @@ final class KeptOrderJson
             'numbersByFile'  => $show->numbersByFile,
             'matched'        => $show->matchedByServer,
             'marksFollow'    => $show->marksFollowEpisode,
+            'ids'            => $show->ids,
         ], $shows));
     }
 
@@ -192,7 +193,26 @@ final class KeptOrderJson
             Cast::toBool($row['numbersByFile'] ?? false),
             Cast::toBool($row['matched'] ?? true),
             Cast::toBool($row['marksFollow'] ?? true),
+            ids: self::ids($row['ids'] ?? null),
         );
+    }
+
+    /**
+     * The IDs a kept show holds, by the scheme each names, without an empty one.
+     *
+     * @return array<string, string>
+     */
+    private static function ids(mixed $stored): array
+    {
+        $ids = [];
+        foreach (is_array($stored) ? $stored : [] as $scheme => $id) {
+            $id = Cast::toString($id);
+            if (is_string($scheme) && $id !== '') {
+                $ids[$scheme] = $id;
+            }
+        }
+
+        return $ids;
     }
 
     /** @return array<array-key, mixed>|null */

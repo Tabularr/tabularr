@@ -1533,7 +1533,11 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
 - What each media server shows of the series is
   `ShownEpisodeRepository::seriesOnServers()`, counted per connection with the same judged servers
   and kinds as Media Server Matching, so the two never disagree on a wrong file. It leaves the
-  specials out of the files, as the season table does, so a panel's count is the table's.
+  specials out of the files, as the season table does, so a panel's count is the table's. A server
+  that holds no TMDB, TVDB, or IMDb ID for any episode of the series, as Emby does for a series it
+  shows by its file names alone, is one the guard does not judge, so its files the guard marks
+  nothing on count under `unknown`, and its cell says how many are not known rather than All
+  correct.
 - The season table of each row has a row for On Disk, each counted TMDB order, and each counted
   TheTVDB order, or TheTVDB's one order of its title row where none is stored, and each row names the
   keys of the comparison picker it answers to. Beside the seasons it says how many files each order
@@ -1834,6 +1838,10 @@ files a media server shows wrong. It asks no server.
   an episode.
 - An item that matched another work and a show the server itself left unmatched mark nothing. An
   episode another of the server's sources gave the right name is not `unmatched`.
+- A server that holds no TMDB, TVDB, or IMDb ID for any episode of a series is not judged on that
+  series, because a server that shows files by their file names alone gives nothing to compare.
+  `ShownEpisodeRepository::suspects()` leaves such a server out, and `seriesOnServers()` counts its
+  files as not known, so its cell never says All correct. It is the same for Plex, Jellyfin, and Emby.
 - A special marks nothing while `episode_guard.specials` (`EpisodeGuard::SPECIALS_SETTING`), Specials
   Shown as Another Episode in the same section, is off, which it is by default. While it is on a
   special is judged as `another` by the same three parts, but only against a match that is sure or a

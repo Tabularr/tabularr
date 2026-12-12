@@ -14,11 +14,21 @@ use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
+use App\Library\Factories\EpisodeParserFactory;
+use App\Library\Factories\LibraryOptionsFactory;
 use App\MediaServer\EpisodeOrders\KeptOrderRead;
 use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\OrderTarget;
+use App\MediaServer\Plexmatch\PlexmatchDisk;
+use App\MediaServer\Plexmatch\PlexmatchLine;
+use App\MediaServer\Plexmatch\PlexmatchReaders;
+use App\MediaServer\Plexmatch\PlexmatchRecord;
+use App\MediaServer\Plexmatch\PlexmatchSeriesRepository;
+use App\MediaServer\Plexmatch\PlexmatchSharedFolder;
+use App\MediaServer\Plexmatch\PlexmatchState;
+use App\MediaServer\Plexmatch\PlexmatchText;
 use App\MediaServer\WatchHistory\WatchState;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -35,15 +45,20 @@ use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\TitleModalArt;
 use Tests\Support\EpisodeOrderDatabaseTest;
+use Tests\Support\FakePlexmatchReader;
 use Tests\Support\FakeShowOrders;
+use Tests\Support\FileTransferFactory;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Web\CheckedViewRenderer;
 use Tests\Support\Web\ComboHosts;
 
 /** The Set Episode Order in Plex, Pin to TheTVDB, and Undo Episode Order dialogs, and the run they start. */
 final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 {
+    use CreatesTemporaryDirectories;
+
     /** @var list<array<string, mixed>> */
     private array $launched = [];
 
@@ -55,6 +70,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
     /** A Jellyfin server that holds the series too, or null for Plex alone. */
     private ?FakeShowOrders $jellyfin = null;
+
+    /** The Plex reader of the .plexmatch hints a test writes, or null where none reads them. */
+    private ?FakePlexmatchReader $sharedReader = null;
 
     /** The series' Episode Matching row, which the dialog reads what fixes the files from. */
     private ?EpisodeOrderReviewRow $row = null;
@@ -586,6 +604,35 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertMatchesRegularExpression('/^attachment; filename="Some Show( \(\d{4}\))? - TheTVDB \(DVD\)\.csv"/', $response->getHeaders()['Content-Disposition'] ?? '', 'The file is named after the series and the order it shows.');
     }
 
+    /**
+     * 519 1: Set in Plex empties the .plexmatch hints Tabularr wrote for the series, and a second
+     * Plex server that reads the same folder and shows the series in the hints' order then shows the
+     * files they number as the wrong episode, so the dialog names that server before Set Order. A
+     * second server that shows another order loses nothing, and neither does any server where the
+     * order is the hints' own.
+     */
+    public function testTheDialogNamesAnotherPlexThatReadsTheHintsASetEmpties(): void
+    {
+        $folder = str_replace('\\', '/', $this->createTemporaryDirectory('shared-hints'));
+        $text = "ep: S01E01: a.mkv\nep: S01E02: b.mkv\n";
+        file_put_contents($folder . '/.plexmatch', $text);
+        $this->exec("UPDATE media_titles SET title_path = '" . $folder . "' WHERE id = 1");
+        $saved = $this->plexmatchRecords()->save(new PlexmatchRecord($folder, 1, PlexmatchState::Written, PlexmatchText::hash($text), [new PlexmatchLine('a.mkv', 1, 1), new PlexmatchLine('b.mkv', 1, 2)], 'tmdbAiring'));
+        self::assertTrue($saved->isSuccess(), $saved->getMessage());
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'plex-2', 'Attic Plex', 'plex')");
+        $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, episode_order, created_at, updated_at, last_walked_at) VALUES (3, 'plex', '4', 'TV', 'show', 'tmdbAiring', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, guid, created_at, updated_at) VALUES (1, 3, 'plex', '4', '77', '" . $this->orders->guid . "', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->sharedReader = new FakePlexmatchReader($folder, $folder);
+
+        $warning = 'Setting this order empties the .plexmatch file Tabularr wrote for this series. Attic Plex reads the same folder, so it then shows 2 files as the wrong episode.';
+        self::assertStringContainsString($warning, str_replace("\u{a0}", ' ', html_entity_decode($this->series(['wish' => 'order:tvdbDvd']), ENT_QUOTES | ENT_HTML5)));
+
+        $this->exec("UPDATE mediaserver_titles SET remote_episode_order = 'tvdbDvd' WHERE connection_id = 3");
+        self::assertStringNotContainsString('data-set-order-hints-elsewhere', $this->series(['wish' => 'order:tvdbDvd']), 'Attic Plex shows another order, so the hints do not help it now.');
+        $this->exec("UPDATE mediaserver_titles SET remote_episode_order = '' WHERE connection_id = 3");
+        self::assertStringNotContainsString('data-set-order-hints-elsewhere', $this->series(['wish' => 'order:tmdbAiring']), 'The hints are of this order, so the set leaves them.');
+    }
+
     public function testAnOrderStartsTheTaskWithTheConnectionsRow(): void
     {
         $response = $this->controller()->start(new Request('POST', '/', [], [], ['connection' => 'plex-1', 'series' => ['1=best', '1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true, 'preserve' => ['1', 'x'], 'dry_run' => false]));
@@ -850,6 +897,13 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
             self::createStub(TitleModalArt::class),
             new DateFormatterFactory($config, new AutomaticSettings()),
             $this->logger,
+            new PlexmatchSharedFolder(
+                $this->plexmatchRecords(),
+                new PlexmatchDisk(FileTransferFactory::sameDevice()),
+                new PlexmatchSeriesRepository($this->main, $this->logger, $this->factory, self::createStub(EpisodeParserFactory::class), self::createStub(LibraryOptionsFactory::class)),
+                new PlexmatchReaders($this->sharedReader === null ? [] : ['plex' => $this->sharedReader]),
+                new ResultHandler($this->logger),
+            ),
         );
     }
 }

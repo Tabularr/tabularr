@@ -1309,6 +1309,17 @@ while another step shows, so Back keeps its scroll and every check and choice.
   GUIDs. A run asks the server's ID once, and Undo of a show whose change is another server's sends
   nothing and says so (`EpisodeOrderPlanner::ELSEWHERE`). A row from before schema 239 that named no
   server takes the one the connection noted its data came from, else the first server a run reaches.
+- A run sets nothing on an item a person matched to another show since the server's last sync, so it
+  never keeps a change, and never offers an Undo, under another show. `EpisodeOrderPlanner::shows()`
+  asks `OrderTarget::stillHolds()` of each show it reads, which compares the TMDB and TVDB IDs the
+  server gives the show now with the ones the sync stored on the series' item in
+  `mediaserver_entries` (`OrderTargetRepository::rows()`). A Plex show whose GUID is now another
+  `plex://` GUID was matched again, even while its IDs agree, because Plex 1.43 on the lab kept the
+  TMDB and TVDB IDs of the show before until it read the new show's metadata. Otherwise one ID that
+  agrees keeps the item, and IDs that all differ refuse the series, which the run's row says.
+  Jellyfin and Emby number episodes by their files and give a show no GUID of its own, so their IDs
+  alone tell it.
+  The read the dialog keeps stores the IDs too (`KeptOrderJson`), so the dialog and the run agree.
 
 ### Jellyfin and Emby display orders
 
@@ -1474,6 +1485,8 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
 | `PlexmatchRun` | Writes or removes one series after another, has Plex read each, and puts the watch history back. |
 | `PlexmatchNoLineRepository` | Keeps in `runtime.mediaserver_plexmatch_no_lines` why a live run of Write .plexmatch Files found no line for a series, one row for each Plex connection that holds it, with a fingerprint of what the run planned from: the series and its episodes as the connection's last sync stored them, and the episode each file holds. The series' card shows Write .plexmatch Files off with the run's reason while the fingerprint matches, so a sync that changes the series or a new answer for a file turns it on again, and a later run that decides otherwise deletes the rows. |
 | `PlexmatchOrderChange` | Empties the app's file of a series whose hints hold another order when Set Episode Order in Media Servers sets an order, because Plex keeps the numbers hints gave after the order changes, and asks Plex to scan the folder. |
+| `PlexmatchSharedFolder` | Names, for the Set Episode Order dialog, the other Plex connections that read the folder of a series whose hints the set empties, and the files the hints number. Such a server shows the series in the order the hints hold, so once they are emptied it shows those files as the wrong episode, and the dialog says so beside the server it sets. It reads only what Tabularr stored. |
+| `PlexmatchShownWrong` | Gives the places of the files a Plex server shows wrong, from the numbers the server's last sync stored for each file in `mediaserver_entries` (`PlexmatchSeriesRepository::listedOn()`), so Write .plexmatch Files plans with no read of the server. Only where the sync stored the series in another order than the one Plex shows it in now does it read Plex's listing, through `EpisodeOrderPlanner`. |
 | `PlexmatchUpkeep` | Rewrites the lines of the files the app renames itself, with their numbers where a rename to an order changes those. |
 | `PlexmatchNumbers` | Says which numbers the app's file gives a series' files, and whether another one is there. |
 | `PlexmatchCarry` | Takes the file along when the app moves a whole series folder. |

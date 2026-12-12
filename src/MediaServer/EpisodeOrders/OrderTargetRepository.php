@@ -77,11 +77,18 @@ class OrderTargetRepository
                 $found[$titleId]['from'] = $providers->getValue()[$titleId] ?? null;
                 $found[$titleId]['ids'][] = RowCast::string($row['remote_id'] ?? null);
                 $found[$titleId]['status'] = RowCast::string($row['status'] ?? null);
+                $found[$titleId]['items'][RowCast::string($row['remote_id'] ?? null)] = [
+                    'guid' => RowCast::string($row['guid'] ?? null),
+                    'ids'  => array_filter([
+                        ExternalIdScheme::Tmdb->value => RowCast::string($row['tmdb_id'] ?? null),
+                        ExternalIdScheme::Tvdb->value => RowCast::string($row['tvdb_id'] ?? null),
+                    ], static fn(string $id): bool => $id !== ''),
+                ];
             }
         }
         $targets = [];
         foreach ($found as $titleId => $of) {
-            $targets[] = new OrderTarget($titleId, $of['name'], array_values(array_unique($of['ids'])), $of['best'], $of['from'], $of['status']);
+            $targets[] = new OrderTarget($titleId, $of['name'], array_values(array_unique($of['ids'])), $of['best'], $of['from'], $of['status'], $of['items']);
         }
         usort($targets, static fn(OrderTarget $a, OrderTarget $b): int => strnatcasecmp($a->name, $b->name));
 
@@ -404,7 +411,7 @@ class OrderTargetRepository
         $in = SqlFragment::inList('s.media_title_id', $titleIds, new SqlPlaceholderAllocator());
 
         return $this->runner->fetchAll(
-            'SELECT mt.id, mt.title, mt.release_year, s.remote_id, d.status
+            'SELECT mt.id, mt.title, mt.release_year, s.remote_id, s.guid, s.tmdb_id, s.tvdb_id, d.status
                FROM mediaserver_titles s
                JOIN connections c ON c.id = s.connection_id AND c.deleted_at IS NULL
                JOIN media_titles mt ON mt.id = s.media_title_id AND mt.kind = :kind

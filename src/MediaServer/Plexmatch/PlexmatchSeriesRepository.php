@@ -19,6 +19,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
+use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
@@ -76,6 +77,97 @@ class PlexmatchSeriesRepository
         return $rows->isFailure() ? $rows : Result::successWithArray(array_map(static fn(array $row): array => [
             'connection' => RowCast::string($row['config_key'] ?? null),
             'remote_id'  => RowCast::string($row['remote_id'] ?? null),
+        ], $rows->getValue()), '', LogLevel::Debug);
+    }
+
+    /**
+     * What the last sync of a media server stored of each of its episodes of the series: the number
+     * at which the server lists it, in the order it showed the series in then, its GUID, title, date,
+     * and provider IDs, whether the wrong episode guard marks it as shown wrong, and the file it
+     * holds, by its path on this machine. With them comes that order, the show's own or else its
+     * library's, as the server names it, '' where none was stored.
+     *
+     * @return Result<array{order: string, episodes: list<array{remoteId: string, season: int, number: int, guid: string, title: string, date: string|null, ids: array<string, list<string>>, wrong: bool, path: string}>}>
+     */
+    public function listedOn(int $titleId, string $connectionKey): Result
+    {
+        $order = $this->runner->fetchOne(
+            "SELECT MIN(COALESCE(NULLIF(s.remote_episode_order, ''),
+                    (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id), '')) AS shown_order,
+                    COUNT(DISTINCT COALESCE(NULLIF(s.remote_episode_order, ''),
+                    (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id), '')) AS orders
+               FROM mediaserver_titles s
+               JOIN connections c ON c.id = s.connection_id AND c.config_key = :connection
+              WHERE s.media_title_id = :media_title_id AND s.matched_another_work = 0",
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':connection' => [$connectionKey, SQLITE3_TEXT]],
+            'plexmatch stored order',
+            LogCategory::forClass(self::class),
+        );
+        if ($order->isFailure()) {
+            return $order;
+        }
+        $rows = $this->runner->fetchAll(
+            "SELECT s.remote_id, s.volume_number, s.entry_number, s.guid, s.title, s.originally_available_at, s.tmdb_id, s.tvdb_id, s.imdb_id, s.shown_episode, mf.file_path
+               FROM media_entries me
+              CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
+               JOIN connections c ON c.id = s.connection_id AND c.config_key = :connection
+               JOIN mediaserver_files f ON f.connection_id = s.connection_id AND f.remote_id = s.remote_id
+               JOIN media_files mf ON mf.id = f.media_file_id
+              WHERE me.media_title_id = :media_title_id AND s.volume_number IS NOT NULL AND s.entry_number IS NOT NULL
+              ORDER BY s.volume_number, s.entry_number, s.remote_id, mf.file_path",
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':connection' => [$connectionKey, SQLITE3_TEXT]],
+            'plexmatch stored episodes',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $id = static fn(mixed $value): array => RowCast::string($value) === '' ? [] : [RowCast::string($value)];
+        $stored = $order->getValue();
+        // A series whose items show two orders has no one order the episodes were listed in.
+        $shown = RowCast::int($stored['orders'] ?? null) === 1 ? RowCast::string($stored['shown_order'] ?? null) : '';
+
+        return Result::successWithArray(['order' => $shown, 'episodes' => array_map(static fn(array $row): array => [
+            'remoteId' => RowCast::string($row['remote_id'] ?? null),
+            'season'   => RowCast::int($row['volume_number'] ?? null),
+            'number'   => RowCast::int($row['entry_number'] ?? null),
+            'guid'     => RowCast::string($row['guid'] ?? null),
+            'title'    => RowCast::string($row['title'] ?? null),
+            'date'     => RowCast::nullableString($row['originally_available_at'] ?? null),
+            'ids'      => array_filter(['tmdb' => $id($row['tmdb_id'] ?? null), 'tvdb' => $id($row['tvdb_id'] ?? null), 'imdb' => $id($row['imdb_id'] ?? null)], static fn(array $ids): bool => $ids !== []),
+            'wrong'    => ShownEpisodeKind::tryFrom(RowCast::string($row['shown_episode'] ?? null)) !== null,
+            'path'     => RowCast::string($row['file_path'] ?? null),
+        ], $rows->getValue())], '', LogLevel::Debug);
+    }
+
+    /**
+     * The other media servers that hold the series, with the order each last read stored that it
+     * shows the series in: the show's own order, or its library's where the show sets none, as the
+     * server names it. A server read before any order was stored says ''.
+     *
+     * @param string $exceptConnection The key of the connection left out.
+     * @return Result<list<array{connection: string, name: string, type: string, order: string}>>
+     */
+    public function ordersElsewhere(int $titleId, string $exceptConnection): Result
+    {
+        $rows = $this->runner->fetchAll(
+            "SELECT c.config_key, c.name, c.type, MIN(COALESCE(NULLIF(s.remote_episode_order, ''),
+                    (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id), '')) AS shown_order
+               FROM mediaserver_titles s
+               JOIN connections c ON c.id = s.connection_id AND c.enabled = 1 AND c.deleted_at IS NULL
+              WHERE s.media_title_id = :media_title_id AND s.matched_another_work = 0 AND c.config_key <> :except
+              GROUP BY c.config_key, c.name, c.type
+              ORDER BY c.name COLLATE NOCASE, c.config_key",
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':except' => [$exceptConnection, SQLITE3_TEXT]],
+            'plexmatch readers elsewhere',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(static fn(array $row): array => [
+            'connection' => RowCast::string($row['config_key'] ?? null),
+            'name'       => RowCast::string($row['name'] ?? null),
+            'type'       => RowCast::string($row['type'] ?? null),
+            'order'      => RowCast::string($row['shown_order'] ?? null),
         ], $rows->getValue()), '', LogLevel::Debug);
     }
 

@@ -31,7 +31,9 @@ use App\Web\Presenters\ViewEscape;
  * more media servers hold the series, the libraries that hold it, Order Now, an arrow, and New
  * Order, each value on one line with any qualifier on the line under it, and under them, in the
  * strip's row, why nothing can be set where the connection does not allow it. A callout shows only
- * while it applies to what a person can do now, one fact each.
+ * while it applies to what a person can do now, one fact each. Where setting the order empties the
+ * `.plexmatch` hints Tabularr wrote while another Plex server that reads the same folder still shows
+ * the series in the hints' order, a warning names that server.
  *
  * On the order the server shows the series in now, which an Episode Matching card opens it on to
  * show the files the server shows as the wrong episode, the list shows every episode as the server
@@ -50,6 +52,7 @@ use App\Web\Presenters\ViewEscape;
  * @var bool $allowed Whether the connection lets the app set orders.
  * @var bool|null $fetchOrders Whether the series' other orders were never fetched where the dialog cannot list the order, which offers their fetch.
  * @var list<Connection>|null $connections The media servers that hold the series, which the Media Server menu lists.
+ * @var array{servers: list<string>, files: int}|null $hintsElsewhere The other Plex servers that read the series' folder and show it in the order of the hints Tabularr wrote, which setting this order empties, with how many files the hints number.
  * @var DateFormatter|null $dateFormatter
  * @var int $now
  */
@@ -126,6 +129,14 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
     <?php elseif ($mode === SetEpisodeOrderController::SET && ($deprecatedCost = $preview->deprecatedCost($dateFormatter ?? new DateFormatter())) !== ''): ?>
         <?php // An order Plex marks Deprecated can be set, and for a series that goes on the dialog says what it costs before Set Order.?>
         <?= Callout::html(ViewEscape::escape($deprecatedCost), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+    <?php endif; ?>
+    <?php if (is_array($hintsElsewhere ?? null) && $hintsElsewhere['servers'] !== []): ?>
+        <?php // Setting the order empties the hints Tabularr wrote, which another Plex server that reads the same folder still uses.?>
+        <?php $readers = $hintsElsewhere['servers']; ?>
+        <?= Callout::html(ViewEscape::escape(
+            'Setting this order empties the .plexmatch file Tabularr wrote for this series. ' . ListWords::joined($readers) . ' ' . (count($readers) === 1 ? 'reads' : 'read')
+            . ' the same folder, so ' . (count($readers) === 1 ? 'it then shows ' : 'they then show ') . CountFormatter::withNoun($hintsElsewhere['files'], 'file', 'files') . ' as the wrong episode.',
+        ), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-set-order-hints-elsewhere' => true]) ?>
     <?php endif; ?>
     <?php if ($show !== null && $preview->groupsMissing && $mode === SetEpisodeOrderController::SET): ?>
         <?php $refreshTip = $show->refreshedAt !== null && $dateFormatter !== null ? 'Plex last refreshed this series on ' . $dateFormatter->absolute($show->refreshedAt) . '.' : 'Asks Plex to refresh this series, which lists TMDB\'s other orders.'; ?>

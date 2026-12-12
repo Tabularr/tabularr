@@ -21,6 +21,7 @@ use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
+use App\MediaServer\Plexmatch\PlexmatchSharedFolder;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\LookForNewOrdersSystemTask;
@@ -68,6 +69,7 @@ final class SetEpisodeOrderController
         private readonly TitleModalArt $titleArt,
         private readonly DateFormatterFactory $dates,
         private readonly LoggerInterface $logger,
+        private readonly PlexmatchSharedFolder $sharedHints,
     ) {}
 
     /** POST /partials/set-episode-order, a dialog for the series or the Metadata Matches group named. */
@@ -148,6 +150,7 @@ final class SetEpisodeOrderController
             'dateFormatter' => $dates,
             'now'           => time(),
             'fix'           => $row ? null : $this->fix($preview, $key, $dates),
+            'hintsElsewhere' => $row || $connection === null ? null : $this->hintsElsewhere($preview, $connection),
             'fetchOrders'   => !$row && $this->ordersUnfetched($preview),
             // One series' strip holds the Media Server menu, which lists the servers that hold the series.
             'connections'   => $row ? [] : $this->preview->connections([$preview->titleId]),
@@ -188,6 +191,24 @@ final class SetEpisodeOrderController
         return $done->isFailure()
             ? ApiResponder::error(ReaderMessage::of($done), 502, 'dependency_failure')
             : ApiResponder::ok(['message' => 'Tabularr fetched the other orders of this series from ' . ListWords::joined($done->getValue()) . '.']);
+    }
+
+    /**
+     * The other Plex servers that read the series' folder and show it in the order of the hints
+     * Tabularr wrote, which setting the order the dialog shows empties, with how many files the hints
+     * number, or null where none would be left showing files wrong. A failed read only leaves the
+     * dialog without the warning, so it is logged.
+     *
+     * @return array{servers: list<string>, files: int}|null
+     */
+    private function hintsElsewhere(OrderPreview $preview, Connection $connection): ?array
+    {
+        if ($preview->orderId === null || !$preview->canBeSet()) {
+            return null;
+        }
+        $found = $this->sharedHints->leftWrong($preview->titleId, $connection->id, $connection->type, $preview->orderId)->log($this->resultHandler, __METHOD__);
+
+        return $found->isSuccess() && $found->getValue()['servers'] !== [] ? $found->getValue() : null;
     }
 
     /**

@@ -42,14 +42,16 @@ final readonly class EpisodeServerShows
     /**
      * What a sync stored of the server's episodes of the series, where the season table counts
      * `$onDisk` files on disk outside the specials, so each file the server holds no episode of is missing.
+     * A file the server shows with no episode ID, where it holds none for any file of the series, is
+     * one Tabularr cannot tell the episode of.
      *
-     * @param array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials?: int} $row
+     * @param array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials?: int, unknown?: int} $row
      * @param bool $readsHints Whether the server reads the .plexmatch files Tabularr writes.
      * @param string $typeLabel The name of the server's type, such as Jellyfin.
      */
     public static function of(array $row, bool $readsHints, string $typeLabel, int $onDisk = 0): self
     {
-        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['specials'] ?? 0, notHeld: max(0, $onDisk - $row['files']));
+        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['specials'] ?? 0, $row['unknown'] ?? 0, max(0, $onDisk - $row['files']));
     }
 
     /**
