@@ -2780,6 +2780,13 @@ All notable changes to this project are documented here. The format follows
   now makes the file wait for its Detailed MediaInfo too, and so does a scheduled run's first pass
   over the library. Remove Audio Tracks and Extract Audio wait for it as well when they choose a
   track by its codec or by a role such as commentary.
+- **Connections — A failed read of the media managers' library paths is never kept.** When the
+  library paths linked to Sonarr, Radarr, or Lidarr did not read, Tabularr kept the empty answer until
+  something changed, as if no media manager covered a library. The next read now asks again, the
+  failure is a row on the Events page, and Settings → Status shows the albums check as Not checked.
+- **Diagnostics — The Storage section says when the Trash size could not be read.** A folder size
+  measurement that Tabularr could not read showed the Trash as not measured yet. The Trash tile and
+  the line under the tiles now say it could not be read, as the Health section's row above them does.
 - **Tasks — Find Tracks Longer Than Video counts a track it could not compare as blocked.** A file
   with a track that carries no duration counted as one whose every track ends with the video. The
   summary now says every track that has a duration does, and the task monitor lists the file under
