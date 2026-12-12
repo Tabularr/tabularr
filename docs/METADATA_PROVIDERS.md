@@ -1695,7 +1695,11 @@ rules. They are the law of the card, and none is reopened.
   line of the warning opens Set Episode Order on the order a server already shows.
 - A server's cell says All correct only when the server shows every file on disk as the right
   episode and a match proves the episode of each, and what Tabularr cannot tell is Not known,
-  never right and never wrong. The panel of the order the server shows says Done only where the
+  never right and never wrong. A match that is sure because Sonarr's episode title or air date
+  agrees with the provider's proves the episode, although Sonarr took that episode from the number
+  in the file name, because a title or a date that agrees is evidence beyond the number, so
+  `ShownEpisodeRepository::PROVED` counts it and the manual says so where it explains All correct.
+  The panel of the order the server shows says Done only where the
   cell says All correct. Set Episode Order counts a file right by the same rule, in the order now
   and in the order chosen (`PlannedEpisode::$uncheckedNow` and `$uncheckedThen`), and its sentence
   over the list says why each file it cannot check is Not known. A Set panel says before that read
