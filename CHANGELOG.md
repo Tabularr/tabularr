@@ -552,6 +552,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Sync to Audio says whether its check waits for its turn or reads the audio.** While the
+  check against the audio waited behind another video or a library scan, the Sync to Audio step said
+  that Tabularr was checking the subtitle and reading the whole video file. It now says that the
+  check waits for its turn until the read of the audio begins, and then that Tabularr is reading the
+  audio, with how far the read has got.
 - **Connections — A sync that would release every title of a connection releases none.** When
   Sonarr, Radarr, or Lidarr lists none of the titles Tabularr holds for it, as after a wrong path
   mapping, Tabularr keeps all of them as managed by that connection and says why in the log and on
