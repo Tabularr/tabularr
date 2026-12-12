@@ -45,6 +45,12 @@ final class EpisodeOrderReaches
     private const string READS_NFO = 'A Plex library that holds this series reads NFO files, which a .plexmatch file turns off.';
 
     /**
+     * What a panel says of an order whose files stand at their own numbers once the files that wait
+     * for a person are checked, with no count, because the panel repeats nothing the card shows.
+     */
+    public const string WAITS_FOR_A_PERSON = 'Tabularr cannot tell yet whether every file has its own episode number in this order, because some files wait for a person to choose their episodes in Compare Episodes.';
+
+    /**
      * The panels of the order on the row's line `$card`, or none when the row has no such line.
      *
      * @return list<EpisodeOrderReach>
@@ -419,6 +425,9 @@ final class EpisodeOrderReaches
         if ($line->fitsEvery()) {
             return self::plexmatchFits($row, $card, $facts, $panel);
         }
+        if ($line->waitsForAPerson()) {
+            return $panel(EpisodeOrderReach::NOT_KNOWN, self::WAITS_FOR_A_PERSON);
+        }
         if ($facts->ordersDiffer) {
             return $panel(EpisodeOrderReach::NOT_POSSIBLE, self::LIBRARIES_DIFFER);
         }
@@ -494,6 +503,9 @@ final class EpisodeOrderReaches
         }
         if ($line->fitsEvery()) {
             return $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
+        }
+        if ($line->waitsForAPerson()) {
+            return $panel(EpisodeOrderReach::NOT_KNOWN, self::WAITS_FOR_A_PERSON);
         }
         if ($row->managedBy !== '') {
             // The rename stays in view, turned off, with what a person does in Sonarr to turn it on, which Tabularr never does for them.
@@ -584,6 +596,9 @@ final class EpisodeOrderReaches
         }
         if ($line->fitsEvery()) {
             return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
+        }
+        if ($line->waitsForAPerson()) {
+            return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_KNOWN, self::WAITS_FOR_A_PERSON);
         }
         if ($tvdb) {
             return $row->tvdbUrl === ''

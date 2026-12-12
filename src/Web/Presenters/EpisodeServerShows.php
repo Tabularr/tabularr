@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\CountFormatter;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ShownAs;
@@ -77,9 +78,23 @@ final readonly class EpisodeServerShows
             $readsHints,
             $typeLabel,
             $counted(ShownAs::Another, true),
-            $counted(ShownAs::Unknown, false),
+            $shownNow->files(static fn(PlannedEpisode $episode): bool => !$special($episode) && self::notKnown($episode)),
             $shownNow->notHeld,
         );
+    }
+
+    /**
+     * Whether a file the server does not show wrong is not known, as {@see ShownEpisodeRepository::seriesOnServers()}
+     * counts it: the server tells too little, or no match proves which episode the file holds, so a
+     * file shown at the number its file name gives is not counted right on that alone.
+     */
+    private static function notKnown(PlannedEpisode $episode): bool
+    {
+        return match ($episode->shownNow) {
+            ShownAs::Another, ShownAs::Unmatched => false,
+            ShownAs::Unknown => true,
+            ShownAs::Right => $episode->held === null || $episode->held->unproved !== '',
+        };
     }
 
     /** Whether every file the server shows wrong is a special, and it shows every other file right. */

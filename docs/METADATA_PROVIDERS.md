@@ -1540,12 +1540,24 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   when the list is loaded again. A card pressed on while closed puts its Undo over the card.
 - What each media server shows of the series is
   `ShownEpisodeRepository::seriesOnServers()`, counted per connection with the same judged servers
-  and kinds as Media Server Matching, so the two never disagree on a wrong file. It leaves the
-  specials out of the files, as the season table does, so a panel's count is the table's. A server
-  that holds no TMDB, TVDB, or IMDb ID for any episode of the series, as Emby does for a series it
-  shows by its file names alone, is one the guard does not judge, so its files the guard marks
-  nothing on count under `unknown`, and its cell says how many are not known rather than All
-  correct.
+  as Media Server Matching, so the two never disagree on a wrong file. It counts every kind whatever
+  Shows Another Episode and Not Matched in Settings say, and the files a person hid, because those
+  settings and Hide choose what the lists and the notifications show and never what a server
+  shows. It leaves the specials out of the files, as the season table does, so a panel's count is
+  the table's. A file the guard marks nothing on counts under `unknown`, and the cell says how
+  many are not known rather than All correct, where the server holds no TMDB, TVDB, or IMDb ID for
+  any episode of the series, as Emby does for a series it shows by its file names alone, or where
+  no match proves which episode the file holds.
+- A match proves the episode a file holds for a server's cell by `ShownEpisodeRepository::PROVED`:
+  it is a person's answer, or it is Sure and joined with a Name, Similar Name, Date, or Converted
+  ID proof. A match that waits for a person proves nothing, and neither does a Sure match whose
+  proofs are only the file's number, or that and a server's ID, because the server read the same
+  number from the same file name, so comparing the two checks nothing. Such a match still numbers
+  the file everywhere else: in Compare Episodes, in an order's columns, in a panel's Not needed,
+  and in Rename Files to Episode Order. `HeldEpisode::$unproved` carries the same rule to the
+  dialog a cell opens, which lists those files as Not known with a sentence for each reason, and
+  `PlexmatchSeriesRepository` counts them for the `.plexmatch` tasks, which write no file and say
+  why while Plex shows no file wrong but some are not known (`PlexmatchRefusal::NotKnown`).
 - The season table of each row has a row for On Disk, each counted TMDB order, and each counted
   TheTVDB order, or TheTVDB's one order of its title row where none is stored, and each row names the
   keys of the comparison picker it answers to. Beside the seasons it says how many files each order
@@ -1677,7 +1689,16 @@ rules. They are the law of the card, and none is reopened.
   the order its server already shows, repeats a count the card shows, or when a panel, a cell, or a
   line of the warning opens Set Episode Order on the order a server already shows.
 - A server's cell says All correct only when the server shows every file on disk as the right
-  episode, and what Tabularr cannot tell is Not known, never right and never wrong.
+  episode and a match proves the episode of each, and what Tabularr cannot tell is Not known,
+  never right and never wrong. The panel of the order the server shows says Done only where the
+  cell says All correct.
+- A panel says Not needed only where every file of its order is at its own number and none waits
+  for a person, as `EpisodeOrderLine::fitsEvery()` and `EpisodeOrderScore::fits()` say. The
+  counts a merge stores do not keep a review at its own number apart, so the card passes each
+  line the series' files to review of its provider, `EpisodeOrderReviewRepository::filesToReview()`.
+  While files wait, the Files on Disk, `.plexmatch` Files, and provider panels say Not known and
+  why, with no count, and `fitsOnceChecked()` keeps the old question for the card's note that
+  names the order matching every file once the files are checked.
 - A task fails rather than give a result the person would not want, so a correct result matters
   and a smaller count does not.
 - Tabularr never reads every account or every item of a server on a page load or a preview,

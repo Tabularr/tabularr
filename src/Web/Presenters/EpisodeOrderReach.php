@@ -38,6 +38,12 @@ final readonly class EpisodeOrderReach
     public const string NOT_YET = 'not-yet';
 
     /**
+     * Tabularr cannot tell whether the place needs anything for the card's order, because files of
+     * the order wait for a person to check them, which the reason says without a count.
+     */
+    public const string NOT_KNOWN = 'not-known';
+
+    /**
      * The server shows the series in the card's order but does not show every file right, which the
      * season table's cell counts, so the panel has no chip and repeats no count. Its sentence says
      * the server shows the series in the order, and it has no button, because the order is set
@@ -169,6 +175,7 @@ final readonly class EpisodeOrderReach
             self::NOT_POSSIBLE => 'Not possible',
             self::NOT_COUNTED  => 'Not counted',
             self::NOT_YET      => 'Not yet',
+            self::NOT_KNOWN    => 'Not known',
             self::IN_USE       => '',
             self::NOT_READ     => 'Not read yet',
             self::CHANGE       => $this->typeLabel === 'Emby' ? 'Change in Emby' : 'Change in Jellyfin',

@@ -118,6 +118,10 @@ class HeldEpisodeRepository
         if ($disputed->isFailure()) {
             return $disputed;
         }
+        $proved = $this->proved($titleId);
+        if ($proved->isFailure()) {
+            return $proved;
+        }
         $held = [];
         foreach ($files->getValue() as $row) {
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
@@ -134,6 +138,7 @@ class HeldEpisodeRepository
                 $of['sonarrDiffers'],
                 $seriesKeys->getValue(),
                 $other,
+                $proved->getValue()[$entryId] ?? HeldEpisode::TO_CHECK,
             );
         }
 
@@ -181,6 +186,41 @@ class HeldEpisodeRepository
         }
 
         return Result::successWithArray($known, '', LogLevel::Debug);
+    }
+
+    /**
+     * Why no match proves the episode each file holds, for a media server's cell, by
+     * {@see ShownEpisodeRepository::PROVED}: '' where one does, {@see HeldEpisode::BY_NUMBER} where
+     * a sure match rests on the file's number alone or on that and a server's ID, and none for a
+     * file no match is sure of.
+     *
+     * @return Result<array<int, string>> by entry
+     */
+    private function proved(int $titleId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            /* sql-identifier: PROVED is a literal constant */
+            "SELECT m.media_entry_id, MAX(CASE WHEN " . ShownEpisodeRepository::PROVED . " THEN 1 ELSE 0 END) AS proved,
+                    MAX(CASE WHEN m.joined = 1 AND m.state IN ('sure', 'person') THEN 1 ELSE 0 END) AS sure
+               FROM media_entries me
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.provider_id IS NOT NULL
+              WHERE me.media_title_id = :title_id
+              GROUP BY m.media_entry_id",
+            [':title_id' => [$titleId, SQLITE3_INTEGER]] + ShownEpisodeRepository::provedBindings(),
+            'proved episodes of a series',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $proved = [];
+        foreach ($rows->getValue() as $row) {
+            if (RowCast::int($row['sure'] ?? null) === 1) {
+                $proved[RowCast::int($row['media_entry_id'] ?? null)] = RowCast::int($row['proved'] ?? null) === 1 ? '' : HeldEpisode::BY_NUMBER;
+            }
+        }
+
+        return Result::successWithArray($proved, '', LogLevel::Debug);
     }
 
     /**

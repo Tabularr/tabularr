@@ -91,6 +91,34 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
         self::assertSame(PlexmatchRefusal::OrderFits, $this->decide()->refusal, 'Plex shows every file right, so no file is needed.');
     }
 
+    /**
+     * Claims audit 2026-12-12, findings 1 and 10: where Plex shows no file wrong in an order that has
+     * every file at its own number, the result says every file is at its own number only where a
+     * match proves each file's episode, as the In Plex cell says All correct. A file Sure by its
+     * number alone, or by that and a server's ID, is not known, and so is one with no match.
+     */
+    public function testEveryFileIsAtItsOwnNumberOnlyWhereAMatchProvesEachFilesEpisode(): void
+    {
+        $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 4, at_another = 0');
+        foreach ([101, 102, 201, 202] as $entry) {
+            $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, tmdb_id, created_at, updated_at) VALUES ({$entry}, 2, 'plex', 'e{$entry}', '{$entry}', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+
+        self::assertSame(PlexmatchRefusal::NotKnown, $this->decide()->refusal, 'The matches carry no proof.');
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Server ID\",\"Number\"]'");
+        self::assertSame(PlexmatchRefusal::NotKnown, $this->decide()->refusal, 'A server ID and the number are what Plex read itself.');
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Name\",\"Number\"]' WHERE media_entry_id <> 202");
+        self::assertSame(PlexmatchRefusal::NotKnown, $this->decide()->refusal, 'One file is still known by its number alone.');
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'person', proofs_json = NULL WHERE media_entry_id = 202");
+        self::assertSame(PlexmatchRefusal::OrderFits, $this->decide()->refusal, 'A name or a person proves each file.');
+
+        $this->exec("UPDATE mediaserver_entries SET tmdb_id = NULL");
+        self::assertSame(PlexmatchRefusal::NotKnown, $this->decide()->refusal, 'Plex holds no episode ID of the series, so it tells nothing of which episode it shows.');
+    }
+
     public function testASeriesThatFitsAiredNeedsNoStoredOrder(): void
     {
         $this->exec('DELETE FROM metadataprovider_episode_orders');

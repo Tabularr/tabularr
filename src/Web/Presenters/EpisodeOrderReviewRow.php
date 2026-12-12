@@ -279,12 +279,18 @@ final readonly class EpisodeOrderReviewRow
             $this->group === EpisodeOrderGroup::NotFetched => $this->fetchFailure !== '' ? 'The last fetch of its episodes failed' : '',
             $best?->score === null => 'Not counted yet',
             $best->total() === 0 => 'Only specials on disk',
-            $this->group === EpisodeOrderGroup::Switch => $fitting === null ? '' : OrderNamedText::of(OrderNamedText::name($fitting->name()), ' matches every file'),
+            $this->group === EpisodeOrderGroup::Switch => $fitting === null || !$fitting->fitsEvery() ? '' : OrderNamedText::of(OrderNamedText::name($fitting->name()), ' matches every file'),
             $this->group !== EpisodeOrderGroup::Needs => '',
             !$this->ordersFetched => 'The next scan fetches the other episode orders',
-            $best->fitsEvery() => OrderNamedText::of(OrderNamedText::name($best->name()), ' matches every file once ' . ($best->score->toReview() === 1 ? 'one file is checked' : CountFormatter::format($best->score->toReview()) . ' files are checked')),
+            $best->waitsForAPerson() => OrderNamedText::of(OrderNamedText::name($best->name()), ' matches every file once ' . (self::toCheck($best) === 1 ? 'one file is checked' : CountFormatter::format(self::toCheck($best)) . ' files are checked')),
             default => '',
         });
+    }
+
+    /** The files of an order still to check, by its own count or, where that is stored without them, by its provider's. */
+    private static function toCheck(EpisodeOrderLine $line): int
+    {
+        return max($line->score?->toReview() ?? 0, $line->seriesToReview);
     }
 
     /** Whether {@see detailText()} names the order that matches every file, which a card's season table shows. */
@@ -293,8 +299,8 @@ final readonly class EpisodeOrderReviewRow
         $best = $this->counted();
 
         return $best?->score !== null && $best->total() > 0 && match ($this->group) {
-            EpisodeOrderGroup::Switch => $this->fitting($best) !== null,
-            EpisodeOrderGroup::Needs => $this->ordersFetched && $best->fitsEvery(),
+            EpisodeOrderGroup::Switch => $this->fitting($best)?->fitsEvery() === true,
+            EpisodeOrderGroup::Needs => $this->ordersFetched && $best->waitsForAPerson(),
             default => false,
         };
     }
@@ -859,10 +865,13 @@ final readonly class EpisodeOrderReviewRow
         return $counted[0] ?? null;
     }
 
-    /** The order of either provider that has every file at its own number, `$best` first, or null. */
+    /**
+     * The order of either provider that has every file at its own number once the files still to
+     * check are checked, `$best` first, or null.
+     */
     private function fitting(EpisodeOrderLine $best): ?EpisodeOrderLine
     {
-        return $best->fitsEvery() ? $best : array_find($this->lines, static fn(EpisodeOrderLine $line): bool => $line->fitsEvery());
+        return $best->fitsOnceChecked() ? $best : array_find($this->lines, static fn(EpisodeOrderLine $line): bool => $line->fitsOnceChecked());
     }
 
     /**

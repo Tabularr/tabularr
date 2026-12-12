@@ -2702,6 +2702,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A media server's cell says All correct only when Tabularr knows each file's episode.** On
+  an Episode Matching card, a file whose match waits for a person, a file with no match, and a file
+  Tabularr knows only by the episode number in its file name, which the server read too, count as
+  not known, and so do the files a person hid and the kinds turned off in Settings. The server's
+  panel says Done, and Write .plexmatch Files says every file is at its own episode number, only
+  where the cell says All correct, and a panel says Not needed only where no file of its order waits
+  for a person.
 - **UI — An Episode Matching card is drawn again after Rename in Sonarr.** The card kept its
   warning of files named for other episodes after the rename ran. The Sonarr panel now says the
   rename is queued, and the card is drawn again by itself when the task ends.

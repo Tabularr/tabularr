@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Library\EpisodeGuard\HeldEpisode;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
 use App\Web\Presenters\Badge;
@@ -19,8 +20,10 @@ use App\Web\Presenters\ViewEscape;
  * The dialog of the files a media server shows wrong, such as Files Jellyfin Shows Wrong, which a media server's cell in an Episode Matching card's season table and the
  * server's line in the card's warning open: each file the server shows as the wrong episode, as no
  * episode, or as an episode Tabularr cannot tell, in the order the server shows the series in now,
- * with what the server shows for it, and under the list what puts the files right, where Tabularr
- * knows. It reads this one series on this one server when it opens, changes nothing, and closes
+ * with what the server shows for it. Under the list, one sentence for each reason a file is not
+ * known says why and where a person settles it: its match waits for a person, or Tabularr knows it
+ * only by the episode number in its file name, which the server read too. Last comes what puts the
+ * files the server shows wrong right, where Tabularr knows. It reads this one series on this one server when it opens, changes nothing, and closes
  * from its header like every dialog that only shows something, because only Set Episode Order
  * changes an order, and a card changes one through the panels under its season table.
  *
@@ -35,7 +38,10 @@ $rows = ServerShowsWrongRow::listOf($preview);
 $several = count(array_unique(array_map(static fn(ServerShowsWrongRow $row): string => $row->library, $rows))) > 1;
 $server = $serverName !== '' ? $serverName : $typeLabel;
 $title = 'Files ' . $typeLabel . ' Shows Wrong';
-$unknown = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->shownAs === 'Not known');
+$unknown = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->shownAs === 'Not known' && $row->why === '');
+$toCheck = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::TO_CHECK);
+$byNumber = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::BY_NUMBER);
+$onTheServer = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === '');
 ?>
 <div class="modal-backdrop" id="server-shows-wrong-modal" data-modal-dismiss="removeModal" data-on-mount="modal.escape">
     <div class="modal-content modal-size--wide" role="dialog" aria-modal="true" aria-labelledby="server-shows-wrong-title">
@@ -76,10 +82,16 @@ $unknown = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->s
                         </tbody>
                     </table>
                 </div>
+                <?php if ($toCheck): ?>
+                    <?= Callout::html(ViewEscape::escape('Tabularr does not know which episode some of these files hold, because their matches wait for a person. Choose each file\'s episode in Compare Episodes, which a button on the series\' card opens.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-to-check' => '']) ?>
+                <?php endif; ?>
+                <?php if ($byNumber): ?>
+                    <?= Callout::html(ViewEscape::escape('Tabularr knows some of these files only by the episode number in their file names, which ' . $typeLabel . ' read too. To confirm one, press Change beside it in Compare Episodes, which a button on the series\' card opens, and choose its episode.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-by-number' => '']) ?>
+                <?php endif; ?>
                 <?php if ($unknown && ($unlisted = $preview->unlistedText()) !== ''): ?>
                     <?= Callout::html(ViewEscape::escape($unlisted), CalloutTone::Info, Icon::StatusInfo, small: true) ?>
                 <?php endif; ?>
-                <?php if ($rightText !== ''): ?>
+                <?php if ($rightText !== '' && $onTheServer): ?>
                     <?= Callout::html(ViewEscape::escape($rightText), CalloutTone::Guide, Icon::Guide, small: true, attributes: ['data-server-shows-right' => '']) ?>
                 <?php endif; ?>
             <?php endif; ?>

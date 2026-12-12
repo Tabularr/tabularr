@@ -375,6 +375,39 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertSame([], $this->server->reads, 'No account is read.');
     }
 
+    /**
+     * Claims audit 2026-12-12, findings 1 and 10: a file whose episode no match proves is Not known
+     * in the dialog, as the server's cell counts it, and a sentence under the list says why and where
+     * a person settles it: its match waits for a person, or Tabularr knows it only by the episode
+     * number in its file name, which the server read too. A file a name proves gets neither.
+     */
+    public function testTheDialogSaysWhyItCannotTellTheEpisodeOfAFile(): void
+    {
+        $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
+        $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', true, tmdbService: 'themoviedb', usedBy: [$plex]);
+        $dialog = fn(): string => $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']))->getBody();
+
+        $html = $dialog();
+        self::assertStringContainsString('data-server-shows-to-check', $html, 'No file has a match, so each waits for a person.');
+        self::assertStringContainsString('because their matches wait for a person. Choose each file&#039;s episode in Compare Episodes', $html);
+        self::assertStringNotContainsString('data-server-shows-by-number', $html);
+
+        foreach ([1010, 1020, 2010, 2020] as $entry) {
+            $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, joined, proofs_json, created_at, updated_at)
+                VALUES ({$entry}, 'themoviedb', 'sure', '{$entry}', 1, '[\"Server ID\",\"Number\"]', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        $html = $dialog();
+        self::assertStringContainsString('data-server-shows-by-number', $html, 'A server ID and the number prove nothing the server did not read itself.');
+        self::assertStringContainsString('Tabularr knows some of these files only by the episode number in their file names, which Plex read too.', $html);
+        self::assertStringNotContainsString('data-server-shows-to-check', $html);
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Name\",\"Number\"]'");
+        $html = $dialog();
+        self::assertStringNotContainsString('data-server-shows-by-number', $html, 'A name proves the episode.');
+        self::assertStringNotContainsString('data-server-shows-to-check', $html);
+    }
+
     /** A connection Tabularr no longer has says so in the dialog, which still closes. */
     public function testTheDialogOfTheFilesAServerShowsWrongOnAConnectionTabularrNoLongerHasSaysSo(): void
     {

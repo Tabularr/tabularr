@@ -720,6 +720,27 @@ final class EpisodeOrderReachesTest extends TestCase
     }
 
     /**
+     * Claims audit 2026-12-12, finding 2: while files of the card's order wait for a person, the
+     * Files on Disk, .plexmatch Files, and provider panels say Not known with why, about their own
+     * order and with no count, never Not needed, and say Not needed once none waits.
+     */
+    public function testThePanelsSayNotKnownWhileFilesOfTheOrderWaitForAPerson(): void
+    {
+        $waiting = [self::dvd()->withSeriesToReview(2)];
+        $panels = self::row($waiting, [self::tabularr(0), self::plex(0, [0])], self::allRight())->reaches(0, new DateFormatter());
+        foreach (['Files on Disk', '.plexmatch Files', 'TMDB'] as $name) {
+            $panel = self::named($panels, $name);
+            self::assertSame([EpisodeOrderReach::NOT_KNOWN, 'Not known', EpisodeOrderReaches::WAITS_FOR_A_PERSON, null], [$panel->state, $panel->stateWords(), $panel->why, $panel->action], $name);
+            self::assertDoesNotMatchRegularExpression('~\\d~', $panel->why, $name . ' repeats no count.');
+        }
+
+        $panels = self::row([self::dvd()], [self::tabularr(0), self::plex(0, [0])], self::allRight())->reaches(0, new DateFormatter());
+        foreach (['Files on Disk', '.plexmatch Files', 'TMDB'] as $name) {
+            self::assertSame(EpisodeOrderReach::NOT_NEEDED, self::named($panels, $name)->state, $name);
+        }
+    }
+
+    /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.2: while Tabularr fetches the episodes of the order a
      * person set, the Files on Disk panel says the rename is offered once Tabularr has them, rather
      * than to set the order in Tabularr first.

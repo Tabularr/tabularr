@@ -42,7 +42,7 @@ final readonly class EpisodeRenameOnCard
         }
         $line = $row->lines[$card];
         $tabularr = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->logo === EpisodeOrderUser::TABULARR);
-        if ($line->score === null || $line->fitsEvery() || $row->managedBy !== '' || $tabularr === null || $tabularr->line !== $card || $tabularr->state !== '') {
+        if ($line->score === null || $line->fitsOnceChecked() || $row->managedBy !== '' || $tabularr === null || $tabularr->line !== $card || $tabularr->state !== '') {
             return $row;
         }
         $planned = RenameToEpisodeOrder::planAlone($this->planner, $row->titleId)->log($this->resultHandler, __METHOD__);

@@ -150,7 +150,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <?php endif; ?>
             <?php if ($serverHalf !== null): ?>
                 <button type="button" class="btn btn--sm" data-row-action="hide" data-row-icon="hide-hidden" hx-post="/ui/title/<?= (int) $row->titleId ?>/wrong-episodes/hide" hx-vals='{"from":"review"}'
-                        hx-target="closest [data-match-target]" hx-swap="outerHTML" data-tooltip="Hides the files of this series that a media server shows wrong, while it shows them so">Hide</button>
+                        hx-target="closest [data-match-target]" hx-swap="outerHTML" data-tooltip="Hides the wrong files from Media Server Matching and notifications while the server shows them so">Hide</button>
             <?php elseif ($group !== EpisodeOrderGroup::Fits): ?>
                 <button type="button" class="btn btn--sm" data-row-action="hide" data-row-icon="<?= $group === EpisodeOrderGroup::Hidden ? 'preview' : 'hide-hidden' ?>" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/<?= $group === EpisodeOrderGroup::Hidden ? 'unhide' : 'hide' ?>" hx-vals='{"from":"review"}'
                         hx-target="closest [data-match-target]" hx-swap="outerHTML"><?= $group === EpisodeOrderGroup::Hidden ? 'Unhide' : 'Hide' ?></button>
@@ -239,7 +239,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                             <?php elseif ($panel->state !== EpisodeOrderReach::ACTION): ?>
                                 <?php // A server whose files the season table's cell counts has no chip, because a panel repeats no count the table shows.?>
                                 <?php if ($panel->action !== EpisodeOrderPanelAction::FetchOrders && $panel->state !== EpisodeOrderReach::IN_USE): ?>
-                                    <?= Badge::html($panel->stateWords(), match ($panel->state) { EpisodeOrderReach::NOT_NEEDED, EpisodeOrderReach::NOT_YET, EpisodeOrderReach::NOT_READ => BadgeTone::Neutral, default => BadgeTone::Info }) ?>
+                                    <?= Badge::html($panel->stateWords(), match ($panel->state) { EpisodeOrderReach::NOT_NEEDED, EpisodeOrderReach::NOT_YET, EpisodeOrderReach::NOT_KNOWN, EpisodeOrderReach::NOT_READ => BadgeTone::Neutral, default => BadgeTone::Info }) ?>
                                 <?php endif; ?>
                             <?php endif; ?>
                             <?php $tabularrPanel = $panel->place === EpisodeOrderReach::TABULARR; ?>

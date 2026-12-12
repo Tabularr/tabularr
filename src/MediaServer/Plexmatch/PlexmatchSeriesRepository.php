@@ -20,6 +20,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
@@ -314,8 +315,50 @@ class PlexmatchSeriesRepository
         }
         $series = PlexmatchSeries::fromRow($row->getValue());
         $wrong = $this->shownWrong($series->id);
+        if ($wrong->isFailure()) {
+            return $wrong;
+        }
+        $notKnown = $this->notKnown($series->id);
 
-        return $wrong->isFailure() ? $wrong : Result::successWithObject($series->withShownWrong($wrong->getValue()), '', LogLevel::Debug);
+        return $notKnown->isFailure() ? $notKnown : Result::successWithObject($series->withShownWrong($wrong->getValue(), $notKnown->getValue()), '', LogLevel::Debug);
+    }
+
+    /**
+     * How many of the series' files outside the specials each enabled media server holds, does not
+     * show wrong, and Tabularr cannot tell, by the key of the server's connection, as the server's
+     * cell on an Episode Matching card counts them: no match proves which episode the file holds
+     * ({@see ShownEpisodeRepository::PROVED}), or the server holds no episode ID of any file of the
+     * series, so it tells nothing of which episode it shows.
+     *
+     * @return Result<array<string, int>>
+     */
+    private function notKnown(int $titleId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            /* sql-identifier: PROVED and IN_USE_IDS are literal constants */
+            'SELECT c.config_key, COUNT(DISTINCT me.id) AS files
+               FROM media_entries me
+               JOIN media_volumes mv ON mv.id = me.media_volume_id AND mv.number <> 0
+              CROSS JOIN mediaserver_entries se ON se.media_entry_id = me.id
+               JOIN connections c ON c.id = se.connection_id AND c.enabled = 1 AND c.deleted_at IS NULL
+              WHERE me.media_title_id = :media_title_id AND se.shown_episode IS NULL AND +se.connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . '
+                AND (NOT EXISTS (SELECT 1 FROM media_entries ox CROSS JOIN mediaserver_entries ix ON ix.media_entry_id = ox.id
+                                  WHERE ox.media_title_id = me.media_title_id AND ix.connection_id = se.connection_id AND (ix.tmdb_id IS NOT NULL OR ix.tvdb_id IS NOT NULL OR ix.imdb_id IS NOT NULL))
+                     OR NOT EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE m.media_entry_id = me.id AND m.provider_id IS NOT NULL AND ' . ShownEpisodeRepository::PROVED . '))
+              GROUP BY c.config_key',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER]] + ShownEpisodeRepository::provedBindings(),
+            'plexmatch files not known',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $counts = [];
+        foreach ($rows->getValue() as $row) {
+            $counts[RowCast::string($row['config_key'] ?? null)] = RowCast::int($row['files'] ?? null);
+        }
+
+        return Result::successWithArray($counts, '', LogLevel::Debug);
     }
 
     /**
