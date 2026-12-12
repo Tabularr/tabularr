@@ -453,26 +453,50 @@ final class EpisodeOrderPlanner
 
     /**
      * Whether an order's list, which a server that lists its own orders reads for the show it holds
-     * now, is the list of another show than the one whose files Tabularr knows: of a provider whose
-     * episode IDs Tabularr knows for at least three files, it lists episodes, and not one of them is
-     * an episode of those files. The same show lists the files' episodes in every order of that
-     * provider, at other numbers where the orders differ, so only another show lists none of them.
-     * Plex keeps the IDs of the show before when a person matches the item to another show of the
-     * same title and year, so a sync cannot tell the two apart, but the list of an order is the new
-     * show's.
+     * now, is the list of another show than the one whose files Tabularr knows, as
+     * {@see listsKnownEpisodes()} tells it. Plex keeps the IDs of the show before when a person
+     * matches the item to another show of the same title and year, so a sync cannot tell the two
+     * apart, but the list of an order is the new show's.
      *
      * @param array<array-key, list<PlannedEpisode>> $planned The files of each library of the series.
      * @param array<array-key, ServerEpisode> $list The episodes the order lists.
      */
     public static function listsAnotherShow(array $planned, array $list): bool
     {
-        $known = [];
+        $held = [];
         foreach ($planned as $episodes) {
             foreach ($episodes as $episode) {
-                foreach ($episode->held->ids ?? [] as $scheme => $ids) {
+                if ($episode->held !== null) {
+                    $held[$episode->now->remoteId][] = $episode->held;
+                }
+            }
+        }
+
+        return self::listsKnownEpisodes($held, $list) === false;
+    }
+
+    /**
+     * Whether an order's list holds the episodes of the files Tabularr knows, which tells the show
+     * the list is of. Of a provider whose episode IDs Tabularr knows for at least three files, a list
+     * that holds one of them is the same show's, because the same show lists the files' episodes in
+     * every order of that provider, at other numbers where the orders differ, and a list that holds
+     * none of them is another show's. It is null where no provider can tell, because fewer than three
+     * files have its IDs or the list holds none of its IDs, so a list of one or two odd files decides
+     * nothing.
+     *
+     * @param array<array-key, list<HeldEpisode>> $held The episodes each file holds, by the file.
+     * @param array<array-key, ServerEpisode> $list The episodes the order lists.
+     * @return bool|null true for the same show, false for another, null where it cannot tell
+     */
+    public static function listsKnownEpisodes(array $held, array $list): ?bool
+    {
+        $known = [];
+        foreach ($held as $file => $episodes) {
+            foreach ($episodes as $episode) {
+                foreach ($episode->ids as $scheme => $ids) {
                     if ($ids !== []) {
                         $known[$scheme] ??= ['files' => [], 'ids' => []];
-                        $known[$scheme]['files'][$episode->now->remoteId] = true;
+                        $known[$scheme]['files'][$file] = true;
                         array_push($known[$scheme]['ids'], ...$ids);
                     }
                 }
@@ -485,12 +509,12 @@ final class EpisodeOrderPlanner
                 continue;
             }
             if (array_intersect($listed, $of['ids']) !== []) {
-                return false;
+                return true;
             }
             $compared = true;
         }
 
-        return $compared;
+        return $compared ? false : null;
     }
 
     /**

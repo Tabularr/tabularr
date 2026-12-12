@@ -75,6 +75,9 @@ final class PlexSyncServiceTest extends TestCase
     /** Whether the service reads the fixture's own library sizes rather than live-sized ones. */
     private bool $fixtureLibrarySizes = false;
 
+    /** The check of a held-back show GUID the service is built with, a stub that settles nothing where null. */
+    private ?\App\MediaServer\EpisodeOrders\SameShowCheck $sameShow = null;
+
     /** @var \WeakMap<PlexSyncService, MediaServerSyncPipeline> the pipeline each built service runs on */
     private \WeakMap $pipelines;
 
@@ -387,6 +390,39 @@ final class PlexSyncServiceTest extends TestCase
                 'Pass ' . $pass . ', where the second reads no batch and keeps the stored order.',
             );
         }
+    }
+
+    /**
+     * OPEN_PICKS 542 2: after a show's row is written, the sync asks whether a new GUID the write
+     * held back names the same show, with what it wrote.
+     */
+    public function testASyncAsksWhetherAShowsHeldBackGuidIsTheSameShow(): void
+    {
+        $file = '/media/Show300/S01/pilot.mkv';
+        $this->seedEpisodeChain(300, '/media/Show300', $file, 1, 1);
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([['key' => '7', 'type' => 'show', 'Location' => [['path' => '/media']]]]));
+        $api->method('getSectionItems')->willReturnCallback(static fn(string $base, string $token, string $section, int $type): Result => Result::successWithArray(match ($type) {
+            4 => ['items' => [[
+                'ratingKey' => 1, 'guid' => 'plex://episode/1', 'parentRatingKey' => 70, 'grandparentRatingKey' => 60, 'parentIndex' => 1, 'index' => 1,
+                'Media' => [['id' => 2, 'Part' => [['id' => 3, 'file' => $file]]]],
+            ]], 'total' => 1],
+            2 => ['items' => [['ratingKey' => 60, 'type' => 'show', 'guid' => 'plex://show/new', 'title' => 'Show (US)', 'year' => 2019, 'Guid' => [['id' => 'tmdb://4545']]]], 'total' => 1],
+            default => ['items' => [], 'total' => 0],
+        }));
+        $api->method('getMetadataBatch')->willReturn(Result::successWithArray([]));
+        $asked = [];
+        $check = $this->createMock(\App\MediaServer\EpisodeOrders\SameShowCheck::class);
+        $check->expects(self::once())->method('settle')->willReturnCallback(static function (Connection $connection, int $connectionId, string $baseUrl, int $titleId, array $data) use (&$asked): bool {
+            $asked = [$connection->type, $connectionId, $titleId, $data['remote_id'], $data['guid'] ?? null, $data['title'] ?? null, $data['year'] ?? null];
+
+            return true;
+        });
+        $this->sameShow = $check;
+
+        $this->syncConnection($this->service($api), $this->plexConnection());
+
+        self::assertSame(['plex', 1, 300, '60', 'plex://show/new', 'Show (US)', 2019], $asked);
     }
 
     /**
@@ -4682,6 +4718,7 @@ final class PlexSyncServiceTest extends TestCase
             new \App\Connections\Plex\ProviderSetup\PlexProviderAgentLibraries($agentClient ?? self::agentClient([], [])),
             $providerAgent ?? self::createStub(\App\MediaServer\ProviderSetup\ProviderAgentLibraries::class),
             new MediaServerLibraryRepository($libDb, $factory, $logger),
+            $this->sameShow ?? self::createStub(\App\MediaServer\EpisodeOrders\SameShowCheck::class),
         );
         $this->pipelines[$service] = $pipeline;
 

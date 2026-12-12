@@ -1,0 +1,207 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaServer\EpisodeOrders;
+
+use App\Core\Utils\ResultHandler;
+use App\Library\EpisodeGuard\HeldEpisodeRepository;
+use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
+use App\MediaServer\EpisodeOrders\OrderFollowUp;
+use App\MediaServer\EpisodeOrders\OrderTarget;
+use App\MediaServer\EpisodeOrders\SameShowCheck;
+use App\MediaServer\EpisodeOrders\ServerShow;
+use App\MediaServer\MediaServerService;
+use App\MediaServer\Repositories\MediaServerTitleRepository;
+use App\MetadataProvider\MetadataProviderTitles;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use Tests\Support\EpisodeOrderDatabaseTest;
+use Tests\Support\Logging\SpyLogger;
+
+/**
+ * OPEN_PICKS 542 2: when Plex gives a series' item a new GUID of the same show and the year changes
+ * too, a sync keeps the GUID, title, and year it held, because a move to another show of the same
+ * title looks the same, so Set Episode Order refuses the series. A sync now reads Plex's list of the
+ * order the item follows and writes the new GUID, title, and year where that list holds the episode
+ * IDs of the files Tabularr knows, the test `EpisodeOrderPlanner::listsAnotherShow()` makes, and every
+ * reader of the stored GUID then agrees that the item is still the series'.
+ */
+final class SameShowCheckTest extends EpisodeOrderDatabaseTest
+{
+    private const string OLD = 'plex://show/5d9c0874705e7a001e6d0001';
+
+    private const string NEW = 'plex://show/5d9c0874705e7a001e6d0002';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // The last sync stored the show before, with the IDs Plex keeps under the new GUID too.
+        $this->exec("UPDATE mediaserver_titles SET guid = '" . self::OLD . "', title = 'Some Show', year = 2018, tmdb_id = 4545 WHERE remote_id = '900'");
+        $this->orders->guid = self::NEW;
+        $this->orders->ids = ['tmdb' => '4545'];
+        // Tabularr knows the TMDB episode of each of the four single-episode files.
+        foreach ([1010 => 'T1', 1020 => 'T2', 2010 => 'T3', 2020 => 'T4'] as $entry => $id) {
+            $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, joined, proofs_json, created_at, updated_at)
+                VALUES ({$entry}, 'themoviedb', 'sure', '{$id}', '[\"{$id}\"]', 1, '[\"Name\"]', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+    }
+
+    public function testANewGuidWhoseOrderListsTheKnownEpisodesIsWrittenAndTheSeriesIsSetAgain(): void
+    {
+        $this->listsTmdb(['T2', 'T1', 'T3', 'T4']);
+        self::assertSame(self::OLD, $this->syncWrite(), 'The sync keeps the GUID before, as a move to another show of the same title would.');
+        self::assertSucceeded($this->changes()->record(2, 'server-a', new ServerShow('900', self::OLD, 'Some Show', 2018, '1', 'Library 1', 'tmdbAiring', [], 'tmdbAiring', null, 4), 'tvdbDvd'));
+        self::assertSucceeded($this->followUps()->owe(new OrderFollowUp(2, 1, 'server-a', self::OLD, 0, [], '', '')));
+
+        self::assertTrue($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW), 'The list is the same show\'s, so the sync takes the new GUID.');
+
+        self::assertSame([self::NEW, 'Some Show (US)', 2019], $this->stored());
+        self::assertContains('inOrder 900 tmdbAiring', $this->orders->reads, 'The list read is that of the order the item follows.');
+        self::assertNotNull(self::assertSucceeded($this->changes()->find(2, 'server-a', self::NEW)), 'Undo finds the change Tabularr made under the new GUID.');
+        self::assertSame([self::NEW], array_map(static fn(OrderFollowUp $followUp): string => $followUp->guid, $this->allFollowUps()), 'A follow-up owed reads the show by its new GUID.');
+        $target = self::assertSucceeded($this->targets()->targets($this->connection(), [1]))[0];
+        self::assertInstanceOf(OrderTarget::class, $target);
+        $server = $this->orderServers()->create($this->connection());
+        self::assertNotNull($server);
+        self::assertTrue($this->planner()->shows($server, $target)->isSuccess(), 'Set Episode Order holds the item as the series again.');
+    }
+
+    public function testANewGuidWhoseOrderListsOtherEpisodesStaysRefused(): void
+    {
+        $this->listsTmdb(['X1', 'X2', 'X3', 'X4']);
+        $this->syncWrite();
+
+        self::assertFalse($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW), 'The list is another show\'s.');
+
+        self::assertSame([self::OLD, 'Some Show', 2018], $this->stored());
+        $this->assertRefused();
+    }
+
+    public function testFewerThanThreeKnownFilesTellNothingSoTheSeriesStaysRefused(): void
+    {
+        $this->exec('DELETE FROM metadataprovider_entry_matches WHERE media_entry_id IN (2010, 2020)');
+        $this->listsTmdb(['T1', 'T2', 'T3', 'T4']);
+        $this->syncWrite();
+
+        self::assertFalse($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW), 'Two known files are too few to tell.');
+
+        self::assertSame([self::OLD, 'Some Show', 2018], $this->stored());
+        $this->assertRefused();
+    }
+
+    public function testAListPlexCannotGiveKeepsTheGuidAndSaysWhy(): void
+    {
+        $this->orders->lists = [];
+        $this->syncWrite();
+        $spy = new SpyLogger();
+
+        self::assertFalse($this->check($spy)->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW));
+
+        self::assertSame([self::OLD, 'Some Show', 2018], $this->stored());
+        $lines = array_map(static fn(array $entry): string => $entry['level']->name . ' ' . (is_array($entry['message']) ? implode(' ', $entry['message']) : $entry['message']), $spy->entries);
+        self::assertContains('Info Tabularr could not tell whether Plex gave "Some Show (US)" a new GUID of the same show, so it keeps the GUID it held: Plex\'s metadata service lists no episodes of this series in the order.', $lines, implode("\n", $lines));
+    }
+
+    public function testAWriteThatKeptNothingReadsNoList(): void
+    {
+        $this->exec("UPDATE mediaserver_titles SET guid = '" . self::NEW . "' WHERE remote_id = '900'");
+
+        self::assertFalse($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW));
+
+        self::assertSame([], $this->orders->reads, 'A GUID the sync wrote needs no list, so Plex is asked nothing.');
+    }
+
+    public function testAServerThatNumbersEpisodesByFileHasNoGuidToSettle(): void
+    {
+        $this->orders->numbersByFile = true;
+        $this->syncWrite();
+
+        self::assertFalse($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW));
+
+        self::assertSame([], $this->orders->reads);
+    }
+
+    /**
+     * What a sync of Plex writes for the item now: the new GUID, a title and a year Plex changed with
+     * it, and the IDs Plex kept.
+     *
+     * @return array{remote_id: string, guid: string, slug: string, title: string, title_sort: string, original_title: null, year: int, tmdb_id: int}
+     */
+    private function incoming(): array
+    {
+        return ['remote_id' => '900', 'guid' => self::NEW, 'slug' => 'some-show-us', 'title' => 'Some Show (US)', 'title_sort' => 'Some Show (US)', 'original_title' => null, 'year' => 2019, 'tmdb_id' => 4545];
+    }
+
+    /** Writes the incoming item as a sync does, and answers the GUID the row keeps. */
+    private function syncWrite(): string
+    {
+        self::assertSucceeded($this->titleRows()->upsertTitle(2, MediaServerService::from('plex'), 1, $this->incoming(), self::NOW));
+
+        return $this->stored()[0];
+    }
+
+    /** @param list<string> $ids The TMDB episode ID at each number of the order the item follows. */
+    private function listsTmdb(array $ids): void
+    {
+        $this->orders->lists = ['tmdbAiring' => []];
+        foreach ($ids as $index => $id) {
+            $guid = 'plex://episode/' . $id;
+            $this->orders->lists['tmdbAiring'][sprintf('S01E%02d', $index + 1)] = $guid;
+            $this->orders->listed[$guid] = ['date' => '', 'ids' => ['tmdb' => [$id]]];
+        }
+    }
+
+    private function assertRefused(): void
+    {
+        $target = self::assertSucceeded($this->targets()->targets($this->connection(), [1]))[0];
+        self::assertInstanceOf(OrderTarget::class, $target);
+        $server = $this->orderServers()->create($this->connection());
+        self::assertNotNull($server);
+        $shows = $this->planner()->shows($server, $target);
+        self::assertFailed($shows);
+        self::assertSame('Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.', $shows->getMessage());
+    }
+
+    /** @return list<OrderFollowUp> */
+    private function allFollowUps(): array
+    {
+        $this->exec("UPDATE runtime.mediaserver_order_follow_ups SET next_read_at = '2000-01-01 00:00:00'");
+
+        return self::assertSucceeded($this->followUps()->due(2));
+    }
+
+    /** @return array{string, string, int} */
+    private function stored(): array
+    {
+        $row = $this->main->getDb()->querySingle("SELECT guid, title, year FROM mediaserver_titles WHERE remote_id = '900'", true);
+        self::assertIsArray($row);
+
+        return [\App\Core\Utils\RowCast::string($row['guid'] ?? null), \App\Core\Utils\RowCast::string($row['title'] ?? null), \App\Core\Utils\RowCast::int($row['year'] ?? null)];
+    }
+
+    private function titleRows(): MediaServerTitleRepository
+    {
+        return new MediaServerTitleRepository($this->main, $this->factory, $this->logger);
+    }
+
+    private function check(?SpyLogger $spy = null): SameShowCheck
+    {
+        return new SameShowCheck(
+            new MediaServerShowOrdersRegistry(['plex' => $this->orders]),
+            new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()),
+            $this->titleRows(),
+            $this->changes(),
+            $this->followUps(),
+            new ResultHandler($spy ?? $this->logger),
+        );
+    }
+
+    protected function providerTitles(): MetadataProviderTitlesRegistry
+    {
+        $tmdb = self::createStub(MetadataProviderTitles::class);
+        $tmdb->method('idScheme')->willReturn(ExternalIdScheme::Tmdb);
+
+        return new MetadataProviderTitlesRegistry(['themoviedb' => $tmdb]);
+    }
+}
