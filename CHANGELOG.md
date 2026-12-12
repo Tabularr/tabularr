@@ -563,6 +563,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — No Perfect Match under Media Server Matching also holds a series whose order is not read
+  yet.** Its definition on the page and in the manual now ends with "or Tabularr has not read which
+  order the server shows the series in yet", because such a series is listed there.
 - **Processing — Write .plexmatch Files plans from what the last sync of Plex stored.** Each sync of a
   Plex server keeps the episode number Plex lists for each file, and Write .plexmatch Files now plans
   from those numbers instead of reading each series from Plex again. A series that Plex shows in
@@ -2690,6 +2693,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The Files on Disk panel offers Rename Files to Episode Order only where the task would
+  rename.** Where the task would leave every file of the series as it is, such as when two files
+  would both be S01E09 in the order, the panel offered the rename and the run renamed nothing. The
+  panel now says Not possible with the reason, and otherwise counts the files the task renames.
+- **Connections — Will Show names an episode that only another order of a provider lists.** Such an
+  episode, as TheTVDB's DVD episode The Beginning of 12 Monkeys, showed only its number in Set Episode
+  Order, such as S04E10. Tabularr now keeps its title with the order the next time it fetches the
+  order, which the dialog does each time it reads a series from Jellyfin or Emby.
+- **Connections — Set Episode Order names the provider whose order it could not fetch.** Where
+  Tabularr does not know whether a Jellyfin or Emby server reads a series from TMDB or TVDB, the note
+  said it could not fetch the order from TMDB beside TheTVDB's error. It now says that Tabularr does
+  not know which provider the server reads from, and names the provider that did not answer.
+- **UI — An Episode Matching card is fetched once after Set Order.** The tab that started a run of
+  Set Episode Order in Media Servers drew the card of each series the run set two or three times
+  when the run ended, and now draws it once, in its place.
 - **Connections — Set Episode Order in Media Servers leaves a series whose server item now belongs to
   another show.** When a person matched a series in Plex, Jellyfin, or Emby to another show after
   Tabularr last read the server, the task set the order on that other show and kept the change, and its
