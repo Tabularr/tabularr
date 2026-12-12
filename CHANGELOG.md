@@ -2742,6 +2742,12 @@ All notable changes to this project are documented here. The format follows
   that places, moves, fades, or clips a line, such as `{\pos(320,50)}`, got a space before its
   values and after each comma, which a player no longer reads as the code. Fix now leaves every such
   code as it is.
+- **Library — A file whose episode title and air date prove its episode stays matched when TVDB
+  lists the series in a random order.** TVDB marks a few series, such as Great Pretender, as listed
+  in a random order, and Tabularr then sent every file of the series to review, so each media server
+  on the series' Episode Matching card said Not known. Now only a file that nothing but its episode
+  number matches waits for you, and the card says that TVDB lists the series in a random order only
+  while such a file waits.
 - **Processing — Fix keeps a styling code that runs over two rows hidden.** Repair Text Errors broke
   a code that a wrap split over two rows, such as `{\pos(320,` with `50)}` on the next row, into
   `{\pos}` and the values after it, which a player showed as words. Fix now leaves such a code as it

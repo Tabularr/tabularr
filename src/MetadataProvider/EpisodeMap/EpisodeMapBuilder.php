@@ -147,7 +147,8 @@ class EpisodeMapBuilder
             $conversions->getValue()[$file->entryId] ?? '',
         ), $files);
         // The doubted order is added only where it is set, so every other title keeps the key it has.
-        $key = hash('xxh128', serialize([self::VERSION, $title->absolute, $title->names, $files, $episodes, $answers, ...($title->orderDoubted ? ['order doubted'] : [])]));
+        // Its words name the rule that doubts it, so a series built by an earlier rule is matched again.
+        $key = hash('xxh128', serialize([self::VERSION, $title->absolute, $title->names, $files, $episodes, $answers, ...($title->orderDoubted ? ['order doubted, numbers only'] : [])]));
         if ($key === $title->mapKey && $title->counted && count($stored->getValue()) === count($files)) {
             return null;
         }
@@ -181,13 +182,19 @@ class EpisodeMapBuilder
     }
 
     /**
-     * A match on an order its provider does not trust is for a person to judge, so a sure match
-     * becomes a review with the same episodes and proofs. A review whose number agrees still gives
-     * its text, as {@see EpisodeMatch::joins()} says, and a person's answer stands.
+     * A match on an order whose numbers its provider does not trust is for a person to judge when
+     * nothing but numbers proves it, so a sure match whose proofs are the episode number, a server's
+     * ID, its place, or its runtime becomes a review with the same episodes and proofs. A sure match
+     * that a name, a similar name, a date, or a converted ID proves stays sure, because the provider
+     * doubts its numbers and not its episodes, see {@see EpisodeProof::identifies()}. A review whose
+     * number agrees still gives its text, as {@see EpisodeMatch::joins()} says, and a person's answer
+     * stands.
      */
     private static function doubted(EpisodeMatch $match): EpisodeMatch
     {
-        return $match->state === EpisodeMatchState::Sure ? new EpisodeMatch(EpisodeMatchState::Review, $match->providerIds, $match->proofs) : $match;
+        return $match->state === EpisodeMatchState::Sure && !EpisodeProof::identifies($match->proofs)
+            ? new EpisodeMatch(EpisodeMatchState::Review, $match->providerIds, $match->proofs)
+            : $match;
     }
 
     /**

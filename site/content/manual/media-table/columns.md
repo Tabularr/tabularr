@@ -184,7 +184,7 @@ These fields are in each provider's own groups of the column list, whose heading
 | *Collection ID* | The TMDB ID of the collection a movie belongs to, such as a film series | TMDB |
 | *Budget*, *Box Office*, *Box Office US* | What a movie cost to make and what it earned, worldwide and in the United States, in US dollars | Both, and *Box Office US* TVDB alone |
 | *Video Release* | Whether TMDB lists the movie as a video release rather than a film for cinemas | TMDB |
-| *Default Episode Order*, *Episode Order Randomized* | The episode order TVDB shows first for the series, such as Aired Order or DVD Order, and whether that order is shuffled, which makes every match on TVDB's aired order a *Review* | TVDB |
+| *Default Episode Order*, *Episode Order Randomized* | The episode order TVDB shows first for the series, such as Aired Order or DVD Order, and whether that order is shuffled, which makes a match on TVDB's aired order that only the file's episode number supports a *Review* | TVDB |
 | *Slug* | The short name in the address of the title's page on TVDB | TVDB |
 | *Air Days*, *Air Time* | The days of the week and the time of day the series airs. The time is the network's own, in the time zone of its country, not yours | TVDB |
 | *Rating TMDB* on a season or an episode | The average rating on TMDB, from 0 to 10 | TMDB |

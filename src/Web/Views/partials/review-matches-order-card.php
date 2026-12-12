@@ -28,7 +28,7 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * One series of Metadata Matches' Episode Matching area. Under its title an info callout says only
- * what the season table cannot show: that TVDB lists the series in a random order where it does,
+ * what the season table cannot show: that TVDB lists the series in a random order while files wait,
  * what keeps the closest order from fitting, each kind of file counted apart, why an order could not
  * be fetched, that the newest episode does not fit, and each media server whose order has no row in
  * the table and shows a file as the wrong episode. A card with none of these has no callout, because

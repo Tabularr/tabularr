@@ -58,6 +58,18 @@ enum EpisodeProof: int
     }
 
     /**
+     * Whether a mask holds a proof of which episode the file is that does not rest on a number: a
+     * name, a similar name, a date, or an ID converted from another provider. A match on an order
+     * whose numbers its provider does not trust stays sure on one of these, see
+     * `EpisodeMapBuilder::doubted()`, and a media server's cell counts a sure match as proof by the
+     * same four, see `ShownEpisodeRepository::PROVED`.
+     */
+    public static function identifies(int $mask): bool
+    {
+        return ($mask & (self::Name->value | self::Similar->value | self::Date->value | self::ConvertedId->value)) !== 0;
+    }
+
+    /**
      * The proofs of a mask by the names the builders show, in the order of their strength.
      *
      * @return list<string>
