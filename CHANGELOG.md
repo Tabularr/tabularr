@@ -2797,6 +2797,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Keep Every Line keeps a line Sync to Audio moves before the start of the video.**
+  A sync that moved a subtitle earlier took out each line it would end before the video starts, such
+  as the Comment events that mark an episode's chapters at 0:00 or a spoken line in its first second,
+  though Keep Every Line says the sync takes out no line. Such a line is now kept at the start of the
+  video for its own length, and with Keep Every Line off it can be kept one by one like any other line.
 - **Library — A library scan leaves a person's file in a `.tmp` folder.** A scan deleted a file a
   day old in a folder named `.tmp` when its file name held eight letters and digits the way Tabularr
   names an unfinished output, such as `Show - S01E02.7be41a0c.mp4`, even when Tabularr had not

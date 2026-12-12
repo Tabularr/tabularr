@@ -619,6 +619,16 @@ another part's line comes after, and the offset and factor ranges above.
   itself starts after the next part's first line, and then the placed line still waits for it. `takenOut()` lists the
   numbers a change takes out, and `SubtitleRetiming::$takenOut` the numbers a retime took out,
   which count among its removed cues.
+- A line the change would end at or before the start of the video, in milliseconds or in the
+  hundredths ASS writes, is taken out too, as Basic Sync takes it out, and
+  `SubtitleSyncChange::takenOutOf()` lists it with the lines no part covers. Keep Every Line, or a
+  person's Keep, holds it at the start for its own length (`keeping()`, `isHeldAtStart()`), so a
+  sync that moves an episode's first lines, such as the Comment events that mark its chapters at
+  0:00, earlier than the video starts takes none of them out. A held line makes no join, so no line
+  of an earlier part ends where it starts, and an SRT or WebVTT file is written in the order its
+  cues start whenever a held line starts before a line above it. The step offers Keep for such a
+  line as `can_hold`, whose tooltip says it is kept at the start. Offset and Speed has no Keep Every
+  Line, so its offset still removes a cue that would end before the video starts.
 - `SpeechJoins::inOrder()` mends the parts `SpeechAligner` answers with: where two neighboring
   parts cross, the few lines of one part on the wrong side of the join move to the other part,
   never across a disc break, and no line is taken out.
