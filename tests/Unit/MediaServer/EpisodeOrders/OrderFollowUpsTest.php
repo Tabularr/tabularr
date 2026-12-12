@@ -13,6 +13,7 @@ use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncRequest;
 use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Realtime\RecordingMercurePublisher;
 
 /**
  * OWNER-SET-ORDER-NO-WAIT: a series whose new order the server had not shown yet when the run read it
@@ -25,6 +26,8 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
     /** @var list<list<string>> the folders each follow-up read had the app read again */
     private array $synced = [];
 
+    private RecordingMercurePublisher $publisher;
+
     public function testAServerThatShowsTheOrderByTheNextReadEndsTheWaitWithNoWarning(): void
     {
         $this->setLagging();
@@ -36,6 +39,29 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
         self::assertSame(['', ''], [$change?->outcome, $change?->outcomeKind]);
         self::assertSame([['/tv/Some Show']], $this->synced, 'The app reads what the server shows, so the card follows.');
+    }
+
+    /**
+     * 523-FIX-ORDER-PREVIEW-STAYS-RIGHT, on the live server 2026-12-11: the read a minute after Set in Plex
+     * found Plex showed the 12 files of Happy Endings in the new order, and the card on Episode Matching
+     * kept "12 wrong" until the owner reloaded the page, because only the run that set the order told
+     * the open pages to draw the card again. The follow-up read tells them too, naming the series it read.
+     */
+    public function testAFollowUpReadHasOpenPagesDrawTheSeriesCardAgain(): void
+    {
+        $this->setLagging();
+        $this->orders->catchUp();
+
+        $this->service()->run();
+
+        self::assertSame([['topic' => '/tasks', 'event' => ['version' => 1, 'event_type' => 'provider.matches.changed', 'title_ids' => [1], 'redraw' => true]]], $this->publisher->events);
+    }
+
+    public function testARunWithNothingDueTellsNoPage(): void
+    {
+        $this->service()->run();
+
+        self::assertSame([], $this->publisher->events);
     }
 
     public function testAFileTheServerStillShowsOtherwiseAfterTheLastReadIsAWarningThatNamesIt(): void
@@ -154,6 +180,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
             $this->connectionRows(),
             $sync,
             new ResultHandler($this->logger),
+            $this->publisher = new RecordingMercurePublisher(),
         );
     }
 

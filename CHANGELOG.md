@@ -2658,6 +2658,11 @@ All notable changes to this project are documented here. The format follows
   that a card counts after the change. A provider's ID no longer proves a file right when the episode
   name the server shows is that of another episode of the series. When no watch marks move, the window
   says that each file keeps its own watch marks, rather than that no file becomes a different episode.
+- **UI — An Episode Matching card follows a media server that shows the new order a minute late.**
+  When a server shows a series in its new episode order only after Set Episode Order has finished,
+  Tabularr reads the series again 1, 5, and 15 minutes after the change, and an open Episode Matching
+  page now draws that series' card again after each of those reads. Before, the card kept the count from
+  before the server caught up, such as 12 wrong, until the page was reloaded.
 - **UI — Set Episode Order no longer warns about episodes Jellyfin or Emby shows right.** An episode
   that Jellyfin holds with only an IMDb ID, or that Emby holds with no ID, now counts as the episode
   the order lists when its ID, its title, or its air date agrees, so the warning 15 minutes after the
