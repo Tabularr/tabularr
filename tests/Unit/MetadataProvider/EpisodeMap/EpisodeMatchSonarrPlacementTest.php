@@ -110,7 +110,7 @@ final class EpisodeMatchSonarrPlacementTest extends TestCase
         $files[2] = self::file(3, self::AIRED[3], self::date(self::AIRED[3]), 'Happy Endings (2011) - S01E03 - ' . self::NAMED[3] . '.mkv', managed: false);
         $answers = [102 => ['1x7'], 103 => ['1x9']];
 
-        $matches = self::match($files, self::aired(), sonarrOrder: true, answers: $answers);
+        $matches = self::match(array_values($files), self::aired(), sonarrOrder: true, answers: $answers);
 
         self::assertSame(['1x2'], $matches[102]->providerIds, 'Sonarr has it on S01E02.');
         self::assertSame(EpisodeMatchState::Sure, $matches[102]->state);

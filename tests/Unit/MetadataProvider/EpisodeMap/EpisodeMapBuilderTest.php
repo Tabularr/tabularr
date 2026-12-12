@@ -383,7 +383,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         $rows = $this->stored('thetvdb');
         foreach ([101, 102, 103, 201, 202] as $entryId) {
             self::assertSame('sure', $rows[$entryId]['state'], (string) $entryId);
-            self::assertContains('Sonarr', json_decode(Cast::toString($rows[$entryId]['proofs_json']), true), (string) $entryId);
+            self::assertContains('Sonarr', Cast::toStringList(json_decode(Cast::toString($rows[$entryId]['proofs_json']), true)), (string) $entryId);
         }
         self::assertSame('review', $rows[203]['state'], 'Sonarr does not list the file, so only its number speaks for it.');
     }
