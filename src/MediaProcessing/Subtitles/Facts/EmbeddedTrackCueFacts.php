@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Facts;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Process\WindowsLongPath;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCueReader;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextState;
@@ -87,7 +88,7 @@ class EmbeddedTrackCueFacts
             }
             $list = $cues->getValue();
             $path = $this->cache->trackPath($manifest, $track);
-            $text = $track->kind === EmbeddedTextTrackKind::Text ? @file_get_contents($path) : false;
+            $text = $track->kind === EmbeddedTextTrackKind::Text ? @file_get_contents(WindowsLongPath::forPhp($path)) : false;
             // A text track's text is read as a subtitle file's is. An image track's cues hold no
             // text, so it keeps their extent and says why nothing else was checked.
             $reads[$streamOrder] = EmbeddedTrackCueRead::read(is_string($text)
