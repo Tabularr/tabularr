@@ -16495,10 +16495,6 @@
                     "when": "The file has the shorter name *Shorten Long Paths for Windows* gave it, and *Rename Shortened Files* is off, so Sonarr or Radarr is not asked to rename it."
                 },
                 {
-                    "reason": "A person chose another episode for the file than the one Sonarr has it under, so it keeps its name",
-                    "when": "A person chose, in *Compare Episodes*, another episode for the file than the one Sonarr has it under, and Sonarr's new name names Sonarr's episode, so the file keeps its name until it is moved to the chosen episode with Manage Episodes in Sonarr."
-                },
-                {
                     "reason": "No media manager title could be resolved",
                     "when": "No Sonarr or Radarr connection has a root folder over the title, or the one that does has no title at its folder. Its answer follows the reason."
                 },

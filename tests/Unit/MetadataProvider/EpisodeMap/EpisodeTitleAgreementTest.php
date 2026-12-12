@@ -41,6 +41,7 @@ final class EpisodeTitleAgreementTest extends TestCase
             'a file of two parts, Sonarr\'s one title' => ['Pilot', ['Pilot (1)', 'Pilot (2)']],
             'a file of two episodes, cut'         => ['The First One + The Sec...', ['The First One', 'The Second One']],
             'titles in another script'            => ['東京', ['東京']],
+            'a number with a leading zero'        => ['Episode 07', ['Episode 7']],
             'a part of a count'                   => ['Into The Hornets Nest Part 1 of 2', ["Into The Hornet's Nest (Part 1 of 2)"]],
             'a file of two episodes joined by and' => ['Be Stella My Heart and House of Lies', ['Be Stella My Heart', 'House of Lies']],
             'a file of two episodes joined by &'  => ['Be Stella My Heart & House of Lies', ['Be Stella My Heart', 'House of Lies']],

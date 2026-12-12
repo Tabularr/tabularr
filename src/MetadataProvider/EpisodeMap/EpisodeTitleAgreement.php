@@ -105,12 +105,15 @@ final class EpisodeTitleAgreement
     /**
      * A title in the form two titles are compared in: in Latin letters and lower case, with "&" and
      * "+" read as "and", because a file of two episodes joins their titles with any of the three, a
-     * part after "Part" as its bare number, and nothing but its letters and digits.
+     * part after "Part" as its bare number, each number without its leading zeros, as "Episode 07"
+     * is "Episode 7", and nothing but its letters and digits.
      */
     private static function fold(string $title): string
     {
         $folded = str_replace(['&', '+'], ' and ', TitleNormalizer::normalize($title));
         $folded = (string) preg_replace_callback(self::PART_PATTERN, static fn(array $part): string => ' ' . (self::PART_WORDS[$part[1]] ?? $part[1]), $folded);
+
+        $folded = (string) preg_replace('/\b0+(?=\d)/', '', $folded);
 
         return (string) preg_replace('/[^a-z0-9]+/', '', $folded);
     }
