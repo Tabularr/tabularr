@@ -35,11 +35,19 @@ $issues = array_values(array_filter(
 $oobAttr = !empty($oob) ? ' hx-swap-oob="true"' : '';
 $refreshAttr = ' hx-get="/partials/topbar-health" hx-trigger="health-may-have-changed from:body delay:500ms, live-updates-opened from:body"'
         . ' hx-target="this" hx-swap="outerHTML" hx-sync="this:replace"';
-// A reminder, such as no password set, is no problem, so the badge counts the problems and
-// names the reminders beside them. With only reminders, it counts them in a calm tone.
+// A reminder, such as no password set, is no problem, and neither is a check that could not read
+// what it looks at, so the badge counts the problems and names the others beside them. With no
+// problem, it counts the others in a calm tone, blue while a reminder waits and gray otherwise,
+// because a check that did not run has not found that all is well.
 $problems = array_values(array_filter($issues, static fn(HealthIssue $issue): bool => $issue->severity->isProblem()));
-$reminders = count($issues) - count($problems);
-$count = $problems === [] ? $reminders : count($problems);
+$reminders = count(array_filter($issues, static fn(HealthIssue $issue): bool => $issue->severity === HealthSeverity::Reminder));
+$notChecked = count($issues) - count($problems) - $reminders;
+$count = $problems === [] ? $reminders + $notChecked : count($problems);
+/** @var list<string> $others */
+$others = array_values(array_filter([
+    $reminders === 0 ? '' : CountFormatter::withNoun($reminders, 'reminder', 'reminders'),
+    $notChecked === 0 ? '' : CountFormatter::withNoun($notChecked, 'thing', 'things') . ' not checked',
+]));
 ?>
 <?php if ($count === 0): ?>
     <span id="topbar-health"<?= $oobAttr ?> hidden<?= $refreshAttr ?>></span>
@@ -47,16 +55,23 @@ $count = $problems === [] ? $reminders : count($problems);
     <?php
     $seeStatus = ' See ' . SettingsPath::Status->value;
     if ($problems === []) {
-        $tone = 'topbar-health--reminder';
-        $title = $count === 1 ? 'Reminder: ' . $issues[0]->title : CountFormatter::withNoun($count, 'reminder', 'reminders') . '.' . $seeStatus;
-        $spoken = ucfirst(CountFormatter::noun($count, 'reminder', 'reminders'));
+        $tone = $reminders > 0 ? 'topbar-health--reminder' : 'topbar-health--not-checked';
+        $title = match (true) {
+            $count === 1 && $reminders === 1 => 'Reminder: ' . $issues[0]->title,
+            $count === 1 => $issues[0]->title,
+            default => ucfirst(implode(' and ', $others)) . '.' . $seeStatus,
+        };
+        $spoken = ucfirst(implode(' and ', array_values(array_filter([
+            $reminders === 0 ? '' : CountFormatter::noun($reminders, 'reminder', 'reminders'),
+            $notChecked === 0 ? '' : CountFormatter::noun($notChecked, 'something', 'things') . ' not checked',
+        ]))));
     } else {
         $isError = $problems[0]->severity === HealthSeverity::Error;
         $tone = $isError ? 'topbar-health--error' : 'topbar-health--warning';
         $title = match (true) {
-            $count === 1 && $reminders === 0 => $problems[0]->title,
-            $reminders === 0 => sprintf('%s problems found.', CountFormatter::format($count)) . $seeStatus,
-            default => CountFormatter::withNoun($count, 'problem', 'problems') . ' found and ' . CountFormatter::withNoun($reminders, 'reminder', 'reminders') . '.' . $seeStatus,
+            $count === 1 && $others === [] => $problems[0]->title,
+            $others === [] => sprintf('%s problems found.', CountFormatter::format($count)) . $seeStatus,
+            default => CountFormatter::withNoun($count, 'problem', 'problems') . ' found and ' . implode(' and ', $others) . '.' . $seeStatus,
         };
         $spoken = ($isError ? 'Error' : 'Warning') . ': ' . CountFormatter::noun($count, 'system problem', 'system problems');
     }

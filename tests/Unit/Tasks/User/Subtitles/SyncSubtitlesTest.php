@@ -40,6 +40,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetiming;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
+use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Execution\TaskDeadline;
@@ -701,6 +702,29 @@ final class SyncSubtitlesTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
         self::assertSame('No track synced to the audio', $result->getValue()->report?->summary);
+    }
+
+    /**
+     * Claims audit 2026-12-12, finding 8: a video whose every track the audio found in sync needed
+     * nothing, so it keeps a reason that is not blocked, while one track the audio could not line
+     * up makes it a file the run could not sync.
+     */
+    public function testAgainstTheSpeechAnEmbeddedRunWhoseTracksAreAllInSyncNeededNothing(): void
+    {
+        $path = $this->createTemporaryFile('sync-embedded-speech-in-sync', 'Movie.mkv');
+        $workflow = $this->createMock(SubtitlesWorkflow::class);
+        $workflow->expects(self::once())->method('extractFixEmbed')->willReturn(Result::successWithObject(EmbeddedFixOutcome::unchanged([
+            ['track' => new SubtitleTrackSummary(2, 'eng', 'srt'), 'reason' => SpeechSyncedTrack::IN_SYNC],
+            ['track' => new SubtitleTrackSummary(3, 'eng', 'srt'), 'reason' => SubtitlesWorkflow::TRACK_IS_EMPTY],
+        ])));
+
+        $result = $this->embeddedTask($workflow, $this->tracks(), [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], false, self::createStub(SpeechSync::class))->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $summary = (string) $result->getValue()->report?->summary;
+        self::assertSame('Every track is already in sync with the audio', $summary);
+        self::assertFalse(BlockedReasons::contain(SyncEmbeddedSubtitles::class, $summary));
+        self::assertTrue(BlockedReasons::contain(SyncEmbeddedSubtitles::class, 'No track synced to the audio'));
     }
 
     private static function check(SpeechAlignment $alignment): SpeechCheck

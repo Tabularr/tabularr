@@ -39,7 +39,10 @@ final class OutsideLibraryFilesHealthCheck implements HealthCheck
         $limit = SettingsRegistry::OUTSIDE_LIBRARY_HEALTH_COUNT_LIMIT;
         $countResult = $this->removalRepository->countLiveOrphanedFiles($limit + 1)
             ->log($this->resultHandler, __METHOD__);
-        if ($countResult->isFailure() || $countResult->getValue() <= 0) {
+        if ($countResult->isFailure()) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check for files outside the libraries', 'the files in its database', 'any file is recorded outside every library')];
+        }
+        if ($countResult->getValue() <= 0) {
             return [];
         }
 

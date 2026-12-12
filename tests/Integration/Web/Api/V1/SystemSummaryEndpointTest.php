@@ -36,7 +36,7 @@ final class SystemSummaryEndpointTest extends ControllerDatabaseTest
      */
     public function testAReminderIsCountedApartFromTheIssues(): void
     {
-        self::assertSame(['status' => 'ok', 'issues' => 0, 'reminders' => 1], $this->summary()['health']);
+        self::assertSame(['status' => 'ok', 'issues' => 0, 'reminders' => 1, 'notChecked' => 0], $this->summary()['health']);
     }
 
     public function testTheQueueTheNewestRunAndARunningScanAreCounted(): void

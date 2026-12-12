@@ -19,6 +19,12 @@
     color: var(--success-icon);
 }
 
+/* No row is listed only because the rows were dismissed, which is no all-clear, so the icon is
+   the calm blue of information rather than the green of success. */
+.status-health-ok--dismissed > i {
+    color: var(--info-icon);
+}
+
 /* The list owns the columns and every row is a subgrid of them, so the action column is as
    wide as the widest action of all the rows. The text of every issue then ends at the same
    place and every link starts at the same place, where a row that sized its own column let a
@@ -65,6 +71,11 @@
     box-shadow: inset 3px 0 0 var(--info);
 }
 
+/* A check that could not read what it looks at knows of no fault, so its row is muted gray. */
+.status-health-row--not-checked {
+    box-shadow: inset 3px 0 0 var(--neutral-border);
+}
+
 .status-health-icon {
     justify-self: end;
     display: inline-grid;
@@ -87,6 +98,11 @@
 .status-health-row--reminder > .status-health-icon {
     background: var(--info-bg);
     color: var(--info-icon);
+}
+
+.status-health-row--not-checked > .status-health-icon {
+    background: var(--neutral-bg);
+    color: var(--neutral-icon);
 }
 
 /* min-width: 0 is load-bearing: without a floor the column sizes to its content's

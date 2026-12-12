@@ -34,7 +34,10 @@ final class OwedRefreshHealthCheck implements HealthCheck
     public function issues(): array
     {
         $openResult = $this->reader->open()->log($this->resultHandler, __METHOD__);
-        if ($openResult->isFailure() || $openResult->getValue()->isEmpty()) {
+        if ($openResult->isFailure()) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check for refreshes after an upgrade', 'the list of refreshes an upgrade suggests', 'an upgrade left data for a scan to fill in')];
+        }
+        if ($openResult->getValue()->isEmpty()) {
             return [];
         }
 

@@ -146,8 +146,7 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
     {
         $recordsResult = $this->probes->all()->log($this->resultHandler, __METHOD__);
         if ($recordsResult->isFailure()) {
-            // A record that cannot be read is not a fault to report. See HealthCheck.
-            return [];
+            return [HealthIssue::notChecked(self::KEY_PREFIX . 'all', 'Could not check the folders Tabularr writes to', 'the results of its write tests', 'it can write to its own folders')];
         }
         $records = $recordsResult->getValue();
 

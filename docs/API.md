@@ -708,8 +708,10 @@ database update, and 503 while Tabularr waits for a person, such as after a fail
 when it cannot use its data folder. The body is the same either way, with `service` set to
 `tabularr` and the reason in `status` and `storage`. `GET /api/v1/system/health`, with
 `system:read`, lists the issues Settings, Status shows, and its `status` names the worst
-problem, or `ok` when there is none. A reminder, such as no password set, is listed with the
-severity `reminder` and leaves the status `ok`, because it is no problem.
+problem. With no problem it is `not_checked` while a check could not read what it looks at, which
+is listed with the severity `not_checked`, because nobody knows then that all is well, and `ok`
+otherwise. A reminder, such as no password set, is listed with the severity `reminder` and leaves
+the status `ok`, because it is no problem.
 
 ### The summary a dashboard reads
 
@@ -717,7 +719,8 @@ severity `reminder` and leaves the status `ok`, because it is no problem.
 shows in one call: the library counts and size, the runs working and queued, the run that
 finished last, whether a scan works and how far it has come, the outputs waiting in Staged
 Files, the error and warning rows of the Events page in the last 24 hours, the health with
-its count of problems and its count of reminders, which it keeps apart as the top bar does, and
+its count of problems, its count of reminders, and its count of checks that could not run, which
+it keeps apart as the top bar does, and
 what the last update check found. `SystemSummary` in the spec names
 each field.
 
@@ -729,7 +732,7 @@ each field.
   "scan":    { "running": false, "percent": null },
   "staged":  { "files": 0, "bytes": 0 },
   "events":  { "errors": 0, "warnings": 0, "since": "…" },
-  "health":  { "status": "ok", "issues": 0, "reminders": 1 },
+  "health":  { "status": "ok", "issues": 0, "reminders": 1, "notChecked": 0 },
   "update":  { "state": "up_to_date", "available": false, … }
 } }
 ```

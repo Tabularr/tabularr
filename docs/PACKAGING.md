@@ -2015,7 +2015,9 @@ Settings → Media Tools queue the [Install External Tools](../site/content/manu
 - The download is verified before extraction, extracted under
   `<data root>/tools/.staging/`, normalized to the catalog's layout, and renamed into
   `<data root>/tools/<package>/`. `.installed.json` records what was installed, so a repeat run
-  exits without network.
+  exits without network while that version's programs are all in the package folder. A copy
+  whose program is gone, as an antivirus that quarantines a fresh `ffmpeg.exe` leaves it, is
+  installed again, because the marker alone does not say the program is there.
 - `7za.exe` extracts both `.7z` and `.zip`. The build fetches it from two pinned downloads. Its
   `License.txt` ships beside it. Both are pinned too, and the build checks them on cache hits.
 - The install bumps `CacheNamespace::CONFIG_GLOBAL`, because `ToolAvailability` caches every

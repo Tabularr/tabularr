@@ -13,6 +13,7 @@ use App\Core\Utils\ResultHandler;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\Staging\StagedSizeHealthCheck;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /**
  * The size warning is off at 0, stays quiet at or under the threshold, and past it names the
@@ -20,6 +21,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class StagedSizeHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     public function testPastTheThresholdItNamesTheSizeAndThePage(): void
     {
         $issues = $this->check(200, 212 * 1024 ** 3)->issues();
@@ -35,12 +38,13 @@ final class StagedSizeHealthCheckTest extends TestCase
         self::assertSame([], $this->check(200, 200 * 1024 ** 3)->issues());
     }
 
-    public function testFailedSizeReadsDoNotProduceAnIssue(): void
+    /** A read that fails gives the muted row that says what could not be checked, so Status never says No problems detected. */
+    public function testAFailedSizeReadSaysTheSizeWasNotChecked(): void
     {
         $repository = self::createStub(StagedOutputRepository::class);
         $repository->method('totalBytes')->willReturn(Result::databaseFailure('read refused'));
 
-        self::assertSame([], $this->check(1, 0, $repository)->issues());
+        self::assertNotChecked($this->check(1, 0, $repository)->issues(), 'staged.oversized');
         self::assertSame([], $this->check(1, 0)->issues());
     }
 

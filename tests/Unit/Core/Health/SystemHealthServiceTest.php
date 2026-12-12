@@ -139,6 +139,27 @@ final class SystemHealthServiceTest extends TestCase
         self::assertSame(['tool.ffmpeg'], array_map(static fn(HealthIssue $i): string => $i->key, $service->issues()));
     }
 
+    /** The report counts the issues a dismissal hides, so Status never calls them no problem. */
+    public function testTheReportCountsTheDismissedIssues(): void
+    {
+        $dismissals = new InMemoryNoticeRepository();
+        $dismissals->seed(NoticeKind::Health, 'task.failures', '100');
+        $issues = [
+            $this->issue('task.failures', HealthSeverity::Warning, 'A task failed', true, '100'),
+            $this->issue('tool.ffmpeg', HealthSeverity::Warning, 'FFmpeg missing'),
+        ];
+
+        $report = $this->service([$this->check($issues)], $dismissals)->report();
+        self::assertSame(['tool.ffmpeg'], array_map(static fn(HealthIssue $i): string => $i->key, $report->issues));
+        self::assertSame(1, $report->dismissed);
+        self::assertFalse($report->allClear());
+
+        $onlyDismissed = $this->service([$this->check([$issues[0]])], $dismissals)->report();
+        self::assertSame([], $onlyDismissed->issues);
+        self::assertFalse($onlyDismissed->allClear(), 'A dismissed issue is still there.');
+        self::assertTrue($this->service([$this->check([])], $dismissals)->report()->allClear());
+    }
+
     public function testStickyIssuesIgnoreTheLedgerEvenWhenTheKeyMatches(): void
     {
         $dismissals = new InMemoryNoticeRepository();

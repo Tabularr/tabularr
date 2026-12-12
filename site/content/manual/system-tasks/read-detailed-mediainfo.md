@@ -68,7 +68,7 @@ A task you started that leaves files out because their *Detailed MediaInfo* was 
 
 ### A task says it cannot act on a file yet
 
-A task that acts on a file by one of the details a fast read can get wrong checks the file first. {task:edf12298} with an audio codec token is the usual case: a fast read gives DTS for a DTS-HD Master Audio track, so the new name would be wrong.
+A task that acts on a file by one of the details a fast read can get wrong checks the file first. {task:edf12298} with an audio codec token is the usual case: a fast read gives DTS for a DTS-HD Master Audio track, so the new name would be wrong. A run's file filters check the same way: a file that a filter on such a detail would leave out only because of a fast read, such as a filter for DTS-HD Master Audio, is treated as below rather than as excluded by the filter.
 
 - A run a trigger started, such as one your media manager starts after an import, reads the file in detail itself and then acts. When the file is replaced while it is read, the run leaves it out, because the new file's *Detailed MediaInfo* is not read yet.
 - A run you started, and a dry run, leave the file out and say why. Run this task on the file, or try again once the background read has reached it.

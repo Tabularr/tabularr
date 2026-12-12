@@ -24,14 +24,15 @@ final class HealthSeverityTest extends TestCase
     }
 
     /**
-     * The ranks are the two adjacent weights, so a third severity added later has a gap
-     * to land in only by deciding where, which is the point at which someone has to
-     * think about it.
+     * The ranks are adjacent weights, so a severity added later has a gap to land in only by
+     * deciding where, which is the point at which someone has to think about it.
      */
-    public function testTheRanksAreTheTwoAdjacentWeights(): void
+    public function testTheRanksAreAdjacentWeights(): void
     {
-        self::assertSame(2, HealthSeverity::Error->rank());
-        self::assertSame(1, HealthSeverity::Warning->rank());
+        self::assertSame(3, HealthSeverity::Error->rank());
+        self::assertSame(2, HealthSeverity::Warning->rank());
+        self::assertSame(1, HealthSeverity::NotChecked->rank());
+        self::assertSame(0, HealthSeverity::Reminder->rank());
     }
 
     public function testEachSeverityHasItsOwnLabel(): void
@@ -39,6 +40,18 @@ final class HealthSeverityTest extends TestCase
         self::assertSame('Error', HealthSeverity::Error->label());
         self::assertSame('Warning', HealthSeverity::Warning->label());
         self::assertSame('Reminder', HealthSeverity::Reminder->label());
+        self::assertSame('Not checked', HealthSeverity::NotChecked->label());
+    }
+
+    /**
+     * A check that could not read what it looks at knows of no fault, so it is no problem, but
+     * it sorts above a reminder, because what it could not check may be one.
+     */
+    public function testANotCheckedRowIsNoProblemAndSortsAboveAReminder(): void
+    {
+        self::assertFalse(HealthSeverity::NotChecked->isProblem());
+        self::assertGreaterThan(HealthSeverity::Reminder->rank(), HealthSeverity::NotChecked->rank());
+        self::assertLessThan(HealthSeverity::Warning->rank(), HealthSeverity::NotChecked->rank());
     }
 
     /** A reminder sorts below every problem, and it is the one severity that is no problem. */

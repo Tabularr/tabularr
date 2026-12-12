@@ -599,13 +599,15 @@ class SettingsStatusController
      */
     private function renderHealthSection(?array $dismissOutcome = null, ?Result $note = null): string
     {
-        $issues = $this->systemHealth->issues();
+        $report = $this->systemHealth->report();
+        $issues = $report->issues;
         // What the last Update Webhooks did shows until another action says something, so a person
         // who left the page while its apps were asked reads each result when they come back.
         $note ??= $this->webhookPortMove->outcome();
 
         return $this->viewRenderer->render('partials/settings/status/health.php', [
-            'healthIssues'  => $issues,
+            'healthIssues'    => $issues,
+            'healthDismissed' => $report->dismissed,
             'bootErrorPath' => $this->bootErrorLog->path(),
             'bootErrorTail' => $this->bootErrorLog->tail(),
             // Handed over as the raw mtime. DateFormatter takes an int timestamp

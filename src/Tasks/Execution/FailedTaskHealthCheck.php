@@ -68,29 +68,45 @@ final class FailedTaskHealthCheck implements HealthCheck
 
         $noticesResult = $this->notices->all(NoticeKind::Health)->log($this->resultHandler, __METHOD__);
         if ($noticesResult->isFailure()) {
-            return [];
+            return [self::notChecked(self::KEY)];
         }
 
         $dismissals = $noticesResult->getValue();
         $issues = [];
+        // Both items read the same runs, so a read that fails for either gives one row.
+        $notChecked = null;
         foreach (self::CAUSES as $key => $cause) {
             $dismissal = $dismissals[$key] ?? null;
             $issue = $this->issue($key, $cause, $dismissal === null ? 0 : (int) $dismissal->fingerprint);
-            if ($issue !== null) {
-                $issues[] = $issue;
+            if ($issue === null) {
+                continue;
             }
+            if ($issue->severity === HealthSeverity::NotChecked) {
+                $notChecked = $issue;
+                continue;
+            }
+            $issues[] = $issue;
         }
 
-        return $issues;
+        return $notChecked === null ? $issues : [...$issues, $notChecked];
     }
 
-    /** The item for the runs newer than `$sinceId` that failed for `$cause`, or here when it is null. */
+    /** The row that says the failed runs could not be read. */
+    private static function notChecked(string $key): HealthIssue
+    {
+        return HealthIssue::notChecked($key, 'Could not check for failed tasks', 'the record of the task runs', 'a task failed');
+    }
+
+    /**
+     * The item for the runs newer than `$sinceId` that failed for `$cause`, or here when it is null,
+     * and the row of {@see self::notChecked()} when the runs could not be read.
+     */
     private function issue(string $key, ?FailureCause $cause, int $sinceId): ?HealthIssue
     {
         $snapshotResult = $this->jobs->alertableFailureSnapshot($sinceId, $cause)
             ->log($this->resultHandler, __METHOD__);
         if ($snapshotResult->isFailure()) {
-            return null;
+            return self::notChecked(self::KEY);
         }
 
         $snapshot = $snapshotResult->getValue();
