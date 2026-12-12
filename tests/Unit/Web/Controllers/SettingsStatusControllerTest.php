@@ -110,6 +110,7 @@ final class SettingsStatusControllerTest extends TestCase
                 ['key' => 'logs', 'label' => 'Logs', 'path' => $this->root . '/logs', 'sizeLabel' => 'at least 2.00 KB', 'filesLabel' => '1,200 files', 'share' => 100],
                 ['key' => 'temp', 'label' => 'Temp', 'path' => $this->root . '/temp', 'sizeLabel' => '512 B', 'filesLabel' => '1 file', 'share' => 25],
             ]],
+            'directorySizesUnread' => false,
             'healthSectionHtml' => 'partials/settings/status/health.php', 'updateCardHtml' => 'partials/settings/status/update-card.php',
         ];
         self::assertSame([
@@ -128,6 +129,20 @@ final class SettingsStatusControllerTest extends TestCase
             $this->rendered[2][1]['directorySizes'], $this->rendered[2][1]['dbSizeLabel'],
             $this->rendered[2][1]['latestBackupName'], $this->rendered[2][1]['latestBackupAt'],
         ]);
+    }
+
+    /** A folder size report that is there but does not read is not a measurement still to come, and the page is told so. */
+    public function testAReportThatDoesNotReadIsNotAMeasurementToCome(): void
+    {
+        self::assertTrue(is_dir(dirname(DirectorySizeReport::path())) || mkdir(dirname(DirectorySizeReport::path()), 0o777, true));
+        self::assertNotFalse(file_put_contents(DirectorySizeReport::path(), '{not json'));
+        $this->controller()->index(new Request('GET', '/settings/status'));
+        self::assertSame([null, true], [$this->rendered[2][1]['directorySizes'], $this->rendered[2][1]['directorySizesUnread']]);
+
+        unlink(DirectorySizeReport::path());
+        $page = count($this->rendered) + 2;
+        $this->controller()->index(new Request('GET', '/settings/status'));
+        self::assertSame([null, false], [$this->rendered[$page][1]['directorySizes'], $this->rendered[$page][1]['directorySizesUnread']], 'A report never written is a measurement still to come.');
     }
 
     public function testAnEmptyMeasuredDirectoryHasZeroShare(): void

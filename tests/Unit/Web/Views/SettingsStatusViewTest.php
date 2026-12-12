@@ -131,6 +131,19 @@ final class SettingsStatusViewTest extends TestCase
         ));
     }
 
+    /** A folder size report that does not read says so in the Trash tile and under the tiles, as its Not checked row does, and never that nothing was measured yet. */
+    public function testAReportThatDoesNotReadSaysSo(): void
+    {
+        $xpath = $this->xpath($this->renderStatus(extra: ['directorySizesUnread' => true]));
+        $tiles = '//section[@id="storage"]//div[contains(@class, "stat-tile")]';
+
+        self::assertSame('Its size could not be read.', $this->text($xpath, $tiles . '[div[contains(@class, "stat-tile__label")][normalize-space()="Trash"]]/div[contains(@class, "stat-tile__caption")]'));
+        self::assertSame('—', $this->text($xpath, $tiles . '[div[contains(@class, "stat-tile__label")][normalize-space()="Folders measured"]]/div[contains(@class, "stat-tile__value")]'));
+        self::assertStringStartsWith('Tabularr could not read the last measurement of the data folders.', $this->text($xpath, '//section[@id="storage"]//p[contains(@class, "data-table-caption")]'));
+        self::assertSame(0, $this->queryCount($xpath, '//section[@id="storage"]//*[contains(normalize-space(), "Not measured yet")]'));
+        self::assertSame(0, $this->queryCount($xpath, '//section[@id="storage"]//*[normalize-space()="Never"]'));
+    }
+
     public function testTheDirectoryTableDrawsABarAgainstTheLargestDirectory(): void
     {
         $xpath = $this->xpath($this->renderStatus(extra: [
