@@ -8,6 +8,7 @@ use App\Library\EpisodeGuard\HeldEpisode;
 use App\MediaServer\EpisodeOrders\OrderResult;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ShownAs;
+use App\MetadataProvider\EpisodeMap\EpisodeName;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -26,6 +27,22 @@ final class ShownAsTest extends TestCase
         yield 'nothing is known of the file' => [ShownAs::Unknown, null, self::episode('Landfall', '2021-01-01', [])];
         yield 'the server matched it to nothing' => [ShownAs::Unmatched, $deep, new ServerEpisode('1', 1, 1, 'local://1', 'Episode 1')];
         yield 'the order has nothing at the number' => [ShownAs::Unmatched, $deep, null];
+        // Happy Endings: Bo Fight and The Quicksand Girlfriend aired on nights of two episodes.
+        $series = self::keys('Pilot', 'The Quicksand Girlfriend', 'Your Couples Friends & Neighbors', 'Bo Fight', 'Barefoot Pedaler');
+        $quicksand = new HeldEpisode('The Quicksand Girlfriend', ['The Quicksand Girlfriend'], ['2011-04-13'], ['tmdb' => ['770728'], 'tvdb' => ['2922691']], seriesKeys: $series);
+        yield 'an id that agrees beside the name of another episode of the series' => [ShownAs::Unknown, $quicksand, self::episode('Bo Fight', '2011-04-13', ['tvdb' => ['2922691']])];
+        yield 'an id that agrees beside a name in another language' => [ShownAs::Right, $quicksand, self::episode('Die Treibsand-Freundin', '2011-04-13', ['tvdb' => ['2922691']])];
+        yield 'another episode of the series under its own ids' => [ShownAs::Another, $quicksand, self::episode('Bo Fight', '2011-05-18', ['tmdb' => ['770735'], 'tvdb' => ['4093028']])];
+        $neighbors = new HeldEpisode('Your Couples Friends & Neighbors', ['Your Couples Friends & Neighbors'], ['2011-04-20'], ['tmdb' => ['770727']], seriesKeys: $series);
+        yield 'a name spelled otherwise' => [ShownAs::Right, $neighbors, self::episode('Your Couples Friends and Neighbours', '2011-04-20', [])];
+        $bo = new HeldEpisode('Bo Fight', ['Bo Fight'], ['2011-05-18'], ['tmdb' => ['770735']], true, $series);
+        yield "the file's own name is proof on a night of two episodes" => [ShownAs::Another, $bo, self::episode('Barefoot Pedaler', '2011-05-18', ['tmdb' => ['770736']])];
+    }
+
+    /** @return array<string, true> */
+    private static function keys(string ...$names): array
+    {
+        return array_fill_keys(array_map(static fn(string $name): string => EpisodeName::read($name)->key, $names), true);
     }
 
     #[DataProvider('shown')]

@@ -80,7 +80,7 @@ The second step lists the series to set, each with its new order, its libraries,
 
 ### Why do I need to save watch history?
 
-Often you don't. An order that keeps every episode in its season leaves watch history as it is: Plex moves each file's watched mark, play count, resume position, and rating along with the file, so nothing is lost, and the dialog says "Watch history stays as it is, because no file becomes a different episode." instead of offering *Preserve Watch History for This Series*.
+Often you don't. An order that keeps every episode in its season leaves watch history as it is: Plex moves each file's watched mark, play count, resume position, and rating along with the file, so nothing is lost, and the dialog says "Watch history stays as it is, because each file keeps its own watch marks." instead of offering *Preserve Watch History for This Series*.
 
 Two kinds of change can move watch history, and for them the dialog offers *Preserve Watch History for This Series*, checked.
 

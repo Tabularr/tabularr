@@ -2636,6 +2636,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Set Episode Order never calls a file right when the server will show another episode.** Where
+  a file's own name names its episode and Sonarr numbers another, as in a series whose files carry the
+  Blu-ray order's numbers, the window named Sonarr's episode under *File Holds* and counted both
+  episodes as right, so a change said *Stays right* for files that it showed as other episodes. It now
+  reads what a file holds the way the Episode Matching cards do, so it counts the same files wrong
+  that a card counts after the change. A provider's ID no longer proves a file right when the episode
+  name the server shows is that of another episode of the series. When no watch marks move, the window
+  says that each file keeps its own watch marks, rather than that no file becomes a different episode.
 - **UI — A media server's cell on an Episode Matching card says what Set Episode Order read.** After
   Set Episode Order in Media Servers read a series, the cell of the order the server shows it in
   said *Not read yet* until the next sync. It now counts from that read, as *All correct*, *N wrong*,

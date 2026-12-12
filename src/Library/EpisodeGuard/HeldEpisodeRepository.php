@@ -18,11 +18,15 @@ use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\MediaManager\MediaManagerWinningRow;
+use App\MetadataProvider\EpisodeMap\EpisodeName;
+use App\MetadataProvider\EpisodeMap\EpisodeProof;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 
 /**
  * Reads which episodes the files of a series hold, from the media manager and the episode map. The
- * merged name is no evidence, because a media server may have given it.
+ * merged name is no evidence, because a media server may have given it. It reads them by the rules
+ * the wrong episode guard reads them by, {@see ShownEpisodeRepository::suspects()}, so Set Episode
+ * Order judges a file as the guard does once the order is set.
  */
 class HeldEpisodeRepository
 {
@@ -75,7 +79,9 @@ class HeldEpisodeRepository
     }
 
     /**
-     * The episodes of each live file of a series, in the file's order.
+     * The episodes of each live file of a series, in the file's order. Where the file's own name
+     * names its episode and Sonarr's names another, Sonarr's name and date are of that other
+     * episode, so they are left out, as the guard leaves them out.
      *
      * @return Result<array<string, list<HeldEpisode>>> by path
      */
@@ -102,16 +108,23 @@ class HeldEpisodeRepository
         if ($known->isFailure()) {
             return $known;
         }
+        $seriesKeys = $this->seriesKeys($titleId);
+        if ($seriesKeys->isFailure()) {
+            return $seriesKeys;
+        }
         $held = [];
         foreach ($files->getValue() as $row) {
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
-            $of = $known->getValue()[$entryId] ?? ['names' => [], 'dates' => [], 'ids' => []];
-            $names = self::filled([RowCast::string($row['manager_name'] ?? null), ...$of['names']]);
+            $of = $known->getValue()[$entryId] ?? ['names' => [], 'dates' => [], 'ids' => [], 'sonarrDiffers' => false];
+            $manager = $of['sonarrDiffers'] ? ['name' => '', 'date' => ''] : ['name' => RowCast::string($row['manager_name'] ?? null), 'date' => RowCast::string($row['release_date'] ?? null)];
+            $names = self::filled([$manager['name'], ...$of['names']]);
             $held[RowCast::string($row['file_path'] ?? null)][] = new HeldEpisode(
                 $names[0] ?? '',
                 $names,
-                self::filled([RowCast::string($row['release_date'] ?? null), ...$of['dates']]),
+                self::filled([$manager['date'], ...$of['dates']]),
                 array_map(self::filled(...), $of['ids']),
+                $of['sonarrDiffers'],
+                $seriesKeys->getValue(),
             );
         }
 
@@ -119,31 +132,35 @@ class HeldEpisodeRepository
     }
 
     /**
-     * What the providers hold of each episode the map is sure of.
+     * What the providers hold of each episode the map knows a file holds, by the guard's rule
+     * {@see ShownEpisodeRepository::KNOWN}: the names and dates of every episode a match names, its
+     * ids, and whether a match says Sonarr names another episode than the file's own name.
      *
-     * @return Result<array<int, array{names: list<string>, dates: list<string>, ids: array<string, list<string>>}>> by entry
+     * @return Result<array<int, array{names: list<string>, dates: list<string>, ids: array<string, list<string>>, sonarrDiffers: bool}>> by entry
      */
     private function known(int $titleId): Result
     {
         $rows = $this->runner->fetchAll(
-            "SELECT m.media_entry_id, m.service, m.provider_id, m.provider_ids_json, e.name, e.air_date
+            'SELECT m.media_entry_id, m.service, m.provider_id, m.provider_ids_json, m.proofs_json, e.name, e.air_date
                FROM media_entries me
-               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.joined = 1 AND m.state IN ('sure', 'person') AND m.provider_id IS NOT NULL
-               LEFT JOIN metadataprovider_entries e ON e.media_title_id = me.media_title_id AND e.service = m.service AND e.provider_id = m.provider_id
-              WHERE me.media_title_id = :title_id",
-            [':title_id' => [$titleId, SQLITE3_INTEGER]],
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.provider_id IS NOT NULL AND ' . ShownEpisodeRepository::KNOWN . '
+               LEFT JOIN metadataprovider_entries e ON e.media_title_id = me.media_title_id AND e.service = m.service
+                    AND e.provider_id IN (SELECT ids.value FROM json_each(COALESCE(m.provider_ids_json, json_array(m.provider_id))) ids)
+              WHERE me.media_title_id = :title_id',
+            [':title_id' => [$titleId, SQLITE3_INTEGER]] + ShownEpisodeRepository::knownBindings(),
             'known episodes of a series',
             LogCategory::forClass(self::class),
         );
         if ($rows->isFailure()) {
             return $rows;
         }
+        $differs = '"' . EpisodeProof::SonarrDiffers->label() . '"';
         $known = [];
         foreach ($rows->getValue() as $row) {
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
             $scheme = $this->titles->forType(RowCast::string($row['service'] ?? null))?->idScheme()->value ?? '';
             $more = Json::decodeArrayOrEmpty(RowCast::string($row['provider_ids_json'] ?? null));
-            $known[$entryId] ??= ['names' => [], 'dates' => [], 'ids' => []];
+            $known[$entryId] ??= ['names' => [], 'dates' => [], 'ids' => [], 'sonarrDiffers' => false];
             $known[$entryId]['names'][] = RowCast::string($row['name'] ?? null);
             $known[$entryId]['dates'][] = RowCast::string($row['air_date'] ?? null);
             $known[$entryId]['ids'][$scheme] = [
@@ -151,9 +168,37 @@ class HeldEpisodeRepository
                 RowCast::string($row['provider_id'] ?? null),
                 ...array_values(array_map(strval(...), array_filter($more, is_scalar(...)))),
             ];
+            $known[$entryId]['sonarrDiffers'] = $known[$entryId]['sonarrDiffers'] || str_contains(RowCast::string($row['proofs_json'] ?? null), $differs);
         }
 
         return Result::successWithArray($known, '', LogLevel::Debug);
+    }
+
+    /**
+     * The keys of the names the providers give the episodes of a series, {@see HeldEpisode::$seriesKeys}.
+     *
+     * @return Result<array<string, true>>
+     */
+    private function seriesKeys(int $titleId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            "SELECT DISTINCT name FROM metadataprovider_entries WHERE media_title_id = :title_id AND name IS NOT NULL AND name <> ''",
+            [':title_id' => [$titleId, SQLITE3_INTEGER]],
+            'episode names of a series',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $keys = [];
+        foreach ($rows->getValue() as $row) {
+            $name = EpisodeName::read(RowCast::string($row['name'] ?? null));
+            if (!$name->generic && $name->key !== '') {
+                $keys[$name->key] = true;
+            }
+        }
+
+        return Result::successWithArray($keys, '', LogLevel::Debug);
     }
 
     /**
