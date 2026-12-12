@@ -552,6 +552,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — A file named for another episode than the one Sonarr has it under waits for you to
+  check it.** Sonarr names a file when it imports it and never renames it on its own, so such a name
+  is out of date or Sonarr has the file under the wrong episode, and only watching the file tells
+  which. Its match is never Sure until you choose its episode in Compare Episodes, and until then the
+  Episode Matching card and Set Episode Order in Media Servers count the file as not known.
+- **UI — An Episode Matching card warns of files named for other episodes than Sonarr has them
+  under.** Compare Episodes beside the warning opens on those files under Named Otherwise, where each
+  file has a Play button and its list starts with the episode its file name names and Sonarr's
+  episode.
 - **Connections — A sync that would release every title of a connection releases none.** When
   Sonarr, Radarr, or Lidarr lists none of the titles Tabularr holds for it, as after a wrong path
   mapping, Tabularr keeps all of them as managed by that connection and says why in the log and on
