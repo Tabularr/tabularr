@@ -78,7 +78,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
         'src/MediaProcessing/Subtitles/Downloads/SubtitleDownloadRepository.php' => [1, self::OWN_WORK],
         'src/MediaServer/EpisodeOrders/KeptOrderRepository.php' => [1, 'It reads when the one connection a card names last stored the series, to tell whether a kept read of Set Episode Order is newer, and the card asks only for a connection in use.'],
         'src/MediaServer/EpisodeOrders/OrderChangeRepository.php' => [1, self::WRITE_BACK],
-        'src/MediaServer/EpisodeOrders/OrderTargetRepository.php' => [4, self::WRITE_BACK],
+        'src/MediaServer/EpisodeOrders/OrderTargetRepository.php' => [5, self::WRITE_BACK],
         'src/MediaServer/MetadataLocks/FieldLockRepository.php' => [2, self::WRITE_BACK],
         'src/MediaServer/MetadataLocks/LockTargetRepository.php' => [3, self::WRITE_BACK],
         'src/MediaServer/NfoReads/NfoReadServers.php' => [1, self::WRITE_BACK],

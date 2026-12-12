@@ -252,6 +252,8 @@ final class ViewEchoScanner
         'MediaViewIcon::html' => \App\Web\Presenters\MediaViewIcon::class,
         // A name's mark escapes the one name it is given inside a fixed span.
         'OptionName::html' => \App\Web\Presenters\OptionName::class,
+        // A list of names marks and isolates each name as ViewEscape::name() does, joined by fixed words.
+        'OptionName::names' => \App\Web\Presenters\OptionName::class,
         // A text's marks escape the text around each mark and the name inside it.
         'OptionName::keepMarks' => \App\Web\Presenters\OptionName::class,
         // A flag's image escapes its glyph as the alt text, its source, and its title.

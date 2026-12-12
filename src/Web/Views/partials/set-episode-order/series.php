@@ -136,7 +136,7 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
         <?php // Each server is a connected app's name, so it is set as one.?>
         <?= Callout::html(
             ViewEscape::escape('Setting this order empties the .plexmatch file Tabularr wrote for this series. ')
-            . ListWords::joined(array_map(static fn(string $reader): string => '<span class="option-name">' . ViewEscape::name($reader) . '</span>', $readers))
+            . OptionName::names($readers)
             . ViewEscape::escape(' ' . (count($readers) === 1 ? 'reads' : 'read') . ' the same folder, so ' . (count($readers) === 1 ? 'it then shows ' : 'they then show ')
             . CountFormatter::withNoun($hintsElsewhere['files'], 'file', 'files') . ' as the wrong episode.'),
             CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-set-order-hints-elsewhere' => true]) ?>

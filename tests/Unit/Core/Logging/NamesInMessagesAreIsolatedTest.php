@@ -49,7 +49,7 @@ final class NamesInMessagesAreIsolatedTest extends TestCase
         'MetadataProvider/EpisodeOrders/EpisodeOrderFetch.php $label' => 'The name of a kind of metadata provider, such as TMDB.',
         'Tasks/System/MediaServerSyncSystemTask.php $label' => 'The name of a kind of media server, such as Plex.',
         'Connections/Jellyfin/EpisodeOrders/JellyfinFamilyShowOrders.php $label' => 'The name of a kind of media server, Jellyfin or Emby.',
-        'MediaServer/EpisodeOrders/EpisodeOrderRunner.php $server->typeLabel()' => 'The name of a kind of media server, such as Jellyfin.',
+        'MediaServer/EpisodeOrders/EpisodeOrderRunner.php $server->name()' => 'OrderServer::name() writes the connection\'s name with LogText::name().',
         'MediaServer/EpisodeOrders/OrderTargetRepository.php $label' => 'The name of a kind of media server, such as Jellyfin.',
         'Tasks/System/UpdateLibraryStatisticsSystemTask.php $label' => 'Words that already hold the library\'s name through LogText::name().',
     ];
