@@ -99,6 +99,8 @@ Putting marks back needs *Allow Writing Watch History* on the Plex connection. W
 
 Plex keeps a single order for a series across the whole server. Setting it in one library sets it in the other too, and the dialog names both, each on a line of its own in the *Libraries* column, where a long name is shortened and its whole name shows when you point at it. The two libraries share watched marks, and the marks in the second one sit on the wrong episodes until Plex has refreshed the series there, so the task asks for that refresh, and the reads after 1, 5, and 15 minutes see it end. A file Plex matched to nothing has separate marks in each library. Once the order matches it, both libraries show the same mark.
 
+Setting an order in Plex empties the `.plexmatch` file that {task:1708a5da} wrote for the series. When another Plex server you connected reads the same folder, the dialog names that server and says how many files it then shows as the wrong episode.
+
 The counts above the list count each file once when both libraries hold it, as two libraries over one folder do, so they match the filters, which count the library chosen under *Library*. Libraries that hold files of their own are counted apart, and each count names its library, such as "4 stay right in Series KIDS".
 
 ### Undo
@@ -152,7 +154,7 @@ A Plex server only answers in the order a series follows now. Which episodes ano
 
 <!-- task:skips 79e7bc1a -->
 
-A series whose order the server does not offer is left out, and so is one that Plex matched to nothing or holds as two different shows. The closing line names the first three for each reason and counts the rest, and the run's log names every one. A series that {task:3b3ffe32} or a .plexmatch task is working on is left out, and so is one whose watch history is being put back. *Pin to TVDB* leaves out a series with an order of its own, one that follows TMDB today, and one whose libraries follow different orders.
+A series whose order the server does not offer is left out, and so is one that Plex matched to nothing or holds as two different shows, and one that the server now matches to another show because someone matched it again after Tabularr last read the server. The closing line names the first three for each reason and counts the rest, and the run's log names every one. A series that {task:3b3ffe32} or a .plexmatch task is working on is left out, and so is one whose watch history is being put back. *Pin to TVDB* leaves out a series with an order of its own, one that follows TMDB today, and one whose libraries follow different orders.
 
 ## What overrides it
 
