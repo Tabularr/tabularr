@@ -298,6 +298,13 @@ draws with, so they stay even though no table row uses them. Grid Lines sets
 Folder Row Style sets `data-folder-row-style`, which changes a folder row's text and band. The
 grid reads its colors again when either flag changes, without fetching any rows.
 
+A cell whose text runs past its right edge ends with an ellipsis, as `text-overflow: ellipsis`
+ends a table cell. `drawLayout()` asks `layoutCut()` whether the text is cut, and cuts the text
+run that the ellipsis falls in so the ellipsis fits after it, even where that run's text would
+fit, and draws nothing after it. Where not one letter of that run fits beside the ellipsis, as
+when the edge falls on the divider between two values of a track column, the ellipsis stands
+alone after the text before it, so a cut cell never reads as whole.
+
 A number a style draws as a shape is one element, as
 [PRESET_TEMPLATES.md](PRESET_TEMPLATES.md#number-display) describes. `app/grid-shapes` draws it. Its
 level and its color are read off the element and left out of its path, so a page of different
