@@ -61,9 +61,9 @@ final readonly class EpisodeOrderReviewRow
      * @param string $plexmatchOff Why the last run of Write .plexmatch Files found no line for the series, in
      *                             the words of the run's row, while nothing it planned from changed since,
      *                             which turns the .plexmatch panel's button off, '' to leave it on.
-     * @param list<int> $keptReads The connections of the media servers whose only read of the series is the one
-     *                             Set Episode Order in Media Servers kept, because no sync stored what they show of
-     *                             its episodes, so their cells count from that read.
+     * @param list<int> $keptReads The connections of the media servers that hold a read of the series Set Episode
+     *                             Order in Media Servers kept, whose cells ask for its count, which takes the place
+     *                             of the sync's where the kept read is newer.
      */
     public function __construct(
         public int $titleId,
@@ -332,7 +332,7 @@ final readonly class EpisodeOrderReviewRow
         $lines = [];
         foreach ($this->servers as $shows) {
             $specials = $shows->wrongSpecialsAlone();
-            if (($shows->wrong() === 0 || isset($celled[$shows->connectionId])) && !$specials) {
+            if (($shows->allCorrect() || isset($celled[$shows->connectionId])) && !$specials) {
                 continue;
             }
             $server = array_find($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== '' && $user->connectionId === $shows->connectionId);
@@ -589,26 +589,27 @@ final readonly class EpisodeOrderReviewRow
      * holds no read of says Not read yet. Each value holds non-breaking spaces, so a number never
      * stands apart from its word and no value wraps inside itself, except that the specials' value
      * wraps before "wrong", because "1 special wrong" is wider than the column and would otherwise
-     * break inside a word. A server whose only read of the series is the one Set Episode Order kept
-     * says `kept`, and its cell asks for the count of that read as the card is drawn.
+     * break inside a word. A server that holds a read of the series Set Episode Order kept says
+     * `kept`, and its cell asks for the count of that read as the card is drawn, which takes the
+     * place of the count a sync stored, or of Not read yet where no sync did, where it is newer.
      *
      * @return array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}
      */
     private function serverCell(EpisodeOrderUser $server): array
     {
         $shows = array_find($this->servers, static fn(EpisodeServerShows $one): bool => $one->connectionId === $server->connectionId);
-        if ($shows === null && in_array($server->connectionId, $this->keptReads, true) && $server->connectionKey !== '') {
-            // No sync stored what the server shows of the episodes, so the cell asks for the count of the read Set Episode Order kept.
-            return ['values' => [], 'connection' => $server->connectionKey, 'type' => $server->typeLabel, 'wrong' => false, 'kept' => true];
-        }
+        $cell = self::shownCell($shows, $server->connectionKey, $server->typeLabel);
 
-        return self::shownCell($shows, $server->connectionKey, $server->typeLabel);
+        // The cell shows the sync's count until the kept read's arrives, which takes its place only where the kept read is newer.
+        return in_array($server->connectionId, $this->keptReads, true) && $server->connectionKey !== '' ? ['connection' => $server->connectionKey, 'kept' => true] + $cell : $cell;
     }
 
     /**
      * The cell of a media server on the row of the order it shows the series in, from what it shows
-     * of the series' files: how many it shows as the wrong episode and as none, each on a line of its
-     * own, or All correct, or Not read yet where Tabularr holds no read of the series there.
+     * of the series' files: how many it shows as the wrong episode, how many are missing because it
+     * shows them as no episode or holds no episode of them, and how many it shows as an episode
+     * Tabularr cannot tell, each on a line of its own. All correct stands only where it shows every
+     * file right, and Not read yet where Tabularr holds no read of the series there.
      *
      * @return array{values: list<string>, connection: string, type: string, wrong: bool}
      */
@@ -622,15 +623,11 @@ final readonly class EpisodeOrderReviewRow
             // The column is narrow, so "wrong" goes to a line of its own rather than break a word.
             return ['values' => [CountFormatter::format($shows->specials) . self::NBSP . CountFormatter::noun($shows->specials, 'special', 'specials') . ' wrong'], 'connection' => '', 'type' => '', 'wrong' => false];
         }
-        if ($shows->wrong() === 0) {
+        if ($shows->allCorrect()) {
             return $plain(self::ALL_CORRECT);
         }
-        $values = array_values(array_filter([
-            $shows->another > 0 ? CountFormatter::format($shows->another) . self::NBSP . 'wrong' : '',
-            $shows->unmatched > 0 ? CountFormatter::format($shows->unmatched) . self::NBSP . 'missing' : '',
-        ], static fn(string $value): bool => $value !== ''));
 
-        return ['values' => $values, 'connection' => $connectionKey, 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : $typeLabel, 'wrong' => true];
+        return ['values' => $shows->problemValues(), 'connection' => $connectionKey, 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : $typeLabel, 'wrong' => true];
     }
 
     /**
@@ -730,6 +727,20 @@ final readonly class EpisodeOrderReviewRow
         $line = $this->lines[$index] ?? null;
 
         return $line === null ? '' : $line->service . '|' . $line->value;
+    }
+
+    /**
+     * The same row with what each media server shows replaced by the count of the read Set Episode
+     * Order kept, where one was counted, so the card's cells and panels read that one count, and no
+     * cell asks for it again.
+     *
+     * @param array<int, EpisodeServerShows> $kept By connection.
+     */
+    public function withKeptShows(array $kept): self
+    {
+        $servers = array_values(array_filter($this->servers, static fn(EpisodeServerShows $shows): bool => !isset($kept[$shows->connectionId])));
+
+        return clone($this, ['servers' => [...$servers, ...array_values($kept)], 'keptReads' => []]);
     }
 
     /**

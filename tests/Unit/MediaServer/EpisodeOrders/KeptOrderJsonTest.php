@@ -26,7 +26,7 @@ final class KeptOrderJsonTest extends TestCase
         ];
         $episodes = [
             '900' => [new ServerEpisode('5101', 1, 1, 'plex://a', 'Pilot', '2019-01-02', ['tvdb' => ['11', '12']], ['/data/Some Show/S01E01.mkv', '/data/Some Show/S01E01.part2.mkv'])],
-            '901' => [new ServerEpisode('6101', 0, 3, 'local://6101', 'Episode 3 ünïcode "quoted"')],
+            '901' => [new ServerEpisode('6101', 0, 3, 'local://6101', 'Episode 3 ünïcode "quoted"'), new ServerEpisode('jf-1', 4, 1, 'local://jf-1', 'Swimming', null, ['imdb' => ['tt6806392']], [], true)],
         ];
         $read = new KeptOrderRead('server-a', 1_764_000_000, $shows, $episodes);
 

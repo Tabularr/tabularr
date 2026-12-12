@@ -107,7 +107,7 @@ Plex keeps what you watched by the episode, and a file that moves to another num
 
 <!-- task:skips 1708a5da -->
 
-A file that holds two episodes gets no line, because a line can name only one, and Plex shows it as before. Neither does a file whose episode Tabularr is not sure of, nor one whose number another file already has, because Plex takes two files at one number for two versions of one episode. The result says how many got none. When no file of a series gets a line, the task writes no file for it, and the row of the series says why in one sentence, such as that each number a line would give belongs to another file, which Plex shows right or which gets no line itself. The *Write .plexmatch Files* button on the series' card under *Episode Matching* then stays off with that sentence as its tooltip, until a sync of the Plex server changes what Plex shows of the series or you say which episode a file holds.
+A file that holds two episodes gets no line, because a line can name only one, and Plex shows it as before. Neither does a file whose episode Tabularr is not sure of, nor one whose number another file already has, because Plex takes two files at one number for two versions of one episode. The result says how many got none. When no file of a series gets a line, the task writes no file for it, and the row of the series says why in one sentence, such as "No .plexmatch file was written, because each line would give a file an episode number that another file already has". The *Write .plexmatch Files* button on the series' card under *Episode Matching* then stays off with that sentence as its tooltip, until a sync of the Plex server changes what Plex shows of the series or you say which episode a file holds.
 
 ## What overrides it
 

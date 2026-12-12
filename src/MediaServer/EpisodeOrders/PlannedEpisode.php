@@ -44,11 +44,14 @@ final readonly class PlannedEpisode
         $this->result = OrderResult::of($this->shownNow, $this->shownThen);
     }
 
-    /** Whether the server shows another episode for it afterward, which is not known for a file {@see $unlisted} names. */
+    /**
+     * Whether the server shows another episode for it afterward, which is not known for a file
+     * {@see $unlisted} names. It is the episode it shows now where {@see ServerEpisode::isSameAs()}
+     * says so, as the follow-up read after the change judges it.
+     */
     public function changes(): bool
     {
-        return !$this->unlisted
-            && ($this->then !== null && $this->then->matched() ? $this->then->guid : '') !== ($this->now->matched() ? $this->now->guid : '');
+        return !$this->unlisted && !$this->now->isSameAs($this->then);
     }
 
     /** Whether its watch marks move or another file's join them. */

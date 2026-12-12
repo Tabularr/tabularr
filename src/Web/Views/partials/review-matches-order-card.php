@@ -230,7 +230,8 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                                 <?= Badge::open(BadgeTone::Neutral, attributes: ['data-order-waiting' => true]) . Spinner::html() . 'Working' . Badge::close() ?>
                             <?php elseif ($panel->state !== EpisodeOrderReach::ACTION): ?>
                                 <?php if ($panel->action !== EpisodeOrderWayAction::FetchOrders): ?>
-                                    <?= Badge::html($panel->stateWords(), match ($panel->state) { EpisodeOrderReach::NOT_NEEDED, EpisodeOrderReach::NOT_YET, EpisodeOrderReach::IN_USE => BadgeTone::Neutral, default => BadgeTone::Info }) ?>
+                                    <?php // A server's chip that counts files it does not show right is orange, as the count in the season table's cell is.?>
+                                    <?= Badge::html($panel->stateWords(), match ($panel->state) { EpisodeOrderReach::NOT_NEEDED, EpisodeOrderReach::NOT_YET, EpisodeOrderReach::NOT_READ => BadgeTone::Neutral, EpisodeOrderReach::IN_USE => BadgeTone::Warning, default => BadgeTone::Info }) ?>
                                 <?php endif; ?>
                             <?php endif; ?>
                             <?php $tabularrPanel = $panel->place === EpisodeOrderReach::TABULARR; ?>

@@ -147,7 +147,9 @@ final class EpisodeOrderPlanner
      * What the server shows of each file of the series now, beside the episode Tabularr knows the file
      * holds, in no order: each episode the server shows, as a plan that lists no order, so only its
      * `shownNow` says anything. It reads the server's episodes of each library and no listing of an
-     * order, so a kept read answers it whatever order the dialog drew the series in.
+     * order, so a kept read answers it whatever order the dialog drew the series in. Each file of the
+     * series on disk that no episode of the server holds, a special left out, is counted as not held,
+     * because the server shows no episode for it.
      *
      * @param non-empty-list<ServerShow> $shows
      * @return Result<EpisodeOrderPlan>
@@ -156,20 +158,31 @@ final class EpisodeOrderPlanner
     {
         $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         $planned = [];
+        $onDisk = [];
+        $onServer = [];
         foreach ($shows as $show) {
             $episodes = $server->orders->episodes($server->connection, $server->baseUrl, $show);
             if ($episodes->isFailure()) {
                 return $episodes;
             }
             $paths = array_merge(...array_map(static fn(ServerEpisode $episode): array => $episode->paths, $episodes->getValue()));
-            $held = $this->held->atPaths(array_values(array_unique(array_map(PathNormalizer::normalize(...), array_filter(array_map($mapper->toLocal(...), $paths), is_string(...))))));
+            $local = array_values(array_unique(array_map(PathNormalizer::normalize(...), array_filter(array_map($mapper->toLocal(...), $paths), is_string(...)))));
+            $held = $this->held->atPaths($local);
             if ($held->isFailure()) {
                 return $held;
             }
+            // The held episodes are of every file of the series, so the files on disk are their paths.
+            $onDisk += $held->getValue();
+            $onServer += array_fill_keys($local, true);
             $planned[$show->remoteId] = self::planned($episodes->getValue(), [], $held->getValue(), $mapper, false, $show->numbersByFile);
         }
+        $notHeld = 0;
+        foreach ($onDisk as $path => $episodes) {
+            $special = $episodes !== [] && array_all($episodes, static fn(HeldEpisode $episode): bool => $episode->season === 0);
+            $notHeld += $special || isset($onServer[PathNormalizer::normalize((string) $path)]) ? 0 : 1;
+        }
 
-        return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, '', $planned), '', LogLevel::Debug);
+        return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, '', $planned, notHeld: $notHeld), '', LogLevel::Debug);
     }
 
     /**

@@ -14,6 +14,7 @@ final readonly class HeldEpisode
      * @param list<string> $names Its known names, the media manager's first.
      * @param list<string> $dates Its known dates.
      * @param array<string, list<string>> $ids The provider ids the episode map is sure of, by scheme.
+     * @param int|null $season The season Tabularr numbers it in, 0 for a special, null where not read.
      * @param bool $titleNamed Whether the file's own name names the episode where Sonarr's names another,
      *                         so Sonarr's name and date are not among its own and its name alone is proof.
      * @param array<string, true> $seriesKeys The keys of the names of every episode of its series,
@@ -25,6 +26,7 @@ final readonly class HeldEpisode
         public array $names,
         public array $dates,
         public array $ids,
+        public ?int $season = null,
         public bool $titleNamed = false,
         public array $seriesKeys = [],
     ) {}

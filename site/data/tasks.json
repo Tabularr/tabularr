@@ -2228,12 +2228,8 @@
                     "when": "No file has a sure episode at another number, so a file would hold no line. The details say why."
                 },
                 {
-                    "reason": "No .plexmatch file was written. Each number a line would give belongs to another file, which keeps its own number",
-                    "when": "Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it. Plex takes two files at one number for two versions of one episode."
-                },
-                {
-                    "reason": "No .plexmatch file was written. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself",
-                    "when": "Each file Plex shows as the wrong episode would take the episode number of another file, which Plex already shows right or which gets no line itself. Plex takes two files at one number for two versions of one episode."
+                    "reason": "No .plexmatch file was written, because each line would give a file an episode number that another file already has",
+                    "when": "Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it, because Plex already shows it right, or because it gets no line itself. Plex takes two files at one number for two versions of one episode."
                 },
                 {
                     "reason": "No .plexmatch file was written. Each file that is not right by its file name has no sure episode in {order}",
@@ -10894,12 +10890,8 @@
                     "when": "No file has a sure episode at another number, so a file would hold no line. The details say why."
                 },
                 {
-                    "reason": "No .plexmatch file was written. Each number a line would give belongs to another file, which keeps its own number",
-                    "when": "Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it. Plex takes two files at one number for two versions of one episode."
-                },
-                {
-                    "reason": "No .plexmatch file was written. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself",
-                    "when": "Each file Plex shows as the wrong episode would take the episode number of another file, which Plex already shows right or which gets no line itself. Plex takes two files at one number for two versions of one episode."
+                    "reason": "No .plexmatch file was written, because each line would give a file an episode number that another file already has",
+                    "when": "Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it, because Plex already shows it right, or because it gets no line itself. Plex takes two files at one number for two versions of one episode."
                 },
                 {
                     "reason": "No .plexmatch file was written. Each file that is not right by its file name has no sure episode in {order}",
