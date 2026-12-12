@@ -56,7 +56,9 @@ The topbar badge and Settings → Status → Health render that list.
 
 A check lives in the domain it inspects, beside the code it watches, and the composition
 root hands the service the full list. `HealthCheckInventoryTest` fails a check the list does
-not hold, and a check with no test beside it.
+not hold, a check with no test beside it, and a check whose test never watches it answer a
+failed read with its Not checked row through `AssertsNotChecked`, unless the check is named in
+the test's list of checks that read nothing that can fail, with the reason.
 
 A check runs on the request path behind the badge, so it is cheap and never throws.
 
