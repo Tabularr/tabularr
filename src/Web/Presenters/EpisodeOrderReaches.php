@@ -426,7 +426,7 @@ final class EpisodeOrderReaches
             return self::plexmatchFits($row, $card, $facts, $panel);
         }
         if ($line->waitsForAPerson()) {
-            return $panel(EpisodeOrderReach::NOT_KNOWN, self::WAITS_FOR_A_PERSON);
+            return $panel(EpisodeOrderReach::NOT_KNOWN, self::waitsForAPerson($row, $line));
         }
         if ($facts->ordersDiffer) {
             return $panel(EpisodeOrderReach::NOT_POSSIBLE, self::LIBRARIES_DIFFER);
@@ -505,7 +505,7 @@ final class EpisodeOrderReaches
             return $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
         }
         if ($line->waitsForAPerson()) {
-            return $panel(EpisodeOrderReach::NOT_KNOWN, self::WAITS_FOR_A_PERSON);
+            return $panel(EpisodeOrderReach::NOT_KNOWN, self::waitsForAPerson($row, $line));
         }
         if ($row->managedBy !== '') {
             // The rename stays in view, turned off, with what a person does in Sonarr to turn it on, which Tabularr never does for them.
@@ -587,6 +587,15 @@ final class EpisodeOrderReaches
         return array_values(array_unique($names));
     }
 
+    /**
+     * Why a panel says Not known while files of the order wait for a person, or '' where the card's
+     * note above the table says so already, {@see EpisodeOrderReviewRow::noteSaysFilesWait()}.
+     */
+    private static function waitsForAPerson(EpisodeOrderReviewRow $row, EpisodeOrderLine $line): string
+    {
+        return $row->noteSaysFilesWait($line) ? '' : self::WAITS_FOR_A_PERSON;
+    }
+
     private static function provider(EpisodeOrderReviewRow $row, EpisodeOrderLine $line, bool $tvdb): EpisodeOrderReach
     {
         $name = $line->provider;
@@ -598,7 +607,7 @@ final class EpisodeOrderReaches
             return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
         }
         if ($line->waitsForAPerson()) {
-            return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_KNOWN, self::WAITS_FOR_A_PERSON);
+            return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_KNOWN, self::waitsForAPerson($row, $line));
         }
         if ($tvdb) {
             return $row->tvdbUrl === ''

@@ -32,6 +32,10 @@ final readonly class HeldEpisode
      *                         or {@see BY_NUMBER}, or '' where a match proves it, by the rule of
      *                         {@see ShownEpisodeRepository::PROVED}. Set Episode Order numbers by
      *                         such a file as it is, and only the cell and its dialog count it as not known.
+     * @param array<string, list<string>> $provedIds The provider ids of the matches that prove the
+     *                                               episode, by scheme, which {@see whyNotKnown()} compares.
+     * @param array<string, string> $whyNot Why the match of each other scheme proves nothing, {@see TO_CHECK}
+     *                                      or {@see BY_NUMBER}, by scheme.
      */
     public function __construct(
         public string $name,
@@ -43,7 +47,41 @@ final readonly class HeldEpisode
         public array $seriesKeys = [],
         public array $disputed = [],
         public string $unproved = '',
+        public array $provedIds = [],
+        public array $whyNot = [],
     ) {}
+
+    /**
+     * Why Tabularr cannot tell whether a media server that shows these provider ids for the file
+     * shows it as the right episode, or null where it can, by the rule of a server's cell,
+     * {@see ShownEpisodeRepository::shownKnown()}: the server shows the id a proved match of that
+     * provider names. Where it shows only ids of providers whose matches prove nothing, the reason
+     * is theirs, {@see TO_CHECK} before {@see BY_NUMBER}. Where it shows another episode of a proved
+     * provider, or no provider's id, the reason is the file's own, which is '' where a match proves
+     * the episode, so the server tells too little.
+     *
+     * @param array<string, list<string>> $shownIds The ids the server shows, by scheme.
+     */
+    public function whyNotKnown(array $shownIds): ?string
+    {
+        foreach ($this->provedIds as $scheme => $ids) {
+            if (array_intersect($shownIds[$scheme] ?? [], $ids) !== []) {
+                return null;
+            }
+        }
+        $whys = [];
+        foreach ($shownIds as $scheme => $ids) {
+            if ($ids !== [] && isset($this->whyNot[$scheme])) {
+                $whys[] = $this->whyNot[$scheme];
+            }
+        }
+
+        return match (true) {
+            in_array(self::TO_CHECK, $whys, true)  => self::TO_CHECK,
+            in_array(self::BY_NUMBER, $whys, true) => self::BY_NUMBER,
+            default                                => $this->unproved,
+        };
+    }
 
     /**
      * Whether a name a server shows is the name of an episode of the series. A name that does not

@@ -14,6 +14,7 @@ use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
 use App\MediaServer\EpisodeOrders\KeptOrderRead;
@@ -362,12 +363,13 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         $html = $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']))->getBody();
 
-        self::assertStringContainsString('>Files Plex Shows Wrong<', $html);
+        self::assertStringContainsString('>Files Plex Shows Wrong or Tabularr Cannot Check<', $html, 'The list holds three files that are not known, which Plex is not known to show wrong.');
         self::assertStringContainsString('<th>File</th><th>File Holds</th><th>Plex Shows</th><th>Shown As</th>', $html);
         self::assertSame(3, substr_count($html, '>Not known</span>'));
         self::assertStringContainsString('<td title="Not matched" data-title-value><bdi>Not matched</bdi></td>', $html);
         self::assertSame(1, substr_count($html, '>Missing</span>'));
-        self::assertStringContainsString('Setting TMDB DVD in Plex shows these files as the right episode.', $html);
+        self::assertStringContainsString('Setting TMDB DVD in Plex shows the files marked Missing as the right episode.', $html, 'The sentence speaks only of the file it was worked out for, never of the three that are not known.');
+        self::assertStringNotContainsString('shows these files as the right episode', $html);
         self::assertStringNotContainsString('Set Order', $html);
         self::assertStringNotContainsString('hx-post', $html);
         self::assertStringNotContainsString('data-action="set-episode-order', $html);
@@ -406,6 +408,31 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $dialog();
         self::assertStringNotContainsString('data-server-shows-by-number', $html, 'A name proves the episode.');
         self::assertStringNotContainsString('data-server-shows-to-check', $html);
+    }
+
+    /**
+     * The dialog says the server shows every file right only where the read found every file on
+     * disk on the server, so a file on disk the server holds no episode of, which the cell counts as
+     * missing, keeps that claim away, and a list of files that are only not known carries a title
+     * that says so and no sentence of what puts them right.
+     */
+    public function testTheDialogClaimsEveryFileRightOnlyWhereTheServerHoldsEveryFile(): void
+    {
+        $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
+        $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', true, tmdbService: 'themoviedb', usedBy: [$plex]);
+        $dialog = fn(): string => $this->controller()->serverShowsWrong(self::routed('GET', ['connection' => 'plex-1']))->getBody();
+        $this->orders->shown['900'] = [$this->shows('5101', 1, 1, 'plex://a', 'S01E01.mkv')];
+        $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, joined, proofs_json, created_at, updated_at)
+            VALUES (1010, 'themoviedb', 'sure', '1010', 1, '[\"Name\",\"Number\"]', '" . self::NOW . "', '" . self::NOW . "')");
+
+        $html = $dialog();
+        self::assertStringContainsString('>Files Tabularr Cannot Check in Plex<', $html, 'Plex shows its one file under a title Tabularr cannot match.');
+        self::assertStringNotContainsString('data-server-shows-right', $html, 'Nothing is known to be wrong, so nothing is said of what puts it right.');
+
+        $this->orders->shown['900'] = [];
+        $html = $dialog();
+        self::assertStringNotContainsString('now shows every file of this series as the right episode', $html, 'Plex holds no episode of the four files on disk.');
     }
 
     /** A connection Tabularr no longer has says so in the dialog, which still closes. */
@@ -979,7 +1006,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
             new PlexmatchSharedFolder(
                 $this->plexmatchRecords(),
                 new PlexmatchDisk(FileTransferFactory::sameDevice()),
-                new PlexmatchSeriesRepository($this->main, $this->logger, $this->factory, self::createStub(EpisodeParserFactory::class), self::createStub(LibraryOptionsFactory::class)),
+                new PlexmatchSeriesRepository($this->main, $this->logger, $this->factory, self::createStub(EpisodeParserFactory::class), self::createStub(LibraryOptionsFactory::class), new ShownEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles())),
                 new PlexmatchReaders($this->sharedReader === null ? [] : ['plex' => $this->sharedReader]),
                 new ResultHandler($this->logger),
             ),

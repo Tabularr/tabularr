@@ -138,7 +138,9 @@ class HeldEpisodeRepository
                 $of['sonarrDiffers'],
                 $seriesKeys->getValue(),
                 $other,
-                $proved->getValue()[$entryId] ?? HeldEpisode::TO_CHECK,
+                $proved->getValue()[$entryId]['why'] ?? HeldEpisode::TO_CHECK,
+                $proved->getValue()[$entryId]['ids'] ?? [],
+                ($proved->getValue()[$entryId]['whyNot'] ?? []) + $this->toCheckEverywhere(),
             );
         }
 
@@ -192,20 +194,21 @@ class HeldEpisodeRepository
      * Why no match proves the episode each file holds, for a media server's cell, by
      * {@see ShownEpisodeRepository::PROVED}: '' where one does, {@see HeldEpisode::BY_NUMBER} where
      * a sure match rests on the file's number alone or on that and a server's ID, and none for a
-     * file no match is sure of.
+     * file no match is sure of. Beside it, the ids of the matches that prove the episode and why
+     * each provider's match that proves nothing does not, by scheme, which
+     * {@see HeldEpisode::whyNotKnown()} compares with what a server shows.
      *
-     * @return Result<array<int, string>> by entry
+     * @return Result<array<int, array{why: string, ids: array<string, list<string>>, whyNot: array<string, string>}>> by entry
      */
     private function proved(int $titleId): Result
     {
         $rows = $this->runner->fetchAll(
             /* sql-identifier: PROVED is a literal constant */
-            "SELECT m.media_entry_id, MAX(CASE WHEN " . ShownEpisodeRepository::PROVED . " THEN 1 ELSE 0 END) AS proved,
-                    MAX(CASE WHEN m.joined = 1 AND m.state IN ('sure', 'person') THEN 1 ELSE 0 END) AS sure
+            "SELECT m.media_entry_id, m.service, m.provider_id, m.provider_ids_json, CASE WHEN " . ShownEpisodeRepository::PROVED . " THEN 1 ELSE 0 END AS proved,
+                    CASE WHEN m.joined = 1 AND m.state IN ('sure', 'person') THEN 1 ELSE 0 END AS sure
                FROM media_entries me
                JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.provider_id IS NOT NULL
-              WHERE me.media_title_id = :title_id
-              GROUP BY m.media_entry_id",
+              WHERE me.media_title_id = :title_id",
             [':title_id' => [$titleId, SQLITE3_INTEGER]] + ShownEpisodeRepository::provedBindings(),
             'proved episodes of a series',
             LogCategory::forClass(self::class),
@@ -215,12 +218,46 @@ class HeldEpisodeRepository
         }
         $proved = [];
         foreach ($rows->getValue() as $row) {
-            if (RowCast::int($row['sure'] ?? null) === 1) {
-                $proved[RowCast::int($row['media_entry_id'] ?? null)] = RowCast::int($row['proved'] ?? null) === 1 ? '' : HeldEpisode::BY_NUMBER;
+            $entryId = RowCast::int($row['media_entry_id'] ?? null);
+            $scheme = $this->titles->forType(RowCast::string($row['service'] ?? null))?->idScheme()->value ?? '';
+            $of = $proved[$entryId] ?? ['proved' => false, 'sure' => false, 'ids' => [], 'whyNot' => []];
+            $isProved = RowCast::int($row['proved'] ?? null) === 1;
+            $isSure = RowCast::int($row['sure'] ?? null) === 1;
+            $of['proved'] = $of['proved'] || $isProved;
+            $of['sure'] = $of['sure'] || $isSure;
+            if ($isProved) {
+                $more = Json::decodeArrayOrEmpty(RowCast::string($row['provider_ids_json'] ?? null));
+                $of['ids'][$scheme] = [...$of['ids'][$scheme] ?? [], RowCast::string($row['provider_id'] ?? null), ...array_values(array_map(strval(...), array_filter($more, is_scalar(...))))];
+            } elseif ($isSure) {
+                $of['whyNot'][$scheme] = HeldEpisode::BY_NUMBER;
+            }
+            $proved[$entryId] = $of;
+        }
+
+        return Result::successWithArray(array_map(static fn(array $of): array => [
+            'why'    => $of['proved'] ? '' : ($of['sure'] ? HeldEpisode::BY_NUMBER : HeldEpisode::TO_CHECK),
+            'ids'    => $of['ids'],
+            'whyNot' => array_diff_key($of['whyNot'], $of['ids']),
+        ], $proved), '', LogLevel::Debug);
+    }
+
+    /**
+     * {@see HeldEpisode::TO_CHECK} for each provider's scheme, which a file takes for a provider it
+     * has no proving or sure match of, because its match there waits for a person or it has none.
+     *
+     * @return array<string, string>
+     */
+    private function toCheckEverywhere(): array
+    {
+        $schemes = [];
+        foreach ($this->titles->types() as $type) {
+            $scheme = $this->titles->forType($type)?->idScheme()->value ?? '';
+            if ($scheme !== '') {
+                $schemes[$scheme] = HeldEpisode::TO_CHECK;
             }
         }
 
-        return Result::successWithArray($proved, '', LogLevel::Debug);
+        return $schemes;
     }
 
     /**

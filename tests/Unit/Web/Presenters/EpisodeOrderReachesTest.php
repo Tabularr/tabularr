@@ -741,6 +741,31 @@ final class EpisodeOrderReachesTest extends TestCase
     }
 
     /**
+     * LAW 2: a panel never repeats what a note above the table says. Where the card's note says the
+     * files of the clicked order wait for a person, because TVDB lists the series in a random order
+     * or the note counts the files to review in that order, the Files on Disk, .plexmatch Files, and
+     * provider panels say Not known and nothing more, as Great Pretender's did three times over.
+     */
+    public function testThePanelsRepeatNoNoteThatSaysTheFilesWaitForAPerson(): void
+    {
+        $waiting = [self::dvd(new EpisodeOrderScore(10, 0, 0, 0, null, reviewAtNumber: 2))->withSeriesToReview(2)];
+        $row = self::row($waiting, [self::tabularr(0), self::plex(0, [0])], self::allRight());
+        self::assertStringContainsString('to review in', (string) $row->reason(), 'The note counts the files to review in TMDB DVD.');
+        $panels = $row->reaches(0, new DateFormatter());
+        foreach (['Files on Disk', '.plexmatch Files', 'TMDB'] as $name) {
+            $panel = self::named($panels, $name);
+            self::assertSame([EpisodeOrderReach::NOT_KNOWN, ''], [$panel->state, $panel->why], $name);
+        }
+
+        $tvdb = [new EpisodeOrderLine('thetvdb', 'TVDB', 'Netflix', 'alternate:9', [1 => 10], new EpisodeOrderScore(0, 0, 10, 0, null), false, best: true, seriesToReview: 10)];
+        $random = self::row($tvdb, [self::tabularr(0), self::plex(0, [0])], self::allRight(), randomized: true);
+        self::assertStringContainsString('TVDB lists this series in a random order', (string) $random->reason());
+        foreach (['Files on Disk', '.plexmatch Files', 'TVDB'] as $name) {
+            self::assertSame('', self::named($random->reaches(0, new DateFormatter()), $name)->why, $name);
+        }
+    }
+
+    /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.2: while Tabularr fetches the episodes of the order a
      * person set, the Files on Disk panel says the rename is offered once Tabularr has them, rather
      * than to set the order in Tabularr first.

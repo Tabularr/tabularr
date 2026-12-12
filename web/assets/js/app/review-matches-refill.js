@@ -358,8 +358,8 @@ function cardOrderOf(card) {
  */
 export function redrawCard(htmx, card) {
     const id = Number(card.dataset.matchTitle);
-    const url = `/partials/title/${id}/episode-order-card?card_order=${encodeURIComponent(cardOrderOf(card))}&view_group=${encodeURIComponent(cardValOf(card, "view_group"))}`;
-    return Promise.resolve(htmx.ajax("GET", url, {target: card, swap: "outerHTML show:none", source: card}));
+    // htmx adds the card's hx-vals, the order it is open on and the group of its view, to a request sent from the card, so the URL carries neither.
+    return Promise.resolve(htmx.ajax("GET", `/partials/title/${id}/episode-order-card`, {target: card, swap: "outerHTML show:none", source: card}));
 }
 
 /**
