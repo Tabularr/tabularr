@@ -10,7 +10,6 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeOrderLine;
-use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\ViewEscape;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -49,10 +48,10 @@ final class EpisodeCompareBodyViewTest extends TestCase
     }
 
     /**
-     * A review at its own number is at the same episode number, as the order's card counts it, and
-     * the sentence names it to review, which its row's state says too, under Needs Review.
+     * A review at its own number is counted under Needs Review, which its row's state says too, and
+     * the order's box names the order alone, because the card's table counts it.
      */
-    public function testTheHeaderCountsAReviewAtItsNumberAndNamesItToReview(): void
+    public function testAReviewAtItsNumberIsCountedUnderNeedsReviewAndTheBoxNamesTheOrderAlone(): void
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, true, 1), true);
         $html = $this->render([
@@ -60,7 +59,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
             $this->row(EpisodeMatchState::Review, EpisodeOrderFit::Same),
         ], [$line]);
 
-        self::assertSame(['TMDB Aired: All 2 at the same episode number, 1 to review'], array_column($this->combo($html)['options'], 'label'));
+        self::assertSame(['TMDB Aired'], array_column($this->combo($html)['options'], 'label'), 'The card\'s table counts the order, so the box names it alone.');
         self::assertMatchesRegularExpression('~data-fit="review">Needs Review<span class="segmented-control__count">1</span>~', $html);
         self::assertSame(1, substr_count($html, '<tr data-fit="review"'));
         self::assertSame(0, substr_count($html, 'eo-note'), 'The state already says Review.');
@@ -165,7 +164,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
     {
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/episode-compare-body.php', [
             'titleId'  => 1,
-            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => [], 'rows' => [$this->row(EpisodeMatchState::Review, EpisodeOrderFit::Review)], 'free' => [['value' => '43', 'label' => 'S01E03 Landfall']], 'held' => [['value' => '41', 'label' => 'S01E01 Pilot (S01E01)']], 'answered' => false, 'usedInTabularr' => false, 'servers' => [], 'usedBy' => []],
+            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => [], 'rows' => [$this->row(EpisodeMatchState::Review, EpisodeOrderFit::Review)], 'free' => [['value' => '43', 'label' => 'S01E03 Landfall']], 'held' => [['value' => '41', 'label' => 'S01E01 Pilot (S01E01)']], 'answered' => false],
         ]);
 
         self::assertStringNotContainsString('<select', $html);
@@ -197,7 +196,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/episode-compare-body.php', [
             'titleId'  => 1,
             'fit'      => 'named',
-            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => [], 'rows' => [$this->row(EpisodeMatchState::Sure, EpisodeOrderFit::Same), $named], 'free' => [], 'held' => [], 'answered' => false, 'usedInTabularr' => false, 'servers' => [], 'usedBy' => []],
+            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => [], 'rows' => [$this->row(EpisodeMatchState::Sure, EpisodeOrderFit::Same), $named], 'free' => [], 'held' => [], 'answered' => false],
         ]);
 
         self::assertMatchesRegularExpression('~<button type="button" class="segmented-control__item" aria-pressed="true" data-action="episode-compare.filter" data-fit="named">Sonarr Differs<span class="segmented-control__count">1</span></button>~', $html);
@@ -248,50 +247,61 @@ final class EpisodeCompareBodyViewTest extends TestCase
     }
 
     /**
-     * A media server's Set stands in the dialog's footer, after Set in Tabularr, so the toolbar over
-     * the episodes holds no button that opens Set Episode Order in Media Servers.
+     * Compare Episodes changes no order, so the toolbar over the episodes holds no button that sets
+     * one, and Export Table as CSV stays.
      */
-    public function testTheToolbarLeavesSetInPlexToTheFooter(): void
+    public function testTheToolbarHoldsNoButtonThatSetsAnOrder(): void
     {
-        $html = $this->render([]);
+        $html = $this->render([$this->row(EpisodeMatchState::Sure, EpisodeOrderFit::Same)]);
 
         self::assertStringNotContainsString('set-episode-order.open-dialog', $html);
-        self::assertStringNotContainsString('Set in Plex…', $html);
+        self::assertStringNotContainsString('Set in ', $html);
+        self::assertStringNotContainsString('episode-compare-footer', $html, 'A body drawn again carries no footer.');
         self::assertStringContainsString('Export Table as CSV', $html);
     }
 
     /**
-     * The order's box is Tabularr's own combo box, so every order in its open list carries the marks
-     * of the apps that use it, as the card's Used By column shows them, each named by its tooltip,
-     * and the box shows the chosen order's marks before its chevron. Choosing an order asks for the
-     * body again with that order.
+     * The order's box lists each order by its name alone, with no counts, no Closest, and no marks
+     * of who uses it, because the card's table shows those. Choosing an order asks for the body
+     * again with that order.
      */
-    public function testEveryOrderInTheBoxCarriesTheMarksOfTheAppsThatUseIt(): void
+    public function testTheOrderBoxListsEachOrderByItsNameAlone(): void
     {
         $aired = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, true, 0), true);
         $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:d1', [1 => 2], new EpisodeOrderScore(1, 1, 0, 0, false, 0), false);
-        $html = $this->render([], [$aired, $dvd], [
-            'themoviedb|aired:' => [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TMDB Aired.', 0)],
-            'themoviedb|dvd:d1' => [new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series in TMDB DVD.', 1)],
-        ]);
+        $html = $this->render([], [$aired, $dvd]);
 
         self::assertMatchesRegularExpression('~<div id="eo-order-pick" class="eo-order-pick" data-combo="[^"]+"\s+hx-get="/partials/title/1/episode-compare\?body=1" hx-trigger="change" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-include="#eo-order-pick input\[name=\'pick\'\]"></div>~', $html);
         $combo = $this->combo($html);
         self::assertSame(['pick', 'themoviedb|aired:', 'combobox--sm', 'Episode Order'], [$combo['name'], $combo['value'], $combo['className'], $combo['ariaLabel']]);
         self::assertSame(['themoviedb|aired:', 'themoviedb|dvd:d1'], array_column($combo['options'], 'value'));
-        $marks = array_column($combo['options'], 'marksHtml');
-        self::assertMatchesRegularExpression('~^<span class="pm-users"><span class="pm-users__app" data-tooltip="Tabularr numbers this series by TMDB Aired\."><span class="pm-users__logo pm-users__logo--tabularr" role="img" aria-label="Tabularr numbers this series by TMDB Aired\.">~', $marks[0] ?? '');
-        self::assertStringContainsString('data-tooltip="Den shows this series in TMDB DVD."', $marks[1] ?? '');
-        self::assertStringNotContainsString('Den', $marks[0] ?? '', 'An order carries only the marks of its own users.');
+        self::assertSame(['TMDB Aired', 'TMDB DVD'], array_column($combo['options'], 'label'), 'An order is named and nothing more.');
+        self::assertSame(['', ''], array_column($combo['options'], 'marksHtml'), 'No order carries the marks of who uses it.');
+        self::assertStringNotContainsString('Closest', $html);
+        self::assertStringNotContainsString('pm-users', $html);
     }
 
-    /** An order no app uses has no marks in the box. */
-    public function testAnOrderNoAppUsesHasNoMarks(): void
+    /**
+     * Compare Episodes starts blank: until a person chooses an order, the order's box is empty and
+     * says to choose one, and no file, no filter, and no export shows, so nothing chooses an order
+     * for the person.
+     */
+    public function testWithNoOrderChosenTheBoxIsEmptyAndNoFileOrFilterShows(): void
     {
         $aired = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, true, 0), true);
-        $combo = $this->combo($this->render([], [$aired], ['themoviedb|aired:' => []]));
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/episode-compare-body.php', [
+            'titleId' => 1,
+            'fit' => 'named',
+            'compared' => ['title' => 'Series', 'service' => '', 'provider' => '', 'value' => '', 'lines' => [$aired], 'rows' => [], 'free' => [], 'held' => [], 'answered' => false],
+        ]);
 
-        self::assertSame([''], array_column($combo['options'], 'marksHtml'));
+        $combo = $this->combo($html);
+        self::assertSame('', $combo['value'], 'No order is chosen ahead.');
+        self::assertSame(['themoviedb|aired:'], array_column($combo['options'], 'value'));
+        self::assertStringContainsString('&quot;placeholder&quot;:&quot;Choose an Order&quot;', $html);
+        foreach (['<table', 'segmented-control', 'aria-pressed="true"', 'Export Table as CSV', 'eo-hint', 'eo-free'] as $absent) {
+            self::assertStringNotContainsString($absent, $html, 'Nothing but the box shows before an order is chosen: ' . $absent);
+        }
     }
 
     /**
@@ -317,13 +327,12 @@ final class EpisodeCompareBodyViewTest extends TestCase
     /**
      * @param list<EpisodeCompareRow> $rows
      * @param list<EpisodeOrderLine> $lines
-     * @param array<string, list<EpisodeOrderUser>> $usedBy
      */
-    private function render(array $rows, array $lines = [], array $usedBy = []): string
+    private function render(array $rows, array $lines = []): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/episode-compare-body.php', [
             'titleId' => 1,
-            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => $lines, 'rows' => $rows, 'free' => [], 'held' => [], 'answered' => false, 'usedInTabularr' => false, 'servers' => [], 'usedBy' => $usedBy],
+            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => $lines, 'rows' => $rows, 'free' => [], 'held' => [], 'answered' => false],
         ]);
     }
 }

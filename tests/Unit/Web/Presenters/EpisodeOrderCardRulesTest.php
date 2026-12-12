@@ -94,7 +94,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
 
     /**
      * Whether the panel's button acts on the card's order alone: a Set opens on the card's own order
-     * for a server that does not show it yet, the rename and Rename in Sonarr
+     * for a server that does not show it yet, the rename and Open in Sonarr
      * stand only under the order Tabularr or Sonarr numbers the series by, and the hints are written
      * only where every Plex server shows the card's order.
      */
@@ -110,7 +110,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
             EpisodeOrderPanelAction::SetInPlex => $server?->line !== $card
                 && in_array($panel->wish, array_filter([$line->plexWish($row->isTvdb($line) ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb), $server->wishes[$card] ?? '']), true),
             EpisodeOrderPanelAction::Rename          => $panel->off !== '' || $tabularr?->line === $card,
-            EpisodeOrderPanelAction::RenameInManager => $manager?->line === $card,
+            EpisodeOrderPanelAction::OpenInManager   => $manager?->line === $card,
             EpisodeOrderPanelAction::WritePlexmatch  => $panel->off !== '' || ($plex !== [] && array_all($plex, static fn(EpisodeOrderUser $user): bool => $user->line === $card)),
             default                                => true,
         };

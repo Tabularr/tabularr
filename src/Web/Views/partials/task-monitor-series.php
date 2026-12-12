@@ -38,7 +38,7 @@ $rowClass = $seriesStatus->rowClass();
     </div>
     <div class="tmr-actions">
         <?php if ($series->compareTitleId > 0): ?>
-            <button type="button" class="btn btn--sm btn--quiet" hx-get="/partials/title/<?= (int) $series->compareTitleId ?>/episode-compare?service=<?= ViewEscape::escape(rawurlencode($series->compareService)) ?>"
+            <button type="button" class="btn btn--sm btn--quiet" hx-get="/partials/title/<?= (int) $series->compareTitleId ?>/episode-compare"
                     hx-target="#task-monitor-stack-anchor" hx-swap="innerHTML"><?= Icon::CompareVersions->html() ?> Compare Episodes</button>
         <?php endif; ?>
     </div>

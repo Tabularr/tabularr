@@ -111,8 +111,8 @@ final class PlexmatchController
     }
 
     /**
-     * GET /partials/title/{id}/rename-in-sonarr, the dialog the Sonarr panel's Rename in Sonarr
-     * opens, with the names Sonarr would give the files named for other episodes.
+     * GET /partials/title/{id}/rename-in-sonarr, the dialog that Rename in Sonarr, beside a card's
+     * warning of the files named for other episodes, opens, with the names Sonarr would give them.
      */
     public function renameInSonarr(Request $request): Response
     {

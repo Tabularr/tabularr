@@ -188,11 +188,6 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#episode-compare-body', 'innerHTML'],
             ['hx-target=#episode-compare-body', 'innerHTML'],
         ],
-        'partials/episode-compare-footer.php' => [
-            // Set in Tabularr and its Undo draw the footer again, with its sentence and its buttons.
-            ['hx-target=#episode-compare-footer', 'outerHTML'],
-            ['hx-target=#episode-compare-footer', 'outerHTML'],
-        ],
         'partials/extension-groups-edit-row.php' => [
             ['hx-target=#extension-groups-settings', 'outerHTML'],
         ],
@@ -340,7 +335,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
-            // Compare Episodes beside the warning of files named otherwise than Sonarr opens the list in the dialog.
+            // Rename in Sonarr beside the warning of files named otherwise than Sonarr opens its dialog.
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
@@ -352,8 +347,6 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             // Plex's panel offers Refresh in Plex, whose answer stands beside its button.
             ['hx-target=next .pm-reach__status', 'innerHTML'],
-            // The Sonarr panel's Rename in Sonarr opens its dialog.
-            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             // The Set panel's sentence is replaced by what the server's own list of the order gives.
             ['hx-get=(php)', 'outerHTML'],
         ],

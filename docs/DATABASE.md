@@ -430,7 +430,7 @@ TMDB, TVDB, or IMDb ID through an index rather than by reading every provider re
 
 V309 adds `episode_order_read_at` to `mediaserver_titles`, when Tabularr last read the order a show
 is in from its media server. A sync and Set in Plex write it apart from the row's values, so a read
-that finds the same order journals no change, and Compare Episodes names it.
+that finds the same order journals no change.
 
 ### Change journal
 
