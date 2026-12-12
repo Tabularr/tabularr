@@ -8,6 +8,7 @@ use App\Core\Database\SharedStrings;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\LanguageMatcher;
+use App\MediaInfo\DetailedMediaInfoField;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoText;
@@ -94,8 +95,31 @@ final class FilterSqlCompiler
         return new FilterPrefilter($condition, $compiled, $perFile);
     }
 
-    /** What may pass one resolved filter, or null when the evaluator alone can decide it. */
+    /**
+     * What may pass one resolved filter, or null when the evaluator alone can decide it.
+     *
+     * A condition on a field a fast read can store differently from the detailed read, which
+     * {@see DetailedMediaInfoField::forFilterKey()} names, also keeps every file whose stored
+     * MediaInfo is a fast read, because the stored value cannot tell such a file out, as a DTS
+     * track a fast read did not open may be DTS-HD Master Audio. The run then judges the file by
+     * its Detailed MediaInfo, or names it as a file that waits for it.
+     */
     private function term(string $filter, SqlPlaceholderAllocator $allocator): ?SqlFragment
+    {
+        $part = $this->storedTerm($filter, $allocator);
+        if ($part === null || !str_starts_with($filter, 'mediainfo:')) {
+            return $part;
+        }
+        $condition = FilterCondition::parse(substr($filter, 10));
+        if ($condition->problem !== null || DetailedMediaInfoField::forFilterKey($condition->trackType, $condition->key) === null) {
+            return $part;
+        }
+
+        return self::wrap('(', $part, " OR EXISTS (SELECT 1 FROM mediainfo_general_tracks fast WHERE fast.media_file_id = mf.id AND fast.parse_speed = '0'))");
+    }
+
+    /** What may pass one resolved filter by the stored values alone, or null when the evaluator alone can decide it. */
+    private function storedTerm(string $filter, SqlPlaceholderAllocator $allocator): ?SqlFragment
     {
         // The evaluator passes no file at all for a filter that is not a MediaInfo condition.
         if (!str_starts_with($filter, 'mediainfo:')) {

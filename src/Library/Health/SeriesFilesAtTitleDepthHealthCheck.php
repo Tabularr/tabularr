@@ -61,9 +61,12 @@ final readonly class SeriesFilesAtTitleDepthHealthCheck implements HealthCheck, 
     #[Override]
     public function issues(): array
     {
-        $findings = $this->findings();
+        $findings = $this->findings($unread);
+        $notChecked = $unread
+            ? [HealthIssue::notChecked(self::KEY, 'Could not check where the Series paths keep their episode files', 'the files in its database', 'a Series path holds episode files where its series folders belong')]
+            : [];
         if ($findings === []) {
-            return [];
+            return $notChecked;
         }
 
         $count = count($findings);
@@ -90,17 +93,20 @@ final readonly class SeriesFilesAtTitleDepthHealthCheck implements HealthCheck, 
                 dismissable: true,
                 fingerprint: implode(',', $fingerprint),
             ),
+            ...$notChecked,
         ];
     }
 
     /**
      * Each Series path holding such files, in the order of the configured paths. A path whose
-     * read failed is left out, because a check that cannot tell reports nothing.
+     * read failed is left out and sets `$unread`, so the check says what it could not check.
      *
+     * @param-out bool $unread
      * @return list<array{path: string, count: int, first: string}>
      */
-    private function findings(): array
+    private function findings(?bool &$unread = null): array
     {
+        $unread = false;
         $paths = [];
         foreach ($this->libraryRegistry->getLibraries() as $library) {
             foreach ($library->paths as $libraryPath) {
@@ -129,7 +135,11 @@ final readonly class SeriesFilesAtTitleDepthHealthCheck implements HealthCheck, 
             $read = $all->isSuccess() && isset($all->getValue()[$path])
                 ? Result::successWithArray($all->getValue()[$path], 'Read with the others.', LogLevel::Debug)
                 : $this->repository->titlesThatAreVideoFiles($path)->log($this->resultHandler, __METHOD__);
-            if ($read->isFailure() || $read->getValue()['count'] < 1) {
+            if ($read->isFailure()) {
+                $unread = true;
+                continue;
+            }
+            if ($read->getValue()['count'] < 1) {
                 continue;
             }
             $findings[] = ['path' => $path, 'count' => $read->getValue()['count'], 'first' => $read->getValue()['first']];

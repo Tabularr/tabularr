@@ -364,6 +364,9 @@ day after any other. [VIRTUAL_SCROLL.md](VIRTUAL_SCROLL.md#files-on-disk) has it
   reads three settings rows and never re-assesses, because a check runs on the request path
   and two `COUNT(*)` queries over `media_files` per page render is the topbar paying for an
   answered question. A completed sync retires the rows, so fixing `config.json` clears it.
+  When a row does not read, `HeldLibraries` answers with a failure rather than no hold, so the
+  libraries stay on hold, the held panel says the hold could not be read, and the check shows
+  its Not checked row, because a hold read as no hold would let a scan remove what it held back.
 - A scan writes a warning log line, which is an Events row, and adds a clause to
   `ScanOutcomeSentence`, the one line a user reads on the job's history entry. It is first among
   the clauses, because it is the only one describing work the scan refused to do rather than work

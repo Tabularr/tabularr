@@ -43,11 +43,15 @@ class HeldLibraries
     /**
      * Whether a write of the libraries has to wait. With no record it costs two settings reads.
      *
-     * @return Result<bool> a failure when config.json or the tables do not read
+     * @return Result<bool> a failure when the record, config.json, or the tables do not read
      */
     public function isHeld(): Result
     {
-        if ($this->record->assessment() === null) {
+        $record = $this->record->assessment();
+        if ($record->isFailure()) {
+            return $record;
+        }
+        if ($record->getValue() === null) {
             return Result::successWithBool(false, 'No removal is held.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $configured = $this->configured();
@@ -68,7 +72,11 @@ class HeldLibraries
      */
     public function current(): Result
     {
-        if ($this->record->assessment() === null) {
+        $record = $this->record->assessment();
+        if ($record->isFailure()) {
+            return $record;
+        }
+        if ($record->getValue() === null) {
             return self::none();
         }
         // Read before the file, so a later edit leaves a signature the next sync does not match.

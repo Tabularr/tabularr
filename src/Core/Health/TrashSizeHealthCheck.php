@@ -61,9 +61,16 @@ final class TrashSizeHealthCheck implements HealthCheck
         }
 
         $measurement = $this->report->forKey(self::REPORT_KEY, $problem);
-        Result::success($problem ?? '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
         if ($measurement === null) {
-            return [];
+            // A report that is there but does not read is no measurement, so its problem is a
+            // warning, which the Events page lists as the row below says, and one that was never
+            // written is a measurement still to come, which the trash survey writes.
+            if ($problem === null) {
+                return [];
+            }
+            Result::success($problem, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
+
+            return [HealthIssue::notChecked(self::KEY, 'Could not check the size of the Trash folder', 'its last measurement of the Trash folder', 'the Trash folder is larger than your warning size')];
         }
 
         $thresholdBytes = $thresholdGb * self::BYTES_PER_GB;

@@ -12,10 +12,13 @@ use App\Nfo\OtherWriters\NfoConnectionWriting;
 use App\Nfo\OtherWriters\NfoOtherWriterStatus;
 use App\Nfo\OtherWriters\NfoOtherWriting;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Health\AssertsNotChecked;
 
 /** The warning for services that write NFO files where Tabularr does. */
 final class NfoOtherWriterHealthCheckTest extends TestCase
 {
+    use AssertsNotChecked;
+
     public function testEachMediaManagerIsNamedWithWhatTurnsItOff(): void
     {
         $issues = $this->check('sonarr-4k', 'radarr-1')->issues();
@@ -39,7 +42,7 @@ final class NfoOtherWriterHealthCheckTest extends TestCase
     public function testAMediaServersLibrariesAreNamed(): void
     {
         $status = self::createStub(NfoOtherWriterStatus::class);
-        $status->method('known')->willReturn([new NfoConnectionWriting(
+        $status->method('knownIfRead')->willReturn([new NfoConnectionWriting(
             new Connection('jellyfin-1', 'Attic', 'jellyfin', true, '127.0.0.1', 1, false, '', '', ''),
             [new NfoOtherWriting('TV Shows', ['/tv']), new NfoOtherWriting('Movies', ['/movies'])],
         )]);
@@ -54,10 +57,19 @@ final class NfoOtherWriterHealthCheckTest extends TestCase
         self::assertSame([], $this->check()->issues());
     }
 
+    /** A record that did not read keeps Settings, Status from saying that no problem was detected. */
+    public function testARecordThatDidNotReadIsNotChecked(): void
+    {
+        $status = self::createStub(NfoOtherWriterStatus::class);
+        $status->method('knownIfRead')->willReturn(null);
+
+        self::assertNotChecked(new NfoOtherWriterHealthCheck($status)->issues(), NfoOtherWriterHealthCheck::KEY);
+    }
+
     private function check(string ...$keys): NfoOtherWriterHealthCheck
     {
         $status = self::createStub(NfoOtherWriterStatus::class);
-        $status->method('known')->willReturn(array_map(static fn(string $key): NfoConnectionWriting => new NfoConnectionWriting(new Connection($key, ucfirst($key), strstr($key, '-', true) ?: $key, true, '127.0.0.1', 1, false, '', '', ''), [new NfoOtherWriting()]), array_values($keys)));
+        $status->method('knownIfRead')->willReturn(array_map(static fn(string $key): NfoConnectionWriting => new NfoConnectionWriting(new Connection($key, ucfirst($key), strstr($key, '-', true) ?: $key, true, '127.0.0.1', 1, false, '', '', ''), [new NfoOtherWriting()]), array_values($keys)));
 
         return new NfoOtherWriterHealthCheck($status);
     }

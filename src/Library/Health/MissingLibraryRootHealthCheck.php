@@ -77,7 +77,7 @@ final class MissingLibraryRootHealthCheck implements HealthCheck
         $blankIssues = $blank === [] ? [] : [$this->blankIssue($blank)];
         $recordsResult = $this->probes->all()->log($this->resultHandler, __METHOD__);
         if ($recordsResult->isFailure()) {
-            return $blankIssues;
+            return [...$blankIssues, HealthIssue::notChecked(self::KEY, 'Could not check whether the library folders are there', 'the results of its write tests', 'a library folder is missing')];
         }
 
         $owners = [];

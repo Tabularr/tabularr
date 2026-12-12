@@ -54,6 +54,7 @@ final readonly class UnplacedAlbumsHealthCheck implements HealthCheck, SharedCou
     {
         /** @var array<int, array{name: string, count: int}> $byConnection */
         $byConnection = [];
+        $unread = false;
         foreach ($this->satelliteRepository->getLibraryPathConnections() as $pathConnection) {
             $countResult = $this->kept
                 ->remember(
@@ -61,7 +62,11 @@ final readonly class UnplacedAlbumsHealthCheck implements HealthCheck, SharedCou
                     fn(): Result => $this->satelliteRepository->countUnansweredAlbumTitles($pathConnection->candidatePath, $pathConnection->id),
                 )
                 ->log($this->resultHandler, __METHOD__);
-            if ($countResult->isFailure() || $countResult->getValue() < 1) {
+            if ($countResult->isFailure()) {
+                $unread = true;
+                continue;
+            }
+            if ($countResult->getValue() < 1) {
                 continue;
             }
             $name = $pathConnection->name !== '' ? $pathConnection->name : $pathConnection->configKey;
@@ -69,8 +74,11 @@ final readonly class UnplacedAlbumsHealthCheck implements HealthCheck, SharedCou
             $byConnection[$pathConnection->id]['count'] += $countResult->getValue();
         }
 
+        $notChecked = $unread
+            ? [HealthIssue::notChecked(self::KEY, 'Could not check the albums of the media managers', 'its count of the albums no media manager has answered about', 'an album is not matched to its media manager')]
+            : [];
         if ($byConnection === []) {
-            return [];
+            return $notChecked;
         }
         ksort($byConnection);
 
@@ -94,6 +102,7 @@ final readonly class UnplacedAlbumsHealthCheck implements HealthCheck, SharedCou
                 dismissable: true,
                 fingerprint: implode(',', array_keys($byConnection)),
             ),
+            ...$notChecked,
         ];
     }
 }

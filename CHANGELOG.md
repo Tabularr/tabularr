@@ -34,6 +34,12 @@ All notable changes to this project are documented here. The format follows
   file at the exact half and hold the parts in Staged Files. To keep splitting such files, turn on
   Allow Unconfirmed Cuts, under Advanced in the task's options, and keep Auto-accept Output off when
   you want to check the parts before they replace the original.
+- **API — The health status can read not_checked.** `GET /api/v1/system/health` and the dashboard
+  summary answer `not_checked` when no problem was found but a check of Settings → Status could not
+  run, and the summary adds a `notChecked` count. A Homarr tile set up from the 0.1.0-beta guide
+  shows that status as a red Error, and an Uptime Kuma monitor or a Home Assistant automation that
+  expects `ok` alerts on it, so paste the Homarr block again from its guide, and add a
+  `not_checked` line to the remap of a Homepage or Dashy widget.
 
 ### Added
 
@@ -2757,6 +2763,27 @@ All notable changes to this project are documented here. The format follows
   on a value a fast read can store differently, such as DTS-HD Master Audio stored as DTS, now makes
   such a file wait for its Detailed MediaInfo, and the run lists it as waiting, where it was excluded
   by the filter.
+- **Diagnostics — Every check of Settings → Status says when it could not look.** The checks of
+  missing library folders, title folders, Series paths, albums no media manager answered about, the
+  Trash folder's size, Plex as the first source, NFO files of other programs, script tasks, and the
+  webhook port showed nothing when their own read failed, so the page could say No problems
+  detected. Each now shows its gray Not checked row, beside anything it did find.
+- **Library — Libraries stay on hold when the Bulk Delete Guard's record does not read.** A hold
+  whose record Tabularr could not read counted as no hold, so a scan could go on to remove what the
+  guard held back. The libraries now stay on hold, the Health panel says the hold could not be read,
+  and Settings → Status shows a Not checked row.
+- **Tasks — Install External Tools puts back a program an antivirus emptied.** A program file that
+  is there but holds nothing now counts as missing, as a deleted one does, so the task installs the
+  tool again.
+- **Tasks — No task acts on a value a fast MediaInfo read can get wrong.** A File Filter that a fast
+  read lets a file pass, such as one that leaves out DTS-HD Master Audio from a track stored as DTS,
+  now makes the file wait for its Detailed MediaInfo too, and so does a scheduled run's first pass
+  over the library. Remove Audio Tracks and Extract Audio wait for it as well when they choose a
+  track by its codec or by a role such as commentary.
+- **Tasks — Find Tracks Longer Than Video counts a track it could not compare as blocked.** A file
+  with a track that carries no duration counted as one whose every track ends with the video. The
+  summary now says every track that has a duration does, and the task monitor lists the file under
+  Blocked.
 - **Processing — Fix keeps two words apart when it repairs a brace between them.** An override tag
   that nothing closes right after a word, as in `now{\an8 go`, a stray brace beside a tag, and an empty
   pair of brackets between two words, as in `Hello[ ]there`, now leave the space that parted the words,

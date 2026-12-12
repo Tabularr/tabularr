@@ -46,7 +46,11 @@ final class BulkDeletionGuardHealthCheck implements HealthCheck
     #[Override]
     public function issues(): array
     {
-        $assessment = $this->held->assessment();
+        $read = $this->held->assessment();
+        if ($read->isFailure()) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check whether libraries are on hold', 'its record of a removal the Bulk Delete Guard holds', 'libraries are on hold')];
+        }
+        $assessment = $read->getValue();
         if ($assessment === null) {
             return [];
         }

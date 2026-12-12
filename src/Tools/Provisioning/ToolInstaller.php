@@ -285,13 +285,20 @@ final class ToolInstaller
         return Result::success('Marker written.');
     }
 
-    /** @return list<string> */
+    /**
+     * The programs the download names that are not in $sourceDir, where an empty file counts as
+     * missing, because an antivirus can empty a program rather than remove it and an empty
+     * program cannot run.
+     *
+     * @return list<string>
+     */
     private function missingExecutables(ToolDownload $download, string $sourceDir): array
     {
         $missing = [];
         foreach ($download->executables as $toolValue => $relative) {
             $path = $sourceDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
-            if (!is_file($path)) {
+            clearstatcache(true, $path);
+            if (!is_file($path) || (int) @filesize($path) === 0) {
                 $missing[] = $toolValue;
             }
         }

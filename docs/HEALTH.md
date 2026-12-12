@@ -65,6 +65,8 @@ A check runs on the request path behind the badge, so it is cheap and never thro
 - A check whose own read fails returns one muted row, which `HealthIssue::notChecked()`
   builds, and never an empty list. The row says what Tabularr could not read and which fault it
   therefore cannot rule out, and it links to Settings → Events, where the failed read is a row.
+  A check that reads several sources and fails on one of them lists what it found in the others
+  beside that row, so a fault it did find is never hidden by one it could not look for.
   A check returns no issues only when it read its source and found nothing, or when it has
   nothing to look at, such as the connections check while no connection is set up.
 
