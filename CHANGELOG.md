@@ -2733,14 +2733,30 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Processing — Fix keeps the words after a font tag that has no color.** With Restyle Text on,
-  a cue such as `<font>Hello</font> there` lost Hello, and one with a half-written `<font` lost every
-  word up to the next tag, because the restyle took the words up to a later tag's `>` as part of the
-  font tag. Fix now removes only the font tag itself.
-- **Processing — Fix leaves the values of a styling code as they are.** With Restyle Text on, a code
-  that places, moves, fades, or clips a line, such as `{\pos(320,50)}`, got a space before its
-  values and after each comma, which a player no longer reads as the code. Fix now leaves every such
-  code as it is.
+- **Processing — Fix keeps a styling code that runs over two rows hidden.** Repair Text Errors broke
+  a code that a wrap split over two rows, such as `{\pos(320,` with `50)}` on the next row, into
+  `{\pos}` and the values after it, which a player showed as words. Fix now leaves such a code as it
+  is.
+- **Processing — Fix keeps a color or transparency code hidden when nothing closes its tag.** Repair
+  Text Errors removed the opening brace of a tag such as `{\4a&H00& 1,000 now` or
+  `{\1c&HFFFFFF& Hello`, whose first code has a number in its name, and a player then showed the code
+  as text. Fix now closes the tag, as it does for every other code.
+- **Processing — Fix keeps two words apart when only a styling code or a tag stands between them.**
+  With Restyle Punctuation and Capitals on, a cue such as `Hello{\an8} [laughs]` became
+  `Hello[laughs]` and `Hello{\an8}<i> world</i>` became `Helloworld` on screen, because the restyle
+  removed the only space a player shows between the words. Fix now keeps that space.
+- **Processing — Fix IsStreamable no longer logs an error for every file it fixes.** Each file it
+  made streamable added an error line to the task log and a row to the Events page, which named the
+  temporary file the task had just written, although the file was fixed. The task now reads that
+  file from the disk and logs no error.
+- **Processing — Fix keeps the words after a font tag that has no color.** With Restyle Punctuation
+  and Capitals on, a cue such as `<font>Hello</font> there` lost Hello, and one with a half-written
+  `<font` lost every word up to the next tag, because the restyle took the words up to a later tag's
+  `>` as part of the font tag. Fix now removes only the font tag itself.
+- **Processing — Fix leaves the values of a styling code as they are.** With Restyle Punctuation and
+  Capitals on, a code that places, moves, fades, or clips a line, such as `{\pos(320,50)}`, got a
+  space before its values and after each comma, which a player no longer reads as the code. Fix now
+  leaves every such code as it is.
 - **UI — The keyboard focus stays on New Subtitles when a live update removes its row.** When the
   subtitle whose row held the focus was no longer listed, as when Bazarr deleted it, the focus fell
   to the top of the page. It now moves to the same button of the next row, or of the row before
@@ -2755,10 +2771,10 @@ All notable changes to this project are documented here. The format follows
   extracted the subtitles inside the video first, for a picture subtitle no check can hear and a
   text track whose check had not run. It now extracts them only for a track the audio check found
   in sync.
-- **Processing — Fix keeps a number after an ellipsis on screen.** With Restyle Text on, a cue such
-  as `{\i1 ...42`, whose formatting tag nothing closes, lost the number, because the restyle removed
-  the space after the tag and the repair then closed the tag around the number. Fix now leaves such
-  a cue's space where it is.
+- **Processing — Fix keeps a number after an ellipsis on screen.** With Restyle Punctuation and
+  Capitals on, a cue such as `{\i1 ...42`, whose formatting tag nothing closes, lost the number,
+  because the restyle removed the space after the tag and the repair then closed the tag around the
+  number. Fix now leaves such a cue's space where it is.
 - **UI — A New Subtitles row drawn again no longer takes the keyboard focus back.** When a live
   update drew nothing in place of the row that held the focus, the page remembered that row, and
   the next update of it moved the focus there from wherever you had moved it since.
