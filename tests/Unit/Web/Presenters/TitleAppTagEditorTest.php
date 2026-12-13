@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -108,6 +109,8 @@ final class TitleAppTagEditorTest extends TestCase
             ],
             array_map(static fn(array $section): array => [$section['tag_links'], $section['tag_titles']], $sections),
         );
+        // How many other titles a Save sends a new link's tag to, so the note can name the run that sends the rest.
+        self::assertSame([SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT, SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT], array_column($sections, 'save_sends'));
     }
 
     public function testHiddenTagsCarryTheirMappingIdsWithoutClearingTheirRemoteMembership(): void

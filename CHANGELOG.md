@@ -19,7 +19,8 @@ All notable changes to this project are documented here. The format follows
   the connection gets it on every title that has it, and the line under the section says how many
   titles that is before you save. A name you create in a connection also becomes a tag here,
   linked to it. A tag you pick in Search tags to add now reaches a Plex, Jellyfin, or Emby link at
-  Save even when no title there has the label yet.
+  Save even when no title there has the label yet. When the tag is on more than 500 other titles,
+  the line says that Save adds it to 500 of them and the next Sync Title Tags run to the rest.
 
 ### Changed
 

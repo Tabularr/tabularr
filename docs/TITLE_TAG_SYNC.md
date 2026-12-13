@@ -512,9 +512,12 @@ keeps that tag's option. Save posts the tag's ID under `send`:
   and then links the tag Both Ways through `TagLinkService`, as a checked box of the rule dialog
   does, with the label as it is for a media server and the dashed name for Sonarr, Radarr, and
   Lidarr. It queues what the new link owes on every title that has the tag, and the inline drain
-  sends it with the save. The section says so before Save, with the count: the connection's
-  titles that have the tag, from `TitleAppTagEditorQuery::tagTitleCounts()`, and this title when
-  it lacks the tag.
+  sends up to `TITLE_TAG_PUSH_INLINE_LIMIT` of those pushes with the save, which leaves the rest
+  queued for the next Sync Title Tags run. The section says so before Save, with the count: the
+  connection's titles that have the tag, from `TitleAppTagEditorQuery::tagTitleCounts()`, and this
+  title when it lacks the tag. When more of them than the section's `save_sends`, the inline
+  limit, wait besides this title, the section also says that the next Sync Title Tags run adds
+  the tag to the rest.
 - When the tag links to the connection already, Save adds the link's app tag to the title alone.
 
 `TitleAppTagEditService` refuses a send before any write when the tag is gone or archived, or

@@ -39,7 +39,8 @@ const SEND_MARK = "\u0001send:";
  * @typedef {{tag_id: number, remote_name: string, both_ways: boolean, hidden: boolean}} AppTagLinkOfTag
  * @typedef {{tag_id: number, titles: number}} AppTagTitles
  * @typedef {{connection_id: number, name: string, tag_noun: string, normalize_names: boolean,
- *     options: AppTagOption[], hidden_tags: HiddenAppTag[], tag_links?: AppTagLinkOfTag[], tag_titles?: AppTagTitles[]}} AppTagSectionConfig
+ *     options: AppTagOption[], hidden_tags: HiddenAppTag[], tag_links?: AppTagLinkOfTag[], tag_titles?: AppTagTitles[],
+ *     save_sends?: number}} AppTagSectionConfig  `save_sends` is how many other titles Save sends a new link's tag to
  * @typedef {{id: number, label: string, color?: string, icon?: string}} LibraryTag
  * @typedef {{tags: LibraryTag[], has: number[]}} SectionLibrary  the tags here, and those the title has
  * @typedef {{connection_id: number, add: string[], remove: string[], create: string[], send?: number[]}} AppTagChange
@@ -383,9 +384,16 @@ export function createAppTagSection(config, root, onChange, library = {tags: [],
         const titles = (tagTitles.get(id) || 0) + (titleHas.has(id) ? 0 : 1);
         const label = isolate(tag.label);
         const app = isolate(appName);
-        return titles <= 1
-            ? `Save links ${label} to ${app}, so ${app} gets it on this title and on every title in ${app} that gets ${label} later.`
-            : `Save links ${label} to ${app}, so ${app} gets it on all ${formatCount(titles)} titles in ${app} that have ${label}.`;
+        if (titles <= 1) {
+            return `Save links ${label} to ${app}, so ${app} gets it on this title and on every title in ${app} that gets ${label} later.`;
+        }
+        // Save writes this title and sends to at most `save_sends` others, and the queue keeps the
+        // rest for the next Sync Title Tags run.
+        const sends = Number(config.save_sends) || 0;
+        const later = sends > 0 && titles - 1 > sends
+            ? ` Save adds it to this title and ${formatCount(sends)} others, and the next Sync Title Tags run adds it to the rest.`
+            : "";
+        return `Save links ${label} to ${app}, so ${app} gets it on all ${formatCount(titles)} titles in ${app} that have ${label}.${later}`;
     };
 
     /** Lists each staged change that has something to say, under the picker. */

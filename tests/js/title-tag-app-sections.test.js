@@ -262,6 +262,24 @@ describe("a tag here typed in an app section", () => {
             .toBe("Save links \u20684K\u2069 to \u2068Plex Main\u2069, so \u2068Plex Main\u2069 gets it on all 17 titles in \u2068Plex Main\u2069 that have \u20684K\u2069.");
     });
 
+    it("says the next Sync Title Tags run reaches the titles Save does not send to", async () => {
+        createAppTagSection(plexWithLibrary({tag_titles: [{tag_id: 40, titles: 1049}], save_sends: 500}), sectionRoot(), () => {}, LIBRARY);
+
+        pick((await menuFor("4K"))[0]);
+
+        expect(document.querySelector("[data-app-tag-warnings]")?.textContent)
+            .toBe("Save links \u20684K\u2069 to \u2068Plex Main\u2069, so \u2068Plex Main\u2069 gets it on all 1,050 titles in \u2068Plex Main\u2069 that have \u20684K\u2069."
+                + " Save adds it to this title and 500 others, and the next Sync Title Tags run adds it to the rest.");
+    });
+
+    it("names no later run when Save sends to every title", async () => {
+        createAppTagSection(plexWithLibrary({tag_titles: [{tag_id: 40, titles: 500}], save_sends: 500}), sectionRoot(), () => {}, LIBRARY);
+
+        pick((await menuFor("4K"))[0]);
+
+        expect(document.querySelector("[data-app-tag-warnings]")?.textContent).not.toContain("Sync Title Tags");
+    });
+
     it("counts this title once when it has the tag already", async () => {
         createAppTagSection(plexWithLibrary(), sectionRoot(), () => {}, {...LIBRARY, has: [40]});
 

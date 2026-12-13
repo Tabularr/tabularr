@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
@@ -31,7 +32,9 @@ use App\Web\Query\TitleAppTagEditorTag;
  *
  * Each section carries the connection's links by the tag here they belong to, and how many of
  * the connection's titles have each tag here, so a tag here typed or picked in the section is
- * offered as that tag, and a send that links it says how many titles the link reaches.
+ * offered as that tag, and a send that links it says how many titles the link reaches. `save_sends`
+ * is how many other titles a Save sends a new link's tag to, so the editor can say that the next
+ * Sync Title Tags run sends it to the rest.
  *
  * @phpstan-type EditorLink array{mapping_id: int, tag_id: int, direction: string, enabled: bool, hidden: bool}
  * @phpstan-type HideChoice array{mapping_id: int, warnings: list<string>}
@@ -40,7 +43,7 @@ use App\Web\Query\TitleAppTagEditorTag;
  * @phpstan-type RefusedPush array{mapping_id: int, operation: string, copy: bool, reason: string, remote_key: string, label: string, message: string}
  * @phpstan-type TagLink array{tag_id: int, remote_name: string, both_ways: bool, hidden: bool}
  * @phpstan-type TagTitles array{tag_id: int, titles: int}
- * @phpstan-type EditorSection array{connection_id: int, name: string, type: string, tag_noun: string, normalize_names: bool, current_tags: list<EditorOption>, options: list<EditorOption>, hidden_tags: list<HiddenTag>, refused_pushes: list<RefusedPush>, settings_url: string, note: string, tag_links: list<TagLink>, tag_titles: list<TagTitles>}
+ * @phpstan-type EditorSection array{connection_id: int, name: string, type: string, tag_noun: string, normalize_names: bool, current_tags: list<EditorOption>, options: list<EditorOption>, hidden_tags: list<HiddenTag>, refused_pushes: list<RefusedPush>, settings_url: string, note: string, tag_links: list<TagLink>, tag_titles: list<TagTitles>, save_sends: int}
  * @phpstan-type EditorResult array{connection_id: int, connection_name: string, tag_key: string, tag_label: string, operation: string, status: string, message: string, rule_names: list<string>, created: bool, text: string, settings_url: string, hide: list<HideChoice>}
  * @phpstan-type EditorConfig array{connections: list<EditorSection>, results: list<EditorResult>, mapping_ids: list<int>}
  */
@@ -193,7 +196,7 @@ final readonly class TitleAppTagEditor
                 'options' => $options, 'hidden_tags' => $hiddenTags, 'refused_pushes' => $refusedLines,
                 'settings_url' => $url->getValue(),
                 'note' => sprintf('Other programs that edit %s %ss can change them again.', $connection->name, $noun),
-                'tag_links' => $tagLinks, 'tag_titles' => $tagTitles];
+                'tag_links' => $tagLinks, 'tag_titles' => $tagTitles, 'save_sends' => SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT];
         }
 
         return Result::successWithArray([
