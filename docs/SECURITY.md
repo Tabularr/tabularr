@@ -250,9 +250,9 @@ selected, and switching to it goes through an escalated confirm dialog.
 
 `AuthenticationDisabledHealthCheck` carries the warning beyond that page. It raises a health
 reminder while the method is `none`, so the topbar badge and Settings, Status show it on every
-page: "No password is set, so any device on the local network can use Tabularr." With an
-allowed network listed it says "the local network or an allowed network". On a Desktop Server
-set to This Computer Only it says "anyone who uses this computer can use Tabularr." It is a
+page under the title "No password is set": "Any device on the local network can use Tabularr."
+With an allowed network listed it says "the local network or an allowed network". On a Desktop
+Server set to This Computer Only it says "Anyone who uses this computer can use Tabularr." It is a
 reminder rather than a problem, because no password is the shipped default and a choice a
 person may keep, so a new install shows no problem it does not have: the badge counts it in a
 calm blue apart from the problems, the API's status stays `ok`, and no Health Alert is sent for

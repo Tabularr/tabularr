@@ -32,7 +32,7 @@ final class StatusHealthActionsShareOneColumnTest extends TestCase
         self::assertSame('grid', $row['display'] ?? '');
         self::assertSame('subgrid', $row['grid-template-columns'] ?? '');
         self::assertSame('1 / -1', $row['grid-column'] ?? '');
-        self::assertSame('var(--list-row-padding) 0', $row['padding'] ?? '', 'A row pads only its top and bottom, and the edge columns hold its side padding.');
+        self::assertSame('calc(var(--list-row-padding) * 2) 0', $row['padding'] ?? '', 'A row pads only its top and bottom, twice a list row\'s, and the edge columns hold its side padding.');
     }
 
     public function testTheNarrowLayoutGivesTheListItsThreeColumns(): void

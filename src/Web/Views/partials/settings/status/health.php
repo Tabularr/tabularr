@@ -106,8 +106,7 @@ $healthDescription = match (true) {
 } . ($issueCount > 0 && $notCheckedCount > 0
     ? ' ' . ($notCheckedCount === 1 ? '1 thing could not be checked.' : CountFormatter::format($notCheckedCount) . ' things could not be checked.')
     : ''
-) . ($dismissedCount === 0 ? '' : ' ' . ($dismissedCount === 1 ? '1 item you dismissed is hidden.' : CountFormatter::format($dismissedCount) . ' items you dismissed are hidden.'))
-  . ' A dismissed item comes back if it happens again.';
+) . ($dismissedCount === 0 ? '' : ' ' . ($dismissedCount === 1 ? '1 item you dismissed is hidden.' : CountFormatter::format($dismissedCount) . ' items you dismissed are hidden.'));
 require __DIR__ . '/_sections.php';
 /** @var callable(string, string=): string $sectionHead */
 

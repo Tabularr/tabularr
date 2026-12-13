@@ -53,9 +53,7 @@ final class AuthenticationDisabledHealthCheckTest extends TestCase
         self::assertSame(HealthSeverity::Reminder, $issues[0]->severity, 'No password is a choice a person may keep, so it is a reminder.');
         self::assertSame('No password is set', $issues[0]->title);
         self::assertSame(
-            'No password is set, so any device on the local network can use Tabularr. This is a reminder rather than a problem. '
-            . 'Set a password on the Security page of Settings, or dismiss the reminder if you trust everyone who can reach Tabularr. '
-            . 'A dismissed reminder comes back after seven days, or at once when more devices can use Tabularr.',
+            'Any device on the local network can use Tabularr. Set a password on the Security page of Settings, or dismiss this reminder for seven days.',
             $issues[0]->message,
         );
         self::assertSame('/settings/security', $issues[0]->actionUrl);
@@ -87,8 +85,8 @@ final class AuthenticationDisabledHealthCheckTest extends TestCase
     public function testItNamesTheAllowedNetworksWhenThereAreAny(): void
     {
         self::assertSame(
-            'No password is set, so any device on the local network or an allowed network can use Tabularr.',
-            strstr($this->check('none', '100.64.0.0/10')->issues()[0]->message, ' This is', true),
+            'Any device on the local network or an allowed network can use Tabularr.',
+            strstr($this->check('none', '100.64.0.0/10')->issues()[0]->message, ' Set a password', true),
         );
     }
 
@@ -99,12 +97,12 @@ final class AuthenticationDisabledHealthCheckTest extends TestCase
 
         try {
             self::assertSame(
-                'No password is set, so anyone who uses this computer can use Tabularr.',
-                strstr($this->check('none', listen: 'this_computer')->issues()[0]->message, ' This is', true),
+                'Anyone who uses this computer can use Tabularr.',
+                strstr($this->check('none', listen: 'this_computer')->issues()[0]->message, ' Set a password', true),
             );
             self::assertSame(
-                'No password is set, so any device on the local network can use Tabularr.',
-                strstr($this->check('none', listen: 'network')->issues()[0]->message, ' This is', true),
+                'Any device on the local network can use Tabularr.',
+                strstr($this->check('none', listen: 'network')->issues()[0]->message, ' Set a password', true),
             );
         } finally {
             putenv('APP_MACOS_DESKTOP');

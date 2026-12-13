@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **UI — The update reminder's link reads Read the Release Notes.** The link of the reminder that a
+  newer Tabularr is available no longer names the website, because its tooltip already says which
+  site opens in a new tab. A release with no notes still links Read the Changelog.
+- **UI — The Latest Release row of the Updates section says Update available.** The badge beside a
+  newer version reads Update available, as the reminder in the Health section does, in place of
+  Newer than this installation.
+- **UI — The Health section's reminders are shorter and have more room.** The reminders that no
+  password is set and that a newer Tabularr is available say in two sentences what to know and do,
+  and the line under the Health heading no longer explains dismissals. Every row of the Health list
+  has twice the space above and below its text.
+
+### Fixed
+
+- **UI — The download box of the Updates section no longer touches the card's top edge.** While an
+  update downloads and once it is downloaded, the box at the top of the Updates card sits as far
+  from the card's top edge as from its sides.
+
 ## [0.2.0-beta] - 2026-12-12
 
 The second beta. 0.2.0-beta finishes work that didn't make it into 0.1.0 and fixes what came up

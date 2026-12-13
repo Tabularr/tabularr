@@ -51,7 +51,7 @@ final class StatusHealthViewTest extends TestCase
         self::assertSame(1, $this->queryCount($alone, $row . '/span[contains(@class, "status-health-icon")][@data-tooltip="Reminder"]/i[contains(@class, "fa-circle-info")]'));
         self::assertSame(0, $this->queryCount($alone, '//li[contains(@class, "status-health-row--warning")]'));
         self::assertSame(1, $this->queryCount($alone, $row . '//button[contains(@class, "status-health-dismiss")][@aria-label="Dismiss this reminder"]'));
-        self::assertStringStartsWith('Nothing needs attention. 1 reminder is listed below.', $this->text($alone, $description));
+        self::assertSame('Nothing needs attention. 1 reminder is listed below.', trim($this->text($alone, $description)));
         self::assertStringStartsWith('1 item needs attention, and 1 reminder is listed below.', $this->text($this->xpath($this->render([$this->warning(), $reminder])), $description));
     }
 
@@ -81,7 +81,7 @@ final class StatusHealthViewTest extends TestCase
         self::assertSame(0, $this->queryCount($alone, $row . '//button[contains(@class, "status-health-dismiss")]'));
         self::assertSame(0, $this->queryCount($alone, '//p[contains(@class, "status-health-ok")]'));
         self::assertStringContainsString('Tabularr could not read the record of which connections stopped answering, so it does not know whether a connection stopped answering.', $this->text($alone, $row));
-        self::assertStringStartsWith('1 thing could not be checked. A dismissed item', $this->text($alone, $description));
+        self::assertSame('1 thing could not be checked.', trim($this->text($alone, $description)));
         self::assertStringStartsWith('1 item needs attention. 1 thing could not be checked.', $this->text($this->xpath($this->render([$this->warning(), $notChecked])), $description));
     }
 

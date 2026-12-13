@@ -14,7 +14,7 @@ use App\Web\Config\Icon;
  * renders the health header itself; it echoes the island the controller rendered.
  */
 
-$healthDescription = Cast::toString($healthDescription ?? 'What needs attention right now. A dismissed item comes back if it happens again.');
+$healthDescription = Cast::toString($healthDescription ?? 'What needs attention right now.');
 
 $shellSections = [
     'health'  => ['title' => 'Health', 'icon' => Icon::Health, 'description' => $healthDescription],

@@ -121,6 +121,20 @@ final class SettingsListRowHeightTest extends TestCase
      */
     private const array GRID_ROWS = ['metadata-priority-row', 'metadata-priority-field-summary', 'status-health-row', 'default-apps-row', 'default-apps-app'];
 
+    /**
+     * The grid rows that take twice a list row's padding above and below, by selector, with the
+     * reason. A row of these holds a sentence or two a person reads in full rather than a name over
+     * a note, so it keeps the one height as its floor and gets room around its lines.
+     *
+     * @var array<string, string>
+     */
+    private const array ROOMY_ROWS = [
+        '.status-health-row' => 'The Health list of the Status page, whose reminders and alerts are read in full.',
+    ];
+
+    /** The padding a row of {@see ROOMY_ROWS} takes, twice a list row's above and below. */
+    private const string ROOMY_PADDING = 'calc(var(--list-row-padding) * 2) 0';
+
     /** The boxes that hold those rows, and what stands in a row. */
     private const array GRID_PARTS = [
         'metadata-priority-list', 'metadata-priority-fields', 'metadata-priority-text', 'metadata-priority-name',
@@ -305,6 +319,9 @@ final class SettingsListRowHeightTest extends TestCase
             'one selector of a list' => ['.free, .sample-cell:hover { padding: 10px; }', ['.sample-cell:hover { padding: 10px }']],
             'a grid row of its own height' => ['.status-health-row { min-height: 60px; padding: var(--space-6) var(--space-10); }', ['.status-health-row { min-height: 60px }', '.status-health-row { padding: var(--space-6) var(--space-10) }']],
             'a grid row of the one height' => ['.status-health-row { min-height: var(--list-row-height); padding: var(--list-row-padding) var(--space-10); }', []],
+            'the health row with twice the padding' => ['.status-health-row { padding: calc(var(--list-row-padding) * 2) 0; }', []],
+            'another grid row with twice the padding' => ['.metadata-priority-row { padding: calc(var(--list-row-padding) * 2) 0; }', ['.metadata-priority-row { padding: calc(var(--list-row-padding) * 2) 0 }']],
+            'the health row with more than twice' => ['.status-health-row { padding: calc(var(--list-row-padding) * 3) 0; }', ['.status-health-row { padding: calc(var(--list-row-padding) * 3) 0 }']],
             'a cell with no padding' => ['.sample-cell { padding: 0; padding-block: 0; }', ['.sample-cell { padding: 0 }', '.sample-cell { padding-block: 0 }']],
             'an element under a cell' => ['.sample-list td > div { padding: 20px 0; }', ['.sample-list td > div { padding: 20px 0 }']],
             'anything under a cell\'s class' => ['.sample-cell > * { height: 120px; }', ['.sample-cell > * { height: 120px }']],
@@ -376,6 +393,9 @@ final class SettingsListRowHeightTest extends TestCase
                     continue;
                 }
                 foreach ($declarations as $property => $value) {
+                    if (isset(self::ROOMY_ROWS[$selector]) && $property === 'padding' && $value === self::ROOMY_PADDING) {
+                        continue;
+                    }
                     if (!self::isAllowed($part, $property, $value, $declarations)) {
                         $found[] = $selector . ' { ' . $property . ': ' . $value . ' }';
                     }

@@ -42,7 +42,8 @@
 }
 
 /* A row: the severity tile, the title over the sentence, the action and the dismiss
-   button, with a 3px gutter in the severity's color. */
+   button, with a 3px gutter in the severity's color. Its padding is a list row's twice over,
+   so a title over a sentence of two lines has room above and below it. */
 .status-health-row {
     display: grid;
     grid-template-columns: subgrid;
@@ -50,7 +51,7 @@
     gap: var(--space-5);
     align-items: center;
     min-height: var(--list-row-height);
-    padding: var(--list-row-padding) 0;
+    padding: calc(var(--list-row-padding) * 2) 0;
     border-top: 1px solid var(--border-muted);
 }
 
@@ -226,6 +227,15 @@
     line-height: 1.5;
     color: var(--text);
     white-space: pre;
+}
+
+/* Updates */
+
+/* The status box at the top of the Updates card, which says what a check or a download is doing
+   and how it ended. The card's padding is thin at the top, because its fact rows bring their own
+   room, so the box adds the rest and sits as far from the card's top edge as from its sides. */
+.status-updates-card > .callout {
+    margin-top: calc(var(--space-10) - var(--space-1));
 }
 
 /* Storage */
