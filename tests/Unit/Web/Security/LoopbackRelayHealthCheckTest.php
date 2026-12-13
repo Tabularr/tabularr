@@ -40,8 +40,12 @@ final class LoopbackRelayHealthCheckTest extends TestCase
         self::assertSame(LoopbackRelayHealthCheck::KEY, $issues[0]->key);
         self::assertSame(HealthSeverity::Warning, $issues[0]->severity);
         self::assertSame('A relay on this computer lets visitors in as local', $issues[0]->title);
-        self::assertStringStartsWith('A visit from this computer itself asked for 192.168.1.56:8090, which is not the address and port a browser on this computer uses to reach Tabularr. ', $issues[0]->message);
-        self::assertStringContainsString('Local Network Only refuses none of them', $issues[0]->message);
+        self::assertSame(
+            'A visit from this computer itself asked for 192.168.1.56:8090, which is not the address and port a browser here uses to reach Tabularr.'
+            . ' A relay such as socat, ssh -R, or a port forward does this. Remove it, or put a reverse proxy that sends X-Forwarded-For'
+            . ' in its place and list it in Trusted Proxies.',
+            $issues[0]->message,
+        );
         self::assertSame('/settings/security#security-access-policy', $issues[0]->actionUrl);
         self::assertTrue($issues[0]->dismissable);
         self::assertSame('192.168.1.56:8090', $issues[0]->fingerprint);

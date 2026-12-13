@@ -38,8 +38,8 @@ final readonly class HeldLibrariesPanel
     }
 
     /**
-     * {@see HeldAnswer::choice()} as markup, with each button's name marked, for Restore Complete,
-     * which shows the sentence beside the two buttons as a short text of a view.
+     * Both answers with the case each is for, as one sentence with each button's name marked, for
+     * Restore Complete, which shows the sentence beside the two buttons as a short text of a view.
      */
     public static function choiceHtml(): string
     {

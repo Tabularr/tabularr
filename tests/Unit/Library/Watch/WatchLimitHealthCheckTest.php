@@ -37,7 +37,7 @@ final class WatchLimitHealthCheckTest extends TestCase
         self::assertSame([], $this->check(['/media/films'])->issues());
     }
 
-    public function testAPathLeftOutIsAnErrorNamingItTheCountTheLimitAndTheCommands(): void
+    public function testAPathLeftOutIsAnErrorNamingItTheLimitAndTheCommands(): void
     {
         $this->rows([
             ['/media/films', WatchPathState::Watched, 6_000],
@@ -51,18 +51,20 @@ final class WatchLimitHealthCheckTest extends TestCase
         self::assertSame(WatchLimitHealthCheck::KEY, $issue->key);
         self::assertSame(HealthSeverity::Error, $issue->severity);
         self::assertSame('A library path is not monitored', $issue->title);
-        self::assertStringContainsString('/media/series', $issue->message);
-        self::assertStringContainsString('the 8,192 inotify watches', $issue->message);
-        self::assertStringContainsString('The monitored paths use 6,000', $issue->message);
-        self::assertStringContainsString('needs 10,000', $issue->message);
-        self::assertStringContainsString('Raise the limit to 65,536', $issue->message);
-        self::assertStringContainsString('turn monitoring off for a path', $issue->message);
+        self::assertSame(
+            'Changes under /media/series wait for its scheduled scan, because monitoring it would pass the 8,192 inotify watches this'
+            . ' machine allows. Run the commands below to raise the limit to 65,536, or turn monitoring off for a path that changes rarely.',
+            $issue->message,
+        );
         self::assertSame(['sudo sysctl fs.inotify.max_user_watches=65536', 'echo fs.inotify.max_user_watches=65536 | sudo tee /etc/sysctl.d/60-tabularr-inotify.conf'], $issue->commands);
         self::assertSame('/settings/libraries?edit_path=%2Fmedia%2Fseries', $issue->actionUrl);
     }
 
-    /** Paths that fit by their count were refused because another program holds watches, which the row says. */
-    public function testPathsThatFitByCountNameTheOtherProgram(): void
+    /**
+     * Paths that fit by their count were refused because another program holds watches, and the
+     * row still offers a limit above the current one, which is the fix either way.
+     */
+    public function testPathsThatFitByCountStillOfferAHigherLimit(): void
     {
         $this->rows([
             ['/media/films', WatchPathState::Watched, 3_001],
@@ -71,7 +73,7 @@ final class WatchLimitHealthCheckTest extends TestCase
 
         $message = $this->check(['/media/films', '/media/series'])->issues()[0]->message;
 
-        self::assertStringContainsString('Another program running as the same account holds watches too', $message);
+        self::assertStringContainsString('Run the commands below to raise the limit to 65,536', $message);
     }
 
     public function testSeveralPathsLeftOutLinkToTheLibraries(): void
@@ -84,7 +86,7 @@ final class WatchLimitHealthCheckTest extends TestCase
         $issue = $this->check(['/media/series', '/media/music'])->issues()[0];
 
         self::assertSame('2 library paths are not monitored', $issue->title);
-        self::assertStringContainsString('needs at least 18,000', $issue->message);
+        self::assertStringContainsString('monitoring them would pass the 8,192 inotify watches', $issue->message);
         self::assertSame('/settings/libraries', $issue->actionUrl);
     }
 

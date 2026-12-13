@@ -63,6 +63,24 @@ final class ServiceFolderAdviceTest extends TestCase
         self::assertSame(self::ONE, ServiceFolderAdvice::forPaths(['\\\\nas\\media', 'C:/One'], InstallShape::Service));
     }
 
+    /**
+     * The fix alone, for a Health message that keeps to what a person does, applies where the
+     * whole sentence does and says which refusal it ends.
+     */
+    public function testTheRepairStepIsTheFixAloneWhereTheAdviceApplies(): void
+    {
+        self::assertSame(
+            'Run Setup again and choose Reinstall (repair) to let the Windows service write there',
+            ServiceFolderAdvice::repairStep(['\\\\nas\\media', 'C:/One'], InstallShape::Service),
+        );
+        self::assertSame(
+            'Run Setup again and choose Reinstall (repair) to let the Windows service delete files there',
+            ServiceFolderAdvice::repairStep(['C:/One'], InstallShape::Service, refusesDelete: true),
+        );
+        self::assertSame('', ServiceFolderAdvice::repairStep(['\\\\nas\\media', '/mnt/media'], InstallShape::Service));
+        self::assertSame('', ServiceFolderAdvice::repairStep(['C:/One'], InstallShape::Desktop));
+    }
+
     public function testNoInstallButTheServiceGetsTheAdvice(): void
     {
         foreach ([InstallShape::Desktop, null] as $shape) {

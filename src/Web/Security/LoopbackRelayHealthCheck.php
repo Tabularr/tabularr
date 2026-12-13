@@ -12,7 +12,8 @@ use App\Core\Health\HealthSeverity;
  * Says that a relay on this computer passes its visitors in as if they sat at it.
  *
  * It reads {@see LoopbackRelaySighting}. The row is dismissable per host, because a name only
- * the user gave this computer, such as an alias in the hosts file, looks the same as a relay.
+ * the user gave this computer, such as an alias in the hosts file, looks the same as a relay. Its
+ * title says what the relay costs, so the message names only the address it saw and the fix.
  */
 final readonly class LoopbackRelayHealthCheck implements HealthCheck
 {
@@ -37,10 +38,9 @@ final readonly class LoopbackRelayHealthCheck implements HealthCheck
                 severity   : HealthSeverity::Warning,
                 title      : 'A relay on this computer lets visitors in as local',
                 message    : sprintf(
-                    'A visit from this computer itself asked for %s, which is not the address and port a browser on this computer uses to reach Tabularr. '
-                    . 'A relay such as socat, ssh -R, or a port forward does that, and everyone it carries counts as this computer, '
-                    . 'so Local Network Only refuses none of them. Remove the relay, or put a reverse proxy that sends X-Forwarded-For '
-                    . 'in its place and list it in Trusted Proxies.',
+                    'A visit from this computer itself asked for %s, which is not the address and port a browser here uses to reach Tabularr. '
+                    . 'A relay such as socat, ssh -R, or a port forward does this. Remove it, or put a reverse proxy that sends '
+                    . 'X-Forwarded-For in its place and list it in Trusted Proxies.',
                     $host,
                 ),
                 actionUrl  : '/settings/security#security-access-policy',

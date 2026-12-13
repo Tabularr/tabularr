@@ -51,15 +51,9 @@ enum HeldAnswer: string
         };
     }
 
-    /** The button's name and the case it is for, as plain words for the help beside the buttons or a health message. */
+    /** The button's name and the case it is for, as plain words for the help beside the buttons. */
     public function when(): string
     {
         return $this->label() . ' ' . $this->condition();
-    }
-
-    /** Both answers with their cases, as one sentence that tells a person which button to press. */
-    public static function choice(): string
-    {
-        return 'Press ' . self::Remove->when() . ', or press ' . self::Keep->when() . '.';
     }
 }

@@ -50,8 +50,9 @@ final class BulkDeletionGuardHealthCheckTest extends TestCase
     /**
      * The message has to carry both ways out, because nothing in the input tells them
      * apart: a config.json that does not know this database, and a config.json that
-     * really did drop those libraries. A save on the Libraries page is neither, because after a
-     * restore it keeps what the person means to remove.
+     * really did drop those libraries. It names the two buttons beside it, whose help says the
+     * case each is for, and the edit of config.json. A save on the Libraries page is neither,
+     * because after a restore it keeps what the person means to remove.
      */
     public function testTheMessageNamesBothAnswersAndNoSaveOnTheLibrariesPage(): void
     {
@@ -60,11 +61,11 @@ final class BulkDeletionGuardHealthCheckTest extends TestCase
             'config_sync.blocked_live_total' => 136994,
         ])->issues();
 
-        self::assertStringContainsString('This happens when config.json does not match the database, as it can after a restore. In the Health section of the ' . SettingsPath::Status->value . ' page', $issues[0]->message);
-        self::assertStringContainsString('page, press Remove Held Libraries when the libraries were taken out of config.json on purpose, or press Keep Held Libraries when config.json is wrong', $issues[0]->message);
-        self::assertStringContainsString("as it can be after a restore, and config.json then takes the libraries in Tabularr's database in place of its own.", $issues[0]->message);
-        self::assertStringContainsString('correct the libraries in config.json', $issues[0]->message);
-        self::assertStringContainsString('nothing was changed', $issues[0]->message);
+        self::assertSame(
+            'The libraries in config.json would take 136,787 of 136,994 indexed files (99.8%) out of the Media Table, so nothing was changed.'
+            . ' Press Keep Held Libraries or Remove Held Libraries, or correct the libraries in config.json and restart Tabularr.',
+            $issues[0]->message,
+        );
         self::assertStringNotContainsString(SettingsPath::Libraries->value, $issues[0]->message);
     }
 
@@ -95,9 +96,7 @@ final class BulkDeletionGuardHealthCheckTest extends TestCase
         self::assertSame(HealthSeverity::Warning, $issues[0]->severity);
         self::assertSame('Libraries are on hold, because config.json would remove libraries', $issues[0]->title);
         self::assertStringContainsString('would take 136,787 indexed files out of the Media Table, so nothing was changed.', $issues[0]->message);
-        self::assertStringContainsString('so it does not know how many files your libraries hold.', $issues[0]->message);
-        self::assertStringContainsString('page, press Remove Held Libraries when the libraries were taken out of config.json on purpose, or press Keep Held Libraries when config.json is wrong', $issues[0]->message);
-        self::assertStringContainsString('Either answer ends the hold.', $issues[0]->message);
+        self::assertStringContainsString('Press Keep Held Libraries or Remove Held Libraries, or correct the libraries in config.json and restart Tabularr.', $issues[0]->message);
         self::assertStringNotContainsString('%', $issues[0]->message);
         self::assertSame('/settings/status#health', $issues[0]->actionUrl);
     }

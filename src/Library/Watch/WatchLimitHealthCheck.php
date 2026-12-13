@@ -23,8 +23,9 @@ use Override;
  * {@see WatchScopeRecord}, which this reads and never measures, because counting walks the
  * library and a check runs behind the topbar badge. A path left out is an error, because its
  * changes wait for its scheduled scan. A scope at 80% of the limit is a warning, because a
- * path that grows past it stops being watched. The row names the paths, the count and the
- * limit, gives the commands that raise it, and links to the path's monitoring switch.
+ * path that grows past it stops being watched. The row names the paths and the limit, gives the
+ * commands that raise it, on the host when Tabularr runs in a container, and links to the path's
+ * monitoring switch. The count of folders the paths need sets the suggested limit and is not shown.
  *
  * Only paths whose monitoring is on count, so turning it off clears the row at once, and a
  * raised limit clears it on the watcher's next fill, within half a minute.
@@ -59,7 +60,6 @@ final class WatchLimitHealthCheck implements HealthCheck
         $limit = 0;
         $used = 0;
         $needed = 0;
-        $complete = true;
         /** @var list<WatchPathMeasure> $unwatched */
         $unwatched = [];
         foreach ($paths as $entry) {
@@ -69,7 +69,6 @@ final class WatchLimitHealthCheck implements HealthCheck
             }
             $limit = max($limit, $measure->limit);
             $needed += $measure->directories;
-            $complete = $complete && $measure->complete;
             if ($measure->state === WatchPathState::LimitReached) {
                 $unwatched[] = $measure;
             } else {
@@ -82,11 +81,10 @@ final class WatchLimitHealthCheck implements HealthCheck
 
         $suggested = WatchLimitAdvice::suggestedLimit($needed, $limit);
         $raise = sprintf(
-            'Raise the limit to %s with the commands below, which also keep it after a restart.%s',
-            CountFormatter::format($suggested),
             WatchLimitAdvice::inContainer()
-                ? ' Tabularr runs in a container, which shares the limit of the host, so run them on the host.'
-                : '',
+                ? "Run the commands below on the host of Tabularr's container to raise the limit to %s"
+                : 'Run the commands below to raise the limit to %s',
+            CountFormatter::format($suggested),
         );
         $onePath = count($unwatched) === 1 ? $unwatched[0]->path : null;
 
@@ -96,8 +94,8 @@ final class WatchLimitHealthCheck implements HealthCheck
                 severity   : HealthSeverity::Warning,
                 title      : 'Library monitoring is near the watch limit',
                 message    : sprintf(
-                    'The monitored library paths use %s of the %s inotify watches this machine allows, one per folder.'
-                    . ' A path that grows past the limit stops being monitored. %s',
+                    'The monitored library paths use %s of the %s inotify watches this machine allows, and a path'
+                    . ' that grows past the limit stops being monitored. %s.',
                     CountFormatter::format($used),
                     CountFormatter::format($limit),
                     $raise,
@@ -110,12 +108,6 @@ final class WatchLimitHealthCheck implements HealthCheck
 
         $names = ListWords::firstAndMore(array_map(static fn(WatchPathMeasure $measure): string => $measure->path, $unwatched));
         $unwatchedCount = count($unwatched);
-        // Counted, the paths fit, so the kernel refused because another program of this
-        // account holds watches, which the count cannot see.
-        $othersHold = $complete && $needed <= $limit
-            ? ' Another program running as the same account holds watches too, so the limit runs out sooner than the count says.'
-            : '';
-
         return [new HealthIssue(
             key        : self::KEY,
             severity   : HealthSeverity::Error,
@@ -124,16 +116,11 @@ final class WatchLimitHealthCheck implements HealthCheck
                 : $unwatchedCount . ' library paths are not monitored',
             message    : sprintf(
                 'Changes under %s wait for %s scheduled scan, because monitoring %s would pass the %s inotify'
-                . ' watches this machine allows, one per folder. The monitored paths use %s, and every path with'
-                . ' monitoring on needs %s%s.%s %s Or turn monitoring off for a path that changes rarely.',
+                . ' watches this machine allows. %s, or turn monitoring off for a path that changes rarely.',
                 $names,
                 $unwatchedCount === 1 ? 'its' : 'their',
                 $unwatchedCount === 1 ? 'it' : 'them',
                 CountFormatter::format($limit),
-                CountFormatter::format($used),
-                $complete ? '' : 'at least ',
-                CountFormatter::format($needed),
-                $othersHold,
                 $raise,
             ),
             actionUrl  : $onePath === null ? '/settings/libraries' : '/settings/libraries?edit_path=' . rawurlencode($onePath),

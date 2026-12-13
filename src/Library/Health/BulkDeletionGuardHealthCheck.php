@@ -8,7 +8,6 @@ use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\SettingsPath;
 use App\Library\Cleanup\HeldAnswer;
 use App\Library\Cleanup\HeldConfigRemoval;
 use Override;
@@ -21,11 +20,11 @@ use Override;
  * config.json and looks from the outside like an install where editing config.json does
  * nothing.
  *
- * The message names both ways out and the case each is for, because the app cannot tell which
- * config.json is right. One
+ * The message names both ways out, because the app cannot tell which config.json is right. One
  * that does not know this database is what a restore from another installation leaves, and one
  * that really did drop that many libraries is an edit the user is entitled to make. Settings,
- * Status shows the two answers on this row.
+ * Status shows the two answers on this row, with the help beside them that says the case each is
+ * for, so the message names only the buttons.
  *
  * It reads rather than re-assesses. A check runs on the request path behind the topbar badge,
  * and re-deriving the assessment would mean two `COUNT(*)`s over `media_files` on every page
@@ -33,8 +32,8 @@ use Override;
  * sync wrote down what it refused and this reads two settings rows.
  *
  * A record a start left without its live total, because it stopped between the two writes, still
- * holds the libraries, so it is shown as a hold with the same two answers, and its message says
- * that the share of the library cannot be given.
+ * holds the libraries, so it is shown as a hold with the same two answers, and its message gives
+ * the count of files without their share of the library.
  *
  * It is sticky rather than dismissable. {@see \App\Library\Services\LibraryConfigSyncService}
  * retires the rows when a person answers it, and when a sync completes, so correcting config.json
@@ -59,7 +58,8 @@ final class BulkDeletionGuardHealthCheck implements HealthCheck
             return [];
         }
         $assessment = $record->assessment();
-        $answers = 'In the Health section of the ' . SettingsPath::Status->value . ' page, ' . lcfirst(HeldAnswer::choice());
+        $answers = 'Press ' . HeldAnswer::Keep->label() . ' or ' . HeldAnswer::Remove->label()
+            . ', or correct the libraries in config.json and restart Tabularr.';
 
         return [
             new HealthIssue(
@@ -71,17 +71,13 @@ final class BulkDeletionGuardHealthCheck implements HealthCheck
                 message    : $assessment === null
                     ? sprintf(
                         'The libraries in config.json would take %s indexed files out of the Media Table, so nothing'
-                        . ' was changed. Tabularr stopped while it wrote down this hold, so it does not know how many'
-                        . ' files your libraries hold. %s Either answer ends the hold. Or correct the libraries in'
-                        . ' config.json and restart Tabularr.',
+                        . ' was changed. %s',
                         CountFormatter::format($record->affected),
                         $answers,
                     )
                     : sprintf(
                         'The libraries in config.json would take %s of %s indexed files (%.1f%%) out of the'
-                        . ' Media Table, so nothing was changed. This happens when config.json does not match'
-                        . ' the database, as it can after a restore. %s Or correct the libraries in config.json'
-                        . ' and restart Tabularr.',
+                        . ' Media Table, so nothing was changed. %s',
                         CountFormatter::format($assessment->affected),
                         CountFormatter::format($assessment->liveTotal),
                         $assessment->percent(),
