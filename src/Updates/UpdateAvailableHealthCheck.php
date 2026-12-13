@@ -22,7 +22,9 @@ use Override;
  * machine that lost its network has not stopped having an update available.
  *
  * Its link is the release's notes, or the website's changelog when the feed names none, which
- * opens in a new tab, and its message says what the update card offers on this platform.
+ * opens in a new tab whose host the row's tooltip names, so the label leaves the host out. Its
+ * title names the new version, so its message says only which version runs here and what the
+ * update card offers on this platform.
  */
 final readonly class UpdateAvailableHealthCheck implements HealthCheck
 {
@@ -44,18 +46,15 @@ final readonly class UpdateAvailableHealthCheck implements HealthCheck
             return [];
         }
         $notes = $status->releaseNotesUrl();
-        $host = (string) preg_replace('/^www\./', '', (string) parse_url($notes, PHP_URL_HOST));
-        $what = $status->notesUrl === '' ? 'the Changelog' : 'the Release Notes';
 
         return [
             new HealthIssue(
                 key: self::KEY,
                 severity: HealthSeverity::Reminder,
                 title: 'Tabularr ' . $status->latestVersion . ' is available',
-                message: 'Tabularr ' . $status->latestVersion . ' is available, and this installation runs ' . $status->currentVersion . '. '
-                    . $this->howItInstalls($status, $failed) . ' A dismissed reminder comes back when a newer release is found.',
+                message: 'This installation runs ' . $status->currentVersion . '. ' . $this->howItInstalls($status, $failed),
                 actionUrl: $notes,
-                actionLabel: 'Read ' . $what . ($host === '' ? '' : ' on ' . $host),
+                actionLabel: $status->notesUrl === '' ? 'Read the Changelog' : 'Read the Release Notes',
                 dismissable: true,
                 fingerprint: $status->latestVersion,
             ),

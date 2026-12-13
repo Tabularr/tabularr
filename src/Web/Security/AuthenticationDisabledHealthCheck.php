@@ -82,9 +82,7 @@ final readonly class AuthenticationDisabledHealthCheck implements HealthCheck
                 key        : self::KEY,
                 severity   : HealthSeverity::Reminder,
                 title      : 'No password is set',
-                message    : 'No password is set, so ' . $this->whoCanUseIt() . ' This is a reminder rather than a problem. '
-                    . 'Set a password on the Security page of Settings, or dismiss the reminder if you trust everyone who can reach Tabularr. '
-                    . 'A dismissed reminder comes back after seven days, or at once when more devices can use Tabularr.',
+                message    : ucfirst($this->whoCanUseIt()) . ' Set a password on the Security page of Settings, or dismiss this reminder for seven days.',
                 actionUrl  : '/settings/security',
                 actionLabel: 'Open Security Settings',
                 dismissable: true,

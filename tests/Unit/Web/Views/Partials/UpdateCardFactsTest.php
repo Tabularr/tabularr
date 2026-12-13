@@ -57,7 +57,7 @@ final class UpdateCardFactsTest extends TestCase
         $xpath = $this->xpath($this->render(['state' => 'available', 'latestVersion' => '0.2.0-beta', 'canApply' => true]));
 
         self::assertSame(2, $this->countNodes($xpath, '//div[contains(@class, "settings-facts-buttons")]/button'));
-        self::assertStringContainsString('Newer than this installation', $this->fact($xpath, 'Latest Release'));
+        self::assertStringContainsString('Update available', $this->fact($xpath, 'Latest Release'));
     }
 
     /**
@@ -68,7 +68,7 @@ final class UpdateCardFactsTest extends TestCase
     {
         $xpath = $this->xpath($this->render(['state' => 'available', 'latestVersion' => '0.2.0-beta', 'canApply' => true]));
 
-        $badges = $xpath->query('//span[contains(@class, "badge") and contains(., "Newer than this installation")]');
+        $badges = $xpath->query('//span[contains(@class, "badge") and contains(., "Update available")]');
         self::assertNotFalse($badges);
         $badge = $badges->item(0);
         self::assertInstanceOf(DOMElement::class, $badge);

@@ -58,7 +58,10 @@ final class UpdateAvailableHealthCheckTest extends TestCase
         ];
     }
 
-    /** A newer release is a reminder that names both versions, which a dismissal hides until a newer one is found. */
+    /**
+     * A newer release is a reminder whose title names the new version and whose message names the
+     * running one in two sentences, and a dismissal hides it until a newer one is found.
+     */
     public function testANewerReleaseIsADismissableReminderKeyedOnItsVersion(): void
     {
         $issue = $this->issue();
@@ -67,17 +70,18 @@ final class UpdateAvailableHealthCheckTest extends TestCase
             [UpdateAvailableHealthCheck::KEY, HealthSeverity::Reminder, true, '999.0.0-beta', 'Tabularr 999.0.0-beta is available'],
             [$issue->key, $issue->severity, $issue->dismissable, $issue->fingerprint, $issue->title],
         );
-        self::assertStringStartsWith('Tabularr 999.0.0-beta is available, and this installation runs ' . AppVersion::full() . '.', $issue->message);
-        self::assertStringContainsString('Choose Update to 999.0.0-beta in the Updates section of the Status page in Settings to install it.', $issue->message);
-        self::assertStringEndsWith('A dismissed reminder comes back when a newer release is found.', $issue->message);
+        self::assertSame(
+            'This installation runs ' . AppVersion::full() . '. Choose Update to 999.0.0-beta in the Updates section of the Status page in Settings to install it.',
+            $issue->message,
+        );
     }
 
-    /** The link reads the release's notes on the site that publishes them, which the label names. */
-    public function testItsLinkIsTheReleaseNotesNamedByTheirSite(): void
+    /** The link reads the release's notes, and the row's tooltip names their site, so the label leaves it out. */
+    public function testItsLinkIsTheReleaseNotesWithTheirSiteLeftToTheTooltip(): void
     {
         $issue = $this->issue();
 
-        self::assertSame([self::NOTES, 'Read the Release Notes on example.test', 'example.test'], [$issue->actionUrl, $issue->actionLabel, $issue->externalHost()]);
+        self::assertSame([self::NOTES, 'Read the Release Notes', 'example.test'], [$issue->actionUrl, $issue->actionLabel, $issue->externalHost()]);
     }
 
     /** A feed that names no notes leaves the website's changelog, as the update card does. */
@@ -87,7 +91,7 @@ final class UpdateAvailableHealthCheckTest extends TestCase
 
         $issue = $this->issue();
 
-        self::assertSame([AppVersion::CHANGELOG_URL, 'Read the Changelog on tabularr.com'], [$issue->actionUrl, $issue->actionLabel]);
+        self::assertSame([AppVersion::CHANGELOG_URL, 'Read the Changelog', 'tabularr.com'], [$issue->actionUrl, $issue->actionLabel, $issue->externalHost()]);
     }
 
     /** @return iterable<string, array{bool, ?string, string, string}> */
