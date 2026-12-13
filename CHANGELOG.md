@@ -24,6 +24,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — The TMDB links of the episodes Sonarr manages arrive over the first days after the
+  update.** Each daily refresh of TMDB asks the links of the series that have none yet, up to half an
+  hour of requests a day, rather than waiting until each series is fetched again months later. A new
+  series gets its links when it is first filled, as before.
 - **Tasks — The Task Monitor lists one row for each season or title of a task that works on whole
   seasons or titles.** Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask
   Connections to Rescan, Delete Title, Lock and Unlock Titles and Summaries in Media Servers, Write
@@ -69,6 +73,29 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Set Episode Order says what the server shows once its card stops saying
+  Updating.** Where the read a minute after the change found the server still showing the same files
+  as before, the run's closing line and toast name those files, as the card and Set in Media Servers
+  do, rather than saying the server is still applying the order. A run that stops early, because
+  another Set Episode Order waits, it was cancelled, or its time ran out, has Finish Media Server
+  Reads read the series a minute after the change, as its line says, not 90 seconds after it. While
+  the run reads the series, an open card says Updating without a reload, in the tab that started the
+  run too, and its tooltip names the run's next read.
+- **UI — Closing the dialog of the files a server shows wrong puts the focus back on the cell that
+  opened it.** Closing the dialog opened from the Jellyfin or Emby cell of a card left the focus on the
+  Plex cell.
+- **Connections — A series that Plex gave a new ID costs one check, and the Set Episode Order dialog
+  says what the check finds.** A series Plex moved to another show had Plex's list of its order read
+  again at every Get Latest from Media Servers. Tabularr now keeps what the check found and reads the
+  list again only when Plex gives the series another ID. The Set Episode Order dialog reads the list
+  itself and says whether the new ID is another show, the same show that the next sync takes, or that
+  Tabularr could not check and why, where it said the series matched another show even when the check
+  had failed. A failed check is a warning on the Events page.
+- **Library — A file Sonarr manages is on the episode Sonarr has it on, whatever number its file name
+  holds.** Where Sonarr keeps a release's own file name and a file was imported onto another episode,
+  Tabularr placed the file on the episode its name numbers. Tabularr now keeps which file Sonarr has
+  on each episode, a database update that the next Get Latest from Media Managers fills in, and places
+  the file on Sonarr's episode.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
   title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
   listed the file's old record as skipped and the file again at the end of the list with its
