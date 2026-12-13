@@ -39,7 +39,7 @@ A folder named by a download, a rip, or a copy carries whatever name it came wit
 
 ### Undo
 
-The task keeps no record to undo, as {task:79c42c09} keeps none. To go back, rename the folder yourself and run a library scan, which finds the title at its folder again. Nothing goes to [the trash](/manual/tasks/trash).
+The task keeps no record to undo, as {task:79c42c09} keeps none. To go back, rename the folder yourself and run a library scan, which finds the title at its folder again. Nothing goes to [the trash](/manual/tasks/trash). Each file's [File History](/manual/tasks/file-history) shows the run, with the folder's new name.
 
 ## What it needs
 

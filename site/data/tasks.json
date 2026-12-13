@@ -20157,7 +20157,7 @@
                     "key": "rename_title_folders",
                     "label": "Rename Title Folders",
                     "type": "checkbox",
-                    "description": "Each title folder is renamed too, with the Series Folder Format or the Movie Folder Format, as Rename Title Folders from Template renames it: a title that Sonarr or Radarr manages keeps its folder, and the whole folder moves with every file in it. Undo gives the files their names back in the renamed folder.",
+                    "description": "Each title folder is renamed too, as Rename Title Folders from Template renames it. The whole folder moves with every file in it.",
                     "default": false,
                     "folded": true
                 }

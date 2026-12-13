@@ -85,11 +85,22 @@ function setSource(checkbox, hidden, automatic) {
 }
 
 /**
- * The controls of one naming format: its text, its Automatic checkbox, and the hidden source
+ * Whether an element is a naming format's field: a text box for a file format, or a one-line
+ * input for a folder format.
+ *
+ * @param {Element|null} element
+ * @returns {element is HTMLTextAreaElement|HTMLInputElement}
+ */
+function isFormatField(element) {
+    return element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement;
+}
+
+/**
+ * The controls of one naming format: its field, its Automatic checkbox, and the hidden source
  * field the checkbox writes, or null when the page lacks one of them.
  *
- * @param {HTMLTextAreaElement} textarea
- * @returns {{textarea: HTMLTextAreaElement, checkbox: HTMLInputElement, hidden: HTMLInputElement}|null}
+ * @param {HTMLTextAreaElement|HTMLInputElement} textarea
+ * @returns {{textarea: HTMLTextAreaElement|HTMLInputElement, checkbox: HTMLInputElement, hidden: HTMLInputElement}|null}
  */
 function formatControls(textarea) {
     const checkbox = document.getElementById(textarea.id + "-automatic");
@@ -104,7 +115,7 @@ function formatControls(textarea) {
  * Wires one naming format: the checkbox writes its source, and typing into it turns
  * Automatic off.
  *
- * @param {HTMLTextAreaElement} textarea
+ * @param {HTMLTextAreaElement|HTMLInputElement} textarea
  */
 function wireOneFormat(textarea) {
     const controls = formatControls(textarea);
@@ -129,11 +140,15 @@ function wireOneFormat(textarea) {
 }
 
 /**
- * Expands a naming format to its wrapped content without leaving an internal scrollbar.
+ * Expands a naming format's text box to its wrapped content without leaving an internal
+ * scrollbar. A one-line input keeps its height.
  *
- * @param {HTMLTextAreaElement} textarea
+ * @param {HTMLTextAreaElement|HTMLInputElement} textarea
  */
 function resizeLayoutTextarea(textarea) {
+    if (!(textarea instanceof HTMLTextAreaElement)) {
+        return;
+    }
     textarea.style.height = "auto";
     if (textarea.scrollHeight > 0) {
         textarea.style.height = String(textarea.scrollHeight) + "px";
@@ -174,8 +189,8 @@ async function pullFormats(type, status) {
 
     /** @type {HTMLFormElement|null} */
     let form = null;
-    document.querySelectorAll('textarea[data-naming-format="' + type + '"]').forEach(function (element) {
-        if (!(element instanceof HTMLTextAreaElement)) {
+    document.querySelectorAll('[data-naming-format="' + type + '"]').forEach(function (element) {
+        if (!isFormatField(element)) {
             return;
         }
         const value = data.formats[element.dataset.namingFormatField || ""];
@@ -197,8 +212,8 @@ async function pullFormats(type, status) {
 }
 
 function wireNamingFormats() {
-    document.querySelectorAll("textarea[data-naming-format]").forEach(function (element) {
-        if (element instanceof HTMLTextAreaElement) {
+    document.querySelectorAll("[data-naming-format]").forEach(function (element) {
+        if (isFormatField(element)) {
             wireOneFormat(element);
         }
     });

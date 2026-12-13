@@ -99,7 +99,7 @@ use App\Tasks\User\Manage\RenameFiles;
             'key'         => self::OPTION_RENAME_TITLE_FOLDERS,
             'type'        => 'checkbox',
             'label'       => 'Rename Title Folders',
-            'description' => 'Each title folder is renamed too, with the Series Folder Format or the Movie Folder Format, as Rename Title Folders from Template renames it: a title that Sonarr or Radarr manages keeps its folder, and the whole folder moves with every file in it. Undo gives the files their names back in the renamed folder.',
+            'description' => 'Each title folder is renamed too, as Rename Title Folders from Template renames it. The whole folder moves with every file in it.',
             'folded'      => true,
         ],
     ],

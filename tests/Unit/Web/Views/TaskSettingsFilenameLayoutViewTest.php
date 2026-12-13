@@ -73,11 +73,11 @@ final class TaskSettingsFilenameLayoutViewTest extends TestCase
 
         foreach (NamingFormat::cases() as $format) {
             $section = '//section[@id="naming-formats"]';
-            self::assertSame(1, $this->queryCount($xpath, $section . '//textarea[@name="' . $format->key() . '"][@placeholder="' . $format->fallback() . '"]'), $format->label());
+            self::assertSame(1, $this->queryCount($xpath, $section . '//*[@name="' . $format->key() . '"][@placeholder="' . $format->fallback() . '"]'), $format->label());
             self::assertSame(1, $this->queryCount($xpath, $section . '//input[@type="hidden"][@name="' . $format->sourceKey() . '"][@value="automatic"]'), $format->label());
             self::assertSame(1, $this->queryCount($xpath, $section . '//strong[normalize-space()="' . $format->label() . '"]'), $format->label());
         }
-        self::assertSame(NamingFormat::TRASH_SERIES_FOLDER, trim((string) $xpath->evaluate('string(//textarea[@name="library.sonarr_series_folder_format"])')));
+        self::assertSame(NamingFormat::TRASH_SERIES_FOLDER, (string) $xpath->evaluate('string(//input[@name="library.sonarr_series_folder_format"]/@value)'));
         self::assertSame('', trim((string) $xpath->evaluate('string(//textarea[@name="library.sonarr_episode_filename_layout"])')));
         self::assertSame(2, $this->queryCount($xpath, '//button[@data-layout-pull]'));
     }

@@ -62,11 +62,15 @@ function renderLayoutField(opts = {}) {
     const sources = {standardepisode: `library.${service}_layout_source`, standardmovie: `library.${service}_layout_source`, seriesfolder: 'library.sonarr_series_folder_format_source'};
     const id = `naming-format-${format}`;
     const first = format.startsWith('standard');
+    const field = first
+        ? `<textarea name="${names[format]}" id="${id}" data-naming-format="${service}" data-naming-format-field="${fields[format]}"
+                  class="settings-input-path js-version-tag-field" rows="3">${layout}</textarea>`
+        : `<input type="text" name="${names[format]}" id="${id}" data-naming-format="${service}" data-naming-format-field="${fields[format]}"
+                  class="settings-input-path" value="${layout}">`;
 
     return `<div class="settings-row-value settings-row-value--stack">
         <input type="hidden" name="${sources[format]}" value="${source}">
-        <textarea name="${names[format]}" id="${id}" data-naming-format="${service}" data-naming-format-field="${fields[format]}"
-                  class="settings-input-path js-version-tag-field" rows="3">${layout}</textarea>
+        ${field}
         <div class="settings-row-actions">
             <label class="settings-check">
                 <input type="checkbox" id="${id}-automatic"${source !== 'manual' ? ' checked' : ''}>

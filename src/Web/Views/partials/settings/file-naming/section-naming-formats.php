@@ -117,9 +117,9 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <input type="hidden" name="library.sonarr_series_folder_format_source" value="<?= ViewEscape::escape($source(NamingFormat::SeriesFolder)) ?>">
-                <textarea id="naming-format-seriesfolder" name="library.sonarr_series_folder_format" class="control control--mono settings-input-path" rows="1"
+                <input type="text" id="naming-format-seriesfolder" name="library.sonarr_series_folder_format" class="control control--mono settings-input-path"
                           data-naming-format="sonarr" data-naming-format-field="seriesFolderFormat"
-                          placeholder="<?= $placeholder(NamingFormat::SeriesFolder) ?>"><?= $text(NamingFormat::SeriesFolder) ?></textarea>
+                          placeholder="<?= $placeholder(NamingFormat::SeriesFolder) ?>" value="<?= $text(NamingFormat::SeriesFolder) ?>">
                 <div class="settings-row-actions">
                     <label class="settings-check" data-tooltip="<?= $automaticTip(NamingFormat::SeriesFolder, 'Sonarr', $sonarrConnectionName) ?>">
                         <input type="checkbox" id="naming-format-seriesfolder-automatic"<?= $checked(NamingFormat::SeriesFolder) ?>>
@@ -136,9 +136,9 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <input type="hidden" name="library.sonarr_season_folder_format_source" value="<?= ViewEscape::escape($source(NamingFormat::SeasonFolder)) ?>">
-                <textarea id="naming-format-seasonfolder" name="library.sonarr_season_folder_format" class="control control--mono settings-input-path" rows="1"
+                <input type="text" id="naming-format-seasonfolder" name="library.sonarr_season_folder_format" class="control control--mono settings-input-path"
                           data-naming-format="sonarr" data-naming-format-field="seasonFolderFormat"
-                          placeholder="<?= $placeholder(NamingFormat::SeasonFolder) ?>"><?= $text(NamingFormat::SeasonFolder) ?></textarea>
+                          placeholder="<?= $placeholder(NamingFormat::SeasonFolder) ?>" value="<?= $text(NamingFormat::SeasonFolder) ?>">
                 <div class="settings-row-actions">
                     <label class="settings-check" data-tooltip="<?= $automaticTip(NamingFormat::SeasonFolder, 'Sonarr', $sonarrConnectionName) ?>">
                         <input type="checkbox" id="naming-format-seasonfolder-automatic"<?= $checked(NamingFormat::SeasonFolder) ?>>
@@ -176,9 +176,9 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <input type="hidden" name="library.radarr_movie_folder_format_source" value="<?= ViewEscape::escape($source(NamingFormat::MovieFolder)) ?>">
-                <textarea id="naming-format-moviefolder" name="library.radarr_movie_folder_format" class="control control--mono settings-input-path" rows="1"
+                <input type="text" id="naming-format-moviefolder" name="library.radarr_movie_folder_format" class="control control--mono settings-input-path"
                           data-naming-format="radarr" data-naming-format-field="movieFolderFormat"
-                          placeholder="<?= $placeholder(NamingFormat::MovieFolder) ?>"><?= $text(NamingFormat::MovieFolder) ?></textarea>
+                          placeholder="<?= $placeholder(NamingFormat::MovieFolder) ?>" value="<?= $text(NamingFormat::MovieFolder) ?>">
                 <div class="settings-row-actions">
                     <label class="settings-check" data-tooltip="<?= $automaticTip(NamingFormat::MovieFolder, 'Radarr', $radarrConnectionName) ?>">
                         <input type="checkbox" id="naming-format-moviefolder-automatic"<?= $checked(NamingFormat::MovieFolder) ?>>
