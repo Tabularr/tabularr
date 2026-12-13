@@ -398,12 +398,15 @@ shot("subtitles", {viewport: {width: 1600, height: 1000}}, async (page) => {
 });
 
 /** The labels a New Subtitles row shows while Tabularr still reads it, which a shot waits out. */
-const NEW_SUBTITLE_PENDING = ["Not read yet", "Timing check waiting", "Timing check running"];
+const NEW_SUBTITLE_PENDING = ["Not read yet", "Timing check waiting", "Timing check running", "Checking against the audio"];
 
 // New Subtitles with the nine English subtitles that guest_files.sh in the private showcase folder writes beside
-// Arcane's first season, each found by a scan. Its own checks raise Ads found on episode 2, Text errors on
-// episode 4, Reads as French on episode 5, Ends 44 s late on episode 7, and both Ads found and Text errors on
-// episode 9, among the green checks of the rest. The shot waits until every row is read and compared.
+// Arcane's first season, each found by a scan and checked against its video's speech, as Check New Subtitles
+// Against the Audio does for every new subtitle on the showcase. Each video holds the speech of a real episode
+// and each subtitle that episode's real timing, which the showcase README's "New Subtitles" says how to make. The
+// checks raise Lines 2.4 s late on episode 2, Lines 1.6 s early on episode 4, Reads as French on episode 5, Ends
+// 44 s late on episode 7, and Ads found and Text errors on episode 9, among the green checks of the rest. The
+// shot waits until every row is read and checked, and refuses a row that still offers Check Against Audio.
 shot("new-subtitles", {viewport: {width: 1280, height: 1000}}, async (page) => {
     await open(page, "/new-subtitles");
     const list = page.locator(".ns-list");
@@ -412,6 +415,9 @@ shot("new-subtitles", {viewport: {width: 1280, height: 1000}}, async (page) => {
     }
     await until(page, (pending) => ![...document.querySelectorAll(".ns-row")].some((row) => pending.some((label) => row.textContent.includes(label))),
         NEW_SUBTITLE_PENDING, "every subtitle to be read and compared", 50_000);
+    if (await list.locator(".ns-row").filter({hasText: "Check Against Audio"}).count() > 0) {
+        throw new Error("A subtitle of Arcane was not checked against its audio. Give each video its speech, as the showcase README's New Subtitles steps say.");
+    }
     await page.mouse.move(0, 0);
     await settle(page);
 
