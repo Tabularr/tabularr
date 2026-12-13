@@ -33,9 +33,9 @@ final class BackgroundRunnerPageCacheTest extends TestCase
         self::assertLessThan($firstWork, $hold);
     }
 
-    public function testTheHeldCacheIsBelowTheSmallestAutomaticCeiling(): void
+    public function testTheHeldCacheIsBelowTheAutomaticCeiling(): void
     {
-        self::assertLessThan(SettingsRegistry::LIBRARY_CACHE_AUTO_MIN_MB, SettingsRegistry::BACKGROUND_RUNNER_CACHE_MB);
+        self::assertLessThan(SettingsRegistry::LIBRARY_CACHE_AUTO_MB, SettingsRegistry::BACKGROUND_RUNNER_CACHE_MB);
     }
 
     /** The runner asks the container for the port, so the library connection has to answer it. */

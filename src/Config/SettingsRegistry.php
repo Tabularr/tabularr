@@ -474,8 +474,7 @@ final class SettingsRegistry
         // that opens the library has its own cache. It is store=file because it is applied
         // while opening the database.
         //
-        // Automatic is {@see LIBRARY_CACHE_AUTO_MB} on a machine with 4 GB or more and less
-        // on a smaller one, from {@see LIBRARY_CACHE_AUTO_MEMORY_DIVISOR}. Raise it when the
+        // Automatic is {@see LIBRARY_CACHE_AUTO_MB} on every machine. Raise it when the
         // database is too large for the operating system to keep in memory.
         'library_cache_size_mb' => ['type' => 'int', 'category' => 'database', 'default' => self::AUTO, 'store' => self::STORE_FILE, 'min' => 8, 'max' => 4096, 'auto' => true, 'advanced' => true],
         // How many tasks run at once, of every kind. Automatic is one per CPU core, held
@@ -1309,28 +1308,16 @@ final class SettingsRegistry
     public const int MEDIAINFO_WORKERS_AUTO_MEMORY_MIN = 1;
 
     /**
-     * The most `library_cache_size_mb` resolves to while it is Automatic, in MB, and what it
-     * resolves to on a machine with 4 GB or more.
+     * What `library_cache_size_mb` resolves to while it is Automatic, in MB, on every machine.
      *
-     * The folder view's index is about 56 MB on a large library, so 64 MB holds it
-     * whole. A larger cache saves no disk reads.
+     * The ceiling costs memory and saves no time. On a large library every ceiling from 16 MB
+     * to 400 MB answered the folder view in 81 to 86 ms and read the same bytes from disk, and
+     * on a lab guest with a production-sized library the same walk of the Media Table
+     * took 10.2 s at 16 MB and at 64 MB, while the web server held 62 MB less. Every process
+     * that opens the library has its own cache, each web worker included, so the web server
+     * holds one per worker.
      */
-    public const int LIBRARY_CACHE_AUTO_MB = 64;
-
-    /**
-     * Automatic `library_cache_size_mb` is the machine's memory in MB divided by this, held
-     * between {@see LIBRARY_CACHE_AUTO_MIN_MB} and {@see LIBRARY_CACHE_AUTO_MB}. A 2 GB
-     * machine gets 32 MB and a 1 GB one 16 MB.
-     *
-     * The ceiling costs memory and saves no time. On a large library every ceiling from
-     * 16 MB to 400 MB answered the folder view in 81 to 86 ms and read the same bytes from
-     * disk, while resident memory followed the ceiling. Every process that opens the library
-     * has its own cache, the web workers, the task workers, the runner and the scan lanes.
-     */
-    public const int LIBRARY_CACHE_AUTO_MEMORY_DIVISOR = 64;
-
-    /** The least `library_cache_size_mb` resolves to while it is Automatic, in MB. */
-    public const int LIBRARY_CACHE_AUTO_MIN_MB = 16;
+    public const int LIBRARY_CACHE_AUTO_MB = 16;
 
     /**
      * The library page cache the background runner holds itself to, in MB, whatever

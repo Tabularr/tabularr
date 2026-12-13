@@ -35,7 +35,7 @@ It links to the setting on {page:Settings.Tasks} that decides how long it is kep
 
 | Setting | What it does |
 |---|---|
-| {setting:library_cache_size_mb} | How much memory each of Tabularr's processes can use to keep database pages ready, from 8 to 4,096 MB. *Automatic* sizes it to what the folder view needs: 64 MB on a machine with 4 GB of memory or more, and less on a smaller one, such as 32 MB on 2 GB. The background runner, which never shows the folder view, uses at most 8 MB whatever this says. A change takes effect after Tabularr restarts. Advanced. |
+| {setting:library_cache_size_mb} | How much memory each of Tabularr's processes can use to keep database pages ready, from 8 to 4,096 MB. *Automatic* uses 16 MB on every computer, because a larger cache did not make the folder view any faster on a large library. The background runner, which never shows the folder view, uses at most 8 MB whatever this says. A change takes effect after Tabularr restarts. Advanced. |
 
 ## Maintenance
 

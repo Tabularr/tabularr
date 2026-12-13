@@ -257,9 +257,9 @@ final class SettingsTextSweepTextsTest extends TestCase
             'The Database Backups schedule runs a backup this often.',
             'The backup task runs on this cadence.',
         ];
-        yield 'Claim: Automatic is this computer\'s memory divided down and held between a floor and a ceiling, and it holds t' => [
+        yield 'Claim: Automatic is one size on every computer, and the old text said it held what the Folder View reads' => [
             'partials/settings/database/section-performance.php',
-            'sizes it from this computer\'s memory, and with 4 GB of memory or more it holds every database page that Folder View was measured to read. A change takes effect after Tabularr restarts.',
+            'uses 16 MB on every computer. A change takes effect after Tabularr restarts.',
             'holds all the database pages that the Folder View was measured to read, and a change takes effect after Tabularr restarts.',
         ];
         yield 'A fragment became a sentence, and the setting that holds the days is named' => [
