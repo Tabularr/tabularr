@@ -250,6 +250,7 @@ final class PlexApiClientTest extends TestCase
 
         $result = $this->make($http)->getLabeledAlbumKeys('http://plex:32400/', 'tok', '3', $keys);
 
+        self::assertTrue($result->isSuccess());
         self::assertSame([3910], $result->getValue());
         self::assertSame([
             'http://plex:32400/library/sections/3/all?type=9&label=' . implode(',', array_slice($keys, 0, SettingsRegistry::PLEX_LABEL_FILTER_KEYS_PER_REQUEST)),

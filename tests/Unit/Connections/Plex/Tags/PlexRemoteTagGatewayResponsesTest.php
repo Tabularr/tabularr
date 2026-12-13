@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\Tags\PlexRemoteTagGateway;
 use App\Core\Http\HttpClient;
+use App\Core\Utils\Cast;
 use App\Library\TitleTags\Remote\RemoteTagApplyOutcome;
 use App\Library\TitleTags\Remote\RemoteTagConnection;
 use App\Library\TitleTags\Remote\RemoteTagIdentity;
@@ -111,7 +112,7 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
                 'https://fixture.invalid/library/sections/4/all?type=1&id=11&label%5B0%5D.tag.tag=Label&label.locked=1',
                 'https://fixture.invalid/library/sections/5/all?type=9&id=12&label%5B0%5D.tag.tag=Label&label.locked=1',
             ]],
-            [Fixture::result($result), array_map(static fn(array $request): string => (string) $request[2], $fixture->requests)],
+            [Fixture::result($result), array_map(static fn(array $request): string => Cast::toString($request[2]), $fixture->requests)],
         );
     }
 
