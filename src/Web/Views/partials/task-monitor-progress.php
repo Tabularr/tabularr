@@ -74,7 +74,9 @@ $total = max($job !== null ? $job->resultTotal : 0, $tabCount(TaskMonitorTab::Al
 $evaluated = max($job !== null ? $job->resultEvaluated : 0, $tabCount(TaskMonitorTab::Changed, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged));
 $failed = max($job !== null ? $job->resultFailed : 0, $tabCount(TaskMonitorTab::Failed));
 $notReached = min($notReached, $tabCount(TaskMonitorTab::Skipped));
-$skipped = max($job !== null ? $job->resultSkipped : 0, $tabCount(TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked) - $notReached);
+// A run's stored unit counts hold the units it never reached among the skipped ones, so they come
+// off before the skipped units count as done.
+$skipped = max($job !== null ? $job->resultSkipped - ($byUnit ? $notReached : 0) : 0, $tabCount(TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked) - $notReached);
 $done = min($total, $evaluated + $failed + $skipped);
 $scopeFileCount = $job !== null && !$byUnit ? $job->scopeFileCount : 0;
 if ($profile !== TaskResultProfile::System) {
