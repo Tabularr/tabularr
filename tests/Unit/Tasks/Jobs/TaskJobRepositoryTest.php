@@ -9,7 +9,9 @@ use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Config\SettingsRegistry;
 use App\Core\Models\FailureCause;
+use App\Core\Utils\RowCast;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskDashboardKind;
 use App\Tasks\Jobs\TaskHistoryFilter;
@@ -356,6 +358,49 @@ final class TaskJobRepositoryTest extends TestCase
         $firstRow = $map[$requested[0]];
         $this->assertSame($requested[0], $firstRow['file_path']);
         $this->assertSame('ep000.mkv', $firstRow['filename']);
+    }
+
+    /**
+     * A path a file left and came back to, as a title folder renamed and renamed back, holds a
+     * soft-deleted row and a live one, and resolves to the live one in either order and through
+     * either lookup, so a run lists the file it works on rather than the row it left.
+     */
+    public function testAPathWithASoftDeletedAndALiveRowResolvesToTheLiveRow(): void
+    {
+        $insert = $this->db->prepare('INSERT INTO media_files (id, file_path, filename, file_extension, deleted_at) VALUES (:id, :p, :f, :e, :d)');
+        $this->assertNotFalse($insert);
+        $add = static function (int $id, string $path, ?string $deletedAt) use ($insert): void {
+            $insert->reset();
+            $insert->bindValue(':id', $id, SQLITE3_INTEGER);
+            $insert->bindValue(':p', $path, SQLITE3_TEXT);
+            $insert->bindValue(':f', basename($path), SQLITE3_TEXT);
+            $insert->bindValue(':e', 'mkv', SQLITE3_TEXT);
+            $insert->bindValue(':d', $deletedAt, $deletedAt === null ? SQLITE3_NULL : SQLITE3_TEXT);
+            $insert->execute();
+        };
+        $deletedFirst = '/lib/Back/Season 01/deleted-first.mkv';
+        $liveFirst = '/lib/Back/Season 01/live-first.mkv';
+        $add(9001, $deletedFirst, '2026-12-13 21:50:24');
+        $add(9002, $liveFirst, null);
+        $add(9003, $deletedFirst, null);
+        $add(9004, $liveFirst, '2026-12-13 21:50:24');
+        $ids = static function (mixed $map) use ($deletedFirst, $liveFirst): array {
+            $map = is_array($map) ? $map : [];
+            $first = is_array($map[$deletedFirst] ?? null) ? $map[$deletedFirst] : [];
+            $second = is_array($map[$liveFirst] ?? null) ? $map[$liveFirst] : [];
+
+            return [RowCast::int($first['id'] ?? 0), RowCast::int($second['id'] ?? 0)];
+        };
+
+        $this->assertSame([9003, 9002], $ids(self::assertSucceeded($this->repo->getMediaFileRowsByPaths([$deletedFirst, $liveFirst]))), 'the IN-list');
+
+        $many = [$deletedFirst, $liveFirst];
+        for ($i = 0; $i < SettingsRegistry::TASK_PATH_RESOLVE_RANGE_MIN_PATHS; $i++) {
+            $path = sprintf('/lib/Back/Season 01/ep%03d.mkv', $i);
+            $add(10000 + $i, $path, null);
+            $many[] = $path;
+        }
+        $this->assertSame([9003, 9002], $ids(self::assertSucceeded($this->repo->getMediaFileRowsByPaths($many))), 'the range scan');
     }
 
     public function testAPathEndingInASpaceResolvesToItsOwnRow(): void

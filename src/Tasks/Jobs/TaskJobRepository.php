@@ -1828,7 +1828,7 @@ class TaskJobRepository
                 static function (array $row) use (&$map): bool {
                     $path = RowCast::string($row['file_path'] ?? '');
                     if ($path !== '') {
-                        $map[$path] = $row;
+                        self::keepLiveRow($map, $path, $row);
                     }
 
                     return true;
@@ -1842,6 +1842,24 @@ class TaskJobRepository
         }
 
         return Result::successWithArray($map, 'Media file rows by path loaded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Puts `$row` in `$map` under `$path` unless a live row of that path is there already. A path
+     * a file left and came back to, as a title folder renamed and renamed back, holds a
+     * soft-deleted row and a live one, and the live one is the file a run works on, whichever
+     * the query reads first. A path with only soft-deleted rows keeps one, which callers filter.
+     *
+     * @param array<string, array<string, mixed>> $map
+     * @param array<string, mixed> $row
+     */
+    private static function keepLiveRow(array &$map, string $path, array $row): void
+    {
+        $held = $map[$path] ?? null;
+        if ($held !== null && ($held['deleted_at'] ?? null) === null && ($row['deleted_at'] ?? null) !== null) {
+            return;
+        }
+        $map[$path] = $row;
     }
 
     /**
@@ -1914,7 +1932,7 @@ class TaskJobRepository
         foreach ($fetchResult->getValue() as $row) {
             $path = RowCast::string($row['file_path'] ?? '');
             if ($path !== '' && isset($wanted[$path])) {
-                $map[$path] = $row;
+                self::keepLiveRow($map, $path, $row);
             }
         }
 

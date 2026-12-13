@@ -42,6 +42,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A task run lists each file once when the file left its path and came back.** After a
+  title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
+  listed the file's old record as skipped and the file again at the end of the list with its
+  result. The run now lists the file the library holds at that path, once, with its result.
 - **UI — The download box of the Updates section no longer touches the card's top edge.** While an
   update downloads and once it is downloaded, the box at the top of the Updates card sits as far
   from the card's top edge as from its sides.
