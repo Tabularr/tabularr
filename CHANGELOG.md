@@ -17,8 +17,8 @@ All notable changes to this project are documented here. The format follows
   failed". It opens to list its files, each with its own result, and no file says that another
   file's row holds its title any more. Search finds a row by its name or by a file's name, and Retry
   runs the task again on every file of the series or season. The chips, the progress bar, the Task
-  Dashboard, the task history, and the Status page count these runs in their seasons or titles, as
-  "12 title folders renamed". Runs from before this version keep listing their files. A chip with no
+  Dashboard, and the task results list count these runs in their seasons or titles, as "12 title
+  folders renamed", and a canceled run names the seasons or titles it never reached. Runs from before this version keep listing their files. A chip with no
   rows is hidden in every window size, except All and the chip being viewed. The `/api/v1` job adds
   `unit`, which says whether a run reports by file, season, or title, and `unitCounts`, its counts of
   seasons or titles, and `counts` stays a count of files.

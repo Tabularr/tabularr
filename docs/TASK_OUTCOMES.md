@@ -184,24 +184,32 @@ The task runner handles the unit, and no task groups its own rows.
   Changed or Would Change, Unchanged, Skipped. `ReportUnitState` stores it, with Blocked and
   Deferred as a unit's own states, so a unit's tab is its state alone and the chips count units
   without reading the run's files.
-- A task gives a unit its report with `AbstractBatchProcessor::reportUnit()` and its own values with
-  `recordUnitResult()`, which land on the unit's row. Each file keeps its own outcome and report,
-  and no file says that another file holds its title's row.
+- A task gives a unit its report with `AbstractBatchProcessor::reportUnit()`. A season finder
+  records the season's values with `recordGroupResult()` under the unit's own key, so they land on
+  the unit's row, and reports a mixed season as "The season's episodes have 3 release groups".
+  Each file keeps its own outcome and report, and no file says that another file holds its title's
+  row.
+- Every changed file of a title keeps the title's change in its own history, because a renamed
+  title folder moves each file and a locked or matched series is each file's series. The change is
+  also each file's evidence for the output check, and a folder's history shows the run's changes to
+  its files as one.
 - The end of a run gives every unit it left queued or in flight the state of its files once they
-  are swept, and counts the units again.
+  are swept, and counts the units again. A unit a stopped run never reached reads "Not reached
+  before the run was canceled", as its files do, and the progress band names those units apart
+  from the ones it counts as done.
 
 A job is stamped with its unit when the run starts, in `jobs.report_unit`, and keeps its unit counts
 in `jobs.unit_counts_json` beside the file counts. The `result_*` columns, and `counts` in
 `/api/v1`, stay file counts. `TaskJob::inReportedUnits()` reads a unit run in its units, which the
-Task Dashboard, the task history, the Status page, the monitor's progress band and chips, and the
+Task Dashboard with its bars, the task results list, the monitor's progress band and chips, and the
 closing sentence count in, in the task's own noun, as "12 title folders renamed". The monitor reads
 the unit from the job, so a run recorded before units keeps listing its files. The API adds `unit`
 and `unitCounts`.
 
 The task monitor lists a unit run's units, one row each, named by the series or movie folder or by
-the show with its season. The row's result line is the task's report for the unit, or the mix of
-its files when the task gave none, and the line under it counts the mix, as "20 files: 19 renamed,
-1 failed". The row is closed until the reader opens it, and it then lists its files, each with its
+the show with its season. The row's result line is the task's report for the unit, and the line
+under it counts the mix of its files, as "20 files: 19 renamed, 1 failed". A unit the task gave no
+report reads that count alone as its result line. The row is closed until the reader opens it, and it then lists its files, each with its
 own report. A search finds a unit by its own name or by its files' names. An action that picks
 files of a unit run takes whole units: Retry of a failed unit, Retry Deferred, and Read Detailed
 MediaInfo and Run Again run every file of each unit they pick, and Run for Real takes the dry run's
