@@ -143,7 +143,68 @@ final class SameShowCheckTest extends EpisodeOrderDatabaseTest
 
         self::assertSame([self::OLD, 'Some Show', 2018], $this->stored());
         $lines = array_map(static fn(array $entry): string => $entry['level']->name . ' ' . (is_array($entry['message']) ? implode(' ', $entry['message']) : $entry['message']), $spy->entries);
-        self::assertContains('Info Tabularr could not tell whether Plex gave "Some Show (US)" a new GUID of the same show, so it keeps the GUID it held: Plex\'s metadata service lists no episodes of this series in the order.', $lines, implode("\n", $lines));
+        $line = 'Tabularr could not tell whether Plex gave "Some Show (US)" a new GUID of the same show, so it keeps the GUID it held and asks again at the next sync: Plex\'s metadata service lists no episodes of this series in the order.';
+        self::assertContains('Warning ' . $line, $lines, 'A failed check is a warning, so the Events page names it (544 6).');
+
+        $again = new SpyLogger();
+        self::assertFalse($this->check($again)->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW));
+        $lines = array_map(static fn(array $entry): string => $entry['level']->name . ' ' . (is_array($entry['message']) ? implode(' ', $entry['message']) : $entry['message']), $again->entries);
+        self::assertContains('Info ' . $line, $lines, 'The next sync asks again, and the same failure is a warning once.');
+        self::assertSame(['shows', 'shows'], array_values(array_filter($this->orders->reads, static fn(string $read): bool => $read === 'shows')), 'A failed check is no answer, so every sync asks again.');
+    }
+
+    /**
+     * 544 5 SAME-SHOW-SYNC-COST: a series held back because it really moved to another show had Plex's
+     * list read again on every Get Latest, about 0.2 s of Plex's metadata service each. A sync keeps
+     * that the GUID names another show with the GUID and IDs it checked, and a later sync reads the
+     * list again only once Plex gives the item another GUID or other IDs.
+     */
+    public function testAGuidFoundToNameAnotherShowIsNotReadAgainUntilPlexChangesItsGuidOrIds(): void
+    {
+        $this->listsTmdb(['X1', 'X2', 'X3', 'X4']);
+        $this->syncWrite();
+        self::assertFalse($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW));
+        self::assertContains('inOrder 900 tmdbAiring', $this->orders->reads);
+
+        $this->orders->reads = [];
+        self::assertFalse($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW));
+        self::assertSame([], $this->orders->reads, 'The next sync asks Plex nothing, because Plex changed nothing.');
+
+        $this->orders->guid = 'plex://show/5d9c0874705e7a001e6d0003';
+        self::assertFalse($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, ['guid' => 'plex://show/5d9c0874705e7a001e6d0003'] + $this->incoming(), self::NOW));
+        self::assertContains('inOrder 900 tmdbAiring', $this->orders->reads, 'Another GUID is checked again.');
+
+        $this->orders->reads = [];
+        $this->listsTmdb(['T1', 'T2', 'T3', 'T4']);
+        self::assertTrue($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, ['guid' => 'plex://show/5d9c0874705e7a001e6d0003', 'tmdb_id' => 4546] + $this->incoming(), self::NOW), 'Other IDs are checked again, and this time the list is the series\'.');
+        self::assertSame(0, (int) $this->main->getDb()->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_same_show_checks'), 'A GUID taken leaves nothing kept.');
+    }
+
+    /**
+     * 544 6 FAILED-SAME-SHOW-READ-SAYS-MOVED-AWAY: where the row holds a GUID a sync held back, the Set
+     * dialog said the series moved to another show even where the sync could not check. The dialog
+     * reads Plex's list itself, by the same test, and says which it is, and it writes nothing.
+     */
+    public function testTheDialogSaysWhatTheListOfAHeldBackGuidTells(): void
+    {
+        $this->syncWrite();
+        $target = self::assertSucceeded($this->targets()->targets($this->connection(), [1]))[0];
+        $server = $this->orderServers()->create($this->connection());
+        self::assertNotNull($server);
+        $shows = self::assertSucceeded($server->orders->shows($server->connection, $server->baseUrl, $target->remoteIds));
+
+        $this->listsTmdb(['X1', 'X2', 'X3', 'X4']);
+        self::assertSame('Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.', $this->check()->dialogSentence($server, $target, $shows));
+        $this->listsTmdb(['T5', 'T6']);
+        self::assertSame('Plex gave this series a new ID of the same show. The next sync of Plex takes the new ID, and then the order can be set.', $this->check()->dialogSentence($server, $target, $shows));
+        $this->orders->lists = [];
+        self::assertSame('Plex shows this series under a new ID, and Tabularr could not check whether it is still the same show: Plex\'s metadata service lists no episodes of this series in the order.', $this->check()->dialogSentence($server, $target, $shows));
+
+        self::assertSame([self::OLD, 'Some Show', 2018], $this->stored(), 'The dialog writes nothing.');
+        self::assertSame(0, (int) $this->main->getDb()->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_same_show_checks'), 'The dialog keeps no answer.');
+        $this->exec("UPDATE mediaserver_titles SET guid = '" . self::NEW . "' WHERE remote_id = '900'");
+        $target = self::assertSucceeded($this->targets()->targets($this->connection(), [1]))[0];
+        self::assertNull($this->check()->dialogSentence($server, $target, $shows), 'A series Tabularr holds under the GUID Plex shows says what it said before.');
     }
 
     public function testAWriteThatKeptNothingReadsNoList(): void
@@ -230,14 +291,7 @@ final class SameShowCheckTest extends EpisodeOrderDatabaseTest
 
     private function check(?SpyLogger $spy = null): SameShowCheck
     {
-        return new SameShowCheck(
-            new MediaServerShowOrdersRegistry(['plex' => $this->orders]),
-            new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()),
-            $this->titleRows(),
-            $this->changes(),
-            $this->followUps(),
-            new ResultHandler($spy ?? $this->logger),
-        );
+        return $this->sameShow(new ResultHandler($spy ?? $this->logger));
     }
 
     protected function providerTitles(): MetadataProviderTitlesRegistry

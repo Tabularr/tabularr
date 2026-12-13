@@ -106,6 +106,7 @@ final class IdSequenceFloor
             'mediaserver_order_reads'                  => ['connection_id'],
             'mediaserver_order_listings'               => ['connection_id'],
             'mediaserver_order_follow_ups'             => ['connection_id'],
+            'mediaserver_same_show_checks'             => ['connection_id'],
             'mediaserver_plexmatch_no_lines'           => ['connection_id'],
         ],
         'triggers' => [
@@ -155,6 +156,8 @@ final class IdSequenceFloor
         'mediaserver_order_listings.metadata_id'         => 'An ID at the metadata service of Plex.',
         'mediaserver_order_listings.order_id'            => 'The name of an order Plex offers, such as tvdbAiring.',
         'mediaserver_order_follow_ups.server_id'         => 'The ID a media server gave itself.',
+        'mediaserver_same_show_checks.remote_id'         => 'The ID of an item at the media server, kept as text.',
+        'mediaserver_same_show_checks.ids'               => 'The IDs of the show at its metadata providers, kept as text.',
         'cache_folder_view_dirs.view_id'                   => 'A row of runtime cache_folder_views.',
         'cache_folder_view_members.view_id'                => 'A row of runtime cache_folder_views.',
         'cache_folder_view_members.dir_id'                 => 'A row of runtime cache_folder_view_dirs.',

@@ -416,6 +416,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::sameShowCheckStatements() as $sql) {
+            /* sql-identifier: sameShowCheckStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         foreach (self::plexmatchNoLineStatements() as $sql) {
             /* sql-identifier: plexmatchNoLineStatements() returns only literal DDL */
             $main->exec($sql);
@@ -1513,6 +1518,31 @@ final class RuntimeSchema
                 episodes_json TEXT    NOT NULL,
                 PRIMARY KEY (connection_id, metadata_id, order_id)
             )',
+        ];
+    }
+
+    /**
+     * `runtime.mediaserver_same_show_checks` holds, for each Plex item whose new GUID a sync held back,
+     * what the sync's check of Plex's list of its order found: that the GUID names another show, or
+     * that the check failed. The row keeps the GUID and the item's TMDB, TheTVDB, and IMDb IDs it
+     * checked, so a later sync reads the list again only where Plex gives the item another GUID or
+     * other IDs, see {@see \App\MediaServer\EpisodeOrders\SameShowCheck}. Losing a row costs one read
+     * of the list at the next sync.
+     *
+     * @return list<string>
+     */
+    public static function sameShowCheckStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."mediaserver_same_show_checks" (
+                connection_id INTEGER NOT NULL,
+                remote_id     TEXT    NOT NULL,
+                guid          TEXT    NOT NULL,
+                ids           TEXT    NOT NULL,
+                answer        TEXT    NOT NULL,
+                checked_at    TEXT    NOT NULL,
+                PRIMARY KEY (connection_id, remote_id)
+            ) WITHOUT ROWID',
         ];
     }
 
