@@ -2,7 +2,7 @@
  * The version-tag settings page. It exports `wrapOptionsForPrefix`, which builds the
  * wrap-dropdown labels that follow the prefix, and the page initializer.
  *
- * The filename-layout Automatic and Pull controls fill the form and persist nothing.
+ * The naming formats' Automatic and Pull controls fill the form and persist nothing.
  */
 
 import {requestJson} from "app/json-request";
@@ -70,51 +70,66 @@ function fallbackCallout(tone, message) {
 }
 
 /**
- * @param {'sonarr'|'radarr'} type
+ * Marks a naming format as following its media manager, or as typed by a person, and tells
+ * the form its source changed.
+ *
+ * @param {HTMLInputElement} checkbox
+ * @param {HTMLInputElement} hidden
+ * @param {boolean} automatic
  */
-function wireOneLayout(type) {
-    const textareaId = type === "radarr" ? "radarr-movie-layout" : "sonarr-episode-layout";
-    const textarea = document.getElementById(textareaId);
-    const checkbox = /** @type {HTMLInputElement|null} */ (document.getElementById(type + "-layout-automatic"));
-    const hidden = /** @type {HTMLInputElement|null} */ (document.querySelector('input[name="library.' + type + '_layout_source"]'));
-    const button = document.querySelector('[data-layout-pull="' + type + '"]');
-    const status = document.getElementById(type + "-layout-pull-status");
-    if (!(textarea instanceof HTMLTextAreaElement) || !checkbox || !hidden) {
+function setSource(checkbox, hidden, automatic) {
+    checkbox.checked = automatic;
+    hidden.value = automatic ? "automatic" : "manual";
+    hidden.dispatchEvent(new Event("input", {bubbles: true}));
+    hidden.dispatchEvent(new Event("change", {bubbles: true}));
+}
+
+/**
+ * The controls of one naming format: its text, its Automatic checkbox, and the hidden source
+ * field the checkbox writes, or null when the page lacks one of them.
+ *
+ * @param {HTMLTextAreaElement} textarea
+ * @returns {{textarea: HTMLTextAreaElement, checkbox: HTMLInputElement, hidden: HTMLInputElement}|null}
+ */
+function formatControls(textarea) {
+    const checkbox = document.getElementById(textarea.id + "-automatic");
+    const hidden = textarea.parentElement?.querySelector('input[type="hidden"]');
+    if (!(checkbox instanceof HTMLInputElement) || !(hidden instanceof HTMLInputElement)) {
+        return null;
+    }
+    return {textarea, checkbox, hidden};
+}
+
+/**
+ * Wires one naming format: the checkbox writes its source, and typing into it turns
+ * Automatic off.
+ *
+ * @param {HTMLTextAreaElement} textarea
+ */
+function wireOneFormat(textarea) {
+    const controls = formatControls(textarea);
+    if (!controls) {
         return;
     }
+    const {checkbox, hidden} = controls;
 
     resizeLayoutTextarea(textarea);
 
     checkbox.addEventListener("change", function () {
-        hidden.value = checkbox.checked ? "automatic" : "manual";
-        hidden.dispatchEvent(new Event("input", {bubbles: true}));
-        hidden.dispatchEvent(new Event("change", {bubbles: true}));
+        setSource(checkbox, hidden, checkbox.checked);
     });
 
     textarea.addEventListener("input", function () {
         resizeLayoutTextarea(textarea);
-        if (textarea.dataset.layoutFilling === "1") {
+        if (textarea.dataset.layoutFilling === "1" || !checkbox.checked) {
             return;
         }
-        if (!checkbox.checked) {
-            return;
-        }
-        checkbox.checked = false;
-        hidden.value = "manual";
-        hidden.dispatchEvent(new Event("input", {bubbles: true}));
-        hidden.dispatchEvent(new Event("change", {bubbles: true}));
-    });
-
-    if (!(button instanceof HTMLButtonElement)) {
-        return;
-    }
-    button.addEventListener("click", function () {
-        void pullLayout(type, textarea, checkbox, hidden, status);
+        setSource(checkbox, hidden, false);
     });
 }
 
 /**
- * Expands a filename layout to its wrapped content without leaving an internal scrollbar.
+ * Expands a naming format to its wrapped content without leaving an internal scrollbar.
  *
  * @param {HTMLTextAreaElement} textarea
  */
@@ -126,13 +141,13 @@ function resizeLayoutTextarea(textarea) {
 }
 
 /**
+ * Pulls every naming format of one media manager into the form and marks each Automatic. Nothing
+ * is saved until Save.
+ *
  * @param {'sonarr'|'radarr'} type
- * @param {HTMLTextAreaElement} textarea
- * @param {HTMLInputElement} checkbox
- * @param {HTMLInputElement} hidden
  * @param {HTMLElement|null} status
  */
-async function pullLayout(type, textarea, checkbox, hidden, status) {
+async function pullFormats(type, status) {
     const response = await requestJson("/settings/task-config/pull-filename-layout", {form: {type: type}});
 
     if (!response.ok) {
@@ -153,29 +168,49 @@ async function pullLayout(type, textarea, checkbox, hidden, status) {
     } else if (status && typeof data.message === "string") {
         status.innerHTML = fallbackCallout(data?.ok ? "success" : "danger", data.message);
     }
-    if (!data?.ok || typeof data.layout !== "string") {
+    if (!data?.ok || !data.formats || typeof data.formats !== "object") {
         return;
     }
 
-    textarea.dataset.layoutFilling = "1";
-    textarea.value = data.layout;
-    textarea.dispatchEvent(new Event("input", {bubbles: true}));
-    delete textarea.dataset.layoutFilling;
+    /** @type {HTMLFormElement|null} */
+    let form = null;
+    document.querySelectorAll('textarea[data-naming-format="' + type + '"]').forEach(function (element) {
+        if (!(element instanceof HTMLTextAreaElement)) {
+            return;
+        }
+        const value = data.formats[element.dataset.namingFormatField || ""];
+        const controls = formatControls(element);
+        if (typeof value !== "string" || !controls) {
+            return;
+        }
+        element.dataset.layoutFilling = "1";
+        element.value = value;
+        element.dispatchEvent(new Event("input", {bubbles: true}));
+        delete element.dataset.layoutFilling;
+        setSource(controls.checkbox, controls.hidden, true);
+        form = element.closest("form");
+    });
 
-    checkbox.checked = true;
-    hidden.value = "automatic";
-    hidden.dispatchEvent(new Event("input", {bubbles: true}));
-    hidden.dispatchEvent(new Event("change", {bubbles: true}));
-
-    const form = textarea.closest("form");
     if (form instanceof HTMLFormElement) {
         updateSaveButtonState(form);
     }
 }
 
-function wireFilenameLayouts() {
-    wireOneLayout("sonarr");
-    wireOneLayout("radarr");
+function wireNamingFormats() {
+    document.querySelectorAll("textarea[data-naming-format]").forEach(function (element) {
+        if (element instanceof HTMLTextAreaElement) {
+            wireOneFormat(element);
+        }
+    });
+    document.querySelectorAll("[data-layout-pull]").forEach(function (button) {
+        if (!(button instanceof HTMLButtonElement)) {
+            return;
+        }
+        const type = button.dataset.layoutPull === "radarr" ? "radarr" : "sonarr";
+        button.addEventListener("click", function () {
+            void pullFormats(type, document.getElementById(type + "-layout-pull-status"));
+        });
+    });
 }
 
 function scrollHashTarget() {
@@ -191,6 +226,6 @@ function scrollHashTarget() {
 
 export function initVersionTagSettings() {
     wireWrapLabels();
-    wireFilenameLayouts();
+    wireNamingFormats();
     scrollHashTarget();
 }

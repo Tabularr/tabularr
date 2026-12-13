@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Presenters;
 
 use App\Tasks\Execution\History\BlockedFileCounts;
 use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Presenters\BadgeTone;
@@ -464,6 +465,21 @@ final class TaskResultPresenterTest extends TestCase
 
         self::assertSame('Nothing checked; 18 not rescanned', $this->presenter->summary(TaskResultProfile::Inspection, 'completed', 18, 0, 0, 18, 0, 0, 0, $words, 0, 0, new BlockedFileCounts(18)));
         self::assertSame('4 failed; 957 left unchanged', $this->presenter->summary(TaskResultProfile::Metadata, 'completed', 961, 0, 4, 957, 0, 0, 0, TaskResultWording::forProfile(TaskResultProfile::Metadata, 'locked', resultWords: [TaskResultWording::WORD_BLOCKED => 'left unchanged']), 0, 0, new BlockedFileCounts(957)));
+    }
+
+    /**
+     * A row of a task that counts in its own noun names what it counts when its counts beside the
+     * headline are all it has, as "1,100 title folders blocked", so it reads as a sentence. A task
+     * that counts plain files keeps its short counts.
+     */
+    public function testARowOfCountsAloneNamesWhatItCounts(): void
+    {
+        $folders = TaskResultWording::forProfile(TaskResultProfile::Mutation, 'renamed', resultWords: ['noun' => 'title folder', 'nouns' => 'title folders'])->forUnit(ReportUnit::Title);
+
+        self::assertSame('1,100 title folders blocked', $this->presenter->summary(TaskResultProfile::Mutation, 'completed', 1100, 1100, 0, 0, 0, 0, 0, $folders, 0, 0, new BlockedFileCounts(0, 1100)));
+        self::assertSame('Nothing checked; 3 title folders deferred', $this->presenter->summary(TaskResultProfile::Mutation, 'completed', 3, 0, 0, 3, 0, 0, 0, $folders, 3));
+        self::assertSame('2 title folders renamed; 1 blocked', $this->presenter->summary(TaskResultProfile::Mutation, 'completed', 3, 3, 0, 0, 2, 0, 0, $folders, 0, 0, new BlockedFileCounts(0, 1)));
+        self::assertSame('Nothing checked; 2 blocked', $this->presenter->summary(TaskResultProfile::Mutation, 'completed', 0, 0, 0, 2, 0, 0, 0, null, 0, 0, new BlockedFileCounts(2)));
     }
 
     public function testBlockedAndStagedFilesHaveBadgesOfTheirOwn(): void

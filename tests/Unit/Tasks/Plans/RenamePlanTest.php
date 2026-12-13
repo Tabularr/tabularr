@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Plans;
 
 use App\Tasks\Plans\RenameEntry;
+use App\Config\Model\MediaKind;
 use App\Tasks\Plans\RenamePlan;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -109,6 +110,28 @@ final class RenamePlanTest extends TestCase
         yield 'another title' => ['/tv/Other/Season 02', 4, null];
         yield 'elsewhere' => ['/etc', 4, null];
         yield 'a way out' => ['/tv/Show/../Other', 4, null];
+    }
+
+    /** A plan of the Naming Formats names each kind with its own format and has none for another kind. */
+    public function testATemplatePlanOfTheNamingFormatsNamesEachKindWithItsFormat(): void
+    {
+        $plan = RenamePlan::fromArray([
+            'version' => 1,
+            'mode' => RenamePlan::MODE_TEMPLATE,
+            'naming_formats' => [
+                'series' => ['template' => '{Series Title} - S{season:00}E{episode:00}', 'label' => 'Standard Episode Format'],
+                'movie'  => ['template' => '{Movie Title}', 'label' => 'Standard Movie Format'],
+                'other'  => ['template' => '{Title}', 'label' => 'Not a kind'],
+            ],
+            'entries' => [['media_file_id' => 1, 'path' => '/tv/a.mkv']],
+        ])->getValue();
+
+        self::assertInstanceOf(RenamePlan::class, $plan);
+        self::assertSame(['template' => '{Movie Title}', 'label' => 'Standard Movie Format'], $plan->templateFor(MediaKind::Movie));
+        self::assertSame('Standard Episode Format', $plan->templateFor(MediaKind::Series)['label'] ?? null);
+        self::assertNull($plan->templateFor(MediaKind::Music));
+        self::assertNull($plan->templateFor(null));
+        self::assertSame('{Series Title} - S{season:00}E{episode:00} {Movie Title}', $plan->templatesText());
     }
 
     public function testExplicitRejectsMissingNewName(): void

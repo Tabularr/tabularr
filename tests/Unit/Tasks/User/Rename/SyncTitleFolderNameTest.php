@@ -18,6 +18,9 @@ use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\Library\FileUse\FileUseInspector;
+use App\Library\FileUse\FileUseProbe;
+use App\Library\FileUse\FileUseVerdict;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerFolderRenamers;
 use App\MediaManager\Models\MediaManagerFolderRename;
@@ -39,6 +42,7 @@ use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Logging\BatchLogPresenter;
 use App\Tasks\User\Rename\RenameReport;
 use App\Tasks\User\Rename\SyncTitleFolderName;
+use App\Tasks\User\Rename\TitleFolderFileUse;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -67,6 +71,9 @@ final class SyncTitleFolderNameTest extends TestCase
 
     /** @var RemoteRenameWait&MockObject */
     private RemoteRenameWait $remoteRenameWait;
+
+    /** @var list<FileUseProbe> The checks Check File Use asks, none unless a test adds one. */
+    private array $fileUseProbes = [];
 
     protected function setUp(): void
     {
@@ -435,6 +442,46 @@ final class SyncTitleFolderNameTest extends TestCase
      * A folder name kept on purpose in Find Renamed Title Folders stays as it is, and the media
      * manager is not asked, while *Rename Kept Folder Names* is off.
      */
+    /**
+     * The media manager moves every file of the folder, so a file in use anywhere in it, though
+     * the run did not pick it, defers every file of the title, names the file, and the media
+     * manager is never asked. Once the file is free, a retry asks it.
+     */
+    public function testAFileInUseAnywhereInTheTitleDefersTheWholeTitleUntilItIsFree(): void
+    {
+        $title = str_replace('\\', '/', $this->createTemporaryDirectory('sync-title-in-use')) . '/Show (2020)';
+        mkdir($title . '/Season 01', 0777, true);
+        file_put_contents($title . '/Season 01/Show - S01E01.mkv', 'a');
+        file_put_contents($title . '/Season 01/Show - S01E02.mkv', 'b');
+        $held = true;
+        $this->fileUseProbes = [new class ($held) implements FileUseProbe {
+            public function __construct(private bool &$held) {}
+
+            public function probe(string $path): FileUseVerdict
+            {
+                return $this->held && str_ends_with($path, 'S01E02.mkv')
+                    ? FileUseVerdict::inUse('lsof', 'open for writing by another program')
+                    : FileUseVerdict::free('lsof');
+            }
+        }];
+        $this->titlePathResolver->method('getTitlePath')->willReturn($title);
+        $this->servarrProcessor->expects(self::once())->method('renameTitleDirectory')
+            ->willReturn(Result::successWithObject(new MediaManagerFolderRename('Show (2020) {tvdb-1}', MediaManagerFolderRenameState::Requested)));
+        $file = new TaskRunFile($title . '/Season 01/Show - S01E01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->processor()->processBatch($batch);
+
+        $outcome = $batch->getOutcome($file);
+        self::assertTrue($outcome?->isDeferred());
+        self::assertStringContainsString('Show - S01E02.mkv is in use: open for writing by another program', $outcome->deferredReason);
+
+        $held = false;
+        $retry = new BatchContext([$file]);
+        $this->processor()->processBatch($retry);
+        self::assertFalse($retry->getOutcome($file)?->isDeferred());
+    }
+
     public function testAFolderNameKeptOnPurposeIsNotRenamed(): void
     {
         $this->titlePathResolver->method('getTitlePath')->willReturn('/media/Series/Show');
@@ -544,7 +591,7 @@ final class SyncTitleFolderNameTest extends TestCase
         // not know would fail here instead of being cheerfully answered by a stub.
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(
-            RunOptionsFactory::with(['ask_connections_to_rescan' => $notifyMediaServers, 'dry_run' => $dryRun]),
+            RunOptionsFactory::with(['ask_connections_to_rescan' => $notifyMediaServers, 'dry_run' => $dryRun, 'check_file_use' => true]),
         );
         $keeps = self::createStub(MediaTitleFolderChoiceRepository::class);
         $keeps->method('findForTitlePath')->willReturn(Result::successWithNullableObject(
@@ -567,6 +614,7 @@ final class SyncTitleFolderNameTest extends TestCase
             $this->remoteRenameWait,
             $keeps,
             $options,
+            new TitleFolderFileUse(new FileUseInspector($this->fileUseProbes)),
         );
     }
 

@@ -63,6 +63,12 @@ final readonly class MetadataChangeFact
         return new self(MetadataChangeKind::MediaManagerTitlePathUpdated, $folder);
     }
 
+    /** Tabularr renamed the folder of the file's title to the folder this names. */
+    public static function titleFolderRenamed(string $folder): self
+    {
+        return new self(MetadataChangeKind::TitleFolderRenamed, $folder);
+    }
+
     /** The title was added to the media manager this names, such as `Sonarr Main`. */
     public static function mediaManagerTitleAdded(string $manager): self
     {

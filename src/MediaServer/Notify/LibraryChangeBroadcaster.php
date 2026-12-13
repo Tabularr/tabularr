@@ -137,6 +137,18 @@ class LibraryChangeBroadcaster
     }
 
     /**
+     * Tells the media servers alone that Tabularr renamed a title folder no media manager holds,
+     * so they scan the new folder, and has each file in it read again from them afterwards,
+     * because every file of the folder has a new path.
+     */
+    public function afterTitleFolderRenamed(string $oldPath, string $newPath): void
+    {
+        $changes = [['kind' => 'folder', 'oldPath' => $oldPath, 'newPath' => $newPath]];
+        $this->withUpdate($newPath, true, fn() => $this->mediaServerNotifier->afterMoveOrRename($changes, true));
+        $this->appChangeReads->record([$newPath]);
+    }
+
+    /**
      * Tells the media servers of the moves a run made for an earlier run that was stopped between a
      * video and its sidecars, as a finished rename tells them, because the stopped run never did.
      * The media managers are not asked, because the stopped run asked them about the video, or

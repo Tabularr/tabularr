@@ -60,6 +60,26 @@ final class RenameMoveListTest extends TestCase
         self::assertNull(RenameMoveList::videoThatLeft(null, '/s/E02.mkv'));
     }
 
+    /**
+     * A title folder the run renamed after its files carries each of those files along, so the
+     * undo finds them in the new folder and gives them their names back there.
+     */
+    public function testAFolderMoveCarriesTheEarlierMovesOfItsFilesAlong(): void
+    {
+        $moves = RenameMoveList::fromGroupValues([RenameMoveList::LIST_KEY => [
+            ['old_path' => '/tv/show/a.mkv', 'new_path' => '/tv/show/Show - S01E01.mkv', 'item_id' => 4],
+            ['old_path' => '/tv/show/a.srt', 'new_path' => '/tv/show/Show - S01E01.srt', 'sidecar_of' => '/tv/show/Show - S01E01.mkv'],
+            ['old_path' => '/tv/show', 'new_path' => '/tv/Show (2020)', 'folder' => true],
+            ['old_path' => '/tv/other/b.mkv', 'new_path' => '/tv/other/B.mkv'],
+        ]]);
+
+        self::assertSame([
+            ['old_path' => '/tv/Show (2020)/a.mkv', 'new_path' => '/tv/Show (2020)/Show - S01E01.mkv', 'item_id' => 4],
+            ['old_path' => '/tv/Show (2020)/a.srt', 'new_path' => '/tv/Show (2020)/Show - S01E01.srt', 'sidecar_of' => '/tv/Show (2020)/Show - S01E01.mkv'],
+            ['old_path' => '/tv/other/b.mkv', 'new_path' => '/tv/other/B.mkv'],
+        ], RenameMoveList::followingFolders($moves));
+    }
+
     public function testFromGroupValuesKeepsOnlyCompleteMovesInOrder(): void
     {
         $moves = RenameMoveList::fromGroupValues(['moves' => [
