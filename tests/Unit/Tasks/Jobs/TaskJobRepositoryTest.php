@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Jobs;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
-use App\Config\SettingsRegistry;
 use App\Core\Models\FailureCause;
 use App\Core\Utils\RowCast;
 use App\Tasks\Execution\TaskRegistry;
