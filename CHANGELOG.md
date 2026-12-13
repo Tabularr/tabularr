@@ -69,6 +69,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A library scan removes the files an upload left when Tabularr stopped during it.**
+  An upload writes each file into the hidden `.tmp` folder of the destination first, and when the
+  server or the upload's task stopped before the upload finished, those files stayed there, as
+  large as the part of the file that had arrived. A library scan now removes them once the upload
+  has written nothing to any of its files for a day, and it leaves alone every file of an upload
+  that is still running.
+- **Performance — The background runner gives its memory back when it has nothing to do.** It kept
+  the library data its work had read, which on a large library held about twice the memory it
+  needs, until it restarted itself once a day. With Idle Memory Release on, it now gives that
+  memory back once it has gone the time set in Idle Timeout without a task or other work, and
+  Release Cached Memory reaches it too.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
   title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
   listed the file's old record as skipped and the file again at the end of the list with its
