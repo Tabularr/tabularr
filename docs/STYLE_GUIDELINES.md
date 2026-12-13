@@ -3312,8 +3312,9 @@ and a chip tooltip's tables are a grid in a hover panel.
   height or the vertical padding of a row, a cell, or what a cell holds. A list drawn as a grid
   takes the tokens as its `min-height` and its padding: Metadata Priority, the Status page's
   health rows, and Default Apps and Your Apps on Settings, Desktop the two-line ones, and the
-  sources of an open Field Order row the one-line ones. A grid list is inset by the card gutter
-  as a table is. `SettingsListRowHeightTest` names the one-line lists and refuses
+  sources of an open Field Order row the one-line ones. The Status page's health rows take
+  twice `--list-row-padding` above and below, because a reminder or an alert is a sentence or two
+  that a person reads in full. A grid list is inset by the card gutter as a table is. `SettingsListRowHeightTest` names the one-line lists and refuses
   `data-table__line` in them, and reads the stylesheets and scripts of the grid lists too.
 - A cell of a settings list is laid out for two lines: a name over a note, or a value over its
   date. A third fact takes a column of its own, as Triggers' Source does, and why an item
