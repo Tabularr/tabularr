@@ -100,6 +100,36 @@ final class TitleAppTagEditorQuery
     }
 
     /**
+     * How many of a connection's titles have each tag here, from any source, which is how many
+     * titles a link that sends the tag adds it to. A media server counts only the movies and
+     * series it takes labels on.
+     *
+     * @return Result<array<int, int>> tag id to titles
+     */
+    public function tagTitleCounts(int $connectionId, bool $mediaServer): Result
+    {
+        /* sql-identifier: takesLabels() names one literal column and literal title kinds, and the satellite table is one of two literals */
+        $read = $this->runner->fetchAll(
+            'SELECT a.tag_id, COUNT(DISTINCT a.media_title_id) AS titles FROM media_title_tags a
+              WHERE a.media_title_id IN (SELECT held.media_title_id FROM ' . ($mediaServer ? 'mediaserver_titles' : 'mediamanager_titles') . ' held
+                                          WHERE held.connection_id = :connection' . ($mediaServer ? ' AND ' . TitleTagMappingScopeSql::takesLabels('held') : '') . ')
+              GROUP BY a.tag_id',
+            [':connection' => [$connectionId, SQLITE3_INTEGER]],
+            'app tag editor tag title counts',
+            LogCategory::forClass(self::class),
+        )->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $counts = [];
+        foreach ($read->getValue() as $row) {
+            $counts[RowCast::int($row['tag_id'] ?? null)] = RowCast::int($row['titles'] ?? null);
+        }
+
+        return Result::successWithArray($counts);
+    }
+
+    /**
      * A connection's links, each with the values a catalog tag matches it by. A media manager's
      * link matches its key exactly and the ids of the catalog's tags of that name, as
      * TitleTagRemoteMatches resolves them. A media server's link matches its key and the name

@@ -88,6 +88,28 @@ final class TitleAppTagEditorTest extends TestCase
         self::assertFalse($section['options'][1]['current']);
     }
 
+    /**
+     * A section carries the connection's links by the tag here they belong to, with whether each
+     * runs Both Ways, and how many of the connection's titles have each tag, which a tag typed or
+     * picked there is offered and counted by.
+     */
+    public function testASectionCarriesItsLinksByTagAndHowManyOfItsTitlesHaveEachTag(): void
+    {
+        $this->sonarr();
+        $this->plex();
+        $this->owner('manual', 'manual');
+
+        $sections = $this->config()['connections'];
+
+        self::assertSame(
+            [
+                [[['tag_id' => 1, 'remote_name' => 'anime-remote', 'both_ways' => true, 'hidden' => false]], [['tag_id' => 1, 'titles' => 1]]],
+                [[['tag_id' => 1, 'remote_name' => 'Anime', 'both_ways' => false, 'hidden' => false]], [['tag_id' => 1, 'titles' => 1]]],
+            ],
+            array_map(static fn(array $section): array => [$section['tag_links'], $section['tag_titles']], $sections),
+        );
+    }
+
     public function testHiddenTagsCarryTheirMappingIdsWithoutClearingTheirRemoteMembership(): void
     {
         $this->sonarr();

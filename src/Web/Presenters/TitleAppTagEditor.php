@@ -29,12 +29,18 @@ use App\Web\Query\TitleAppTagEditorTag;
 /**
  * Builds the app sections and saved outcome of one title's tag editor from stored data.
  *
+ * Each section carries the connection's links by the tag here they belong to, and how many of
+ * the connection's titles have each tag here, so a tag here typed or picked in the section is
+ * offered as that tag, and a send that links it says how many titles the link reaches.
+ *
  * @phpstan-type EditorLink array{mapping_id: int, tag_id: int, direction: string, enabled: bool, hidden: bool}
  * @phpstan-type HideChoice array{mapping_id: int, warnings: list<string>}
  * @phpstan-type EditorOption array{remote_key: string, remote_name: string, label: string, color: string, icon: string, current: bool, linked_tag: int|null, links: list<EditorLink>, add_warnings: list<string>, remove_warnings: list<string>, hide: list<HideChoice>}
  * @phpstan-type HiddenTag array{mapping_id: int, remote_key: string, label: string, color: string, icon: string}
  * @phpstan-type RefusedPush array{mapping_id: int, operation: string, copy: bool, reason: string, remote_key: string, label: string, message: string}
- * @phpstan-type EditorSection array{connection_id: int, name: string, type: string, tag_noun: string, normalize_names: bool, current_tags: list<EditorOption>, options: list<EditorOption>, hidden_tags: list<HiddenTag>, refused_pushes: list<RefusedPush>, settings_url: string, note: string}
+ * @phpstan-type TagLink array{tag_id: int, remote_name: string, both_ways: bool, hidden: bool}
+ * @phpstan-type TagTitles array{tag_id: int, titles: int}
+ * @phpstan-type EditorSection array{connection_id: int, name: string, type: string, tag_noun: string, normalize_names: bool, current_tags: list<EditorOption>, options: list<EditorOption>, hidden_tags: list<HiddenTag>, refused_pushes: list<RefusedPush>, settings_url: string, note: string, tag_links: list<TagLink>, tag_titles: list<TagTitles>}
  * @phpstan-type EditorResult array{connection_id: int, connection_name: string, tag_key: string, tag_label: string, operation: string, status: string, message: string, rule_names: list<string>, created: bool, text: string, settings_url: string, hide: list<HideChoice>}
  * @phpstan-type EditorConfig array{connections: list<EditorSection>, results: list<EditorResult>, mapping_ids: list<int>}
  */
@@ -78,6 +84,7 @@ final readonly class TitleAppTagEditor
         $byId = [];
         $links = [];
         $tags = [];
+        $counts = [];
         foreach ($connections->getValue() as $connection) {
             if (!in_array($connection->connectionId, $reaching->getValue(), true)) {
                 continue;
@@ -91,9 +98,14 @@ final readonly class TitleAppTagEditor
             if ($readTags->isFailure()) {
                 return $readTags;
             }
+            $readCounts = $this->query->tagTitleCounts($connection->connectionId, $server)->log($this->resultHandler, __METHOD__);
+            if ($readCounts->isFailure()) {
+                return $readCounts;
+            }
             $byId[$connection->connectionId] = $connection;
             $links = [...$links, ...$readLinks->getValue()];
             $tags[$connection->connectionId] = $readTags->getValue();
+            $counts[$connection->connectionId] = $readCounts->getValue();
         }
 
         // Indexed once, because comparing a catalog of hundreds of labels with every link costs
@@ -163,13 +175,25 @@ final readonly class TitleAppTagEditor
                         )];
                 }
             }
+            $tagLinks = [];
+            foreach ($links as $link) {
+                if ($link->connectionId === $connectionId) {
+                    $tagLinks[] = ['tag_id' => $link->tag->id, 'remote_name' => $link->remoteName !== '' ? $link->remoteName : $link->remoteKey,
+                        'both_ways' => $link->enabled && $link->direction === 'bidirectional', 'hidden' => in_array($link->id, $hidden->getValue(), true)];
+                }
+            }
+            $tagTitles = [];
+            foreach ($counts[$connectionId] as $tagId => $titles) {
+                $tagTitles[] = ['tag_id' => $tagId, 'titles' => $titles];
+            }
             $noun = ConnectionTypes::find($connection->type)->tagNoun ?? 'tag';
             $sections[] = ['connection_id' => $connectionId, 'name' => $connection->name, 'type' => $connection->type,
                 'tag_noun' => $noun, 'normalize_names' => ConnectionRole::forType($connection->type) === ConnectionRole::MediaManager,
                 'current_tags' => array_values(array_filter($options, static fn(array $option): bool => $option['current'])),
                 'options' => $options, 'hidden_tags' => $hiddenTags, 'refused_pushes' => $refusedLines,
                 'settings_url' => $url->getValue(),
-                'note' => sprintf('Other programs that edit %s %ss can change them again.', $connection->name, $noun)];
+                'note' => sprintf('Other programs that edit %s %ss can change them again.', $connection->name, $noun),
+                'tag_links' => $tagLinks, 'tag_titles' => $tagTitles];
         }
 
         return Result::successWithArray([

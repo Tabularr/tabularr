@@ -170,10 +170,13 @@ export function initTitleTagEditorPicker() {
             sync();
         },
     });
+    // A section offers a typed tag here as that tag, and counts the title as one the tag's
+    // new link reaches unless the title has the tag already.
+    const library = {tags: options, has: [...saved, ...locked.map((entry) => Number(entry.id))]};
     (Array.isArray(config.connections) ? config.connections : []).forEach((section) => {
         const root = dialog.querySelector(`[data-app-tag-section="${Number(section.connection_id)}"]`);
         if (root instanceof HTMLElement) {
-            sections.push(createAppTagSection(section, root, sync));
+            sections.push(createAppTagSection(section, root, sync, library));
         }
     });
     titleTagEditor = {options, picker, saved, sections, sync};
@@ -210,7 +213,8 @@ function appTagChangesField(form) {
 
 /**
  * Moves each tag picked in this library that has a Both Ways link to a reaching app into that
- * app's section, so Save writes it there rather than adding a manual tag.
+ * app's section, so Save writes it there rather than adding a manual tag. A link whose app tag
+ * is in no catalog yet, as a Plex label no item carries, moves the pick as well.
  *
  * @param {number[]} picked
  * @param {import("app/title-tag-app-sections").AppTagSection[]} sections
@@ -218,8 +222,8 @@ function appTagChangesField(form) {
  */
 export function moveToApps(picked, sections) {
     return picked.filter((id) => {
-        const targets = sections.filter((section) => section.bothWaysOption(id) !== null);
-        targets.forEach((section) => section.select(/** @type {*} */ (section.bothWaysOption(id))));
+        const targets = sections.filter((section) => section.bothWaysValue(id) !== null);
+        targets.forEach((section) => section.select(/** @type {string} */ (section.bothWaysValue(id))));
         return targets.length > 0;
     });
 }
@@ -233,7 +237,7 @@ export function moveToApps(picked, sections) {
  */
 function moveNotice(moves, sections) {
     return moves.map((move) => {
-        const names = sections.filter((section) => section.change().add.includes(section.bothWaysOption(move.id)?.remote_key ?? ""))
+        const names = sections.filter((section) => section.adds(section.bothWaysValue(move.id) ?? ""))
             .map((section) => section.name());
         return names.length === 0 ? "" : `Save adds ${isolate(move.label)} to ${joinedList(names.map(isolate))}, because its link there runs both ways.`;
     }).filter((line) => line !== "").join("\n");
@@ -297,8 +301,10 @@ export function failedWrites(results, sections) {
         const key = String(write.tag_key || "");
         if (write.operation === "remove") {
             change.remove.push(key);
-        } else if (write.created && key === "") {
-            change.create.push(String(write.tag_label || ""));
+        } else if (Number(write.sent_tag_id) > 0) {
+            change.send = [...(change.send || []), Number(write.sent_tag_id)];
+        } else if (write.created) {
+            change.create.push(String(write.typed_name || write.tag_label || ""));
         } else {
             change.add.push(key);
         }

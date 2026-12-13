@@ -6,7 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Connections — A rule's tags reach Plex, Jellyfin, and Emby too.** Send to Connections in an Auto
+  Tagging rule lists every Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection that is on,
+  the same connections a tag's own Link a Connection Tag lists. A checked Plex, Jellyfin, or Emby
+  box links the tag under its own name, and the server makes the label or tag with the first title
+  that gets it. Enable All's question names the media servers a rule sends to.
+- **Connections — Edit Title Tags sends a tag you have to Plex and the other connections.** Typing
+  the name of a tag you have in a connection's section offers that tag, as Send 4K to Plex, in
+  place of a new label of that name. Save links the tag to the connection when no link does, so
+  the connection gets it on every title that has it, and the line under the section says how many
+  titles that is before you save. A name you create in a connection also becomes a tag here,
+  linked to it. A tag you pick in Search tags to add now reaches a Plex, Jellyfin, or Emby link at
+  Save even when no title there has the label yet.
+
 ### Changed
+
+- **UI — Jellyfin and Emby tags are called Tags in the Media Table.** The column and the filter of
+  the tags on a Jellyfin or Emby title use the server's own word, Tags, and Plex's keep Labels. A
+  column a preset saved as Labels shows the new name.
 
 - **UI — The update reminder's link reads Read the Release Notes.** The link of the reminder that a
   newer Tabularr is available no longer names the website, because its tooltip already says which

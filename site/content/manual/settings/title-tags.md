@@ -43,7 +43,7 @@ help:
   - dialog:tag-sync-preview#sync-preview
 ---
 
-Come here to make tags for your titles, to have rules add and remove them, and to send them to Sonarr, Radarr, and Lidarr. A tag belongs to a whole title, a movie, a series, or an album, and applies to every file of that title. It survives a file being replaced, a rename, and a rescan. {page:Settings.Tags} is where your tags live, and {task:15411cb5} keeps them in step with the connections.
+Come here to make tags for your titles, to have rules add and remove them, and to send them to Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby. A tag belongs to a whole title, a movie, a series, or an album, and applies to every file of that title. It survives a file being replaced, a rename, and a rescan. {page:Settings.Tags} is where your tags live, and {task:15411cb5} keeps them in step with the connections.
 
 ## The Title Tags page
 
@@ -74,6 +74,10 @@ In a window narrower than 960 pixels, a button showing the open view replaces th
 A connection can undo a change. Its own auto tagging rules may add a removed tag back or take an added one off, and the dialog then stays open and says what happened. *Open tag settings in Sonarr*, or in Radarr or Lidarr, under the section opens that connection's own tag settings, except for Plex, Jellyfin, and Emby, which have none. The dialog never changes a connection's rules.
 
 A copy of a series in a second root folder shows the series' tags, but Sonarr only knows one of the two folders. A tag sent from the copy would change the series there, along with every release profile or indexer tied to that tag, so the copy sends no tags. *Save Tags* names the folder Sonarr knows, and a link's change on the copy waits under its section with the same note. Change the tags from the title in that folder. Radarr works the same way.
+
+Typing the name of a tag you have here in a connection's section offers that tag, as *Send* with the tag and the connection's name. When the tag has no link to that connection, *Save Tags* links it *Both Ways*, as a checked box under *Send to Connections* does, so the connection gets the tag on every title it holds that has it, and the line under the section says how many before you save. When the tag is linked there already, the tag is added to this title only. A name that is no tag here offers *Create* in that connection, and *Save Tags* also makes a tag of that name here, linked to the new connection tag.
+
+A tag you pick in *Search tags to add* moves to each connection section whose link of that tag runs *Both Ways*, so *Save Tags* sends it there at once. That holds for a Plex label no title has yet, which Plex makes when the first title gets it.
 
 *New Tag* creates a tag from inside this dialog. It asks for a *Label*, a *Description*, an *Icon*, and an *Appearance*, and shows a *Preview*. *Save Tag* adds it to the title's list.
 
@@ -154,7 +158,7 @@ A warning mark sits beside the connection tag on the tag's row, and {page:Settin
 
 An *Auto Tagging* rule gives its tags to every title that matches its conditions. A condition can read anything the *Media Table* [filters](/manual/media-table/filters) on: the file name and path, every track MediaInfo reads, and what Sonarr, Radarr, Lidarr, Plex, Jellyfin, Emby, TVDB, TMDB, and NFO files say about the title.
 
-A rule's tags are [title tags](#tags-on-one-title), so they show in the media panel, filter the table, and style its rows. Checking a connection under *Send to Connections* sends them to Sonarr, Radarr, or Lidarr, where a release profile or a download client can use them.
+A rule's tags are [title tags](#tags-on-one-title), so they show in the media panel, filter the table, and style its rows. Checking a connection under *Send to Connections* sends them to Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby, where a release profile, a download client, or a smart collection can use them.
 
 ### The Auto Tagging page
 
@@ -162,7 +166,7 @@ A rule's tags are [title tags](#tags-on-one-title), so they show in the media pa
 
 A rule that has never run says *Not run yet*, with *Run Now* beside it. Hovering *Not run yet* says when it runs: at the next {task:15411cb5} run, or not until you turn it on. *Run Now* on a rule that is off asks first, then turns it on and runs it.
 
-The *On* switch changes only its own row, so nothing else on the page moves. *Enable All* and *Disable All* switch every rule the search shows. *Enable All* asks first, because each rule it turns on tags titles at the next {task:15411cb5} run. The question counts the rules it turns on and how many of them send their tags to Sonarr, Radarr, or Lidarr, across every page of the search. A tag you archived is not counted, because a rule that turns on gives no archived tag. A rule that can't turn on, such as one with a condition that has no value, stays off. The message gives each reason once, names the first three rules it kept off, and counts the rest.
+The *On* switch changes only its own row, so nothing else on the page moves. *Enable All* and *Disable All* switch every rule the search shows. *Enable All* asks first, because each rule it turns on tags titles at the next {task:15411cb5} run. The question counts the rules it turns on and how many of them send their tags to a connection, and names those connections, across every page of the search. A tag you archived is not counted, because a rule that turns on gives no archived tag. A rule that can't turn on, such as one with a condition that has no value, stays off. The message gives each reason once, names the first three rules it kept off, and counts the rest.
 
 With no rule yet, the page says what a rule does and offers *Starter Rules* and *New Rule*.
 
@@ -173,7 +177,7 @@ opens its preview, the dialog *Preview* in its menu opens. Turn it on to tag the
 name is used rather than a new one. The same twelve are the *Starter Rules* [tag set](#tag-sets),
 which adds them all at once with their groups.
 
-*Send Stopped* beside a rule's name means one of its tags reaches a connection whose own auto tagging rule adds the same tag, so this rule doesn't send it there. Hovering it names the linked connection's rule, as [Sending to Sonarr, Radarr, and Lidarr](#sending-to-sonarr-radarr-and-lidarr) explains.
+*Send Stopped* beside a rule's name means one of its tags reaches a connection whose own auto tagging rule adds the same tag, so this rule doesn't send it there. Hovering it names the linked connection's rule, as [Sending to connections](#sending-to-connections) explains.
 
 ### Make a rule
 
@@ -192,7 +196,7 @@ In a new rule, *Start From* fills the dialog from a starter rule, switched off, 
 | The conditions | The same rows as the table's filters, with their column, track, operator, value, and *And/Or*. |
 | *leave the tag on* or *take the tag off again* | The sentence's last choice. With *leave the tag on*, the rule tags matching titles and never removes the tag, and its *Mode* on the *Auto Tagging* page reads *Add only*. With *take the tag off again*, the rule also removes the tag when a title stops matching, and its *Mode* reads *Maintain*. |
 | *Output Tags* | The tags the rule gives. A tag taken off this list comes off the titles the rule gave it to as soon as you save. |
-| *Send to Connections* | One box for each output tag and each Sonarr, Radarr, and Lidarr connection. |
+| *Send to Connections* | One box for each output tag and each Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection that is on. |
 
 ![An Auto Tagging rule that tags 4K titles by file name](shot:auto-tagging "Preview Matches shows the titles a rule would tag before you save it.")
 
@@ -200,7 +204,7 @@ The field takes the same extensions and groups as the extension fields of {page:
 
 *Preview Matches*, in the bar under the conditions, lists the titles the rule would tag, and skips any condition you haven't given a value yet. The bar keeps the last count, and once you change the sentence or a condition, it says that the count is from before the change until you press *Preview Matches* again. Nothing in the preview is saved. The line under the count names the files the rule looks at, such as "among the @video files". *Edit as JSON* shows the conditions as text. *Save Rule* saves it. *Save Rule* refuses a condition with no value, and one that compares two fields, which only a filter can do.
 
-A tag you remove from a title by hand stays off, because that title is then excluded from the rule. When you delete a rule, the tags it gave come off their titles. If the rule's tag is sent to Sonarr, Radarr, or Lidarr, the next {task:15411cb5} run takes it off there too, and it does the same for a tag you take off the rule's *Output Tags* and for a title you exclude. A tag that you gave the title yourself, in Tabularr or in Sonarr, Radarr, or Lidarr, stays.
+A tag you remove from a title by hand stays off, because that title is then excluded from the rule. When you delete a rule, the tags it gave come off their titles. If the rule's tag is sent to a connection, the next {task:15411cb5} run takes it off there too, and it does the same for a tag you take off the rule's *Output Tags* and for a title you exclude. A tag that you gave the title yourself, in Tabularr or in the connection, stays.
 
 With *no file*, a title waits as undecided while MediaInfo hasn't read one of the files the rule looks at, because that file may be the one that meets the conditions.
 
@@ -210,20 +214,20 @@ A title a library scan finds gets its rule tags when that scan ends. The scan ru
 
 A saved rule, a rule turned on, and a change of its conditions apply to the whole library at the next {task:15411cb5} run, and *Run Now* applies a rule at once.
 
-A tag reaches Sonarr, Radarr, and Lidarr at the next {task:15411cb5} run, which also runs after *Scan & Update* for a connection that syncs its tags with Tabularr. A plain library scan sends nothing to a connection. A tag is not sent to a series, movie, or artist ID that names another title there now, as it can after the database of Sonarr, Radarr, or Lidarr was restored from a backup. The tag waits, and its line asks you to run {task:df67aee3}, which reads every title there again.
+A rule's tag reaches the connections it is sent to at the next {task:15411cb5} run, which also runs after *Scan & Update* for a connection that syncs its tags with Tabularr. A plain library scan sends nothing to a connection. A tag is not sent to a series, movie, or artist ID that names another title there now, as it can after the database of Sonarr, Radarr, or Lidarr was restored from a backup. The tag waits, and its line asks you to run {task:df67aee3}, which reads every title there again.
 
-### Sending to Sonarr, Radarr, and Lidarr
+### Sending to connections
 
-*Send to Connections* lists each output tag with each Sonarr, Radarr, and Lidarr connection. A checked box links the tag to that connection's tag *Both Ways*, the link the tag editor makes, so nothing has to be linked by hand first. Each line says what the box does:
+*Send to Connections* lists each output tag with each Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection that is on, the same connections *Link a Connection Tag* lists in the tag's own editor. A checked box links the tag to that connection's tag *Both Ways*, the link the tag editor makes, so nothing has to be linked by hand first. The link appears under *Linked Connection Tags* on the tag's row, in the tag's editor, and in the count of that connection on {page:Settings.Tags}. Each line says what the box does:
 
 | The line | What happens |
 |---|---|
 | Sent as the linked connection's tag | The tag already goes to the linked connection. Clearing the box sets the link to *Pull*, so it stops sending. |
 | Links to the linked connection's tag | The linked connection has a tag of that name, and checking the box links to it. |
-| Creates the linked connection's tag | The linked connection has no tag of that name, and the first title sent creates it, in lowercase with dashes, such as `needs-subs`. |
+| Creates the linked connection's tag | The linked connection has no tag of that name, and the first title sent creates it. Sonarr, Radarr, and Lidarr get it in lowercase with dashes, such as `needs-subs`. Plex, Jellyfin, and Emby make it under the tag's own name when the first title gets it. |
 | Linked to the linked connection's tag, which only pulls | Checking the box makes the link send too. |
 
-A rule never sends a tag that one of the linked connection's own auto tagging rules adds, whether or not that rule also removes it. The two rules would undo each other's changes on every sync. That box is off and locked, and its line names the linked connection's rule. A link that sent the tag before the linked connection's rule appeared stops sending this rule's tag, and the page marks the rule *Send Stopped*. A tag you add to a title by hand is still sent.
+A rule never sends a tag to Sonarr, Radarr, or Lidarr while one of that connection's own auto tagging rules adds it, whether or not that rule also removes it. The two rules would undo each other's changes on every sync. Plex, Jellyfin, and Emby have no auto tagging rules, so nothing stops a send to them. That box is off and locked, and its line names the linked connection's rule. A link that sent the tag before the linked connection's rule appeared stops sending this rule's tag, and the page marks the rule *Send Stopped*. A tag you add to a title by hand is still sent.
 
 The check uses the linked connection's rules as {task:15411cb5} last read them. When you change or delete the linked connection's rule, the next run reads the change, and the send starts again on its own.
 
@@ -329,7 +333,7 @@ Open a set to see all of it. *Tags* lists each tag with its group and the rules 
 2. A group of the same name as one of yours is used rather than a second one.
 3. Every rule arrives turned off. A rule whose name you already use gets a number, and its row says the name it is saved under.
 
-*Add Tag Set* adds them and opens [Auto Tagging](#the-auto-tagging-page), where *Preview* in a new rule's menu shows the titles it would tag. Nothing is tagged until you turn a rule on, and nothing is sent to Sonarr, Radarr, or Lidarr until you check a connection under *Send to Connections* in the rule, or link the tag.
+*Add Tag Set* adds them and opens [Auto Tagging](#the-auto-tagging-page), where *Preview* in a new rule's menu shows the titles it would tag. Nothing is tagged until you turn a rule on, and nothing is sent to a connection until you check it under *Send to Connections* in the rule, or link the tag.
 
 *Import from File…* takes a set you downloaded or copied. Paste it or choose *Load from File…*, then *Review*. A tag set file is at most 2 MB, and a larger one is refused with its size before Tabularr reads it.
 

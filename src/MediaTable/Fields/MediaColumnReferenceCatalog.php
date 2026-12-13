@@ -816,6 +816,8 @@ class MediaColumnReferenceCatalog
      */
     private const array FORMER_LABELS = [
         'file.file_mtime' => ['File Mtime'],
+        'jellyfin_title.labels' => ['Labels'],
+        'emby_title.labels' => ['Labels'],
     ];
 
     /**

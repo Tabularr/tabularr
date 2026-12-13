@@ -958,7 +958,8 @@ final class TitleTagControllerTest extends TestCase
 
     /**
      * Enable All's confirmation counts the rules the search shows that it turns on, and the ones
-     * whose tags go to Sonarr, Radarr, or Lidarr: a link that pushes and that no app rule stops.
+     * whose tags go to Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby: a link that pushes and that
+     * no app rule stops.
      */
     public function testEnableAllsConfirmationCountsTheRulesAndTheirSends(): void
     {
@@ -994,6 +995,14 @@ final class TitleTagControllerTest extends TestCase
             VALUES (54, 30, '8', 'kids', 'outbound', {$tags['Kids']}, 1, '2000-01-01', '2000-01-01')"));
         self::assertTrue($this->db->exec('DELETE FROM mediamanager_auto_tag_rules'));
         self::assertSame('This turns on 5 rules. 4 of them send their tags to Radarr, Sonarr, or Lidarr. The next Sync Title Tags run applies them, and Run Now applies one at once.', $summary(''));
+
+        // A media server a rule's tag is sent to is named too, and one rule sends to every app named.
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (33, 'plx', 'Living Room', 'plex')"));
+        self::assertTrue($this->db->exec("INSERT INTO tag_mappings (id, connection_id, remote_key, remote_name, direction, tag_id, enabled, created_at, updated_at) VALUES
+            (55, 33, 'Movies', 'Movies', 'bidirectional', {$tags['Movies']}, 1, '2000-01-01', '2000-01-01')"));
+        self::assertSame('This turns on 1 rule that matches “other”. It sends its tags to Sonarr and Plex. The next Sync Title Tags run applies it, and Run Now applies it at once.', $summary('other'));
+        self::assertSame('This turns on 5 rules. 4 of them send their tags to Radarr, Sonarr, Lidarr, or Plex. The next Sync Title Tags run applies them, and Run Now applies one at once.', $summary(''));
+        self::assertTrue($this->db->exec('DELETE FROM tag_mappings WHERE id = 55'));
 
         // A rule keeps an archived tag, but turning it on adds no archived tag, so that tag sends nothing.
         self::assertTrue($this->db->exec('UPDATE tags SET is_archived = 1, archived_at = CURRENT_TIMESTAMP, archive_kind = \'user\' WHERE id = ' . $tags['Movies']));

@@ -16,15 +16,19 @@ final class AppTagChangeTest extends TestCase
         $parsed = AppTagChange::listFromPayload([
             ['connection_id' => '3', 'add' => [' 5 ', '5', ''], 'remove' => '9', 'create' => ['Keep Forever']],
             ['connection_id' => 4, 'add' => [], 'remove' => []],
+            ['connection_id' => 5, 'send' => ['12', 12, 0, -1]],
         ]);
 
         self::assertTrue($parsed->isSuccess(), $parsed->getMessage());
-        self::assertEquals([new AppTagChange(3, ['5'], ['9'], ['Keep Forever'])], $parsed->getValue());
+        self::assertEquals([new AppTagChange(3, ['5'], ['9'], ['Keep Forever']), new AppTagChange(5, send: [12])], $parsed->getValue());
     }
 
     public function testAnEntryWithNothingToChangeIsEmpty(): void
     {
-        self::assertSame([true, false], [(new AppTagChange(1))->isEmpty(), (new AppTagChange(1, create: ['x']))->isEmpty()]);
+        self::assertSame(
+            [true, false, false],
+            [(new AppTagChange(1))->isEmpty(), (new AppTagChange(1, create: ['x']))->isEmpty(), (new AppTagChange(1, send: [3]))->isEmpty()],
+        );
     }
 
     #[DataProvider('refusedPayloads')]

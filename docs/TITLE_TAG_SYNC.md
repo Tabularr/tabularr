@@ -137,17 +137,27 @@ off turns it on first.
 
 ## Sending a rule's tags
 
-The rule dialog's Send to Connections lists each output tag with each enabled Sonarr, Radarr, and
-Lidarr connection. `RuleTagSendService` reads them, and a checked one becomes the link the tag
-editor makes, Both Ways, through `TagLinkService`. A tag the app lacks is created on the first
-push, and a link that only pulled or was off is turned to send. A cleared box sets a link that
-sent to Pull. Each box posts its key in `shown[]`, and the save changes only the sends listed
-there, so a tag whose list did not load keeps its links. A box of a tag added after the dialog
-opened shows what its link does. The tags of Plex, Jellyfin, and Emby are not listed, because a
-rule's tag reaches a media server through a link like any other tag.
+The rule dialog's Send to Connections lists each output tag with each enabled connection that
+carries tags: Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby. `RuleTagSendService` reads the
+connections from `TagSyncSettingsService::connections()`, the list the tag editor's Link a
+Connection Tag offers, so the two never disagree, and in that list's order. A checked box becomes
+the link the tag editor makes, Both Ways, through `TagLinkService`. A Sonarr, Radarr, or Lidarr
+link uses the tag's label in the dashed form of `ServarrTagName`, and a media server's link uses
+the label as it is, as the tag editor suggests both. A tag the app lacks is created on the first
+push, which for a media server means the label or tag appears when the first title carries it, and
+the box's line says so. A link that only pulled or was off is turned to send. A cleared box sets a
+link that sent to Pull. Each box posts its key in `shown[]`, and the save changes only the sends
+listed there, so a tag whose list did not load keeps its links. A box of a tag added after the
+dialog opened shows what its link does. Enable All's question counts and names every connection
+type a rule's tags reach, media servers included.
 
-A rule never sends a tag that one of the app's own auto tagging rules adds, whether or not that
-rule also removes it. The two rules would undo each other on every sync. The save refuses such a
+A connection whose sync is Off still takes a link a person makes, and its links push, because the
+outbound comparison of Sync Title Tags covers every link of an enabled connection, whatever its
+mode.
+
+A rule never sends a tag to Sonarr, Radarr, or Lidarr while one of the app's own auto tagging rules
+adds it, whether or not that rule also removes it. A media server has no such rules, so nothing
+stops a send there. The two rules would undo each other on every sync. The save refuses such a
 send by name before anything is linked, and the dialog shows its box off and locked.
 `TitleTagMappingScopeSql::appRuleAddsTag()` holds the same test for every push: an assignment a
 rule owns is no reason to send while the app's rule adds the link's app tag, so a link made
@@ -393,9 +403,13 @@ names differ. An unlinked token uses the app's name without local styling.
 Removing an app token stages a removal with an Undo control. Picking a catalog tag stages an
 add. A staged token has a dashed edge and a tooltip saying what Save does. Picking a new tag
 in This library moves it to every reaching app section with an enabled Both Ways link that
-is not hidden on this title. The move requires a matching catalog option. Save writes those
-adds to the apps. A pick without such an option remains a manual assignment here and follows
-the ordinary link push.
+is not hidden on this title. The move takes the catalog option the link names, or, when no
+catalog holds the link's app tag yet, the tag here itself as a send, described under "Created
+tags". A Plex label exists only once an item carries it, and Jellyfin and Emby list only the tags
+their items carry, so a tag newly linked to a media server has no catalog option until it reaches
+a title, and without the send its pick would wait for Sync Title Tags. Save writes those adds to
+the apps. A pick with no such link remains a manual assignment here and follows the ordinary
+link push.
 
 ### Save and results
 
@@ -487,10 +501,32 @@ them, as it excludes per-title rule exclusions.
 
 ### Created tags
 
-Typing a name the section does not offer adds a Create option naming the destination app.
-For Sonarr, Radarr, and Lidarr the option shows the lowercase name with dashes that
-`ServarrTagName` produces. Plex creation sends the typed name. Save creates or resolves the
-tag and adds it to the title. A created app tag has no new link here unless sync links it.
+A tag here and the app tags it reaches are one tagging system, so a name typed in an app section
+that is a tag here, compared as `TitleTagService::normalizeLabel()` compares tag names, is offered
+as that tag, drawn as its chip: Send 4K to Plex. It is not offered as a new, separate app tag, and
+it takes the place of an unlinked catalog tag of the name its link would use. A tag whose link
+names a catalog tag is that tag's own option, and a name whose app tag another tag here links to
+keeps that tag's option. Save posts the tag's id under `send`:
+
+- When the tag has no link to the connection, Save writes the app tag of its name to the title
+  and then links the tag Both Ways through `TagLinkService`, as a checked box of the rule dialog
+  does, with the label as it is for a media server and the dashed name for Sonarr, Radarr, and
+  Lidarr. It queues what the new link owes on every title that has the tag, and the inline drain
+  sends it with the save. The section says so before Save, with the count: the connection's
+  titles that have the tag, from `TitleAppTagEditorQuery::tagTitleCounts()`, and this title when
+  it lacks the tag.
+- When the tag links to the connection already, Save adds the link's app tag to the title alone.
+
+`TitleAppTagEditService` refuses a send before any write when the tag is gone or archived, or
+when the app tag of its name is linked to another tag here, naming that tag.
+
+Typing a name that is no tag here and that the section does not offer adds a Create option
+naming the destination app. For Sonarr, Radarr, and Lidarr the option shows the lowercase name
+with dashes that `ServarrTagName` produces. Plex creation sends the typed name. Save creates or
+resolves the tag and adds it to the title, and then makes a tag here of the name as typed, linked
+Both Ways to the new app tag, so nothing Save creates sits outside the tagging system. An app tag
+a link names already gets no new tag here. A created name that is a tag here already, active or
+archived, is refused, because the editor offers such a name as the tag.
 
 Plex matches a label name without case. A write of a label Plex already has keeps that
 label's case. Plex sets the case of a new label itself, so a first write of `shared` can

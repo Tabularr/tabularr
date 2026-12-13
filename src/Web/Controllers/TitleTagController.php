@@ -397,8 +397,8 @@ final class TitleTagController
 
     /**
      * GET /ui/tags/rules/enable-summary, Enable All's question: the rules the search shows that
-     * it turns on, and those whose tags go to Sonarr, Radarr, or Lidarr, by a link that pushes and
-     * that no app rule stops. It counts what Enable All acts on, every page included.
+     * it turns on, and those whose tags go to Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby, by a
+     * link that pushes and that no app rule stops. It counts what Enable All acts on, every page included.
      */
     public function enableAllSummary(Request $request): Response
     {
@@ -426,7 +426,10 @@ final class TitleTagController
             $sending += $reached === [] ? 0 : 1;
             $types += $reached;
         }
-        $ordered = array_values(array_filter(ConnectionRole::MediaManager->types(), static fn(string $type): bool => isset($types[$type])));
+        $ordered = array_values(array_filter(
+            [...ConnectionRole::MediaManager->types(), ...ConnectionRole::MediaServer->types()],
+            static fn(string $type): bool => isset($types[$type]),
+        ));
 
         return Response::json(['ok' => true, 'data' => [
             'rules' => count($off),

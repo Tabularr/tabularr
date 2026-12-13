@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaTable\Fields;
 
+use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\RowReference;
 use App\Core\Utils\Cast;
 use App\Core\ValueCatalog;
@@ -1065,6 +1066,9 @@ class MediaTableMetadata
                 $fields[$serviceField] = $mediaServerServiceFields[$serviceField];
             }
             if ($msGroup['grain'] === 'title') {
+                // Each server's own word for the tags on a title: Plex says labels, and Jellyfin
+                // and Emby say tags.
+                $fields['labels']['label'] = ucfirst(ConnectionTypeCatalog::tagNoun($msGroup['service']->value, 2));
                 $linkLabel = $msGroup['service']->label() . ' Link';
                 $fields = ['linked' => $pr($linkLabel, $msGroup['key'], ['linked' => 'Linked', MediaServerColumnGroups::ANOTHER_WORK => 'Another Work', 'missing' => 'Missing'])] + $fields;
             }

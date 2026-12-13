@@ -13,8 +13,11 @@ use App\Core\Utils\InvalidUtf8;
  * What the Edit Title Tags modal asks of one app connection on one title.
  *
  * `add` and `remove` hold `RemoteTagIdentity::$key` values from the app's catalog: a numeric
- * tag id for Sonarr, Radarr and Lidarr, and a label name for Plex. `create` holds names the
- * person typed, which Save creates in the app before adding them.
+ * tag id for Sonarr, Radarr, and Lidarr, and a label or tag name for Plex, Jellyfin, and Emby.
+ * `create` holds names the person typed that are no tag here, which Save creates in the app
+ * before adding them, and makes a tag here of, linked to the new app tag. `send` holds the ids of
+ * tags here the person picked in the app's section, which Save adds to the title in the app,
+ * linking the tag to the app first when no link does.
  */
 final readonly class AppTagChange
 {
@@ -22,17 +25,19 @@ final readonly class AppTagChange
      * @param list<string> $add
      * @param list<string> $remove
      * @param list<string> $create
+     * @param list<int> $send
      */
     public function __construct(
         public int $connectionId,
         public array $add = [],
         public array $remove = [],
         public array $create = [],
+        public array $send = [],
     ) {}
 
     public function isEmpty(): bool
     {
-        return $this->add === [] && $this->remove === [] && $this->create === [];
+        return $this->add === [] && $this->remove === [] && $this->create === [] && $this->send === [];
     }
 
     /**
@@ -70,6 +75,7 @@ final readonly class AppTagChange
                 self::names($entry['add'] ?? []),
                 self::names($entry['remove'] ?? []),
                 self::names($entry['create'] ?? []),
+                Cast::toUniquePositiveIntListFromScalarOrArray($entry['send'] ?? []),
             );
             if (array_intersect($change->add, $change->remove) !== []) {
                 return Result::invalidArgumentFailure('A tag cannot be added and removed in one save.');

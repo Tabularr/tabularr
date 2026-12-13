@@ -14,7 +14,7 @@ final class AppTagWriteTest extends TestCase
 {
     public function testEachCopyChangesOnlyWhatItNames(): void
     {
-        $write = new AppTagWrite(1, 'Sonarr', '', 'keep-forever', RemoteTagOperation::Add, AppTagWriteStatus::Failed, '', [], true);
+        $write = new AppTagWrite(1, 'Sonarr', '', 'keep-forever', RemoteTagOperation::Add, AppTagWriteStatus::Failed, '', [], true, 'Keep Forever', 8);
 
         $resolved = $write->withTag('55', 'keep-forever');
         $kept = $resolved->withStatus(AppTagWriteStatus::Kept);
@@ -23,12 +23,12 @@ final class AppTagWriteTest extends TestCase
 
         self::assertSame(
             [
-                ['55', 'keep-forever', 'kept', '', [], true],
-                ['55', 'keep-forever', 'reverted', '', ['Anime only'], true],
-                ['55', 'keep-forever', 'failed', 'Sonarr could not be reached.', [], true],
+                ['55', 'keep-forever', 'kept', '', [], true, 'Keep Forever', 8],
+                ['55', 'keep-forever', 'reverted', '', ['Anime only'], true, 'Keep Forever', 8],
+                ['55', 'keep-forever', 'failed', 'Sonarr could not be reached.', [], true, 'Keep Forever', 8],
             ],
             array_map(
-                static fn(AppTagWrite $copy): array => [$copy->tagKey, $copy->tagLabel, $copy->status->value, $copy->message, $copy->ruleNames, $copy->created],
+                static fn(AppTagWrite $copy): array => [$copy->tagKey, $copy->tagLabel, $copy->status->value, $copy->message, $copy->ruleNames, $copy->created, $copy->typedName, $copy->sentTagId],
                 [$kept, $reverted, $failed],
             ),
         );
@@ -61,6 +61,8 @@ final class AppTagWriteTest extends TestCase
             'message' => '',
             'rule_names' => ['Rule'],
             'created' => false,
+            'typed_name' => '',
+            'sent_tag_id' => 0,
         ], $write->toArray());
     }
 }

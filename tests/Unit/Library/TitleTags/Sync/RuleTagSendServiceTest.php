@@ -23,8 +23,9 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\TagSyncFixture;
 
 /**
- * The rule dialog's sends: each output tag to each Sonarr, Radarr, or Lidarr connection, linked
- * the way the tag editor links, and never to an app whose own auto tagging rule adds the tag.
+ * The rule dialog's sends: each output tag to each enabled connection that carries tags, the
+ * connections the tag editor lists, linked the way the tag editor links, and never to an app
+ * whose own auto tagging rule adds the tag.
  */
 final class RuleTagSendServiceTest extends TestCase
 {
@@ -59,7 +60,7 @@ final class RuleTagSendServiceTest extends TestCase
             new TitleTagOwedPushRepository($main, $logger, $factory),
             $transaction,
         );
-        $this->service = new RuleTagSendService($main, $logger, $factory, $links);
+        $this->service = new RuleTagSendService($main, $logger, $factory, $links, $fixture->settings);
 
         $now = self::NOW;
         $this->exec("INSERT INTO connections (id, config_key, name, type, enabled) VALUES
@@ -71,6 +72,7 @@ final class RuleTagSendServiceTest extends TestCase
             (1, 'sonarr', '7', 'anime', 0), (2, 'radarr', '3', 'remux', 0)");
         $this->exec("INSERT INTO mediamanager_auto_tag_rules (connection_id, remote_rule_id, name, remove_automatically, tag_ids_json)
             VALUES (1, 1, 'Anime by Genre', 0, '[7]')");
+        $this->exec("INSERT INTO mediaserver_labels (connection_id, service, remote_tag_id, name) VALUES (3, 'plex', '41', 'REMUX')");
     }
 
     protected function tearDown(): void
@@ -78,7 +80,11 @@ final class RuleTagSendServiceTest extends TestCase
         $this->db->close();
     }
 
-    public function testEachTagHasASendToEachEnabledMediaManagerWithWhatItWouldDo(): void
+    /**
+     * A media server's send uses the tag's label as it is, or the label of that name the server
+     * has, and no app rule stops it. The disabled Lidarr has no send.
+     */
+    public function testEachTagHasASendToEachEnabledConnectionThatCarriesTagsWithWhatItWouldDo(): void
     {
         $sends = $this->service->sends([1, 2]);
 
@@ -86,8 +92,10 @@ final class RuleTagSendServiceTest extends TestCase
         self::assertSame([
             ['1:2', 'Anime', 'Radarr', 'anime', true, false, []],
             ['1:1', 'Anime', 'Sonarr A', 'anime', false, false, ['Anime by Genre']],
+            ['1:3', 'Anime', 'Plex', 'Anime', true, false, []],
             ['2:2', 'Remux', 'Radarr', 'remux', false, false, []],
             ['2:1', 'Remux', 'Sonarr A', 'remux', true, false, []],
+            ['2:3', 'Remux', 'Plex', 'REMUX', false, false, []],
         ], array_map(static fn(RuleTagSend $send): array => [
             $send->key(), $send->tagLabel, $send->connectionName, $send->remoteName, $send->createsRemote, $send->sends(), $send->blockingRules,
         ], $sends->getValue()));
@@ -106,8 +114,10 @@ final class RuleTagSendServiceTest extends TestCase
         self::assertSame([
             ['2:2', 'Remux', 'Radarr', 'remux', false, false, []],
             ['2:1', 'Remux', 'Sonarr A', 'remux', true, false, []],
+            ['2:3', 'Remux', 'Plex', 'REMUX', false, false, []],
             ['-1:2', 'Anime', 'Radarr', 'anime', true, false, []],
             ['-1:1', 'Anime', 'Sonarr A', 'anime', false, false, ['Anime by Genre']],
+            ['-1:3', 'Anime', 'Plex', 'Anime', true, false, []],
         ], array_map(static fn(RuleTagSend $send): array => [
             $send->key(), $send->tagLabel, $send->connectionName, $send->remoteName, $send->createsRemote, $send->sends(), $send->blockingRules,
         ], $sends->getValue()));
@@ -160,6 +170,26 @@ final class RuleTagSendServiceTest extends TestCase
         self::assertTrue($again->isSuccess(), $again->getMessage());
         self::assertSame(['started' => 0, 'stopped' => 1], $this->service->apply($again->getValue(), ['2:1'])->getValue());
         self::assertSame([['1', 'bidirectional'], ['2', 'inbound']], $this->rows('SELECT connection_id, direction FROM tag_mappings ORDER BY connection_id'));
+    }
+
+    /**
+     * A checked Plex box links the tag by its label as it is, Both Ways, to a label Plex has or
+     * to one Plex makes with the first title, and a cleared box sets that link to Pull.
+     */
+    public function testAMediaServerSendLinksTheLabelAsItIsAndAClearedBoxSetsItToPull(): void
+    {
+        $sends = $this->service->check([1, 2], ['1:3', '2:3']);
+        self::assertTrue($sends->isSuccess(), $sends->getMessage());
+        self::assertSame(['started' => 2, 'stopped' => 0], $this->service->apply($sends->getValue(), ['1:3', '2:3'])->getValue());
+        self::assertSame(
+            [['1', 'Anime', 'Anime', 'bidirectional'], ['2', 'REMUX', 'REMUX', 'bidirectional']],
+            $this->rows('SELECT tag_id, remote_key, remote_name, direction FROM tag_mappings WHERE connection_id = 3 ORDER BY tag_id'),
+        );
+
+        $again = $this->service->check([1, 2], ['2:3']);
+        self::assertTrue($again->isSuccess(), $again->getMessage());
+        self::assertSame(['started' => 0, 'stopped' => 1], $this->service->apply($again->getValue(), ['2:3'])->getValue());
+        self::assertSame([['1', 'inbound'], ['2', 'bidirectional']], $this->rows('SELECT tag_id, direction FROM tag_mappings WHERE connection_id = 3 ORDER BY tag_id'));
     }
 
     public function testAPullLinkIsTurnedToSendAndAnOffLinkIsTurnedOn(): void

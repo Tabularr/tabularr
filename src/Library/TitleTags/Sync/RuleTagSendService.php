@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Sync;
 
-use App\Connections\Registry\ConnectionRole;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -19,13 +18,18 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\RowCast;
 use App\Library\TitleTags\Models\RuleTagSend;
+use App\MediaServer\MediaServerService;
 
 /**
- * Sends an Auto Tagging rule's tags to Sonarr, Radarr, and Lidarr from the rule dialog.
+ * Sends an Auto Tagging rule's tags from the rule dialog to every enabled connection that carries
+ * tags: Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby.
  *
- * A send is a link that pushes, the one the tag editor makes. A tag one of the app's own auto
- * tagging rules adds is never sent, whether or not that rule also removes it, because the two
- * rules would fight over the tag. TITLE_TAG_SYNC.md "Sending a rule's tags" states it.
+ * The connections are the ones the tag editor's Link a Connection Tag lists, read from the same
+ * {@see TagSyncSettingsService::connections()}, so the two lists never disagree. A send is a link
+ * that pushes, the one the tag editor makes. A tag one of a Sonarr, Radarr, or Lidarr app's own
+ * auto tagging rules adds is never sent there, whether or not that rule also removes it, because
+ * the two rules would fight over the tag, and a media server has no such rules.
+ * TITLE_TAG_SYNC.md "Sending a rule's tags" states it.
  */
 final class RuleTagSendService
 {
@@ -36,13 +40,14 @@ final class RuleTagSendService
         LoggerInterface $logger,
         SqliteRunnerFactory $factory,
         private readonly TagLinkService $links,
+        private readonly TagSyncSettingsService $settings,
     ) {
         $this->runner = $factory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
     }
 
     /**
-     * Every send the tags could have, one per tag and enabled Sonarr, Radarr, or Lidarr
-     * connection, in the order of the tags given and then by connection name.
+     * Every send the tags could have, one per tag and enabled connection that carries tags, in
+     * the order of the tags given and then in the tag editor's order of the connections.
      *
      * `RuleTagSend::NEW_TAG_ID` among the ids stands for the tag the rule's save makes, which
      * `$newTagLabel` names, so its sends are listed by that name before the tag exists. Without
@@ -84,8 +89,9 @@ final class RuleTagSendService
         }
         $order = array_flip($tagIds);
         $sends = array_values($byPair);
-        usort($sends, static fn(RuleTagSend $a, RuleTagSend $b): int => [$order[$a->tagId] ?? PHP_INT_MAX, $a->connectionName, $a->connectionId]
-            <=> [$order[$b->tagId] ?? PHP_INT_MAX, $b->connectionName, $b->connectionId]);
+        $places = array_column($rows->getValue(), 'connection_place', 'connection_id');
+        usort($sends, static fn(RuleTagSend $a, RuleTagSend $b): int => [$order[$a->tagId] ?? PHP_INT_MAX, $places[$a->connectionId] ?? PHP_INT_MAX]
+            <=> [$order[$b->tagId] ?? PHP_INT_MAX, $places[$b->connectionId] ?? PHP_INT_MAX]);
 
         return Result::successWithArray($sends, 'Read the sends of the rule tags.', LogLevel::Debug);
     }
@@ -99,21 +105,29 @@ final class RuleTagSendService
      */
     private function sendRows(array $savedTagIds, string $newTagLabel): Result
     {
+        $connections = $this->settings->connections();
+        if ($connections->isFailure()) {
+            return $connections;
+        }
+        $connectionIds = array_map(static fn(TagSyncConnection $connection): int => $connection->connectionId, $connections->getValue());
+        if ($connectionIds === []) {
+            return Result::successWithArray([], 'No connection carries tags.', LogLevel::Debug);
+        }
         $rows = [];
         if ($savedTagIds !== []) {
             $allocator = new SqlPlaceholderAllocator();
             $tags = SqlFragment::inList('t.id', $savedTagIds, $allocator);
-            $types = SqlFragment::inList('c.type', ConnectionRole::MediaManager->types(), $allocator);
+            $ids = SqlFragment::inList('c.id', $connectionIds, $allocator);
             /* sql-identifier: two placeholder lists from SqlFragment::inList, every value bound */
             $saved = $this->runner->fetchAll(
                 'SELECT t.id AS tag_id, t.label, c.id AS connection_id, c.name AS connection_name, c.type,
                         m.id AS mapping_id, m.direction, m.enabled AS mapping_enabled, m.remote_key, m.remote_name
                    FROM tags t
-                   JOIN connections c ON c.enabled = 1 AND c.deleted_at IS NULL AND ' . $types->sql . '
+                   JOIN connections c ON ' . $ids->sql . '
                    LEFT JOIN tag_mappings m ON m.tag_id = t.id AND m.connection_id = c.id
                   WHERE ' . $tags->sql . '
-                  ORDER BY c.name COLLATE NOCASE, c.id, m.id',
-                [...$tags->bindings, ...$types->bindings],
+                  ORDER BY c.id, m.id',
+                [...$tags->bindings, ...$ids->bindings],
                 'rule tag sends',
                 LogCategory::forClass(self::class),
             );
@@ -122,23 +136,19 @@ final class RuleTagSendService
             }
             $rows = $saved->getValue();
         }
+        $places = array_flip($connectionIds);
+        foreach ($rows as $index => $row) {
+            $rows[$index]['connection_place'] = $places[RowCast::int($row['connection_id'] ?? null)] ?? PHP_INT_MAX;
+        }
         if ($newTagLabel !== '') {
-            $types = SqlFragment::inList('c.type', ConnectionRole::MediaManager->types(), new SqlPlaceholderAllocator());
-            /* sql-identifier: a placeholder list from SqlFragment::inList, every value bound */
-            $new = $this->runner->fetchAll(
-                'SELECT :tag_id AS tag_id, :label AS label, c.id AS connection_id, c.name AS connection_name, c.type,
-                        NULL AS mapping_id, NULL AS direction, NULL AS mapping_enabled, NULL AS remote_key, NULL AS remote_name
-                   FROM connections c
-                  WHERE c.enabled = 1 AND c.deleted_at IS NULL AND ' . $types->sql . '
-                  ORDER BY c.name COLLATE NOCASE, c.id',
-                [':tag_id' => [RuleTagSend::NEW_TAG_ID, SQLITE3_INTEGER], ':label' => [$newTagLabel, SQLITE3_TEXT], ...$types->bindings],
-                'rule tag sends of a new tag',
-                LogCategory::forClass(self::class),
-            );
-            if ($new->isFailure()) {
-                return $new;
+            foreach ($connections->getValue() as $connection) {
+                $rows[] = [
+                    'tag_id' => RuleTagSend::NEW_TAG_ID, 'label' => $newTagLabel,
+                    'connection_id' => $connection->connectionId, 'connection_name' => $connection->name, 'type' => $connection->type,
+                    'mapping_id' => null, 'direction' => null, 'mapping_enabled' => null, 'remote_key' => null, 'remote_name' => null,
+                    'connection_place' => $places[$connection->connectionId] ?? PHP_INT_MAX,
+                ];
             }
-            $rows = [...$rows, ...$new->getValue()];
         }
 
         return Result::successWithArray($rows, 'Read the rule tag send rows.', LogLevel::Debug);
@@ -257,11 +267,17 @@ final class RuleTagSendService
         $remoteKey = $mappingId === null ? null : RowCast::string($row['remote_key'] ?? null);
         $remoteName = $mappingId === null ? '' : RowCast::string($row['remote_name'] ?? null);
         $createsRemote = false;
+        $mediaServer = MediaServerService::tryFrom(RowCast::string($row['type'] ?? null)) !== null;
         if ($mappingId === null) {
-            $remoteName = ServarrTagName::fromLabel($label);
+            // A media server's link uses the tag's label as it is, and a Sonarr, Radarr, or
+            // Lidarr link the dashed name, as the tag editor suggests and TagLinkService links.
+            $remoteName = $mediaServer ? trim($label) : ServarrTagName::fromLabel($label);
             $catalog = $this->runner->fetchOne(
-                'SELECT remote_tag_id, name FROM mediamanager_tags
-                  WHERE connection_id = :connection_id AND UNICODE_LOWER(name) = UNICODE_LOWER(:name) ORDER BY id',
+                $mediaServer
+                    ? 'SELECT name AS remote_tag_id, name FROM mediaserver_labels
+                        WHERE connection_id = :connection_id AND UNICODE_LOWER(name) = UNICODE_LOWER(:name) ORDER BY id'
+                    : 'SELECT remote_tag_id, name FROM mediamanager_tags
+                        WHERE connection_id = :connection_id AND UNICODE_LOWER(name) = UNICODE_LOWER(:name) ORDER BY id',
                 [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':name' => [$remoteName, SQLITE3_TEXT]],
                 'rule tag send catalog entry',
                 LogCategory::forClass(self::class),
@@ -275,7 +291,8 @@ final class RuleTagSendService
             $createsRemote = $entry === null;
         }
         $blocking = [];
-        if ($remoteKey !== null && $remoteKey !== '') {
+        // Only Sonarr, Radarr, and Lidarr have auto tagging rules of their own.
+        if (!$mediaServer && $remoteKey !== null && $remoteKey !== '') {
             // The same test as TitleTagMappingScopeSql::appRuleAddsTag(), for one app tag.
             $rules = $this->runner->fetchAll(
                 'SELECT app_rule.name FROM mediamanager_auto_tag_rules app_rule
