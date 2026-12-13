@@ -633,7 +633,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             $clauses[] = [$this->wouldChange, 'would change'];
         }
         if ($this->matched > 0) {
-            $clauses[] = [$this->matched, 'matches'];
+            $clauses[] = [$this->matched, 'matched'];
         }
         if ($this->plainlySkipped() > 0) {
             $reasons = $this->skipReasons();
