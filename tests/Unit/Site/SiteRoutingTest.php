@@ -403,12 +403,12 @@ final class SiteRoutingTest extends TestCase
         self::assertSame('This page cannot be shown right now.', (new ErrorView([]))->unavailableText());
     }
 
-    public function testTheHomePageShowsItsSectionsInTheMockupsOrder(): void
+    public function testTheHomePageShowsItsSectionsInTheOwnersOrder(): void
     {
         $body  = $this->get('/')->body;
-        $marks = ['class="hero"', 'class="logos"', 'Shape the table', 'Every source, on the same row', 'Your whole library',
-            'Tasks you check', 'class="desk"', 'class="readonly group"', 'Built to last', 'class="story"', 'class="faq"',
-            'class="download"'];
+        $marks = ['class="hero"', 'class="logos"', 'Shape the table', 'The same table in four ways', 'What is inside every file',
+            'Your whole library', 'Tasks you check', 'class="readonly group"', 'Every source, on the same row', 'class="desk"',
+            'Built to last', 'class="story"', 'class="faq"', 'class="download"'];
 
         $last = -1;
         foreach ($marks as $mark) {
