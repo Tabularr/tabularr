@@ -38,9 +38,10 @@ final class RunAppSupervisorTest extends TestCase
 
     /**
      * How long a case waits for the supervisor before it calls it hung. A start runs dozens of
-     * small processes, which takes over 20 seconds on a machine whose cores are all busy.
+     * small processes, so a case that takes 5 seconds on a quiet machine took 107 seconds while a
+     * landing ran beside other test runs, and one that takes 16 seconds ran past 120.
      */
-    private const int WAIT_SECONDS = 120;
+    private const int WAIT_SECONDS = 300;
 
     /**
      * How long the supervisor waits in the cases whose launcher ends during the wait. One that
@@ -133,12 +134,12 @@ final class RunAppSupervisorTest extends TestCase
                     cp "$TABULARR_DATA_DIR/listening" "$APP_LIFECYCLE_TCP_TABLES" 2>/dev/null
                     listener=""
                     if [ -n "${FAKE_LISTEN_PORT:-}" ]; then
-                        "$FAKE_PHP" ${FAKE_PHP_CLI:+"$FAKE_PHP_CLI"} -r '$s = stream_socket_server("tcp://127.0.0.1:" . $argv[1]); while ($s && ($c = @stream_socket_accept($s, 30))) { file_put_contents($argv[2], "accepted" . PHP_EOL, FILE_APPEND); fclose($c); }' \
-                            "$FAKE_LISTEN_PORT" "$TABULARR_DATA_DIR/accepted" < /dev/null > /dev/null 2>&1 &
+                        "$FAKE_PHP" ${FAKE_PHP_CLI:+"$FAKE_PHP_CLI"} -r '$s = stream_socket_server("tcp://127.0.0.1:" . $argv[1]); while ($s && ($c = @stream_socket_accept($s, 30))) { fclose($c); }' \
+                            "$FAKE_LISTEN_PORT" < /dev/null > /dev/null 2>&1 &
                         listener=$!
                     fi
                     naps=0
-                    until grep -qs "${FAKE_SEEN_IN_STATUS:-Running on port}" "$TABULARR_DATA_DIR/statuses" "$TABULARR_DATA_DIR/lsof" "$TABULARR_DATA_DIR/accepted" || [ "$naps" -ge "${FAKE_SEEN_NAPS:-600}" ]; do
+                    until grep -qs "Running on port" "$TABULARR_DATA_DIR/statuses" "$TABULARR_DATA_DIR/lsof" || [ "$naps" -ge "${FAKE_SEEN_NAPS:-600}" ]; do
                         sleep 0.1
                         naps=$((naps + 1))
                     done
@@ -1171,6 +1172,12 @@ Content-Type: application/json
      * A Mac has no tables, so a connection to the server's port tells whether it listens, and
      * `lsof` is never asked. `lsof` reads every open file of the account, and one on a share
      * whose server went silent holds it until macOS unmounts the share, ten minutes later.
+     *
+     * The fake server ends once the supervisor's status line says that it runs, which the
+     * supervisor writes only when its own connection succeeded. A connection the listener
+     * accepted is not enough, because on Windows a connection begun just before the listener
+     * binds is retried and accepted while Git Bash reports it refused, so a server that ended on
+     * that connection had never been seen, and the supervisor rightly counted a failed start.
      */
     #[DataProvider('whetherTheServerListens')]
     public function testAMacAsksTheServersPortWhetherTheServerListenedAndNeverLsof(bool $listens, int $status, int $runs): void
@@ -1182,8 +1189,9 @@ Content-Type: application/json
         $this->writeCaddyfileOnPort($port);
 
         [$exit, $output] = $this->runAppUnderLaunchd([
+            'BASH_ENV'                        => $this->systemdNotify(),
+            'NOTIFY_SOCKET'                   => '/run/systemd/notify',
             'FAKE_END_ONCE_SEEN'              => '1',
-            'FAKE_SEEN_IN_STATUS'             => 'accepted',
             'FAKE_SEEN_NAPS'                  => '40',
             'FAKE_PHP'                        => PhpCliCommand::prefix()[0],
             'FAKE_PHP_CLI'                    => PhpCliCommand::prefix()[1] ?? '',
@@ -2580,7 +2588,7 @@ Content-Type: application/json
             // Not this host's own tables, which may list a listener on the port.
             ['TABULARR_DATA_DIR' => $this->dataDir] + $env + ['APP_LIFECYCLE_TCP_TABLES' => $this->dataDir . '/no-tcp-table'],
         );
-        $process->setTimeout(60);
+        $process->setTimeout(self::WAIT_SECONDS);
         $process->run();
 
         return [(int) $process->getExitCode(), $process->getOutput() . $process->getErrorOutput()];
