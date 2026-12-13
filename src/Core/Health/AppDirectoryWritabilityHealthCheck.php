@@ -98,7 +98,7 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
             'name'   => 'temp',
             'effect' => 'Tasks and scans that write working files fail.',
             'deleteEffect' => 'Working files that tasks and scans make there are never removed, so the folder keeps'
-                . ' growing until the disk is full, and a task that replaces a working file it made fails.',
+                . ' growing until the disk is full.',
             'url'    => '/settings/tasks',
             'action' => 'Open the Working Folder Setting',
         ],
