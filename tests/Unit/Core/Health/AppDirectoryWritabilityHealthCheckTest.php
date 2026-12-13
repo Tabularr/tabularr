@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Files\DirectoryWriteProbe;
 use App\Core\Files\DirectoryWriteProbeRecord;
 use App\Core\Files\DirectoryWriteProbeRepository;
+use App\Core\Files\ProcessOwner;
 use App\Core\Files\WriteProbeKind;
 use App\Core\Files\WriteProbeStatus;
 use App\Core\Health\AppDirectoryWritabilityHealthCheck;
@@ -177,7 +178,7 @@ final class AppDirectoryWritabilityHealthCheckTest extends TestCase
         }
         $backup = $byKey['storage.app_dir.DbBackup']->message;
         self::assertStringNotContainsString('Backups cannot be created', $backup);
-        self::assertStringContainsString('backups older than the number you chose to keep are never removed', $backup);
+        self::assertStringContainsString('Backups older than the number you chose to keep are never removed', $backup);
     }
 
     /** On the Windows service a backup folder that refuses deletes names the delete and the backups never removed. */
@@ -196,7 +197,7 @@ final class AppDirectoryWritabilityHealthCheckTest extends TestCase
         self::assertCount(1, $issues);
         self::assertStringNotContainsString('Backups cannot be created', $issues[0]->message);
         self::assertStringContainsString('never removed', $issues[0]->message);
-        self::assertStringContainsString('does not let that account delete files', $issues[0]->message);
+        self::assertStringEndsWith('Run Setup again and choose Reinstall (repair) to let the Windows service delete files there, or point the setting at a folder the service can write.', $issues[0]->message);
     }
 
     /** On the Windows service a local folder names Setup, which grants the service's account and restarts it. */
@@ -241,7 +242,7 @@ final class AppDirectoryWritabilityHealthCheckTest extends TestCase
 
     /**
      * A runtime directory that gives the app's files to another account, as a squashed NFS
-     * export does, is an Error naming the folder, both uids, what it costs and the
+     * export does, is an Error naming the folder, both uids, what it costs, and the
      * export option that ends it.
      */
     public function testARuntimeDirectoryThatGivesItsFilesAwayNamesTheFolderAndTheCause(): void
@@ -256,9 +257,8 @@ final class AppDirectoryWritabilityHealthCheckTest extends TestCase
         self::assertSame(HealthSeverity::Error, $issues[0]->severity);
         self::assertSame('The data folder gives its files to another account', $issues[0]->title);
         self::assertStringStartsWith('Tabularr wrote a test file into C:/data/runtime, and ' . $detail . '.', $issues[0]->message);
-        self::assertStringContainsString('PHP refuses sign-in sessions it does not own', $issues[0]->message);
-        self::assertStringContainsString('end when the service restarts', $issues[0]->message);
-        self::assertStringContainsString('anonuid and anongid', $issues[0]->message);
+        self::assertStringContainsString('. Sign-in sessions end whenever Tabularr restarts. ', $issues[0]->message);
+        self::assertStringEndsWith('Export the NFS share with anonuid and anongid set to ' . (ProcessOwner::effectiveUid() === null ? 'the account Tabularr runs as' : 'uid ' . ProcessOwner::effectiveUid()) . ', or move the data root to a local folder, then restart Tabularr.', $issues[0]->message);
     }
 
     /**
@@ -327,7 +327,12 @@ final class AppDirectoryWritabilityHealthCheckTest extends TestCase
             'C:/data/backups' => $this->record('C:/data/backups', WriteProbeStatus::NotWritable, 'Permission denied'),
         ])->issues();
 
-        self::assertStringContainsString('Restart Tabularr', $issues[0]->message);
+        self::assertSame(
+            'Tabularr tried to write a test file into C:/data/backups and could not: Permission denied. Backups cannot be created, so a restore'
+            . ' has only the backups already made. Check ownership and permissions on it, or point the setting at a folder this installation'
+            . ' can write, then restart Tabularr.',
+            $issues[0]->message,
+        );
     }
 
     /**

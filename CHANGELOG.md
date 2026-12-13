@@ -18,6 +18,11 @@ All notable changes to this project are documented here. The format follows
   password is set and that a newer Tabularr is available say in two sentences what to know and do,
   and the line under the Health heading no longer explains dismissals. Every row of the Health list
   has twice the space above and below its text.
+- **UI — Six more Health warnings are shorter.** The warnings about libraries on hold, a library or
+  a data folder Tabularr cannot write to, a relay on this computer, an icon that could not be
+  loaded, and the Linux watch limit say in two or three sentences what happened and what to do.
+  Each still names the folder or library, the command to run, and the page to open, and says when
+  Tabularr needs a restart.
 
 ### Fixed
 

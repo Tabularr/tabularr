@@ -221,9 +221,9 @@ Settings, Libraries lists the libraries of the database, and config.json names o
 restore of a backup with no settings. Neither store is right by itself, so one answer ends the hold.
 `LibraryConfigSyncService::settleHeldRemoval()` makes both. `HeldAnswer::does()` says what each button does,
 which the buttons carry as their tooltip, and `HeldAnswer::when()` says when to press each one, which the
-help beside the two lists and `HeldAnswer::choice()` joins into the sentence that the
-Status row shows, and `HeldLibrariesPanel::choiceHtml()` into the one Restore Complete shows with the two
-names marked: Remove when the libraries were taken out of config.json on purpose, and Keep when config.json
+help beside the two lists and `HeldLibrariesPanel::choiceHtml()` joins into the sentence Restore Complete
+shows with the two names marked. The Status row's message names the two buttons and leaves the cases to
+the help beside them: Remove when the libraries were taken out of config.json on purpose, and Keep when config.json
 is wrong, as it can be after a restore, which writes every library of the database in place of config.json's
 own, so a library that only config.json names leaves it.
 
@@ -371,8 +371,8 @@ day after any other. [VIRTUAL_SCROLL.md](VIRTUAL_SCROLL.md#files-on-disk) has it
   while it was written, and `HeldConfigRemoval` reads it as a `HeldRecord` with no live total, so
   it holds the libraries as a whole record does, and Settings, Status offers the same two answers
   for it, because the removal they act on is measured again from `config.json` and the tables.
-  Its row gives the count it has and says that the share cannot be given, and either answer ends
-  the hold, because answering it retires the record.
+  Its row gives the count it has without a share, and either answer ends the hold, because
+  answering it retires the record.
 - A record whose removal `config.json` no longer makes holds nothing, and the held panel says that
   the hold ends when Tabularr restarts. A start whose `config.json` matches the copy it last
   synced skips the sync, so that start asks `HeldLibraries::isStale()` and retires such a record

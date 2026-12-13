@@ -39,6 +39,8 @@ use Override;
  * It is sticky and clears on the next boot. The probe runs at startup, so fixing the
  * ownership and restarting rewrites the row, and there is nothing to dismiss: the row is
  * true until someone changes something. The reverse is also why the message says to restart.
+ * The message keeps to the folder, the reason the operating system gave, what stops, and the
+ * fix, so the container's group, which the reason already points at, is left to the docs.
  * Nothing re-probes between boots, so a directory fixed while the app is up keeps its row
  * until it is, and saying so is better than a row that quietly lies for a day.
  */
@@ -62,17 +64,15 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
     private const array DIRECTORIES = [
         'Db' => [
             'name'   => 'database',
-            'effect' => 'The library, the task history, and every setting stored in the database are read'
-                . ' from files Tabularr cannot update, so nothing you change will be kept.',
-            'deleteEffect' => 'A restore cannot finish, because it replaces the database files there, and the working'
-                . ' files SQLite makes beside the database stay behind.',
+            'effect' => 'Nothing you change in Tabularr will be kept, because it cannot update its database.',
+            'deleteEffect' => 'A restore cannot finish, because it replaces the database files there.',
             'url'    => '/settings/database',
             'action' => 'Open Database Settings',
         ],
         'Runtime' => [
             'name'   => 'runtime',
-            'effect' => 'Sign-in sessions, the background worker\'s own logs, and the markers that keep two'
-                . ' workers from running the same task all live here, so Tabularr cannot keep track of itself.',
+            'effect' => 'Sign-in sessions, the background worker\'s logs, and the markers that keep two workers'
+                . ' from running the same task cannot be saved.',
             'deleteEffect' => 'Sign-in sessions that ended and the working files of finished tasks are never removed,'
                 . ' so the folder keeps growing until the disk is full.',
             'url'    => '/settings/status',
@@ -89,17 +89,16 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
         'DbBackup' => [
             'name'   => 'backup',
             'effect' => 'Backups cannot be created, so a restore has only the backups already made.',
-            'deleteEffect' => 'New backups are still added, but backups older than the number you chose to keep are'
-                . ' never removed, so the backup folder keeps growing until the disk is full.',
+            'deleteEffect' => 'Backups older than the number you chose to keep are never removed, so the backup folder'
+                . ' keeps growing until the disk is full.',
             'url'    => '/settings/backups',
             'action' => 'Open Backup Settings',
         ],
         'Temp' => [
             'name'   => 'temp',
-            'effect' => 'Tasks and scans that write working files fail. With Working File Location set to'
-                . ' Custom Folder, so does every task that produces a file.',
+            'effect' => 'Tasks and scans that write working files fail.',
             'deleteEffect' => 'Working files that tasks and scans make there are never removed, so the folder keeps'
-                . ' growing until the disk is full, and a task that replaces a working file it made fails.',
+                . ' growing until the disk is full.',
             'url'    => '/settings/tasks',
             'action' => 'Open the Working Folder Setting',
         ],
@@ -115,8 +114,8 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
             'name'   => 'trash',
             'effect' => 'Nothing can be sent to the trash and nothing can be restored from it, so every task'
                 . ' that would keep a copy of a file it replaces refuses instead.',
-            'deleteEffect' => 'Emptying the trash removes nothing and restoring a file from it fails, because both'
-                . ' remove the copy in the trash, so the trash keeps growing until the disk is full.',
+            'deleteEffect' => 'Emptying the trash removes nothing and restoring a file from it fails, so the trash'
+                . ' keeps growing until the disk is full.',
             'url'    => '/settings/trash',
             'action' => 'Open Trash Settings',
         ],
@@ -189,14 +188,13 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
                 // the app cannot tell those apart from this side and the fix is in one place. A
                 // full disk is the exception, whose reason says so and whose fix is room.
                 message    : $this->serviceMessage($label, $path, $record->detail, $effect) ?? sprintf(
-                    '%s %s %s%s.%s Restart Tabularr once it is fixed, because this is measured at startup.',
+                    '%s %s %s%s, then restart Tabularr.',
                     self::refusal($path, $record->detail),
                     $effect,
                     $refusesDelete
                         ? 'Give the account Tabularr runs as permission to delete files there'
                         : FolderWriteAdvice::forDetail($record->detail),
                     self::MOVES[$label] ?? ', or point the setting at a folder this installation can write',
-                    FolderWriteAdvice::saysNoRoom($record->detail) ? '' : ' In a container, Tabularr also needs to be a member of the group that owns the folder.',
                 ),
                 actionUrl  : $copy['url'],
                 actionLabel: $copy['action'],
@@ -212,17 +210,17 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
      */
     private function serviceMessage(string $label, string $path, string $detail, string $effect): ?string
     {
-        $advice = ServiceFolderAdvice::forPath($path, InstallShape::current(), $detail === DirectoryWriteProbe::UNDELETABLE_DETAIL);
-        if ($advice === '') {
+        $repair = ServiceFolderAdvice::repairStep([$path], InstallShape::current(), $detail === DirectoryWriteProbe::UNDELETABLE_DETAIL);
+        if ($repair === '') {
             return null;
         }
 
         return sprintf(
-            '%s %s %s%s',
+            '%s %s %s%s.',
             self::refusal($path, $detail),
             $effect,
-            $advice,
-            isset(self::MOVES[$label]) ? '' : ' Or point the setting at a folder the service can write.',
+            $repair,
+            isset(self::MOVES[$label]) ? '' : ', or point the setting at a folder the service can write',
         );
     }
 
@@ -242,8 +240,9 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
 
     /**
      * The row for a directory that gives the files the app creates to another account, which
-     * only the runtime directory's probe asks about. The app keeps working with its sessions in
-     * the system temp directory, so the row says what that costs and how to end it.
+     * only the runtime directory's probe asks about. An NFS export that squashes every client to
+     * one account does this, and PHP refuses sign-in sessions it does not own, so the app keeps
+     * them in the system temp directory, and the row says what that costs and how to end it.
      */
     private function notOwnedIssue(string $label, string $path, string $detail): HealthIssue
     {
@@ -254,11 +253,9 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
             severity   : AppDirectories::isCritical($label) ? HealthSeverity::Error : HealthSeverity::Warning,
             title      : 'The data folder gives its files to another account',
             message    : sprintf(
-                'Tabularr wrote a test file into %s, and %s. An NFS export that squashes every'
-                . ' client to one account does this, and PHP refuses sign-in sessions it does not'
-                . ' own, so they are kept in the system temp folder and end when the service'
-                . ' restarts. Export the share with anonuid and anongid set to %s, or move the data'
-                . ' root to a local folder, then restart Tabularr.',
+                'Tabularr wrote a test file into %s, and %s. Sign-in sessions end whenever Tabularr restarts.'
+                . ' Export the NFS share with anonuid and anongid set to %s, or move the data root to a'
+                . ' local folder, then restart Tabularr.',
                 $path,
                 $detail,
                 $uid === null ? 'the account Tabularr runs as' : 'uid ' . $uid,

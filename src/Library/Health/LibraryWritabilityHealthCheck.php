@@ -37,8 +37,11 @@ use Override;
  *
  * On a Linux package it names the account and the group that own each folder and gives
  * the two commands that put the service account in that group, because that is the whole fix
- * there. A container and a Windows install keep the general advice. Naming the owning account
- * stats the folder, which a health check may do.
+ * there. The Windows service is told to run Setup again for a local folder, and a container or
+ * any other install to check ownership and permissions. Naming the owning account stats the
+ * folder, which a health check may do. Each message keeps to the fix and the other way out, and
+ * leaves out when the row clears and the test files a refused delete leaves behind, because a
+ * person needs neither to act.
  *
  * A path that takes new files and refuses their delete gets a row of its own. A share's
  * permission refuses it on every install, so the group advice does not fit it.
@@ -58,6 +61,9 @@ final class LibraryWritabilityHealthCheck implements HealthCheck
 
     /** The key of the row for library paths that take new files and refuse their delete. */
     public const string UNDELETABLE_KEY = 'library.not_deletable';
+
+    /** The other way out every row ends with, for a library Tabularr was never meant to write. */
+    private const string READ_ONLY = 'Mark the library read only in ' . SettingsPath::Libraries->value . ' if Tabularr should not write to it.';
 
     public function __construct(
         private readonly DirectoryWriteProbeRepository $probes,
@@ -125,7 +131,7 @@ final class LibraryWritabilityHealthCheck implements HealthCheck
     {
         $count = count($paths);
         $list = ListWords::namedAndMore(array_map(PathNormalizer::forDisplay(...), array_slice($paths, 0, ListWords::LISTED)), $count);
-        $advice = ServiceFolderAdvice::forPaths($paths, InstallShape::current(), refusesDelete: true);
+        $repair = ServiceFolderAdvice::repairStep($paths, InstallShape::current(), refusesDelete: true);
 
         return new HealthIssue(
             key        : self::UNDELETABLE_KEY,
@@ -135,15 +141,10 @@ final class LibraryWritabilityHealthCheck implements HealthCheck
                 : 'Tabularr cannot delete files in ' . $count . ' libraries',
             message    : sprintf(
                 'Tabularr can add files to %s but not delete them, so tasks that replace, move, or'
-                . ' delete files there will not run. %s Mark the library read only in ' . SettingsPath::Libraries->value
-                . ' if Tabularr should not write to it. The test files Tabularr could not'
-                . ' remove start with .write-probe- and are safe to delete. Tabularr checks again when'
-                . ' it starts and every 10 minutes.',
+                . ' delete files there will not run. %s. %s',
                 $list,
-                $advice !== ''
-                    ? $advice
-                    : 'Give the account Tabularr uses there permission to delete files, such as Modify'
-                        . ' on a Windows share.',
+                $repair !== '' ? $repair : 'Give the account Tabularr uses there permission to delete files',
+                self::READ_ONLY,
             ),
             actionUrl  : '/settings/libraries',
             actionLabel: 'Review Library Paths',
@@ -160,6 +161,7 @@ final class LibraryWritabilityHealthCheck implements HealthCheck
         $count = count($refused);
         $listed = array_slice($refused, 0, ListWords::LISTED);
         $list = ListWords::namedAndMore(array_map($this->describe(...), $listed), $count);
+        $repair = ServiceFolderAdvice::repairStep($refused, InstallShape::current());
 
         return new HealthIssue(
             key        : self::KEY,
@@ -169,38 +171,14 @@ final class LibraryWritabilityHealthCheck implements HealthCheck
                 : $count . ' libraries cannot be written',
             message    : $this->folderAccessAdvice->isLinuxPackage()
                 ? $this->packageMessage($list, $listed)
-                : $this->serviceMessage($list, $refused) ?? sprintf(
-                    'Tabularr cannot write to %s, so tasks that change files there will not run.'
-                    . ' Mark the library read only in ' . SettingsPath::Libraries->value . ' if that is what you'
-                    . ' want, or check ownership and permissions. In a container, Tabularr also'
-                    . ' needs to be a member of the group that owns the files. Tabularr checks'
-                    . ' again when it starts and every 10 minutes.',
+                : sprintf(
+                    'Tabularr cannot write to %s, so tasks that change files there will not run. %s. %s',
                     $list,
+                    $repair !== '' ? $repair : 'Check ownership and permissions there',
+                    self::READ_ONLY,
                 ),
             actionUrl  : '/settings/libraries',
             actionLabel: 'Review Library Paths',
-        );
-    }
-
-    /**
-     * The message on the Windows service when a refused path is a local folder, whose fix is
-     * running Setup again, or null to keep the general advice.
-     *
-     * @param list<string> $paths
-     */
-    private function serviceMessage(string $list, array $paths): ?string
-    {
-        $advice = ServiceFolderAdvice::forPaths($paths, InstallShape::current());
-        if ($advice === '') {
-            return null;
-        }
-
-        return sprintf(
-            'Tabularr cannot write to %s, so tasks that change files there will not run. %s Mark the'
-            . ' library read only in ' . SettingsPath::Libraries->value . ' if Tabularr should not write to it. Tabularr'
-            . ' checks again when it starts and every 10 minutes.',
-            $list,
-            $advice,
         );
     }
 
@@ -228,11 +206,10 @@ final class LibraryWritabilityHealthCheck implements HealthCheck
         $message = sprintf('Tabularr cannot write to %s, so tasks that change files there will not run.', $list);
         $joinAdvice = $this->folderAccessAdvice->joinCommands($this->folderAccessAdvice->groupsToJoin($paths));
         $message .= $joinAdvice !== ''
-            ? ' ' . $joinAdvice . ' This warning clears once Tabularr restarts and can write there.'
-            : ' Tabularr already belongs to the group that owns it, so that group needs write access.'
-                . ' This warning clears within 10 minutes of the fix.';
+            ? ' ' . $joinAdvice
+            : ' Give the group that owns it write access.';
 
-        return $message . ' Mark the library read only in ' . SettingsPath::Libraries->value . ' if Tabularr should not write to it.';
+        return $message . ' ' . self::READ_ONLY;
     }
 
     /**

@@ -70,9 +70,12 @@ final class IconCatalogHealthCheckTest extends TestCase
 
         $issues = $this->check->issues();
 
-        self::assertStringContainsString('file-type icon in the Filename column', $issues[0]->message);
-        self::assertStringContainsString('no icon at all in other columns', $issues[0]->message);
-        self::assertStringContainsString('Icons downloaded earlier are unaffected', $issues[0]->message);
+        self::assertSame(
+            'A style names an icon Tabularr has never downloaded and cannot reach, so rows matching that style show the file-type icon in'
+            . ' the Filename column and no icon in other columns. Give Tabularr access to the internet, or pick a Font Awesome icon in the'
+            . ' style, which needs none.',
+            $issues[0]->message,
+        );
     }
 
     /**

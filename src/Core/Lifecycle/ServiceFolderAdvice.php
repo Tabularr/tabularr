@@ -11,7 +11,8 @@ namespace App\Core\Lifecycle;
  * The service runs as its own Windows account, NetworkService on a new install, which a folder
  * under a user profile does not let in. Setup grants that account Modify on each local folder
  * the settings name, so running Setup again is the whole fix for a folder named after the
- * install. Every place that reports a refused folder adds this sentence, so they all give the
+ * install. Every place that reports a refused folder adds this sentence, or the fix alone from
+ * {@see repairStep()} where a Health message keeps to what a person does, so they all give the
  * same fix.
  *
  * It applies to a drive-letter path on the Service shape only. A share decides for itself who
@@ -50,6 +51,23 @@ final class ServiceFolderAdvice
             count($local) === 1 ? 'this folder does' : 'these folders do',
             $refusesDelete ? 'delete files' : 'in',
         );
+    }
+
+    /**
+     * The fix alone, as a clause a Health message ends or joins to another way out, for the rows
+     * that keep to what a person does. It applies where {@see forPaths()} does and returns ''
+     * elsewhere.
+     *
+     * @param list<string> $paths
+     */
+    public static function repairStep(array $paths, ?InstallShape $shape, bool $refusesDelete = false): string
+    {
+        if (array_filter($paths, static fn(string $path): bool => self::applies($path, $shape)) === []) {
+            return '';
+        }
+
+        return 'Run Setup again and choose Reinstall (repair) to let the Windows service '
+            . ($refusesDelete ? 'delete files there' : 'write there');
     }
 
     /** The advice for one refused folder, or '' when it does not apply. */

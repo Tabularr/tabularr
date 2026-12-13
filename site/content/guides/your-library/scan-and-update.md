@@ -135,7 +135,7 @@ Monitoring needs the inotify-tools package on Linux and fswatch on a Mac, and th
 
 Linux watches each folder with one inotify watch, and allows each account a set number of them, 8,192 on an older system and more on a newer one, depending on its memory. A large music library can hold more folders than that. Tabularr counts the folders of each monitored path and watches the paths that fit, in the order the libraries list them, so the paths before a large one stay watched.
 
-A path that does not fit shows *Limit reached* in its *Watch* column, and its changes wait for its scheduled scan. {page:Settings.Status} then names the path, how many folders the monitored paths need, the limit, and the number to raise it to. It warns too when the watched folders use 80 percent of the limit, before a growing library passes it.
+A path that does not fit shows *Limit reached* in its *Watch* column, and its changes wait for its scheduled scan. {page:Settings.Status} then names the path, the limit, and the number to raise it to. It warns too when the watched folders use 80 percent of the limit, before a growing library passes it.
 
 <!-- fold What are sysctl and /etc/sysctl.d? -->
 

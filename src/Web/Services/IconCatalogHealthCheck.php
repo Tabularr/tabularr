@@ -59,11 +59,10 @@ final class IconCatalogHealthCheck implements HealthCheck
                 // Names what the user is looking at rather than the catalog's HTTP status.
                 // The visible symptom is a row wearing the wrong icon, and someone who has
                 // not read this list has no way to connect that to a network problem.
-                message: 'A style names an icon this install has never downloaded and cannot '
-                . 'reach, so rows matching that style show the file-type icon in the '
-                . 'Filename column and no icon at all in other columns. Icons downloaded '
-                . 'earlier are unaffected. Give Tabularr access to the internet, or pick a '
-                . 'Font Awesome icon in the style, which is built in and needs none.',
+                message: 'A style names an icon Tabularr has never downloaded and cannot reach, so rows'
+                . ' matching that style show the file-type icon in the Filename column and no icon in'
+                . ' other columns. Give Tabularr access to the internet, or pick a Font Awesome icon in'
+                . ' the style, which needs none.',
                 actionUrl: '/media',
                 actionLabel: 'Open the Media Table',
             ),

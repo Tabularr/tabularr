@@ -299,7 +299,7 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
         self::assertCount(1, $issues);
         self::assertSame(HealthSeverity::Warning, $issues[0]->severity, 'The hold is known, so the row is a warning with its answers, not a check that could not read.');
         self::assertStringContainsString('would take 2 indexed files out of the Media Table', $issues[0]->message);
-        self::assertStringContainsString('Either answer ends the hold.', $issues[0]->message);
+        self::assertStringContainsString('Press Keep Held Libraries or Remove Held Libraries', $issues[0]->message);
         self::assertStringContainsString('Keep Held Libraries</button>', $page);
         self::assertStringContainsString('Remove Held Libraries</button>', $page);
         self::assertTrue($this->service(HeldLibraries::class)->isHeld()->getValue(), 'A library write still waits.');

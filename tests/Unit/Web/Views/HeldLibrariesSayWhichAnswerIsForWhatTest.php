@@ -31,7 +31,6 @@ final class HeldLibrariesSayWhichAnswerIsForWhatTest extends TestCase
     {
         self::assertStringContainsString(self::REMOVE_WHEN, HeldAnswer::Remove->when());
         self::assertStringContainsString(self::KEEP_WHEN, HeldAnswer::Keep->when());
-        self::assertSame('Press ' . self::REMOVE_WHEN . ', or press ' . self::KEEP_WHEN . '.', HeldAnswer::choice());
     }
 
     /** Each button says on hover what it does, and the help beside the two says the case each is for. */

@@ -86,9 +86,8 @@ final class LibraryWritabilityHealthCheckTest extends TestCase
         self::assertSame(
             'Tabularr can add files to D:\Media\Movies but not delete them, so tasks that replace, move, or'
             . ' delete files there will not run. Give the account Tabularr uses there permission to delete'
-            . ' files, such as Modify on a Windows share. Mark the library read only in ' . SettingsPath::Libraries->value
-            . ' if Tabularr should not write to it. The test files Tabularr could not remove start with'
-            . ' .write-probe- and are safe to delete. Tabularr checks again when it starts and every 10 minutes.',
+            . ' files. Mark the library read only in ' . SettingsPath::Libraries->value
+            . ' if Tabularr should not write to it.',
             $issues[0]->message,
         );
         self::assertSame('/settings/libraries', $issues[0]->actionUrl);
@@ -131,11 +130,9 @@ final class LibraryWritabilityHealthCheckTest extends TestCase
 
         self::assertCount(1, $issues);
         self::assertSame(
-            'Tabularr cannot write to D:\\Media\\Movies, so tasks that change files there will not run. The'
-            . ' Windows service runs under its own Windows account, and this folder does not let that account'
-            . ' in. Run Setup again and choose Reinstall (repair), which gives the service\'s account access to every local folder the'
-            . ' settings name. Mark the library read only in ' . SettingsPath::Libraries->value . ' if Tabularr should not write'
-            . ' to it. Tabularr checks again when it starts and every 10 minutes.',
+            'Tabularr cannot write to D:\\Media\\Movies, so tasks that change files there will not run. Run Setup'
+            . ' again and choose Reinstall (repair) to let the Windows service write there. Mark the library read only in '
+            . SettingsPath::Libraries->value . ' if Tabularr should not write to it.',
             $issues[0]->message,
         );
     }
@@ -200,7 +197,7 @@ final class LibraryWritabilityHealthCheckTest extends TestCase
 
     /**
      * A service that already holds the folder's group gains nothing from usermod, so the row
-     * says the group needs write access instead of repeating a command that changes nothing.
+     * asks for the group's write access instead of repeating a command that changes nothing.
      */
     public function testOnALinuxPackageAlreadyInTheGroupTheRowAsksForGroupWrite(): void
     {
@@ -211,7 +208,7 @@ final class LibraryWritabilityHealthCheckTest extends TestCase
         $issues = $this->check([$this->record(self::LIBRARY, WriteProbeStatus::NotWritable)])->issues();
 
         self::assertStringNotContainsString('usermod', $issues[0]->message);
-        self::assertStringContainsString('already belongs to the group that owns it', $issues[0]->message);
+        self::assertStringContainsString('Give the group that owns it write access.', $issues[0]->message);
     }
 
     /** A work folder raises nothing. It is never probed, and a stray record about it is not a fault. */
@@ -220,21 +217,38 @@ final class LibraryWritabilityHealthCheckTest extends TestCase
         self::assertSame([], $this->check([$this->record(self::WORK_FOLDER, WriteProbeStatus::NotWritable)])->issues());
     }
 
-    /** The container case, because chmod alone cannot fix a process outside the owning group. */
-    public function testTheMessageNamesTheContainerGroup(): void
+    /**
+     * Outside a Linux package and the Windows service, a container included, the row asks for
+     * ownership and permissions, which is where a container's group is set, and says no more.
+     */
+    public function testElsewhereTheMessageAsksForOwnershipAndPermissions(): void
     {
         $issues = $this->check([$this->record(self::LIBRARY, WriteProbeStatus::NotWritable)])->issues();
 
-        self::assertStringContainsString('member of the group that owns the files', $issues[0]->message);
+        self::assertSame(
+            'Tabularr cannot write to /data/media, so tasks that change files there will not run. Check ownership and'
+            . ' permissions there. Mark the library read only in ' . SettingsPath::Libraries->value . ' if Tabularr should not write to it.',
+            $issues[0]->message,
+        );
     }
 
-    /** The row says when the app looks again, which is what RefusedLibraryRecheckDuty does. */
-    public function testTheMessageSaysTheAppChecksAgainAtStartAndEveryTenMinutes(): void
+    /**
+     * Every wording ends with the other way out, marking the library read only, and none says when
+     * the app looks again, because a person needs only the fix to act.
+     */
+    public function testEveryWordingEndsWithTheReadOnlyWayOut(): void
     {
-        $issues = $this->check([$this->record(self::LIBRARY, WriteProbeStatus::NotWritable)])->issues();
+        $readOnly = 'Mark the library read only in ' . SettingsPath::Libraries->value . ' if Tabularr should not write to it.';
+        $issues = $this->check([
+            $this->record(self::LIBRARY, WriteProbeStatus::NotWritable),
+            $this->record(self::SECOND, WriteProbeStatus::NotWritable, detail: DirectoryWriteProbe::UNDELETABLE_DETAIL),
+        ])->issues();
 
-        self::assertStringContainsString('Tabularr checks again when it starts and every 10 minutes.', $issues[0]->message);
-        self::assertStringNotContainsString('Saving the path', $issues[0]->message);
+        self::assertCount(2, $issues);
+        foreach ($issues as $issue) {
+            self::assertStringEndsWith($readOnly, $issue->message, $issue->key);
+            self::assertStringNotContainsString('every 10 minutes', $issue->message, $issue->key);
+        }
     }
 
     /** Several libraries are one row, because the fix and the page are the same for all of them. */
