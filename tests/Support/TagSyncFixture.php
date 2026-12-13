@@ -225,6 +225,7 @@ final class TagSyncFixture
             $this->logger,
             $this->factory,
             $this->links(),
+            $this->settings,
         );
     }
 

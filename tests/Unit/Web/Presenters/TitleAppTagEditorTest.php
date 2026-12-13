@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -86,6 +87,30 @@ final class TitleAppTagEditorTest extends TestCase
         self::assertSame([['mapping_id' => 10, 'tag_id' => 1, 'direction' => 'bidirectional', 'enabled' => true, 'hidden' => false]], $linked['links']);
         self::assertSame(['unlinked', null, '', ''], [$section['options'][2]['label'], $section['options'][2]['linked_tag'], $section['options'][2]['color'], $section['options'][2]['icon']]);
         self::assertFalse($section['options'][1]['current']);
+    }
+
+    /**
+     * A section carries the connection's links by the tag here they belong to, with whether each
+     * runs Both Ways, and how many of the connection's titles have each tag, which a tag typed or
+     * picked there is offered and counted by.
+     */
+    public function testASectionCarriesItsLinksByTagAndHowManyOfItsTitlesHaveEachTag(): void
+    {
+        $this->sonarr();
+        $this->plex();
+        $this->owner('manual', 'manual');
+
+        $sections = $this->config()['connections'];
+
+        self::assertSame(
+            [
+                [[['tag_id' => 1, 'remote_name' => 'anime-remote', 'both_ways' => true, 'hidden' => false]], [['tag_id' => 1, 'titles' => 1]]],
+                [[['tag_id' => 1, 'remote_name' => 'Anime', 'both_ways' => false, 'hidden' => false]], [['tag_id' => 1, 'titles' => 1]]],
+            ],
+            array_map(static fn(array $section): array => [$section['tag_links'], $section['tag_titles']], $sections),
+        );
+        // How many other titles a Save sends a new link's tag to, so the note can name the run that sends the rest.
+        self::assertSame([SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT, SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT], array_column($sections, 'save_sends'));
     }
 
     public function testHiddenTagsCarryTheirMappingIdsWithoutClearingTheirRemoteMembership(): void

@@ -84,7 +84,7 @@ function doesHtml(details, options) {
         const words = searchWords(options.query);
         const tags = (details.tags || []).filter((tag) => words.every((word) => [tag.label, tag.group, ...tag.rules.map((rule) => rule.name + " " + rule.when)]
             .join(" ").toLocaleLowerCase().includes(word)));
-        return `<p class="preset-browser-detail-lead">Each tag with the ${optionNameHtml("Auto Tagging")} rule that gives it. Every rule arrives turned off, and nothing is sent to Sonarr, Radarr, or Lidarr.</p>`
+        return `<p class="preset-browser-detail-lead">Each tag with the ${optionNameHtml("Auto Tagging")} rule that gives it. Every rule arrives turned off, and nothing is sent to a connection.</p>`
             + setTagsTableHtml(tags);
     }
     const kind = /** @type {"column"|"filter"|"style"} */ (options.kind);

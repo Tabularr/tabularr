@@ -6,11 +6,32 @@ namespace Tests\Unit\MediaTable\Fields;
 
 use App\Core\Utils\Cast;
 use App\Core\ValueCatalog;
+use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
 use PHPUnit\Framework\TestCase;
 
 final class MediaTableMetadataTest extends TestCase
 {
+    /**
+     * A media server's field of the tags on a title takes the server's own word, Labels for
+     * Plex and Tags for Jellyfin and Emby, in the filter and the column alike, and a column a
+     * preset saved as Labels shows the new name.
+     */
+    public function testEachMediaServerNamesItsTitleTagsWithItsOwnWord(): void
+    {
+        $fields = MediaTableMetadata::filterFields();
+        $columns = MediaColumnReferenceCatalog::columns();
+
+        self::assertSame(
+            [['Labels', 'Labels'], ['Tags', 'Tags'], ['Tags', 'Tags']],
+            array_map(
+                static fn(string $key): array => [Cast::toString($fields[$key]['label'] ?? ''), Cast::toString($columns[$key]['label'] ?? '')],
+                ['plex_title.labels', 'jellyfin_title.labels', 'emby_title.labels'],
+            ),
+        );
+        self::assertSame(['Labels'], $columns['jellyfin_title.labels']['default_labels'] ?? null);
+    }
+
     public function testCanonicalDatetimeFieldsFollowDbClockWriters(): void
     {
         $actual = [];

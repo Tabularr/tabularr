@@ -6030,7 +6030,7 @@ components:
         name:
           type: string
         sources:
-          description: '`manual` for the user, `integration` for a rule or a media manager.'
+          description: '`manual` for a person, `rule` for an Auto Tagging rule, and `integration` for a link to a connection that carries tags: Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby.'
           type: array
           items:
             type: string

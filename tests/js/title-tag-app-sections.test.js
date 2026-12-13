@@ -5,7 +5,7 @@
 
 import {beforeEach, describe, expect, it, vi} from "vitest";
 
-import {appTagChangesValue, createAppTagSection, servarrTagName} from "app/title-tag-app-sections";
+import {appTagChangesValue, createAppTagSection, normalizedTagLabel, servarrTagName} from "app/title-tag-app-sections";
 
 /** @returns {*} a Sonarr Main section with a linked current tag, an unlinked one and an offered one */
 function sonarr(overrides = {}) {
@@ -163,9 +163,11 @@ describe("an app section", () => {
         expect(rows[0].classList.contains("is-highlighted")).toBe(true);
         pick(rows[0]);
 
-        expect(section.change().create).toEqual(["phase-five"]);
+        // The token shows the name Sonarr stores, and Save gets the name typed, which the tag it
+        // makes here takes.
+        expect(section.change().create).toEqual(["Phase Five"]);
         expect(tokens()).toContain("phase-five");
-        expect(appTagChangesValue([section])).toBe(JSON.stringify([{connection_id: 4, add: [], remove: [], create: ["phase-five"]}]));
+        expect(appTagChangesValue([section])).toBe(JSON.stringify([{connection_id: 4, add: [], remove: [], create: ["Phase Five"]}]));
     });
 
     it("offers no create row for a name the app already holds", async () => {
@@ -190,7 +192,7 @@ describe("an app section", () => {
 
         section.stage({add: ["8", "404"], remove: ["5"], create: ["New One", "anime"]});
 
-        expect(section.change()).toEqual({connection_id: 4, add: ["8"], remove: ["5"], create: ["new-one"]});
+        expect(section.change()).toEqual({connection_id: 4, add: ["8"], remove: ["5"], create: ["New One"]});
     });
 
     it("moves a tag picked here only through a Both Ways link that is enabled and shown", () => {
@@ -226,5 +228,132 @@ describe("an app section", () => {
 
         expect(document.querySelector("[data-app-tag-status]")?.textContent).toBe("Sonarr Main did not answer.");
         expect(document.querySelector("[data-app-tag-status]")?.classList.contains("inline-status--error")).toBe(true);
+    });
+});
+
+/** A Plex Main section with no catalog label, and the tags here 4K, Anime and Kids. */
+function plexWithLibrary(overrides = {}) {
+    return sonarr({connection_id: 4, name: "Plex Main", type: "plex", tag_noun: "label", normalize_names: false, options: [],
+        tag_links: [], tag_titles: [{tag_id: 40, titles: 16}], ...overrides});
+}
+
+const LIBRARY = {tags: [
+    {id: 40, label: "4K", color: "style-blue", icon: ""},
+    {id: 7, label: "Anime", color: "style-violet", icon: ""},
+], has: []};
+
+describe("a tag here typed in an app section", () => {
+    it("matches tag names as the tag catalog does", () => {
+        expect(normalizedTagLabel("  Date   Night ")).toBe("date night");
+    });
+
+    it("is offered as that tag, and Save links it and says how many titles the link reaches", async () => {
+        const section = createAppTagSection(plexWithLibrary(), sectionRoot(), () => {}, LIBRARY);
+
+        const rows = await menuFor("4k");
+        expect(rows.map((row) => row.textContent)).toEqual(["Send 4K to \u2068Plex Main\u2069"]);
+        expect(rows[0].querySelector(".title-tag-chip")?.textContent).toContain("4K");
+        expect(rows[0].classList.contains("is-highlighted")).toBe(true);
+        pick(rows[0]);
+
+        expect(tokens()).toEqual(["4K"]);
+        expect(section.change()).toEqual({connection_id: 4, add: [], remove: [], create: [], send: [40]});
+        expect(document.querySelector("[data-app-tag-warnings]")?.textContent)
+            .toBe("Save links \u20684K\u2069 to \u2068Plex Main\u2069, so \u2068Plex Main\u2069 gets it on all 17 titles in \u2068Plex Main\u2069 that have \u20684K\u2069.");
+    });
+
+    it("says the next Sync Title Tags run reaches the titles Save does not send to", async () => {
+        createAppTagSection(plexWithLibrary({tag_titles: [{tag_id: 40, titles: 1049}], save_sends: 500}), sectionRoot(), () => {}, LIBRARY);
+
+        pick((await menuFor("4K"))[0]);
+
+        expect(document.querySelector("[data-app-tag-warnings]")?.textContent)
+            .toBe("Save links \u20684K\u2069 to \u2068Plex Main\u2069, so \u2068Plex Main\u2069 gets it on all 1,050 titles in \u2068Plex Main\u2069 that have \u20684K\u2069."
+                + " Save adds it to this title and 500 others, and the next Sync Title Tags run adds it to the rest.");
+    });
+
+    it("names no later run when Save sends to every title", async () => {
+        createAppTagSection(plexWithLibrary({tag_titles: [{tag_id: 40, titles: 500}], save_sends: 500}), sectionRoot(), () => {}, LIBRARY);
+
+        pick((await menuFor("4K"))[0]);
+
+        expect(document.querySelector("[data-app-tag-warnings]")?.textContent).not.toContain("Sync Title Tags");
+    });
+
+    it("counts this title once when it has the tag already", async () => {
+        createAppTagSection(plexWithLibrary(), sectionRoot(), () => {}, {...LIBRARY, has: [40]});
+
+        pick((await menuFor("4K"))[0]);
+
+        expect(document.querySelector("[data-app-tag-warnings]")?.textContent).toContain("all 16 titles");
+    });
+
+    it("adds a tag that links there already without saying it links", async () => {
+        const section = createAppTagSection(plexWithLibrary({tag_links: [{tag_id: 40, remote_name: "4K", both_ways: true, hidden: false}]}), sectionRoot(), () => {}, LIBRARY);
+
+        pick((await menuFor("4K"))[0]);
+
+        expect(section.change().send).toEqual([40]);
+        expect(document.querySelector("[data-app-tag-warnings]")?.textContent).toBe("");
+    });
+
+    it("is the linked catalog tag's own row when its link names one", async () => {
+        createAppTagSection(sonarr(), sectionRoot(), () => {}, LIBRARY);
+
+        const rows = await menuFor("anime");
+
+        expect(rows.map((row) => row.textContent)).toEqual(["Anime"]);
+    });
+
+    it("takes the place of an unlinked app tag of the name its link would use", async () => {
+        const config = plexWithLibrary({options: [{remote_key: "4k", remote_name: "4K", label: "4K", color: "", icon: "",
+            current: false, linked_tag: null, links: [], add_warnings: [], remove_warnings: []}]});
+        createAppTagSection(config, sectionRoot(), () => {}, LIBRARY);
+
+        const rows = await menuFor("4K");
+
+        expect(rows.map((row) => row.textContent)).toEqual(["Send 4K to \u2068Plex Main\u2069"]);
+    });
+
+    it("is not offered when another tag here links to the app tag of that name", async () => {
+        const config = plexWithLibrary({options: [{remote_key: "4k", remote_name: "4K", label: "UHD", color: "", icon: "",
+            current: false, linked_tag: 99, links: [{mapping_id: 5, tag_id: 99, direction: "inbound", enabled: true, hidden: false}],
+            add_warnings: [], remove_warnings: []}]});
+        createAppTagSection(config, sectionRoot(), () => {}, LIBRARY);
+
+        const rows = await menuFor("4K");
+
+        expect(rows.map((row) => row.textContent)).toEqual(["UHD"]);
+    });
+
+    it("says a created name also makes a linked tag here", async () => {
+        createAppTagSection(sonarr(), sectionRoot(), () => {}, LIBRARY);
+
+        pick((await menuFor("Phase Five"))[0]);
+
+        expect(document.querySelector("[data-app-tag-warnings]")?.textContent)
+            .toBe("Save creates \u2068phase-five\u2069 in \u2068Sonarr Main\u2069, and the tag \u2068Phase Five\u2069 here, linked to it.");
+    });
+
+    it("moves a top search pick through a Both Ways link whose label no catalog holds yet", () => {
+        const section = createAppTagSection(plexWithLibrary({tag_links: [
+            {tag_id: 40, remote_name: "4K", both_ways: true, hidden: false},
+            {tag_id: 7, remote_name: "Anime", both_ways: false, hidden: false},
+        ]}), sectionRoot(), () => {}, LIBRARY);
+
+        expect(section.bothWaysValue(7)).toBeNull();
+        const value = /** @type {string} */ (section.bothWaysValue(40));
+        section.select(value);
+
+        expect(section.adds(value)).toBe(true);
+        expect(section.change().send).toEqual([40]);
+    });
+
+    it("stages a send another editor carried", () => {
+        const section = createAppTagSection(plexWithLibrary(), sectionRoot(), () => {}, LIBRARY);
+
+        section.stage({send: [40, 404]});
+
+        expect(section.change().send).toEqual([40]);
     });
 });

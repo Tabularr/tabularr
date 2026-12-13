@@ -198,7 +198,7 @@ export function reviewHtml(preview, from = "file") {
     const where = [origin, preview.made_with, "Once added, its tags and rules are your own, and nothing updates them."].filter((part) => part !== "").join(" ");
 
     return countsHtml(plan, taken.length)
-        + "<p class=\"ttag-set-review-lead\">Nothing is saved yet. Each rule tags nothing until you turn it on, and a tag reaches Sonarr, Radarr, or Lidarr only once you link it to one.</p>"
+        + "<p class=\"ttag-set-review-lead\">Nothing is saved yet. Each rule tags nothing until you turn it on, and a tag reaches a connection only once you link it to one.</p>"
         + (taken.length === 0 ? "" : `<section class="ttag-sets-section"><h4>${escapeHtml(countText(taken.length, "Name", "Names"))} Already Here</h4>${taken.map(takenHtml).join("")}</section>`)
         + `<section class="ttag-sets-section ttag-set-review-tags"><h4>Its Tags</h4>${tagRowsHtml(plan)}</section>`
         + `<p class="preset-review-aside">${iconHtml("status-info")}<span>${escapeHtml(where)}</span></p>`;
