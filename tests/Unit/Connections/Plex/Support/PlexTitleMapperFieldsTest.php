@@ -117,6 +117,14 @@ final class PlexTitleMapperFieldsTest extends TestCase
         self::assertSame([], $row['collections']);
     }
 
+    /** An album's labels are its row's labels, as a movie's are, so a label set in Plex reaches the album here. */
+    public function testAnAlbumsLabelsAreItsRowsLabels(): void
+    {
+        $row = $this->mapMusicTitle(['ratingKey' => 9, 'type' => 'album', 'Label' => [['tag' => 'Road Trip'], ['tag' => 'Vinyl'], ['tag' => 'Road Trip']]], []);
+
+        self::assertSame(['Road Trip', 'Vinyl'], $row['labels']);
+    }
+
     /**
      * A present-but-empty string is "absent", not an empty value.
      *

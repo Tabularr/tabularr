@@ -94,8 +94,8 @@ final class TitleTagPushStorageTest extends TitleTagStorageTest
         self::assertSame(['["Keep"]', '["Keep"]'], array_column($this->rows('SELECT labels_json FROM mediaserver_titles ORDER BY remote_id'), 'labels_json'));
     }
 
-    /** A queued Plex push for a music album clears without a write, since an album takes no labels. */
-    public function testAQueuedPlexPushForAMusicAlbumClearsWithoutAWrite(): void
+    /** A queued Plex push for a music album is sent to the album, which takes labels as a movie does. */
+    public function testAQueuedPlexPushForAMusicAlbumIsSentToTheAlbum(): void
     {
         $this->exec("UPDATE connections SET type = 'plex', config_key = 'plex'");
         $this->exec("UPDATE tag_mappings SET remote_key = 'Keep', remote_name = 'Keep' WHERE id = 1");
@@ -111,9 +111,10 @@ final class TitleTagPushStorageTest extends TitleTagStorageTest
             $this->gateway,
             StubConnectionRegistry::withTypes('plex'),
         );
-        self::assertSame(['sent' => 0, 'failed' => 0, 'held' => 0], self::assertSucceeded($drainer->drain(10)));
-        self::assertSame([], $this->gateway->applied);
+        self::assertSame(['sent' => 1, 'failed' => 0, 'held' => 0], self::assertSucceeded($drainer->drain(10)));
+        self::assertSame([10], $this->gateway->applied[0]['title_ids']);
         self::assertSame([], $this->rows('SELECT * FROM tag_owed_pushes'));
+        self::assertSame([['labels_json' => '["Keep"]']], $this->rows('SELECT labels_json FROM mediaserver_titles'));
     }
 
     /** @return iterable<string, array{string}> */

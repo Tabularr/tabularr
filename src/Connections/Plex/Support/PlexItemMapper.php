@@ -339,7 +339,8 @@ final class PlexItemMapper
      * Maps a type 9 album to the `mediaserver_titles` row of the album's canonical title.
      *
      * An album carries no tmdb, tvdb or imdb ids, no critic or audience ratings and no
-     * Label or Collection arrays. Its artist rides on `parentTitle` and `parentRatingKey`,
+     * Collection array, and it carries a `Label` array when it has labels, which become the row's
+     * labels as a movie's do. Its artist rides on `parentTitle` and `parentRatingKey`,
      * denormalized into `artist_title` and `artist_remote_id`, so the precedence merge
      * sources `media_titles.artist` without an artist row. Genres come from the artist
      * level, supplied by the caller, because album listings omit `Genre[]`.
@@ -376,7 +377,7 @@ final class PlexItemMapper
             'rating_rt_critic'        => null,
             'rating_rt_audience'      => null,
             'genres'                  => $genres,
-            'labels'                  => [],
+            'labels'                  => self::tagNames($album, 'Label'),
             'collections'             => [],
             'leaf_count'              => Cast::toIntOrNull($album['leafCount'] ?? null),
             'child_count'             => null,

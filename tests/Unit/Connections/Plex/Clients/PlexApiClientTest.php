@@ -233,6 +233,30 @@ final class PlexApiClientTest extends TestCase
         );
     }
 
+    /**
+     * The albums of a section that carry any of the labels are asked for with Plex's comma list,
+     * a hundred label keys to a request, and each album is named once.
+     */
+    public function testLabeledAlbumKeysAskByLabelInChunksAndNameEachAlbumOnce(): void
+    {
+        $urls = [];
+        $http = self::createStub(HttpClient::class);
+        $http->method('get')->willReturnCallback(function (string $url) use (&$urls): array {
+            $urls[] = $url;
+
+            return ['ok' => true, 'status' => 200, 'error' => null, 'body' => $this->containerBody(['Metadata' => [['ratingKey' => '3910'], ['ratingKey' => '0']]])];
+        });
+        $keys = array_map(strval(...), range(1, SettingsRegistry::PLEX_LABEL_FILTER_KEYS_PER_REQUEST + 1));
+
+        $result = $this->make($http)->getLabeledAlbumKeys('http://plex:32400/', 'tok', '3', $keys);
+
+        self::assertSame([3910], $result->getValue());
+        self::assertSame([
+            'http://plex:32400/library/sections/3/all?type=9&label=' . implode(',', array_slice($keys, 0, SettingsRegistry::PLEX_LABEL_FILTER_KEYS_PER_REQUEST)),
+            'http://plex:32400/library/sections/3/all?type=9&label=' . (SettingsRegistry::PLEX_LABEL_FILTER_KEYS_PER_REQUEST + 1),
+        ], $urls);
+    }
+
     public function testRefreshSectionPathSendsAPathScopedRequest(): void
     {
         $http = $this->createMock(HttpClient::class);

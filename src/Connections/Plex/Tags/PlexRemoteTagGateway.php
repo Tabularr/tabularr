@@ -193,17 +193,19 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
 
     /**
      * The Plex `type` integer a batch edit sends for a title row's `library_type`, or null
-     * when the app does not push labels to that kind.
+     * when the row names no kind.
      *
-     * A batch edit sent with the wrong type answers 200 and changes nothing, so a music title
-     * or an unrecognized `library_type` is a refusal rather than a guess.
+     * A music title here is an album, so its label goes on the album, type 9, and never on its
+     * artist. A batch edit sent with the wrong type answers 200 and changes nothing, so an
+     * unrecognized `library_type` is a refusal rather than a guess.
      */
     private static function sectionType(?string $libraryType): ?int
     {
         return match (MediaKind::fromTitleKind(strtolower((string) $libraryType))) {
             MediaKind::Movie  => 1,
             MediaKind::Series => 2,
-            MediaKind::Music, null => null,
+            MediaKind::Music  => 9,
+            null => null,
         };
     }
 }

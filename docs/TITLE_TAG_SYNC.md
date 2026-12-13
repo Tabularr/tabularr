@@ -80,8 +80,12 @@ A tag here is identified by `tags.id`. Its label can change without changing its
 assignments, or app links. Each app link identifies one connection and one remote tag. Sonarr,
 Radarr, and Lidarr use that connection's numeric tag ID. Plex, Jellyfin, and Emby use the tag's
 name without case. One remote tag can have one link on a connection, and several connections can
-link to the same tag here. Plex labels movies and series, and Tabularr sends Jellyfin and Emby
-tags to movies and series alone, so no link reaches a music album and nothing is pushed to one.
+link to the same tag here. Plex, Jellyfin, and Emby each tag a movie, a series, and a music
+album, and a music title here is an album, so a media server's link reads and writes the album's
+own label or tag, Plex's type 9 album and Jellyfin's and Emby's MusicAlbum, and never its artist's.
+Two albums of one artist keep their own tags there, unlike Lidarr, which tags only artists, as
+"Save and results" below says. A media server's music library and its video libraries can be one
+connection or separate ones, and each connection reaches the albums of the libraries it serves.
 
 A Sonarr, Radarr, or Lidarr link keeps the name its remote tag had when the link was made, in
 `tag_mappings.remote_name`. When the app's catalog shows another name for that ID, or no longer
@@ -98,7 +102,11 @@ satellite data carries the tag, rather than every title on the remote server. Se
 catalog and membership come from `/tag/detail`, and an answer that lists a tag without the IDs of
 its items is refused as a failed read, because it would otherwise read as a tag no title carries. Plex's label catalog comes from
 `/library/tags?type=11`, Jellyfin's and Emby's tag catalog from `/Tags`, and a media server's
-membership comes from its last sync. A Plex connection
+membership comes from its last sync. Plex's album listing carries no labels, so a full sync of a
+music section reads the label catalog, asks the section which albums carry any of its labels with
+`label=` and a comma list of label keys, which Plex reads as "any of", and reads only those albums'
+full metadata for their labels. A section whose albums carry no label costs two requests, and when
+one of the reads fails the albums keep the labels their rows hold. A Plex connection
 requires an API key in the app even if its server accepts requests without one.
 
 ## Connection settings
@@ -388,8 +396,7 @@ view applies to the whole title. The bulk selection dialog continues to edit tag
 
 The editor has This library and one section per enabled app connection whose satellite data
 holds the title. Off connections, Pull links, and unlinked app tags remain editable. Disabled
-or deleted connections and Tdarr have no section, and neither has a media server on a
-music album. A title no app reaches has
+or deleted connections and Tdarr have no section. A title no app reaches has
 This library alone.
 
 This library holds manual and rule tags. A tag owned only by links in the shown app sections
@@ -423,12 +430,13 @@ person gave the title in another app is owned here before the cleanup asks what 
 Plex also mirrors the accepted requested change because its response carries no tag state.
 Jellyfin and Emby read the item back after the write, so the mirror stores the tags the server kept.
 The manual changes here, ownership cleanup, and link queue updates share one transaction.
-The request then drains queued link work within the inline limit and publishes the title's
-tag change.
+The request then drains queued link work within the inline limit, the pushes of the links this
+Save made before any other, and publishes the title's tag change.
 
 Lidarr tags artists, while a Lidarr title here is an album. Writes, refreshes, and the mirror
 address the album's artist, so every album of one artist shares its tags. An album row with
-no artist ID has no item to tag.
+no artist ID has no item to tag. Plex, Jellyfin, and Emby tag the album itself, so a Save there
+changes this album alone.
 
 | Outcome | Editor behavior |
 |---|---|
@@ -513,7 +521,9 @@ keeps that tag's option. Save posts the tag's ID under `send`:
   does, with the label as it is for a media server and the dashed name for Sonarr, Radarr, and
   Lidarr. It queues what the new link owes on every title that has the tag, and the inline drain
   sends up to `TITLE_TAG_PUSH_INLINE_LIMIT` of those pushes with the save, which leaves the rest
-  queued for the next Sync Title Tags run. The section says so before Save, with the count: the
+  queued for the next Sync Title Tags run. `TitleTagOwedPushRepository::claimReady()` takes the new
+  link's pushes before the older pushes that wait, so the count the section names holds whatever
+  waits in the queue, and every other drain keeps the order by link number. The section says so before Save, with the count: the
   connection's titles that have the tag, from `TitleAppTagEditorQuery::tagTitleCounts()`, and this
   title when it lacks the tag. When more of them than the section's `save_sends`, the inline
   limit, wait besides this title, the section also says that the next Sync Title Tags run adds

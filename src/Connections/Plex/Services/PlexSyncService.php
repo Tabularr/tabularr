@@ -1130,7 +1130,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
      *   2. Artists: each matched artist's `Genre[]` is collected, because album listings omit
      *      it. Read-only, because an artist is not a canonical title.
      *   3. Albums: every album with a matched track gets one title row carrying the artist's
-     *      genres, so each album is upserted once.
+     *      genres and the album's labels, so each album is upserted once.
      */
     private function syncMusicSection(MediaServerSyncRun $run, PlexSectionContext $ctx): void
     {
@@ -1167,16 +1167,67 @@ final class PlexSyncService implements MediaServerSyncAdapter
             }
         });
 
+        $labelsByAlbumKey = $this->albumLabels($run, $ctx, $titleIdByAlbumKey);
+
         // Batched, because an album row carries no people.
-        $this->eachItem($run, $ctx, 9, function (array $album) use ($run, $ctx, $titleIdByAlbumKey, $genresByArtistKey): void {
+        $this->eachItem($run, $ctx, 9, function (array $album) use ($run, $ctx, $titleIdByAlbumKey, $genresByArtistKey, $labelsByAlbumKey): void {
             $albumKey = Cast::toInt($album['ratingKey'] ?? 0);
             $mediaTitleId = $albumKey > 0 ? ($titleIdByAlbumKey[$albumKey] ?? null) : null;
             if ($mediaTitleId === null || $mediaTitleId < 1) {
                 return;
             }
             $genres = $genresByArtistKey[Cast::toInt($album['parentRatingKey'] ?? 0)] ?? [];
-            $this->writer->writeTitle($run, $mediaTitleId, PlexItemMapper::albumTitleData($album, $genres, $ctx->libraryId()));
+            $data = PlexItemMapper::albumTitleData($album, $genres, $ctx->libraryId());
+            // The listing carries no labels, so they come from the read below, and a read that
+            // failed keeps the labels the row holds.
+            $data['labels'] = $labelsByAlbumKey === null ? null : ($labelsByAlbumKey[$albumKey] ?? []);
+            $this->writer->writeTitle($run, $mediaTitleId, $data);
         }, batchPageWrites: true);
+    }
+
+    /**
+     * The labels of each matched album in a music section that carries any, by album rating key,
+     * or null when Plex could not be read, so the walk keeps the labels each row holds.
+     *
+     * An album listing carries no `Label` array, so the labels come from three reads: the server's
+     * label catalog, the albums of the section that carry any of its labels, and the full metadata
+     * of those albums the walk matched, {@see SettingsRegistry::PLEX_METADATA_BATCH_SIZE} to a
+     * request. A section whose albums carry no label costs two requests, and an album absent
+     * from the answer carries none.
+     *
+     * @param array<int, int> $titleIdByAlbumKey
+     * @return array<int, list<string>>|null
+     */
+    private function albumLabels(MediaServerSyncRun $run, PlexSectionContext $ctx, array $titleIdByAlbumKey): ?array
+    {
+        $catalog = $this->plexApiClient->getLabelCatalog($run->baseUrl, $run->token);
+        $this->resultHandler->log($catalog, __METHOD__);
+        if ($catalog->isFailure()) {
+            return null;
+        }
+        if ($catalog->getValue() === []) {
+            return [];
+        }
+        $labeled = $this->plexApiClient->getLabeledAlbumKeys($run->baseUrl, $run->token, $ctx->sectionKey, array_column($catalog->getValue(), 'key'));
+        $this->resultHandler->log($labeled, __METHOD__);
+        if ($labeled->isFailure()) {
+            return null;
+        }
+        $matched = array_values(array_filter($labeled->getValue(), static fn(int $albumKey): bool => isset($titleIdByAlbumKey[$albumKey])));
+
+        $labels = [];
+        foreach (array_chunk($matched, SettingsRegistry::PLEX_METADATA_BATCH_SIZE) as $chunk) {
+            $albums = $this->plexApiClient->getMetadataBatch($run->baseUrl, $run->token, $chunk);
+            $this->resultHandler->log($albums, __METHOD__);
+            if ($albums->isFailure()) {
+                return null;
+            }
+            foreach ($albums->getValue() as $albumKey => $album) {
+                $labels[Cast::toInt($albumKey)] = PlexItemMapper::tagNames($album, 'Label');
+            }
+        }
+
+        return $labels;
     }
 
     /**

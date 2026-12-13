@@ -94,17 +94,24 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
         );
     }
 
-    /** A music title or a library type the app does not know is refused rather than sent with a guessed type. */
-    public function testAMusicTitleIsRefused(): void
+    /**
+     * A music title here is an album, so its label goes on the Plex album, type 9, in its own
+     * section's request. A library type the app does not know is refused rather than sent with a
+     * guessed type.
+     */
+    public function testAnAlbumIsLabeledAsAnAlbumAndAnUnknownTypeIsRefused(): void
     {
         $fixture = new Fixture(self::createStub(HttpClient::class), [Fixture::response('', 200)]);
         $items = [new RemoteTagItem(1, '11', '4', 'movie'), new RemoteTagItem(2, '12', '5', 'album'), new RemoteTagItem(3, '13', '5', 'show')];
         $result = self::gateway($fixture)->apply(self::target(), new RemoteTagIdentity('Label', 'Label'), $items, RemoteTagOperation::Add);
-        $error = '2 title(s) carry no Plex section, type, or rating key.';
+        $error = '1 title(s) carry no Plex section, type, or rating key.';
 
         self::assertEquals(
-            [[true, null, $error, 'PlexRemoteTagGateway', 'warning', new RemoteTagApplyOutcome([1], $error)], 1],
-            [Fixture::result($result), count($fixture->requests)],
+            [[true, null, $error, 'PlexRemoteTagGateway', 'warning', new RemoteTagApplyOutcome([1, 2], $error)], [
+                'https://fixture.invalid/library/sections/4/all?type=1&id=11&label%5B0%5D.tag.tag=Label&label.locked=1',
+                'https://fixture.invalid/library/sections/5/all?type=9&id=12&label%5B0%5D.tag.tag=Label&label.locked=1',
+            ]],
+            [Fixture::result($result), array_map(static fn(array $request): string => (string) $request[2], $fixture->requests)],
         );
     }
 

@@ -265,6 +265,36 @@ final class TitleAppTagEditServiceTest extends TestCase
         self::assertSame([['2', 'integration']], $this->rows('SELECT tag_id, source_kind FROM media_title_tags WHERE media_title_id = 10'));
     }
 
+    /**
+     * Save's inline drain sends the new link's pushes before the older pushes that wait, so the
+     * other titles the note counts get the tag at Save. Five hundred older pushes of a lower link
+     * number fill the drain's limit, and before this the new link's push to title 11 waited.
+     */
+    public function testANewLinksPushesGoBeforeOlderQueuedPushes(): void
+    {
+        $this->secondPlexTitleWithAnime();
+        $this->link(1, self::PLEX, 'Dont encode', 1, 'bidirectional');
+        $now = self::NOW;
+        self::assertTrue($this->db->exec(
+            "WITH RECURSIVE n(i) AS (SELECT 1000 UNION ALL SELECT i + 1 FROM n WHERE i < 1499)
+             INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
+             SELECT i, 'Waiting ' || i, 'waiting ' || i, '/media/waiting-' || i, 'series', '{$now}', '{$now}' FROM n",
+        ));
+        self::assertTrue($this->db->exec(
+            "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, available_at, attempts, created_at, updated_at)
+             SELECT 1, id, 'add', '2000-01-01', 0, '{$now}', '{$now}' FROM media_titles WHERE id >= 1000",
+        ));
+
+        $this->save([], [new AppTagChange(self::PLEX, send: [2])]);
+
+        self::assertContains(
+            ['add', 'Anime', [11]],
+            array_map(static fn(array $apply): array => [$apply['operation'], $apply['tag'], $apply['title_ids']], $this->gateway->applied),
+        );
+        self::assertSame([['0']], $this->rows("SELECT COUNT(*) FROM tag_owed_pushes WHERE mapping_id <> 1"));
+        self::assertSame([['1']], $this->rows('SELECT COUNT(*) FROM tag_owed_pushes WHERE mapping_id = 1'), 'The new link took one of the 500 places.');
+    }
+
     /** A tag sent to Plex that already links there is added by its link, and no link is made. */
     public function testATagSentToPlexThatLinksThereIsAddedByItsLinkOnly(): void
     {
