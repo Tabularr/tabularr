@@ -61,7 +61,7 @@ Release facts such as `{Quality Full}` and `{Release Group}` are read from the n
 
 ### Template Preset and Filename Template
 
-Leave both empty to name each file with the [Naming Formats](/manual/settings/file-naming#naming-formats), which follow Sonarr and Radarr when they are Automatic. A preset is a template saved from the *Bulk Rename* dialog in *Template* mode. Four come with Tabularr, based on the TRaSH guides: TRaSH Standard, TRaSH Daily, TRaSH Anime, and TRaSH Movie. A preset also carries the dialog's rules, such as character cleanup, which the run applies after the template. *Filename Template* takes a template you type into the run instead, with no rules.
+Leave both empty to name each file with the [Naming Formats](/manual/settings/file-naming#naming-formats), which follow Sonarr and Radarr when they are *Automatic*. A preset is a template saved from the *Bulk Rename* dialog in *Template* mode. Four come with Tabularr, based on the TRaSH guides: TRaSH Standard, TRaSH Daily, TRaSH Anime, and TRaSH Movie. A preset also carries the dialog's rules, such as character cleanup, which the run applies after the template. *Filename Template* takes a template you type into the run instead, with no rules.
 
 ### Long Name Handling
 
@@ -91,7 +91,7 @@ The task does its renaming through {task:ee3206ea}, so it skips files for the sa
 | No metadata resolved for this file | Every token renders empty |
 | The template renders an empty name | The template renders only spaces and punctuation |
 | This template includes a file path, a JSON document, or a calculated field | The template uses a field that cannot be part of a name |
-| No Naming Format names this kind of file | The run uses the Naming Formats, and the file is neither an episode nor a movie, such as a music file or a file in a library of other videos |
+| No Naming Format names this kind of file | The run uses the *Naming Formats*, and the file is neither an episode nor a movie, such as a music file or a file in a library of other videos |
 | The file trades names in a circle with other files of this run | The template gives the file the name of another file of the run, which gets the name of a third and so on back to the first, such as two episodes whose numbers swapped. No order of renames frees the first name |
 
 ## What overrides it

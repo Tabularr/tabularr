@@ -57,7 +57,7 @@ This option is in the *Advanced* section and starts off. Turned on, each numbere
 
 ### Rename Kept Folder Names
 
-This option is in the *Advanced* section and starts off. Turned on, a folder whose name you kept on purpose in Find Renamed Title Folders, or that Shorten Long Paths for Windows shortened, is renamed like any other.
+This option is in the *Advanced* section and starts off. Turned on, a folder whose name you kept on purpose in [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders), or that {task:180674e4} shortened, is renamed like any other.
 
 ## What it skips
 
@@ -87,4 +87,4 @@ The built-in folder formats, run on three series.
 |---|---|
 | `/tv/Shows/severance/` | Renamed the title folder to Severance (2022) {tvdb-371980} |
 | `/tv/Shows/Ted Lasso (2020) {tvdb-383203}/` | The folder already has the name of its folder format |
-| `/tv/Sonarr/Shōgun (2024)/` | Lab Sonarr manages this title, so Rename Title Folders to Match Media Manager renames its folder |
+| `/tv/Sonarr/Shōgun (2024)/` | Lab Sonarr manages this title, so *Rename Title Folders to Match Media Manager* renames its folder |

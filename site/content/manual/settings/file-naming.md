@@ -75,9 +75,9 @@ These are the formats Sonarr and Radarr name files and folders with, one row eac
 | {setting:library.radarr_movie_filename_layout} | A movie file. |
 | {setting:library.radarr_movie_folder_format} | The folder of a movie. |
 
-Each format has its own *Automatic* checkbox. While it is checked, Tabularr copies the format from your first usable Sonarr or Radarr connection when the connection is saved and each time Prune History and Logs runs, and *Pull Sonarr* or *Pull Radarr* fills every format of Sonarr or Radarr at once. Typing into a format unchecks its box, and the others keep following Sonarr or Radarr.
+Each format has its own *Automatic* checkbox. While it is checked, Tabularr copies the format from your first usable Sonarr or Radarr connection when the connection is saved and each time *Prune History and Logs* runs, and *Pull Sonarr* or *Pull Radarr* fills every format of Sonarr or Radarr at once. Typing into a format unchecks its box, and the others keep following Sonarr or Radarr.
 
-Without Sonarr or Radarr, the folder formats and the daily and anime formats start from the [TRaSH guides](https://trash-guides.info/) formats for Plex, so each folder name holds an ID tag Plex reads, such as `{tvdb-{TvdbId}}`. The two *Standard* formats start empty, because the version tag and name shortening read them, and a rename then uses the TRaSH format that the empty box shows in grey.
+Without Sonarr or Radarr, the folder formats and the daily and anime formats start from the [TRaSH guides](https://trash-guides.info/) formats for Plex, so each folder name holds an ID tag Plex reads, such as `{tvdb-{TvdbId}}`. The two *Standard* formats start empty, because the version tag and name shortening read them, and a rename then uses the TRaSH format that the empty box shows in gray.
 
 The *Preview* at the end of the section shows four sample names with the tag, as the *Version Tag* settings and the *Standard* formats write it:
 

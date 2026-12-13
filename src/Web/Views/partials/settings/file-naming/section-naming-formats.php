@@ -24,16 +24,15 @@ use App\Web\Presenters\ViewEscape;
  * @var array{previewHtml: string, sampleHtml: string, warningHtml: string, hasServarrConnection: bool} $versionTag
  */
 $source = static fn(NamingFormat $format): string => Cast::toString($val($format->sourceKey()) ?? 'automatic');
-$text = static fn(NamingFormat $format): string => ViewEscape::escape($val($format->key()) ?? $def($format->key()));
-$placeholder = static fn(NamingFormat $format): string => ViewEscape::escape($format->fallback());
+$text = static fn(NamingFormat $format): string => Cast::toString($val($format->key()) ?? $def($format->key()));
 // The checkbox's tooltip says what Automatic copies and when, which the row leaves out.
-$automaticTip = static fn(NamingFormat $format, string $manager, string $connectionName): string => ViewEscape::escape(sprintf(
+$automaticTip = static fn(NamingFormat $format, string $manager, string $connectionName): string => sprintf(
     'Copies %s\'s %s setting from %s when a %s connection is saved and each time Prune History and Logs runs.',
     $manager,
     $format->label(),
     $connectionName !== '' ? '"' . $connectionName . '"' : 'the first usable ' . $manager . ' connection',
     $manager,
-));
+);
 $checked = static fn(NamingFormat $format): string => $source($format) !== 'manual' ? ' checked' : '';
 ?>
 <section class="settings-section" id="naming-formats">
@@ -43,7 +42,7 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
         <div class="settings-row settings-row--block" data-setting-key="library.sonarr_episode_filename_layout library.sonarr_layout_source">
             <div class="settings-row-key">
                 <strong>Standard Episode Format</strong>
-                <span class="settings-row-desc">Names an episode file. The version tag goes where this format holds <?= OptionName::html('Custom Formats') ?>, unless <?= OptionName::html('Placement') ?> names another place, and Long Name Handling reads it to find the title in a name.</span>
+                <span class="settings-row-desc">Names an episode file. The version tag goes where this format holds <?= OptionName::html('Custom Formats') ?>, unless <?= OptionName::html('Placement') ?> names another place, and <?= OptionName::html('Long Name Handling') ?> reads it to find the title in a name.</span>
                 <details class="settings-row-extra settings-token-ref">
                     <summary>Sonarr Token Reference</summary>
                     <div class="settings-token-ref-grid">
@@ -52,7 +51,7 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
                         <span><code>{[Custom Formats]}</code>: custom format names</span>
                         <span><code>{[Quality Full]}</code>: quality</span>
                         <span><code>{-Release Group}</code>: release group</span>
-                        <span><code>{tvdb-{TvdbId}}</code>: the TVDB ID tag Plex reads</span>
+                        <span><code>{tvdb-{TvdbId}}</code>: the ID tag Plex reads</span>
                     </div>
                 </details>
             </div>
@@ -60,9 +59,9 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
                 <input type="hidden" name="library.sonarr_layout_source" value="<?= ViewEscape::escape($source(NamingFormat::StandardEpisode)) ?>">
                 <textarea id="naming-format-standardepisode" name="library.sonarr_episode_filename_layout" class="control control--mono settings-input-path js-version-tag-field" rows="3"
                           data-naming-format="sonarr" data-naming-format-field="standardEpisodeFormat"
-                          placeholder="<?= $placeholder(NamingFormat::StandardEpisode) ?>"><?= $text(NamingFormat::StandardEpisode) ?></textarea>
+                          placeholder="<?= ViewEscape::escape(NamingFormat::StandardEpisode->fallback()) ?>"><?= ViewEscape::escape($text(NamingFormat::StandardEpisode)) ?></textarea>
                 <div class="settings-row-actions">
-                    <label class="settings-check" data-tooltip="<?= $automaticTip(NamingFormat::StandardEpisode, 'Sonarr', $sonarrConnectionName) ?>">
+                    <label class="settings-check" data-tooltip="<?= ViewEscape::escape($automaticTip(NamingFormat::StandardEpisode, 'Sonarr', $sonarrConnectionName)) ?>">
                         <input type="checkbox" id="naming-format-standardepisode-automatic"<?= $checked(NamingFormat::StandardEpisode) ?>>
                         <span>Automatic</span>
                     </label>
@@ -75,15 +74,15 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
         <div class="settings-row settings-row--block" data-setting-key="library.sonarr_daily_episode_format library.sonarr_daily_episode_format_source">
             <div class="settings-row-key">
                 <strong>Daily Episode Format</strong>
-                <span class="settings-row-desc">Names an episode file of a daily series. Tabularr does not know which series are daily, so Rename from Template names every episode with the Standard Episode Format.</span>
+                <span class="settings-row-desc">Names an episode file of a daily series. Tabularr does not know which series are daily, so <?= OptionName::html('Rename from Template') ?> names every episode with the <?= OptionName::html('Standard Episode Format') ?>.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <input type="hidden" name="library.sonarr_daily_episode_format_source" value="<?= ViewEscape::escape($source(NamingFormat::DailyEpisode)) ?>">
                 <textarea id="naming-format-dailyepisode" name="library.sonarr_daily_episode_format" class="control control--mono settings-input-path" rows="3"
                           data-naming-format="sonarr" data-naming-format-field="dailyEpisodeFormat"
-                          placeholder="<?= $placeholder(NamingFormat::DailyEpisode) ?>"><?= $text(NamingFormat::DailyEpisode) ?></textarea>
+                          placeholder="<?= ViewEscape::escape(NamingFormat::DailyEpisode->fallback()) ?>"><?= ViewEscape::escape($text(NamingFormat::DailyEpisode)) ?></textarea>
                 <div class="settings-row-actions">
-                    <label class="settings-check" data-tooltip="<?= $automaticTip(NamingFormat::DailyEpisode, 'Sonarr', $sonarrConnectionName) ?>">
+                    <label class="settings-check" data-tooltip="<?= ViewEscape::escape($automaticTip(NamingFormat::DailyEpisode, 'Sonarr', $sonarrConnectionName)) ?>">
                         <input type="checkbox" id="naming-format-dailyepisode-automatic"<?= $checked(NamingFormat::DailyEpisode) ?>>
                         <span>Automatic</span>
                     </label>
@@ -94,15 +93,15 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
         <div class="settings-row settings-row--block" data-setting-key="library.sonarr_anime_episode_format library.sonarr_anime_episode_format_source">
             <div class="settings-row-key">
                 <strong>Anime Episode Format</strong>
-                <span class="settings-row-desc">Names an episode file of an anime series. Tabularr does not know which series are anime, so Rename from Template names every episode with the Standard Episode Format.</span>
+                <span class="settings-row-desc">Names an episode file of an anime series. Tabularr does not know which series are anime, so <?= OptionName::html('Rename from Template') ?> names every episode with the <?= OptionName::html('Standard Episode Format') ?>.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <input type="hidden" name="library.sonarr_anime_episode_format_source" value="<?= ViewEscape::escape($source(NamingFormat::AnimeEpisode)) ?>">
                 <textarea id="naming-format-animeepisode" name="library.sonarr_anime_episode_format" class="control control--mono settings-input-path" rows="3"
                           data-naming-format="sonarr" data-naming-format-field="animeEpisodeFormat"
-                          placeholder="<?= $placeholder(NamingFormat::AnimeEpisode) ?>"><?= $text(NamingFormat::AnimeEpisode) ?></textarea>
+                          placeholder="<?= ViewEscape::escape(NamingFormat::AnimeEpisode->fallback()) ?>"><?= ViewEscape::escape($text(NamingFormat::AnimeEpisode)) ?></textarea>
                 <div class="settings-row-actions">
-                    <label class="settings-check" data-tooltip="<?= $automaticTip(NamingFormat::AnimeEpisode, 'Sonarr', $sonarrConnectionName) ?>">
+                    <label class="settings-check" data-tooltip="<?= ViewEscape::escape($automaticTip(NamingFormat::AnimeEpisode, 'Sonarr', $sonarrConnectionName)) ?>">
                         <input type="checkbox" id="naming-format-animeepisode-automatic"<?= $checked(NamingFormat::AnimeEpisode) ?>>
                         <span>Automatic</span>
                     </label>
@@ -119,9 +118,9 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
                 <input type="hidden" name="library.sonarr_series_folder_format_source" value="<?= ViewEscape::escape($source(NamingFormat::SeriesFolder)) ?>">
                 <input type="text" id="naming-format-seriesfolder" name="library.sonarr_series_folder_format" class="control control--mono settings-input-path"
                           data-naming-format="sonarr" data-naming-format-field="seriesFolderFormat"
-                          placeholder="<?= $placeholder(NamingFormat::SeriesFolder) ?>" value="<?= $text(NamingFormat::SeriesFolder) ?>">
+                          placeholder="<?= ViewEscape::escape(NamingFormat::SeriesFolder->fallback()) ?>" value="<?= ViewEscape::escape($text(NamingFormat::SeriesFolder)) ?>">
                 <div class="settings-row-actions">
-                    <label class="settings-check" data-tooltip="<?= $automaticTip(NamingFormat::SeriesFolder, 'Sonarr', $sonarrConnectionName) ?>">
+                    <label class="settings-check" data-tooltip="<?= ViewEscape::escape($automaticTip(NamingFormat::SeriesFolder, 'Sonarr', $sonarrConnectionName)) ?>">
                         <input type="checkbox" id="naming-format-seriesfolder-automatic"<?= $checked(NamingFormat::SeriesFolder) ?>>
                         <span>Automatic</span>
                     </label>
@@ -138,9 +137,9 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
                 <input type="hidden" name="library.sonarr_season_folder_format_source" value="<?= ViewEscape::escape($source(NamingFormat::SeasonFolder)) ?>">
                 <input type="text" id="naming-format-seasonfolder" name="library.sonarr_season_folder_format" class="control control--mono settings-input-path"
                           data-naming-format="sonarr" data-naming-format-field="seasonFolderFormat"
-                          placeholder="<?= $placeholder(NamingFormat::SeasonFolder) ?>" value="<?= $text(NamingFormat::SeasonFolder) ?>">
+                          placeholder="<?= ViewEscape::escape(NamingFormat::SeasonFolder->fallback()) ?>" value="<?= ViewEscape::escape($text(NamingFormat::SeasonFolder)) ?>">
                 <div class="settings-row-actions">
-                    <label class="settings-check" data-tooltip="<?= $automaticTip(NamingFormat::SeasonFolder, 'Sonarr', $sonarrConnectionName) ?>">
+                    <label class="settings-check" data-tooltip="<?= ViewEscape::escape($automaticTip(NamingFormat::SeasonFolder, 'Sonarr', $sonarrConnectionName)) ?>">
                         <input type="checkbox" id="naming-format-seasonfolder-automatic"<?= $checked(NamingFormat::SeasonFolder) ?>>
                         <span>Automatic</span>
                     </label>
@@ -151,15 +150,15 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
         <div class="settings-row settings-row--block" data-setting-key="library.radarr_movie_filename_layout library.radarr_layout_source">
             <div class="settings-row-key">
                 <strong>Standard Movie Format</strong>
-                <span class="settings-row-desc">Names a movie file. The version tag goes where this format holds <?= OptionName::html('Custom Formats') ?>, unless <?= OptionName::html('Placement') ?> names another place, and Long Name Handling reads it to find the title in a name.</span>
+                <span class="settings-row-desc">Names a movie file. The version tag goes where this format holds <?= OptionName::html('Custom Formats') ?>, unless <?= OptionName::html('Placement') ?> names another place, and <?= OptionName::html('Long Name Handling') ?> reads it to find the title in a name.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <input type="hidden" name="library.radarr_layout_source" value="<?= ViewEscape::escape($source(NamingFormat::StandardMovie)) ?>">
                 <textarea id="naming-format-standardmovie" name="library.radarr_movie_filename_layout" class="control control--mono settings-input-path js-version-tag-field" rows="3"
                           data-naming-format="radarr" data-naming-format-field="standardMovieFormat"
-                          placeholder="<?= $placeholder(NamingFormat::StandardMovie) ?>"><?= $text(NamingFormat::StandardMovie) ?></textarea>
+                          placeholder="<?= ViewEscape::escape(NamingFormat::StandardMovie->fallback()) ?>"><?= ViewEscape::escape($text(NamingFormat::StandardMovie)) ?></textarea>
                 <div class="settings-row-actions">
-                    <label class="settings-check" data-tooltip="<?= $automaticTip(NamingFormat::StandardMovie, 'Radarr', $radarrConnectionName) ?>">
+                    <label class="settings-check" data-tooltip="<?= ViewEscape::escape($automaticTip(NamingFormat::StandardMovie, 'Radarr', $radarrConnectionName)) ?>">
                         <input type="checkbox" id="naming-format-standardmovie-automatic"<?= $checked(NamingFormat::StandardMovie) ?>>
                         <span>Automatic</span>
                     </label>
@@ -178,9 +177,9 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
                 <input type="hidden" name="library.radarr_movie_folder_format_source" value="<?= ViewEscape::escape($source(NamingFormat::MovieFolder)) ?>">
                 <input type="text" id="naming-format-moviefolder" name="library.radarr_movie_folder_format" class="control control--mono settings-input-path"
                           data-naming-format="radarr" data-naming-format-field="movieFolderFormat"
-                          placeholder="<?= $placeholder(NamingFormat::MovieFolder) ?>" value="<?= $text(NamingFormat::MovieFolder) ?>">
+                          placeholder="<?= ViewEscape::escape(NamingFormat::MovieFolder->fallback()) ?>" value="<?= ViewEscape::escape($text(NamingFormat::MovieFolder)) ?>">
                 <div class="settings-row-actions">
-                    <label class="settings-check" data-tooltip="<?= $automaticTip(NamingFormat::MovieFolder, 'Radarr', $radarrConnectionName) ?>">
+                    <label class="settings-check" data-tooltip="<?= ViewEscape::escape($automaticTip(NamingFormat::MovieFolder, 'Radarr', $radarrConnectionName)) ?>">
                         <input type="checkbox" id="naming-format-moviefolder-automatic"<?= $checked(NamingFormat::MovieFolder) ?>>
                         <span>Automatic</span>
                     </label>

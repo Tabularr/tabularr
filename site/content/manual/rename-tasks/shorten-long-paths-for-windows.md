@@ -106,7 +106,7 @@ A folder is cut only when its folder name holds an ID tag that each media server
 | Jellyfin | `[tvdbid-81189]`, `[tmdbid-1396]`, or `[imdbid-tt0903747]` | `[tmdbid-603]` or `[imdbid-tt0133093]` |
 | Emby | `{tvdb-81189}` or `[tvdbid-81189]`, because Emby finds a show only by the ID that TVDB gives it | any of the tags above |
 
-A folder without such a tag keeps its name, its files fail as they do with the option off, and the result says how to add the tag: on the Media Management page of Sonarr's or Radarr's own settings, add the ID to the Series Folder Format or the Movie Folder Format, such as `{Series TitleYear} {tvdb-{TvdbId}}`, and give the folder its new name with {task:79c42c09}. A library that no media server shows needs a tag in any of these spellings.
+A folder without such a tag keeps its name, its files fail as they do with the option off, and the result says how to add the tag: on the Media Management page of Sonarr's or Radarr's own settings, add the ID to the *Series Folder Format* or the *Movie Folder Format*, such as `{Series TitleYear} {tvdb-{TvdbId}}`, and give the folder its new name with {task:79c42c09}. A library that no media server shows needs a tag in any of these spellings.
 
 ### Fewest Characters Kept in the Folder's Title
 

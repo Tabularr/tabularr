@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use App\Config\Model\NamingFormat;
 use App\Config\SettingsRegistry;
+use App\Core\Utils\Cast;
 use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
@@ -77,8 +78,8 @@ final class TaskSettingsFilenameLayoutViewTest extends TestCase
             self::assertSame(1, $this->queryCount($xpath, $section . '//input[@type="hidden"][@name="' . $format->sourceKey() . '"][@value="automatic"]'), $format->label());
             self::assertSame(1, $this->queryCount($xpath, $section . '//strong[normalize-space()="' . $format->label() . '"]'), $format->label());
         }
-        self::assertSame(NamingFormat::TRASH_SERIES_FOLDER, (string) $xpath->evaluate('string(//input[@name="library.sonarr_series_folder_format"]/@value)'));
-        self::assertSame('', trim((string) $xpath->evaluate('string(//textarea[@name="library.sonarr_episode_filename_layout"])')));
+        self::assertSame(NamingFormat::TRASH_SERIES_FOLDER, Cast::toString($xpath->evaluate('string(//input[@name="library.sonarr_series_folder_format"]/@value)')));
+        self::assertSame('', trim(Cast::toString($xpath->evaluate('string(//textarea[@name="library.sonarr_episode_filename_layout"])'))));
         self::assertSame(2, $this->queryCount($xpath, '//button[@data-layout-pull]'));
     }
 
