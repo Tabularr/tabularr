@@ -461,12 +461,13 @@ function initMercureHook() {
     // bar link, the overview, and a view's counts refetch themselves on the DOM event, which the
     // tab that decided also raises from the decision's answer, and a view takes away the card of
     // each title the decision took off, which only this event names. A run of Set Episode Order in
-    // Plex asks with `redraw` that a view showing one of the series it set be drawn again instead.
+    // Plex asks with `redraw` that a view showing one of the series it set be drawn again instead, and
+    // with `applying` that even the tab that started the run draw it, while the server applies the order.
     listen(EV.PROVIDER_MATCHES_CHANGED, (event) => {
         const data = parseSseData(event);
         if (data) {
             const titleIds = Array.isArray(data.title_ids) ? data.title_ids.filter((id) => Number.isInteger(id)) : [];
-            document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds, redraw: data.redraw === true}}));
+            document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds, redraw: data.redraw === true, applying: data.applying === true}}));
         }
     });
 

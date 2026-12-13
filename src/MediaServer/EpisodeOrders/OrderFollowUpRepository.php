@@ -165,7 +165,9 @@ class OrderFollowUpRepository
 
     /**
      * When each of these series is read again on each connection whose server is still applying its
-     * new order, as a Unix time, by title and then by the connection's row id. A series with no
+     * new order, as a Unix time, by title and then by the connection's row id: the next owed read, or
+     * while Set Episode Order reads the series soon after its change, the run's next read, see
+     * {@see OrderFollowUps::readAgainAt()}. A series with no
      * follow-up is left out, so its server shows the new order, or its last read was made, and so is
      * a stopped follow-up, whose server showed the same files otherwise at two reads in a row.
      *
@@ -180,7 +182,7 @@ class OrderFollowUpRepository
         $titles = SqlBoundList::in('media_title_id', array_values(array_unique($titleIds)), new SqlPlaceholderAllocator());
         /* sql-identifier: the bound list is a placeholder list of this method */
         $rows = $this->runner->fetchAll(
-            'SELECT media_title_id, connection_id, next_read_at FROM "runtime"."mediaserver_order_follow_ups"
+            'SELECT media_title_id, connection_id, set_at, reads, next_read_at FROM "runtime"."mediaserver_order_follow_ups"
               WHERE ' . $titles->sql . ' AND COALESCE(json_extract(CASE WHEN json_valid(waiting_json) THEN waiting_json END, \'$.stopped\'), 0) = 0',
             $titles->bindings,
             'episode order follow-ups of series',
@@ -190,8 +192,13 @@ class OrderFollowUpRepository
             return $rows;
         }
         $next = [];
+        $now = time();
         foreach ($rows->getValue() as $row) {
-            $next[RowCast::int($row['media_title_id'] ?? null)][RowCast::int($row['connection_id'] ?? null)] = DbClock::parse(RowCast::string($row['next_read_at'] ?? null)) ?? 0;
+            $nextReadAt = DbClock::parse(RowCast::string($row['next_read_at'] ?? null)) ?? 0;
+            $setAt = DbClock::parse(RowCast::string($row['set_at'] ?? null));
+            $next[RowCast::int($row['media_title_id'] ?? null)][RowCast::int($row['connection_id'] ?? null)] = $setAt === null
+                ? $nextReadAt
+                : OrderFollowUps::readAgainAt($setAt, $nextReadAt, RowCast::int($row['reads'] ?? null), $now);
         }
 
         return Result::successWithArray($next, '', LogLevel::Debug);

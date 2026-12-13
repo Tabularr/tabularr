@@ -126,7 +126,7 @@ class OrderFollowUps
                     $this->followUps->forget($followUp->connectionId, $followUp->titleId)->log($this->resultHandler, __METHOD__);
                     continue;
                 }
-                if ($this->settle($connection, $followUp, null, null)) {
+                if ($this->settle($connection, $followUp, null, null)[0]) {
                     $ended[] = $followUp->titleId;
                 }
             }
@@ -159,17 +159,21 @@ class OrderFollowUps
      * Finish Media Server Reads, so a series the server still does not show then keeps the reads 5
      * and 15 minutes after the change, and that read stops the follow-up where the server moved no
      * file since the read before it. Until then the first owed read is held a little past
-     * the last of these reads, so Finish Media Server Reads makes it only where the run stopped first.
-     * A series already read by Finish Media Server Reads is left to it.
+     * the last of these reads, so Finish Media Server Reads leaves the series to the run. A run that
+     * stops first, because another Set Episode Order waits, it was cancelled, or its time ran out,
+     * moves the first owed read back to a minute after each series' change, so Finish Media Server
+     * Reads reads the series then, as the run's line says. A series already read by Finish Media
+     * Server Reads is left to it.
      *
      * @param list<int> $titleIds The series the run set.
      * @param callable(string): void $say Takes the progress line.
      * @param callable(): bool $stop Whether the run has to stop, which leaves the rest to Finish Media Server Reads.
      * @param callable(): float $now The time now, as a Unix time.
      * @param callable(float): void $wait Waits so many seconds.
-     * @return list<int> The series whose wait ended with every file shown in the new order.
+     * @return OrderSoonReads The series whose wait ended with every file shown in the new order, and
+     *                        those whose follow-up the read a minute after the change stopped.
      */
-    public function readSoon(Connection $connection, array $titleIds, callable $say, callable $stop, callable $now, callable $wait): array
+    public function readSoon(Connection $connection, array $titleIds, callable $say, callable $stop, callable $now, callable $wait): OrderSoonReads
     {
         $rowId = $this->connections->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
         $owed = $rowId->isFailure() ? null : $this->followUps->owedOf($rowId->getValue(), $titleIds)->log($this->resultHandler, __METHOD__);
@@ -182,26 +186,35 @@ class OrderFollowUps
             }
         }
         if ($step === [] || $rowId->isFailure()) {
-            return [];
+            return new OrderSoonReads();
         }
         $last = count(self::SOON_READ_SECONDS) - 1;
         $this->followUps->holdFirstRead($rowId->getValue(), array_keys($step), (int) $now() + self::SOON_READ_SECONDS[$last] + SettingsRegistry::MEDIASERVER_ORDER_FOLLOW_UP_HOLD_SECONDS)
             ->log($this->resultHandler, __METHOD__);
+        // Every open page, the one that started the run too, draws the card of each of these series again,
+        // so it says the server is still applying the order and names the run's next read, while the run reads.
+        $this->publisher->publishEvent(MercureTopics::tasks(), new ProviderMatchesChangedEvent(array_keys($step), redraw: true, applying: true))
+            ->log($this->resultHandler, __METHOD__);
         $say('Waiting for ' . LogText::name($connection->name) . ' to show the new order of ' . CountFormatter::withNoun(count($step), 'series', 'series') . '.');
         $done = [];
+        $stopped = [];
         while ($step !== []) {
             $dueAt = static fn(int $titleId): int => $setAt[$titleId] + self::SOON_READ_SECONDS[$step[$titleId]];
             $next = min(array_map($dueAt, array_keys($step)));
             while ($now() < $next) {
                 if ($stop()) {
-                    return $done;
+                    $this->releaseFirstReads($rowId->getValue(), array_intersect_key($setAt, $step));
+
+                    return new OrderSoonReads($done, $stopped);
                 }
                 $wait(min(1.0, $next - $now()));
             }
             $due = array_values(array_filter(array_keys($step), static fn(int $titleId): bool => $dueAt($titleId) <= $now()));
             // A read due as the last of these, or late enough to be, is the first owed read of the series.
             $counted = array_values(array_filter($due, static fn(int $titleId): bool => $step[$titleId] === $last || $setAt[$titleId] + self::SOON_READ_SECONDS[$last] <= $now()));
-            $done = [...$done, ...$this->readSoonOnce($connection, $rowId->getValue(), $due, $counted, array_map(static fn(int $titleId): int => max(0, (int) round($now() - $setAt[$titleId])), array_combine($due, $due)))];
+            $read = $this->readSoonOnce($connection, $rowId->getValue(), $due, $counted, array_map(static fn(int $titleId): int => max(0, (int) round($now() - $setAt[$titleId])), array_combine($due, $due)));
+            $done = [...$done, ...$read->shown];
+            $stopped = $read->stopped + $stopped;
             foreach ($due as $titleId) {
                 $step[$titleId]++;
                 if (in_array($titleId, $done, true) || in_array($titleId, $counted, true)) {
@@ -210,7 +223,50 @@ class OrderFollowUps
             }
         }
 
-        return $done;
+        return new OrderSoonReads($done, $stopped);
+    }
+
+    /**
+     * Moves the first owed read of each series the run leaves unread back from the hold to a minute
+     * after its change, the last of {@see SOON_READ_SECONDS}, which is when the run would have read it.
+     * A series whose minute has passed is due at once.
+     *
+     * @param array<int, int> $setAt When each series' order was set, as a Unix time, by title.
+     */
+    private function releaseFirstReads(int $rowId, array $setAt): void
+    {
+        $byTime = [];
+        foreach ($setAt as $titleId => $at) {
+            $byTime[$at + self::SOON_READ_SECONDS[array_key_last(self::SOON_READ_SECONDS)]][] = $titleId;
+        }
+        foreach ($byTime as $until => $titleIds) {
+            $this->followUps->holdFirstRead($rowId, $titleIds, $until)->log($this->resultHandler, __METHOD__);
+        }
+    }
+
+    /**
+     * When the card says Tabularr reads a series again, as a Unix time, from its follow-up: the time
+     * of its next owed read, except while Set Episode Order reads it soon after the change, which the
+     * first owed read held past a minute after the change says, when it is the run's next read of
+     * {@see SOON_READ_SECONDS}, or the last of them once every one is past.
+     *
+     * @param int $setAt When the order was set.
+     * @param int $nextReadAt When the next owed read falls due.
+     * @param int $reads How many owed reads were made.
+     */
+    public static function readAgainAt(int $setAt, int $nextReadAt, int $reads, int $now): int
+    {
+        $last = self::SOON_READ_SECONDS[array_key_last(self::SOON_READ_SECONDS)];
+        if ($reads > 0 || $nextReadAt < $setAt + $last + SettingsRegistry::MEDIASERVER_ORDER_FOLLOW_UP_HOLD_SECONDS) {
+            return $nextReadAt;
+        }
+        foreach (self::SOON_READ_SECONDS as $seconds) {
+            if ($setAt + $seconds >= $now) {
+                return $setAt + $seconds;
+            }
+        }
+
+        return $setAt + $last;
     }
 
     /**
@@ -221,19 +277,21 @@ class OrderFollowUps
      * @param list<int> $due
      * @param list<int> $counted
      * @param array<int, int> $after How many seconds after its change each series is read, by title.
-     * @return list<int> The series whose wait ended with every file shown in the new order.
+     * @return OrderSoonReads The series whose wait ended with every file shown in the new order, and
+     *                        those whose follow-up this read stopped.
      */
-    private function readSoonOnce(Connection $connection, int $rowId, array $due, array $counted, array $after): array
+    private function readSoonOnce(Connection $connection, int $rowId, array $due, array $counted, array $after): OrderSoonReads
     {
         $owed = $this->followUps->owedOf($rowId, $due)->log($this->resultHandler, __METHOD__);
         $created = $this->servers->create($connection);
         $identified = $created === null ? null : $this->servers->identified($created)->log($this->resultHandler, __METHOD__);
         if ($owed->isFailure() || $identified === null || $identified->isFailure()) {
             // A server that does not answer now is read again at the next of these reads.
-            return [];
+            return new OrderSoonReads();
         }
         $server = $identified->getValue();
         $done = [];
+        $stopped = [];
         $read = [];
         foreach ($owed->getValue() as $followUp) {
             if ($followUp->serverId !== $server->id) {
@@ -241,8 +299,11 @@ class OrderFollowUps
             }
             if (in_array($followUp->titleId, $counted, true)) {
                 $read[] = $followUp;
-                if ($this->readSeries($server, $followUp)) {
+                [$shown, $named] = $this->readSeries($server, $followUp);
+                if ($shown) {
                     $done[] = $followUp->titleId;
+                } elseif ($named !== []) {
+                    $stopped[$followUp->titleId] = new OrderShown(LogText::name($server->connection->name), [], $named)->stillText();
                 }
                 continue;
             }
@@ -270,7 +331,7 @@ class OrderFollowUps
             $this->publisher->publishEvent(MercureTopics::tasks(), new ProviderMatchesChangedEvent($titleIds, redraw: true))->log($this->resultHandler, __METHOD__);
         }
 
-        return $done;
+        return new OrderSoonReads($done, $stopped);
     }
 
     /**
@@ -302,8 +363,13 @@ class OrderFollowUps
         }
     }
 
-    /** Reads one series once and notes what still waits, or ends its follow-up, and returns whether every file it waited for is shown now. */
-    private function readSeries(OrderServer $server, OrderFollowUp $followUp): bool
+    /**
+     * Reads one series once and notes what still waits, or ends its follow-up, and returns whether
+     * every file it waited for is shown now, and the files its outcome now names as a warning.
+     *
+     * @return array{bool, list<OrderWaitingFile>}
+     */
+    private function readSeries(OrderServer $server, OrderFollowUp $followUp): array
     {
         $target = $this->targets->targets($server->connection, [$followUp->titleId])->log($this->resultHandler, __METHOD__);
         $first = $target->isSuccess() ? ($target->getValue()[0] ?? null) : null;
@@ -315,9 +381,9 @@ class OrderFollowUps
         $still->log($this->resultHandler, __METHOD__);
         // A failed read is no answer, so the series waits for the next one as it was, and the last one ends it.
         $found = $still->isFailure() ? null : $still->getValue();
-        $this->settle($server->connection, $followUp, $found, $first);
+        [, $named] = $this->settle($server->connection, $followUp, $found, $first);
 
-        return $found === [];
+        return [$found === [], $named];
     }
 
     /**
@@ -332,9 +398,10 @@ class OrderFollowUps
      * @param Connection $connection The connection of the server the follow-up reads.
      * @param list<OrderWaitingFile>|null $found The files that still wait, or null where the server gave no answer.
      * @param OrderTarget|null $target The series as Tabularr knows it, or null where it was not read.
-     * @return bool Whether the follow-up ended.
+     * @return array{bool, list<OrderWaitingFile>} Whether the follow-up ended, and the files the
+     *                                             series' outcome now names as a warning, [] for none.
      */
-    private function settle(Connection $connection, OrderFollowUp $followUp, ?array $found, ?OrderTarget $target): bool
+    private function settle(Connection $connection, OrderFollowUp $followUp, ?array $found, ?OrderTarget $target): array
     {
         $label = LogText::name($connection->name);
         $waiting = $found ?? $followUp->waiting;
@@ -348,17 +415,17 @@ class OrderFollowUps
         if ($waiting === []) {
             $this->note($followUp, '', $followUp->outcomeKind);
 
-            return true;
+            return [true, []];
         }
         if (!$last && !$stopped) {
             $this->note($followUp, (new OrderShown($label, [], $waiting))->waitingText(), $followUp->outcomeKind);
 
-            return false;
+            return [false, []];
         }
         $this->note($followUp, (new OrderShown($label, [], $waiting))->stillText(), OrderOutcome::WARNING);
         if ($followUp->stopped && $stopped) {
             // The read that stopped the follow-up logged these files already.
-            return $last;
+            return [$last, $waiting];
         }
         Result::success(
             LogText::name($connection->name) . ' still shows ' . CountFormatter::withNoun(count($waiting), 'file', 'files') . ' of ' . self::seriesName($target, $followUp)
@@ -366,7 +433,7 @@ class OrderFollowUps
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
 
-        return $last;
+        return [$last, $waiting];
     }
 
     /**
