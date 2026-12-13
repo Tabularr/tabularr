@@ -28,7 +28,7 @@ The task saves the artwork Tabularr already reads from your connections as such 
 
 <!-- task:summary bb911f39 -->
 
-1. It works one title at a time and reports the title's artwork on its first file. Every other file of the title points to that one, so a title counts once.
+1. It works one title at a time. In [the task monitor](/manual/tasks/task-monitor#seasons-and-titles) each title is one row with the artwork it wrote, which opens to list the title's files, and each file carries the title's result.
 2. For each kind of artwork it writes, it checks the name the image would take. With *Existing Artwork Files* at *Skip*, a file already there under that name, with any image extension, is kept.
 3. It takes the image from *Artwork Source*. *Automatic* walks the sources in the order of {setting:metadata.source_precedence} and takes the first that has the image. A named source has no fallback.
 4. It reads the image's format and gives the file its extension, such as `.jpg` or `.png`. An image in a format Plex cannot read is not written, and the result names the format.
