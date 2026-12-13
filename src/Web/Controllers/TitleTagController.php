@@ -815,7 +815,7 @@ final class TitleTagController
      * POST /ui/title/{id}/tags/save
      *
      * `tag_ids[]` replaces the manual tags. `app_tag_changes` is an optional JSON list of
-     * `{connection_id, add, remove, create}`, which writes to each app before answering. The
+     * `{connection_id, add, remove, create, send}`, which writes to each app before answering. The
      * `titleAppTagsSaved` trigger carries what each app kept.
      */
     public function saveTitleTags(Request $request): Response

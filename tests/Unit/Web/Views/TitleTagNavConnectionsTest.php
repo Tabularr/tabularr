@@ -43,9 +43,10 @@ final class TitleTagNavConnectionsTest extends TestCase
     /** The one nav item of a view, from its anchor to its end. */
     private function item(string $html, string $view): string
     {
-        self::assertSame(1, preg_match('~<a [^>]*data-view="' . preg_quote($view, '~') . '"[^>]*>.*?</a>~s', $html, $match), $view);
+        $matched = preg_match('~<a [^>]*data-view="' . preg_quote($view, '~') . '"[^>]*>.*?</a>~s', $html, $match);
+        self::assertSame(1, $matched, $view);
 
-        return $match[0];
+        return $match[0] ?? '';
     }
 
     /** @param list<TagConnectionSummary> $cards */
