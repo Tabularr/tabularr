@@ -31,10 +31,10 @@ final class TaskEventSentence
         }
 
         $label = $definition->getLabel();
-        // A task that counts series and movies, or names what happened to the rows it left
+        // A task that reports by season or title, or names what happened to the rows it left
         // alone, says so here as its run line does. A summary that arrives without the words
         // takes the task's own.
-        $worded = ($summary->words->row === '' && $summary->words->blocked === '' ? $summary->inWords($definition->getResultWording()) : $summary)->countedInWords();
+        $worded = ($summary->words->noun === '' && $summary->words->blocked === '' ? $summary->inWords($definition->getResultWording()) : $summary)->countedInWords();
         if ($worded !== null) {
             return sprintf("'%s' finished: %s", $label, $worded);
         }

@@ -21,6 +21,7 @@ use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
+use App\Tasks\Batch\Models\ReportUnitGroup;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Logging\BatchLogPresenter;
@@ -70,6 +71,8 @@ class BatchProcessor
         private readonly \App\Tasks\Execution\TaskDeadline $deadline,
         private readonly LibraryChangeBroadcaster $libraryChangeBroadcaster,
         private readonly StoppedSidecarMoves $stoppedSidecarMoves,
+        /** The report units of a run, or null for a processor built without them, whose rows stand for files. */
+        private readonly ?ReportUnits $reportUnits = null,
     ) {}
 
     /**
@@ -170,6 +173,12 @@ class BatchProcessor
             );
             PerfTrace::add('discover', $perfMark);
 
+            // A task that reports by season or title gets one row for each unit, written before
+            // the files are listed, so the list can name each file's unit.
+            $unit = ReportUnits::of($this->processorInterface);
+            $unitGroups = $this->reportUnits?->group(array_values(array_map(strval(...), $files)), $unit) ?? [];
+            $unitIds = $this->reportUnits?->seed($jobId, $unit, $unitGroups) ?? [];
+
             // Announce the full file list once, before any batch runs, so the listener can
             // resolve media_file_ids and seed runtime.job_files up front. Best-effort: a
             // listener failure must never interrupt the run.
@@ -184,6 +193,7 @@ class BatchProcessor
                 $this->logger->warning('Discovery listener failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
             }
             PerfTrace::add('seed_job_files', $perfMark);
+            $unitTracker = $this->reportUnits?->track($jobId, $unitGroups, $unitIds) ?? ReportUnitTracker::none();
 
             // Build the group-completion index before any batches run. A fresh tracker is
             // created per run, because it holds per-run mutable accounting state.
@@ -198,6 +208,20 @@ class BatchProcessor
             $effectiveMode = BatchMode::normalize($this->runOptions->getBatchMode())
                 ?? BatchMode::normalize($this->processorInterface->getDefaultBatchMode())
                 ?? BatchMode::SINGLE;
+            // A unit's work and its row need all of the unit's files in one batch, so a smaller
+            // mode is raised to the unit, and a stop between batches leaves whole units done or
+            // not reached.
+            $unitMode = $unit->batchMode();
+            $unitBatches = $unitGroups !== [] && $unitMode !== null && (!$unit->keptWholeBy($effectiveMode) || $effectiveMode === $unitMode);
+            if ($unitMode !== null && !$unit->keptWholeBy($effectiveMode)) {
+                $this->logger->info(sprintf(
+                    'This task reports by %s, so its batches hold whole %s rather than the "%s" batches asked for.',
+                    $unit->noun(),
+                    $unit->nouns(),
+                    $effectiveMode,
+                ), LogCategory::forClass(self::class));
+                $effectiveMode = $unitMode;
+            }
 
             if ($effectiveMode === BatchMode::DIRECTORY && $this->runOptions->getDirectories() === []) {
                 $this->logger->error('Batch mode "directory" requires at least one --dir value.', LogCategory::forClass(self::class));
@@ -211,6 +235,7 @@ class BatchProcessor
                 $groupTracker,
                 $this->progressListener,
                 $jobId,
+                $unitTracker,
             );
 
             // Drop any results a prior run of this job recorded, so a re-run replaces stale
@@ -230,7 +255,10 @@ class BatchProcessor
             // batches of one would recreate the per-file writes the buffer removes.
             $perfMark = PerfTrace::mark();
             try {
-                foreach ($this->fileDiscoverer->buildBatches($files, $effectiveMode) as $batch) {
+                $batches = $unitBatches
+                    ? array_map(static fn(ReportUnitGroup $group): array => $group->batch($unit), $unitGroups)
+                    : $this->fileDiscoverer->buildBatches($files, $effectiveMode);
+                foreach ($batches as $batch) {
                     // Stop is asked between batches, because the signal that ends the worker can
                     // come late or never. The files not reached keep no outcome, and the worker
                     // records them as not reached before the run was canceled.
@@ -244,6 +272,10 @@ class BatchProcessor
                 PerfTrace::add('batch_loop', $perfMark);
                 $perfMark = PerfTrace::mark();
                 $itemProcessor->flushDeferredResolutions();
+                $unitTracker->finish();
+                if ($unitTracker->tracksUnits()) {
+                    $this->processState->setUnits($unit, $unitTracker->tally());
+                }
                 PerfTrace::add('final_flush', $perfMark);
             }
 

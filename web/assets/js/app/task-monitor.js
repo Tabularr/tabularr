@@ -50,7 +50,7 @@ let refreshXhr = null;
 let refreshPending = false;
 /** @type {WeakMap<XMLHttpRequest, Element | null>} */
 const refreshModals = new WeakMap();
-/** @type {Record<string, {page: number, pageSize: number, tab: string, following: boolean}>} */
+/** @type {Record<string, {page: number, pageSize: number, tab: string, following: boolean, tooFast?: boolean, followChosen?: boolean, openUnits: Set<number>}>} */
 const queryState = {};
 /** @type {number | null} */
 let searchTimer = null;
@@ -134,7 +134,7 @@ function getQueryState(jobId) {
         // A page size of 0 leaves the size to the server until its page meta names one.
         // tooFast says the list stopped following by itself, and followChosen that the person
         // chose to follow again after that, which the pace then leaves alone.
-        queryState[key] = {page: 1, pageSize: 0, tab: "all", following: true, tooFast: false, followChosen: false};
+        queryState[key] = {page: 1, pageSize: 0, tab: "all", following: true, tooFast: false, followChosen: false, openUnits: new Set()};
     }
     return queryState[key];
 }
@@ -259,6 +259,11 @@ function requestRefresh(options = {}) {
     const searchVal = String(/** @type {HTMLInputElement | null} */ (dom.taskMonitorFilterSearch())?.value || "").trim();
     if (searchVal !== "") {
         params.push("q=" + encodeURIComponent(searchVal));
+    }
+    // The season or title rows the reader opened, which the pull lists the files of.
+    const openUnits = Array.from(state?.openUnits ?? []);
+    if (openUnits.length > 0) {
+        params.push("open=" + encodeURIComponent(openUnits.join(",")));
     }
     // While push is down no progress event reaches the Stages card, so the pull brings the card
     // with it. With push up the card follows the live updates, which a pull would only repeat.
@@ -836,6 +841,10 @@ function startFileStream(mercureUrl) {
                 return;
             }
 
+            // A run that reports by season or title pulls when a unit changes, not for each file.
+            if (listsUnits()) {
+                return;
+            }
             // The server keeps filename order and applies outcome tabs after a status change.
             scheduleCoalescedRefresh("file-updated");
         } catch { /* ignore */
@@ -880,7 +889,25 @@ function startFileStream(mercureUrl) {
                 return;
             }
             log.debug("file status batch received", {count: payload.file_ids.length, status: payload.status, jobId: evJobId});
+            if (listsUnits()) {
+                return;
+            }
             scheduleCoalescedRefresh("file-status-batch");
+        } catch { /* ignore */
+        }
+    }));
+
+    // A season or title changed its state or its counts, as when its first file starts or its
+    // last ends, which a run that reports by one announces in place of each file's event.
+    const TASK_UNIT_UPDATED = events().TASK_UNIT_UPDATED || "task.unit.updated";
+    streamListenerOffs.push(onMercureEvent(TASK_UNIT_UPDATED, function (event) {
+        try {
+            const payload = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+            if (String(payload?.task_job_id || "") !== String(activeJobId || "")) {
+                return;
+            }
+            log.debug("unit updated", {unitId: payload.unit_id, state: payload.state});
+            scheduleCoalescedRefresh("unit-updated");
         } catch { /* ignore */
         }
     }));
@@ -1285,6 +1312,40 @@ function setTab(tab) {
     });
     renderLiveIndicator(state);
     requestRefresh();
+}
+
+/**
+ * Opens or closes a season's or title's row, which lists its files while it is open. The pull
+ * names the open rows, so a live pull keeps them open.
+ *
+ * @param {HTMLElement} button
+ */
+function toggleUnit(button) {
+    const state = getQueryState(activeJobId);
+    const unitId = Number(button.dataset.unitId || 0);
+    if (!state || unitId < 1) {
+        return;
+    }
+    const open = button.getAttribute("aria-expanded") !== "true";
+    if (open) {
+        state.openUnits.add(unitId);
+    } else {
+        state.openUnits.delete(unitId);
+    }
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+    button.closest(".tmr-unit")?.classList.toggle("is-open", open);
+    requestRefresh();
+}
+
+/**
+ * Whether the open monitor lists the seasons or titles of a run that reports by one, whose rows a
+ * unit event updates, so the events of each of its files pull nothing.
+ *
+ * @returns {boolean}
+ */
+function listsUnits() {
+    const unit = String(document.getElementById("tm-rows")?.dataset.reportUnit || "file");
+    return unit !== "" && unit !== "file";
 }
 
 /** Runs the search once typing pauses, from the first page. */
@@ -1853,6 +1914,7 @@ function handleAllowAgainResponse(button, event) {
 registerActions({
     "task-monitor.go-to-page": (element) => setPage(Number(element.dataset.page || 1), false),
     "task-monitor.set-tab": (element) => setTab(String(element.dataset.tab || "all")),
+    "task-monitor.toggle-unit": (element) => toggleUnit(/** @type {HTMLElement} */ (element)),
     "task-monitor.search": () => scheduleSearch(),
     "task-monitor.follow-live": () => followLive(),
     "task-monitor.toggle-side": () => toggleSidePanel(),
@@ -1895,6 +1957,7 @@ export {
     toggleScopePaths,
     toggleSidePanel,
     setTab,
+    toggleUnit,
     closeTaskMonitorModal,
     destroyTaskMonitorModal,
     setPage,

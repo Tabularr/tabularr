@@ -27,6 +27,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -103,6 +104,7 @@ use App\Tasks\Execution\TaskRunOptions;
         'message' => 'Removing a title from its media manager affects the whole series, movie, or album, even when only some files are selected.',
         'type' => 'danger',
     ],
+    reportUnit: ReportUnit::Title,
 )]
 class DeleteTitle extends AbstractBatchProcessor
 {
@@ -418,6 +420,10 @@ class DeleteTitle extends AbstractBatchProcessor
         // The removal went out, so the files stay in the trash however the run ends from here.
         $this->releaseHeldFiles($titlePath);
         if ($removal->isSuccess() && $removal->getValue()) {
+            $first = reset($files);
+            if ($first !== false) {
+                $this->reportUnit($first, FileReport::summary('Removed the title from ' . $this->router->connectionName($plan->titlePath())));
+            }
             foreach ($files as $file) {
                 $outcome = $batch->getOutcome($file);
                 if ($outcome !== null) {

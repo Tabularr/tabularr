@@ -11,6 +11,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -18,6 +19,8 @@ use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\TaskSkip;
@@ -87,6 +90,9 @@ abstract class AbstractSeasonValueFinder extends AbstractBatchProcessor
 
     /** Reports a file whose value differs from its season's. */
     abstract protected function matchReport(TaskRunFile $file): FileReport;
+
+    /** What the task compares, in the plural, as "release groups" in "3 release groups". */
+    abstract protected function valueNouns(): string;
 
     /** The display label for one comparison value. */
     protected function valueLabel(string $value, TaskRunFile $file): string
@@ -248,16 +254,18 @@ abstract class AbstractSeasonValueFinder extends AbstractBatchProcessor
         if ($this->labelsByValue === [] && $firstUnknownFile !== null && $unknown !== null) {
             $this->labelsByValue[$unknown] = $this->valueLabel($unknown, $firstUnknownFile);
         }
-        $this->comparison = new SeasonValueComparison(array_values($this->fileValues), $ignoreUnknown ? $unknown : null);
+        $comparison = new SeasonValueComparison(array_values($this->fileValues), $ignoreUnknown ? $unknown : null);
+        $this->comparison = $comparison;
         $this->valueLabels = array_values($this->labelsByValue);
-        if (!$this->comparison->isMixed) {
+        $this->reportSeason($batch, $comparison);
+        if (!$comparison->isMixed) {
             foreach ($batch->getTaskRunFiles() as $file) {
                 if ($batch->getOutcome($file) !== null) {
                     continue;
                 }
                 // An ignored file is skipped here as in a mixed season, since neither compares it.
                 $reason = $this->uniformReason($file);
-                $batch->setOutcome($file, $this->comparison->ignores($this->fileValues[spl_object_id($file)] ?? '')
+                $batch->setOutcome($file, $comparison->ignores($this->fileValues[spl_object_id($file)] ?? '')
                     ? ProcessOutcome::skipped()->withReport($reason)
                     : ProcessOutcome::unchanged($reason));
             }
@@ -271,6 +279,7 @@ abstract class AbstractSeasonValueFinder extends AbstractBatchProcessor
         $meta = $batch->getBatchData();
         $titlePath = (string) ($meta['titlePath'] ?? '');
         $seasonKey = (string) ($meta['seasonKey'] ?? '');
+        // The key is the season's unit key, so the mixed values land on the season's row.
         if ($titlePath !== '' && $seasonKey !== '') {
             $this->flaggedGroupId = $this->recordGroupResult(
                 $titlePath . '|' . $seasonKey,
@@ -319,6 +328,37 @@ abstract class AbstractSeasonValueFinder extends AbstractBatchProcessor
         }
         return Result::successWithObject(ProcessOutcome::matched()->withReport($this->matchReport($taskRunFile)), $this->matchedMessage(), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(static::class));
+    }
+
+    /**
+     * The season's row: a season of one value reads as its files do, and a mixed season counts its
+     * values and lists them, as "The season's episodes have 3 release groups". The row reads its
+     * first file the comparison counts, because a file the comparison leaves out, as Ignore Unknown
+     * leaves out a file with no value, has a sentence about itself rather than about the season.
+     */
+    private function reportSeason(BatchContext $batch, SeasonValueComparison $comparison): void
+    {
+        $mixed = $comparison->isMixed;
+        $first = null;
+        foreach ($batch->getTaskRunFiles() as $file) {
+            $value = $this->fileValues[spl_object_id($file)] ?? null;
+            if ($value !== null && ($first === null || !$comparison->ignores($value))) {
+                $first = $file;
+                if (!$comparison->ignores($value)) {
+                    break;
+                }
+            }
+        }
+        if ($first === null) {
+            return;
+        }
+        if (!$mixed) {
+            // The summary names the season's one value, so the row repeats it in no detail.
+            $this->reportUnit($first, FileReport::summary($this->uniformReason($first)->report()->summary));
+            return;
+        }
+        $this->reportUnit($first, FileReport::summary("The season's episodes have " . CountFormatter::format(count($this->valueLabels)) . ' ' . $this->valueNouns())
+            ->withDetail(FileReportDetail::tags(ucfirst('season ' . $this->valueNouns()), TitleComparisonReport::tags($this->valueLabels), FileReportTagTone::Fact)));
     }
 
     /** Records the file's columns under the task's uniform-season policy. */

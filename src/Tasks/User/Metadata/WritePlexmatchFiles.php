@@ -16,6 +16,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Plexmatch\PlexmatchResult;
 use App\MediaServer\Plexmatch\PlexmatchRun;
 use App\MediaServer\Plexmatch\PlexmatchRunFactory;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -30,6 +31,7 @@ use App\Tasks\Execution\TaskRunOptions;
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'written',
+    resultWords  : ['noun' => '.plexmatch file', 'nouns' => '.plexmatch files'],
     key          : '1708a5da',
     label        : 'Write .plexmatch Files',
     writesFiles  : true,
@@ -65,6 +67,7 @@ use App\Tasks\Execution\TaskRunOptions;
     notice       : self::NOTICE,
     requiredConnections: [ConnectionRole::MediaServer],
     connectionKinds: [MediaKind::Series],
+    reportUnit: ReportUnit::Title,
 )]
 final class WritePlexmatchFiles extends AbstractPlexmatchTask
 {

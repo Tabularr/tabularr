@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution\Models;
 
+use App\Tasks\Batch\Models\ReportUnit;
+use App\Tasks\Execution\History\OutcomeTally;
+use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskEventSentence;
 use App\Tasks\Execution\Models\TaskResultProfile;
@@ -142,14 +145,15 @@ final class TaskEventSentenceTest extends TestCase
      */
     public function testATaskThatCountsInItsOwnWordsKeepsThemInTheEvent(): void
     {
-        $lock = $this->worded('Lock Titles and Summaries in Media Servers', ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'not locked']);
+        $lock = $this->worded('Lock Titles and Summaries in Media Servers', ['noun' => 'series or movie', 'nouns' => 'series and movies', 'blocked' => 'not locked']);
+        $titles = static fn(int $failed, int $blocked): OutcomeTally => (new OutcomeTally())->plus(TaskMonitorTab::Failed, $failed)->plus(TaskMonitorTab::Blocked, $blocked);
         self::assertSame(
             "'Lock Titles and Summaries in Media Servers' finished: of 961 series and movies, 961 were not locked.",
-            TaskEventSentence::forSummary(new TaskRunSummary(total: 961, evaluated: 0, failed: 0, skipped: 961, changed: 0, blockedSkipped: 961), $lock),
+            TaskEventSentence::forSummary(new TaskRunSummary(total: 8000, evaluated: 0, failed: 0, skipped: 8000, changed: 0, blockedSkipped: 8000, units: $titles(0, 961), reportUnit: ReportUnit::Title), $lock),
         );
         self::assertSame(
             "'Lock Titles and Summaries in Media Servers' finished: 1 of 961 series and movies failed and 960 were not locked.",
-            TaskEventSentence::forSummary(new TaskRunSummary(total: 961, evaluated: 0, failed: 1, skipped: 960, changed: 0, blockedSkipped: 960), $lock),
+            TaskEventSentence::forSummary(new TaskRunSummary(total: 8000, evaluated: 0, failed: 9, skipped: 7991, changed: 0, blockedSkipped: 7991, units: $titles(1, 960), reportUnit: ReportUnit::Title), $lock),
         );
 
         $rescan = $this->worded('Ask Connections to Rescan', ['blocked' => 'not rescanned']);

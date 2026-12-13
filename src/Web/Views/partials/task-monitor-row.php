@@ -97,6 +97,7 @@ use App\Web\Services\Files\WrittenFileReader;
  * @param array{category?: string, result_profile?: string, change_verb?: string, processed_verb?: string, result_words?: array<string, string>} $definition
  *     Task definition metadata, [] when unavailable.
  * @param DateFormatter|null $dateFormatter The per-request template global.
+ * @param bool $inUnit Whether the row lists a file of a season's or title's row, whose Retry is the unit's.
  */
 
 /** @var array{id?: int, media_file_id?: int, new_media_file_id?: int, result_status?: string, status?: string, effect?: string|null, matched?: int|null, resolved_at?: string|null, report_json?: string|null, file_path?: string, filename?: string, file_extension?: string, new_file_path?: string, new_filename?: string, file_icon_html?: string, trash_copies_json?: string, has_track_revert?: int, track_revert_refusal?: string, has_file_log?: bool, new_file_extension?: string, output_files_json?: string, original_deleted_at?: string|null, original_trashed_path?: string|null, original_has_snapshot?: int, restored?: int, retried_in_job_id?: int|null} $row */
@@ -729,7 +730,8 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                 </div>
             </div>
         <?php endif; ?>
-        <?php if ($rowStatus === TaskMonitorRowStatus::Failed && $origFileId > 0 && $retriedInJobId === 0): ?>
+        <?php // A file of a season or title is retried with its whole unit, from the unit's row.?>
+        <?php if ($rowStatus === TaskMonitorRowStatus::Failed && $origFileId > 0 && $retriedInJobId === 0 && !(bool) ($inUnit ?? false)): ?>
             <button class="btn btn--sm btn--quiet tmr-retry-btn" type="button"
                     data-tooltip="Run the task again on this file"
                     hx-post="/ui/tasks/<?= $jobId ?>/retry"

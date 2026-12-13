@@ -568,14 +568,26 @@ class TaskResultRepository
                     return false;
                 }
 
+                // The run's unit rows are written before this clear, so they stay and only lose
+                // the values an earlier run of the job gave them.
                 $drop = $this->sqliteStatementRunner->execute(
-                    'DELETE FROM "runtime"."job_data_groups" WHERE job_id = :job_id',
+                    'DELETE FROM "runtime"."job_data_groups" WHERE job_id = :job_id AND seq IS NULL',
                     [':job_id' => [$jobId, SQLITE3_INTEGER]],
                     'deleteForJob(drop-groups)',
                     LogCategory::forClass(self::class),
                 );
                 if ($drop->isFailure()) {
                     $failure = $drop;
+                    return false;
+                }
+                $reset = $this->sqliteStatementRunner->execute(
+                    'UPDATE "runtime"."job_data_groups" SET data_json = \'{}\' WHERE job_id = :job_id AND seq IS NOT NULL',
+                    [':job_id' => [$jobId, SQLITE3_INTEGER]],
+                    'deleteForJob(reset-units)',
+                    LogCategory::forClass(self::class),
+                );
+                if ($reset->isFailure()) {
+                    $failure = $reset;
                     return false;
                 }
 

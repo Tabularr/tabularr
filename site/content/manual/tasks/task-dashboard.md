@@ -60,13 +60,13 @@ The *Active Now* switch at the top right, beside *Run Task*, turns the cards off
 |---|---|
 | The state at the top right | *Queued* is waiting for its turn, and *Running* is working. A run you canceled says so until it has stopped. For the 3 seconds a card stays after its run ends, it says how the run ended, such as *Completed* or *Failed*. |
 | The percent and the bar | How much of the run is done, with the time it has taken so far, which counts up every second while the run works and stops when it ends. A waiting scan that a running scan takes in says so instead, as in "Joins Library Scan #12". A run that has ended says how long it took, as in "Took 38s". |
-| The counts | How many files it has looked at, changed, skipped, and failed so far |
+| The counts | How many files it has looked at, changed, skipped, and failed so far, or how many seasons or titles for a task that [works on whole ones](task-monitor.md#seasons-and-titles) |
 | *Target* and *Path* | What it is working on |
 | *Log* | The last line the run wrote, which changes as it works. A step that reads many items counts them as it goes, as in "Reading titles again from Sonarr: 1,500 of 3,494." The row is always four lines tall, so the cards side by side line up and the rest of a card stays where it is while the line changes. A longer line shows its last four lines, so the count at its end stays in view, and resting the pointer on it shows the whole line. |
 | *Sources* | On a scan that waits, who asked for it and how many times, as in "Sonarr asked for this scan 41 times and the file watcher 12 times." A scan that has to wait takes in the folders of every later scan of the same kind, so a burst of imports leaves one waiting scan. |
 | *Changes* | On a running scan, the folders of the waiting scans it walks before it finishes. Each of those waiting scans keeps its own card, which says that it joins the running scan, and it ends without running once the running scan has walked its folders. |
 | *Note* | Shows when the *Log* line has not changed for two minutes, and says whether the run is still working, as in "This run is still working, although its line last changed 5 minutes ago." Tabularr knows that from the run's worker program, which keeps writing to its log while it works, even when the line on the card stays the same. |
-| *Monitor* | Opens [the task monitor](task-monitor.md), which lists the files one by one |
+| *Monitor* | Opens [the task monitor](task-monitor.md), which lists the files one by one, or the seasons or titles of a task that works on whole ones |
 | *Cancel* | Stops the run, after asking. Files it already changed stay changed. A run that has ended has no *Cancel* button. |
 
 <!-- fold Is a run that says nothing for minutes stuck? -->
@@ -98,7 +98,7 @@ Some runs carry a badge. *Dry run* changed no file, *Catch-up* is a scheduled ru
 | *Undo Rename* | A run that renamed files | Gives every file its previous name back, after asking |
 | *Undo Lock* | A run of {task:20c92dd9} | Unlocks what that run locked, after asking |
 | *Mark Reviewed* | A run with errors, while the list shows *Failed* or *With errors* | Takes the run off the review list. Choosing it again puts the run back. |
-| The monitor button | Every run | Opens [the task monitor](task-monitor.md), with the result for each file |
+| The monitor button | Every run | Opens [the task monitor](task-monitor.md), with the result for each file, or for each season or title of a task that works on whole ones |
 | *View Log* | Every run | Opens the run's log. It is dimmed when the run wrote nothing. |
 
 While {setting:library_read_only} is *Read Only*, *Run Again*, the two retry buttons, and *Undo Rename* are dimmed on the runs of tasks that change files, and a line above the list says so.

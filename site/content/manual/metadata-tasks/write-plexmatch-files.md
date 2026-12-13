@@ -67,11 +67,11 @@ The file holds episode lines alone and never a title or an ID, so what Plex matc
 
 ### Undo
 
-[Remove .plexmatch Files](/manual/metadata-tasks/remove-plexmatch-files) takes the file away and has Plex show the files by their own numbers again. Deleting the file by hand does not, because Plex keeps what a deleted file said. No video changes, so nothing goes to [the trash](/manual/tasks/trash), and [File History](/manual/tasks/file-history) notes the written file on the first video of the series.
+[Remove .plexmatch Files](/manual/metadata-tasks/remove-plexmatch-files) takes the file away and has Plex show the files by their own numbers again. Deleting the file by hand does not, because Plex keeps what a deleted file said. No video changes, so nothing goes to [the trash](/manual/tasks/trash), and [File History](/manual/tasks/file-history) notes the written file on each video of the series.
 
 ### Read the file a run wrote
 
-In [the task monitor](/manual/tasks/task-monitor) of a finished run, the view button on the row of the series' first video, or *Written* followed by the file's name in its *Files* menu, opens the file as it is now, read only, and says so when it changed after the run wrote it.
+In [the task monitor](/manual/tasks/task-monitor) of a finished run, the view button on the row of any video of the series, inside the series' row, or *Written* followed by the file's name in that video's *Files* menu, opens the file as it is now, read only, and says so when it changed after the run wrote it.
 
 ### After an import
 

@@ -37,6 +37,7 @@ class BatchProcessorFactory
         private readonly \App\Tasks\Execution\TaskDeadline $deadline,
         private readonly LibraryChangeBroadcaster $libraryChangeBroadcaster,
         private readonly StoppedSidecarMoves $stoppedSidecarMoves,
+        private readonly ?ReportUnits $reportUnits = null,
     ) {}
 
     /**
@@ -70,6 +71,7 @@ class BatchProcessorFactory
             $this->deadline,
             $this->libraryChangeBroadcaster,
             $this->stoppedSidecarMoves,
+            $this->reportUnits,
         );
     }
 }

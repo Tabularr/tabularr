@@ -837,6 +837,10 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/task-monitor-undo.php' => [
             ['hx-post=(php)', 'none'],
         ],
+        'partials/task-monitor-unit.php' => [
+            // A failed season's or title's Retry runs the task again on every file of it.
+            ['hx-post=(php)', 'none'],
+        ],
         'partials/task-paths-more.php' => [
             ['hx-target=closest .td-path-extra', 'outerHTML'],
             ['hx-target=closest .td-path-extra', 'outerHTML'],

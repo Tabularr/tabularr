@@ -12,6 +12,7 @@ use App\MediaServer\MetadataLocks\LockField;
 use App\MediaServer\MetadataLocks\LockResult;
 use App\MediaServer\MetadataLocks\MetadataLockRun;
 use App\MediaServer\MetadataLocks\UnlockOptions;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Results\MetadataChangeFact;
 use App\Tasks\Contracts\ChangesMediaServer;
 use App\Tasks\Contracts\ReadsConnections;
@@ -33,7 +34,7 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'unlocked',
-    resultWords  : ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'not unlocked'],
+    resultWords  : ['noun' => 'series or movie', 'nouns' => 'series and movies', 'blocked' => 'not unlocked'],
     key          : 'f716a4f8',
     label        : 'Unlock Titles and Summaries in Media Servers',
     writesFiles  : false,
@@ -92,6 +93,7 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
     hiddenSharedOptions: ['ask_connections_to_rescan', 'rename_in_media_manager'],
     requiredConnections: [ConnectionRole::MediaServer],
     connectionKinds: [MediaKind::Movie, MediaKind::Series],
+    reportUnit: ReportUnit::Title,
 )]
 #[ChangesMediaServer(ConnectionChange::MetadataLocks)]
 final class UnlockMetadataInPlex extends AbstractMetadataLockTask implements TaskOptionValidator

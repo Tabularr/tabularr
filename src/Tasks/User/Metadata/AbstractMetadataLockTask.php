@@ -23,8 +23,8 @@ use App\MediaServer\MetadataLocks\LockResultKind;
 use App\MediaServer\MetadataLocks\MetadataLockRun;
 use App\MediaServer\MetadataLocks\MetadataLockRunFactory;
 use App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface;
-use App\Tasks\Batch\Contracts\NamesRowSubjectInterface;
-use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
+use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
+use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -41,10 +41,11 @@ use App\Tasks\Results\TaskResultRecorder;
 use App\Tasks\Results\TaskResultRepository;
 
 /**
- * What the two lock tasks share: one row for each series or movie, which stands for its chosen files,
- * and the reasons.
+ * What the two lock tasks share: one request for each series or movie, which covers its chosen
+ * files, and the reasons. The tasks report by title, so each series or movie is one row that opens
+ * to list its files, and each file carries the outcome of its title's request.
  */
-abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implements NarrowsFoundFilesInterface, NamesRowSubjectInterface, LeadsWithConnectionsNotReadInterface
+abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implements RunStartProcessorInterface, LeadsWithConnectionsNotReadInterface
 {
     #[SkipReason(when: 'The file belongs to no series or movie of the library, or lies outside its title folder.')]
     private const string NOT_SERIES = 'The file belongs to no series or movie';
@@ -92,6 +93,9 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
 
     /** @var array<string, list<string>> the chosen files, by title folder */
     private array $chosen = [];
+
+    /** @var array<string, LockResult> what the request for each title of the batch did, by title folder */
+    private array $settled = [];
 
     public function __construct(
         Config $config,
@@ -162,34 +166,35 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
         return BatchMode::TITLE;
     }
 
-    /** One file for each title folder, which stands for the ones that were chosen. */
+    /** Starts the run with no request made. */
     #[\Override]
-    public function narrowFoundFiles(array $files): array
+    public function beforeRun(array $files): void
     {
         $this->run = null;
         $this->chosen = [];
+        $this->settled = [];
         $this->failedBefore = false;
-        $first = [];
-        foreach ($files as $file) {
-            $titlePath = $this->titlePathResolver->getTitlePath($file);
-            $first[$titlePath === '' ? $file : $titlePath] ??= $file;
+    }
+
+    /** The files of each title of the batch, which its one request covers. */
+    #[\Override]
+    protected function beforeBatch(BatchContext $batch): void
+    {
+        $this->chosen = [];
+        $this->settled = [];
+        foreach ($batch->getTaskRunFiles() as $file) {
+            $titlePath = $this->titlePathResolver->getTitlePath($file->getRealPath());
             if ($titlePath !== '') {
-                $this->chosen[$titlePath][] = $file;
+                $this->chosen[$titlePath][] = $file->getRealPath();
             }
         }
-
-        return array_values($first);
     }
 
-    /** The series or movie the row stands for, named by its title folder, because the run takes one file for each title folder. */
-    #[\Override]
-    public function rowSubject(string $path): string
-    {
-        $titlePath = $this->titlePathResolver->getTitlePath($path);
-
-        return $titlePath === '' ? '' : basename(PathNormalizer::toUnix($titlePath));
-    }
-
+    /**
+     * The first file of a title makes the title's one request, and every file of the title carries
+     * its outcome. Each file keeps the change in its own history, because its series is what changed,
+     * and the folder's history shows the run's changes to its files as one.
+     */
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
@@ -198,16 +203,22 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
             return ItemResult::skipped(TaskSkip::of(self::NOT_SERIES));
         }
         $this->run ??= $this->runs->create();
-        if ($this->run->ended() !== '') {
+        if ($this->run->ended() !== '' && !isset($this->settled[$titlePath])) {
             return ItemResult::skipped(TaskSkip::of(self::ENDED)->withDetail(FileReportDetail::text($this->run->ended())));
         }
-        $paths = $this->chosen[$titlePath] ?? [$taskRunFile->getRealPath()];
-        unset($this->chosen[$titlePath]);
-        $result = $this->settleSeries($this->run, $titlePath, $taskRunFile->getRealPath(), $paths);
+        $first = !isset($this->settled[$titlePath]);
+        if ($first) {
+            $paths = $this->chosen[$titlePath] ?? [$taskRunFile->getRealPath()];
+            $this->settled[$titlePath] = $this->settleSeries($this->run, $titlePath, $taskRunFile->getRealPath(), $paths);
+        }
+        $result = $this->settled[$titlePath];
+        if ($first && $result->kind !== LockResultKind::Refused) {
+            $this->reportUnit($taskRunFile, self::report($result));
+        }
 
         return match ($result->kind) {
-            LockResultKind::Failed  => $this->failed($result, basename(PathNormalizer::toUnix($titlePath))),
-            LockResultKind::Refused => $this->refused($result),
+            LockResultKind::Failed  => $this->failed($result, basename(PathNormalizer::toUnix($titlePath)), $first),
+            LockResultKind::Refused => $this->refused($result, $taskRunFile, $first),
             LockResultKind::Would   => Result::successWithObject(new ProcessOutcomeBuilder()->markWouldChange()->report(self::report($result))->build()),
             LockResultKind::Done    => Result::successWithObject(new ProcessOutcomeBuilder()->recordMetadataChange($this->fact($result->fields))->report(self::report($result))->build()),
         };
@@ -221,16 +232,16 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
      *
      * @return Result<never>
      */
-    private function failed(LockResult $result, string $name): Result
+    private function failed(LockResult $result, string $name, bool $first): Result
     {
         $cause = $result->failure ?? Result::runtimeFailure('The run ended early');
-        if (!$this->failedBefore) {
+        if ($first && !$this->failedBefore) {
             Result::commandFailure("A series or movie could not be finished:\n" . LogText::name($name), LogLevel::Error)
                 ->withCause($cause)
                 ->withCategory(LogCategory::forClass(self::class))
                 ->log($this->resultHandler, __METHOD__);
         }
-        $this->failedBefore = true;
+        $this->failedBefore = $this->failedBefore || $first;
 
         return Result::commandFailure('The series or movie could not be finished', LogLevel::Debug)
             ->withCause($cause)
@@ -310,7 +321,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     }
 
     /** @return Result<ProcessOutcome> */
-    private function refused(LockResult $result): Result
+    private function refused(LockResult $result, TaskRunFile $taskRunFile, bool $first): Result
     {
         $skip = match ($result->refusal) {
             LockRefusal::Busy                => TaskSkip::of(self::BUSY),
@@ -325,6 +336,9 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
         };
         foreach (self::details($result) as $detail) {
             $skip = $skip->withDetail($detail);
+        }
+        if ($first) {
+            $this->reportUnit($taskRunFile, $skip);
         }
 
         return $result->refusal?->isDone() === true ? ItemResult::unchanged($skip) : ItemResult::skipped($skip);

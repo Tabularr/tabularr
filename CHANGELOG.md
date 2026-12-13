@@ -8,6 +8,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — The Task Monitor lists one row for each season or title of a task that works on whole
+  seasons or titles.** Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask
+  Connections to Rescan, Delete Title, Lock and Unlock Titles and Summaries in Media Servers, Write
+  and Remove .plexmatch Files, and Write Artwork Files list one row for each series or movie, and the
+  five Find Mixed tasks one row for each season. The Find Mixed tasks put an episode that sits outside
+  a season folder in the season your library places it in, beside that season's folder when there is
+  one, so they no longer compare every such episode of a series as one season. A row is named by the
+  folder, or by the show and its season, takes the outcome of its worst file, and counts the mix of its files, as "19 renamed, 1
+  failed". It opens to list its files, each with its own result, and no file says that another
+  file's row holds its title any more. Search finds a row by its name or by a file's name, and Retry
+  runs the task again on every file of the series or season. The chips, the progress bar, the Task
+  Dashboard, and the task results list count these runs in their seasons or titles, as "12 title
+  folders renamed", and a canceled run names the seasons or titles it never reached. Runs from before this version keep listing their files. A chip with no
+  rows is hidden in every window size, except All and the chip being viewed. The `/api/v1` job adds
+  `unit`, which says whether a run reports by file, season, or title, and `unitCounts`, its counts of
+  seasons or titles, and `counts` stays a count of files.
 - **UI — The update reminder's link reads Read the Release Notes.** The link of the reminder that a
   newer Tabularr is available no longer names the website, because its tooltip already says which
   site opens in a new tab. A release with no notes still links Read the Changelog.
@@ -31,6 +47,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A task run lists each file once when the file left its path and came back.** After a
+  title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
+  listed the file's old record as skipped and the file again at the end of the list with its
+  result. The run now lists the file the library holds at that path, once, with its result.
 - **UI — The download box of the Updates section no longer touches the card's top edge.** While an
   update downloads and once it is downloaded, the box at the top of the Updates card sits as far
   from the card's top edge as from its sides.

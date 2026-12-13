@@ -1,0 +1,172 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Batch\Processors;
+
+use App\Core\Utils\ResultHandler;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Execution\History\JobReportUnitRepository;
+use App\Tasks\Execution\History\OutcomeTally;
+use App\Tasks\Execution\History\ReportUnitState;
+use App\Tasks\Execution\History\TaskMonitorTab;
+
+/**
+ * Follows the seasons or titles of one run that reports by one, and writes and announces each
+ * unit's row when its state or its counts change: when its first file starts and when its last
+ * file ends, never once for each file.
+ *
+ * The item processor tells it which files start and in which tab each file ends, and a task tells
+ * it its report for a unit through {@see AbstractBatchProcessor::reportUnit()}. A run
+ * that reports by file, or has no job, gets {@see none()}, which does nothing. Built per run.
+ */
+class ReportUnitTracker
+{
+    /** @var array<int, OutcomeTally> each unit's files by the tab they ended in, by unit row id */
+    private array $tallies = [];
+
+    /** @var array<int, int> how many files each unit holds, by unit row id */
+    private readonly array $sizes;
+
+    /** @var array<int, true> the units whose first file started */
+    private array $started = [];
+
+    /** @var array<int, true> the units whose last file ended */
+    private array $resolved = [];
+
+    /** @var array<int, FileReport> the task's report for each unit it gave one */
+    private array $reports = [];
+
+    /** How many of the run's units ended in each tab. */
+    private OutcomeTally $runTally;
+
+    /**
+     * @param array<string, int> $unitOf each file's unit row id, by the path the run found it at
+     * @param array<int, string> $keyOf each unit's key, by its row id
+     */
+    public function __construct(
+        private readonly array $unitOf,
+        private readonly array $keyOf,
+        private readonly int $jobId,
+        private readonly ?JobReportUnitRepository $repository = null,
+        private readonly ?MercurePublisher $publisher = null,
+        private readonly ?ResultHandler $resultHandler = null,
+    ) {
+        $sizes = [];
+        foreach ($unitOf as $unitId) {
+            $sizes[$unitId] = ($sizes[$unitId] ?? 0) + 1;
+        }
+        $this->sizes = $sizes;
+        $this->runTally = new OutcomeTally();
+    }
+
+    /** How many of the run's units ended in each tab, with those it never reached pending. */
+    public function tally(): OutcomeTally
+    {
+        return $this->runTally->plus(null, count($this->sizes) - count($this->resolved));
+    }
+
+    /** A tracker for a run with no units, which does nothing. */
+    public static function none(): self
+    {
+        return new self([], [], 0);
+    }
+
+    /** Whether the run reports by season or title. */
+    public function tracksUnits(): bool
+    {
+        return $this->unitOf !== [];
+    }
+
+    /** The unit row id of a file of the run, or null for a file in no unit. */
+    public function unitOf(string $path): ?int
+    {
+        return $this->unitOf[$path] ?? null;
+    }
+
+    /** The key of a unit row, as its title folder, or its title folder and season, or '' for none. */
+    public function keyOf(int $unitId): string
+    {
+        return $this->keyOf[$unitId] ?? '';
+    }
+
+    /**
+     * Marks the units of these files as in flight, the first time one of their files starts.
+     *
+     * @param list<string> $paths
+     */
+    public function start(array $paths): void
+    {
+        foreach ($paths as $path) {
+            $unitId = $this->unitOf[$path] ?? null;
+            if ($unitId === null || isset($this->started[$unitId])) {
+                continue;
+            }
+            $this->started[$unitId] = true;
+            $this->write($unitId, ReportUnitState::Processing, (new OutcomeTally())->plus(null, $this->sizes[$unitId] ?? 0));
+        }
+    }
+
+    /** Keeps the task's report for the unit of `$path`, which the unit's row shows once the unit ends. */
+    public function report(string $path, FileReport $report): void
+    {
+        $unitId = $this->unitOf[$path] ?? null;
+        if ($unitId !== null) {
+            $this->reports[$unitId] = $report;
+        }
+    }
+
+    /** Counts one file of a unit as ended in `$tab`, and writes the unit once its last file ends. */
+    public function settle(string $path, TaskMonitorTab $tab): void
+    {
+        $unitId = $this->unitOf[$path] ?? null;
+        if ($unitId === null || isset($this->resolved[$unitId])) {
+            return;
+        }
+        $this->started[$unitId] = true;
+        $tally = ($this->tallies[$unitId] ?? new OutcomeTally())->plus($tab);
+        $this->tallies[$unitId] = $tally;
+        if ($tally->resolved() >= ($this->sizes[$unitId] ?? 0)) {
+            $this->resolve($unitId, $tally);
+        }
+    }
+
+    /**
+     * Ends every unit that started and has files the run never settled, as a file whose item could
+     * not be made leaves it, with those files counted as skipped. A unit that never started stays
+     * queued for the sweep that ends the run.
+     */
+    public function finish(): void
+    {
+        foreach (array_keys($this->started) as $unitId) {
+            if (isset($this->resolved[$unitId])) {
+                continue;
+            }
+            $tally = $this->tallies[$unitId] ?? new OutcomeTally();
+            $missing = ($this->sizes[$unitId] ?? 0) - $tally->resolved();
+            $this->resolve($unitId, $missing > 0 ? $tally->plus(TaskMonitorTab::Skipped, $missing) : $tally);
+        }
+    }
+
+    private function resolve(int $unitId, OutcomeTally $tally): void
+    {
+        $this->resolved[$unitId] = true;
+        $state = ReportUnitState::worstOf($tally);
+        $this->runTally = $this->runTally->plus($state->tab());
+        $this->write($unitId, $state, $tally, $this->reports[$unitId] ?? null);
+        unset($this->tallies[$unitId], $this->reports[$unitId]);
+    }
+
+    private function write(int $unitId, ReportUnitState $state, OutcomeTally $tally, ?FileReport $report = null): void
+    {
+        if ($this->jobId < 1 || $this->repository === null || $this->resultHandler === null) {
+            return;
+        }
+        $this->repository->writeUnit($this->jobId, $unitId, $state, $tally, $report?->toJson())->log($this->resultHandler, __METHOD__);
+        if ($state->isResolved()) {
+            $this->repository->refreshJobCounts($this->jobId)->log($this->resultHandler, __METHOD__);
+        }
+        $this->publisher?->publishUnitUpdated($this->jobId, $unitId, strtolower($state->name))->log($this->resultHandler, __METHOD__);
+    }
+}

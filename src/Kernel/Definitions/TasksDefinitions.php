@@ -144,10 +144,12 @@ final class TasksDefinitions
             // Cancel and the reconciler remove the unfinished outputs of a worker that ended, which
             // the parameter is optional for only so that a test of something else may leave it out.
             TaskJobLifecycleRepository::class                 => autowire()
-                ->constructorParameter('endedOutputs', get(EndedOutputTemps::class)),
+                ->constructorParameter('endedOutputs', get(EndedOutputTemps::class))
+                ->constructorParameter('reportUnits', get(\App\Tasks\Execution\History\JobReportUnitRepository::class)),
             TaskClassScanner::class                           => autowire(),
             CliTaskCatalog::class                             => autowire(),
-            BatchProcessorFactory::class                      => autowire(),
+            BatchProcessorFactory::class                      => autowire()
+                ->constructorParameter('reportUnits', get(\App\Tasks\Batch\Processors\ReportUnits::class)),
             OutputFileReconciler::class => autowire()
                 ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class)),
             DiscoveredFilesRecorder::class                    => autowire(),

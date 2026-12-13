@@ -23,6 +23,7 @@ use App\Library\References\ReferenceDirectory;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\History\BlockedFileCounts;
+use App\Tasks\Execution\History\JobReportUnitRepository;
 use App\Tasks\Execution\History\JobSettingsRepository;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Execution\History\TaskMonitorTab;
@@ -119,6 +120,7 @@ class TaskPartialsController
         private readonly TaskResultRepository      $taskResults,
         private readonly TaskTargetNotices         $targetNotices,
         private readonly TaskQueueRepository       $taskQueueRepository,
+        private readonly ?JobReportUnitRepository  $reportUnits = null,
     ) {}
 
     /** Renders each task's newest result run with its earlier runs folded underneath. */
@@ -148,13 +150,14 @@ class TaskPartialsController
                 'task_key'     => $taskKey,
                 'label'       => $definition !== null ? $definition->getLabel() : ($taskKey !== '' ? $this->taskRegistry->nameOf($taskKey) : 'Task'),
                 'icon'        => $definition !== null ? $definition->getIcon() : Icon::Tasks->glyph(),
-                'found'       => $job->resultMatched,
+                // A run that reports by season or title counts the seasons or titles it found.
+                'found'       => $job->inReportedUnits()->resultMatched,
                 'found_word'  => $resultSnapshot->wording->changed,
                 'none_word'   => $resultSnapshot->wording->noneClause(),
                 'is_finder'   => $resultSnapshot->profile === TaskResultProfile::Finder,
                 'scope'       => TaskRunScope::summary($job, $libraries),
                 'scope_labels' => TaskRunScope::labels($job, $libraries),
-                'total'       => $job->resultTotal,
+                'total'       => $job->inReportedUnits()->resultTotal,
                 'finished_at' => $job->finishedAt ?? '',
             ];
             if (isset($jobs[$taskKey])) {
@@ -1014,11 +1017,14 @@ class TaskPartialsController
             return Response::html($this->viewRenderer->render('partials/task-monitor-modal.php', $data));
         }
 
-        $countsResult = $this->taskFileHistoryRepository->getTabCountsForJob($id, $definition?->getClassName() ?? '')->log($this->resultHandler, __METHOD__);
-
         $data['mercureUrl'] = $this->mercureSettings->subscribeUrl([MercureTopics::task($id), MercureTopics::taskFiles($id), MercureTopics::tasks(), MercureTopics::mem()]);
-        $tabCounts = $countsResult->isSuccess() ? $countsResult->getValue() : [];
-        $data['tabCounts'] = $job !== null ? $this->countsAfterRetention($job, $tabCounts)[0] : $tabCounts;
+        if ($job !== null && $job->reportUnit->groupsFiles()) {
+            $data['tabCounts'] = $this->unitTabCounts($job);
+        } else {
+            $countsResult = $this->taskFileHistoryRepository->getTabCountsForJob($id, $definition?->getClassName() ?? '')->log($this->resultHandler, __METHOD__);
+            $tabCounts = $countsResult->isSuccess() ? $countsResult->getValue() : [];
+            $data['tabCounts'] = $job !== null ? $this->countsAfterRetention($job, $tabCounts)[0] : $tabCounts;
+        }
         $data['notReached'] = $this->notReachedOf($job);
 
         return Response::html($this->viewRenderer->render('partials/task-monitor-modal.php', $data));
@@ -1054,15 +1060,25 @@ class TaskPartialsController
         $job = $jobResult->getValue();
 
         $definition = $this->taskRegistry->get($job->taskKey);
-        $followMediaFileId = $request->getIntQuery('follow_live', 0) === 1 && JobLifecycle::isUnfinishedStatus($job->status)
+        $reportUnits = $this->reportUnits;
+        $byUnit = $reportUnits !== null && $job->reportUnit->groupsFiles();
+        $followMediaFileId = !$byUnit && $request->getIntQuery('follow_live', 0) === 1 && JobLifecycle::isUnfinishedStatus($job->status)
             ? ($job->currentMediaFileId ?? 0)
             : 0;
-        $filesResult = $this->taskFileHistoryRepository->getFileHistoryPageForJob($id, $page, $pageSize, $query, $tab, $followMediaFileId, $definition?->getClassName() ?? '')
-            ->log($this->resultHandler, __METHOD__);
+        // A run that reports by season or title lists its units, each with the files of the units
+        // the reader opened, which the pull names, so a live pull keeps them open.
+        $units = [];
+        if ($reportUnits !== null && $byUnit) {
+            $filesResult = $reportUnits->unitPage($id, $page, $pageSize, $query, $tab)->log($this->resultHandler, __METHOD__);
+            $units = $this->unitRows($job, $filesResult->isSuccess() ? $filesResult->getValue()['rows'] : [], self::openUnits($request->getStringQuery('open', '')), $definition?->getClassName() ?? '');
+        } else {
+            $filesResult = $this->taskFileHistoryRepository->getFileHistoryPageForJob($id, $page, $pageSize, $query, $tab, $followMediaFileId, $definition?->getClassName() ?? '')
+                ->log($this->resultHandler, __METHOD__);
+        }
 
         $filesPayload = $filesResult->isSuccess() ? $filesResult->getValue() : [];
         /** @var array<int, array<string, mixed>> $files */
-        $files = is_array($filesPayload['rows'] ?? null) ? $filesPayload['rows'] : [];
+        $files = !$byUnit && is_array($filesPayload['rows'] ?? null) ? $filesPayload['rows'] : [];
         $paging = [
             'page'        => Cast::toInt($filesPayload['page'] ?? $page),
             'page_size'   => Cast::toInt($filesPayload['page_size'] ?? $pageSize),
@@ -1071,9 +1087,13 @@ class TaskPartialsController
             'q'           => $query,
         ];
 
-        $countsResult = $this->taskFileHistoryRepository->getTabCountsForJob($id, $definition?->getClassName() ?? '')->log($this->resultHandler, __METHOD__);
-
-        [$tabCounts, $noopsClearedDays] = $this->countsAfterRetention($job, $countsResult->isSuccess() ? $countsResult->getValue() : []);
+        if ($byUnit) {
+            $tabCounts = $this->unitTabCounts($job);
+            $noopsClearedDays = 0;
+        } else {
+            $countsResult = $this->taskFileHistoryRepository->getTabCountsForJob($id, $definition?->getClassName() ?? '')->log($this->resultHandler, __METHOD__);
+            [$tabCounts, $noopsClearedDays] = $this->countsAfterRetention($job, $countsResult->isSuccess() ? $countsResult->getValue() : []);
+        }
 
         // The failures box groups by cause, which only a run with failures pays for.
         $failureGroups = [];
@@ -1103,6 +1123,7 @@ class TaskPartialsController
             'jobId'         => $id,
             'job'           => $job,
             'files'         => $files,
+            'units'         => $units,
             'paging'        => $paging,
             'tabCounts'     => $tabCounts,
             'failureGroups' => $failureGroups,
@@ -1186,6 +1207,62 @@ class TaskPartialsController
     }
 
     /**
+     * The count of a season or title run's units behind each tab, from its unit rows, or from the
+     * counts its job keeps once the rows are pruned.
+     *
+     * @return array<string, int>
+     */
+    private function unitTabCounts(TaskJob $job): array
+    {
+        $counts = $this->reportUnits?->tabCounts($job->id)->log($this->resultHandler, __METHOD__);
+        $listed = $counts !== null && $counts->isSuccess() ? $counts->getValue() : [];
+
+        return ($listed[TaskMonitorTab::All->value] ?? 0) > 0 ? $listed : $job->unitCounts->tabCounts();
+    }
+
+    /**
+     * The ids of the unit rows the reader opened, from the pull's `open`, as "12,15".
+     *
+     * @return list<int>
+     */
+    private static function openUnits(string $open): array
+    {
+        $ids = array_map(Cast::toInt(...), explode(',', $open));
+
+        return array_slice(array_values(array_unique(array_filter($ids, static fn(int $id): bool => $id > 0))), 0, SettingsRegistry::TASK_MONITOR_FILES_MAX_PAGE_SIZE);
+    }
+
+    /**
+     * A page of unit rows with their decoded counts and report, and the files of each unit the
+     * reader opened, decorated as the file rows of a file run are.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @param list<int> $open
+     * @return list<array<string, mixed>>
+     */
+    private function unitRows(TaskJob $job, array $rows, array $open, string $taskClass): array
+    {
+        $units = [];
+        foreach ($rows as $row) {
+            $unitId = Cast::toInt($row['id'] ?? 0);
+            $row['open'] = in_array($unitId, $open, true);
+            $row['files'] = [];
+            if ($row['open']) {
+                $files = $this->taskFileHistoryRepository->getFileHistoryPageForJob($job->id, 1, SettingsRegistry::TASK_MONITOR_FILES_MAX_PAGE_SIZE, '', TaskMonitorTab::All, 0, $taskClass, $unitId)
+                    ->log($this->resultHandler, __METHOD__);
+                $fileRows = $files->isSuccess() ? $files->getValue()['rows'] : [];
+                /** @var array<int, array<string, mixed>> $fileRows */
+                $this->decorateRows($fileRows);
+                $row['files'] = $fileRows;
+                $row['file_total'] = $files->isSuccess() ? Cast::toInt($files->getValue()['total'] ?? 0) : 0;
+            }
+            $units[] = $row;
+        }
+
+        return $units;
+    }
+
+    /**
      * The run's tab counts, read from the job's own counts for the files the no-op prune
      * cleared, with the days after which it cleared them, or 0 when it has not.
      *
@@ -1202,16 +1279,21 @@ class TaskPartialsController
     }
 
     /**
-     * How many files a canceled run never reached, which the progress band leaves out of the files
-     * it counts as done and names on their own. Any other run, and a failed read, count none, so
-     * no other monitor pays for the read.
+     * How many files a canceled run never reached, or seasons or titles in a run that reports by
+     * them, which the progress band leaves out of what it counts as done and names on their own. Any
+     * other run, and a failed read, count none, so no other monitor pays for the read.
      */
     private function notReachedOf(?TaskJob $job): int
     {
         if ($job === null || $job->status !== JobLifecycle::Canceled->value) {
             return 0;
         }
-        $count = $this->taskFileHistoryRepository->notReachedCountForJob($job->id)->log($this->resultHandler, __METHOD__);
+        if ($job->reportUnit->groupsFiles() && $this->reportUnits === null) {
+            return 0;
+        }
+        $count = $job->reportUnit->groupsFiles() && $this->reportUnits !== null
+            ? $this->reportUnits->notReachedCount($job->id)->log($this->resultHandler, __METHOD__)
+            : $this->taskFileHistoryRepository->notReachedCountForJob($job->id)->log($this->resultHandler, __METHOD__);
 
         return $count->isSuccess() ? $count->getValue() : 0;
     }

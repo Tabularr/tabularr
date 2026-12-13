@@ -140,8 +140,8 @@ Data lands in two places, with different lifetimes:
   purge deletes them before the file. A staged output names no file that way, because it
   finds its original by path and waits through a purge.
 - runtime.db holds the per-run bulk: the file list, the reasons, the detail rows, Finder
-  groups, and logs. [TASK_FILE_REPORTS.md](TASK_FILE_REPORTS.md) describes those tables and
-  how long each lives.
+  groups, the unit rows of a run that reports by season or title, and logs.
+  [TASK_FILE_REPORTS.md](TASK_FILE_REPORTS.md) describes those tables and how long each lives.
 
 [Settings storage](CODING_STANDARDS.md#settings-storage--one-owner-per-key) says which of
 those is pruned and which is durable by design.
@@ -1787,6 +1787,14 @@ to a script too, except that a script cannot declare `stagesOutput`.
    record or a sidecar, `Finder` with `resultWords` for a finder, and `Inspection` only for a
    task that writes nothing. Set `changeVerb` when "modified" would mislead, as on a copy,
    move, rename, convert, or extract.
+
+   A task whose work and verdict cover a whole season or title declares
+   `reportUnit: ReportUnit::Season` or `ReportUnit::Title`, and names its unit in the `noun` and
+   `nouns` of `resultWords`, as 'title folder'. The runner then gives each unit one row, raises a
+   smaller batch mode to the unit, and counts the run in units. The task gives each file its own
+   outcome, and the unit its report with `reportUnit()`. A task that only batches by title for
+   speed, as a media manager rename does, keeps `ReportUnit::File`.
+   [TASK_OUTCOMES.md](TASK_OUTCOMES.md) "Report units" holds the rules.
 3. Declare real options rather than baking numbers into the body, following the checklist in
    CODING_STANDARDS "Task options". Set `mutatesFiles: true` if it writes, renames, or
    deletes the file in place, and have its `processItem()` call `claimFileForMutation()` once

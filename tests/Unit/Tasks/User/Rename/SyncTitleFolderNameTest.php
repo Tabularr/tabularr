@@ -30,6 +30,7 @@ use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
+use App\Tasks\Batch\Processors\ReportUnitTracker;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\MetadataChangeKind;
@@ -167,7 +168,7 @@ final class SyncTitleFolderNameTest extends TestCase
         $outcome = $this->requestedRename($broadcaster, true);
 
         self::assertTrue($outcome->changed);
-        self::assertSame('The media servers were not asked to scan the new folder. Main command 9 (MoveSeries) ended as failed.', $outcome->report?->details[0]->text);
+        self::assertSame('The media servers were not asked to scan the new folder. Main command 9 (MoveSeries) ended as failed.', self::texts($this->unitReport)[0] ?? null);
     }
 
     /** Sonarr and Radarr finish a move they could not make and put the old path back, so the disk decides. */
@@ -181,7 +182,7 @@ final class SyncTitleFolderNameTest extends TestCase
 
         $outcome = $this->requestedRename($broadcaster, true);
 
-        self::assertSame('The media servers were not asked to scan the new folder. The media manager finished, and the folder is not at its new path.', $outcome->report?->details[0]->text);
+        self::assertSame('The media servers were not asked to scan the new folder. The media manager finished, and the folder is not at its new path.', self::texts($this->unitReport)[0] ?? null);
     }
 
     /** A wait costs the run time, so it is spent only on a server that takes this app's changes. */
@@ -211,6 +212,30 @@ final class SyncTitleFolderNameTest extends TestCase
         self::assertSame([], self::texts($outcome->report));
     }
 
+    /** The task's report for the title, which the title's row in the task monitor shows. */
+    private ?FileReport $unitReport = null;
+
+    /** Hands the batch a tracker of one unit holding its files, which keeps the task's report for it. */
+    private function trackUnit(BatchContext $batch): void
+    {
+        $paths = array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch->getTaskRunFiles());
+        $batch->setUnitTracker(new class (array_fill_keys($paths, 1), function (FileReport $report): void {
+            $this->unitReport = $report;
+        }) extends ReportUnitTracker {
+            /** @param array<string, int> $unitOf */
+            public function __construct(array $unitOf, private readonly \Closure $sink)
+            {
+                parent::__construct($unitOf, [1 => 'unit'], 0);
+            }
+
+            #[\Override]
+            public function report(string $path, FileReport $report): void
+            {
+                ($this->sink)($report);
+            }
+        });
+    }
+
     private function requestedRename(
         LibraryChangeBroadcaster $broadcaster,
         bool $ask,
@@ -223,6 +248,7 @@ final class SyncTitleFolderNameTest extends TestCase
         ));
         $file = new TaskRunFile($titlePath . '/S01/e01.mkv');
         $batch = new BatchContext([$file]);
+        $this->trackUnit($batch);
         $this->processor($broadcaster, $ask)->processBatch($batch);
         $outcome = $batch->getOutcome($file);
         self::assertNotNull($outcome);
@@ -294,31 +320,39 @@ final class SyncTitleFolderNameTest extends TestCase
         $this->remoteRenameWait->method('untilSeen')->willReturn(true);
         $task = $this->processor($broadcaster, true, $path === 'dry', $path === 'owner' ? null : 'sonarr');
         $batch = new BatchContext([$first, $second]);
+        $this->trackUnit($batch);
         $task->processBatch($batch);
-        $other = $batch->getOutcome($second);
-        self::assertTrue($other?->isEvaluated());
-        self::assertSame([false, false, 'The title is listed on the row of its first file', []], [$other->changed, $other->wouldChange, $other->report?->summary, $other->metadataChanges], 'the title is asked once, so its other files repeat no request');
-        foreach ([$first] as $file) {
+
+        // The title's row carries the one request's report, named by the title folder.
+        $unit = $this->unitReport;
+        self::assertNotNull($unit);
+        self::assertSame($summary, $unit->summary);
+        self::assertSame($path === 'outside' ? '' : 'Show', $unit->subject, 'the row names the title folder');
+        self::assertSame(in_array($path, ['asked', 'dry'], true) ? [RenameReport::NEW_NAME => 'New Folder'] : [], self::tags($unit));
+        if ($path === 'failed') {
+            self::assertSame($summary, \App\Tasks\Batch\Results\FileReport::failure(Result::commandFailure($summary)->withCause($renamed))->summary);
+            self::assertSame("Main\nrequest refused /private/Show", self::texts($unit)[0]);
+            self::assertStringNotContainsString('/private', $summary);
+        }
+        if ($path === 'copy') {
+            self::assertSame('Sonarr holds series 5 at "/media/Other/Show", which is another folder than "/media/Show".', self::texts($unit)[0]);
+        }
+
+        // Each file carries the title's outcome, says what became of it, and keeps the request in
+        // its history, which a changed file needs as its evidence.
+        $fileSummary = match ($path) {
+            'asked' => 'Moves with the title folder',
+            'dry' => 'Would move with the title folder',
+            default => $summary,
+        };
+        foreach ([$first, $second] as $file) {
             $outcome = $batch->getOutcome($file);
             self::assertNotNull($outcome);
             self::assertSame(in_array($path, ['asked', 'dry', 'unchanged', 'already requested'], true), $outcome->isEvaluated());
             self::assertSame($path === 'failed', $outcome->isFailed());
             self::assertSame(in_array($path, ['owner', 'outside', 'kind', 'copy'], true), $outcome->isSkipped());
             self::assertSame([$path === 'asked', $path === 'dry', false], [$outcome->changed, $outcome->wouldChange, $outcome->matched]);
-            self::assertSame($summary, $outcome->report?->summary);
-            self::assertSame($path === 'outside' ? '' : 'Show', $outcome->report->subject, 'the row names the title folder, not the first file');
-            self::assertSame(
-                in_array($path, ['asked', 'dry'], true) ? [RenameReport::NEW_NAME => 'New Folder'] : [],
-                self::tags($outcome->report),
-            );
-            if ($path === 'failed') {
-                self::assertSame($summary, \App\Tasks\Batch\Results\FileReport::failure(Result::commandFailure($summary)->withCause($renamed))->summary);
-                self::assertSame("Main\nrequest refused /private/Show", self::texts($outcome->report)[0]);
-                self::assertStringNotContainsString('/private', $summary);
-            }
-            if ($path === 'copy') {
-                self::assertSame('Sonarr holds series 5 at "/media/Other/Show", which is another folder than "/media/Show".', self::texts($outcome->report)[0]);
-            }
+            self::assertSame($fileSummary, $outcome->report?->summary);
             if ($path === 'asked') {
                 self::assertSame(MetadataChangeKind::MediaManagerTitlePathUpdated, $outcome->metadataChanges[0]->kind);
                 self::assertSame('New Folder', $outcome->metadataChanges[0]->detail);
@@ -382,6 +416,7 @@ final class SyncTitleFolderNameTest extends TestCase
         $first = new TaskRunFile('/media/Series/' . $folder . '/S01/E01.mkv');
         $second = new TaskRunFile('/media/Series/' . $folder . '/S01/E02.mkv');
         $batch = new BatchContext([$first, $second]);
+        $this->trackUnit($batch);
 
         $this->processor($broadcaster, true)->processBatch($batch);
 
@@ -391,9 +426,9 @@ final class SyncTitleFolderNameTest extends TestCase
         self::assertSame([
             sprintf('Main holds %s, tvdb-%s, and the folder names %s, tvdb-%s', $heldTitle, $managerId, $idTitle, $folderId),
             $fix,
-        ], self::texts($outcome->report));
+        ], self::texts($this->unitReport));
         self::assertSame([], $outcome->metadataChanges);
-        self::assertSame('The title is listed on the row of its first file', $batch->getOutcome($second)?->report?->summary);
+        self::assertSame('Main holds the wrong title for this folder', $batch->getOutcome($second)?->report?->summary);
     }
 
     /**

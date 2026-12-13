@@ -31,7 +31,7 @@ The task reads the folder name Sonarr or Radarr would give the title today, and 
 
 <!-- task:summary 79c42c09 -->
 
-1. It works one title at a time and asks Sonarr or Radarr once for each title, however many of its files the run selected. The task monitor shows the title on one row, named after the title folder, with the new folder name when the folder is renamed. The title's other files read "The title is listed on the row of its first file". The run's summary counts title folders, as in "2 title folders would be renamed", rather than the files it read.
+1. It works one title at a time and asks Sonarr or Radarr once for each title, however many of its files the run selected. [The task monitor](/manual/tasks/task-monitor#seasons-and-titles) shows the title on one row, named after the title folder, with the new folder name when the folder is renamed. The row opens to list the title's files, and each file says that it moves with the title folder. The run's summary counts title folders, as in "2 title folders would be renamed", rather than the files it read.
 2. A folder that still has a name you kept on purpose in [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders), or a name that {task:180674e4} shortened, is skipped before Sonarr or Radarr is asked, unless *Rename Kept Folder Names* is on. A shortened folder's skip says that the task shortened it.
 3. It finds the Sonarr or Radarr connection whose root folder holds the title folder, and the title there.
 4. It asks Sonarr or Radarr which folder name they would give the title.

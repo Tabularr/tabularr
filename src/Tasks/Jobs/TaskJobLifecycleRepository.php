@@ -37,6 +37,7 @@ use App\Library\Scanner\Parallel\JobCancelRequests;
 use App\Tasks\Batch\Results\JobFileEffect;
 use App\Tasks\Execution\History\JobFileResult;
 use App\Tasks\Execution\History\JobListedFileRepository;
+use App\Tasks\Execution\History\JobReportUnitRepository;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
 use App\Tasks\Execution\Models\TaskRunSummary;
@@ -140,6 +141,8 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         ?StopRecord         $stopRecord = null,
         ?\Closure $probeTimeOf = null,
         private readonly ?EndedOutputTemps $endedOutputs = null,
+        /** The unit rows of a run that reports by season or title, which the end of a run settles too. */
+        private readonly ?JobReportUnitRepository $reportUnits = null,
     ) {
         $this->stopRecord = $stopRecord ?? StopRecord::forThisInstall();
         $this->probeTimeOf = $probeTimeOf ?? ProcessProbeTime::forOneCheck(...);
@@ -913,7 +916,17 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     {
         $canceled = $terminalStatus === JobLifecycle::Canceled->value;
 
-        return $this->jobListedFiles->resolveUnreached($jobId, $canceled ? JobListedFileRepository::CANCELED_REASON : null);
+        $swept = $this->jobListedFiles->resolveUnreached($jobId, $canceled ? JobListedFileRepository::CANCELED_REASON : null);
+        // A season or title the run never reached, or left in flight, takes the state of its
+        // files once they are swept, and the job counts its units again.
+        if ($swept->isSuccess() && $this->reportUnits !== null) {
+            $settled = $this->reportUnits->settleUnfinished($jobId);
+            if ($settled->isFailure()) {
+                $this->logger->warning(sprintf('Could not settle the unfinished units of task run #%d: %s', $jobId, $settled->getMessage()), LogCategory::forClass(self::class));
+            }
+        }
+
+        return $swept;
     }
 
     /**

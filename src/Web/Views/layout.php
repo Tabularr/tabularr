@@ -1157,6 +1157,7 @@ foreach ($mods as $m) {
             TASK_JOBS_MUTATED: <?= ViewEscape::jsonScript(MercureEvents::TASK_JOBS_MUTATED) ?>,
             TASK_WORKER: <?= ViewEscape::jsonScript(MercureEvents::TASK_WORKER) ?>,
             TASK_FILE_UPDATED: <?= ViewEscape::jsonScript(MercureEvents::TASK_FILE_UPDATED) ?>,
+            TASK_UNIT_UPDATED: <?= ViewEscape::jsonScript(MercureEvents::TASK_UNIT_UPDATED) ?>,
             TASK_FILES_DISCOVERED: <?= ViewEscape::jsonScript(MercureEvents::TASK_FILES_DISCOVERED) ?>,
             FILE_SCANNING: <?= ViewEscape::jsonScript(MercureEvents::FILE_SCANNING) ?>,
             ROW_MUTATION: <?= ViewEscape::jsonScript(MercureEvents::ROW_MUTATION) ?>,

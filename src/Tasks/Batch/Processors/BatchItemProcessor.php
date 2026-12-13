@@ -61,6 +61,8 @@ use App\Tasks\Batch\Results\MediaMutationKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\SettledFile;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Execution\History\JobFileState;
+use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\History\TaskRunHistory;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
@@ -174,6 +176,9 @@ class BatchItemProcessor
 
     private readonly ?Task $task;
 
+    /** The seasons or titles of a run that reports by one, which each file's end is counted toward. */
+    private ?ReportUnitTracker $unitTracker = null;
+
     /** Whether the run's task declares {@see Task::$leavesDiscTreesWhole}, false without the attribute. */
     private readonly bool $leavesDiscTreesWhole;
 
@@ -224,8 +229,10 @@ class BatchItemProcessor
         ?HoldingShare $holdingShare = null,
         /** The check of a file's Detailed MediaInfo before a task acts on it, or null for a processor built without one. */
         private readonly ?DetailedMediaInfoCheck $detailedMediaInfoCheck = null,
+        ?ReportUnitTracker $unitTracker = null,
     ) {
         $this->holdingShare = $holdingShare;
+        $this->unitTracker = $unitTracker;
         $attributes = (new \ReflectionClass($processorInterface))->getAttributes(Task::class);
         $task = $attributes !== [] ? $attributes[0]->newInstance() : null;
         $this->task = $task;
@@ -264,6 +271,8 @@ class BatchItemProcessor
     public function processBatchPaths(array $paths, string $mode, string $label, array $meta = []): void
     {
         $this->logger->verbose('Processing batch: ' . LogText::name($label));
+        // A unit's row reads in flight from the start of the batch that holds it.
+        $this->unitTracker()->start(array_values(array_map(strval(...), $paths)));
 
         $taskRunFiles = [];
         $skippedItems = [];
@@ -517,6 +526,8 @@ class BatchItemProcessor
         // and recordFileResult() reach the repository. It is null on a job-less run, and
         // recording is then a no-op.
         $batchContext->setResultRecorder($this->resultRecorder);
+        // Hand over the run's units so a task can give a season or title its report and values.
+        $batchContext->setUnitTracker($this->unitTracker());
         // Hand over the run's task-log presenter so the per-item loop can announce each
         // file with the File(n/m) banner.
         $batchContext->setPresenter($this->presenter);
@@ -847,6 +858,7 @@ class BatchItemProcessor
         $this->logger->verbose(['Skipping processed file.']);
         $this->groupTracker->markGroupFileDoneByPath($file);
         $this->processState->incrementTotalSkipped();
+        $this->unitTracker()->settle($file, TaskMonitorTab::Skipped);
         $this->deferredResolutionBuffer->add(new DeferredResolution(
             $mediaFileId,
             ItemResolution::Skipped->value,
@@ -961,6 +973,11 @@ class BatchItemProcessor
     private function persistUnbuilt(string $file, ItemResolution $resolution, FileReport $report, int $mediaFileId = 0): void
     {
         $reportJson = $report->toJson();
+        $this->unitTracker()->settle($file, match (true) {
+            $resolution === ItemResolution::Failed => TaskMonitorTab::Failed,
+            $this->leftLane($report) === 'blocked' => TaskMonitorTab::Blocked,
+            default                                => TaskMonitorTab::Skipped,
+        });
         if ($resolution === ItemResolution::Skipped && $this->leftLane($report) === 'blocked') {
             $this->processState->recordBlocked(true);
         }
@@ -1146,6 +1163,7 @@ class BatchItemProcessor
         }
         $status = $outcome->resolution->value;
         $reportJson = $this->withRowSubject($taskRunFile, $outcome->report)?->toJson();
+        $this->unitTracker()->settle($this->originalPathOf($taskRunFile), $this->tabOf($outcome));
 
         // Count the resolution exactly once.
         match ($outcome->resolution) {
@@ -1460,6 +1478,12 @@ class BatchItemProcessor
         $taskRunFile->setItemDataValue('__file_log', '');
     }
 
+    /** The run's units, or a tracker that does nothing for a run built without them. */
+    private function unitTracker(): ReportUnitTracker
+    {
+        return $this->unitTracker ??= ReportUnitTracker::none();
+    }
+
     /** What the row lane shows for an outcome, a file the task could not work on apart from one that needed nothing. */
     private function laneOf(ProcessOutcome $outcome): string
     {
@@ -1474,6 +1498,30 @@ class BatchItemProcessor
     private function leftLane(?FileReport $report): string
     {
         return $report !== null && BlockedReasons::contain($this->processorInterface::class, $report->summary) ? 'blocked' : 'unchanged';
+    }
+
+    /**
+     * The task monitor tab a file with this outcome lands in, as the run's file list reads its
+     * state, its deferral and its reason, which its unit's row counts it under.
+     */
+    private function tabOf(ProcessOutcome $outcome): TaskMonitorTab
+    {
+        if ($outcome->isFailed()) {
+            return TaskMonitorTab::Failed;
+        }
+        if ($outcome->isDeferred()) {
+            return TaskMonitorTab::Deferred;
+        }
+        $blocked = $this->laneOf($outcome) === 'blocked';
+        if ($outcome->isSkipped()) {
+            return $blocked ? TaskMonitorTab::Blocked : TaskMonitorTab::Skipped;
+        }
+
+        return match (JobFileState::fromResult($outcome->resolution->value, JobFileEffect::fromOutcome($outcome), $outcome->matched)) {
+            JobFileState::Staged  => TaskMonitorTab::Staged,
+            JobFileState::Changed => TaskMonitorTab::Changed,
+            default               => $blocked ? TaskMonitorTab::Blocked : TaskMonitorTab::Unchanged,
+        };
     }
 
     /** What the row says the run did to the file: the reason of a deferral, else the report's own sentence. */

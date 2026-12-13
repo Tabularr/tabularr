@@ -41,7 +41,7 @@ Sonarr and Radarr can write the title's number at TVDB or TMDB into its folder n
 
 <!-- task:summary cdcdeb71 -->
 
-1. It works one title at a time. The title's row sits on its first file, and its other files are counted as checked.
+1. It works one title at a time. In [the task monitor](/manual/tasks/task-monitor#seasons-and-titles) each title is one row, named after its folder, which opens to list the title's files, and each file carries the title's result.
 2. It finds the Sonarr or Radarr connection whose root folder holds the title folder, and the title there.
 3. It asks Sonarr or Radarr which folder name they would give the title, the same way [Rename Title Folders to Match Media Manager](/manual/rename-tasks/rename-title-folders-to-match-media-manager) does.
 4. When the ID in the folder's name differs from the title Sonarr or Radarr holds, it looks that ID up too. If the folder's own ID names a different live title, the row is Wrong title held. If the lookup finds nothing, the provider deleted the ID, and if it finds the title under another ID, the provider replaced it, so those rows are ID changed.

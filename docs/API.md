@@ -294,7 +294,10 @@ A request that starts work answers `202` with the job under `data` and its URL i
 `Location`, such as `/api/v1/jobs/812`, and never waits for the work. That covers a launch,
 a retry, a scan, a rescan, a trash, and a restore. `GET /api/v1/jobs/812` then reports its
 `status`, `percent`, `counts`, `errorMessage`, and `finishedAt`. A launch the engine skips,
-such as the same task already running for that path, answers `409` `conflict`.
+such as the same task already running for that path, answers `409` `conflict`. `counts` always
+counts files. `unit` says whether the run reports by `file`, `season`, or `title`, which the task
+declares, and a run that reports by season or title adds `unitCounts`, its seasons or titles in
+each outcome, while `unitCounts` is null for a file run.
 
 A launch that runs worse than usual still answers `202`, with a sentence for each reason in a
 `warnings` list beside `data`. Today the one reason is a library whose first scan has not

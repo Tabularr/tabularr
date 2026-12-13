@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Core\Progress\StageSnapshot;
 use App\Core\Utils\Cast;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Jobs\TaskJob;
@@ -46,6 +47,9 @@ $jobId = Cast::toInt($jobId ?? 0);
 /** @var \App\Tasks\Jobs\TaskJob|array{} $job */
 $_job = $job ?? null;
 $job = $_job instanceof TaskJob ? $_job : null;
+// A run that reports by season or title finds a row by the unit's name or by any of its file names.
+$searchUnit = $job !== null ? $job->reportUnit : ReportUnit::File;
+$searchLabel = $searchUnit->groupsFiles() ? 'Search ' . $searchUnit->nouns() . ' and file names' : 'Search file names';
 $definition = is_array($definition ?? null) ? $definition : [];
 $mode = ($mode ?? null) instanceof TaskMonitorMode ? $mode : TaskMonitorMode::Files;
 $snapshot = ($snapshot ?? null) instanceof StageSnapshot ? $snapshot : StageSnapshot::empty();
@@ -160,8 +164,8 @@ $percent = $job !== null ? max(0, min(100, $job->percent)) : 0;
                                        class="search-field-input"
                                        id="tmf-search-input"
                                        name="q"
-                                       aria-label="Search file names"
-                                       placeholder="Search file names…"
+                                       aria-label="<?= ViewEscape::escape($searchLabel) ?>"
+                                       placeholder="<?= ViewEscape::escape($searchLabel) ?>…"
                                        autocomplete="off"
                                        data-action-input="task-monitor.search">
                             <?= SearchField::close() ?>

@@ -14,8 +14,10 @@ use App\Web\Presenters\ViewEscape;
  *
  * The shell renders them once, and every pull of `/files` sends them again out of band
  * with fresh counts and the tab that pull was for. A tab that does not apply to the task,
- * such as Changed on a read-only inspection, is left out, and so are Staged, Deferred, and
- * Blocked for a run that has no such file. In a narrow window every other tab with no file is hidden too.
+ * such as Changed on a read-only inspection, is left out, and so is every tab with no row, at
+ * every window size, except All and the tab being viewed, because a chip with no row filters
+ * nothing and takes room the switches beside the chips need. The counts are a season or title
+ * run's units, and a file run's files.
  *
  * @param TaskMonitorTab|null $tab The tab the list shows.
  * @param array<string, int> $tabCounts Keyed by TaskMonitorTab value.
@@ -41,12 +43,12 @@ $wording = TaskResultWording::fromDefinitionArray($definition);
         $label = $candidate->label($profile, $wording, $dryRun);
         $isCurrent = $candidate === $tab;
         $isEmpty = !$isCurrent && $candidate !== TaskMonitorTab::All && ($tabCounts[$candidate->value] ?? 0) === 0;
-        if ($label === null || ($isEmpty && in_array($candidate, [TaskMonitorTab::Staged, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked], true))) {
+        if ($label === null || $isEmpty) {
             continue;
         }
         ?>
         <button type="button"
-                class="chip<?= $isCurrent ? ' is-active' : '' ?><?= $isEmpty ? ' is-empty' : '' ?>"
+                class="chip<?= $isCurrent ? ' is-active' : '' ?>"
                 role="tab"
                 aria-selected="<?= $isCurrent ? 'true' : 'false' ?>"
                 data-action="task-monitor.set-tab"

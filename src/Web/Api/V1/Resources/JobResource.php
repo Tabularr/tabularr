@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Api\V1\Resources;
 
+use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Api\V1\Http\Timestamp;
@@ -14,6 +15,10 @@ use App\Web\Api\V1\Http\Timestamp;
  *
  * A scan whose launch named no kind runs the kind its task declares, so `scanGates` answers
  * that kind, as the scan itself and the task monitor read it.
+ *
+ * `counts` are always file counts. `unit` is what one row of the run's report stands for, `file`,
+ * `season` or `title`, and a season or title run adds `unitCounts`, how many of its units ended in
+ * each outcome, which a file run answers as null.
  */
 final class JobResource
 {
@@ -52,6 +57,8 @@ final class JobResource
                 'deferred'    => $job->resultDeferred,
                 'failed'      => $job->resultFailed,
             ],
+            'unit'              => $job->reportUnit->value,
+            'unitCounts'        => $job->reportUnit->groupsFiles() ? self::unitCounts($job) : null,
             'latestLogLine'     => $job->latestLogLine,
             'errorMessage'      => $job->errorMessage,
             'retryOfJobId'      => $job->retryOfJobId,
@@ -64,6 +71,24 @@ final class JobResource
             'canceledAt'        => Timestamp::fromDb($job->canceledAt),
             'reviewedAt'        => Timestamp::fromDb($job->reviewedAt),
             'updatedAt'         => Timestamp::fromDb($job->updatedAt),
+        ];
+    }
+
+    /** @return array<string, int> */
+    private static function unitCounts(TaskJob $job): array
+    {
+        $units = $job->unitCounts;
+
+        return [
+            'total'     => $units->total(),
+            'changed'   => $units->of(TaskMonitorTab::Changed),
+            'unchanged' => $units->of(TaskMonitorTab::Unchanged),
+            'staged'    => $units->of(TaskMonitorTab::Staged),
+            'skipped'   => $units->of(TaskMonitorTab::Skipped),
+            'deferred'  => $units->of(TaskMonitorTab::Deferred),
+            'blocked'   => $units->of(TaskMonitorTab::Blocked),
+            'failed'    => $units->of(TaskMonitorTab::Failed),
+            'pending'   => $units->pending(),
         ];
     }
 }

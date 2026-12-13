@@ -22,6 +22,8 @@ use App\MediaServer\Plexmatch\PlexmatchRunFactory;
 use App\MediaServer\Plexmatch\PlexmatchRunOptions;
 use App\MediaServer\Plexmatch\PlexmatchState;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\ReportUnit;
+use App\Tasks\Batch\Processors\ReportUnits;
 use App\Tasks\Batch\Results\MetadataChangeKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\Models\TaskResultProfile;
@@ -76,16 +78,24 @@ final class PlexmatchTasksTest extends TestCase
         self::assertSame(BatchMode::TITLE, $this->task()->getDefaultBatchMode());
     }
 
-    public function testARunTakesOneFileForEachSeriesAndKnowsThemAll(): void
+    /**
+     * A run takes every file it found and knows every series before its first file, and asks each
+     * series once, so every file of a series carries the series' outcome and each keeps the
+     * written file in its history, which a changed file needs as its evidence.
+     */
+    public function testARunAsksOnceForEachSeriesAndKnowsThemAll(): void
     {
         $task = $this->task();
 
-        self::assertSame(['/tv/A/S01E01.mkv', '/tv/B/S01E01.mkv', '/loose.mkv'], $task->narrowFoundFiles(['/tv/A/S01E01.mkv', '/tv/A/S01E02.mkv', '/tv/B/S01E01.mkv', '/loose.mkv']));
-        self::assertSucceeded($task->processItem(new TaskRunFile('/tv/A/S01E01.mkv')));
+        self::assertSame(['/tv/A/S01E01.mkv', '/tv/A/S01E02.mkv', '/tv/B/S01E01.mkv', '/loose.mkv'], $task->narrowFoundFiles(['/tv/A/S01E01.mkv', '/tv/A/S01E02.mkv', '/tv/B/S01E01.mkv', '/loose.mkv']));
+        $first = self::assertSucceeded($task->processItem(new TaskRunFile('/tv/A/S01E01.mkv')));
+        $second = self::assertSucceeded($task->processItem(new TaskRunFile('/tv/A/S01E02.mkv')));
         self::assertSucceeded($task->processItem(new TaskRunFile('/tv/B/S01E01.mkv')));
 
         self::assertSame(['/tv/A', '/tv/B'], $this->asked?->titlePaths);
-        self::assertSame(['A', ''], [$task->rowSubject('/tv/A/S01E01.mkv'), $task->rowSubject('/loose.mkv')], 'Each row names the series it stands for.');
+        self::assertSame([true, true], [$first->changed, $second->changed]);
+        self::assertSame([1, 1], [count($first->metadataChanges), count($second->metadataChanges)]);
+        self::assertSame(ReportUnit::Title, ReportUnits::of($task));
         self::assertSame([true, true, false, 'Write .plexmatch Files, before the change'], [$this->asked->saveWatchHistory, $this->asked->refresh, $this->asked->dryRun, $this->asked->reason]);
         self::assertSame(['write /tv/A', 'write /tv/B'], $this->calls);
 
@@ -227,7 +237,7 @@ final class PlexmatchTasksTest extends TestCase
     {
         $this->runScope = ['files' => ['/tv/A/S01E02.mkv', '/tv/A/S01E03.mkv']];
         $task = $this->task();
-        self::assertSame(['/tv/A/S01E02.mkv'], $task->narrowFoundFiles(['/tv/A/S01E02.mkv', '/tv/A/S01E03.mkv']));
+        self::assertSame(['/tv/A/S01E02.mkv', '/tv/A/S01E03.mkv'], $task->narrowFoundFiles(['/tv/A/S01E02.mkv', '/tv/A/S01E03.mkv']));
         self::assertSucceeded($task->processItem(new TaskRunFile('/tv/A/S01E02.mkv')));
         self::assertSame(['register /tv/A/S01E02.mkv', 'register /tv/A/S01E03.mkv', 'write /tv/A'], $this->calls);
 
@@ -241,7 +251,7 @@ final class PlexmatchTasksTest extends TestCase
     public function testWhatWasLeftInAFolderWithNoVideoIsDeleted(): void
     {
         $task = $this->remove();
-        self::assertSame(['/tv/A/S01E01.mkv', '/tv/Left/.plexmatch'], $task->narrowFoundFiles(['/tv/A/S01E01.mkv', '/tv/A/S01E02.mkv']));
+        self::assertSame(['/tv/A/S01E01.mkv', '/tv/A/S01E02.mkv', '/tv/Left/.plexmatch'], $task->narrowFoundFiles(['/tv/A/S01E01.mkv', '/tv/A/S01E02.mkv']));
         self::assertSame([null, ['/tv/A']], $this->lookedAmong, 'A run of everything looks everywhere.');
 
         self::assertNull($task->settlePath('/tv/A/S01E01.mkv'));

@@ -74,7 +74,8 @@ final class TitleFolderReportTest extends TestCase
         self::assertSame(BatchMode::TITLE, $this->task()->getDefaultBatchMode());
     }
 
-    public function testAnIdChangeIsTheTitlesRowOnItsFirstFile(): void
+    /** The title is compared once, and the title's row and each of its files carry the verdict and its values. */
+    public function testAnIdChangeIsTheTitlesVerdictOnEachOfItsFiles(): void
     {
         $this->servarr->expects(self::once())->method('suggestTitleDirectory')->with(self::TITLE)
             ->willReturn(self::suggestion('Receiver (2024) {tvdb-447826}', '447826'));
@@ -85,7 +86,7 @@ final class TitleFolderReportTest extends TestCase
         $row = $batch->getOutcome($first);
         self::assertTrue($row?->matched);
         self::assertSame('The folder names tvdb-447835, and Main holds tvdb-447826', $row->report?->summary);
-        self::assertSame([[
+        $values = [
             'differences'      => 'ID changed',
             'priority'         => 2,
             'folder'           => 'Receiver (2024) {tvdb-447835}',
@@ -93,10 +94,14 @@ final class TitleFolderReportTest extends TestCase
             'folder_id'        => 'tvdb-447835',
             'manager_id'       => 'tvdb-447826',
             'kept'             => '',
-        ]], array_map(static fn(array $file): array => $file[3], $this->files));
+        ];
+        self::assertSame([$values, $values], array_map(static fn(array $file): array => $file[3], $this->files));
         self::assertSame(41, $this->files[0][1]);
-        self::assertSame('The title is listed on the row of its first file', $batch->getOutcome($second)?->report?->summary);
-        self::assertFalse($batch->getOutcome($second)->matched);
+        $firstSummary = $batch->getOutcome($first)?->report?->summary;
+        $secondOutcome = $batch->getOutcome($second);
+        self::assertNotNull($secondOutcome);
+        self::assertSame($firstSummary, $secondOutcome->report?->summary);
+        self::assertTrue($secondOutcome->matched);
     }
 
     /**

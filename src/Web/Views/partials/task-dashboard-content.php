@@ -5,6 +5,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Tasks\Execution\History\BlockedFileCounts;
+use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
 use App\Tasks\Jobs\RunningScanIntake;
@@ -266,16 +267,19 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                 $intakeLine = $scanIntake->lineForRunningJob($job->id);
                 $sourcesLine = $scanSources[$job->id] ?? '';
                 $pathPreview = array_slice($job->targetPaths, 0, 3);
+                // A run that reports by season or title draws its bar from its units, as its text counts them.
+                $barJob = $job->inReportedUnits();
                 $bars = $rowPresenter->breakdown(
-                    $job->resultTotal,
-                    $job->resultEvaluated,
-                    $job->resultChanged,
-                    $job->resultMatched,
-                    $job->resultWouldChange,
-                    $job->resultFailed,
-                    $job->resultSkipped,
+                    $barJob->resultTotal,
+                    $barJob->resultEvaluated,
+                    $barJob->resultChanged,
+                    $barJob->resultMatched,
+                    $barJob->resultWouldChange,
+                    $barJob->resultFailed,
+                    $barJob->resultSkipped,
                     $jobStatus,
                     $rowPresenter->profileForJob($job, $resultSnapshots),
+                    $job->reportUnit->groupsFiles() ? new BlockedFileCounts(unchanged: $job->unitCounts->of(TaskMonitorTab::Blocked)) : new BlockedFileCounts(),
                 );
                 ?>
                 <div id="td-active-job-<?= (int) $job->id ?>"
@@ -611,17 +615,19 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                     if ($nothingDone) {
                         $jobLabel = 'Nothing done';
                     }
+                    // A run that reports by season or title draws its bar from its units, as its text counts them.
+                    $barJob = $job->inReportedUnits();
                     $bars = $rowPresenter->breakdown(
-                        $job->resultTotal,
-                        $job->resultEvaluated,
-                        $job->resultChanged,
-                        $job->resultMatched,
-                        $job->resultWouldChange,
-                        $job->resultFailed,
-                        $job->resultSkipped,
+                        $barJob->resultTotal,
+                        $barJob->resultEvaluated,
+                        $barJob->resultChanged,
+                        $barJob->resultMatched,
+                        $barJob->resultWouldChange,
+                        $barJob->resultFailed,
+                        $barJob->resultSkipped,
                         $jobStatus,
                         $rowPresenter->profileForJob($job, $resultSnapshots),
-                        $blockedCounts[$job->id] ?? new BlockedFileCounts(),
+                        $job->reportUnit->groupsFiles() ? new BlockedFileCounts(unchanged: $job->unitCounts->of(TaskMonitorTab::Blocked)) : ($blockedCounts[$job->id] ?? new BlockedFileCounts()),
                     );
                     $isActiveJob = JobLifecycle::isUnfinishedStatus($jobStatus);
                     $jobStaged = $stagedCounts[$job->id] ?? 0;

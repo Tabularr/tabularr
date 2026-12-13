@@ -1,5 +1,14 @@
 ---
 covers:
+  - src/Tasks/Batch/Models/ReportUnit.php
+  - src/Tasks/Batch/Processors/ReportUnitGrouper.php
+  - src/Tasks/Batch/Processors/ReportUnitTracker.php
+  - src/Tasks/Batch/Processors/ReportUnits.php
+  - src/Tasks/Execution/History/JobReportUnitRepository.php
+  - src/Tasks/Execution/History/OutcomeTally.php
+  - src/Tasks/Execution/History/ReportUnitState.php
+  - src/Web/Presenters/TaskMonitorUnitRow.php
+  - src/Web/Views/partials/task-monitor-unit.php
   - src/Tasks/Batch/Results/ProcessOutcome.php
   - src/Tasks/Batch/Results/ProcessOutcomeBuilder.php
   - src/Tasks/Batch/Results/ItemResolution.php
@@ -104,9 +113,9 @@ Not a match. A run that found nothing reads "None untracked", which needs an adj
 Finder whose match word is a noun also declares `none`, as `'none' => 'No skips'`, and the
 singular and plural it counts in, as `'noun' => 'skip', 'nouns' => 'skips'`, so its count reads
 "1 skip" and "3 skips" where the match word, a label, would read "1 skips". A task of any profile
-that works once per title declares `noun` and `nouns`, as `'noun' => 'title folder', 'nouns' =>
-'title folders'`, so a run reads "2 title folders renamed" rather than "2 of 80 files renamed",
-whose 80 counts the files it read. `TaskResultWordsContractTest` fails on a `noun` without its
+that reports by season or title names its unit in `noun` and `nouns`, as `'noun' => 'title folder',
+'nouns' => 'title folders'`, so a run reads "2 title folders renamed", as "Report units" below says.
+A unit task that names none counts in "seasons" or "titles". `TaskResultWordsContractTest` fails on a `noun` without its
 `nouns`, and on a Finder that declares `none` without both. A Finder never declares
 `changeVerb`, which `TaskResultWordsContractTest` holds.
 `processedVerb` overrides the examined word and never carries an accomplishment, because a
@@ -137,6 +146,76 @@ selection, so nothing runs without a further click.
 
 The strip's counts come from `TaskResultPresenter::outcomesForJob()`, one badge per count. A
 finder's badge leaves out how many files it checked, and its tooltip holds the whole sentence.
+
+## Report units
+
+`#[Task(reportUnit: …)]` declares what one row of a run's report stands for: `ReportUnit::File`,
+the default, `Season`, or `Title`. The unit follows the task's name, so a run never chooses it:
+Rename Title Folders to Match Media Manager counts title folders, and Find Mixed Resolution judges
+a season. No task works per library, so there is no library unit.
+
+| Unit | Tasks |
+|---|---|
+| `Season` | Find Mixed Audio Language, Find Mixed Release Groups, Find Mixed Resolution, Find Mixed Streaming Platforms, Find Mixed Video Quality |
+| `Title` | Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask Connections to Rescan, Delete Title, Lock Titles and Summaries in Media Servers, Unlock Titles and Summaries in Media Servers, Write .plexmatch Files, Remove .plexmatch Files, Write Artwork Files |
+| `File` | Every other task, including those that batch by season, title or folder for speed, such as Find Abnormal Episode Bitrate, Rename Files in Media Manager, and Rename Files to Episode Order |
+
+The task runner handles the unit, and no task groups its own rows.
+
+- `ReportUnitGrouper` groups the files a run found by the unit, each unit at the place of its
+  first file. A title is the title folder. A season is the title folder with the season folder
+  above the file, or with the season the library database places the file in when no season folder
+  holds it, which joins the title's folder of that season when it has one, so "Season 01" and a
+  loose episode of season 1 are one row, and a movie is a season of its own title. A file in no title folder is a unit of its
+  own, named by its file name.
+- A unit's work and its row need all of its files in one batch, so `BatchProcessor` raises a
+  smaller batch mode, `--batch-mode` included, to the unit and logs that it did. A title batch and
+  a batch of the whole run keep a season whole, and a directory batch keeps no unit whole, because
+  the folders a run names can part a title. A stop between batches leaves whole units done or not
+  reached.
+- `JobReportUnitRepository` writes one `runtime.job_data_groups` row for each unit, keyed by its
+  title folder, or its title folder and season joined by `|`, with a `seq`, a `state`, the mix of
+  its files in `counts_json`, and the task's report for the unit in `report_json`. Each listed
+  file names its unit in `job_listed_files.unit_id`. A group that is no unit, such as Rename Files
+  to Episode Order's server group, keeps a NULL `seq`.
+- `ReportUnitTracker` writes and announces a unit's row when its first file starts and when its
+  last file ends, never once for each file, as one `task.unit.updated` event, and the task monitor
+  of a unit run pulls on that event alone.
+- A unit takes the state of its worst file, in this order: Failed, Blocked, Deferred, Staged,
+  Changed or Would Change, Unchanged, Skipped. `ReportUnitState` stores it, with Blocked and
+  Deferred as a unit's own states, so a unit's tab is its state alone and the chips count units
+  without reading the run's files.
+- A task gives a unit its report with `AbstractBatchProcessor::reportUnit()`. A season finder
+  records the season's values with `recordGroupResult()` under the unit's own key, so they land on
+  the unit's row, and reports a mixed season as "The season's episodes have 3 release groups".
+  Each file keeps its own outcome and report, and no file says that another file holds its title's
+  row.
+- Every changed file of a title keeps the title's change in its own history, because a renamed
+  title folder moves each file and a locked or matched series is each file's series. The change is
+  also each file's evidence for the output check, and a folder's history shows the run's changes to
+  its files as one.
+- The end of a run gives every unit it left queued or in flight the state of its files once they
+  are swept, and counts the units again. A unit a stopped run never reached reads "Not reached
+  before the run was canceled", as its files do, and the progress band names those units apart
+  from the ones it counts as done.
+
+A job is stamped with its unit when the run starts, in `jobs.report_unit`, and keeps its unit counts
+in `jobs.unit_counts_json` beside the file counts. The `result_*` columns, and `counts` in
+`/api/v1`, stay file counts. `TaskJob::inReportedUnits()` reads a unit run in its units, which the
+Task Dashboard with its bars, the task results list, the monitor's progress band and chips, and the
+closing sentence count in, in the task's own noun, as "12 title folders renamed". The monitor reads
+the unit from the job, so a run recorded before units keeps listing its files. The API adds `unit`
+and `unitCounts`.
+
+The task monitor lists a unit run's units, one row each, named by the series or movie folder or by
+the show with its season. The row's result line is the task's report for the unit, and the line
+under it counts the mix of its files, as "20 files: 19 renamed, 1 failed". A unit the task gave no
+report reads that count alone as its result line. The row is closed until the reader opens it, and it then lists its files, each with its
+own report. A search finds a unit by its own name or by its files' names. An action that picks
+files of a unit run takes whole units: Retry of a failed unit, Retry Deferred, and Read Detailed
+MediaInfo and Run Again run every file of each unit they pick, and Run for Real takes the dry run's
+whole scope. A unit's own actions sit on its row, and a file's actions on the file's row inside it.
+A file's own task history, on its page, stays one entry per file.
 
 ## Result sentence
 

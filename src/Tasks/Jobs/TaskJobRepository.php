@@ -55,7 +55,7 @@ class TaskJobRepository
     public const string OPTIONS_COLUMN = "CASE WHEN json_valid(options_json) THEN json_remove(options_json, '$." . TaskJob::WATCHED_FILES_OPTION . "') ELSE options_json END AS options_json";
 
     /** Every stored column used to build a TaskJob, with the options as {@see OPTIONS_COLUMN} reads them. */
-    public const string JOB_COLUMNS = 'id, task_key, status, percent, target_paths_json, trigger_source, origin, writer_handover, not_before, target_summary, latest_log_line, error_message, scope_file_count, result_total, result_evaluated, result_failed, result_skipped, result_deferred, result_changed, result_matched, result_would_change, ' . self::OPTIONS_COLUMN . ', plan_json, result_columns_json, result_snapshot_json, worker_pid, worker_start_mark, cancel_requested_at, canceled_at, queued_at, started_at, finished_at, created_at, updated_at, deadline_clock, deadline_reason, reviewed_at, review_source, retry_of_job_id, current_media_file_id, real_run_of_job_id';
+    public const string JOB_COLUMNS = 'id, task_key, status, percent, target_paths_json, trigger_source, origin, writer_handover, not_before, target_summary, latest_log_line, error_message, scope_file_count, result_total, result_evaluated, result_failed, result_skipped, result_deferred, result_changed, result_matched, result_would_change, ' . self::OPTIONS_COLUMN . ', plan_json, result_columns_json, result_snapshot_json, worker_pid, worker_start_mark, cancel_requested_at, canceled_at, queued_at, started_at, finished_at, created_at, updated_at, deadline_clock, deadline_reason, reviewed_at, review_source, retry_of_job_id, current_media_file_id, real_run_of_job_id, report_unit, unit_counts_json';
 
     /**
      * @param float $cutoff A reading of the steady clock the deadlines are stored on.
@@ -1828,7 +1828,7 @@ class TaskJobRepository
                 static function (array $row) use (&$map): bool {
                     $path = RowCast::string($row['file_path'] ?? '');
                     if ($path !== '') {
-                        $map[$path] = $row;
+                        self::keepLiveRow($map, $path, $row);
                     }
 
                     return true;
@@ -1842,6 +1842,24 @@ class TaskJobRepository
         }
 
         return Result::successWithArray($map, 'Media file rows by path loaded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Puts `$row` in `$map` under `$path` unless a live row of that path is there already. A path
+     * a file left and came back to, as a title folder renamed and renamed back, holds a
+     * soft-deleted row and a live one, and the live one is the file a run works on, whichever
+     * the query reads first. A path with only soft-deleted rows keeps one, which callers filter.
+     *
+     * @param array<string, array<string, mixed>> $map
+     * @param array<string, mixed> $row
+     */
+    private static function keepLiveRow(array &$map, string $path, array $row): void
+    {
+        $held = $map[$path] ?? null;
+        if ($held !== null && ($held['deleted_at'] ?? null) === null && ($row['deleted_at'] ?? null) !== null) {
+            return;
+        }
+        $map[$path] = $row;
     }
 
     /**
@@ -1914,7 +1932,7 @@ class TaskJobRepository
         foreach ($fetchResult->getValue() as $row) {
             $path = RowCast::string($row['file_path'] ?? '');
             if ($path !== '' && isset($wanted[$path])) {
-                $map[$path] = $row;
+                self::keepLiveRow($map, $path, $row);
             }
         }
 

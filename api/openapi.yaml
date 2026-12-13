@@ -483,6 +483,8 @@ paths:
                         skipped: 0
                         deferred: 0
                         failed: 0
+                      unit: file
+                      unitCounts: null
                       latestLogLine: null
                       errorMessage: null
                       retryOfJobId: null
@@ -1372,6 +1374,8 @@ paths:
                         skipped: 0
                         deferred: 0
                         failed: 0
+                      unit: file
+                      unitCounts: null
                       latestLogLine: null
                       errorMessage: null
                       retryOfJobId: null
@@ -2268,6 +2272,8 @@ paths:
                         skipped: 0
                         deferred: 0
                         failed: 0
+                      unit: file
+                      unitCounts: null
                       latestLogLine: null
                       errorMessage: null
                       retryOfJobId: null
@@ -2361,6 +2367,8 @@ paths:
                         skipped: 0
                         deferred: 0
                         failed: 0
+                      unit: file
+                      unitCounts: null
                       latestLogLine: null
                       errorMessage: null
                       retryOfJobId: null
@@ -3472,6 +3480,8 @@ paths:
                           skipped: 1
                           deferred: 0
                           failed: 0
+                        unit: file
+                        unitCounts: null
                         latestLogLine: 'Completed: 2 checked, 1 changed, 1 skipped of 2.'
                         errorMessage: null
                         retryOfJobId: null
@@ -3586,6 +3596,8 @@ paths:
                         skipped: 0
                         deferred: 0
                         failed: 0
+                      unit: file
+                      unitCounts: null
                       latestLogLine: null
                       errorMessage: null
                       retryOfJobId: null
@@ -3626,6 +3638,8 @@ paths:
                         skipped: 0
                         deferred: 0
                         failed: 0
+                      unit: file
+                      unitCounts: null
                       latestLogLine: null
                       errorMessage: null
                       retryOfJobId: null
@@ -3703,6 +3717,8 @@ paths:
                         skipped: 1
                         deferred: 0
                         failed: 0
+                      unit: file
+                      unitCounts: null
                       latestLogLine: 'Completed: 2 checked, 1 changed, 1 skipped of 2.'
                       errorMessage: null
                       retryOfJobId: null
@@ -3910,6 +3926,8 @@ paths:
                         skipped: 0
                         deferred: 0
                         failed: 0
+                      unit: file
+                      unitCounts: null
                       latestLogLine: null
                       errorMessage: null
                       retryOfJobId: null
@@ -3992,6 +4010,8 @@ paths:
                         skipped: 0
                         deferred: 0
                         failed: 0
+                      unit: file
+                      unitCounts: null
                       latestLogLine: null
                       errorMessage: null
                       retryOfJobId: 790
@@ -4665,6 +4685,8 @@ webhooks:
                         skipped: 1
                         deferred: 0
                         failed: 0
+                      unit: file
+                      unitCounts: null
                       latestLogLine: 'Completed: 2 checked, 1 changed, 1 skipped of 2.'
                       errorMessage: null
                       retryOfJobId: null
@@ -4733,6 +4755,8 @@ webhooks:
                         skipped: 0
                         deferred: 0
                         failed: 2
+                      unit: file
+                      unitCounts: null
                       latestLogLine: 'Failed: 2 of 5 files could not be converted.'
                       errorMessage: The disk holding the library is full.
                       retryOfJobId: null
@@ -4938,6 +4962,8 @@ webhooks:
                         skipped: 0
                         deferred: 0
                         failed: 0
+                      unit: file
+                      unitCounts: null
                       latestLogLine: Scanned 1,204 files and added 6.
                       errorMessage: null
                       retryOfJobId: null
@@ -6624,7 +6650,7 @@ components:
       description: One run of a task.
       type: object
       additionalProperties: false
-      required: [id, taskKey, taskName, status, percent, targetPaths, runAll, scanKind, origin, triggerSource, presetNames, presetUids, options, dryRun, counts, latestLogLine, errorMessage, retryOfJobId, dryRunJobId, queuedAt, earliestStartAt, startedAt, finishedAt, cancelRequestedAt, canceledAt, reviewedAt, updatedAt]
+      required: [id, taskKey, taskName, status, percent, targetPaths, runAll, scanKind, origin, triggerSource, presetNames, presetUids, options, dryRun, counts, unit, unitCounts, latestLogLine, errorMessage, retryOfJobId, dryRunJobId, queuedAt, earliestStartAt, startedAt, finishedAt, cancelRequestedAt, canceledAt, reviewedAt, updatedAt]
       properties:
         id:
           type: integer
@@ -6695,6 +6721,37 @@ components:
               description: The files left for later because something was still writing them.
               type: integer
             failed:
+              type: integer
+        unit:
+          description: What one row of the run's report stands for. A season or title run gives each season or title one row, and its counts stay file counts.
+          type: string
+          enum: [file, season, title]
+        unitCounts:
+          description: How many of a season or title run's seasons or titles ended in each outcome, or null for a file run.
+          type: [object, 'null']
+          additionalProperties: false
+          required: [total, changed, unchanged, staged, skipped, deferred, blocked, failed, pending]
+          properties:
+            total:
+              type: integer
+            changed:
+              description: The units changed, or that a dry run would change, or that a finder found.
+              type: integer
+            unchanged:
+              type: integer
+            staged:
+              type: integer
+            skipped:
+              type: integer
+            deferred:
+              type: integer
+            blocked:
+              description: The units the task could not do its work on.
+              type: integer
+            failed:
+              type: integer
+            pending:
+              description: The units still queued or in flight.
               type: integer
         latestLogLine:
           description: The newest progress line.

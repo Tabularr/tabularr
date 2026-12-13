@@ -874,6 +874,11 @@ final class CurrentSchema
         // retries, and deleting that run leaves the retry with no origin.
         // `real_run_of_job_id` names the dry run a Run for Real carries out, in the same way.
         //
+        // `report_unit` is what one row of the run's report stands for, `file`, `season` or
+        // `title`, stamped when the run starts, and `unit_counts_json` how many of a season or
+        // title run's units ended in each task monitor tab, beside the file counts in the
+        // `result_*` columns. A file run keeps it NULL. See V323JobReportUnits.
+        //
         // A deleted schedule leaves its jobs in the history with no schedule.
         $this->db->exec(
             "CREATE TABLE IF NOT EXISTS jobs (
@@ -924,6 +929,8 @@ final class CurrentSchema
                 launcher_pid         INTEGER NOT NULL DEFAULT 0,
                 launcher_start_mark  TEXT    NOT NULL DEFAULT '',
                 launch_retries       INTEGER NOT NULL DEFAULT 0,
+                report_unit          TEXT    NOT NULL DEFAULT 'file',
+                unit_counts_json     TEXT,
                 FOREIGN KEY (schedule_id) REFERENCES schedules(id) ON DELETE SET NULL
             )",
         );

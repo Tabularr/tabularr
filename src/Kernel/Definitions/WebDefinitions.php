@@ -267,7 +267,8 @@ final class WebDefinitions
             WatchHistoryController::class                     => autowire(),
             \App\Web\Controllers\PlexProviderController::class => autowire(),
             \App\Web\Controllers\PlexProviderSettingsController::class => autowire(),
-            TaskPartialsController::class                     => autowire(),
+            TaskPartialsController::class                     => autowire()
+                ->constructorParameter('reportUnits', get(\App\Tasks\Execution\History\JobReportUnitRepository::class)),
             TasksController::class                            => autowire(),
             TitleTagController::class                         => autowire(),
             \App\Web\Controllers\TitleTagPageController::class => autowire(),

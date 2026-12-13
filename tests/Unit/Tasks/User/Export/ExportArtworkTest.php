@@ -13,6 +13,8 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\MediaServerService;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Results\MetadataChangeFact;
+use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\Models\TaskResultProfile;
@@ -74,10 +76,17 @@ final class ExportArtworkTest extends ArtworkTest
         $a = $this->video('Part1.mkv');
         $b = $this->video('Part2.mkv', 2);
         [$first, $second] = $this->runTitle([$a, $b]);
+        // The task reports by title, so each file of the title carries the export's outcome and
+        // its summary, and the first holds the images the export wrote, which every other file
+        // records by name, because a changed file needs evidence.
         self::assertTrue($first->changed);
-        self::assertFalse($second->changed);
-        self::assertFalse($second->hasMetadataChanges());
-        self::assertSame('Title artwork is reported on Part1.mkv', $second->report?->summary);
+        self::assertTrue($second->changed);
+        self::assertSame(
+            array_map(static fn(OutputFile $output): string => basename($output->path), $first->outputs),
+            array_map(static fn(MetadataChangeFact $fact): string => $fact->detail, $second->metadataChanges),
+        );
+        self::assertSame($first->report?->summary, $second->report?->summary);
+        self::assertSame([], $second->report?->details);
         self::assertCount(1, $first->outputs);
         self::assertSame(OutputKind::AddIndependent, $first->outputs[0]->kind);
         self::assertSame($this->title . '/poster.png', $first->outputs[0]->path);
@@ -413,7 +422,7 @@ final class ExportArtworkTest extends ArtworkTest
         self::assertStringContainsString('Would replace poster.png from Plex', $this->report($outcome));
     }
 
-    public function testAFailedTitleCountsOnceOnItsFirstFile(): void
+    public function testAFailedTitleFailsEachOfItsFiles(): void
     {
         $this->seedTitle();
         $this->link('plex');
@@ -421,19 +430,18 @@ final class ExportArtworkTest extends ArtworkTest
         file_put_contents($this->title . '/poster.jpg', 'old');
         [$first, $second] = $this->runTitle([$this->video('Part1.mkv'), $this->video('Part2.mkv', 2)], trashFailure: true);
         self::assertTrue($first->isFailed());
-        self::assertFalse($second->isFailed());
-        self::assertFalse($second->changed);
-        self::assertSame('Title artwork is reported on Part1.mkv', $second->report?->summary);
+        self::assertTrue($second->isFailed());
+        self::assertSame('Could not export all artwork', $second->report?->summary);
     }
 
-    public function testADryRunCountsOnceOnTheFirstFile(): void
+    public function testADryRunSaysEachFileOfTheTitleWouldChange(): void
     {
         $this->seedTitle();
         $this->link('plex');
         [$first, $second] = $this->runTitle([$this->video('Part1.mkv'), $this->video('Part2.mkv', 2)], dryRun: true);
         self::assertTrue($first->wouldChange);
-        self::assertFalse($second->wouldChange);
-        self::assertSame('Title artwork is reported on Part1.mkv', $second->report?->summary);
+        self::assertTrue($second->wouldChange);
+        self::assertSame('Would save artwork images', $second->report?->summary);
     }
 
     public function testDryRunNamesAWriteWhenNoArtworkExists(): void
