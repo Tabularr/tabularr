@@ -26,7 +26,9 @@ All notable changes to this project are documented here. The format follows
 - **UI — Jellyfin and Emby tags are called Tags in the Media Table.** The column and the filter of
   the tags on a Jellyfin or Emby title use the server's own word, Tags, and Plex's keep Labels. A
   column a preset saved as Labels shows the new name.
-
+- **UI — The Tags page counts the links of a connection whose sync is Off.** The connection's entry
+  in the left column shows how many tags are linked to it, as it does for Review and Automatic, and
+  a gray dot that says Sync off marks it, in place of the word Off where the count was.
 - **UI — The update reminder's link reads Read the Release Notes.** The link of the reminder that a
   newer Tabularr is available no longer names the website, because its tooltip already says which
   site opens in a new tab. A release with no notes still links Read the Changelog.

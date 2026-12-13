@@ -54,7 +54,7 @@ Below the cards, the left column narrows the list. It holds:
 - *All tags*
 - *Local only*, for tags that no connection links to
 - *Archived*
-- one entry for each connection
+- one entry for each connection, with the number of its links, and a gray dot when its sync is *Off*, because a connection whose sync is off still syncs the tags linked to it
 - one entry for each group
 
 The list shows each tag with the connection tags it is linked to, its group, and how many titles have it. Checking tags enables *Set Group*, *Set Appearance…*, *Archive*, and *Clear* above the list. That row stays pinned under the page's title while you scroll down the list, so you can act on the tags you checked from anywhere in it. A tag's own menu edits, links, merges, or deletes it. You can also drag a tag onto a group in the left column, from every list of tags, *Local only* and *Archived* included. Dragging a checked tag moves every checked tag with it.
