@@ -18,6 +18,8 @@ use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Release\ReleaseFactsParser;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Processors\ReportUnitTracker;
+use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ItemResolution;
@@ -76,7 +78,7 @@ final class FindMixedReleaseGroupsTest extends TestCase
      * @param list<string> $paths
      * @param array<string, mixed> $options
      */
-    private function runBatch(array $paths, array $options = []): BatchContext
+    private function runBatch(array $paths, array $options = [], ?ReportUnitTracker $units = null): BatchContext
     {
         $config = self::createStub(Config::class);
         $masterOptions = self::createStub(RunOptions::class);
@@ -97,8 +99,52 @@ final class FindMixedReleaseGroupsTest extends TestCase
 
         $items = array_map(static fn(string $p): TaskRunFile => new TaskRunFile($p), $paths);
         $batch = new BatchContext($items);
+        if ($units !== null) {
+            $batch->setUnitTracker($units);
+        }
         $task->processBatch($batch);
         return $batch;
+    }
+
+    /**
+     * The season's row reads the season: a uniform season names its one group once, in its
+     * summary, and a season whose first file Ignore Unknown Release Groups leaves out reads as
+     * the season of its named files, never as that file.
+     */
+    public function testASeasonsRowReadsTheSeasonRatherThanItsFirstFile(): void
+    {
+        $uniform = ['/library/Show/Season 01/Show S01E01 1080p -SPARKS.mkv', '/library/Show/Season 01/Show S01E02 1080p -SPARKS.mkv'];
+        $reports = self::seasonReports($uniform, []);
+        self::assertSame(["The season's episodes are all from SPARKS"], array_map(static fn(FileReport $r): string => $r->summary, $reports));
+        self::assertSame([], $reports[0]->details, 'the summary names the group, so the row repeats it nowhere');
+
+        $unnamedFirst = ['/library/Show/Season 01/Show.S01E01.1080p.mkv', '/library/Show/Season 01/Show S01E02 1080p -SPARKS.mkv', '/library/Show/Season 01/Show S01E03 1080p -SPARKS.mkv'];
+        $reports = self::seasonReports($unnamedFirst, ['ignore_unknown' => true]);
+        self::assertSame(["The season's known release groups are all SPARKS"], array_map(static fn(FileReport $r): string => $r->summary, $reports));
+    }
+
+    /**
+     * The reports the task gives the season's row, in order, for one season batch.
+     *
+     * @param list<string> $paths
+     * @param array<string, mixed> $options
+     * @return list<FileReport>
+     */
+    private function seasonReports(array $paths, array $options): array
+    {
+        $units = new class (array_fill_keys($paths, 1), [1 => '/library/Show|Season 01'], 0) extends ReportUnitTracker {
+            /** @var list<FileReport> */
+            public array $given = [];
+
+            #[\Override]
+            public function report(string $path, FileReport $report): void
+            {
+                $this->given[] = $report;
+            }
+        };
+        $this->runBatch($paths, $options, $units);
+
+        return $units->given;
     }
 
     public function testUniformReleaseGroupIsNotReported(): void

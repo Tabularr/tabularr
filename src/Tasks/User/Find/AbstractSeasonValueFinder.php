@@ -257,7 +257,7 @@ abstract class AbstractSeasonValueFinder extends AbstractBatchProcessor
         $comparison = new SeasonValueComparison(array_values($this->fileValues), $ignoreUnknown ? $unknown : null);
         $this->comparison = $comparison;
         $this->valueLabels = array_values($this->labelsByValue);
-        $this->reportSeason($batch, $comparison->isMixed);
+        $this->reportSeason($batch, $comparison);
         if (!$comparison->isMixed) {
             foreach ($batch->getTaskRunFiles() as $file) {
                 if ($batch->getOutcome($file) !== null) {
@@ -332,22 +332,29 @@ abstract class AbstractSeasonValueFinder extends AbstractBatchProcessor
 
     /**
      * The season's row: a season of one value reads as its files do, and a mixed season counts its
-     * values and lists them, as "The season's episodes have 3 release groups".
+     * values and lists them, as "The season's episodes have 3 release groups". The row reads its
+     * first file the comparison counts, because a file the comparison leaves out, as Ignore Unknown
+     * leaves out a file with no value, has a sentence about itself rather than about the season.
      */
-    private function reportSeason(BatchContext $batch, bool $mixed): void
+    private function reportSeason(BatchContext $batch, SeasonValueComparison $comparison): void
     {
+        $mixed = $comparison->isMixed;
         $first = null;
         foreach ($batch->getTaskRunFiles() as $file) {
-            if (isset($this->fileValues[spl_object_id($file)])) {
+            $value = $this->fileValues[spl_object_id($file)] ?? null;
+            if ($value !== null && ($first === null || !$comparison->ignores($value))) {
                 $first = $file;
-                break;
+                if (!$comparison->ignores($value)) {
+                    break;
+                }
             }
         }
         if ($first === null) {
             return;
         }
         if (!$mixed) {
-            $this->reportUnit($first, $this->uniformReason($first));
+            // The summary names the season's one value, so the row repeats it in no detail.
+            $this->reportUnit($first, FileReport::summary($this->uniformReason($first)->report()->summary));
             return;
         }
         $this->reportUnit($first, FileReport::summary("The season's episodes have " . CountFormatter::format(count($this->valueLabels)) . ' ' . $this->valueNouns())

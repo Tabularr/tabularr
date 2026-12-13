@@ -12,8 +12,10 @@ All notable changes to this project are documented here. The format follows
   seasons or titles.** Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask
   Connections to Rescan, Delete Title, Lock and Unlock Titles and Summaries in Media Servers, Write
   and Remove .plexmatch Files, and Write Artwork Files list one row for each series or movie, and the
-  five Find Mixed tasks one row for each season. A row is named by the folder, or by the show and its
-  season, takes the outcome of its worst file, and counts the mix of its files, as "19 renamed, 1
+  five Find Mixed tasks one row for each season. The Find Mixed tasks put an episode that sits outside
+  a season folder in the season your library places it in, beside that season's folder when there is
+  one, so they no longer compare every such episode of a series as one season. A row is named by the
+  folder, or by the show and its season, takes the outcome of its worst file, and counts the mix of its files, as "19 renamed, 1
   failed". It opens to list its files, each with its own result, and no file says that another
   file's row holds its title any more. Search finds a row by its name or by a file's name, and Retry
   runs the task again on every file of the series or season. The chips, the progress bar, the Task
