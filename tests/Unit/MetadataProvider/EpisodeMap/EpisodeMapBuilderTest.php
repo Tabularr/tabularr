@@ -389,6 +389,33 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * 567 1 SONARR-PLACEMENT-READ-FROM-THE-FILE-NAME: with Sonarr's Rename Episodes off, Sonarr keeps a
+     * release's own file name, so a file named S01E02 that a person imported onto S01E03 was made sure
+     * on S01E02 with the Sonarr proof, by its name's number. Sonarr's episode row names the record of
+     * the file it holds, and the file takes that episode, sure, with the Sonarr proof.
+     */
+    public function testAFileSonarrImportedOntoAnotherEpisodeIsOnTheEpisodeWhoseRowNamesItsRecord(): void
+    {
+        $this->listInSonarr([101, 102, 201, 202]);
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = NULL');
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 102 WHERE media_entry_id = 103');
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = media_entry_id WHERE media_entry_id IN (101, 201, 202)');
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->exec('UPDATE metadataprovider_titles SET tvdb_id = 10');
+        $this->merge();
+
+        $rows = $this->stored('thetvdb');
+        self::assertSame('3', $rows[102]['provider_id'], 'Sonarr has the file named S01E02 on S01E03.');
+        self::assertSame('sure', $rows[102]['state']);
+        self::assertContains('Sonarr', Cast::toStringList(json_decode(Cast::toString($rows[102]['proofs_json']), true)));
+        self::assertSame('1', $rows[101]['provider_id'], 'A file Sonarr has on its own episode stays there.');
+
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = NULL');
+        $this->merge();
+        self::assertSame('2', $this->stored('thetvdb')[102]['provider_id'], 'A row that names no record leaves the file on the episode of its name, as before the next sync.');
+    }
+
+    /**
      * A person's answer for a file Sonarr lists counts for nothing and stays in the database, set
      * aside, while the match is the episode Sonarr has the file on, and it is the file's answer again
      * once Sonarr no longer lists the file.

@@ -141,7 +141,9 @@ class EpisodeMapRepository
     /**
      * The media entries of a series as the sources beside the metadata providers describe them. An
      * entry Sonarr has an episode at, whose file Sonarr lists, is one Sonarr manages, see
-     * {@see FileEpisode::$managed}.
+     * {@see FileEpisode::$managed}. Where Sonarr links the file's record to another episode than the
+     * entry's own, as a file imported under a release name onto another episode, the entry takes the
+     * numbers, the name, and the date of the episode Sonarr has the file on, see {@see sonarrEntries()}.
      *
      * @return Result<list<FileEpisode>>
      */
@@ -191,23 +193,106 @@ class EpisodeMapRepository
             }
         }
 
-        return Result::successWithArray(array_map(static function (array $row) use ($held): FileEpisode {
+        $sonarr = $this->sonarrEntries($titleId);
+        if ($sonarr->isFailure()) {
+            return $sonarr;
+        }
+        $rows = [];
+        foreach ($entries->getValue() as $row) {
+            $rows[RowCast::int($row['id'] ?? null)] = $row;
+        }
+
+        return Result::successWithArray(array_map(static function (array $row) use ($held, $sonarr, $rows): FileEpisode {
             $entryId = RowCast::int($row['id'] ?? null);
             $file = $held[$entryId]['file'] ?? null;
+            $managed = ($held[$entryId]['listed'] ?? false) && ($row['manager_id'] ?? null) !== null;
+            $placed = $managed ? $rows[$sonarr->getValue()[$entryId] ?? 0] ?? null : null;
 
             return new FileEpisode(
                 $entryId,
                 RowCast::nullableInt($row['season_number'] ?? null),
                 RowCast::int($row['number'] ?? null),
                 RowCast::nullableInt($row['absolute_number'] ?? null),
-                RowCast::string($row['title'] ?? null),
-                RowCast::nullableString($row['release_date'] ?? null),
+                RowCast::string(($placed ?? $row)['title'] ?? null),
+                RowCast::nullableString(($placed ?? $row)['release_date'] ?? null),
                 $file['seconds'] ?? null,
                 array_keys($held[$entryId]['items'] ?? []),
                 $file['name'] ?? '',
-                managed: ($held[$entryId]['listed'] ?? false) && ($row['manager_id'] ?? null) !== null,
+                managed: $managed,
+                sonarrSeason: $placed === null ? null : RowCast::nullableInt($placed['season_number'] ?? null),
+                sonarrNumber: $placed === null ? null : RowCast::int($placed['number'] ?? null),
             );
         }, $entries->getValue()), 'Entries read.', LogLevel::Debug);
+    }
+
+    /**
+     * The episode Sonarr has each entry's file on, by entry, where it is another entry than the one
+     * the file name put the file on: the entry whose Sonarr row names the record of the entry's file,
+     * `mediamanager_entries.remote_file_id`. A file of several episodes has its entries paired in
+     * order with the episodes that name its record, so a file named S01E02E03 that Sonarr imported
+     * onto S01E03 and S01E04 has S01E02 on S01E03 and S01E03 on S01E04. An entry whose file Sonarr
+     * links to its own episode, or to none, is left out, so it keeps its own numbers.
+     *
+     * @return Result<array<int, int>>
+     */
+    private function sonarrEntries(int $titleId): Result
+    {
+        $bindings = [':media_title_id' => [$titleId, SQLITE3_INTEGER]];
+        // CROSS JOIN keeps each read inside the title.
+        $named = $this->runner->fetchAll(
+            'SELECT mme.media_entry_id, mme.connection_id, mme.remote_file_id
+               FROM media_entries me
+              CROSS JOIN mediamanager_entries mme ON mme.media_entry_id = me.id
+              WHERE me.media_title_id = :media_title_id AND mme.remote_file_id IS NOT NULL
+              ORDER BY mme.media_entry_id',
+            $bindings,
+            'episode map records Sonarr names',
+            LogCategory::forClass(self::class),
+        );
+        if ($named->isFailure()) {
+            return $named;
+        }
+        if ($named->getValue() === []) {
+            return Result::successWithArray([], 'No record is named.', LogLevel::Debug);
+        }
+        $records = $this->runner->fetchAll(
+            'SELECT DISTINCT mei.media_entry_id, mmf.connection_id, mmf.remote_file_id
+               FROM media_entries me
+              CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
+               JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+               JOIN mediamanager_files mmf ON mmf.media_file_id = mf.id
+              WHERE me.media_title_id = :media_title_id AND mmf.remote_file_id IS NOT NULL
+              ORDER BY mei.media_entry_id',
+            $bindings,
+            'episode map records of the files',
+            LogCategory::forClass(self::class),
+        );
+        if ($records->isFailure()) {
+            return $records;
+        }
+        $byRecord = [];
+        foreach ($named->getValue() as $row) {
+            $byRecord[RowCast::int($row['connection_id'] ?? null) . ':' . RowCast::string($row['remote_file_id'] ?? null)][] = RowCast::int($row['media_entry_id'] ?? null);
+        }
+        $ofRecord = [];
+        foreach ($records->getValue() as $row) {
+            $record = RowCast::int($row['connection_id'] ?? null) . ':' . RowCast::string($row['remote_file_id'] ?? null);
+            if (isset($byRecord[$record])) {
+                $ofRecord[$record][] = RowCast::int($row['media_entry_id'] ?? null);
+            }
+        }
+        $placed = [];
+        foreach ($ofRecord as $record => $fileEntries) {
+            $episodes = $byRecord[$record];
+            foreach ($fileEntries as $index => $entryId) {
+                $episode = $episodes[min($index, count($episodes) - 1)];
+                if (!in_array($entryId, $episodes, true) && $episode !== $entryId) {
+                    $placed[$entryId] = $episode;
+                }
+            }
+        }
+
+        return Result::successWithArray($placed, 'Episodes Sonarr has the files on read.', LogLevel::Debug);
     }
 
     /**

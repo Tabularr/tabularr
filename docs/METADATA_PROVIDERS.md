@@ -1360,10 +1360,17 @@ disagrees.
   Sonarr keeps a record's ID when it renames or moves the file and the scan sees the new path later. A
   file whose record Sonarr dropped while it stays on disk is then one Sonarr does not manage, so its
   own name is its evidence and Choose Episodes offers it. The file and the identity chain stay.
-  Tabularr does not store which Sonarr episode a file is on, so it reads the file's place from the
-  entry the file is on, the season and number of its name, which Sonarr's import gave it.
+  The Sonarr sync keeps on each episode's row the record of the file Sonarr has on it, its
+  `episodeFileId`, in `mediamanager_entries.remote_file_id`, and `EpisodeMapRepository::sonarrEntries()`
+  gives a file the episode whose row names its record, where that is another episode than the one its
+  file name numbers, as where Sonarr kept a release's own name (its Rename Episodes setting is off) and
+  a person or a scene mapping imported the file onto another episode. The file then takes that
+  episode's numbers, `FileEpisode::sonarrSeason()` and `sonarrNumber()`, and its name and date. A
+  file of several episodes has its entries paired in order with the episodes that name its record. A
+  row read before step 324 names no record until the next Get Latest from Media Managers, and a file
+  no row names is placed by the season and number of its name, which Sonarr's import gave it.
 - On TheTVDB's aired order, `EpisodeMapTitle::$sonarrOrder`, `EpisodeMatchRun::bySonarr()` gives each
-  such file the episode of its season and number before anything else, a person's answer included,
+  such file the episode Sonarr has it on before anything else, a person's answer included,
   and the match is `sure` with the `Sonarr` proof and whatever else agrees, Sonarr's name and date
   among them, and nothing refutes it. On TheTVDB's randomized aired order it stays sure, because the
   proof says which episode the file is, `EpisodeProof::identifies()`.

@@ -133,7 +133,8 @@ use App\MetadataProvider\Models\TvdbId;
  *     runtime?: int,
  *     airDate?: string,
  *     monitored?: bool,
- *     overview?: string
+ *     overview?: string,
+ *     episodeFileId?: int
  * }
  *
  * @phpstan-type MappedTitleData = array{
@@ -2082,6 +2083,9 @@ class ServarrSyncService implements MediaManagerScanSync
                     'monitored'          => isset($ep['monitored']) ? (bool) $ep['monitored'] : null,
                     'absolute_number'    => $absoluteNumber,
                     'summary'            => ($ep['overview'] ?? '') !== '' ? (string) $ep['overview'] : null,
+                    // The record of the file Sonarr has on the episode, 0 where it has none, which
+                    // places a file Sonarr manages on the episode Sonarr links it to.
+                    'remote_file_id'     => Cast::toInt($ep['episodeFileId'] ?? null),
                 ], $now, true));
             }
             $linked = $this->absoluteLinks->linkTitle($mediaTitleId, $now);
