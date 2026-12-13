@@ -40,6 +40,12 @@ use App\Core\Utils\ResultHandler;
  * is taken only when its name is the output name of a file in the folder that holds the `.tmp/`,
  * which every output Tabularr leaves beside its source is, and every other file stays.
  *
+ * A browser upload's staging files are named by {@see UploadStaging} rather than after a file
+ * beside the `.tmp/`, so they are taken by that name, and only once every file of the same upload
+ * has been left unwritten for a day. A running upload writes to one of its files at least once in
+ * {@see SettingsRegistry::UPLOAD_IDLE_TIMEOUT_SECONDS} or gives up, so a file of it that finished
+ * or waits its turn stays as long as the upload runs.
+ *
  * A staged output has no process and outlives the age guard by design, because it waits for
  * the user. {@see HeldOutputTemps} names those files, and a sweep that cannot read it
  * deletes nothing.
@@ -117,6 +123,8 @@ class OrphanedOutputTempSweeper
         $beside = null;
 
         $removed = 0;
+        // The files of each browser upload, by staging id, with the newest time any of them was written.
+        $uploads = [];
         foreach ($entries as $entry) {
             if ($entry === '.' || $entry === '..') {
                 continue;
@@ -126,8 +134,21 @@ class OrphanedOutputTempSweeper
             // The scan names the directory by the path it stores, and Windows opens a share path
             // past MAX_PATH only in the spelling forPhp() gives it, which every file call takes.
             $phpPath = WindowsLongPath::forPhp($path);
+            if (!is_file($phpPath)) {
+                continue;
+            }
+
+            $stagingId = UploadStaging::stagingIdOf($entry);
+            if ($stagingId !== null) {
+                $mtime = @filemtime($phpPath);
+                $uploads[$stagingId]['paths'][] = $path;
+                // A time that cannot be read counts as now, so the upload is kept.
+                $uploads[$stagingId]['newest'] = max($uploads[$stagingId]['newest'] ?? 0, $mtime === false ? PHP_INT_MAX : $mtime);
+                continue;
+            }
+
             // A person can keep a folder of this name too, so only a name the app gives is its own.
-            if (!is_file($phpPath) || !TempDirectoryNames::isAppOutputName($entry)) {
+            if (!TempDirectoryNames::isAppOutputName($entry)) {
                 continue;
             }
 
@@ -143,30 +164,54 @@ class OrphanedOutputTempSweeper
                 continue;
             }
 
-            if (isset($held[PathNormalizer::onDiskKey($path)])) {
+            if ($this->removeUnclaimed($path, $held)) {
+                $removed++;
+            }
+        }
+
+        foreach ($uploads as $upload) {
+            if ($upload['newest'] >= $cutoff) {
                 continue;
             }
-
-            // A recorded file belongs to the sweeper that can check whether its process is
-            // still alive. Taking it here would delete the output of a task that has been
-            // running for over a day, which a long remux over a slow share can be.
-            $recorded = $this->registry->isRecorded($path)->log($this->resultHandler, __METHOD__);
-            if ($recorded->isFailure() || $recorded->getValue() === true) {
-                continue;
+            foreach ($upload['paths'] as $path) {
+                if ($this->removeUnclaimed($path, $held)) {
+                    $removed++;
+                }
             }
-
-            if (!@unlink($phpPath)) {
-                continue;
-            }
-
-            $removed++;
-            $this->logger->debug(
-                'Removed an unrecorded output temp file: ' . LogText::path($path),
-                LogCategory::forClass(self::class),
-            );
         }
 
         return $removed;
+    }
+
+    /**
+     * Delete a day-old file nothing holds or records, and say whether it went.
+     *
+     * @param array<string, true> $held
+     */
+    private function removeUnclaimed(string $path, array $held): bool
+    {
+        if (isset($held[PathNormalizer::onDiskKey($path)])) {
+            return false;
+        }
+
+        // A recorded file belongs to the sweeper that can check whether its process is
+        // still alive. Taking it here would delete the output of a task that has been
+        // running for over a day, which a long remux over a slow share can be.
+        $recorded = $this->registry->isRecorded($path)->log($this->resultHandler, __METHOD__);
+        if ($recorded->isFailure() || $recorded->getValue() === true) {
+            return false;
+        }
+
+        if (!@unlink(WindowsLongPath::forPhp($path))) {
+            return false;
+        }
+
+        $this->logger->debug(
+            'Removed an unrecorded output temp file: ' . LogText::path($path),
+            LogCategory::forClass(self::class),
+        );
+
+        return true;
     }
 
     /**

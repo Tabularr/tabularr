@@ -121,7 +121,7 @@ A file that has not finished arriving is deleted on every path that ends the upl
 | Cancel in the task monitor | the next chunk finds the task ended, answers 410, and deletes them |
 | Tab closed or connection lost | the task gives up after `UPLOAD_IDLE_TIMEOUT_SECONDS` of silence and deletes them |
 | A chunk refused outright | the browser cancels, as for the upload panel |
-| Worker or server crash | `OrphanedOutputTempSweeper` removes them a day later, when a scan walks the folder |
+| Worker or server crash | `OrphanedOutputTempSweeper` removes them when a scan walks the folder a day or more after the upload last wrote to any of them |
 
 A file that finished arriving before the upload ended is kept. A name that appeared in the
 folder during the upload is replaced only under `replace`. Otherwise the upload of that file
