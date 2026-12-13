@@ -165,7 +165,8 @@ The task runner handles the unit, and no task groups its own rows.
 - `ReportUnitGrouper` groups the files a run found by the unit, each unit at the place of its
   first file. A title is the title folder. A season is the title folder with the season folder
   above the file, or with the season the library database places the file in when no season folder
-  holds it, and a movie is a season of its own title. A file in no title folder is a unit of its
+  holds it, which joins the title's folder of that season when it has one, so "Season 01" and a
+  loose episode of season 1 are one row, and a movie is a season of its own title. A file in no title folder is a unit of its
   own, named by its file name.
 - A unit's work and its row need all of its files in one batch, so `BatchProcessor` raises a
   smaller batch mode, `--batch-mode` included, to the unit and logs that it did. A title batch and
