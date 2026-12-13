@@ -77,8 +77,8 @@ final class TaskSettingsFilenameLayoutViewTest extends TestCase
             self::assertSame(1, $this->queryCount($xpath, $section . '//input[@type="hidden"][@name="' . $format->sourceKey() . '"][@value="automatic"]'), $format->label());
             self::assertSame(1, $this->queryCount($xpath, $section . '//strong[normalize-space()="' . $format->label() . '"]'), $format->label());
         }
-        self::assertSame(NamingFormat::TRASH_SERIES_FOLDER, trim($xpath->evaluate('string(//textarea[@name="library.sonarr_series_folder_format"])')));
-        self::assertSame('', trim($xpath->evaluate('string(//textarea[@name="library.sonarr_episode_filename_layout"])')));
+        self::assertSame(NamingFormat::TRASH_SERIES_FOLDER, trim((string) $xpath->evaluate('string(//textarea[@name="library.sonarr_series_folder_format"])')));
+        self::assertSame('', trim((string) $xpath->evaluate('string(//textarea[@name="library.sonarr_episode_filename_layout"])')));
         self::assertSame(2, $this->queryCount($xpath, '//button[@data-layout-pull]'));
     }
 

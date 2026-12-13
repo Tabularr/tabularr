@@ -42,7 +42,7 @@ use App\Tasks\Execution\TaskRunOptions;
  * moves, so a title with a file in use waits, whole, for a retry.
  */
 #[Task(
-    key: '44248764',
+    key: 'dc7f9e6d',
     label: 'Rename Title Folders from Template',
     writesFiles: true,
     schedulable: Schedulable::Yes,

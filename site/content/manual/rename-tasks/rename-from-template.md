@@ -1,6 +1,6 @@
 ---
 title: Rename from Template
-description: Rename from Template rebuilds each file's name from what the library knows about it, through a Sonarr-style template such as one of the TRaSH layouts, so a whole library can share one naming scheme.
+description: Rename from Template rebuilds each file's name from what the library knows about it, through the Naming Formats on the File Naming settings page or a Sonarr-style template you choose, so a whole library can share one naming scheme.
 order: 2
 covers:
   - task:edf12298
@@ -8,6 +8,7 @@ covers:
   - src/Tasks/User/Manage/RenameFiles.php
   - src/Library/Rename/FilenameTemplateEngine.php
   - src/Library/Rename/TemplateContextLoader.php
+  - src/Library/Rename/NamingFormats.php
 help:
   - task:edf12298
 ---
@@ -26,7 +27,7 @@ The task builds each file's name from a template written the way Sonarr and Rada
 
 <!-- task:summary edf12298 -->
 
-1. Before it reads any file, the run takes the template from *Template Preset* or *Filename Template*. Exactly one of the two has to be set. A preset saved in another mode than *Template* is refused.
+1. Before it reads any file, the run takes its template. With neither *Template Preset* nor *Filename Template* set, which is how the task starts, an episode is named with the *Standard Episode Format* and a movie with the *Standard Movie Format* of [Naming Formats](/manual/settings/file-naming#naming-formats), and a file that is neither, such as a music file, keeps its name. Tabularr does not know which series Sonarr numbers as daily or anime, so every episode takes the *Standard Episode Format*. A preset or a typed template names every file with itself instead, and the two cannot be set together. A preset saved in another mode than *Template* is refused.
 2. A file with no library record is skipped with "The file is not in the library".
 3. It loads every file's values once for the whole run: the title, the season and episode numbers, the episode title, the release facts, and the media information.
 4. For each file it fills in the template. A token with no value takes the text wrapped around it along, such as the brackets of `{[Quality Full]}`. A file is skipped when the template names a season or an episode number the file has none for, or when every token comes out empty.
@@ -60,11 +61,15 @@ Release facts such as `{Quality Full}` and `{Release Group}` are read from the n
 
 ### Template Preset and Filename Template
 
-A preset is a template saved from the *Bulk Rename* dialog in *Template* mode. Four come with Tabularr, based on the TRaSH guides: TRaSH Standard, TRaSH Daily, TRaSH Anime, and TRaSH Movie. A preset also carries the dialog's rules, such as character cleanup, which the run applies after the template. *Filename Template* takes a template you type into the run instead, with no rules.
+Leave both empty to name each file with the [Naming Formats](/manual/settings/file-naming#naming-formats), which follow Sonarr and Radarr when they are Automatic. A preset is a template saved from the *Bulk Rename* dialog in *Template* mode. Four come with Tabularr, based on the TRaSH guides: TRaSH Standard, TRaSH Daily, TRaSH Anime, and TRaSH Movie. A preset also carries the dialog's rules, such as character cleanup, which the run applies after the template. *Filename Template* takes a template you type into the run instead, with no rules.
 
 ### Long Name Handling
 
 *File Naming Setting* follows {setting:library.long_names}. *Refuse* skips a file whose new name is too long, and the other two choices shorten the title part of the name until it fits, never a tag or the episode number.
+
+### Rename Title Folders
+
+This option is in the *Advanced* section and starts off. Turned on, the run takes a title at a time, renames its files, and then renames the title folder with the *Series Folder Format* or the *Movie Folder Format*, by the rules of {task:dc7f9e6d}: a title that Sonarr or Radarr manages keeps its folder, a folder name kept on purpose stays, a folder or file already at the new name keeps the folder as it is, and the whole folder moves with every file in it. Every file of the title is checked for use first, and when one is in use, the whole title waits for a retry and none of its files is renamed. Each file's result says what happened to its folder. *Undo Rename* gives the files their names back in the renamed folder, which keeps its new name.
 
 ## What it skips
 
@@ -86,6 +91,7 @@ The task does its renaming through {task:ee3206ea}, so it skips files for the sa
 | No metadata resolved for this file | Every token renders empty |
 | The template renders an empty name | The template renders only spaces and punctuation |
 | This template includes a file path, a JSON document, or a calculated field | The template uses a field that cannot be part of a name |
+| No Naming Format names this kind of file | The run uses the Naming Formats, and the file is neither an episode nor a movie, such as a music file or a file in a library of other videos |
 | The file trades names in a circle with other files of this run | The template gives the file the name of another file of the run, which gets the name of a third and so on back to the first, such as two episodes whose numbers swapped. No order of renames frees the first name |
 
 ## What overrides it

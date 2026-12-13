@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
+use App\Core\Utils\CountFormatter;
 use App\Library\FileUse\FileUseVerdict;
 
 /**
@@ -63,9 +64,8 @@ final class TitleFolderTemplatePlan
         if ($this->renamesTitleFolder()) {
             $parts[] = 'the title folder to ' . $this->newName;
         }
-        $count = count($this->seasons);
-        if ($count > 0) {
-            $parts[] = $count === 1 ? '1 season folder' : $count . ' season folders';
+        if ($this->seasons !== []) {
+            $parts[] = CountFormatter::withNoun(count($this->seasons), 'season folder', 'season folders');
         }
 
         return ($dryRun ? 'Would rename ' : 'Renamed ') . implode(' and ', $parts);

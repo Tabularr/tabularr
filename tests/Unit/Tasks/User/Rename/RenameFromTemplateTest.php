@@ -143,7 +143,7 @@ final class RenameFromTemplateTest extends TestCase
 
         $outcome = $batch->getOutcome($item);
         self::assertTrue($outcome?->changed);
-        $details = $outcome->report?->details ?? [];
+        $details = $outcome->report->details ?? [];
         self::assertSame('Renamed the title folder to Show (2020).', end($details)->text ?? null);
     }
 

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Plans;
 
-use App\Tasks\Plans\RenameEntry;
 use App\Config\Model\MediaKind;
+use App\Tasks\Plans\RenameEntry;
 use App\Tasks\Plans\RenamePlan;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

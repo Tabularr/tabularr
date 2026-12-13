@@ -237,6 +237,7 @@ at and left alone. The whole of a part, as in "9 of 366,000", is every file the 
 | Inspection | `20 files processed` |
 | The counts beside it, in order | `…; 2 failed; 3 blocked; 10 skipped; 3 deferred; 4 staged` |
 | One count that is every file | `3 staged`, `2 failed` |
+| One count, in a task's own noun | `1,100 title folders blocked` |
 | Every candidate skipped | `Nothing checked; 4 skipped` |
 | Zero candidates | `No matching files` |
 | System task | `Completed`, `Completed with errors`, or `Failed`, with no duration |
@@ -293,6 +294,12 @@ was asked to, which needs attention without being a failure.
 
 A run in which files failed opens its sentence with the counts the Task Dashboard row's progress
 column shows, as in "3,346 of 65,642 files failed, 62,296 were checked, and 3,171 would change."
+A task that counts in its own words, a noun such as "title folder" or a phrase for its blocked
+rows such as "not rescanned", names what it counts in its first count, so its closing line reads
+as a sentence: "Completed: 4 title folders checked, 4 changed." and "Completed: 1,100 title
+folders blocked.". A Task Dashboard row whose counts beside the headline are all it has names it
+the same way, as "1,100 title folders blocked", and a task that counts plain files keeps its short
+counts, as "2 blocked".
 A file the task monitor lists under Blocked counts as blocked in the sentence and in its counts,
 not as checked or skipped, so the sentence agrees with the monitor's chips, and the read-only
 refusals and the files outside every library are among the blocked. `TaskRunSummary` keeps the

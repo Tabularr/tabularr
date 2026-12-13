@@ -148,6 +148,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Rename from Template'                         => Schedulable::Yes,
         'Rename Subtitle Files'                        => Schedulable::NeedsAPlan,
         'Rename Temporary Episode Titles'              => Schedulable::Yes,
+        'Rename Title Folders from Template'           => Schedulable::Yes,
         'Rename Title Folders to Match Media Manager'  => Schedulable::Yes,
         'Rename Files to Episode Order'                      => Schedulable::Yes,
         'Repair Duration Mismatch'                     => Schedulable::Yes,

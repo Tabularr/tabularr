@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\History\BlockedFileCounts;
 use App\Tasks\Execution\Models\TaskResultProfile;
-use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Presenters\BadgeTone;

@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Rename;
 
 use App\Config\Config;
 use App\Config\Model\MediaKind;
+use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -15,7 +16,6 @@ use App\Library\Files\MediaWriteTransaction;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\FileUse\FileUseProbe;
 use App\Library\FileUse\FileUseVerdict;
-use App\Config\Registry\LibraryRegistry;
 use App\Library\Libraries\Location\MediaLocationMove;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Paths\TitlePathResolver;
@@ -86,9 +86,9 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         self::assertNotNull($definition);
         self::assertSame(ReportUnit::Title, ReportUnits::of($this->task()));
         self::assertSame(BatchMode::TITLE, $this->task()->getDefaultBatchMode());
-        $schema = array_column($definition->getOptionsSchema(), null, 'key');
+        $folded = array_column($definition->getOptionsSchema(), 'folded', 'key');
         foreach ([RenameTitleFoldersFromTemplate::OPTION_RENAME_SEASONS, RenameTitleFoldersFromTemplate::OPTION_RENAME_KEPT] as $key) {
-            self::assertTrue($schema[$key]['folded'] ?? false, $key);
+            self::assertTrue($folded[$key] ?? false, $key);
             self::assertFalse($definition->getDefaultOptions()[$key] ?? null, $key);
         }
     }
