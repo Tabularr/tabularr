@@ -41,16 +41,17 @@ final class R115ReportUnitRows implements RuntimeMigrationStep
     public function apply(SqliteConnection $main, RuntimeDdlOperations $ddl, LoggerInterface $logger): Result
     {
         $category = LogCategory::forClass(self::class);
-        // A runtime.db old enough to lack either table gets it whole from the fresh schema, with
-        // these columns and indexes, so the step leaves it to that.
-        foreach (array_keys(self::COLUMNS) as $table) {
+        // A runtime.db old enough to lack a table gets it whole from the fresh schema, with these
+        // columns and indexes, so the step brings each table it has up to that schema and leaves a
+        // table it lacks to it.
+        $present = [];
+        foreach (self::COLUMNS as $table => $columns) {
             /* sql-identifier: the table names are this class's own literal keys */
             $exists = $main->querySingle("SELECT COUNT(*) FROM \"runtime\".sqlite_master WHERE type = 'table' AND name = '" . $table . "'");
             if ((int) $exists !== 1) {
-                return Result::success('runtime.' . $table . ' comes from the fresh schema with its unit columns.', LogLevel::Debug)->withCategory($category);
+                continue;
             }
-        }
-        foreach (self::COLUMNS as $table => $columns) {
+            $present[] = $table;
             foreach ($columns as $column => $definition) {
                 if (!$ddl->addColumnIfMissing($main, $table, $column, $definition)) {
                     return Result::databaseFailure(sprintf('Could not add runtime.%s.%s: %s', $table, $column, $main->lastErrorMsg()))->withCategory($category);
@@ -58,6 +59,10 @@ final class R115ReportUnitRows implements RuntimeMigrationStep
             }
         }
         foreach (RuntimeSchema::reportUnitIndexStatements() as $sql) {
+            $onPresent = array_filter($present, static fn(string $table): bool => str_contains($sql, ' ON ' . $table . '('));
+            if ($onPresent === []) {
+                continue;
+            }
             /* sql-identifier: reportUnitIndexStatements() returns only literal DDL */
             if (!$main->exec($sql)) {
                 return Result::databaseFailure('Could not index the unit rows of a run: ' . $main->lastErrorMsg())->withCategory($category);

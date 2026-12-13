@@ -9,6 +9,7 @@ use App\Core\Database\Migration\RuntimeSteps\R37JobFileTrackReverts;
 use App\Core\Database\Migration\RuntimeSteps\R38TrashRecordsToMain;
 use App\Core\Database\Migration\RuntimeSteps\R60TableFamilies;
 use App\Core\Database\Migration\RuntimeSteps\R61PurgeRunFileIndexes;
+use App\Core\Database\Migration\RuntimeSteps\R115ReportUnitRows;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\Schema\RuntimeSchema;
@@ -97,6 +98,8 @@ final class R31TaskFileListTest extends TestCase
         self::assertSucceeded((new R60TableFamilies())->apply($db, $ddl, self::createStub(LoggerInterface::class)));
         self::assertSame(16, $db->querySingle('SELECT COUNT(*) FROM runtime.job_listed_files'), 'The rename keeps every row.');
         self::assertSucceeded((new R61PurgeRunFileIndexes())->apply($db, $ddl, self::createStub(LoggerInterface::class)));
+        // The unit column and index of each listed file, which the fresh schema holds too.
+        self::assertSucceeded((new R115ReportUnitRows())->apply($db, $ddl, self::createStub(LoggerInterface::class)));
 
         $fresh = new SqliteConnection(':memory:');
         $fresh->exec("ATTACH DATABASE ':memory:' AS runtime");
@@ -219,7 +222,7 @@ final class R31TaskFileListTest extends TestCase
             $ddl[RowCast::string($row['name'])] = preg_replace('/\s+/', '', str_replace(['"', 'IFNOTEXISTS', 'runtime.'], '', RowCast::string($row['sql']))) ?? '';
         }
         $rows->finalize();
-        self::assertCount(14, $ddl);
+        self::assertCount(15, $ddl);
         return $ddl;
     }
 }
