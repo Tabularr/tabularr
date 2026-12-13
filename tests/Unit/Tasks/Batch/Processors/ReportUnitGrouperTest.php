@@ -61,6 +61,25 @@ final class ReportUnitGrouperTest extends TestCase
         self::assertNull($groups[5]->seasonKey);
     }
 
+    /**
+     * A file the library database places in a season that a season folder of its title already
+     * holds joins that folder's row, whatever the folder's spelling, so a season is one row.
+     */
+    public function testAFileOutsideASeasonFolderJoinsTheFolderOfItsSeason(): void
+    {
+        $groups = $this->grouper([self::SERIES . '/loose.mkv' => 1, self::SERIES . '/special.mkv' => 0])->group([
+            self::SERIES . '/loose.mkv',
+            self::SERIES . '/Season 01/e1.mkv',
+            self::SERIES . '/special.mkv',
+            self::SERIES . '/Season 00/s1.mkv',
+        ], ReportUnit::Season);
+
+        self::assertSame(['Show: Season 01', 'Show: Season 00'], array_map(static fn(ReportUnitGroup $g): string => $g->label, $groups));
+        self::assertSame([self::SERIES . '/loose.mkv', self::SERIES . '/Season 01/e1.mkv'], $groups[0]->paths);
+        self::assertSame('Season 01', $groups[0]->seasonKey);
+        self::assertSame([self::SERIES . '/special.mkv', self::SERIES . '/Season 00/s1.mkv'], $groups[1]->paths);
+    }
+
     public function testAFileInNoTitleFolderIsAUnitOfItsOwn(): void
     {
         $groups = $this->grouper()->group(['/media/Series/a.mkv', '/media/Series/b.mkv'], ReportUnit::Title);

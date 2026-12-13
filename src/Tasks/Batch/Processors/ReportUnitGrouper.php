@@ -19,7 +19,8 @@ use App\Tasks\Execution\History\JobReportUnitRepository;
  * found them, so each unit's place is that of its first file.
  *
  * A title is the title folder. A season is the title folder and the season folder above the file,
- * or the season the library database places the file in when no season folder holds it, and a
+ * or the season the library database places the file in when no season folder holds it, which
+ * joins the title's folder of that season when it has one, and a
  * movie or an album is a season of its own title. A file that sits in no title folder, directly in
  * a library root or outside every library, is a unit of its own named by its file name, rather than
  * one unit of every such file, which a title batch makes of them.
@@ -50,14 +51,22 @@ class ReportUnitGrouper
         $titles = [];
         $seriesTitles = [];
         $unplaced = [];
+        /** @var array<string, array<int, string>> $folderOf each title's season folders by the season they hold */
+        $folderOf = [];
         foreach ($files as $file) {
             $titlePath = $this->titlePathResolver->getTitlePath($file);
             $own = $titlePath === '' || PathNormalizer::equalsOnDisk(PathNormalizer::normalize($titlePath), PathNormalizer::normalize($file));
             $titles[$file] = ['titlePath' => $titlePath, 'own' => $own];
             if ($unit === ReportUnit::Season && !$own) {
                 $seriesTitles[$titlePath] ??= $this->mediaTypeClassifier->getMediaKind($file) === MediaKind::Series;
-                if ($seriesTitles[$titlePath] && $this->titlePathResolver->extractSeasonFolder($file) === null) {
+                $folder = $seriesTitles[$titlePath] ? $this->titlePathResolver->extractSeasonFolder($file) : null;
+                if ($seriesTitles[$titlePath] && $folder === null) {
                     $unplaced[] = $file;
+                } elseif ($folder !== null) {
+                    $number = TitlePathResolver::seasonFolderNumber($file);
+                    if ($number !== null) {
+                        $folderOf[$titlePath][$number] ??= $folder;
+                    }
                 }
             }
         }
@@ -70,8 +79,12 @@ class ReportUnitGrouper
             if ($own) {
                 $group = new ReportUnitGroup($file, basename(PathNormalizer::toUnix($file)), $titlePath, null, []);
             } elseif ($unit === ReportUnit::Season && ($seriesTitles[$titlePath] ?? false)) {
+                // A file the database places in a season one of the title's season folders holds
+                // joins that folder, so the season is one row whatever the folder's spelling.
                 $seasonKey = $this->titlePathResolver->extractSeasonFolder($file)
-                    ?? (isset($dbSeasons[$file]) ? ($dbSeasons[$file] === 0 ? 'Specials' : 'Season ' . $dbSeasons[$file]) : self::UNKNOWN_SEASON);
+                    ?? (isset($dbSeasons[$file])
+                        ? ($folderOf[$titlePath][$dbSeasons[$file]] ?? ($dbSeasons[$file] === 0 ? 'Specials' : 'Season ' . $dbSeasons[$file]))
+                        : self::UNKNOWN_SEASON);
                 $group = new ReportUnitGroup($titlePath . '|' . $seasonKey, basename(PathNormalizer::toUnix($titlePath)) . ': ' . $seasonKey, $titlePath, $seasonKey, []);
             } else {
                 $group = new ReportUnitGroup($titlePath, basename(PathNormalizer::toUnix($titlePath)), $titlePath, null, []);

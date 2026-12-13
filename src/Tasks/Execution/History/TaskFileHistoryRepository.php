@@ -801,7 +801,8 @@ class TaskFileHistoryRepository
             $idFilter = ' AND l.media_file_id IN (' . $ids . ')';
         }
 
-        $state = $deferred ? "tfh.effect = 'deferred'" : TaskMonitorTab::Failed->predicate();
+        // Failed always has a predicate, and a missing one picks no file.
+        $state = $deferred ? "tfh.effect = 'deferred'" : (TaskMonitorTab::Failed->predicate() ?? '0');
         $picked = '(' . $state . $idFilter . ')';
         /* sql-identifier: a literal predicate from TaskMonitorTab and a run of bound placeholders */
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
