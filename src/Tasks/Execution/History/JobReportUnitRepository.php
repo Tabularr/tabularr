@@ -21,6 +21,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Models\ReportUnitGroup;
+use App\Tasks\Batch\Results\FileReport;
 
 /**
  * The unit rows of a run that reports by season or title, and the counts of its units on its job.
@@ -239,20 +240,24 @@ class JobReportUnitRepository
     /**
      * Gives every unit a finished run left queued or in flight the state of its files, which the
      * sweep of the files the run never reached has already settled, and counts the run's units
-     * again. A run that lists no unit changes nothing.
+     * again. A unit the run never reached, because every file of it went unreached or it lists none,
+     * reads as its files do, "Not reached before the run was canceled", which
+     * {@see notReachedCount()} counts. A run that lists no unit changes nothing.
      *
      * @return Result<int> How many units were settled.
      */
     public function settleUnfinished(int $jobId): Result
     {
         $open = $this->runner->fetchAll(
-            'SELECT l.unit_id, l.state, COUNT(1) AS total
+            'SELECT l.unit_id, l.state, COUNT(1) AS total, SUM(r.summary = :reason) AS unreached
              FROM "runtime"."job_data_groups" g
              JOIN "runtime"."job_listed_files" l ON l.job_id = g.job_id AND l.unit_id = g.id
+             LEFT JOIN "runtime"."job_file_reasons" r ON r.job_id = l.job_id AND r.reason_id = l.reason_id
              WHERE g.job_id = :job_id AND g.seq IS NOT NULL AND g.state IN (:queued, :processing)
              GROUP BY l.unit_id, l.state',
             [
                 ':job_id'     => [$jobId, SQLITE3_INTEGER],
+                ':reason'     => [JobListedFileRepository::CANCELED_REASON, SQLITE3_TEXT],
                 ':queued'     => [ReportUnitState::Queued->value, SQLITE3_INTEGER],
                 ':processing' => [ReportUnitState::Processing->value, SQLITE3_INTEGER],
             ],
@@ -263,23 +268,27 @@ class JobReportUnitRepository
             return $open;
         }
         $tallies = [];
+        $unreached = [];
         foreach ($open->getValue() as $row) {
             $unitId = RowCast::int($row['unit_id']);
             $tab = JobFileState::tryFrom(RowCast::int($row['state']))?->tab() ?? TaskMonitorTab::Skipped;
             $tallies[$unitId] = ($tallies[$unitId] ?? new OutcomeTally())->plus($tab, RowCast::int($row['total']));
+            $unreached[$unitId] = ($unreached[$unitId] ?? 0) + RowCast::int($row['unreached'] ?? 0);
         }
+        $notReached = self::notReachedReport();
         foreach ($tallies as $unitId => $tally) {
-            $written = $this->writeUnit($jobId, $unitId, ReportUnitState::worstOf($tally), $tally);
+            $written = $this->writeUnit($jobId, $unitId, ReportUnitState::worstOf($tally), $tally, $unreached[$unitId] === $tally->total() ? $notReached : null);
             if ($written->isFailure()) {
                 return $written;
             }
         }
         // A unit none of whose files the run listed has nothing to read, and the run never reached it.
         $empty = $this->runner->execute(
-            'UPDATE "runtime"."job_data_groups" SET state = :skipped
+            'UPDATE "runtime"."job_data_groups" SET state = :skipped, report_json = COALESCE(report_json, :report)
              WHERE job_id = :job_id AND seq IS NOT NULL AND state IN (:queued, :processing)',
             [
                 ':skipped'    => [ReportUnitState::Skipped->value, SQLITE3_INTEGER],
+                ':report'     => [$notReached, SQLITE3_TEXT],
                 ':job_id'     => [$jobId, SQLITE3_INTEGER],
                 ':queued'     => [ReportUnitState::Queued->value, SQLITE3_INTEGER],
                 ':processing' => [ReportUnitState::Processing->value, SQLITE3_INTEGER],
@@ -296,6 +305,33 @@ class JobReportUnitRepository
         }
 
         return Result::successWithInt(count($tallies) + $empty->getValue(), 'Unfinished units settled.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many units a stopped run never reached, which the progress band leaves out of the units it
+     * counts as done and names on their own.
+     *
+     * @return Result<int>
+     */
+    public function notReachedCount(int $jobId): Result
+    {
+        return $this->runner->fetchScalarInt(
+            'SELECT COUNT(1) FROM "runtime"."job_data_groups"
+             WHERE job_id = :job_id AND state = :skipped AND seq IS NOT NULL AND report_json = :report',
+            [
+                ':job_id'  => [$jobId, SQLITE3_INTEGER],
+                ':skipped' => [ReportUnitState::Skipped->value, SQLITE3_INTEGER],
+                ':report'  => [self::notReachedReport(), SQLITE3_TEXT],
+            ],
+            'notReachedCount',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /** The stored report of a unit the run never reached, which reads as its files do. */
+    private static function notReachedReport(): string
+    {
+        return FileReport::summary(JobListedFileRepository::CANCELED_REASON)->toJson();
     }
 
     /**

@@ -29,7 +29,8 @@ use App\Web\Presenters\ViewEscape;
  * @param array{result_profile?: string} $definition
  * @param array<string, int> $tabCounts Keyed by TaskMonitorTab value.
  * @param string $startedAtIso Explicit-UTC start instant for the client estimate, or ''.
- * @param int $notReached How many files a canceled run never reached, which its Skipped tab lists.
+ * @param int $notReached How many files a canceled run never reached, or seasons or titles in a run that reports
+ *     by them, which its Skipped tab lists.
  * @param bool $oob Whether this renders as an out-of-band swap.
  */
 $jobId = Cast::toInt($jobId ?? 0);
@@ -52,7 +53,6 @@ $wording = TaskResultWording::fromDefinitionArray($definition)->forUnit($job !==
 $byUnit = $job !== null && $job->reportUnit->groupsFiles();
 if ($job !== null && $byUnit) {
     $job = $job->inReportedUnits();
-    $notReached = 0;
 }
 
 $status = $job !== null ? $job->status : 'queued';
@@ -140,7 +140,7 @@ $dryRunLabel = match ($status) {
             </span>
         <?php endif; ?>
         <?php if ($notReached > 0): ?>
-            <span class="tm-progress-scope"><?= ViewEscape::escape(CountFormatter::withNoun($notReached, 'file was', 'files were')) ?> not reached before the run was canceled</span>
+            <span class="tm-progress-scope"><?= ViewEscape::escape($wording->items($notReached) . ($notReached === 1 ? ' was' : ' were')) ?> not reached before the run was canceled</span>
         <?php endif; ?>
         <?php if ($notEligible > 0): ?>
             <span class="tm-progress-scope"><?= ViewEscape::escape(CountFormatter::format($scopeFileCount)) ?> found, <?= ViewEscape::escape(CountFormatter::format($notEligible)) ?> did not match the input rules</span>

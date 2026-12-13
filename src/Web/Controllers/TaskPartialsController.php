@@ -1278,16 +1278,21 @@ class TaskPartialsController
     }
 
     /**
-     * How many files a canceled run never reached, which the progress band leaves out of the files
-     * it counts as done and names on their own. Any other run, and a failed read, count none, so
-     * no other monitor pays for the read.
+     * How many files a canceled run never reached, or seasons or titles in a run that reports by
+     * them, which the progress band leaves out of what it counts as done and names on their own. Any
+     * other run, and a failed read, count none, so no other monitor pays for the read.
      */
     private function notReachedOf(?TaskJob $job): int
     {
         if ($job === null || $job->status !== JobLifecycle::Canceled->value) {
             return 0;
         }
-        $count = $this->taskFileHistoryRepository->notReachedCountForJob($job->id)->log($this->resultHandler, __METHOD__);
+        if ($job->reportUnit->groupsFiles() && $this->reportUnits === null) {
+            return 0;
+        }
+        $count = $job->reportUnit->groupsFiles() && $this->reportUnits !== null
+            ? $this->reportUnits->notReachedCount($job->id)->log($this->resultHandler, __METHOD__)
+            : $this->taskFileHistoryRepository->notReachedCountForJob($job->id)->log($this->resultHandler, __METHOD__);
 
         return $count->isSuccess() ? $count->getValue() : 0;
     }

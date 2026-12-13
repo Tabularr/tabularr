@@ -13,6 +13,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Models\ReportUnitGroup;
+use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Execution\History\JobListedFileRepository;
 use App\Tasks\Execution\History\JobReportUnitRepository;
 use App\Tasks\Execution\History\OutcomeTally;
@@ -132,6 +133,15 @@ final class JobReportUnitRepositoryTest extends TestCase
         $counts = OutcomeTally::fromStored($this->db->querySingle('SELECT unit_counts_json FROM jobs WHERE id = 1'));
         self::assertSame(2, $counts->of(TaskMonitorTab::Skipped));
         self::assertSame(0, $counts->pending());
+
+        // The two units the stop never reached read as their files do, and count apart.
+        $report = FileReport::fromJson(RowCast::nullableString($this->db->querySingle('SELECT report_json FROM runtime.job_data_groups WHERE id = ' . $ids['/tv/Beta'])), $problem);
+        self::assertSame(JobListedFileRepository::CANCELED_REASON, $report?->summary);
+        $start = count($this->db->prepared);
+        self::assertSame(2, self::assertSucceeded($this->units->notReachedCount(1)));
+        $query = array_values(array_filter(array_slice($this->db->prepared, $start), static fn(string $sql): bool => str_contains($sql, 'job_data_groups')));
+        self::assertCount(1, $query);
+        self::assertStringContainsString('idx_job_data_groups_unit', $this->plan($query[0], TaskMonitorTab::Skipped));
     }
 
     public function testARetryOfAFailedFileTakesItsWholeUnit(): void
