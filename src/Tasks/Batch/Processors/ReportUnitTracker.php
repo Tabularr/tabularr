@@ -27,7 +27,7 @@ class ReportUnitTracker
     private array $tallies = [];
 
     /** @var array<int, int> how many files each unit holds, by unit row id */
-    private array $sizes = [];
+    private readonly array $sizes;
 
     /** @var array<int, true> the units whose first file started */
     private array $started = [];
@@ -53,9 +53,11 @@ class ReportUnitTracker
         private readonly ?MercurePublisher $publisher = null,
         private readonly ?ResultHandler $resultHandler = null,
     ) {
+        $sizes = [];
         foreach ($unitOf as $unitId) {
-            $this->sizes[$unitId] = ($this->sizes[$unitId] ?? 0) + 1;
+            $sizes[$unitId] = ($sizes[$unitId] ?? 0) + 1;
         }
+        $this->sizes = $sizes;
         $this->runTally = new OutcomeTally();
     }
 
