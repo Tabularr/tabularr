@@ -413,6 +413,16 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         $this->exec('UPDATE mediamanager_entries SET remote_file_id = NULL');
         $this->merge();
         self::assertSame('2', $this->stored('thetvdb')[102]['provider_id'], 'A row that names no record leaves the file on the episode of its name, as before the next sync.');
+
+        // On lab guest 1243 Sonarr imported the copy beside the file it has on S01E02, so the scan put
+        // both files, named for S01E02, on one entry, and the entry stays on its own episode.
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            SELECT 902, media_item_id, file_path || '.copy.mkv', 'copy.mkv', 'mkv', 1, 1, created_at FROM media_files WHERE id = 102");
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (902, 1, 'sonarr', '902', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 102 WHERE media_entry_id = 102');
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 902 WHERE media_entry_id = 103');
+        $this->merge();
+        self::assertSame('2', $this->stored('thetvdb')[102]['provider_id'], 'The entry holds the file Sonarr has on S01E02, so the copy Sonarr has on S01E03 moves nothing.');
     }
 
     /**

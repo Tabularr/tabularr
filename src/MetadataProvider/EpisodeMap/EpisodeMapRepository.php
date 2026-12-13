@@ -230,8 +230,10 @@ class EpisodeMapRepository
      * the file name put the file on: the entry whose Sonarr row names the record of the entry's file,
      * `mediamanager_entries.remote_file_id`. A file of several episodes has its entries paired in
      * order with the episodes that name its record, so a file named S01E02E03 that Sonarr imported
-     * onto S01E03 and S01E04 has S01E02 on S01E03 and S01E03 on S01E04. An entry whose file Sonarr
-     * links to its own episode, or to none, is left out, so it keeps its own numbers.
+     * onto S01E03 and S01E04 has S01E02 on S01E03 and S01E03 on S01E04. An entry with a file Sonarr
+     * links to the entry's own episode, or with none Sonarr links anywhere, is left out, so it keeps its
+     * own numbers, as an entry that holds the file Sonarr has on it and a copy imported onto another
+     * episode under a release name that numbers this one.
      *
      * @return Result<array<int, int>>
      */
@@ -281,13 +283,20 @@ class EpisodeMapRepository
                 $ofRecord[$record][] = RowCast::int($row['media_entry_id'] ?? null);
             }
         }
+        // An entry with a file Sonarr has on the entry's own episode stays there, whatever another of its
+        // files is on, because the match is the entry's and its own file is on it.
+        $own = [];
+        foreach ($ofRecord as $record => $fileEntries) {
+            foreach ($fileEntries as $entryId) {
+                $own[$entryId] = ($own[$entryId] ?? false) || in_array($entryId, $byRecord[$record], true);
+            }
+        }
         $placed = [];
         foreach ($ofRecord as $record => $fileEntries) {
             $episodes = $byRecord[$record];
             foreach ($fileEntries as $index => $entryId) {
-                $episode = $episodes[min($index, count($episodes) - 1)];
-                if (!in_array($entryId, $episodes, true) && $episode !== $entryId) {
-                    $placed[$entryId] = $episode;
+                if (!$own[$entryId]) {
+                    $placed[$entryId] ??= $episodes[min($index, count($episodes) - 1)];
                 }
             }
         }
