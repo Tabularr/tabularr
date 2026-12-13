@@ -251,7 +251,7 @@ describe("a tag here typed in an app section", () => {
         const section = createAppTagSection(plexWithLibrary(), sectionRoot(), () => {}, LIBRARY);
 
         const rows = await menuFor("4k");
-        expect(rows.map((row) => row.textContent)).toEqual(["Send 4K to Plex Main"]);
+        expect(rows.map((row) => row.textContent)).toEqual(["Send 4K to \u2068Plex Main\u2069"]);
         expect(rows[0].querySelector(".title-tag-chip")?.textContent).toContain("4K");
         expect(rows[0].classList.contains("is-highlighted")).toBe(true);
         pick(rows[0]);
@@ -294,7 +294,7 @@ describe("a tag here typed in an app section", () => {
 
         const rows = await menuFor("4K");
 
-        expect(rows.map((row) => row.textContent)).toEqual(["Send 4K to Plex Main"]);
+        expect(rows.map((row) => row.textContent)).toEqual(["Send 4K to \u2068Plex Main\u2069"]);
     });
 
     it("is not offered when another tag here links to the app tag of that name", async () => {

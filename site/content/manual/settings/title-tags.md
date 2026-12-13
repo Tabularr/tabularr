@@ -218,7 +218,7 @@ A rule's tag reaches the connections it is sent to at the next {task:15411cb5} r
 
 ### Sending to connections
 
-*Send to Connections* lists each output tag with each Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection that is on, the same connections *Link a Connection Tag* lists in the tag's own editor. A checked box links the tag to that connection's tag *Both Ways*, the link the tag editor makes, so nothing has to be linked by hand first. The link appears under *Linked Connection Tags* on the tag's row, in the tag's editor, and in the count of that connection on {page:Settings.Tags}. Each line says what the box does:
+*Send to Connections* lists each output tag with each Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection that is on, the same connections *Link a Connection Tag* lists in the tag's own editor. A checked box links the tag to that connection's tag *Both Ways*, the link the tag editor makes, so nothing has to be linked by hand first. The link appears under *Linked connection tags* on the tag's row, in the tag's editor, and in the count of that connection on {page:Settings.Tags}. Each line says what the box does:
 
 | The line | What happens |
 |---|---|

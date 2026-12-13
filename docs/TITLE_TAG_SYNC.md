@@ -506,7 +506,7 @@ that is a tag here, compared as `TitleTagService::normalizeLabel()` compares tag
 as that tag, drawn as its chip: Send 4K to Plex. It is not offered as a new, separate app tag, and
 it takes the place of an unlinked catalog tag of the name its link would use. A tag whose link
 names a catalog tag is that tag's own option, and a name whose app tag another tag here links to
-keeps that tag's option. Save posts the tag's id under `send`:
+keeps that tag's option. Save posts the tag's ID under `send`:
 
 - When the tag has no link to the connection, Save writes the app tag of its name to the title
   and then links the tag Both Ways through `TagLinkService`, as a checked box of the rule dialog

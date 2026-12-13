@@ -1613,7 +1613,7 @@ final class TitleTagControllerTest extends TestCase
         self::assertSame(
             ['media_title_id' => 1, 'writes' => [[
                 'connection_id' => 1, 'connection_name' => 'Sonarr', 'tag_key' => '33', 'tag_label' => '33',
-                'operation' => 'remove', 'status' => 'kept', 'message' => '', 'rule_names' => [], 'created' => false,
+                'operation' => 'remove', 'status' => 'kept', 'message' => '', 'rule_names' => [], 'created' => false, 'typed_name' => '', 'sent_tag_id' => 0,
             ]]],
             $trigger['titleAppTagsSaved'],
         );

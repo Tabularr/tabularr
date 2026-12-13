@@ -17,6 +17,7 @@
  */
 
 import {isolate} from "app/core";
+import {formatCount} from "app/count-formatter";
 import {setInlineStatus} from "app/inline-status";
 import {buildTagChip, decorateTagChip} from "app/tag-chip";
 import {createTokenField} from "app/token-field";
@@ -339,7 +340,7 @@ export function createAppTagSection(config, root, onChange, library = {tags: [],
             const tag = sentTag(item.value);
             const label = row.querySelector(".menu-item-label");
             if (tag && label) {
-                label.replaceChildren("Send ", buildTagChip({label: tag.label, color: tag.color || "", icon: tag.icon || ""}), ` to ${appName}`);
+                label.replaceChildren("Send ", buildTagChip({label: tag.label, color: tag.color || "", icon: tag.icon || ""}), ` to ${isolate(appName)}`);
             }
         },
         freeText: false,
@@ -384,7 +385,7 @@ export function createAppTagSection(config, root, onChange, library = {tags: [],
         const app = isolate(appName);
         return titles <= 1
             ? `Save links ${label} to ${app}, so ${app} gets it on this title and on every title in ${app} that gets ${label} later.`
-            : `Save links ${label} to ${app}, so ${app} gets it on all ${titles.toLocaleString()} titles in ${app} that have ${label}.`;
+            : `Save links ${label} to ${app}, so ${app} gets it on all ${formatCount(titles)} titles in ${app} that have ${label}.`;
     };
 
     /** Lists each staged change that has something to say, under the picker. */

@@ -396,7 +396,7 @@ final class TitleAppTagEditService
             }
             $label = RowCast::string($tag->getValue()['label'] ?? null);
             if (RowCast::bool($tag->getValue()['is_archived'] ?? null)) {
-                return Result::invalidArgumentFailure(sprintf('Restore the tag %s before you send it to %s.', $label, $connectionName));
+                return Result::invalidArgumentFailure(sprintf('Restore the tag %s before you send it to %s.', LogText::name($label), LogText::name($connectionName)));
             }
             // A link that sends is the one a sent tag follows, as the rule dialog's send does.
             $link = $this->runner->fetchOne(
@@ -418,7 +418,7 @@ final class TitleAppTagEditService
             }
             $name = $mediaManager ? ServarrTagName::fromLabel($label) : trim($label);
             if ($name === '') {
-                return Result::invalidArgumentFailure(sprintf('%s has no letter or digit, so %s cannot name it.', $label, $connectionName));
+                return Result::invalidArgumentFailure(sprintf('%s has no letter or digit, so %s cannot name it.', LogText::name($label), LogText::name($connectionName)));
             }
             $catalog = $this->runner->fetchOne(
                 $mediaManager
@@ -449,7 +449,7 @@ final class TitleAppTagEditService
                     ':media_server' => [$mediaManager ? 0 : 1, SQLITE3_INTEGER],
                     ':name' => [$name, SQLITE3_TEXT],
                 ],
-                'other link of a sent tag\'s app tag',
+                'other link of a sent tag\'s connection tag',
                 LogCategory::forClass(self::class),
             );
             if ($holder->isFailure()) {
@@ -458,12 +458,12 @@ final class TitleAppTagEditService
             if ($holder->getValue() !== null) {
                 return Result::invalidArgumentFailure(sprintf(
                     '%s is not sent to %s, because the %s %s there is linked to the tag %s here. Pick %s instead.',
-                    $label,
-                    $connectionName,
+                    LogText::name($label),
+                    LogText::name($connectionName),
                     ConnectionTypeCatalog::tagNoun($type),
-                    $name,
-                    RowCast::string($holder->getValue()['label'] ?? null),
-                    RowCast::string($holder->getValue()['label'] ?? null),
+                    LogText::name($name),
+                    LogText::name(RowCast::string($holder->getValue()['label'] ?? null)),
+                    LogText::name(RowCast::string($holder->getValue()['label'] ?? null)),
                 ));
             }
             $sends[] = ['tag_id' => $tagId, 'linked' => false, 'key' => $key, 'name' => $name];
@@ -497,8 +497,8 @@ final class TitleAppTagEditService
             $label = RowCast::string($tag->getValue()['label'] ?? null);
 
             return Result::invalidArgumentFailure(RowCast::bool($tag->getValue()['is_archived'] ?? null)
-                ? sprintf('Restore the tag %s before you create it in %s.', $label, $connectionName)
-                : sprintf('%s is a tag here already. Pick it in the %s section to send it there.', $label, $connectionName));
+                ? sprintf('Restore the tag %s before you create it in %s.', LogText::name($label), LogText::name($connectionName))
+                : sprintf('%s is a tag here already. Pick it in the %s section to send it there.', LogText::name($label), LogText::name($connectionName)));
         }
 
         /** @var Result<null> */
@@ -557,8 +557,8 @@ final class TitleAppTagEditService
             if ($link->isFailure()) {
                 $writes[$index] = $write->failed(sprintf(
                     '%s has %s on this title now, but it is not linked to a tag here. %s',
-                    $write->connectionName,
-                    $write->tagLabel,
+                    LogText::name($write->connectionName),
+                    LogText::name($write->tagLabel),
                     ReaderMessage::of($link),
                 ));
                 continue;
@@ -585,20 +585,20 @@ final class TitleAppTagEditService
                 ':key' => [$write->tagKey, SQLITE3_TEXT],
                 ':media_server' => [$mediaManager ? 0 : 1, SQLITE3_INTEGER],
             ],
-            'link of a created app tag',
+            'link of a created connection tag',
             LogCategory::forClass(self::class),
         );
         if ($held->isFailure()) {
             return $held;
         }
         if ($held->getValue() !== null) {
-            return Result::successWithInt(0, 'The created app tag is linked already.', LogLevel::Debug);
+            return Result::successWithInt(0, 'The created connection tag is linked already.', LogLevel::Debug);
         }
         $name = $write->typedName !== '' ? $write->typedName : $write->tagLabel;
         $existing = $this->runner->fetchOne(
             'SELECT id FROM tags WHERE label_normalized = :label_normalized AND is_archived = 0',
             [':label_normalized' => [TitleTagService::normalizeLabel($name), SQLITE3_TEXT]],
-            'tag of a created app tag',
+            'tag here of a created connection tag',
             LogCategory::forClass(self::class),
         );
         if ($existing->isFailure()) {
@@ -612,7 +612,7 @@ final class TitleAppTagEditService
             return $made;
         }
 
-        return Result::successWithInt($made->getValue()->id, sprintf('Made the tag %s for the app tag Save created.', LogText::name($name)));
+        return Result::successWithInt($made->getValue()->id, sprintf('Made the tag %s for the connection tag Save created.', LogText::name($name)));
     }
 
     /**
