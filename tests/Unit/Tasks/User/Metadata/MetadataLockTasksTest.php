@@ -127,8 +127,8 @@ final class MetadataLockTasksTest extends TestCase
 
     /**
      * A run reports by title, so a title's batch holds every chosen file of it: the series is asked
-     * once with them all, each file carries the series' outcome, and only the first keeps the lock
-     * in its history.
+     * once with them all, each file carries the series' outcome, and each keeps the lock in its
+     * history, which a changed file needs as its evidence.
      */
     public function testARunAsksOnceForEachSeriesWithItsChosenFiles(): void
     {
@@ -140,7 +140,7 @@ final class MetadataLockTasksTest extends TestCase
 
         self::assertSame([['/tv/A/1.mkv', '/tv/A/2.mkv'], ['/tv/B/1.mkv']], $this->paths);
         self::assertSame([true, true], array_map(static fn(ProcessOutcome $outcome): bool => $outcome->changed, $a));
-        self::assertSame([1, 0], array_map(static fn(ProcessOutcome $outcome): int => count($outcome->metadataChanges), $a));
+        self::assertSame([1, 1], array_map(static fn(ProcessOutcome $outcome): int => count($outcome->metadataChanges), $a));
         self::assertSame($a[0]->report?->summary, $a[1]->report?->summary);
         self::assertCount(1, $b);
         self::assertTrue($loose[0]->isSkipped());

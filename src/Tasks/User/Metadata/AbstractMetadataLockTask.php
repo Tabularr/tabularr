@@ -192,7 +192,8 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
 
     /**
      * The first file of a title makes the title's one request, and every file of the title carries
-     * its outcome. Only the first keeps the change in its history, so a series is one change there.
+     * its outcome. Each file keeps the change in its own history, because its series is what changed,
+     * and the folder's history shows the run's changes to its files as one.
      */
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
@@ -219,9 +220,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
             LockResultKind::Failed  => $this->failed($result, basename(PathNormalizer::toUnix($titlePath)), $first),
             LockResultKind::Refused => $this->refused($result, $taskRunFile, $first),
             LockResultKind::Would   => Result::successWithObject(new ProcessOutcomeBuilder()->markWouldChange()->report(self::report($result))->build()),
-            LockResultKind::Done    => Result::successWithObject(($first
-                ? new ProcessOutcomeBuilder()->recordMetadataChange($this->fact($result->fields))
-                : new ProcessOutcomeBuilder()->markChanged())->report(self::report($result))->build()),
+            LockResultKind::Done    => Result::successWithObject(new ProcessOutcomeBuilder()->recordMetadataChange($this->fact($result->fields))->report(self::report($result))->build()),
         };
     }
 

@@ -13,6 +13,8 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\MediaServerService;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Results\MetadataChangeFact;
+use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\Models\TaskResultProfile;
@@ -75,10 +77,14 @@ final class ExportArtworkTest extends ArtworkTest
         $b = $this->video('Part2.mkv', 2);
         [$first, $second] = $this->runTitle([$a, $b]);
         // The task reports by title, so each file of the title carries the export's outcome and
-        // its summary, and the first holds the images the export wrote.
+        // its summary, and the first holds the images the export wrote, which every other file
+        // records by name, because a changed file needs evidence.
         self::assertTrue($first->changed);
         self::assertTrue($second->changed);
-        self::assertFalse($second->hasMetadataChanges());
+        self::assertSame(
+            array_map(static fn(OutputFile $output): string => basename($output->path), $first->outputs),
+            array_map(static fn(MetadataChangeFact $fact): string => $fact->detail, $second->metadataChanges),
+        );
         self::assertSame($first->report?->summary, $second->report?->summary);
         self::assertSame([], $second->report?->details);
         self::assertCount(1, $first->outputs);

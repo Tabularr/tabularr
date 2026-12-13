@@ -22,12 +22,16 @@ use App\Web\Presenters\ViewEscape;
  * modal, so a pull does not open it again.
  *
  * @param int $jobId
- * @param int $failedCount The run's failed files.
+ * @param int $failedCount The run's failed files, or its failed seasons or titles in a run that reports by them.
+ * @param string $failedItems The failed count with its noun, as "112 title folders", which a run that reports by season
+ *     or title words in the task's own noun. Left out, it counts files. A cause still counts the files it failed.
  * @param list<array{reason: string, count: int, folder: string}> $failureGroups
  * @param bool $oob Whether this renders as an out-of-band swap.
  */
 $jobId = Cast::toInt($jobId ?? 0);
 $failedCount = Cast::toInt($failedCount ?? 0);
+$failedItems = Cast::toString($failedItems ?? '');
+$failedItems = $failedItems !== '' ? $failedItems : CountFormatter::withNoun($failedCount, 'file', 'files');
 /** @var list<array{reason: string, count: int, folder: string}> $failureGroups */
 $failureGroups = is_array($failureGroups ?? null) ? $failureGroups : [];
 $oob = (bool) ($oob ?? false);
@@ -40,7 +44,7 @@ $moreCauses = max(0, count($failureGroups) - count($shownGroups));
         <div class="tm-failures-head">
             <i class="<?= Icon::StatusFailed->classes() ?> tm-failures-icon" aria-hidden="true"></i>
             <button type="button" class="tm-failures-title" data-action="task-monitor.toggle-failures" aria-controls="tm-failures-causes">
-                <?= ViewEscape::escape(CountFormatter::withNoun($failedCount, 'file', 'files')) ?> failed
+                <?= ViewEscape::escape($failedItems) ?> failed
                 <i class="fa-solid fa-chevron-up tm-failures-chevron" aria-hidden="true"></i>
             </button>
             <span class="tm-failures-retried" data-retried></span>

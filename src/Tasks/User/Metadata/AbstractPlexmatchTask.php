@@ -198,7 +198,8 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
 
     /**
      * The first file of a series makes the series' one request, and every file of the series carries
-     * its outcome. Only the first keeps the change in its history, so a series is one change there.
+     * its outcome. Each file keeps the written `.plexmatch` file in its own history, because the file
+     * matches its series, and the folder's history shows the run's changes to its files as one.
      */
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
@@ -208,12 +209,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
             return ItemResult::skipped(TaskSkip::of(self::NOT_SERIES));
         }
         if (isset($this->settled[$titlePath])) {
-            $earlier = $this->settled[$titlePath];
-            $outcome = $earlier->isSuccess() ? $earlier->getValue() : null;
-
-            return $outcome instanceof ProcessOutcome && $outcome->changed && !$outcome->wouldChange
-                ? Result::successWithObject(new ProcessOutcomeBuilder()->markChanged()->report($outcome->report ?? FileReport::summary(''))->build())
-                : $earlier;
+            return $this->settled[$titlePath];
         }
         $run = $this->run();
         if ($run->isFailure()) {

@@ -80,8 +80,8 @@ final class PlexmatchTasksTest extends TestCase
 
     /**
      * A run takes every file it found and knows every series before its first file, and asks each
-     * series once, so every file of a series carries the series' outcome and only the first keeps
-     * the written file in its history.
+     * series once, so every file of a series carries the series' outcome and each keeps the
+     * written file in its history, which a changed file needs as its evidence.
      */
     public function testARunAsksOnceForEachSeriesAndKnowsThemAll(): void
     {
@@ -94,7 +94,7 @@ final class PlexmatchTasksTest extends TestCase
 
         self::assertSame(['/tv/A', '/tv/B'], $this->asked?->titlePaths);
         self::assertSame([true, true], [$first->changed, $second->changed]);
-        self::assertSame([1, 0], [count($first->metadataChanges), count($second->metadataChanges)]);
+        self::assertSame([1, 1], [count($first->metadataChanges), count($second->metadataChanges)]);
         self::assertSame(ReportUnit::Title, ReportUnits::of($task));
         self::assertSame([true, true, false, 'Write .plexmatch Files, before the change'], [$this->asked->saveWatchHistory, $this->asked->refresh, $this->asked->dryRun, $this->asked->reason]);
         self::assertSame(['write /tv/A', 'write /tv/B'], $this->calls);

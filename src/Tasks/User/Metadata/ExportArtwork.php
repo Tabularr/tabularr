@@ -13,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Artwork\ArtworkExporter;
@@ -30,6 +31,7 @@ use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\MetadataChangeFact;
 use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -251,6 +253,14 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
             $outcome->markWouldChange();
         }
         if (!$first) {
+            // The images are the first file's outputs, so another file of the title records them as
+            // what changed for it, by name, which its own history shows.
+            if (!$result->failed) {
+                foreach ($result->written as $path) {
+                    $outcome->recordMetadataChange(MetadataChangeFact::sidecarWritten(basename(PathNormalizer::toUnix($path))));
+                }
+            }
+
             return Result::successWithObject($outcome->build());
         }
         $titlePath = $this->titlePaths->getTitlePath($taskRunFile->getRealPath());

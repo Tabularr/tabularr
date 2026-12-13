@@ -274,8 +274,8 @@ class SyncTitleFolderName extends AbstractBatchProcessor
     /**
      * The title's row carries the outcome of the one request, named by the title folder, with the
      * folder's new name when it is renamed, and each file of the title carries the same outcome. A
-     * rename moves every file with its folder, so each file says so, and only the first keeps the
-     * change in its history, because the request was one change.
+     * rename moves every file with its folder, so each file says so and keeps the change in its own
+     * history, and the folder's history shows the run's changes to its files as one.
      */
     private function setOutcomes(BatchContext $batch, ProcessOutcome $outcome, string $titlePath = '', ?string $newFolder = null): void
     {
@@ -297,11 +297,9 @@ class SyncTitleFolderName extends AbstractBatchProcessor
             }
             return;
         }
-        $moved = FileReport::summary($outcome->wouldChange ? 'Would move with the title folder' : 'Moves with the title folder');
-        $batch->setOutcome($files[0], $outcome->withReport($moved));
-        $each = $outcome->wouldChange ? ProcessOutcome::wouldChange()->withReport($moved) : (new ProcessOutcomeBuilder())->markChanged()->report($moved)->build();
-        foreach (array_slice($files, 1) as $file) {
-            $batch->setOutcome($file, $each);
+        $moved = $outcome->withReport(FileReport::summary($outcome->wouldChange ? 'Would move with the title folder' : 'Moves with the title folder'));
+        foreach ($files as $file) {
+            $batch->setOutcome($file, $moved);
         }
     }
 

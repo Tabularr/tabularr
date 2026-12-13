@@ -338,14 +338,14 @@ final class SyncTitleFolderNameTest extends TestCase
             self::assertSame('Sonarr holds series 5 at "/media/Other/Show", which is another folder than "/media/Show".', self::texts($unit)[0]);
         }
 
-        // Each file carries the title's outcome and says what became of it, and only the first
-        // keeps the request in its history.
+        // Each file carries the title's outcome, says what became of it, and keeps the request in
+        // its history, which a changed file needs as its evidence.
         $fileSummary = match ($path) {
             'asked' => 'Moves with the title folder',
             'dry' => 'Would move with the title folder',
             default => $summary,
         };
-        foreach ([$first, $second] as $index => $file) {
+        foreach ([$first, $second] as $file) {
             $outcome = $batch->getOutcome($file);
             self::assertNotNull($outcome);
             self::assertSame(in_array($path, ['asked', 'dry', 'unchanged', 'already requested'], true), $outcome->isEvaluated());
@@ -353,7 +353,7 @@ final class SyncTitleFolderNameTest extends TestCase
             self::assertSame(in_array($path, ['owner', 'outside', 'kind', 'copy'], true), $outcome->isSkipped());
             self::assertSame([$path === 'asked', $path === 'dry', false], [$outcome->changed, $outcome->wouldChange, $outcome->matched]);
             self::assertSame($fileSummary, $outcome->report?->summary);
-            if ($path === 'asked' && $index === 0) {
+            if ($path === 'asked') {
                 self::assertSame(MetadataChangeKind::MediaManagerTitlePathUpdated, $outcome->metadataChanges[0]->kind);
                 self::assertSame('New Folder', $outcome->metadataChanges[0]->detail);
             } else {
