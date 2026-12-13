@@ -29,6 +29,7 @@ use App\MediaManager\TitleFolders\WrongTitleHeldNotice;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -49,8 +50,8 @@ use App\Tasks\Logging\BatchLogPresenter;
  * suggests, and changes nothing.
  *
  * The suggestion is read as Rename Title Folders to Match Media Manager reads it, without sending the media manager
- * anything. One row stands for each title: the title's first file carries its values, and the
- * rest of its files are counted as checked.
+ * anything. It reports by title, so each title is one row that opens to list its files, and every
+ * file of the title carries the title's verdict and values, which the results view lists for each.
  */
 #[ReadsConnections(through: [ConnectionRunWatch::class], one: 'its titles were not read', many: 'their titles were not read')]
 #[Task(
@@ -105,6 +106,7 @@ use App\Tasks\Logging\BatchLogPresenter;
     ],
     requiredConnections: [ConnectionRole::MediaManager],
     connectionKinds: [MediaKind::Series, MediaKind::Movie],
+    reportUnit: ReportUnit::Title,
 )]
 class TitleFolderReport extends AbstractBatchProcessor
 {
@@ -143,9 +145,6 @@ class TitleFolderReport extends AbstractBatchProcessor
     #[SkipReason(when: 'The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, its ID is unchanged, and *Include Kept Folder Names* is off.')]
     private const string SHORTENED = 'Shorten Long Paths for Windows shortened the folder name, which is kept on purpose';
 
-    #[SkipReason(when: 'Another file of the title carries the title\'s row, so this file adds nothing to the report.')]
-    private const string SAME_TITLE = 'The title is listed on the row of its first file';
-
     private const array PROVIDERS = ['tvdb' => 'TVDB', 'tmdb' => 'TMDB', 'imdb' => 'IMDb'];
 
     private readonly BatchLogPresenter $presenter;
@@ -174,43 +173,41 @@ class TitleFolderReport extends AbstractBatchProcessor
         return BatchMode::TITLE;
     }
 
-    /** Compares the title folder once, puts the row on the first file and counts the rest. */
+    /** Compares the title folder once, and gives the title's row and each of its files the verdict. */
     #[\Override]
     public function beforeBatch(BatchContext $batch): void
     {
-        $files = $batch->getTaskRunFiles();
+        $files = array_values($batch->getTaskRunFiles());
         if ($files === []) {
             return;
         }
         $this->presenter->setShowItemPath(false);
 
         $first = $files[0];
-        foreach (array_slice($files, 1) as $file) {
-            $batch->setOutcome($file, ProcessOutcome::unchanged(TaskSkip::of(self::SAME_TITLE)));
-        }
-
         $titlePath = $this->titlePathResolver->getTitlePath($first->getRealPath());
-        if ($titlePath === '') {
-            $batch->setOutcome($first, ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_TITLE_FOLDER)));
-            return;
+        $kind = $titlePath === '' ? null : $this->mediaTypeClassifier->getMediaKind($titlePath);
+        $outcome = match (true) {
+            $titlePath === ''                                           => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_TITLE_FOLDER)),
+            $kind !== MediaKind::Series && $kind !== MediaKind::Movie   => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NOT_SERIES_OR_MOVIE)),
+            default                                                     => $this->titleOutcome($files, $titlePath),
+        };
+        if ($outcome->report !== null) {
+            $this->reportUnit($first, $outcome->report);
         }
-        $kind = $this->mediaTypeClassifier->getMediaKind($titlePath);
-        if ($kind !== MediaKind::Series && $kind !== MediaKind::Movie) {
-            $batch->setOutcome($first, ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NOT_SERIES_OR_MOVIE)));
-            return;
+        foreach ($files as $file) {
+            $batch->setOutcome($file, $outcome);
         }
-
-        $batch->setOutcome($first, $this->titleOutcome($first, $titlePath));
     }
 
     /** The outcome of the title's row: a difference, a match, a skip or a request that failed. */
-    private function titleOutcome(TaskRunFile $file, string $titlePath): ProcessOutcome
+    /** @param list<TaskRunFile> $files the title's files */
+    private function titleOutcome(array $files, string $titlePath): ProcessOutcome
     {
         $folder = basename($titlePath);
         $context = $this->pathContexts->contextFor($titlePath);
         $renamer = $this->router->serviceFor($this->folderRenamers, $titlePath, 'suggestTitleFolder');
         if ($context === null || $renamer === null) {
-            return $this->differs($file, $titlePath, TitleFolderComparison::notManaged($folder), 'No Sonarr or Radarr connection holds this title');
+            return $this->differs($files, $titlePath, TitleFolderComparison::notManaged($folder), 'No Sonarr or Radarr connection holds this title');
         }
         $manager = $context->displayName();
 
@@ -221,7 +218,7 @@ class TitleFolderReport extends AbstractBatchProcessor
             );
         }
         if ($suggested->isNoOp() || $suggested->isInvalidArgumentFailure()) {
-            return $this->differs($file, $titlePath, TitleFolderComparison::notManaged($folder), $manager . ' does not hold this title', $suggested->getMessage());
+            return $this->differs($files, $titlePath, TitleFolderComparison::notManaged($folder), $manager . ' does not hold this title', $suggested->getMessage());
         }
         if ($suggested->isFailure()) {
             $failure = Result::commandFailure("The media manager did not answer for this title\n" . $manager)->withCause($suggested);
@@ -239,18 +236,20 @@ class TitleFolderReport extends AbstractBatchProcessor
         }
 
         if ($suggestion->holdsAnotherTitle()) {
-            return $this->differs($file, $titlePath, $comparison, WrongTitleHeldNotice::summary($suggestion, $manager), fix: WrongTitleHeldNotice::fix($suggestion, $manager));
+            return $this->differs($files, $titlePath, $comparison, WrongTitleHeldNotice::summary($suggestion, $manager), fix: WrongTitleHeldNotice::fix($suggestion, $manager));
         }
 
-        return $this->differs($file, $titlePath, $comparison, $this->summary($comparison, $manager));
+        return $this->differs($files, $titlePath, $comparison, $this->summary($comparison, $manager));
     }
 
     /**
-     * Records the row's values on the file and returns its match with the report, or the kept
-     * reason when the folder's name is kept and the run leaves kept names out. `fix` says how
-     * to fix a difference no folder rename fixes.
+     * Records the title's values on each of its files and returns its match with the report, or
+     * the kept reason when the folder's name is kept and the run leaves kept names out. `fix` says
+     * how to fix a difference no folder rename fixes.
+     *
+     * @param list<TaskRunFile> $files
      */
-    private function differs(TaskRunFile $file, string $titlePath, TitleFolderComparison $comparison, string $summary, string $output = '', string $fix = ''): ProcessOutcome
+    private function differs(array $files, string $titlePath, TitleFolderComparison $comparison, string $summary, string $output = '', string $fix = ''): ProcessOutcome
     {
         $keep = $this->keepFor($titlePath);
         if ($keep !== null && $keep->hides($comparison) && !$this->includesKept()) {
@@ -259,7 +258,7 @@ class TitleFolderReport extends AbstractBatchProcessor
         $this->logger->info('Title folder: ' . LogText::path($titlePath));
         $this->logger->info('Differences: ' . $comparison->labels() . '. Suggested folder: ' . (LogText::path($comparison->suggestedFolder ?? 'none')) . '.');
 
-        $this->recordFileResult($file, null, [
+        $values = [
             self::RESULT_DIFFERENCES => $comparison->labels(),
             self::RESULT_PRIORITY    => $comparison->mostSerious()?->rank() ?? 0,
             self::RESULT_FOLDER      => $comparison->currentFolder,
@@ -267,7 +266,10 @@ class TitleFolderReport extends AbstractBatchProcessor
             self::RESULT_FOLDER_ID   => $comparison->folderId,
             self::RESULT_MANAGER_ID  => $comparison->managerId,
             self::RESULT_KEPT        => $keep !== null && $keep->folderName === $comparison->currentFolder ? ($keep->isShortened() ? self::SHORTENED_VALUE : self::KEPT_VALUE) : '',
-        ]);
+        ];
+        foreach ($files as $file) {
+            $this->recordFileResult($file, null, $values);
+        }
 
         $report = FileReport::summary($summary)->withDetail(FileReportDetail::tags(
             'Differences',

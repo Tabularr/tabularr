@@ -581,6 +581,69 @@
     z-index: 2;
 }
 
+/* A season's or title's row in a run that reports by one, and the files it lists once opened.
+   The row's name is the button that opens it, with a chevron that turns when it is open, and the
+   files sit under it, set in by the width of the status column. */
+.tmr-unit-row .tmr-name {
+    font-weight: 600;
+}
+
+.tmr-unit-toggle {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.tmr-unit-toggle:focus-visible {
+    outline: none;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--ctl-focus-shadow);
+}
+
+.tmr-unit-chevron {
+    flex-shrink: 0;
+    width: 10px;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    transition: transform 0.15s ease;
+}
+
+.tmr-unit.is-open .tmr-unit-chevron {
+    transform: rotate(90deg);
+}
+
+.tmr-unit-mix {
+    margin-top: 1px;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.tmr-unit-files {
+    padding-left: calc(20px + var(--space-6));
+    background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.tmr-unit-files .tmr-row:last-of-type {
+    border-bottom: 0;
+}
+
+.tmr-unit-more {
+    margin: 0;
+    padding: var(--space-3) var(--tm-gutter);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
 /* The line above a series' files. */
 .tmr-series {
     background: var(--bg-elevated);
@@ -1468,11 +1531,6 @@
         inset: 0 0 0 auto;
         width: min(340px, 86%);
         box-shadow: -4px 0 16px var(--shadow);
-    }
-
-    /* An outcome no file has takes a line of chips and filters nothing. */
-    .tm-filters .chip.is-empty {
-        display: none;
     }
 
     /* The list takes the height. The chips, the switches, and the search share their lines, and

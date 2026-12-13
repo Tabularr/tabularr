@@ -128,7 +128,10 @@ final class TaskMonitorFilesViewTest extends TestCase
         self::assertStringNotContainsString('Modified', $html);
     }
 
-    /** A run with blocked files gets a Blocked tab, and a tab with no file says so to the narrow window. */
+    /**
+     * A run with blocked files gets a Blocked tab, and every tab with no file is left out at every
+     * window size, except All and the tab being viewed.
+     */
     public function testBlockedFilesHaveTheirTabAndEmptyTabsAreMarked(): void
     {
         $job = $this->createJob(5, 5, 3);
@@ -138,9 +141,14 @@ final class TaskMonitorFilesViewTest extends TestCase
         self::assertMatchesRegularExpression('~data-tab="blocked">\s*<span[^>]*></span>\s*Blocked\s*<b class="chip__count">2</b>~', $html);
         self::assertStringContainsString('progress__segment tm-outcome--blocked" style="width: 40%"', $html);
         self::assertStringContainsString('<strong>5</strong> of <strong>5</strong> files', $html);
-        self::assertSame(3, substr_count($html, 'class="chip is-empty"'), 'Changed, Skipped, and Failed hold no file');
-        self::assertStringContainsString('class="chip is-active"', $this->render($job, tabCounts: $counts, tab: TaskMonitorTab::Failed), 'the tab the list shows stays');
-        self::assertSame(2, substr_count($this->render($job, tabCounts: $counts, tab: TaskMonitorTab::Failed), 'class="chip is-empty"'));
+        foreach (['changed', 'skipped', 'failed', 'staged'] as $empty) {
+            self::assertStringNotContainsString('data-tab="' . $empty . '"', $html, ucfirst($empty) . ' holds no file');
+        }
+        self::assertStringContainsString('data-tab="all"', $html);
+        $failedTab = $this->render($job, tabCounts: $counts, tab: TaskMonitorTab::Failed);
+        self::assertMatchesRegularExpression('~class="chip is-active"[^>]*>\s*(?:<[^>]+>\s*)*?[^<]*?\s*<b class="chip__count">0</b>~', $failedTab, 'the tab the list shows stays');
+        self::assertStringContainsString('data-tab="failed"', $failedTab);
+        self::assertStringNotContainsString('data-tab="changed"', $failedTab);
         self::assertStringContainsString('data-tab="blocked"', $this->render($job, tabCounts: ['blocked' => 0] + $counts, tab: TaskMonitorTab::Blocked));
     }
 

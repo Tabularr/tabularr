@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Core\Utils\CountFormatter;
 use App\Tasks\Execution\History\BlockedFileCounts;
+use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultWording;
@@ -65,6 +66,8 @@ final class TaskResultPresenter
      */
     public function summaryForJob(TaskJob $job, TaskResultProfile $profile, ?TaskResultWording $wording = null, int $staged = 0, ?BlockedFileCounts $blocked = null): string
     {
+        [$job, $wording, $staged, $blocked] = self::inReportedUnits($job, $profile, $wording, $staged, $blocked);
+
         return $this->summary(
             $profile,
             $job->status,
@@ -101,6 +104,8 @@ final class TaskResultPresenter
      */
     public function summaryPartsForJob(TaskJob $job, TaskResultProfile $profile, ?TaskResultWording $wording = null, int $staged = 0, ?BlockedFileCounts $blocked = null): array
     {
+        [$job, $wording, $staged, $blocked] = self::inReportedUnits($job, $profile, $wording, $staged, $blocked);
+
         return $this->summaryParts(
             $profile,
             $job->status,
@@ -128,6 +133,8 @@ final class TaskResultPresenter
     public function outcomesForJob(TaskJob $job, TaskResultProfile $profile, TaskResultWording $wording, int $staged = 0, ?BlockedFileCounts $blocked = null): array
     {
         $clauses = $this->summaryPartsForJob($job, $profile, $wording, $staged, $blocked);
+        [$job, $unitWording, $staged, $blocked] = self::inReportedUnits($job, $profile, $wording, $staged, $blocked);
+        $wording = $unitWording ?? $wording;
         $hint = implode(self::SEPARATOR, $clauses);
         $status = strtolower(trim($job->status));
         $processed = max(0, $job->resultEvaluated) + max(0, $job->resultFailed);
@@ -169,6 +176,28 @@ final class TaskResultPresenter
         }
 
         return $outcomes;
+    }
+
+    /**
+     * A season or title run counted in its units, with its words, staged count and blocked count in
+     * them, so its summary says "12 title folders renamed" where its file counts would count every
+     * file of the titles. A file run is given back as it is.
+     *
+     * @return array{TaskJob, TaskResultWording|null, int, BlockedFileCounts|null}
+     */
+    private static function inReportedUnits(TaskJob $job, TaskResultProfile $profile, ?TaskResultWording $wording, int $staged, ?BlockedFileCounts $blocked): array
+    {
+        if (!$job->reportUnit->groupsFiles()) {
+            return [$job, $wording, $staged, $blocked];
+        }
+        $units = $job->unitCounts;
+
+        return [
+            $job->inReportedUnits(),
+            ($wording ?? TaskResultWording::forProfile($profile))->forUnit($job->reportUnit),
+            $units->of(TaskMonitorTab::Staged),
+            new BlockedFileCounts(0, $units->of(TaskMonitorTab::Blocked)),
+        ];
     }
 
     /**
@@ -287,7 +316,7 @@ final class TaskResultPresenter
             if ($total > 0) {
                 return $this->n($processed) . ' of ' . $this->n($total) . ' ' . $wording->processed;
             }
-            return $this->files($processed, $wording->processed);
+            return $this->files($processed, $wording->processed, $wording);
         }
 
         $blocked ??= new BlockedFileCounts();
@@ -305,7 +334,7 @@ final class TaskResultPresenter
         $leftAlone = max(0, $evaluated - $staged - $blocked->unchanged);
         $sentence = match ($profile) {
             TaskResultProfile::Finder     => $this->finderSummary($processed, $leftAlone, $matched, $wording),
-            TaskResultProfile::Inspection => $this->files($leftAlone, $wording->processed),
+            TaskResultProfile::Inspection => $this->files($leftAlone, $wording->processed, $wording),
             TaskResultProfile::Metadata   => $this->metadataSummary($processed, $leftAlone, $changed, $wouldChange, $wording),
             TaskResultProfile::Mutation   => $this->mutationSummary($processed, $leftAlone, $changed, $wouldChange, $wording),
         };
@@ -355,11 +384,13 @@ final class TaskResultPresenter
      */
     private function finderSummary(int $processed, int $leftAlone, int $matched, TaskResultWording $wording): string
     {
+        // A season or title run names what it counted, as "3 mixed of 40 seasons checked".
+        $whole = $wording->unit->groupsFiles() ? $wording->items($processed) : $this->n($processed);
         if ($matched <= 0) {
-            return $this->n($leftAlone) . ' ' . $wording->processed . self::SEPARATOR . $wording->noneWords();
+            return ($wording->unit->groupsFiles() ? $wording->items($leftAlone) : $this->n($leftAlone)) . ' ' . $wording->processed . self::SEPARATOR . $wording->noneWords();
         }
 
-        return $this->found(min($matched, $processed), $wording) . ' of ' . $this->n($processed) . ' ' . $wording->processed;
+        return $this->found(min($matched, $processed), $wording) . ' of ' . $whole . ' ' . $wording->processed;
     }
 
     /**
@@ -392,7 +423,7 @@ final class TaskResultPresenter
         }
 
         if ($changed <= 0) {
-            return $this->files($leftAlone, $wording->processed) . self::SEPARATOR . 'no changes needed';
+            return $this->files($leftAlone, $wording->processed, $wording) . self::SEPARATOR . 'no changes needed';
         }
 
         return $this->partOfWhole($changed, $processed, $wording->changed, $wording);
@@ -408,7 +439,7 @@ final class TaskResultPresenter
         // Nothing changed, and "processed" already carries examined and left alone, so a
         // trailing "no changes" would add noise.
         if ($changed <= 0) {
-            return $this->files($leftAlone, $wording->processed);
+            return $this->files($leftAlone, $wording->processed, $wording);
         }
 
         return $this->partOfWhole($changed, $processed, $wording->changed, $wording);
@@ -426,10 +457,11 @@ final class TaskResultPresenter
             return $counted . ' ' . $verb;
         }
         if ($part >= $whole) {
-            return $this->files($whole, $verb);
+            return $this->files($whole, $verb, $wording);
         }
+        $items = $wording?->items($whole) ?? CountFormatter::withNoun($whole, 'file', 'files');
 
-        return $this->n($part) . ' of ' . $this->n($whole) . ' files ' . $verb;
+        return $this->n($part) . ' of ' . $items . ' ' . $verb;
     }
 
     /**
@@ -444,19 +476,21 @@ final class TaskResultPresenter
         if ($profile === TaskResultProfile::System) {
             return '';
         }
+        [$job, $unitWording] = self::inReportedUnits($job, $profile, $wording, 0, null);
+        $wording = $unitWording ?? $wording;
         if ($profile === TaskResultProfile::Finder || $profile === TaskResultProfile::Inspection) {
             $checked = max(0, $job->resultEvaluated) + max(0, $job->resultFailed);
 
             return $checked === 0
-                ? 'Canceled before any file was ' . $wording->processed . '.'
-                : 'Canceled after ' . CountFormatter::withNoun($checked, 'file', 'files') . ' ' . ($checked === 1 ? 'was' : 'were') . ' ' . $wording->processed . '.';
+                ? 'Canceled before any ' . $wording->unit->noun() . ' was ' . $wording->processed . '.'
+                : 'Canceled after ' . $wording->items($checked) . ' ' . ($checked === 1 ? 'was' : 'were') . ' ' . $wording->processed . '.';
         }
         $dryRun = $job->isDryRun();
         $count = max(0, $dryRun ? $job->resultWouldChange : $job->resultChanged);
-        $one = $wording->noun !== '' ? $wording->noun : 'file';
+        $one = $wording->noun !== '' ? $wording->noun : $wording->unit->noun();
         $counted = $wording->counted($this->n($count), $count);
         if ($counted === '') {
-            $counted = CountFormatter::withNoun($count, 'file', 'files');
+            $counted = $wording->items($count);
         }
         if ($dryRun) {
             return $count === 0
@@ -469,10 +503,13 @@ final class TaskResultPresenter
             : 'Canceled after ' . $counted . ' ' . ($count === 1 ? 'was' : 'were') . ' ' . $wording->changed . '.';
     }
 
-    /** A count-aware noun plus the verb, as "1 file modified" or "9 files modified". */
-    private function files(int $count, string $verb): string
+    /**
+     * A count-aware noun plus the verb, as "1 file modified" or "9 files modified", or in a season
+     * or title run's own noun, as "9 title folders renamed".
+     */
+    private function files(int $count, string $verb, ?TaskResultWording $wording = null): string
     {
-        return CountFormatter::withNoun($count, 'file', 'files') . ' ' . $verb;
+        return ($wording?->items($count) ?? CountFormatter::withNoun($count, 'file', 'files')) . ' ' . $verb;
     }
 
     /** A thousands-separated integer, so 366447 renders as "366,447". */

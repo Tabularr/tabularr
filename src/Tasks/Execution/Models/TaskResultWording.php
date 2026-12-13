@@ -6,6 +6,7 @@ namespace App\Tasks\Execution\Models;
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Tasks\Batch\Models\ReportUnit;
 
 /**
  * Display words for a task's result sentence and its results view. The engine counters stay
@@ -49,10 +50,10 @@ final readonly class TaskResultWording
     public const string WORD_NONE = 'none';
 
     /**
-     * The singular a task counts in. A task that works once per title counts its changes in it,
-     * such as "title folder", so a run reads "2 title folders renamed" rather than counting every
-     * file it read, and a finder whose match word is a noun counts what it found in it, such as
-     * "skip". Any profile may declare it.
+     * The singular a task counts in. A task that reports by season or title names its unit in it,
+     * such as "title folder" or ".plexmatch file", so a run reads "2 title folders renamed" rather
+     * than counting every file it read, and a finder whose match word is a noun counts what it
+     * found in it, such as "skip". Any profile may declare it.
      */
     public const string WORD_NOUN = 'noun';
 
@@ -63,16 +64,6 @@ final readonly class TaskResultWording
     public const string WORD_NOUNS = 'nouns';
 
     /**
-     * What one row of a run stands for, such as "series or movie", for a task that gives a row to
-     * each title rather than to each file, so its closing line counts "961 series and movies"
-     * rather than files. Any profile may declare it, with its plural, `rows`.
-     */
-    public const string WORD_ROW = 'row';
-
-    /** The plural of `row`, such as "series and movies". */
-    public const string WORD_ROWS = 'rows';
-
-    /**
      * What happened to a row the run counts as blocked, in words a person understands, such as
      * "not locked" or "not rescanned", which the closing line and the Task Dashboard use in
      * place of "blocked". Any profile may declare it.
@@ -80,7 +71,7 @@ final readonly class TaskResultWording
     public const string WORD_BLOCKED = 'blocked';
 
     /** Every key a task may declare in `resultWords`, which a stored run and a definition array carry back. */
-    public const array DECLARED_KEYS = [self::WORD_MATCH, self::WORD_RELATED, self::WORD_NOT_MATCH, self::WORD_NONE, self::WORD_NOUN, self::WORD_NOUNS, self::WORD_ROW, self::WORD_ROWS, self::WORD_BLOCKED];
+    public const array DECLARED_KEYS = [self::WORD_MATCH, self::WORD_RELATED, self::WORD_NOT_MATCH, self::WORD_NONE, self::WORD_NOUN, self::WORD_NOUNS, self::WORD_BLOCKED];
 
     public function __construct(
         public string $processed = self::DEFAULT_PROCESSED,
@@ -91,15 +82,39 @@ final readonly class TaskResultWording
         public string $none = '',
         public string $noun = '',
         public string $nouns = '',
-        public string $row = '',
-        public string $rows = '',
         public string $blocked = '',
+        /** The unit a run of the task reports by, which its counts read in. */
+        public ReportUnit $unit = ReportUnit::File,
+        /** The profile the words resolved for, which says whether the noun names a finding or a unit. */
+        public TaskResultProfile $profile = TaskResultProfile::Mutation,
     ) {}
 
-    /** A count of the run's rows, as "961 series and movies", or as "961 files" for a task that declares no row. */
-    public function rowsCounted(int $count): string
+    /** The wording of a run that reports by `$unit`, whose counts read in that unit. */
+    public function forUnit(ReportUnit $unit): self
     {
-        return CountFormatter::withNoun($count, $this->row !== '' ? $this->row : 'file', $this->rows !== '' ? $this->rows : ($this->row !== '' ? $this->row . 's' : 'files'));
+        return clone($this, ['unit' => $unit]);
+    }
+
+    /**
+     * A count of what one row of the run stands for, as "3 files", or in a season or title run as
+     * "3 title folders" in the task's own noun, or "3 seasons" for a task that names none. A finder's
+     * noun names what it found rather than its unit, so a finder counts in the unit's own word.
+     */
+    public function items(int $count): string
+    {
+        return CountFormatter::format($count) . ' ' . $this->itemNoun($count);
+    }
+
+    /** The noun alone that {@see items()} counts in, as "title folders" for any count but one. */
+    public function itemNoun(int $count): string
+    {
+        [$one, $many] = match (true) {
+            !$this->unit->groupsFiles() => ['file', 'files'],
+            $this->noun !== '' && $this->profile !== TaskResultProfile::Finder => [$this->noun, $this->nouns !== '' ? $this->nouns : $this->noun . 's'],
+            default => [$this->unit->noun(), $this->unit->nouns()],
+        };
+
+        return $count === 1 ? $one : $many;
     }
 
     /** What happened to the run's blocked rows, as "not locked", or "blocked" for a task that declares nothing. */
@@ -156,12 +171,10 @@ final readonly class TaskResultWording
 
         $noun = trim($resultWords[self::WORD_NOUN] ?? '');
         $nouns = trim($resultWords[self::WORD_NOUNS] ?? '');
-        $row = trim($resultWords[self::WORD_ROW] ?? '');
-        $rows = trim($resultWords[self::WORD_ROWS] ?? '');
         $blocked = trim($resultWords[self::WORD_BLOCKED] ?? '');
         if ($profile !== TaskResultProfile::Finder) {
             $changed = trim($changeVerb);
-            return new self($processed, $changed !== '' ? $changed : self::defaultChangeVerb($profile), noun: $noun, nouns: $nouns, row: $row, rows: $rows, blocked: $blocked);
+            return new self($processed, $changed !== '' ? $changed : self::defaultChangeVerb($profile), noun: $noun, nouns: $nouns, blocked: $blocked, profile: $profile);
         }
 
         $match = self::word($resultWords, self::WORD_MATCH, self::DEFAULT_MATCH);
@@ -176,9 +189,8 @@ final readonly class TaskResultWording
             self::inSentence(self::word($resultWords, self::WORD_NONE, 'none ' . $changed)),
             $noun,
             $nouns,
-            $row,
-            $rows,
             $blocked,
+            profile: $profile,
         );
     }
 
@@ -231,8 +243,6 @@ final readonly class TaskResultWording
             + ($this->none !== '' && $this->none !== 'none ' . $this->changed ? [self::WORD_NONE => $this->none] : [])
             + ($this->noun !== '' ? [self::WORD_NOUN => $this->noun] : [])
             + ($this->nouns !== '' ? [self::WORD_NOUNS => $this->nouns] : [])
-            + ($this->row !== '' ? [self::WORD_ROW => $this->row] : [])
-            + ($this->rows !== '' ? [self::WORD_ROWS => $this->rows] : [])
             + ($this->blocked !== '' ? [self::WORD_BLOCKED => $this->blocked] : []);
     }
 

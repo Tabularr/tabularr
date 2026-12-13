@@ -1013,6 +1013,23 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
+     * Give the season or title `$item` belongs to the task's report for the whole unit, which the
+     * unit's row in the task monitor shows above its files, as "Asked Sonarr to rename the title
+     * folder". A run that reports by file has no unit row, and the call does nothing. Each file
+     * keeps its own outcome and report. A task's own values for a unit land on the unit's row
+     * through {@see recordGroupResult()}, whose key for a season or title batch is the unit's, the
+     * title folder and the season joined by `|`.
+     */
+    protected function reportUnit(TaskRunFile $item, FileReport|TaskSkip $report): void
+    {
+        $original = $item->getItemDataValue('__originalPath');
+        $this->currentBatch?->getUnitTracker()->report(
+            is_string($original) && $original !== '' ? $original : $item->getRealPath(),
+            $report instanceof TaskSkip ? $report->report() : $report,
+        );
+    }
+
+    /**
      * Whether the task's own query selected this run's files, so a per-file check in PHP
      * repeats the SQL prefilter. A query-mode default counts, and explicit targets do not.
      */

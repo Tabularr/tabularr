@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Batch\Models;
 
 use App\Library\FileUse\FileUseCause;
+use App\Tasks\Execution\History\OutcomeTally;
 
 /**
  * In-memory per-run tally of the canonical accounting counts, mirroring the
@@ -111,6 +112,12 @@ class ProcessState
     /** The sentence that names the connections the run could not read, which leads its closing line. */
     private string $closingLead = '';
 
+    /** The unit the run reports by, File for a run that gives each file its row. */
+    private ReportUnit $reportUnit = ReportUnit::File;
+
+    /** How many of a season or title run's units ended in each tab, or null for a file run. */
+    private ?OutcomeTally $unitTally = null;
+
     /** Whether the task queued its deferred files again by itself, so it tries them again once they are free. */
     private bool $deferredRetried = false;
     private int $currentItemNumber = 0;
@@ -153,6 +160,8 @@ class ProcessState
         $this->unseenFiles = [];
         $this->closingNote = '';
         $this->closingLead = '';
+        $this->reportUnit = ReportUnit::File;
+        $this->unitTally = null;
         $this->deferredRetried = false;
         $this->currentItemNumber = 0;
         $this->currentTitleNeedsUpdate = false;
@@ -438,6 +447,23 @@ class ProcessState
     public function setClosingLead(string $lead): void
     {
         $this->closingLead = trim($lead);
+    }
+
+    /** Records the run's units once it is over, which its closing sentence counts in. */
+    public function setUnits(ReportUnit $unit, OutcomeTally $tally): void
+    {
+        $this->reportUnit = $unit;
+        $this->unitTally = $tally;
+    }
+
+    public function getReportUnit(): ReportUnit
+    {
+        return $this->reportUnit;
+    }
+
+    public function getUnitTally(): ?OutcomeTally
+    {
+        return $this->unitTally;
     }
 
     public function getClosingLead(): string

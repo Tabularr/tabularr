@@ -11459,10 +11459,6 @@
                     "when": "The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, and *Rename Kept Folder Names* is off."
                 },
                 {
-                    "reason": "The title is listed on the row of its first file",
-                    "when": "Another file of the title carries the title's row, so this file adds nothing to the report and no second request is sent."
-                },
-                {
                     "reason": "The file is not inside a title folder",
                     "when": "The file sits directly in a library root, or outside every library, so it has no title folder to rename."
                 },
@@ -16172,10 +16168,6 @@
                 {
                     "reason": "Shorten Long Paths for Windows shortened the folder name, which is kept on purpose",
                     "when": "The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, its ID is unchanged, and *Include Kept Folder Names* is off."
-                },
-                {
-                    "reason": "The title is listed on the row of its first file",
-                    "when": "Another file of the title carries the title's row, so this file adds nothing to the report."
                 }
             ]
         },

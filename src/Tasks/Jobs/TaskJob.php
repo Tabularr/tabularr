@@ -13,6 +13,9 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
+use App\Tasks\Batch\Models\ReportUnit;
+use App\Tasks\Execution\History\OutcomeTally;
+use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
 
 /**
@@ -134,6 +137,10 @@ final readonly class TaskJob
         public array   $presetUids = [],
         /** The start mark of the worker in {@see $workerPid}, as {@see ProcessIdentity} keeps it. */
         public string  $workerStartMark = '',
+        /** What one row of the run's report stands for, stamped when the run started, File for a run before units. */
+        public ReportUnit $reportUnit = ReportUnit::File,
+        /** How many of a season or title run's units ended in each tab, empty for a file run. */
+        public OutcomeTally $unitCounts = new OutcomeTally(),
     ) {
         $this->origin = $origin !== '' ? $origin : $triggerSource;
     }
@@ -223,8 +230,42 @@ final readonly class TaskJob
             origin           : RowCast::string($row['origin'] ?? null),
             realRunOfJobId   : RowCast::nullableInt($row['real_run_of_job_id'] ?? null),
             workerStartMark  : RowCast::string($row['worker_start_mark'] ?? null),
+            reportUnit       : ReportUnit::fromStored($row['report_unit'] ?? null),
+            unitCounts       : OutcomeTally::fromStored($row['unit_counts_json'] ?? null),
         );
         return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The run counted in the unit it reports by: a season or title run's counts are its units',
+     * and a file run is itself. Every summary of a run reads this, so a title run's headline,
+     * history and dashboard say "12 title folders renamed" where its file counts would say every
+     * file the titles hold. The file counts stay in the run's row and its API.
+     *
+     * A unit counts as evaluated when it ended changed, unchanged, staged or blocked, as skipped
+     * when it ended skipped or deferred, and as failed when it failed. Its changes read as
+     * changes, as would-be changes in a dry run, and as matches, which only a finder's sentence
+     * reads.
+     */
+    public function inReportedUnits(): self
+    {
+        if (!$this->reportUnit->groupsFiles()) {
+            return $this;
+        }
+        $units = $this->unitCounts;
+        $changed = $units->of(TaskMonitorTab::Changed);
+        $dryRun = $this->isDryRun();
+
+        return clone($this, [
+            'resultTotal'       => $units->total(),
+            'resultEvaluated'   => $changed + $units->of(TaskMonitorTab::Unchanged) + $units->of(TaskMonitorTab::Staged) + $units->of(TaskMonitorTab::Blocked),
+            'resultFailed'      => $units->of(TaskMonitorTab::Failed),
+            'resultSkipped'     => $units->of(TaskMonitorTab::Skipped) + $units->of(TaskMonitorTab::Deferred),
+            'resultDeferred'    => $units->of(TaskMonitorTab::Deferred),
+            'resultChanged'     => $dryRun ? 0 : $changed,
+            'resultWouldChange' => $dryRun ? $changed : 0,
+            'resultMatched'     => $changed,
+        ]);
     }
 
     /** The worker this run recorded, with its start mark. */

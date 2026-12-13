@@ -4,9 +4,11 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
@@ -45,6 +47,14 @@ $oob = (bool) ($oob ?? false);
 $profile = TaskResultProfile::tryFrom(strtolower(Cast::toString($definition['result_profile'] ?? 'mutation')))
     ?? TaskResultProfile::Mutation;
 
+// A run that reports by season or title counts its units, in the task's own noun for them.
+$wording = TaskResultWording::fromDefinitionArray($definition)->forUnit($job !== null ? $job->reportUnit : ReportUnit::File);
+$byUnit = $job !== null && $job->reportUnit->groupsFiles();
+if ($job !== null && $byUnit) {
+    $job = $job->inReportedUnits();
+    $notReached = 0;
+}
+
 $status = $job !== null ? $job->status : 'queued';
 if ($job !== null && $job->cancelRequestedAt !== null && $status === 'running') {
     $status = 'cancel_requested';
@@ -66,7 +76,7 @@ $failed = max($job !== null ? $job->resultFailed : 0, $tabCount(TaskMonitorTab::
 $notReached = min($notReached, $tabCount(TaskMonitorTab::Skipped));
 $skipped = max($job !== null ? $job->resultSkipped : 0, $tabCount(TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked) - $notReached);
 $done = min($total, $evaluated + $failed + $skipped);
-$scopeFileCount = $job !== null ? $job->scopeFileCount : 0;
+$scopeFileCount = $job !== null && !$byUnit ? $job->scopeFileCount : 0;
 if ($profile !== TaskResultProfile::System) {
     $scopeFileCount = max($scopeFileCount, $total);
 }
@@ -126,7 +136,7 @@ $dryRunLabel = match ($status) {
         <span class="tm-progress-pct" id="task-monitor-progress-pct"><?= $percent ?>%</span>
         <?php if ($total > 0): ?>
             <span class="tm-progress-counts">
-                <strong><?= ViewEscape::escape(CountFormatter::format($done)) ?></strong> of <strong><?= ViewEscape::escape(CountFormatter::format($total)) ?></strong> <?= $total === 1 ? 'file' : 'files' ?>
+                <strong><?= ViewEscape::escape(CountFormatter::format($done)) ?></strong> of <strong><?= ViewEscape::escape(CountFormatter::format($total)) ?></strong> <?= ViewEscape::escape($wording->itemNoun($total)) ?>
             </span>
         <?php endif; ?>
         <?php if ($notReached > 0): ?>
@@ -142,17 +152,17 @@ $dryRunLabel = match ($status) {
     <?php $stagedCount = $tabCounts[TaskMonitorTab::Staged->value] ?? 0; ?>
     <?php if ((bool) ($dryRun ?? $job?->isDryRun() ?? false)): ?>
         <?= Callout::open(icon: Icon::RunDry, small: true, extra: 'tm-dry-run-notice') ?>
-            <div><strong><?= ViewEscape::escape($dryRunLabel) ?></strong> Files stay unchanged.<?= ViewEscape::escape(!$isActive && $job !== null ? ' ' . CountFormatter::withNoun($job->resultWouldChange, 'file would change.', 'files would change.') : '') ?></div>
+            <div><strong><?= ViewEscape::escape($dryRunLabel) ?></strong> Files stay unchanged.<?= ViewEscape::escape(!$isActive && $job !== null ? ' ' . $wording->items($job->resultWouldChange) . ' would change.' : '') ?></div>
         <?= Callout::close() ?>
     <?php endif; ?>
     <?php if ($stagedCount > 0 && in_array($status, ['completed', 'completed_with_errors'], true)): ?>
         <?= Callout::open(icon: Icon::StatusInfo, small: true, extra: 'tm-staged-complete') ?>
-            <span><?= ViewEscape::escape(CountFormatter::withNoun($stagedCount, 'file is', 'files are')) ?> ready in <?= OptionName::html('Staged Files') ?>.</span>
+            <span><?= ViewEscape::escape($wording->items($stagedCount) . ($stagedCount === 1 ? ' is' : ' are')) ?> ready in <?= OptionName::html('Staged Files') ?>.</span>
         <?= Callout::close() ?>
     <?php endif; ?>
     <?= Progress::segments($segments, attributes: [
         'role' => 'img',
-        'aria-label' => CountFormatter::format($done) . ' of ' . CountFormatter::format($total) . ' files done',
+        'aria-label' => CountFormatter::format($done) . ' of ' . $wording->items($total) . ' done',
     ], extra: 'tm-bar') ?>
     <div class="tm-progress-log-row">
         <span id="task-monitor-progress-log"

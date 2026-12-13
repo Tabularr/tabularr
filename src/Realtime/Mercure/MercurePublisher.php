@@ -14,6 +14,7 @@ use App\Realtime\Mercure\Events\TaskFilesDiscoveredEvent;
 use App\Realtime\Mercure\Events\TaskFileUpdatedEvent;
 use App\Realtime\Mercure\Events\TaskJobsMutatedEvent;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
+use App\Realtime\Mercure\Events\TaskUnitUpdatedEvent;
 use App\Realtime\Mercure\Events\TaskWorkerEvent;
 use App\Realtime\Mercure\Presence\CachedMercurePresence;
 use App\Realtime\Mercure\Presence\PresencePolicy;
@@ -364,6 +365,19 @@ class MercurePublisher
         return $this->gatedPublish(TaskFileUpdatedEvent::make($jobId, $status, $mediaFileId, $lane, $reason)->toArray(), [
             [MercureTopics::taskFiles($jobId), PresenceTopicClass::JobMonitor, PresencePolicy::FailOpen],
             [MercureTopics::mediaRows(), PresenceTopicClass::Browser, PresencePolicy::FailClosed],
+        ]);
+    }
+
+    /**
+     * Publish that one season or title of a run changed its state or its counts, on the job's
+     * files topic alone, because only the task monitor lists units.
+     *
+     * @return Result<null>
+     */
+    public function publishUnitUpdated(int $jobId, int $unitId, string $state): Result
+    {
+        return $this->gatedPublish(TaskUnitUpdatedEvent::make($jobId, $unitId, $state)->toArray(), [
+            [MercureTopics::taskFiles($jobId), PresenceTopicClass::JobMonitor, PresencePolicy::FailOpen],
         ]);
     }
 

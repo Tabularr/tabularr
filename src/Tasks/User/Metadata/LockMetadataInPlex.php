@@ -16,6 +16,7 @@ use App\MediaServer\MetadataLocks\LockOptions;
 use App\MediaServer\MetadataLocks\LockResult;
 use App\MediaServer\MetadataLocks\LockResultKind;
 use App\MediaServer\MetadataLocks\MetadataLockRun;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Results\MetadataChangeFact;
 use App\Tasks\Contracts\ChangesMediaServer;
 use App\Tasks\Contracts\ReadsConnections;
@@ -39,7 +40,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'locked',
-    resultWords  : ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'not locked'],
+    resultWords  : ['noun' => 'series or movie', 'nouns' => 'series and movies', 'blocked' => 'not locked'],
     key          : '20c92dd9',
     label        : 'Lock Titles and Summaries in Media Servers',
     writesFiles  : false,
@@ -92,6 +93,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
     ],
     requiredConnections: [ConnectionRole::MediaServer],
     connectionKinds: [MediaKind::Movie, MediaKind::Series],
+    reportUnit: ReportUnit::Title,
 )]
 #[ChangesMediaServer(ConnectionChange::MetadataLocks)]
 final class LockMetadataInPlex extends AbstractMetadataLockTask implements TaskOptionValidator

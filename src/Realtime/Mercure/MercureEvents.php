@@ -32,6 +32,9 @@ final class MercureEvents
     /** Per-file row-level status update in the task monitor. */
     public const string TASK_FILE_UPDATED = 'task.file.updated';
 
+    /** One season or title of a run that reports by one changed its state or its counts. */
+    public const string TASK_UNIT_UPDATED = 'task.unit.updated';
+
     /** Batch discovery: the discovered media_file_ids for a task. */
     public const string TASK_FILES_DISCOVERED = 'task.files.discovered';
 

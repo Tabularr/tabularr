@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Contracts;
 
 use App\Core\ScriptTaskApi;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\Models\TaskResultProfile;
 
 #[\Attribute(\Attribute::TARGET_CLASS)]
@@ -199,10 +200,9 @@ class Task
         // match word is a noun, such as Skips, also declares `none`, as 'No skips'. An omitted
         // word is the default Found, Related, Not a match, or "None" and the match word. Such
         // a Finder also declares the singular and plural it counts in, `noun` and `nouns`, as
-        // 'skip' and 'skips', so its count reads "1 skip" rather than "1 skips". Any task that
-        // works once per title declares `noun` and `nouns` too, as 'title folder' and 'title
-        // folders', so its run counts what it changed in that noun rather than in the files it
-        // read. See TaskResultWording.
+        // 'skip' and 'skips', so its count reads "1 skip" rather than "1 skips". A task that
+        // reports by season or title names its unit in `noun` and `nouns`, as 'title folder' and
+        // 'title folders', so its run counts its units in that noun. See TaskResultWording.
         /** @var array<string, string> */
         public readonly array              $resultWords = [],
         // leavesDiscTreesWhole: whether this task rewrites or renames a file in place, so a
@@ -321,5 +321,13 @@ class Task
         // TaskTriggerInventoryTest names each task's answer. A script that gives none may be
         // started by a trigger. See docs/TASK_ENGINE.md "Starting a task from a trigger".
         public readonly ?Triggerable       $triggerable = null,
+        // reportUnit: what one row of the task's report stands for. File, the default, gives each
+        // file its row. Season and Title give each season or title one row, which counts the mix of
+        // its files' outcomes and opens to list them, because the task's work and its verdict
+        // cover the whole season or title, as a folder rename covers its title. It follows the
+        // task's name, never a run's choice, so a run raises a smaller batch mode to the unit. The
+        // `noun` and `nouns` of resultWords name the unit in counts, as 'title folder'. See
+        // docs/TASK_OUTCOMES.md "Report units".
+        public readonly ReportUnit         $reportUnit = ReportUnit::File,
     ) {}
 }

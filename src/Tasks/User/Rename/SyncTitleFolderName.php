@@ -30,6 +30,7 @@ use App\MediaManager\TitleFolders\WrongTitleHeldNotice;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -82,6 +83,7 @@ use App\Tasks\Logging\BatchLogPresenter;
     ],
     requiredConnections: [ConnectionRole::MediaManager],
     connectionKinds: [MediaKind::Series, MediaKind::Movie],
+    reportUnit: ReportUnit::Title,
 )]
 class SyncTitleFolderName extends AbstractBatchProcessor
 {
@@ -92,9 +94,6 @@ class SyncTitleFolderName extends AbstractBatchProcessor
 
     #[SkipReason(when: 'The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, and *Rename Kept Folder Names* is off.')]
     private const string SHORTENED = 'Shorten Long Paths for Windows shortened the folder name, which is kept on purpose';
-
-    #[SkipReason(when: 'Another file of the title carries the title\'s row, so this file adds nothing to the report and no second request is sent.')]
-    private const string SAME_TITLE = 'The title is listed on the row of its first file';
 
     #[SkipReason(when: 'The file sits directly in a library root, or outside every library, so it has no title folder to rename.', blocked: true)]
     private const string NO_TITLE_FOLDER = 'The file is not inside a title folder';
@@ -273,10 +272,10 @@ class SyncTitleFolderName extends AbstractBatchProcessor
     }
 
     /**
-     * The title's first file carries the outcome of the one request, and its report names the
-     * title folder as the row's subject, with the folder's new name when it is renamed, so the
-     * task monitor names the row after the title rather than after that file. The other files
-     * of the title point at that row, so a title of many episodes reads as one request.
+     * The title's row carries the outcome of the one request, named by the title folder, with the
+     * folder's new name when it is renamed, and each file of the title carries the same outcome. A
+     * rename moves every file with its folder, so each file says so, and only the first keeps the
+     * change in its history, because the request was one change.
      */
     private function setOutcomes(BatchContext $batch, ProcessOutcome $outcome, string $titlePath = '', ?string $newFolder = null): void
     {
@@ -285,16 +284,24 @@ class SyncTitleFolderName extends AbstractBatchProcessor
             return;
         }
         $report = $outcome->report;
-        if ($titlePath !== '' && $report !== null) {
-            $report = $report->withSubject(basename($titlePath));
+        if ($report !== null) {
+            $unitReport = $titlePath !== '' ? $report->withSubject(basename($titlePath)) : $report;
             if ($newFolder !== null) {
-                $report = $report->withDetail(FileReportDetail::tags(RenameReport::NEW_NAME, [['text' => $newFolder]], FileReportTagTone::Changed));
+                $unitReport = $unitReport->withDetail(FileReportDetail::tags(RenameReport::NEW_NAME, [['text' => $newFolder]], FileReportTagTone::Changed));
             }
-            $outcome = $outcome->withReport($report);
+            $this->reportUnit($files[0], $unitReport);
         }
-        $batch->setOutcome($files[0], $outcome);
+        if (!$outcome->changed && !$outcome->wouldChange) {
+            foreach ($files as $file) {
+                $batch->setOutcome($file, $outcome);
+            }
+            return;
+        }
+        $moved = FileReport::summary($outcome->wouldChange ? 'Would move with the title folder' : 'Moves with the title folder');
+        $batch->setOutcome($files[0], $outcome->withReport($moved));
+        $each = $outcome->wouldChange ? ProcessOutcome::wouldChange()->withReport($moved) : (new ProcessOutcomeBuilder())->markChanged()->report($moved)->build();
         foreach (array_slice($files, 1) as $file) {
-            $batch->setOutcome($file, ProcessOutcome::unchanged(TaskSkip::of(self::SAME_TITLE)));
+            $batch->setOutcome($file, $each);
         }
     }
 

@@ -8,6 +8,9 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Library\FileUse\FileUseCause;
 use App\Tasks\Batch\Models\ProcessState;
+use App\Tasks\Batch\Models\ReportUnit;
+use App\Tasks\Execution\History\OutcomeTally;
+use App\Tasks\Execution\History\TaskMonitorTab;
 use Override;
 
 /**
@@ -101,7 +104,45 @@ final readonly class TaskRunSummary implements TaskOutcome
          *      sentence the refused file reports, such as the library folder Tabularr cannot write to.
          */
         public array $readOnlyReasons = [],
+        /** How many of a season or title run's units ended in each tab, which its sentence counts, or null for a file run. */
+        public ?OutcomeTally $units = null,
+        /** The unit the run reports by, which the counts of its sentence read in. */
+        public ReportUnit $reportUnit = ReportUnit::File,
     ) {}
+
+    /**
+     * The same run counted in its units, for its sentence alone: a season or title run says "12
+     * title folders renamed" where its files would count every file of those titles. The counts the
+     * run stores stay file counts, so this is only ever asked for a sentence.
+     */
+    private function countedInUnits(): self
+    {
+        $units = $this->units;
+        if ($units === null || !$this->reportUnit->groupsFiles()) {
+            return $this;
+        }
+        $changed = $units->of(TaskMonitorTab::Changed);
+        $blocked = $units->of(TaskMonitorTab::Blocked);
+
+        return clone($this, [
+            'total'          => $units->total(),
+            'evaluated'      => $changed + $units->of(TaskMonitorTab::Unchanged) + $units->of(TaskMonitorTab::Staged) + $blocked,
+            'failed'         => $units->of(TaskMonitorTab::Failed),
+            'skipped'        => $units->of(TaskMonitorTab::Skipped) + $units->of(TaskMonitorTab::Deferred) + $units->pending(),
+            'deferred'       => $units->of(TaskMonitorTab::Deferred),
+            'changed'        => $this->changed > 0 ? $changed : 0,
+            'wouldChange'    => $this->changed === 0 && $this->wouldChange > 0 ? $changed : 0,
+            'matched'        => $this->changed === 0 && $this->wouldChange === 0 && $this->matched > 0 ? $changed : 0,
+            'blockedSkipped' => 0,
+            'blockedChecked' => $blocked,
+            'readOnly'       => 0,
+            'readOnlyReasons' => [],
+            'outsideLibrary' => 0,
+            'notReached'     => $units->pending(),
+            'protectedBy'    => [],
+            'units'          => null,
+        ]);
+    }
 
     /** The same run, counted in the task's own words. */
     public function inWords(TaskResultWording $words): self
@@ -195,6 +236,8 @@ final readonly class TaskRunSummary implements TaskOutcome
             blockedSkipped: $state->getTotalBlockedSkipped(),
             blockedChecked: $state->getTotalBlockedChecked(),
             closingLead: $state->getClosingLead(),
+            units: $state->getUnitTally(),
+            reportUnit: $state->getReportUnit(),
         );
     }
 
@@ -356,6 +399,9 @@ final readonly class TaskRunSummary implements TaskOutcome
         if ($this->closingSentence !== null && trim($this->closingSentence) !== '') {
             return trim($this->closingSentence);
         }
+        if ($this->units !== null && $this->reportUnit->groupsFiles()) {
+            return $this->countedInUnits()->countsMessage();
+        }
 
         if ($this->failed > 0) {
             return $this->noted($this->failureSentence());
@@ -465,11 +511,12 @@ final readonly class TaskRunSummary implements TaskOutcome
      */
     public function countedInWords(): ?string
     {
-        if ($this->words->row === '' && $this->words->blocked === '') {
+        if (!$this->reportUnit->groupsFiles() && $this->words->blocked === '') {
             return null;
         }
+        $counted = $this->countedInUnits();
 
-        return $this->noted($this->failed > 0 ? $this->failureSentence() : $this->describeBreakdownInWords() . '.');
+        return $counted->noted($counted->failed > 0 ? $counted->failureSentence() : $counted->describeBreakdownInWords() . '.');
     }
 
     private function noted(string $sentence): string
@@ -515,7 +562,7 @@ final readonly class TaskRunSummary implements TaskOutcome
      */
     private function failureSentence(): string
     {
-        $clauses = [sprintf('%s of %s failed', CountFormatter::format($this->failed), $this->words->rowsCounted($this->total))];
+        $clauses = [sprintf('%s of %s failed', CountFormatter::format($this->failed), $this->words->forUnit($this->reportUnit)->items($this->total))];
         if ($this->checked() > 0) {
             $clauses[] = CountFormatter::withNoun($this->checked(), 'was checked', 'were checked');
         }
@@ -541,7 +588,7 @@ final readonly class TaskRunSummary implements TaskOutcome
      */
     private function describeBreakdown(): string
     {
-        if ($this->words->row !== '' || $this->words->blocked !== '') {
+        if ($this->reportUnit->groupsFiles() || $this->words->blocked !== '') {
             return $this->describeBreakdownInWords();
         }
         $parts = [CountFormatter::format($this->checked()) . ' checked'];
@@ -592,7 +639,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             $clauses[] = CountFormatter::withNoun(0, 'was checked', 'were checked');
         }
 
-        return 'of ' . $this->words->rowsCounted($this->total) . ', ' . ListWords::joined($clauses);
+        return 'of ' . $this->words->forUnit($this->reportUnit)->items($this->total) . ', ' . ListWords::joined($clauses);
     }
 
     /**

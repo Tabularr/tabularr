@@ -12,6 +12,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -67,6 +68,7 @@ use App\Tasks\Logging\BatchLogPresenter;
         ['result' => 'distinct_resolutions'],
     ],
     mutatesFiles : false,
+    reportUnit: ReportUnit::Season,
 )]
 class FindMixedResolution extends AbstractSeasonValueFinder
 {

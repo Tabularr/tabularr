@@ -98,6 +98,7 @@ class BatchItemProcessorFactory
         GroupCompletionTracker $groupTracker,
         BatchProgressListener  $progressListener,
         int                    $jobId,
+        ?ReportUnitTracker     $unitTracker = null,
     ): BatchItemProcessor {
         // Whether the claim is used is decided per task in AbstractBatchProcessor.
         $fileMutationClaim = $this->fileMutationClaim($jobId);
@@ -162,6 +163,7 @@ class BatchItemProcessorFactory
             $this->subtitleCheckFollower,
             $this->subtitleTrackFollower,
             detailedMediaInfoCheck: $this->detailedMediaInfoCheck,
+            unitTracker: $unitTracker ?? ReportUnitTracker::none(),
         );
     }
 }

@@ -23,6 +23,7 @@ use App\MediaServer\Plexmatch\PlexmatchRun;
 use App\MediaServer\Plexmatch\PlexmatchRunFactory;
 use App\MediaServer\Plexmatch\PlexmatchText;
 use App\Tasks\Batch\Contracts\SettlesFoundPathsInterface;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\MetadataChangeFact;
@@ -44,6 +45,7 @@ use App\Tasks\Execution\TaskRunOptions;
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'removed',
+    resultWords  : ['noun' => '.plexmatch file', 'nouns' => '.plexmatch files'],
     key          : '7338df0c',
     label        : 'Remove .plexmatch Files',
     writesFiles  : true,
@@ -80,6 +82,7 @@ use App\Tasks\Execution\TaskRunOptions;
     notice       : self::NOTICE,
     requiredConnections: [ConnectionRole::MediaServer],
     connectionKinds: [MediaKind::Series],
+    reportUnit: ReportUnit::Title,
 )]
 final class RemovePlexmatchFiles extends AbstractPlexmatchTask implements SettlesFoundPathsInterface
 {

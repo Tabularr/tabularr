@@ -5,6 +5,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Progress\StageSnapshot;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Jobs\TaskJob;
@@ -29,6 +30,8 @@ use App\Web\Templating\AssetVersionStamp;
  * @param int $jobId The task job ID.
  * @param \App\Tasks\Jobs\TaskJob|array{} $job
  * @param array<int, array<string, mixed>> $files The page's rows.
+ * @param list<array<string, mixed>> $units The page's unit rows, for a run that reports by season or
+ *        title, whose rows are its units rather than its files.
  * @param array<string, mixed> $definition Task definition metadata.
  * @param string $startedAtIso Explicit-UTC start instant for the client estimate, or ''.
  * @param array{page?: int, page_size?: int, total?: int, total_pages?: int, q?: string} $paging
@@ -54,6 +57,8 @@ $_job = $job ?? null;
 $job = $_job instanceof TaskJob ? $_job : [];
 $files = is_array($files ?? null) ? $files : [];
 /** @var array<int, array<string, mixed>> $files */
+/** @var list<array<string, mixed>> $units */
+$units = is_array($units ?? null) ? $units : [];
 $definition = is_array($definition ?? null) ? $definition : [];
 $paging = is_array($paging ?? null) ? $paging : [];
 /** @var array{page?: int, page_size?: int, total?: int, total_pages?: int, q?: string} $paging */
@@ -67,6 +72,12 @@ $shownSeries = null;
 
 $resultProfile = strtolower(Cast::toString($definition['result_profile'] ?? 'mutation'));
 $status = $job instanceof TaskJob ? $job->status : 'queued';
+// A run that reports by season or title lists its units, and counts and pages them in their noun.
+$reportUnit = $job instanceof TaskJob ? $job->reportUnit : ReportUnit::File;
+$byUnit = $reportUnit->groupsFiles();
+$listed = $byUnit ? $units : $files;
+$rowNoun = $reportUnit->noun();
+$rowNouns = $reportUnit->nouns();
 $isActive = JobLifecycle::isUnfinishedStatus($status);
 // The row of the file the run is processing reads Processing while the run is unfinished.
 $inFlightMediaFileId = $isActive && $job instanceof TaskJob ? ($job->currentMediaFileId ?? 0) : 0;
@@ -77,8 +88,8 @@ $currentPage = max(1, (int) ($paging['page'] ?? 1));
 $pageSize = max(1, (int) ($paging['page_size'] ?? SettingsRegistry::TASK_MONITOR_FILES_PAGE_SIZE));
 $totalRows = max(0, (int) ($paging['total'] ?? count($files)));
 $totalPages = max(1, (int) ($paging['total_pages'] ?? 1));
-$rangeStart = ($totalRows > 0 && count($files) > 0) ? (($currentPage - 1) * $pageSize) + 1 : 0;
-$rangeEnd = ($totalRows > 0 && count($files) > 0) ? min($totalRows, $rangeStart + count($files) - 1) : 0;
+$rangeStart = ($totalRows > 0 && count($listed) > 0) ? (($currentPage - 1) * $pageSize) + 1 : 0;
+$rangeEnd = ($totalRows > 0 && count($listed) > 0) ? min($totalRows, $rangeStart + count($listed) - 1) : 0;
 $searching = trim(Cast::toString($paging['q'] ?? '')) !== '';
 $noopsClearedDays = max(0, Cast::toInt($noopsClearedDays ?? 0));
 $showsClearedFiles = $noopsClearedDays > 0
@@ -88,7 +99,7 @@ $clearedNote = 'The list of skipped and unchanged files was cleared '
     . ' after this task finished. The files themselves were not touched.';
 // An empty page says it in its empty state. A page with rows says it at the top of the list,
 // where it scrolls away with the rows and leaves a short window the whole list height.
-$clearedEmpty = $showsClearedFiles && empty($files) && !$searching;
+$clearedEmpty = $showsClearedFiles && empty($listed) && !$searching;
 ?>
 <div id="tmr-page-meta"
      data-page="<?= $currentPage ?>"
@@ -97,11 +108,11 @@ $clearedEmpty = $showsClearedFiles && empty($files) && !$searching;
      data-total-pages="<?= $totalPages ?>"
      data-tab="<?= ViewEscape::escape($tab->value) ?>"></div>
 
-<div class="tm-rows" id="tm-rows" data-current-media-file-id="<?= ViewEscape::escape($inFlightMediaFileId) ?>">
+<div class="tm-rows" id="tm-rows" data-current-media-file-id="<?= ViewEscape::escape($inFlightMediaFileId) ?>" data-report-unit="<?= ViewEscape::escape($reportUnit->value) ?>">
     <?php if ($showsClearedFiles && !$clearedEmpty): ?>
         <?= Callout::open(small: true, attributes: ['id' => 'task-monitor-noops-cleared', 'role' => 'note'], extra: 'tm-cleared-note') ?><?= ViewEscape::escape($clearedNote) ?><?= Callout::close() ?>
     <?php endif; ?>
-    <?php if (empty($files)): ?>
+    <?php if (empty($listed)): ?>
         <div class="task-monitor-placeholder" id="task-monitor-empty-state">
             <?= EmptyState::open(large: true, plain: true) ?>
                 <?php if ($clearedEmpty): ?>
@@ -111,8 +122,8 @@ $clearedEmpty = $showsClearedFiles && empty($files) && !$searching;
                     <?= EmptyState::textClose() ?>
                 <?php elseif ($searching || $tab !== TaskMonitorTab::All): ?>
                     <?= EmptyState::textOpen() ?>
-                        <span class="empty-state__title"><?= $searching ? 'No files match this search' : 'No files in this tab' ?></span>
-                        <span class="empty-state__hint">This run has <?= ViewEscape::escape(CountFormatter::withNoun($runTotal, 'file', 'files')) ?> in <?= OptionName::html('All') ?>.</span>
+                        <span class="empty-state__title"><?= ViewEscape::escape($searching ? 'No ' . $rowNouns . ' match this search' : 'No ' . $rowNouns . ' in this tab') ?></span>
+                        <span class="empty-state__hint">This run has <?= ViewEscape::escape(CountFormatter::withNoun($runTotal, $rowNoun, $rowNouns)) ?> in <?= OptionName::html('All') ?>.</span>
                     <?= EmptyState::textClose() ?>
                 <?php elseif ($status === 'queued' || $status === 'starting'): ?>
                     <?= EmptyState::textOpen() ?>
@@ -164,7 +175,10 @@ $clearedEmpty = $showsClearedFiles && empty($files) && !$searching;
             <?= EmptyState::close() ?>
         </div>
     <?php endif; ?>
-    <div class="tmr-list" id="task-monitor-files-body" role="list"<?= empty($files) ? ' hidden' : '' ?>>
+    <div class="tmr-list" id="task-monitor-files-body" role="list"<?= empty($listed) ? ' hidden' : '' ?>>
+        <?php foreach ($units as $unit):
+            include __DIR__ . '/task-monitor-unit.php';
+        endforeach; ?>
         <?php foreach ($files as $file):
             $row = $file;
             $seriesPath = Cast::toString($row['file_path'] ?? '');
@@ -188,8 +202,8 @@ $pagination = [
     'totalPages' => $totalPages,
     'rangeStart' => $rangeStart,
     'rangeEnd' => $rangeEnd,
-    'itemSingular' => 'file',
-    'itemPlural' => 'files',
+    'itemSingular' => $rowNoun,
+    'itemPlural' => $rowNouns,
     'pageSizeOptions' => array_map(static fn(int $size): array => ['value' => (string) $size, 'label' => (string) $size], SettingsRegistry::TASK_MONITOR_FILES_PAGE_SIZES),
     'pageSizeName' => 'page_size',
     'pageSizeComboId' => 'tmr-per-page-combo',

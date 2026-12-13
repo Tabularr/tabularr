@@ -52,6 +52,9 @@ final class PartialIndexKeySetCoverageTest extends TestCase
      * @var array<string, string>
      */
     private const array NON_SEEK_TRAP_ALLOWLIST = [
+        // A season's or title's files, read by run and unit in their order. Every query names
+        // `unit_id =`, which implies the partial `unit_id IS NOT NULL`, and pins the index.
+        'idx_job_listed_files_unit' => 'unit files read in order, partial predicate implied by unit_id = (WHERE unit_id IS NOT NULL)',
         // The media_files live-row family. Every one is `… WHERE deleted_at IS NULL`, a
         // partial predicate the list/lookup queries include verbatim (the soft-delete
         // convention), so the planner MATCHES the index, never refuses it. These are

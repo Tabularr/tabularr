@@ -46,13 +46,14 @@ each, and the wording rule.
   added row in its added column. The task monitor draws every tag so that it wraps, because a
   tag can be a whole file name, such as a sidecar that Rename Files renamed.
 - `subject` names what a row stands for when that is more than its file, such as the series a
-  `tvshow.nfo` or a Plex lock speaks for. A task that works on whole titles implements
-  `NamesRowSubjectInterface`, and `BatchItemProcessor::countAndPersistOutcome()` puts its
+  `tvshow.nfo` speaks for. Write NFO Files implements `NamesRowSubjectInterface` for its rows of a
+  series' or an album's file, and `BatchItemProcessor::countAndPersistOutcome()` puts its
   `rowSubject()` answer on the report, so the task monitor names the row after the title and
-  shows its folder under Full paths. Rename Title Folders to Match Media Manager sets the
-  subject itself on the one row of a title it asks Sonarr or Radarr about, and a
-  `RenameReport::NEW_NAME` tag on that report shows the folder's new name in place of the
-  title. The column keeps the field only when it is not empty.
+  shows its folder under Full paths. A task that works on whole titles reports by title instead,
+  as [TASK_OUTCOMES.md](TASK_OUTCOMES.md) "Report units" says, and its unit row names the title. Rename
+  Title Folders to Match Media Manager sets the subject on its report for the title, and a
+  `RenameReport::NEW_NAME` tag on that report shows the folder's new name beside the title's on
+  the unit row. The column keeps the field only when it is not empty.
 - `written` is the time and size of the file a row that stands for no library file wrote, such
   as Write NFO Files' row of a `tvshow.nfo`, read right after the write as a `WrittenStamp`. The
   Written File dialog compares the file with it, and the column keeps the field only when a run
@@ -157,12 +158,13 @@ file.
 
 ## The run's file list
 
-A run keeps three runtime.db tables about its files, and the main database keeps two durable
-ones.
+A run keeps four runtime.db tables about its files and its units, and the main database keeps two
+durable ones.
 
 | Table | Holds | Lives |
 |---|---|---|
-| `runtime.job_listed_files` | One row per file in the run: its `seq`, `media_file_id`, `state`, `reason_id`, and `job_file_id` | Until a retention period clears it |
+| `runtime.job_listed_files` | One row per file in the run: its `seq`, `media_file_id`, `state`, `reason_id`, `job_file_id`, and the `unit_id` of its season or title in a run that reports by one | Until a retention period clears it |
+| `runtime.job_data_groups` | A task's group results, and one row for each season or title of a run that reports by one, with its `seq`, `state`, `counts_json`, and `report_json` | Until the result period |
 | `runtime.job_file_reasons` | Each distinct reason the run gave for leaving a file alone, once per run | With the list |
 | `runtime.job_files` | A detail row for a file with more to say | Until the result period, because the trash ledger and a live track edit's version live in `task_trash_copies` and `task_track_reverts` |
 | `media_file_events` | One row per durable change, with the report summary in `details_json` | Never pruned |
@@ -174,6 +176,11 @@ one monitor tab, and queued and processing show under All only. `JobFileState::f
 maps a resolution and effect to a state: a failure and a skip outrank every effect, so a
 deferral stays a skip, and an evaluated file is staged, changed when the run changed it,
 would change it, matched it, or produced a file, and unchanged otherwise.
+
+A run that reports by season or title lists its units by their own `seq`, the place of each
+unit's first file, and a unit row's `state` is a `ReportUnitState` code, which adds blocked 7 and
+deferred 8 to the file states, so the unit tabs read the state alone. [TASK_OUTCOMES.md](TASK_OUTCOMES.md)
+"Report units" holds the rules.
 
 The monitor lists files by `seq`, the order discovery seeded them. Discovery sorts by full
 path, so `seq` order is show, then season, then episode, and a file added later appends.

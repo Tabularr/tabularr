@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Execution\History\ReportUnitState;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Web\Config\Icon;
 
@@ -118,6 +119,32 @@ enum TaskMonitorRowStatus: string
         }
 
         return $resolved;
+    }
+
+    /**
+     * The status of a season's or title's row, from the state its worst file gave it, in the look a
+     * file in that state has.
+     */
+    public static function ofUnit(ReportUnitState $state, TaskResultProfile $profile, string $category, bool $dryRun): self
+    {
+        $isCheck = strtolower($category) === 'check';
+
+        return match ($state) {
+            ReportUnitState::Queued     => self::Queued,
+            ReportUnitState::Processing => self::Processing,
+            ReportUnitState::Failed     => self::Failed,
+            ReportUnitState::Blocked    => self::Blocked,
+            ReportUnitState::Deferred   => self::Deferred,
+            ReportUnitState::Staged     => self::Staged,
+            ReportUnitState::Skipped    => self::Skipped,
+            ReportUnitState::Unchanged  => $isCheck ? self::Passed : self::Unchanged,
+            ReportUnitState::Changed    => match (true) {
+                $isCheck                                  => self::Flagged,
+                $profile === TaskResultProfile::Finder    => self::Found,
+                $dryRun                                   => self::WouldChange,
+                default                                   => self::Changed,
+            },
+        };
     }
 
     /** The icon at the start of the row. */

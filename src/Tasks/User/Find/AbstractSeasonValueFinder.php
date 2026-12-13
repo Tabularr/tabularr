@@ -271,6 +271,7 @@ abstract class AbstractSeasonValueFinder extends AbstractBatchProcessor
         $meta = $batch->getBatchData();
         $titlePath = (string) ($meta['titlePath'] ?? '');
         $seasonKey = (string) ($meta['seasonKey'] ?? '');
+        // The key is the season's unit key, so the mixed values land on the season's row.
         if ($titlePath !== '' && $seasonKey !== '') {
             $this->flaggedGroupId = $this->recordGroupResult(
                 $titlePath . '|' . $seasonKey,

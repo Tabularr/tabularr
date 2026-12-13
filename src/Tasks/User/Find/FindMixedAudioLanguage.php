@@ -16,6 +16,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -72,6 +73,7 @@ use App\Tasks\Logging\BatchLogPresenter;
         'A file with no stored media information, or one changed since it was read' => [ExternalTool::MediaInfo],
         'A file MediaInfo reads no tracks from' => [ExternalTool::Ffprobe],
     ],
+    reportUnit: ReportUnit::Season,
 )]
 class FindMixedAudioLanguage extends AbstractSeasonValueFinder
 {

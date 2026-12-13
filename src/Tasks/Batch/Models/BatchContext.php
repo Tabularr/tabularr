@@ -12,6 +12,7 @@ use App\Library\TitleTags\TitleTagPolicyService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Locking\FileMutationClaim;
+use App\Tasks\Batch\Processors\ReportUnitTracker;
 use App\Tasks\Batch\Progress\NullBatchProgressListener;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Logging\BatchLogPresenter;
@@ -85,6 +86,9 @@ class BatchContext
      * job id, null otherwise, and recording is then a no-op.
      */
     private ?TaskResultRecorder $resultRecorder = null;
+
+    /** The seasons or titles of a run that reports by one, or null outside a run. */
+    private ?ReportUnitTracker $unitTracker = null;
 
     /**
      * The batch task-log presenter for this run, owning the title and season headers and
@@ -197,6 +201,17 @@ class BatchContext
     public function setResultRecorder(?TaskResultRecorder $resultRecorder): void
     {
         $this->resultRecorder = $resultRecorder;
+    }
+
+    /** The run's seasons or titles, which a task gives its report and values for one through. */
+    public function getUnitTracker(): ReportUnitTracker
+    {
+        return $this->unitTracker ?? ReportUnitTracker::none();
+    }
+
+    public function setUnitTracker(ReportUnitTracker $unitTracker): void
+    {
+        $this->unitTracker = $unitTracker;
     }
 
     /** The batch task-log presenter for this run, or null outside a task run. */

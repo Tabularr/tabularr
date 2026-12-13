@@ -318,6 +318,7 @@ to Failed with the reason.
 | `Tasks\Batch\Contracts\RunCompletionProcessorInterface` | A task that sums up its run does so once, after the run's last batch. |
 | `Tasks\Batch\Models\BatchContext` | The type of the base class's batch hooks. |
 | `Tasks\Batch\Models\BatchMode` | What getDefaultBatchMode() answers. |
+| `Tasks\Batch\Models\ReportUnit` | What #[Task(reportUnit: …)] declares. |
 | `Tasks\Batch\Models\SearchMode` | What getDefaultSearchMode() answers. |
 | `Tasks\Batch\Processors\AbstractBatchProcessor` | The base class every batch task extends, which supplies dry run, claims, and reporting. |
 | `Tasks\Batch\Results\FileReport` | Every result says what happened to the file. |

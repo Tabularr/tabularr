@@ -135,6 +135,7 @@ final class IdSequenceFloor
         'job_listed_files.reason_id'                 => 'Numbers the reasons within one run, beside its job_id.',
         'job_file_reasons.reason_id'                 => 'Numbers the reasons within one run, beside its job_id.',
         'job_listed_files.job_file_id'               => 'A row of runtime job_files.',
+        'job_listed_files.unit_id'                   => 'A unit row of runtime job_data_groups.',
         'job_files.data_group_id'                    => 'A row of runtime job_data_groups.',
         'mediamanager_artist_folders.remote_artist_id' => 'An ID at Lidarr.',
         'mediaserver_owed_reads.remote_library_id'   => 'An ID at the media server.',

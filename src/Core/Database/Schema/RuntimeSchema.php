@@ -59,7 +59,9 @@ final class RuntimeSchema
         // unchanged file was left alone. `job_file_id` is the file's job_files row, and NULL
         // when the file has nothing more to keep. A file with no media_files row yet has
         // media_file_id 0 and a job_files row holding its path. docs/TASK_FILE_REPORTS.md
-        // "The run's file list" says when a file keeps a job_files row.
+        // "The run's file list" says when a file keeps a job_files row. `unit_id` is the
+        // job_data_groups row of the season or title the file belongs to in a run that reports by
+        // one, and NULL in a run that reports by file. See R115ReportUnitRows.
         $main->exec('CREATE TABLE IF NOT EXISTS "runtime"."job_listed_files" (
                 job_id        INTEGER NOT NULL,
                 seq           INTEGER NOT NULL,
@@ -67,6 +69,7 @@ final class RuntimeSchema
                 state         INTEGER NOT NULL DEFAULT 0,
                 reason_id     INTEGER,
                 job_file_id   INTEGER,
+                unit_id       INTEGER,
                 PRIMARY KEY (job_id, seq)
             ) WITHOUT ROWID');
         // Unique per run and file, and led by the file, so a lookup across runs by file seeks
@@ -137,17 +140,29 @@ final class RuntimeSchema
         $main->exec('CREATE INDEX IF NOT EXISTS runtime.idx_job_files_new_media
             ON job_files(new_media_file_id) WHERE new_media_file_id IS NOT NULL');
 
-        // A job's grouped result data.
+        // A job's grouped result data. A row with a `seq` is a unit row of a run that reports by
+        // season or title, and the other columns after `created_at` belong to it: `seq` is its
+        // place in the run, `state` its worst file's state as a ReportUnitState code, `counts_json`
+        // how many of its files are in each task monitor tab, and `report_json` the task's
+        // FileReport for the whole unit. A plain group leaves them NULL. See R115ReportUnitRows.
         $main->exec("CREATE TABLE IF NOT EXISTS \"runtime\".\"job_data_groups\" (
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
                 job_id      INTEGER NOT NULL,
                 group_key   TEXT    NOT NULL,
                 group_label TEXT,
                 data_json   TEXT    NOT NULL DEFAULT '{}',
-                created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+                created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                seq         INTEGER,
+                state       INTEGER,
+                counts_json TEXT,
+                report_json TEXT
             )");
         $main->exec('CREATE UNIQUE INDEX IF NOT EXISTS runtime.idx_job_data_groups_job_key
             ON job_data_groups(job_id, group_key)');
+        foreach (self::reportUnitIndexStatements() as $sql) {
+            /* sql-identifier: reportUnitIndexStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
 
         // The curated event history. See docs/LOGGING.md "Events".
         $main->exec('CREATE TABLE IF NOT EXISTS "runtime"."events" (
@@ -1529,6 +1544,29 @@ final class RuntimeSchema
                 PRIMARY KEY (connection_id, media_title_id)
             ) WITHOUT ROWID',
             'CREATE INDEX IF NOT EXISTS runtime.idx_mediaserver_order_follow_ups_next ON mediaserver_order_follow_ups(next_read_at)',
+        ];
+    }
+
+    /**
+     * The indexes over the unit rows of a run that reports by season or title: two over
+     * `job_data_groups` for the task monitor's chips and pages, and one over the files of each unit
+     * in `job_listed_files`. Each is partial, so a run that reports by file adds nothing to them.
+     *
+     * @return list<string>
+     */
+    public static function reportUnitIndexStatements(): array
+    {
+        return [
+            // The task monitor pages, counts and filters a run's units by state in their order,
+            // so its chips need no GROUP BY over the run's files.
+            'CREATE INDEX IF NOT EXISTS runtime.idx_job_data_groups_units
+                ON job_data_groups(job_id, state, seq) WHERE seq IS NOT NULL',
+            // The All chip pages every unit in order, which the index by state cannot give.
+            'CREATE INDEX IF NOT EXISTS runtime.idx_job_data_groups_unit_order
+                ON job_data_groups(job_id, seq) WHERE seq IS NOT NULL',
+            // A unit row opens to list its files, and a search finds a unit by its files' names.
+            'CREATE INDEX IF NOT EXISTS runtime.idx_job_listed_files_unit
+                ON job_listed_files(job_id, unit_id, seq) WHERE unit_id IS NOT NULL',
         ];
     }
 

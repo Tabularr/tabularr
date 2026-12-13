@@ -21,7 +21,6 @@ final class DisplayCountOwnershipTest extends TestCase
         'Connections/Registry/ConnectionTypeCatalog.php:|s' => 'The connection vocabulary supplies a noun without its count.',
         'Web/Views/partials/settings/tags/group-editor.php:tag|tags' => 'The count has separate bold markup.',
         'Web/Views/partials/settings/tags/_tag-editor-titles.php:title|titles' => 'The count has separate bold markup.',
-        'Web/Views/partials/task-monitor-progress.php:file|files' => 'The progress counts have separate strong markup.',
     ];
 
     public function testCountTextBelongsToTheFormatter(): void

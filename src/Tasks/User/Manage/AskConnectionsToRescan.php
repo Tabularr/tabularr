@@ -35,6 +35,7 @@ use App\Tasks\Batch\Contracts\SettlesFoldersInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -114,6 +115,7 @@ use App\Tasks\System\TitleWait;
     mutatesFiles : false,
     requiredConnections: [ConnectionRole::MediaManager, ConnectionRole::MediaServer],
     anyRequiredConnection: true,
+    reportUnit: ReportUnit::Title,
 )]
 final class AskConnectionsToRescan extends AbstractBatchProcessor implements RunCompletionProcessorInterface, SettlesFoldersInterface, TaskOptionValidator
 {
@@ -316,6 +318,10 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
             $this->titleOutcome = self::skipped(TaskSkip::of(self::NO_TITLE_FOLDER));
         } else {
             $this->titleOutcome = $this->heldOutcome($titlePath) ?? $this->askAbout($titlePath);
+        }
+        // The title is the task's row, and its files carry the title's outcome.
+        if ($this->titleOutcome->report !== null) {
+            $this->reportUnit($files[0], $this->titleOutcome->report);
         }
     }
 

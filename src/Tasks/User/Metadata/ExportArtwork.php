@@ -24,6 +24,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\MediaServerService;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -43,7 +44,10 @@ use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\TaskRunOptions;
 
-/** Saves title artwork once per title and reports it on the title's first file. */
+/**
+ * Saves title artwork once per title, season posters included, and reports by title: each title is
+ * one row with the export's report, and each of its files carries the title's outcome.
+ */
 #[Task(
     key: 'bb911f39',
     label: 'Write Artwork Files',
@@ -58,6 +62,7 @@ use App\Tasks\Execution\TaskRunOptions;
     mutatesFiles: false,
     resultProfile: TaskResultProfile::Metadata,
     changeVerb: 'updated',
+    reportUnit: ReportUnit::Title,
 )]
 final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSchemaProvider, ScheduleOptionGuard
 {
@@ -210,9 +215,10 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
     }
 
     /**
-     * The title's first file carries the export's report, outcome and outputs. Every other
-     * file of the title resolves unchanged with a pointer to it, so a title counts once.
-     * Unchanged is still processed, which lets Skip processed pass over a finished title.
+     * Each file of the title carries the export's outcome under its summary, and the title's row
+     * carries the whole report. The first file holds the images the export wrote, so each image
+     * is one output of the run. An unchanged file is still processed, which lets Skip processed
+     * pass over a finished title.
      * @return Result<ProcessOutcome>
      */
     #[\Override]
@@ -221,10 +227,6 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
         $result = $this->titleResult;
         if ($result === null || $this->firstFile === null) {
             return ItemResult::skipped(TaskSkip::of(self::NOT_IN_TITLE));
-        }
-        if ($taskRunFile !== $this->firstFile) {
-            $report = FileReport::summary('Title artwork is reported on ' . basename($this->firstFile->getEffectivePath()));
-            return Result::successWithObject(new ProcessOutcomeBuilder()->report($report)->build());
         }
         $summary = match (true) {
             $result->failed => 'Could not export all artwork',
@@ -236,13 +238,20 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
         foreach ($result->details as $detail) {
             $report = $report->withDetail(FileReportDetail::tags('', [['text' => $detail['text']]], FileReportTagTone::from($detail['action'])));
         }
-        $outcome = new ProcessOutcomeBuilder()->report($report);
+        $first = $taskRunFile === $this->firstFile;
+        if ($first) {
+            $this->reportUnit($taskRunFile, $report);
+        }
+        $outcome = new ProcessOutcomeBuilder()->report($first ? $report : FileReport::summary($summary));
         if ($result->failed) {
             $outcome->markFailed();
         } elseif ($result->written !== []) {
             $outcome->markChanged();
         } elseif ($result->wouldWrite) {
             $outcome->markWouldChange();
+        }
+        if (!$first) {
+            return Result::successWithObject($outcome->build());
         }
         $titlePath = $this->titlePaths->getTitlePath($taskRunFile->getRealPath());
         // A file at title depth gives each companion a different title path when resolved alone.

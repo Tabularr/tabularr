@@ -10,7 +10,6 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
-use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Paths\TitlePathResolver;
@@ -25,7 +24,6 @@ use App\MediaServer\Plexmatch\PlexmatchRun;
 use App\MediaServer\Plexmatch\PlexmatchRunFactory;
 use App\MediaServer\Plexmatch\PlexmatchRunOptions;
 use App\MediaServer\Plexmatch\PlexmatchText;
-use App\Tasks\Batch\Contracts\NamesRowSubjectInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -40,12 +38,14 @@ use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Execution\TaskRunOptions;
 
 /**
- * What the two `.plexmatch` tasks share: one row for each series, its options, and its reasons.
+ * What the two `.plexmatch` tasks share: one request for each series, its options, and its reasons.
+ * The tasks report by title, so each series is one row that opens to list its files, and each file
+ * carries the outcome of its series' request.
  *
  * The run is made once its files are known, because one save of the watch history holds every
  * series of it.
  */
-abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements NarrowsFoundFilesInterface, NamesRowSubjectInterface
+abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements NarrowsFoundFilesInterface
 {
     public const string OPTION_SAVE = 'save_watch_history';
     public const string OPTION_REFRESH = 'refresh_in_plex';
@@ -130,6 +130,9 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     /** @var list<string>|null what the media managers do to the files, read once in a run */
     private ?array $warnings = null;
 
+    /** @var array<string, Result<ProcessOutcome>> what the request for each series did, by title folder */
+    private array $settled = [];
+
     public function __construct(
         Config $config,
         LoggerInterface $logger,
@@ -154,25 +157,32 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
         return BatchMode::TITLE;
     }
 
-    /** One file for each title folder, which stands for the series. */
+    /**
+     * Every file the run found, and the paths the run takes beside them. The run learns its series
+     * here, before its first file, because one save of the watch history holds every series of it.
+     */
     #[\Override]
     public function narrowFoundFiles(array $files): array
     {
         $this->run = null;
         $this->warnings = null;
-        $first = [];
+        $this->settled = [];
+        $titles = [];
         $this->namedFiles = [];
         $named = $this->runOptions->getFiles() !== [];
         foreach ($files as $file) {
             $titlePath = $this->titlePathResolver->getTitlePath($file);
-            if ($named && $titlePath !== '') {
+            if ($titlePath === '' || $titlePath === $file) {
+                continue;
+            }
+            if ($named) {
                 $this->namedFiles[$titlePath][] = $file;
             }
-            $first[$titlePath === '' ? $file : $titlePath] ??= $file;
+            $titles[$titlePath] = true;
         }
-        $this->titlePaths = array_values(array_filter(array_map(strval(...), array_keys($first)), static fn(string $path): bool => !in_array($path, $first, true)));
+        $this->titlePaths = array_map(strval(...), array_keys($titles));
 
-        return [...array_values($first), ...$this->filesBeyond($this->titlePaths)];
+        return [...$files, ...$this->filesBeyond($this->titlePaths)];
     }
 
     /**
@@ -186,15 +196,10 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
         return [];
     }
 
-    /** The series the row stands for, because the run takes one file for each title folder. */
-    #[\Override]
-    public function rowSubject(string $path): string
-    {
-        $titlePath = $this->titlePathResolver->getTitlePath($path);
-
-        return $titlePath === '' ? '' : basename(PathNormalizer::toUnix($titlePath));
-    }
-
+    /**
+     * The first file of a series makes the series' one request, and every file of the series carries
+     * its outcome. Only the first keeps the change in its history, so a series is one change there.
+     */
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
@@ -202,19 +207,33 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
         if ($titlePath === '') {
             return ItemResult::skipped(TaskSkip::of(self::NOT_SERIES));
         }
+        if (isset($this->settled[$titlePath])) {
+            $earlier = $this->settled[$titlePath];
+            $outcome = $earlier->isSuccess() ? $earlier->getValue() : null;
+
+            return $outcome instanceof ProcessOutcome && $outcome->changed && !$outcome->wouldChange
+                ? Result::successWithObject(new ProcessOutcomeBuilder()->markChanged()->report($outcome->report ?? FileReport::summary(''))->build())
+                : $earlier;
+        }
         $run = $this->run();
         if ($run->isFailure()) {
-            return self::unfinished($run);
+            return $this->settled[$titlePath] = self::unfinished($run);
         }
         $result = $this->processSeries($run->getValue(), $titlePath, $taskRunFile);
 
-        return match ($result->kind) {
+        $settled = match ($result->kind) {
             PlexmatchResultKind::Failed  => self::unfinished($result->failure ?? Result::runtimeFailure('The run ended early')),
             PlexmatchResultKind::Held    => $result->failure ?? self::unfinished(Result::runtimeFailure('The run ended early')),
             PlexmatchResultKind::Refused => $this->refused($result),
             PlexmatchResultKind::Would   => Result::successWithObject(new ProcessOutcomeBuilder()->markWouldChange()->report($this->report($result))->build()),
             PlexmatchResultKind::Done    => Result::successWithObject(new ProcessOutcomeBuilder()->recordMetadataChange(MetadataChangeFact::sidecarWritten(PlexmatchText::FILE_NAME, PlexmatchDisk::path($titlePath)))->report($this->report($result))->build()),
         };
+        $outcome = $settled->isSuccess() ? $settled->getValue() : null;
+        if ($outcome instanceof ProcessOutcome && $outcome->report !== null) {
+            $this->reportUnit($taskRunFile, $outcome->report);
+        }
+
+        return $this->settled[$titlePath] = $settled;
     }
 
     /**

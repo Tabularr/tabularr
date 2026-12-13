@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Tasks\Batch\Contracts;
 
 /**
- * A processor whose row can stand for more than its file names what the row stands for, so the
- * task monitor shows that in place of the file's name.
+ * A processor whose row is a written file that stands for a folder names what the row stands for,
+ * so the task monitor shows that in place of the file's name, as Write NFO Files names the series on
+ * the row of its `tvshow.nfo` and the album on the row of its `album.nfo`.
  *
- * A task that takes one file for each title, such as the Plex lock task, gives a row for each
- * series, and the row names the series rather than the first episode it was given. A task that
- * writes a file for a whole series, such as `tvshow.nfo`, names the series on that file's row.
- * {@see \App\Tasks\Batch\Processors\BatchItemProcessor} asks it as it saves each row's report.
+ * A task that works once for each season or title declares its report unit on `#[Task]` instead,
+ * and the runner names the unit's row. {@see \App\Tasks\Batch\Processors\BatchItemProcessor} asks
+ * this as it saves each row's report.
  */
 interface NamesRowSubjectInterface
 {

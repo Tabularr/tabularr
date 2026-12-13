@@ -19,6 +19,8 @@ use App\MediaServer\MetadataLocks\MetadataLockRun;
 use App\MediaServer\MetadataLocks\MetadataLockRunFactory;
 use App\MediaServer\MetadataLocks\UnlockOptions;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Models\ReportUnit;
+use App\Tasks\Batch\Processors\ReportUnits;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Results\MetadataChangeKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -123,25 +125,26 @@ final class MetadataLockTasksTest extends TestCase
         self::assertStringContainsString('nothing to do', UnlockMetadataInPlex::optionRefusal(['unlock_titles' => false, 'unlock_summaries' => false, 'undo_of_run' => 4]) ?? '');
     }
 
-    public function testARunTakesOneFileForEachSeriesAndItsChosenFilesAlone(): void
+    /**
+     * A run reports by title, so a title's batch holds every chosen file of it: the series is asked
+     * once with them all, each file carries the series' outcome, and only the first keeps the lock
+     * in its history.
+     */
+    public function testARunAsksOnceForEachSeriesWithItsChosenFiles(): void
     {
         $task = $this->task();
 
-        self::assertSame(['/tv/A/1.mkv', '/tv/B/1.mkv', '/loose.mkv'], $task->narrowFoundFiles(['/tv/A/1.mkv', '/tv/A/2.mkv', '/tv/B/1.mkv', '/loose.mkv']));
-        self::assertSucceeded($task->processItem(new TaskRunFile('/tv/A/1.mkv')));
-        self::assertSucceeded($task->processItem(new TaskRunFile('/tv/B/1.mkv')));
-        self::assertTrue(self::assertSucceeded($task->processItem(new TaskRunFile('/loose.mkv')))->isSkipped());
+        $a = $this->inBatch($task, '/tv/A/1.mkv', '/tv/A/2.mkv');
+        $b = $this->inBatch($task, '/tv/B/1.mkv');
+        $loose = $this->inBatch($task, '/loose.mkv');
 
         self::assertSame([['/tv/A/1.mkv', '/tv/A/2.mkv'], ['/tv/B/1.mkv']], $this->paths);
-    }
-
-    /** Each row stands for a series, so the row names the series and a file outside every series names nothing. */
-    public function testARowNamesTheSeriesItStandsFor(): void
-    {
-        $task = $this->task();
-
-        self::assertSame('A', $task->rowSubject('/tv/A/Season 01/1.mkv'));
-        self::assertSame('', $task->rowSubject('/loose.mkv'));
+        self::assertSame([true, true], array_map(static fn(ProcessOutcome $outcome): bool => $outcome->changed, $a));
+        self::assertSame([1, 0], array_map(static fn(ProcessOutcome $outcome): int => count($outcome->metadataChanges), $a));
+        self::assertSame($a[0]->report?->summary, $a[1]->report?->summary);
+        self::assertCount(1, $b);
+        self::assertTrue($loose[0]->isSkipped());
+        self::assertSame(ReportUnit::Title, ReportUnits::of($task));
     }
 
     public function testTheOptionsReachTheRun(): void
@@ -207,14 +210,12 @@ final class MetadataLockTasksTest extends TestCase
         $this->result = LockResult::failed(Result::dependencyFailure('Plex did not answer.'));
         $this->kept = ['items' => ['plex:a:5101' => 'sig']];
         $task = $this->task(realRunOf: 40);
-        $task->narrowFoundFiles(['/tv/A/1.mkv', '/tv/A/2.mkv']);
-        $this->inBatch($task, '/tv/A/1.mkv');
+        $this->inBatch($task, '/tv/A/1.mkv', '/tv/A/2.mkv');
         self::assertSame([['files' => ['/tv/A/1.mkv', '/tv/A/2.mkv'], 'previewed' => true, 'items' => ['plex:a:5101' => 'sig']]], $this->recorded);
 
         $this->result = new LockResult(LockResultKind::Done, '2 titles locked', fields: '2 titles');
         $this->kept = $this->recorded[0];
         $retry = $this->task(retryOf: 41);
-        $retry->narrowFoundFiles(['/tv/A/1.mkv']);
         $this->inBatch($retry, '/tv/A/1.mkv');
 
         self::assertSame([['/tv/A/1.mkv', '/tv/A/2.mkv'], ['/tv/A/1.mkv', '/tv/A/2.mkv']], $this->paths);
@@ -225,7 +226,6 @@ final class MetadataLockTasksTest extends TestCase
     public function testARetryTakesNoFileOfARunThatKeptNone(): void
     {
         $retry = $this->task(UnlockMetadataInPlex::class, retryOf: 41);
-        $retry->narrowFoundFiles(['/tv/A/1.mkv']);
         self::assertSucceeded($retry->processItem(new TaskRunFile('/tv/A/1.mkv')));
 
         self::assertSame([['/tv/A/1.mkv']], $this->paths);
@@ -383,7 +383,8 @@ final class MetadataLockTasksTest extends TestCase
     }
 
     /** Runs one row of a task whose run keeps its results. */
-    private function inBatch(AbstractMetadataLockTask $task, string $file): void
+    /** @return list<ProcessOutcome> each file's outcome, in the batch's order */
+    private function inBatch(AbstractMetadataLockTask $task, string ...$files): array
     {
         $repository = self::createStub(TaskResultRepository::class);
         $repository->method('upsertGroup')->willReturnCallback(function (int $job, string $key, ?string $label, array $values): Result {
@@ -391,9 +392,12 @@ final class MetadataLockTasksTest extends TestCase
 
             return Result::successWithInt(1);
         });
-        $batch = new BatchContext([new TaskRunFile($file)]);
+        $items = array_map(static fn(string $file): TaskRunFile => new TaskRunFile($file), array_values($files));
+        $batch = new BatchContext($items);
         $batch->setResultRecorder(new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), new SpyLogger(), 41));
         $task->processBatch($batch);
+
+        return array_values(array_map(static fn(TaskRunFile $item): ProcessOutcome => $batch->getOutcome($item) ?? ProcessOutcome::evaluated(), $items));
     }
 
     /**

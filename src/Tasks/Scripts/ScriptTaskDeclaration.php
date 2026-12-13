@@ -13,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\RowReference;
 use App\Core\ValueCatalog;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -124,6 +125,7 @@ final readonly class ScriptTaskDeclaration
     {
         return match ($name) {
             'resultProfile' => is_string($value) ? (TaskResultProfile::tryFrom($value) ?? $value) : $value,
+            'reportUnit' => is_string($value) ? (ReportUnit::tryFrom($value) ?? $value) : $value,
             'schedulable' => is_string($value) ? (Schedulable::tryFrom($value) ?? $value) : $value,
             'triggerable' => is_string($value) ? (Triggerable::tryFrom($value) ?? $value) : $value,
             'requiredTools' => is_array($value)

@@ -8,6 +8,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — The Task Monitor lists one row for each season or title of a task that works on whole
+  seasons or titles.** Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask
+  Connections to Rescan, Delete Title, Lock and Unlock Titles and Summaries in Media Servers, Write
+  and Remove .plexmatch Files, and Write Artwork Files list one row for each series or movie, and the
+  five Find Mixed tasks one row for each season. A row is named by the folder, or by the show and its
+  season, takes the outcome of its worst file, and counts the mix of its files, as "19 renamed, 1
+  failed". It opens to list its files, each with its own result, and no file says that another
+  file's row holds its title any more. Search finds a row by its name or by a file's name, and Retry
+  runs the task again on every file of the series or season. The chips, the progress bar, the Task
+  Dashboard, the task history, and the Status page count these runs in their seasons or titles, as
+  "12 title folders renamed". Runs from before this version keep listing their files. A chip with no
+  rows is hidden in every window size, except All and the chip being viewed. The `/api/v1` job adds
+  `unit`, which says whether a run reports by file, season, or title, and `unitCounts`, its counts of
+  seasons or titles, and `counts` stays a count of files.
 - **UI — The update reminder's link reads Read the Release Notes.** The link of the reminder that a
   newer Tabularr is available no longer names the website, because its tooltip already says which
   site opens in a new tab. A release with no notes still links Read the Changelog.

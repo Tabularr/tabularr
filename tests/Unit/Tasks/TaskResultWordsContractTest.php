@@ -22,7 +22,7 @@ final class TaskResultWordsContractTest extends TestCase
 {
     private const string USER_TASK_DIR = __DIR__ . '/../../../src/Tasks/User';
 
-    private const array WORD_KEYS = [TaskResultWording::WORD_MATCH, TaskResultWording::WORD_RELATED, TaskResultWording::WORD_NOT_MATCH, TaskResultWording::WORD_NONE, TaskResultWording::WORD_NOUN, TaskResultWording::WORD_NOUNS, TaskResultWording::WORD_ROW, TaskResultWording::WORD_ROWS, TaskResultWording::WORD_BLOCKED];
+    private const array WORD_KEYS = [TaskResultWording::WORD_MATCH, TaskResultWording::WORD_RELATED, TaskResultWording::WORD_NOT_MATCH, TaskResultWording::WORD_NONE, TaskResultWording::WORD_NOUN, TaskResultWording::WORD_NOUNS, TaskResultWording::WORD_BLOCKED];
 
     /** Every registered finder declares a match word, including tasks hidden from the picker. */
     public function testEveryRegisteredFinderDeclaresAMatchWord(): void
@@ -80,7 +80,7 @@ final class TaskResultWordsContractTest extends TestCase
         $offenders = [];
         foreach ($this->attributes() as $class => $attribute) {
             $words = $attribute->resultWords;
-            unset($words[TaskResultWording::WORD_NOUN], $words[TaskResultWording::WORD_NOUNS], $words[TaskResultWording::WORD_ROW], $words[TaskResultWording::WORD_ROWS], $words[TaskResultWording::WORD_BLOCKED]);
+            unset($words[TaskResultWording::WORD_NOUN], $words[TaskResultWording::WORD_NOUNS], $words[TaskResultWording::WORD_BLOCKED]);
             if ($attribute->resultProfile !== TaskResultProfile::Finder && $words !== []) {
                 $offenders[] = $class;
             }
