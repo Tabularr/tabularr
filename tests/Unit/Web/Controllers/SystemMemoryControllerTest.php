@@ -14,6 +14,7 @@ use App\Core\Diagnostics\MemoryCompositionProbe;
 use App\Core\Diagnostics\MemoryReclaimer;
 use App\Core\Diagnostics\OpcacheStatusSource;
 use App\Core\Diagnostics\ProcessMemoryReader;
+use App\Core\Diagnostics\RunnerReleaseRequest;
 use App\Core\Diagnostics\SqliteMemoryReleaser;
 use App\Core\Diagnostics\SqlitePageCacheReporter;
 use App\Core\Diagnostics\WindowsProcessTable;
@@ -50,9 +51,12 @@ final class SystemMemoryControllerTest extends TestCase
     /** @var list<array{template: string, data: array<string, mixed>}> */
     private array $rendered = [];
 
+    private string $runnerRequestPath = '';
+
     protected function setUp(): void
     {
         $this->config = $this->createMock(Config::class);
+        $this->runnerRequestPath = $this->createTemporaryDirectory('runner-release') . '/' . RunnerReleaseRequest::FILE_NAME;
 
         $this->rebuildController();
     }
@@ -96,6 +100,7 @@ final class SystemMemoryControllerTest extends TestCase
                 new ProcessMemoryReader($procRoot),
                 $trimmer,
             ),
+            new RunnerReleaseRequest($this->runnerRequestPath),
             new ByteFormatter(),
             $viewRenderer,
             $this->config,
@@ -164,6 +169,19 @@ final class SystemMemoryControllerTest extends TestCase
         }
         self::assertIsBool($body['measured']);
         self::assertIsBool($body['worker_mode']);
+    }
+
+    /**
+     * The background runner is a process of its own, which the worker serving the button cannot
+     * reach into, so the release asks it through the request file it reads at its next look.
+     */
+    public function testTheReleaseEndpointAsksTheBackgroundRunnerToReleaseToo(): void
+    {
+        self::assertFileDoesNotExist($this->runnerRequestPath);
+
+        $this->controller->releaseMemoryJson(new Request('POST', '/ui/system/memory/release'));
+
+        self::assertNotNull((new RunnerReleaseRequest($this->runnerRequestPath))->askedAt());
     }
 
     /**

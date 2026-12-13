@@ -529,7 +529,9 @@ class MainDatabase implements MainConnection, SqlitePageCacheReporter, SqliteMem
      * {@see \App\Config\Config::getLibraryCacheSizeMb()}, about 0.15 s against about 0.07 s warm
      * on the 137k-file library, before the cache refills.
      *
-     * That is why nothing calls this on a timer. It is an explicit action.
+     * That is why no web worker calls this on a timer. A person's Release Cached Memory calls it,
+     * and so does the background runner once it has been idle for the idle window, because the
+     * runner draws no folder view and its duties read few pages.
      */
     public function releaseCachedMemory(): bool
     {
