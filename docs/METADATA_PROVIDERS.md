@@ -1303,7 +1303,13 @@ answer that names two episodes of the series is kept as none, because it tells n
 stays on the map's row and is asked again only when the other provider's ID changes or after
 `METADATA_PROVIDER_REFETCH_AGE_DAYS`. `EpisodeMapRepository::conversions()` gives the map an answer
 only while it is for the episode the entry's match of the other provider is sure of, so an answer
-for an episode the entry no longer holds, as after Sonarr moved the file, is no proof.
+for an episode the entry no longer holds, as after Sonarr moved the file, is no proof. Each daily
+refresh then asks, through `EpisodeIdConversions::askMissing()`, the IDs of the series whose IDs no
+pass ever asked and of which Sonarr manages a file (`EpisodeMapRepository::titlesNeverConverted()`),
+the lowest series ID first, up to `EPISODE_ID_CONVERSIONS_PER_REFRESH`, 36,000 requests, half an hour
+at TMDB's 20 a second. A library whose series were filled before the links were asked would
+otherwise get them with each series' refetch, months later, and a copy of a library of 10,848 TMDB
+series needed 312,460 of them, about nine refreshes. A new series gets its links at its first fill.
 
 The map also counts the files outside the specials, in `episodes_at_number`, `episodes_at_another`,
 `episodes_to_review`, and `episodes_without_match`, and `episodes_fit` is 1 when all are at their own

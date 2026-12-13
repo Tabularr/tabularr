@@ -616,6 +616,37 @@ class EpisodeMapRepository
     }
 
     /**
+     * The series of a provider connection of which no episode id was ever converted, though a file
+     * Sonarr manages holds one of their episodes, in the order of their ids, which
+     * {@see EpisodeIdConversions::askMissing()} asks the conversions of. A series whose conversions the
+     * provider answered, with an id or with none, has a time on one of its matches and is left out.
+     *
+     * @return Result<list<int>>
+     */
+    public function titlesNeverConverted(string $service, int $connectionId): Result
+    {
+        /* sql-identifier: listsFile() and the winning row subquery are literals built from constants */
+        $rows = $this->runner->fetchColumnList(
+            'SELECT me.media_title_id
+               FROM metadataprovider_titles p
+              CROSS JOIN media_entries me ON me.media_title_id = p.media_title_id
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service
+              WHERE p.connection_id = :connection_id
+                AND ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . ' IS NOT NULL
+                AND EXISTS (SELECT 1 FROM media_entry_items lei JOIN media_files lmf ON lmf.media_item_id = lei.media_item_id AND lmf.deleted_at IS NULL
+                             WHERE lei.media_entry_id = me.id AND ' . MediaManagerWinningRow::listsFile('lmf.id') . ')
+              GROUP BY me.media_title_id
+             HAVING MAX(m.converted_at) IS NULL
+              ORDER BY me.media_title_id',
+            [':service' => [$service, SQLITE3_TEXT], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'series whose episode ids were never converted',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(RowCast::int(...), $rows->getValue()), 'Series never converted read.', LogLevel::Debug);
+    }
+
+    /**
      * Whether the provider lists an episode of a series that no entry joins.
      *
      * @return bool|Result<never>
