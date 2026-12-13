@@ -2442,10 +2442,10 @@ depends on the box or the library rather than on taste: `mediainfo_workers`,
   sanitized to `""`, which posts an empty setting.
 - A derived value is derived from a measured input, and an input that changes while a
   process runs is measured again rather than latched at boot, because these processes live
-  for weeks. `library_cache_size_mb` follows the machine's memory and stops at 64 MB rather
-  than following library size, because the folder view touches 55.8 MB of one index on a
-  large library and no ceiling from 16 MB to 400 MB moves its timing. An input that does
-  depend on library size counts the rows. `sqlite_stat1` is the wrong source, because it
+  for weeks. `library_cache_size_mb` is 16 MB on every machine and follows neither the
+  memory nor the library size, because no ceiling from 16 MB to 400 MB moves the folder
+  view's timing on a large library, while each web worker holds a cache of its own. An
+  input that does depend on library size counts the rows. `sqlite_stat1` is the wrong source, because it
   records how many rows an index sampled for the planner.
 - A small machine is served by these Automatic values and never by a low-power switch. A
   switch that overrides other settings gives each of them a second owner. Each Automatic

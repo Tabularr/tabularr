@@ -290,7 +290,10 @@ service manager or launch agent that sets no locale does not leave them under th
 in which mediainfo reads nothing from a path that holds a character outside ASCII.
 
 The Linux and macOS shapes read one php.ini, `deploy/php.posix.ini`, which turns off PHP's URL
-reads. `deploy/run-app.sh` names it in `PHPRC` for the server and every CLI child, and the image
+reads and sets `opcache.save_comments = 0`, so OPcache keeps no docblocks, because nothing
+shipped reads one and the web server's OPcache segment is about 8 MB smaller without them.
+`ShippedIniKeepsNoDocCommentsTest` fails when the app or a shipped package calls
+`getDocComment()`. `deploy/run-app.sh` names it in `PHPRC` for the server and every CLI child, and the image
 names it in its environment. The systemd unit names it for `ExecReload`'s render, the `.deb`,
 `.rpm`, and Arch install scripts export it before their first `php-cli` run, and `tabularr-ui`
 passes it to its one PHP run. The runtime reads a php.ini that `PHPRC` names and ignores
@@ -463,7 +466,7 @@ files that a php.ini loads, and the installer adds four things the zip lacks.
 
 | File | Why |
 |---|---|
-| `php.ini` rendered from `deploy/php.windows.ini` by `deploy/render-php-ini.ps1` | It loads the extensions from `extension_dir = "ext"`, which PHP finds beside the running exe, because PHP opens an absolute extension folder in the ANSI code page and finds none in a program folder named with letters outside it. It turns off PHP's URL reads, and points `curl.cainfo` and `openssl.cafile` at the CA bundle. `PHPRC` names it for the server and for every CLI child. Every server start renders it again with a new `opcache.cache_id`, so no two servers share an OPcache segment, and the supervisor log names it as `OPcache segment: <id>`. Before it writes the file, the renderer checks that every extension file the template loads is in the bundle's `ext` folder, and when one is missing the supervisor refuses the start and Setup stops, each with a sentence that names the missing file and says how to put it back. |
+| `php.ini` rendered from `deploy/php.windows.ini` by `deploy/render-php-ini.ps1` | It loads the extensions from `extension_dir = "ext"`, which PHP finds beside the running exe, because PHP opens an absolute extension folder in the ANSI code page and finds none in a program folder named with letters outside it. It turns off PHP's URL reads and OPcache's docblocks, and points `curl.cainfo` and `openssl.cafile` at the CA bundle. `PHPRC` names it for the server and for every CLI child. Every server start renders it again with a new `opcache.cache_id`, so no two servers share an OPcache segment, and the supervisor log names it as `OPcache segment: <id>`. Before it writes the file, the renderer checks that every extension file the template loads is in the bundle's `ext` folder, and when one is missing the supervisor refuses the start and Setup stops, each with a sentence that names the missing file and says how to put it back. |
 | `cacert.pem` | The runtime ships no CA store, so without it every outbound HTTPS request fails certificate validation. [The certificate list](#the-certificate-list) says which list it is. |
 | The `Microsoft.VC14x.CRT\x64` folder | `frankenphp.exe` imports the Visual C++ runtime, which a clean Windows lacks. A missing DLL kills the process with `0xC0000135` before any app code runs. The build takes the folder whose `vcruntime140.dll` is newest, and refuses one older than the toolset that linked any file of the bundle, which it reads from each file's PE header, because Microsoft supports a C++ runtime only at that toolset's version or a later one. PHP 8.6 in FrankenPHP 1.14's zip is linked by the 14.51 toolset of Visual Studio 2026, so the build host needs the Visual Studio 2026 Build Tools with the C++ workload, or `-VcRedistDir` naming the folder of a newer redistributable. |
 | `libsqlite3.dll` rebuilt by `deploy/windows/sqlite/build-sqlite.ps1` | The bundle's DLL is built with `/Qspectre`, and every query runs about 1.45 times slower on it. |

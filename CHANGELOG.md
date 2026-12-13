@@ -45,6 +45,11 @@ All notable changes to this project are documented here. The format follows
   loaded, and the Linux watch limit say in two or three sentences what happened and what to do.
   Each still names the folder or library, the command to run, and the page to open, and says when
   Tabularr needs a restart.
+- **Performance — The web server uses about 70 MB less memory on a large library.** While Library
+  Cache Size on the Database settings page is Automatic, each Tabularr process keeps up to 16 MB of
+  database pages rather than up to 64 MB, and pages open as fast as before. The web server also no
+  longer keeps the comments of Tabularr's code in memory. A Library Cache Size you typed stays as
+  it is.
 
 ### Fixed
 
