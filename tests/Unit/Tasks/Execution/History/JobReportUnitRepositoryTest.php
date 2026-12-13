@@ -156,6 +156,24 @@ final class JobReportUnitRepositoryTest extends TestCase
         self::assertGreaterThan(0, $ids['/tv/Alpha']);
     }
 
+    /**
+     * A failed unit's Retry names the unit by its first file, which need not be the file that
+     * failed, as in a title of one renamed file and one failed file.
+     */
+    public function testARetryNamedByAUnitsFirstFileTakesTheUnitWhenAnotherOfItsFilesFailed(): void
+    {
+        $this->seed();
+        $this->db->exec('UPDATE runtime.job_listed_files SET state = 5 WHERE job_id = 1 AND media_file_id IN (11, 12)');
+        $this->db->exec('UPDATE runtime.job_listed_files SET state = 2 WHERE job_id = 1 AND media_file_id IN (10, 13)');
+
+        $paths = self::assertSucceeded($this->files->getFailedFilePathsForJob(1, [10]));
+        sort($paths);
+        self::assertSame(['/tv/Alpha/S01/Alpha S01E01.mkv', '/tv/Alpha/S01/Alpha S01E02.mkv'], $paths);
+
+        // A file of a unit with no failed file picks nothing.
+        self::assertSame([], self::assertSucceeded($this->files->getFailedFilePathsForJob(1, [13])));
+    }
+
     public function testTheFilesOfOneUnitAreReadByItsId(): void
     {
         $ids = $this->seed();

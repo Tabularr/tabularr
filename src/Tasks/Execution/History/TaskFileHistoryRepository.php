@@ -679,10 +679,12 @@ class TaskFileHistoryRepository
         $wait = self::waitsForDetailedMediaInfo($allocator);
         $params = [':job_id' => [$jobId, SQLITE3_INTEGER]] + $wait->bindings;
         $idFilter = '';
+        $ids = '';
         if ($mediaFileIds !== []) {
             $in = SqlBoundValues::of(array_values($mediaFileIds), $allocator, SQLITE3_INTEGER);
             $params += $in->bindings;
-            $idFilter = ' AND l.media_file_id IN (' . $in->sql . ')';
+            $ids = $in->sql;
+            $idFilter = ' AND l.media_file_id IN (' . $ids . ')';
         }
 
         /* sql-identifier: a literal predicate and runs of bound placeholders */
@@ -692,7 +694,7 @@ class TaskFileHistoryRepository
              LEFT JOIN "runtime"."job_files" tfh ON tfh.id = l.job_file_id
              LEFT JOIN "runtime"."job_file_reasons" r ON r.job_id = l.job_id AND r.reason_id = l.reason_id
              LEFT JOIN media_files mf ON mf.id = l.media_file_id
-             WHERE l.job_id = :job_id AND ((' . $wait->sql . $idFilter . ') OR ' . self::inPickedUnit('(' . $wait->sql . $idFilter . ')') . ')',
+             WHERE l.job_id = :job_id AND ((' . $wait->sql . $idFilter . ') OR ' . self::inPickedUnit($wait->sql, $ids) . ')',
             $params,
             'getDetailedMediaInfoWaitPathsForJob',
             LogCategory::forClass(self::class),
@@ -791,13 +793,16 @@ class TaskFileHistoryRepository
     {
         $params = [':job_id' => [$jobId, SQLITE3_INTEGER]];
         $idFilter = '';
+        $ids = '';
         if ($mediaFileIds !== []) {
             $in = SqlBoundValues::of(array_values($mediaFileIds), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
             $params += $in->bindings;
-            $idFilter = ' AND l.media_file_id IN (' . $in->sql . ')';
+            $ids = $in->sql;
+            $idFilter = ' AND l.media_file_id IN (' . $ids . ')';
         }
 
-        $picked = '(' . ($deferred ? "tfh.effect = 'deferred'" : TaskMonitorTab::Failed->predicate()) . $idFilter . ')';
+        $state = $deferred ? "tfh.effect = 'deferred'" : TaskMonitorTab::Failed->predicate();
+        $picked = '(' . $state . $idFilter . ')';
         /* sql-identifier: a literal predicate from TaskMonitorTab and a run of bound placeholders */
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             'SELECT /* bulk-read-allow: the paths of the failed or deferred files of one run */ DISTINCT COALESCE(mf.file_path, tfh.file_path) AS file_path
@@ -805,7 +810,7 @@ class TaskFileHistoryRepository
              LEFT JOIN "runtime"."job_files" tfh ON tfh.id = l.job_file_id
              LEFT JOIN media_files mf ON mf.id = l.media_file_id
              WHERE l.job_id = :job_id
-               AND (' . $picked . ' OR ' . self::inPickedUnit($picked) . ')',
+               AND (' . $picked . ' OR ' . self::inPickedUnit($state, $ids) . ')',
             $params,
             'filePathsForResult',
             LogCategory::forClass(self::class),
@@ -823,20 +828,28 @@ class TaskFileHistoryRepository
     }
 
     /**
-     * Whether the file listed in `l` belongs to a season or title one of whose files `$picked`
-     * picks, so an action that picks files of a run that reports by unit takes whole units, as a
-     * Retry of a title reruns all of its files. `$picked` reads `l`, `tfh`, `r` and `mf`, and a run that
+     * Whether the file listed in `l` belongs to a season or title that holds a file in `$state`
+     * and, when `$ids` names files, one of those files, so an action that picks files of a run
+     * that reports by unit takes whole units. A unit's Retry names the unit by its first file,
+     * which need not be the file that failed, as in a title of one renamed file and one failed
+     * file, so the two tests read any file of the unit. `$state` reads `l`, `tfh`, `r` and `mf`,
+     * `$ids` is a run of bound placeholders or empty for every unit in `$state`, and a run that
      * reports by file lists no unit, so the term adds nothing to it.
      */
-    private static function inPickedUnit(string $picked): string
+    private static function inPickedUnit(string $state, string $ids): string
     {
+        $named = $ids === '' ? '' : ' AND l.unit_id IN (
+            SELECT n.unit_id FROM "runtime"."job_listed_files" n
+            WHERE n.job_id = :job_id AND n.unit_id IS NOT NULL AND n.media_file_id IN (' . $ids . ')
+        )';
+
         return '(l.unit_id IS NOT NULL AND l.unit_id IN (
             SELECT l.unit_id FROM "runtime"."job_listed_files" l
             LEFT JOIN "runtime"."job_files" tfh ON tfh.id = l.job_file_id
             LEFT JOIN "runtime"."job_file_reasons" r ON r.job_id = l.job_id AND r.reason_id = l.reason_id
             LEFT JOIN media_files mf ON mf.id = l.media_file_id
-            WHERE l.job_id = :job_id AND l.unit_id IS NOT NULL AND ' . $picked . '
-        ))';
+            WHERE l.job_id = :job_id AND l.unit_id IS NOT NULL AND (' . $state . ')
+        )' . $named . ')';
     }
 
     /**
