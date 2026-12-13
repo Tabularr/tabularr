@@ -97,6 +97,87 @@ $releases = $view->releases;
 
     <section class="group">
         <div class="group-head">
+            <div class="kicker caps">Statistics</div>
+            <h2>Your whole library at a glance</h2>
+            <p>Open Explore Library on any library for its numbers, its languages, and how it grew.</p>
+        </div>
+        <figure class="annot">
+            <?= $shots->frameHtml('stats-overview', 'The library statistics drawer') ?>
+            <div class="note up at-totals"><span class="line"></span><span class="pin"></span><div class="call"><b>Totals</b>Titles, files, and size on disk</div></div>
+            <div class="note up at-recent"><span class="line"></span><span class="pin"></span><div class="call"><b>Recently added</b>A shelf of the newest titles, one click to each</div></div>
+            <div class="note down at-history"><span class="line"></span><span class="pin"></span><div class="call"><b>Added over time</b>Titles, files, or storage by week, month, or year</div></div>
+            <div class="note down at-quality"><span class="line"></span><span class="pin"></span><div class="call"><b>Resolution and codec</b>How much of the library is 4K, 1080p, or HEVC</div></div>
+            <div class="note down at-languages"><span class="line"></span><span class="pin"></span><span class="pin second"></span><div class="call"><b>Languages</b>Every audio and subtitle language and its share</div></div>
+        </figure>
+        <div class="row-split flip">
+            <div class="copy">
+                <h3>The library over time</h3>
+                <p>A chart of the titles, files, or storage in your library by the date each was added, with a list of the busiest months beside it.</p>
+            </div>
+            <?= $shots->frameHtml('stats-history', 'The library history chart') ?>
+        </div>
+    </section>
+
+    <section class="group">
+        <div class="group-head">
+            <div class="kicker caps">Tasks</div>
+            <h2>Tasks you check before they run</h2>
+            <p>Run a task on any file, folder, or library. Look at the dry run, then let it write, and approve what it made before it replaces anything, if you want that step too. Most tasks are fast, because they work from what Tabularr already holds in its database, such as the tracks a scan read from each file, instead of reading every file again.</p>
+        </div>
+        <div class="row-split">
+            <div class="copy">
+                <h3>Check what a task made</h3>
+                <p>The task monitor lists every file a run touched and what it did. With Auto-accept Output off, a split waits in Staged Files with each part named and timed, until you accept it.</p>
+                <ul>
+                    <li>Every run keeps its options and its file list</li>
+                    <li>Details and full paths show each part and where it starts</li>
+                    <li>Open the log of any run later</li>
+                </ul>
+            </div>
+            <?= $shots->frameHtml('monitor-split', 'The task monitor of a Split Multi-Episode Files run over SpongeBob SquarePants, with each file of two episodes split into two parts that wait in Staged Files') ?>
+        </div>
+        <div class="row-split flip">
+            <div class="copy">
+                <h3>Every task in one picker</h3>
+                <p>Run Task opens every task Tabularr has, grouped by what it does, with a search box and a line on what each one changes.</p>
+                <ul>
+                    <li>Audio, Check, Connections, Convert, Edit, Export, and Find</li>
+                    <li>Fix, Manage, Metadata, Rename, Subtitles, and System</li>
+                    <li>Pin the ones you use to the right-click menu</li>
+                </ul>
+            </div>
+            <?= $shots->frameHtml('task-picker', 'The Run Task picker with every task grouped by kind') ?>
+        </div>
+        <div class="row-pair">
+            <div class="feat"><?= $shots->frameHtml('ctx-runtask', 'The right-click menu with Run Task open') ?><h3>Run a task from any row</h3><p>Right-click a file, a season, or a whole show, and your pinned tasks are one step away.</p></div>
+            <div class="feat"><?= $shots->frameHtml('staged', 'The Staged Files page with the outputs of four tasks waiting') ?><h3>Staged before it lands</h3><p>Turn off Auto-accept Output, and a modified file waits on Staged Files, where you preview the changes, until you accept or reject it.</p></div>
+        </div>
+        <div class="row-pair">
+            <div class="feat"><?= $shots->frameHtml('edit-tracks', 'The Edit Tracks dialog') ?><h3>Edit Tracks</h3><p>Reorder, rename, flag, and remove audio and subtitle tracks across a whole season, with presets for the rules you repeat.</p></div>
+            <div class="feat"><?= $shots->frameHtml('subtitles', 'The Edit Subtitles dialog with embedded and external subtitles in four languages, and the preview of one subtitle beside its video in the player') ?><h3>Edit Subtitles</h3><p>See every embedded and external subtitle beside its video, then label, clean, or fix them. Nothing is written until you apply an action.</p></div>
+        </div>
+        <div class="row-pair">
+            <div class="feat"><?= $shots->frameHtml('task-presets', 'The Task Presets settings page') ?><h3>Presets, schedules, and triggers</h3><p>Save a task's options as a preset and run it on a schedule or when Sonarr or Radarr imports a file.</p></div>
+            <div class="feat"><?= $shots->frameHtml('file-history', 'The File History dialog') ?><h3>Every version of a file</h3><p>File History lists each version, from upgrades and moves to the task that made it, newest first.</p></div>
+        </div>
+    </section>
+</div>
+
+<section class="readonly group">
+    <div class="wrap row-split">
+        <div class="copy">
+            <span class="badge-gold">New installs start here</span>
+            <h3>Read only until you say so</h3>
+            <p>A new install changes nothing in your library. Scans, metadata, playback, tags, and media-server updates all work, and every task that would write a file waits.</p>
+            <p>Switch Library Access to Read and Write when you are ready, for the whole install or for one library.</p>
+        </div>
+        <?= $shots->frameHtml('library-access', 'The Safety section with Library Access set to Read Only') ?>
+    </div>
+</section>
+
+<div class="wrap">
+    <section class="group">
+        <div class="group-head">
             <div class="kicker">Sources</div>
             <h2>Every source, on the same row</h2>
             <p>Tabularr reads the data from your media managers, your media servers, TMDB, and TVDB, so any of it can be a column beside the file's own tracks.</p>
@@ -196,7 +277,7 @@ $releases = $view->releases;
             <p>New Subtitles lists each subtitle that a scan, Bazarr, or a task adds to your library, and reads it against its video, so you know which ones need a look before anyone watches them.</p>
         </div>
         <div class="row-pair">
-            <div class="feat"><?= $shots->frameHtml('new-subtitles', 'New Subtitles with the nine new English subtitles of a season, four of them with a green check, and alerts for advertisements, text errors, a subtitle that reads as French, and one that ends 44 seconds after its video') ?><h3>What asks for a look</h3><p>A green check says nothing needs a look. An alert names what Tabularr found, and pressing it opens the step of Edit Subtitles that fixes it:</p><ul class="feat-list feat-list-spaced"><li>Advertisements, such as a subtitle site's address</li><li>Text errors, such as characters that a wrong encoding broke</li><li>Text in another language than the subtitle's name says</li><li>A last line that ends long after the video does</li></ul></div>
+            <div class="feat"><?= $shots->frameHtml('new-subtitles', 'New Subtitles with the nine new English subtitles of a season, each checked against the speech in its video, four of them with a green check, and alerts for one whose lines start 2.2 seconds late, one whose lines start 1.7 seconds early, one that reads as French, one that ends 44 seconds after its video, and one with advertisements and text errors') ?><h3>What asks for a look</h3><p>A green check says nothing needs a look. An alert names what Tabularr found, and pressing it opens the step of Edit Subtitles that fixes it:</p><ul class="feat-list feat-list-spaced"><li>Lines that start before or after the speech</li><li>Advertisements, such as a subtitle site's address</li><li>Text errors, such as characters that a wrong encoding broke</li><li>Text in another language than the subtitle's name says</li><li>A last line that ends long after the video does</li></ul></div>
             <div class="feat"><?= $shots->frameHtml('subtitle-fix', 'Fix in Edit Subtitles, with six music notes that a wrong encoding broke repaired, each line beside its fixed text') ?><h3>Repaired in one step</h3><p>Fix shows each line beside what it becomes before anything is written, here with the broken music notes repaired. <a href="/manual/media-table/new-subtitles">How New Subtitles works</a></p></div>
         </div>
         <div class="row-split">
@@ -211,73 +292,6 @@ $releases = $view->releases;
                 </ul>
             </div>
             <?= $shots->frameHtml('sync-to-audio', 'Sync to Audio in Edit Subtitles for the pilot of The Office, whose lines start 22.2 seconds after the speech, with rows for the speech and for the lines before and after the sync, which moves every line 22.2 seconds earlier') ?>
-        </div>
-    </section>
-
-    <section class="group">
-        <div class="group-head">
-            <div class="kicker caps">Statistics</div>
-            <h2>Your whole library at a glance</h2>
-            <p>Open Explore Library on any library for its numbers, its languages, and how it grew.</p>
-        </div>
-        <figure class="annot">
-            <?= $shots->frameHtml('stats-overview', 'The library statistics drawer') ?>
-            <div class="note up at-totals"><span class="line"></span><span class="pin"></span><div class="call"><b>Totals</b>Titles, files, and size on disk</div></div>
-            <div class="note up at-recent"><span class="line"></span><span class="pin"></span><div class="call"><b>Recently added</b>A shelf of the newest titles, one click to each</div></div>
-            <div class="note down at-history"><span class="line"></span><span class="pin"></span><div class="call"><b>Added over time</b>Titles, files, or storage by week, month, or year</div></div>
-            <div class="note down at-quality"><span class="line"></span><span class="pin"></span><div class="call"><b>Resolution and codec</b>How much of the library is 4K, 1080p, or HEVC</div></div>
-            <div class="note down at-languages"><span class="line"></span><span class="pin"></span><span class="pin second"></span><div class="call"><b>Languages</b>Every audio and subtitle language and its share</div></div>
-        </figure>
-        <div class="row-split flip">
-            <div class="copy">
-                <h3>The library over time</h3>
-                <p>A chart of the titles, files, or storage in your library by the date each was added, with a list of the busiest months beside it.</p>
-            </div>
-            <?= $shots->frameHtml('stats-history', 'The library history chart') ?>
-        </div>
-    </section>
-
-    <section class="group">
-        <div class="group-head">
-            <div class="kicker caps">Tasks</div>
-            <h2>Tasks you check before they run</h2>
-            <p>Run a task on any file, folder, or library. Look at the dry run, then let it write, and approve what it made before it replaces anything, if you want that step too. Most tasks are fast, because they work from what Tabularr already holds in its database, such as the tracks a scan read from each file, instead of reading every file again.</p>
-        </div>
-        <div class="row-split">
-            <div class="copy">
-                <h3>Check what a task made</h3>
-                <p>The task monitor lists every file a run touched and what it did. With Auto-accept Output off, a split waits in Staged Files with each part named and timed, until you accept it.</p>
-                <ul>
-                    <li>Every run keeps its options and its file list</li>
-                    <li>Details and full paths show each part and where it starts</li>
-                    <li>Open the log of any run later</li>
-                </ul>
-            </div>
-            <?= $shots->frameHtml('monitor-split', 'The task monitor of a Split Multi-Episode Files run over SpongeBob SquarePants, with each file of two episodes split into two parts that wait in Staged Files') ?>
-        </div>
-        <div class="row-split flip">
-            <div class="copy">
-                <h3>Every task in one picker</h3>
-                <p>Run Task opens every task Tabularr has, grouped by what it does, with a search box and a line on what each one changes.</p>
-                <ul>
-                    <li>Audio, Check, Connections, Convert, Edit, Export, and Find</li>
-                    <li>Fix, Manage, Metadata, Rename, Subtitles, and System</li>
-                    <li>Pin the ones you use to the right-click menu</li>
-                </ul>
-            </div>
-            <?= $shots->frameHtml('task-picker', 'The Run Task picker with every task grouped by kind') ?>
-        </div>
-        <div class="row-pair">
-            <div class="feat"><?= $shots->frameHtml('ctx-runtask', 'The right-click menu with Run Task open') ?><h3>Run a task from any row</h3><p>Right-click a file, a season, or a whole show, and your pinned tasks are one step away.</p></div>
-            <div class="feat"><?= $shots->frameHtml('staged', 'The Staged Files page with the outputs of four tasks waiting') ?><h3>Staged before it lands</h3><p>Turn off Auto-accept Output, and a modified file waits on Staged Files, where you preview the changes, until you accept or reject it.</p></div>
-        </div>
-        <div class="row-pair">
-            <div class="feat"><?= $shots->frameHtml('edit-tracks', 'The Edit Tracks dialog') ?><h3>Edit Tracks</h3><p>Reorder, rename, flag, and remove audio and subtitle tracks across a whole season, with presets for the rules you repeat.</p></div>
-            <div class="feat"><?= $shots->frameHtml('subtitles', 'The Edit Subtitles dialog with embedded and external subtitles in four languages, and the preview of one subtitle beside its video in the player') ?><h3>Edit Subtitles</h3><p>See every embedded and external subtitle beside its video, then label, clean, or fix them. Nothing is written until you apply an action.</p></div>
-        </div>
-        <div class="row-pair">
-            <div class="feat"><?= $shots->frameHtml('task-presets', 'The Task Presets settings page') ?><h3>Presets, schedules, and triggers</h3><p>Save a task's options as a preset and run it on a schedule or when Sonarr or Radarr imports a file.</p></div>
-            <div class="feat"><?= $shots->frameHtml('file-history', 'The File History dialog') ?><h3>Every version of a file</h3><p>File History lists each version, from upgrades and moves to the task that made it, newest first.</p></div>
         </div>
     </section>
 
@@ -330,18 +344,6 @@ $releases = $view->releases;
 <?php require __DIR__ . '/desktop.php'; ?>
     </section>
 </div>
-
-<section class="readonly group">
-    <div class="wrap row-split">
-        <div class="copy">
-            <span class="badge-gold">New installs start here</span>
-            <h3>Read only until you say so</h3>
-            <p>A new install changes nothing in your library. Scans, metadata, playback, tags, and media-server updates all work, and every task that would write a file waits.</p>
-            <p>Switch Library Access to Read and Write when you are ready, for the whole install or for one library.</p>
-        </div>
-        <?= $shots->frameHtml('library-access', 'The Safety section with Library Access set to Read Only') ?>
-    </div>
-</section>
 
 <div class="wrap">
     <section class="group">
