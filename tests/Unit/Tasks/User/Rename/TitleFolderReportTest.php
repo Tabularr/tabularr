@@ -97,8 +97,11 @@ final class TitleFolderReportTest extends TestCase
         ];
         self::assertSame([$values, $values], array_map(static fn(array $file): array => $file[3], $this->files));
         self::assertSame(41, $this->files[0][1]);
-        self::assertSame($row->report?->summary, $batch->getOutcome($second)?->report?->summary);
-        self::assertTrue($batch->getOutcome($second)->matched);
+        $firstSummary = $batch->getOutcome($first)?->report?->summary;
+        $secondOutcome = $batch->getOutcome($second);
+        self::assertNotNull($secondOutcome);
+        self::assertSame($firstSummary, $secondOutcome->report?->summary);
+        self::assertTrue($secondOutcome->matched);
     }
 
     /**

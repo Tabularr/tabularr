@@ -162,7 +162,8 @@ final class JobReportUnitRepositoryTest extends TestCase
 
         $page = self::assertSucceeded($this->files->getFileHistoryPageForJob(1, 1, 50, '', TaskMonitorTab::All, 0, '', $ids['/tv/Alpha']));
         self::assertSame(2, $page['total']);
-        self::assertSame([10, 11], array_map(static fn(array $row): int => RowCast::int($row['media_file_id']), $page['rows']));
+        $rows = is_array($page['rows'] ?? null) ? $page['rows'] : [];
+        self::assertSame([10, 11], array_map(static fn(mixed $row): int => RowCast::int(is_array($row) ? ($row['media_file_id'] ?? 0) : 0), $rows));
     }
 
     /** The unit page, its count, and the chips seek the unit index, with no sort and no automatic index. */

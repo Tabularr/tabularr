@@ -17,7 +17,6 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
-use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Models\ReportUnitGroup;

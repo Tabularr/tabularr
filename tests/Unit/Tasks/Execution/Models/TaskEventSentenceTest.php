@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution\Models;
 
-use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\History\OutcomeTally;
 use App\Tasks\Execution\History\TaskMonitorTab;
+use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskEventSentence;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskRunSummary;
