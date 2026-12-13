@@ -2,7 +2,6 @@
 declare(strict_types=1);
 
 use App\Core\Utils\Cast;
-use App\Web\Presenters\OptionName;
 
 /**
  * Performance section of the Database settings page: the library cache size. Its one
@@ -40,7 +39,7 @@ $autoField = [
             <div class="settings-row-key">
                 <strong>Library Cache Size</strong>
                 <span class="settings-row-desc">Each process may use this much memory to cache database pages. <span
-                            class="option-name">Automatic</span> sizes it from this computer's memory, and with 4 GB of memory or more it holds every database page that <?= OptionName::html('Folder View') ?> was measured to read. A change takes effect after Tabularr restarts.</span>
+                            class="option-name">Automatic</span> uses 16 MB on every computer. A change takes effect after Tabularr restarts.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <?php include __DIR__ . '/../../_automatic-number-field.php'; ?>

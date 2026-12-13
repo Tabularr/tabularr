@@ -171,33 +171,33 @@ final class AutomaticSettingsTest extends TestCase
     // library_cache_size_mb
 
     /**
- * The ceiling follows the machine's memory and stops at 64 MB, which holds the folder
- * view's 55.8 MB working set whole. Every ceiling from 16 MB to 400 MB answered that view
- * in the same time on a large library, so a small machine loses nothing.
- *
- * @return iterable<string, array{int, int}>
- */
-    public static function cacheByMemory(): iterable
+     * The ceiling is one figure on every machine, because no ceiling from 16 MB to 400 MB
+     * answered the folder view faster on a large library, while each web worker holds its own.
+     *
+     * @return iterable<string, array{?int}>
+     */
+    public static function cacheMachines(): iterable
     {
-        yield '1 GB' => [1024, 16];
-        yield '2 GB guest reporting 1,974 MB' => [1974, 30];
-        yield '2 GB' => [2048, 32];
-        yield '3 GB' => [3072, 48];
-        yield '4 GB' => [4096, 64];
-        yield '128 GB' => [131072, 64];
-        yield '512 MB raised to the floor' => [512, 16];
+        yield '512 MB' => [512];
+        yield '2 GB' => [2048];
+        yield '4 GB' => [4096];
+        yield '128 GB' => [131072];
+        yield 'unknown memory' => [null];
     }
 
-    #[DataProvider('cacheByMemory')]
-    public function testTheCacheSizeFollowsTheMachineMemory(int $totalMb, int $expectedMb): void
+    #[DataProvider('cacheMachines')]
+    public function testTheCacheSizeIsTheSameOnEveryMachine(?int $totalMb): void
     {
-        $this->writeMemInfo($totalMb);
+        if ($totalMb !== null) {
+            $this->writeMemInfo($totalMb);
+        }
 
-        self::assertSame($expectedMb, $this->settingsForCpus(8)->libraryCacheSizeMb()->asInt());
+        self::assertSame(16, $this->settingsForCpus(8)->libraryCacheSizeMb()->asInt());
+        self::assertSame(SettingsRegistry::LIBRARY_CACHE_AUTO_MB, $this->settingsForCpus(8)->libraryCacheSizeMb()->asInt());
     }
 
-    /** A cgroup ceiling is the machine as far as the cache is concerned. */
-    public function testTheCacheSizeFollowsACgroupCeiling(): void
+    /** A cgroup ceiling changes nothing either. */
+    public function testACgroupCeilingLeavesTheCacheSize(): void
     {
         $this->writeMemInfo(65536);
         file_put_contents($this->tempRoot . '/memory.max', (string) (1024 * 1048576));
@@ -207,26 +207,14 @@ final class AutomaticSettingsTest extends TestCase
         self::assertSame(16, $settings->libraryCacheSizeMb()->asInt());
     }
 
-    /** The sentence names the memory and the divisor, so the page shows where 32 came from. */
-    public function testTheCacheDerivationNamesTheMemory(): void
+    /** The page reads "Currently 16 MB, because ...", so the sentence gives the reason. */
+    public function testTheCacheDerivationGivesTheReason(): void
     {
         $this->writeMemInfo(2048);
 
-        $resolved = $this->settingsForCpus(8)->libraryCacheSizeMb();
-
-        self::assertSame('2,048 MB of memory ÷ 64', $resolved->derivation);
-        self::assertSame(32, $resolved->asInt());
-    }
-
-    /** Unknown memory keeps the measured maximum and says why. */
-    public function testUnknownMemoryKeepsTheMeasuredWorkingSet(): void
-    {
-        $resolved = $this->settingsForCpus(8)->libraryCacheSizeMb();
-
-        self::assertSame(SettingsRegistry::LIBRARY_CACHE_AUTO_MB, $resolved->asInt());
         self::assertSame(
-            'the maximum, because the available memory is unknown, and it holds all 55.8 MB of database pages that the folder view was measured to read',
-            $resolved->derivation,
+            'because a larger cache did not make Folder View any faster',
+            $this->settingsForCpus(8)->libraryCacheSizeMb()->derivation,
         );
     }
 

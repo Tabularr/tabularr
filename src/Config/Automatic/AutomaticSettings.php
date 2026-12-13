@@ -224,35 +224,19 @@ final class AutomaticSettings
     }
 
     /**
-     * `library_cache_size_mb` is the machine's memory divided by
-     * {@see SettingsRegistry::LIBRARY_CACHE_AUTO_MEMORY_DIVISOR}, held between
-     * {@see SettingsRegistry::LIBRARY_CACHE_AUTO_MIN_MB} and
-     * {@see SettingsRegistry::LIBRARY_CACHE_AUTO_MB}. A machine with 4 GB or more gets the
-     * maximum, which holds the folder view's 55.8 MB working set whole.
+     * `library_cache_size_mb`, which is {@see SettingsRegistry::LIBRARY_CACHE_AUTO_MB} on every
+     * machine.
      *
-     * The ceiling scales with memory and not with the library, because no ceiling between
-     * 16 MB and 400 MB moves the folder view's timing on a large library while
-     * resident memory follows it. Unknown memory resolves to the maximum, as before.
+     * The ceiling follows neither the machine's memory nor the library, because no ceiling
+     * between 16 MB and 400 MB moves the folder view's timing on a large library while
+     * resident memory follows it.
      */
     public function libraryCacheSizeMb(): AutomaticValue
     {
-        $memoryMb = $this->effectiveMemoryMb();
-        if ($memoryMb === null) {
-            return new AutomaticValue(
-                (string) SettingsRegistry::LIBRARY_CACHE_AUTO_MB,
-                'the maximum, because the available memory is unknown, and it holds all 55.8 MB of database pages that the folder view was measured to read',
-            );
-        }
-
-        $raw = intdiv($memoryMb, SettingsRegistry::LIBRARY_CACHE_AUTO_MEMORY_DIVISOR);
-        $cacheMb = $this->clamp($raw, SettingsRegistry::LIBRARY_CACHE_AUTO_MIN_MB, SettingsRegistry::LIBRARY_CACHE_AUTO_MB);
-
-        return new AutomaticValue((string) $cacheMb, sprintf(
-            '%s MB of memory ÷ %d%s',
-            CountFormatter::format($memoryMb),
-            SettingsRegistry::LIBRARY_CACHE_AUTO_MEMORY_DIVISOR,
-            $this->clampNote($raw, $cacheMb, ' MB'),
-        ));
+        return new AutomaticValue(
+            (string) SettingsRegistry::LIBRARY_CACHE_AUTO_MB,
+            'because a larger cache did not make Folder View any faster',
+        );
     }
 
     /**

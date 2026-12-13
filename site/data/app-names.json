@@ -503,7 +503,7 @@
         "library_cache_size_mb": {
             "label": "Library Cache Size",
             "page": "Settings.Database",
-            "description": "Each process may use this much memory to cache database pages. Automatic sizes it from this computer's memory, and with 4 GB of memory or more it holds every database page that Folder View was measured to read. A change takes effect after Tabularr restarts."
+            "description": "Each process may use this much memory to cache database pages. Automatic uses 16 MB on every computer. A change takes effect after Tabularr restarts."
         },
         "library_list_dir": {
             "label": "Library List Folder",
