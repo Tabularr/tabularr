@@ -17,8 +17,10 @@ use App\Core\Utils\ResultHandler;
 use App\Kernel\Bootstrap;
 use App\Library\Statistics\LibraryStatisticsCache;
 use App\Library\Statistics\LibraryStatisticsCalculator;
+use App\MediaTable\Presets\UiPresetRepository;
 use App\Scheduling\ScheduleSeeder;
 use App\Tasks\Execution\TaskPresetBuiltInSync;
+use App\Web\Services\StarterPresetSeeder;
 use Tests\Visual\VisualFixtureSeed;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
@@ -408,10 +410,28 @@ if (!$builtInPresets instanceof TaskPresetBuiltInSync) {
 if ($builtInPresets->sync()->log($fixtureResultHandler, 'visual-fixture')->isFailure()) {
     exit(1);
 }
+// The built-in rename presets and then the starter presets, such as Edit Tracks' Anime Dual
+// Audio, written here in the order the web runtime's first boot writes them, so the date below
+// reaches them too and their ids stay as the boot gives them.
+$uiPresets = $container->get(UiPresetRepository::class);
+$starterPresets = $container->get(StarterPresetSeeder::class);
+if (!$uiPresets instanceof UiPresetRepository || !$starterPresets instanceof StarterPresetSeeder) {
+    BootError::log('Could not resolve the preset seeders; the install\'s own presets cannot be dated.', 'visual-fixture');
+    exit(1);
+}
+$uiPresets->seedSystemPresetsIfMissing('rename');
+if ($starterPresets->seedIfPending()->log($fixtureResultHandler, 'visual-fixture')->isFailure()) {
+    exit(1);
+}
 $presetDatabase = new SqliteConnection($databasePath);
 $presetDatabase->enableExceptions(true);
+// Every preset the install writes for itself, the built-in ones and the starter presets, takes
+// the fixture's one date, because Task Presets prints it.
 $presetDatabase->exec(
-    "UPDATE task_presets SET created_at = '2026-01-15 12:00:00', updated_at = '2026-01-15 12:00:00' WHERE builtin_key IS NOT NULL",
+    "UPDATE task_presets SET created_at = '2026-01-15 12:00:00', updated_at = '2026-01-15 12:00:00'",
+);
+$presetDatabase->exec(
+    "UPDATE ui_presets SET created_at = '2026-01-15 12:00:00', updated_at = '2026-01-15 12:00:00'",
 );
 $presetDatabase->close();
 
