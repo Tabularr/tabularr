@@ -174,6 +174,21 @@ final class JobReportUnitRepositoryTest extends TestCase
         self::assertSame([], self::assertSucceeded($this->files->getFailedFilePathsForJob(1, [13])));
     }
 
+    /** Retry Deferred takes every file of a unit one of whose files was deferred, and no other unit. */
+    public function testARetryOfDeferredFilesTakesTheirWholeUnits(): void
+    {
+        $this->seed();
+        $this->db->exec("INSERT INTO runtime.job_files (id, job_id, media_file_id, status, effect) VALUES (501, 1, 11, 'deferred', 'deferred')");
+        $this->db->exec('UPDATE runtime.job_listed_files SET job_file_id = 501 WHERE job_id = 1 AND media_file_id = 11');
+
+        foreach ([[], [10]] as $named) {
+            $paths = self::assertSucceeded($this->files->getDeferredFilePathsForJob(1, $named));
+            sort($paths);
+            self::assertSame(['/tv/Alpha/S01/Alpha S01E01.mkv', '/tv/Alpha/S01/Alpha S01E02.mkv'], $paths);
+        }
+        self::assertSame([], self::assertSucceeded($this->files->getDeferredFilePathsForJob(1, [12])));
+    }
+
     public function testTheFilesOfOneUnitAreReadByItsId(): void
     {
         $ids = $this->seed();
