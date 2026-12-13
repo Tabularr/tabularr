@@ -94,6 +94,16 @@ final readonly class EpisodeServerShows
     }
 
     /**
+     * The id of a card's server cell that opens the dialog of what the server shows wrong, the same
+     * however often the cell is drawn again, so closing that dialog gives the focus back to the cell
+     * that opened it after the dialog's read of the server drew it again with another count.
+     */
+    public static function cellId(int $titleId, string $connectionKey): string
+    {
+        return 'server-shows-cell-' . $titleId . '-' . preg_replace('/[^A-Za-z0-9_-]/', '', $connectionKey);
+    }
+
+    /**
      * When Tabularr reads a series again, after "again": the time of day, such as "at 10:42 AM", in the
      * zone of the app's dates, or, once that time is over a minute past, that it reads the series when
      * Finish Media Server Reads runs, because the task waits behind other work or its queue is paused,

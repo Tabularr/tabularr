@@ -357,7 +357,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         ];
         $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
         $card = static fn(string $order): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
-        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" class="btn btn--link btn--inline" hx-get="/partials/title/5/server-shows-wrong?connection=' . $connection . '" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the files ' . $type . ' shows wrong, and what puts them right."' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
+        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" id="server-shows-cell-5-' . $connection . '" class="btn btn--link btn--inline" hx-get="/partials/title/5/server-shows-wrong?connection=' . $connection . '" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the files ' . $type . ' shows wrong, and what puts them right."' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
         $plexCell = '<td class="pm-seasons__plex">' . self::following(5, 'plex_main', $button('plex_main', 'Plex', "1\u{a0}wrong", ' data-server-shows')) . '</td>';
         $jellyfinCell = '<td class="pm-seasons__plex">' . self::following(5, 'jellyfin_den', $button('jellyfin_den', 'Jellyfin', "2\u{a0}wrong<br>1\u{a0}missing", ' data-server-shows')) . '</td>';
 
@@ -391,12 +391,12 @@ final class ReviewMatchesContentViewTest extends TestCase
             (new EpisodeOrderUser('jellyfin', 'Jellyfin Den', 'Jellyfin Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den'),
         ];
         $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
-        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" class="btn btn--link btn--inline" hx-get="/partials/title/5/server-shows-wrong?connection=' . $connection . '" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the files ' . $type . ' shows wrong, and what puts them right."' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
+        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" id="server-shows-cell-5-' . $connection . '" class="btn btn--link btn--inline" hx-get="/partials/title/5/server-shows-wrong?connection=' . $connection . '" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the files ' . $type . ' shows wrong, and what puts them right."' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
 
         $html = str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => '']));
 
         preg_match('~data-card-reason>(.*?)</div>~s', $html, $reason);
-        self::assertStringContainsString('<span data-card-wrong>' . $button('plex_main', 'Plex', 'Plex Main shows 3 files as the wrong episode') . '</span>.', $reason[1] ?? '', 'The server the table has no cell for keeps its line in the callout.');
+        self::assertStringContainsString('<span data-card-wrong>' . str_replace(' id="server-shows-cell-5-plex_main"', '', $button('plex_main', 'Plex', 'Plex Main shows 3 files as the wrong episode')) . '</span>.', $reason[1] ?? '', 'The server the table has no cell for keeps its line in the callout.');
         self::assertSame(1, substr_count($html, 'data-card-wrong'), 'Only that server has a line in the callout.');
         self::assertStringNotContainsString('Jellyfin Den shows', $reason[1] ?? '', 'The server with a cell says nothing in the callout.');
         self::assertStringContainsString('<td class="pm-seasons__plex">' . self::following(5, 'jellyfin_den', $button('jellyfin_den', 'Jellyfin', "2\u{a0}wrong", ' data-server-shows')) . '</td>', $html, 'The server with a cell says its count in its column.');
