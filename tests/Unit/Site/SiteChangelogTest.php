@@ -222,7 +222,12 @@ final class SiteChangelogTest extends TestCase
             );
         }
         $actsFirst = array_filter($newest['entries'], static fn(array $entry): bool => $entry['kind'] === ChangelogVersion::BEFORE_YOU_UPDATE);
-        self::assertSame($actsFirst !== [], str_contains($highlights->body, '<div data-kind="' . $before . '">'), 'The highlights show every Before You Update entry.');
+        // The highlights list every version, so only the newest one's section is read, because an
+        // older version on the page has Before You Update entries of its own.
+        $newestSection = (string) strstr((string) strstr($highlights->body, '<h2 id="' . $newest['slug'] . '">'), '<section class="release">', true)
+            ?: (string) strstr($highlights->body, '<h2 id="' . $newest['slug'] . '">');
+        self::assertNotSame('', $newestSection);
+        self::assertSame($actsFirst !== [], str_contains($newestSection, '<div data-kind="' . $before . '">'), 'The highlights show every Before You Update entry.');
         self::assertSame(0, preg_match('~<script(?![^>]*\bsrc=)|\sstyle=|<style~', $full->body), 'An inline script or style breaks under the policy.');
 
         foreach (['/changelog/nothing', '/changelog/next/more', '/changelog/Unreleased'] as $path) {
