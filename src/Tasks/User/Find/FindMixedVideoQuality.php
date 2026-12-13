@@ -181,6 +181,12 @@ class FindMixedVideoQuality extends AbstractSeasonValueFinder
     }
 
     #[\Override]
+    protected function valueNouns(): string
+    {
+        return 'qualities';
+    }
+
+    #[\Override]
     protected function matchedMessage(): string
     {
         return 'Different quality.';

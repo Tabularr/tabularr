@@ -160,6 +160,12 @@ class FindMixedStreamingPlatforms extends AbstractSeasonValueFinder
     }
 
     #[\Override]
+    protected function valueNouns(): string
+    {
+        return 'streaming platforms';
+    }
+
+    #[\Override]
     protected function matchedMessage(): string
     {
         return 'Different streaming platform.';

@@ -181,6 +181,12 @@ class FindMixedAudioLanguage extends AbstractSeasonValueFinder
     }
 
     #[\Override]
+    protected function valueNouns(): string
+    {
+        return 'audio layouts';
+    }
+
+    #[\Override]
     protected function matchedMessage(): string
     {
         return 'Different audio layout.';

@@ -19,8 +19,9 @@ use App\Web\Presenters\ViewEscape;
  * opens it.
  *
  * The row is named by the unit, the series or movie folder or the show with its season, and its
- * result line is the task's report for the unit, or the mix of its files when the task gave no
- * report. The line under it counts the mix, as "20 files: 19 renamed, 1 failed". It opens to list
+ * result line is the task's report for the unit, with a line under it that counts the mix of its
+ * files, as "20 files: 19 renamed, 1 failed". A unit the task gave no report reads that count alone
+ * as its result line. It opens to list
  * its files, each with its own report, and it is closed until the reader opens it. A failed unit
  * offers Retry, which runs the task again on every file of the unit.
  *
@@ -58,8 +59,8 @@ $unitName = $unitRow->newName !== '' ? $unitRow->name . ' → ' . $unitRow->newN
                 <?= Icon::ExpandRow->html('tmr-unit-chevron') ?>
                 <span class="tmr-name"<?= ValueTitle::attribute($unitName) ?>><span class="tmr-name-head"><?php if ($unitRow->newName !== ''): ?><del><?= ViewEscape::name($unitRow->name) ?></del> <ins><?= ViewEscape::name($unitRow->newName) ?></ins><?php else: ?><?= ViewEscape::name($unitRow->name) ?><?php endif; ?></span></span>
             </button>
-            <div class="tmr-result tmr-result--<?= ViewEscape::escape($unitRow->status->value) ?>"><?= ViewEscape::escape($unitRow->result) ?></div>
-            <?php if (!$unitRow->status->isPending()): ?>
+            <div class="tmr-result tmr-result--<?= ViewEscape::escape($unitRow->status->value) ?>"><?= ViewEscape::escape($unitRow->resultLine()) ?></div>
+            <?php if ($unitRow->showsFilesLine()): ?>
                 <div class="tmr-unit-mix"><?= ViewEscape::escape($unitRow->filesLine()) ?></div>
             <?php endif; ?>
             <?php if ($unitRow->details !== []): ?>

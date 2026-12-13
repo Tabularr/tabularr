@@ -132,6 +132,12 @@ class FindMixedResolution extends AbstractSeasonValueFinder
     }
 
     #[\Override]
+    protected function valueNouns(): string
+    {
+        return 'resolutions';
+    }
+
+    #[\Override]
     protected function matchedMessage(): string
     {
         return 'Different resolution.';

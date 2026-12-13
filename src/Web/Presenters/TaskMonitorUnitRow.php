@@ -59,7 +59,7 @@ final readonly class TaskMonitorUnitRow
             $state === ReportUnitState::Queued     => 'Queued',
             $state === ReportUnitState::Processing => 'Processing',
             $report !== null && $report->summary !== '' => $report->summary,
-            default                                => ucfirst($mix),
+            default                                => '',
         };
 
         return new self(
@@ -73,6 +73,18 @@ final readonly class TaskMonitorUnitRow
             $details,
             (bool) ($row['open'] ?? false),
         );
+    }
+
+    /** The row's result line: the task's report for the unit, or what its files came to when the task gave none. */
+    public function resultLine(): string
+    {
+        return $this->result !== '' ? $this->result : $this->filesLine();
+    }
+
+    /** Whether the row counts its files under the result line, which a unit still in the run and one the result line already counts do not. */
+    public function showsFilesLine(): bool
+    {
+        return $this->result !== '' && !$this->status->isPending();
     }
 
     /** What the row's files came to, as "20 files: 19 renamed, 1 failed", which counts every file the unit holds. */

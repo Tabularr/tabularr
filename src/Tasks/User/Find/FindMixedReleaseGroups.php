@@ -128,6 +128,12 @@ class FindMixedReleaseGroups extends AbstractSeasonValueFinder
     }
 
     #[\Override]
+    protected function valueNouns(): string
+    {
+        return 'release groups';
+    }
+
+    #[\Override]
     protected function matchedMessage(): string
     {
         return 'Different release group.';
