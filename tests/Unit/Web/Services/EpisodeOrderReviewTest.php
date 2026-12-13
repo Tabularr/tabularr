@@ -999,10 +999,15 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertFalse($plex($row())?->applying() ?? true, 'Plex shows the series in its order.');
 
         $this->exec("INSERT INTO runtime.mediaserver_order_follow_ups (connection_id, media_title_id, server_id, guid, set_at, reads, next_read_at, waiting_json, outcome_rest, outcome_kind)
-            VALUES (2, 1, 's', 'plex://show/1', '" . self::NOW . "', 0, '2999-12-12 17:45:10', '[]', '', '')");
+            VALUES (2, 1, 's', 'plex://show/1', '2999-12-12 17:44:10', 0, '2999-12-12 17:45:10', '[]', '', '')");
         $shows = $plex($row()) ?? self::fail('no Plex count');
         self::assertTrue($shows->applying());
         self::assertSame('at 5:45 PM', $shows->applyingAt, 'The time of the next read, in the zone of the app\'s dates.');
+        // While Set Episode Order reads the series soon after its change, it holds the first owed read
+        // past the minute, and the card names the run's own next read (569 6).
+        $this->exec("UPDATE runtime.mediaserver_order_follow_ups SET set_at = '2999-12-12 17:50:00', next_read_at = '2999-12-12 17:51:30'");
+        self::assertSame('at 5:50 PM', ($plex($row()) ?? self::fail('no Plex count'))->applyingAt, 'The run reads the series 5 seconds after its change.');
+        $this->exec("UPDATE runtime.mediaserver_order_follow_ups SET set_at = '2999-12-12 17:44:10', next_read_at = '2999-12-12 17:45:10'");
         $cell = EpisodeOrderReviewRow::shownCell($shows, 'plex-2', 'Plex');
         self::assertSame(['Updating'], $cell['values'], 'The busy icon and Updating stand in place of any count (owner, m561c).');
         self::assertSame('Plex is still applying the new order. Tabularr reads this series again at 5:45 PM.', $cell['tip'] ?? '');
