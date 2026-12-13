@@ -503,7 +503,7 @@ during a library scan leaves the app unresponsive, for two structural reasons:
   several guarded backfills, all of which touch the database. During a scan SQLite is under
   sustained write load, so that boot work queues behind it.
 - Every request opens a cold SQLite connection, and its page cache, `library_cache_size_mb`
-  at up to 64 MB, starts empty and dies with the process. A worker keeps one warm.
+  at 16 MB on Automatic, starts empty and dies with the process. A worker keeps one warm.
 
 Worker mode off is a debugging tool rather than a supported production mode. It isolates a
 suspected cross-request state bug on an otherwise idle instance.
