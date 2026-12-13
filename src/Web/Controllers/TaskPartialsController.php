@@ -150,13 +150,14 @@ class TaskPartialsController
                 'task_key'     => $taskKey,
                 'label'       => $definition !== null ? $definition->getLabel() : ($taskKey !== '' ? $this->taskRegistry->nameOf($taskKey) : 'Task'),
                 'icon'        => $definition !== null ? $definition->getIcon() : Icon::Tasks->glyph(),
-                'found'       => $job->resultMatched,
+                // A run that reports by season or title counts the seasons or titles it found.
+                'found'       => $job->inReportedUnits()->resultMatched,
                 'found_word'  => $resultSnapshot->wording->changed,
                 'none_word'   => $resultSnapshot->wording->noneClause(),
                 'is_finder'   => $resultSnapshot->profile === TaskResultProfile::Finder,
                 'scope'       => TaskRunScope::summary($job, $libraries),
                 'scope_labels' => TaskRunScope::labels($job, $libraries),
-                'total'       => $job->resultTotal,
+                'total'       => $job->inReportedUnits()->resultTotal,
                 'finished_at' => $job->finishedAt ?? '',
             ];
             if (isset($jobs[$taskKey])) {
