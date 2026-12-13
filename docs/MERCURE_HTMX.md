@@ -80,7 +80,7 @@ so the app can ask the hub whether anyone is listening before it publishes.
 |---|---|---|
 | `/tasks` | `MercureTopics::tasks()` | Every page, for the task summary life cycle |
 | `/tasks/{jobId}` | `MercureTopics::task($id)` | The task monitor, for one job's progress |
-| `/tasks/{jobId}/files` | `MercureTopics::taskFiles($id)` | The task monitor, for per-file status |
+| `/tasks/{jobId}/files` | `MercureTopics::taskFiles($id)` | The task monitor, for the status of each file, or of each season or title of a run that reports by them |
 | `/media/rows` | `MercureTopics::mediaRows()` | The Media Table, for row mutations and row badges |
 | `/mem` | `MercureTopics::mem()` | The memory readout |
 | `/events` | `MercureTopics::events()` | The Events settings page |
@@ -135,6 +135,7 @@ Every event carries `version` and `timestamp`, except `mem.summary`, which carri
 | `task.jobs.mutated` | `/tasks` | `action` of `status_set`, `deleted`, or `reviewed`, `job_count`, and `status` or `reviewed` for those actions | `MercurePublisher::publishJobsMutated()` from the bulk task actions and retry |
 | `task.file.updated` | `/tasks/{jobId}/files`, `/media/rows` | `task_job_id`, `media_file_id`, `status`, `lane`, `reason` | `MercurePublisher::publishFileUpdated()` |
 | `task.files.discovered` | `/tasks/{jobId}/files` | `task_job_id`, `media_file_ids` | `MercurePublisher::publishFilesDiscovered()` |
+| `task.unit.updated` | `/tasks/{jobId}/files` | `task_job_id`, `unit_id`, `state` | `MercurePublisher::publishUnitUpdated()` |
 | `file.scanning` | `/media/rows` | `media_file_id`, `task_job_id` | `MercureRowUpdatePublisher::publishFileScanning()` |
 | `file.status` | `/media/rows`, and `/tasks/{jobId}/files` for a task | `status`, `lane`, `file_ids`, and `task_job_id` with `reasons` by file ID for a task, or `scan_job_id` with one `reason` for a scan | `MercureRowUpdatePublisher::flush()`, `MercurePublisher::publishFileStatusBatch()` |
 | `row.mutation` | `/media/rows` | `action`, `media_file_id`, `media_file_ids`, `old_media_file_id`, `scan_job_id` | `MercureRowUpdatePublisher`, and `TaskRowMutationDispatcher` through `MercurePublisher` |
@@ -266,6 +267,7 @@ test it sent.
 | `publishFileUpdated()` | `task.file.updated` | `/tasks/{jobId}/files`, JobMonitor, fail-open, and `/media/rows`, Browser, fail-closed |
 | `publishFileStatusBatch()` | `file.status` | The same two as `publishFileUpdated()` |
 | `publishFilesDiscovered()` | `task.files.discovered` | `/tasks/{jobId}/files`, JobMonitor, fail-open |
+| `publishUnitUpdated()` | `task.unit.updated` | `/tasks/{jobId}/files`, JobMonitor, fail-open |
 | `publishRowMutation()`, `publishFileMutated()`, `publishFileInserted()`, `publishFileRemoved()`, `publishAddRemove()`, `publishAddRemoveMany()` | `row.mutation` | `/media/rows`, Browser, fail-open |
 | `publishRowBadge()` | `file.scanning`, `file.status` | `/media/rows`, Browser, fail-closed |
 | `publishNotificationDelivered()` | `notification.delivered` | `/notifications`, ungated, because the sender lives for one run and a gate would probe the hub as often as it publishes |
@@ -307,7 +309,9 @@ The task monitor pulls the truth and treats every pushed event as a hint.
 `task-monitor.js` names the job's topics on open and withdraws them on close, because a topic
 left behind keeps a finished job publishing to nobody. It answers `task.file.updated`,
 `file.status`, and `task.files.discovered` with one coalesced pull, so the server decides row
-order and filtering. Every pull patches the page in hand in place, whether or not the list
+order and filtering. A run that reports by season or title answers `task.unit.updated` instead,
+which comes when a unit's first file starts and when its last file ends, and passes over the
+events of single files, so a long season or title asks for no pull while its files go by. Every pull patches the page in hand in place, whether or not the list
 follows the run: a row, a failure cause, or a count the pull did not change keeps its node, so
 a reader's text selection, an opened fold, and a retry's Open Task button survive it.
 `app/dom-morph` does the patch, and HTMX swaps nothing. A live pull waits while a row's Files menu is open, and while the reader

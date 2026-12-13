@@ -32,7 +32,7 @@ Run {task:e6079b05} when an episode may be missing a dub, or lists its languages
 
 ## How a season is compared
 
-1. The run groups the files it selects by title and by season folder. A file outside any season folder joins a group named Unknown Season, and a movie's files form one group.
+1. The run groups the files it selects by title and by season folder. A file outside any season folder joins the season your library places its episode in, or a group named Unknown Season when nothing places it, and a movie's files form one group. In [the task monitor](/manual/tasks/task-monitor#seasons-and-titles) each season is one row, such as *Berlin (2023): Season 01*, which says whether the season is uniform or how many values it mixes, and opens to list its files.
 2. The task reads one value for each file. A file it cannot read fails, and the season is compared without it.
 3. A season with one value is uniform. Each of its files is listed as *Not a match*, with a line that names the value, and adds no row to the results.
 4. A season with more than one value is mixed. The task finds the most common value, marks each file with another value as *Different*, and marks the rest as *Majority*.
