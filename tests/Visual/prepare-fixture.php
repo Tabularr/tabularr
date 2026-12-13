@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use App\Config\AppDataRoot;
+use App\Config\SettingsRegistry;
 use App\Config\Writing\ConfigJsonStore;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionMonitoringDuty;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Database\DatabaseOpenedRecord;
@@ -206,7 +209,11 @@ try {
 
         $renameFile->bindValue(':id', $fileId, SQLITE3_INTEGER);
         $renameFile->bindValue(':media_item_id', $mediaItemId, SQLITE3_INTEGER);
-        $renameFile->bindValue(':library_id', VisualFixtureSeed::LIBRARY_ID, SQLITE3_INTEGER);
+        // No library, because no library path holds the data root, and the library affinity
+        // recompute that a settings save starts gives these rows no library. Seeded in the
+        // library, they left it partway through a run, so a page that counts a library's files
+        // drew another count in each worker slot.
+        $renameFile->bindValue(':library_id', null, SQLITE3_NULL);
         $renameFile->bindValue(':file_path', $absolutePath, SQLITE3_TEXT);
         $renameFile->bindValue(':filename', basename($relativePath), SQLITE3_TEXT);
         $renameFile->execute();
@@ -335,6 +342,35 @@ $connectionsSynced->log($fixtureResultHandler, 'visual-fixture');
 if ($connectionsSynced->isFailure()) {
     fwrite(STDERR, "Could not seed the visual fixture's connections.\n");
     exit(1);
+}
+
+// Each connection the monitor watches has answered once, which is the state every picture of
+// the Connections page shows. The fixture refuses every outbound request, and Setup's
+// connections step asks a connection the monitor has not asked yet, so without this two visits
+// to Setup in one worker slot held Sonarr and Radarr unavailable since that minute, and a later
+// page in that slot showed them as Unavailable with one more health warning.
+$healthLedger = $container->get(ConnectionHealthLedger::class);
+$monitor = $container->get(ConnectionMonitoringDuty::class);
+if (!$healthLedger instanceof ConnectionHealthLedger || !$monitor instanceof ConnectionMonitoringDuty) {
+    BootError::log('Could not resolve the connection health ledger; the connections cannot be marked as answering.', 'visual-fixture');
+    exit(1);
+}
+foreach ($connectionRegistry->getEnabledConnections() as $connection) {
+    if (!$monitor->watches($connection)) {
+        continue;
+    }
+    $answered = $healthLedger->observe(
+        $connection->id,
+        ConnectionHealthLedger::fingerprint($connection),
+        null,
+        '2026-01-15 12:00:00',
+        SettingsRegistry::CONNECTION_MONITOR_FAILURE_THRESHOLD,
+    );
+    $answered->log($fixtureResultHandler, 'visual-fixture');
+    if ($answered->isFailure()) {
+        fwrite(STDERR, "Could not mark the visual fixture's connections as answering.\n");
+        exit(1);
+    }
 }
 
 // The library panel on /media renders its stat chips only from a statistics payload the cache
