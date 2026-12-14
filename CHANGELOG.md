@@ -183,9 +183,10 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - **Connections — A connection added to config.json by hand is used without a restart.** Once
-  `bin/run.php` has read the edited file, the Connections page of Settings and System Schedules in
-  every open tab, and the schedules that come due, use the new connection, or stop using one you
-  turned off, as they do after a save on the Connections page.
+  `bin/run.php` has read the edited file, the schedules that come due use the new connection, or
+  stop using one you turned off, and the Connections page of Settings and System Schedules show the
+  change, as they do after a save on the Connections page. An open System Schedules page shows it
+  without a reload.
 
 - **UI — Setup says what Media Server Matching needs while no media server is connected.** The
   list of steps beside each step and the Summary say "Media Server Matching needs a media server",
