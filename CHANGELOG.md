@@ -207,6 +207,17 @@ All notable changes to this project are documented here. The format follows
   saved to the title until you confirm the match, so Bulk Rename, Rename Episodes, `.plexmatch`
   files, NFO files, and what Tabularr sends to your apps keep using only a year from a confirmed
   match, an app, or the folder name.
+- **Library — A release date TMDB or TheTVDB gives through a match on a title's name is not saved
+  to the title.** Such a match, which nobody confirmed, gave the title its release date while it gave
+  no year, so an NFO file got a `<premiered>` date with no year beside it, and Bulk Rename's
+  `{title.release_date}` field held a date while `{title.release_year}` was empty. A title whose
+  TMDB and TheTVDB years differ also showed TheTVDB's year beside TMDB's date. The date now stays
+  off the title until you confirm the match, as the year does, and the Release Date column with its
+  filters, sorting, and styles, the Posters, Tree, and Folder views, and the title page show the
+  date of the provider whose year they show. The update takes such a date off every title at the
+  next library scan or the next run of Prune History and Logs, while a date from a confirmed match,
+  an app, a media server, or an NFO file stays. An NFO file Tabularr wrote before the update keeps
+  the date until Write NFO Files writes it again.
 - **UI — Posters show on every page when TMDB or TheTVDB holds them.** On an install whose
   only artwork came from TMDB or TheTVDB, every poster on the Metadata Matches lists was a broken
   image, while the Posters view and the title page showed the same posters. Every page that shows
