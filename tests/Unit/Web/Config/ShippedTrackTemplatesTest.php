@@ -411,9 +411,9 @@ final class ShippedTrackTemplatesTest extends TestCase
         $template = self::template('english-subtitles-only');
         self::assertSame(['enm Full', 'eng SDH'], TrackRecipes::kept($recipes->compile($file, $template['config']), StreamKind::Text));
 
-        $german = TrackTemplateLanguage::in($template, 'de', 'German');
-        self::assertSame(['de'], $german['config']['text']['keep']['languages'] ?? null);
-        self::assertSame(['de Full'], TrackRecipes::kept($recipes->compile($file, $german['config']), StreamKind::Text));
+        $german = Cast::toStringKeyedArray(TrackTemplateLanguage::in($template, 'de', 'German')['config']);
+        self::assertSame(['de'], TrackTemplateLanguage::languages($german));
+        self::assertSame(['de Full'], TrackRecipes::kept($recipes->compile($file, $german), StreamKind::Text));
     }
 
     /**
