@@ -141,6 +141,46 @@ final class Kernel32ProcessTable implements WindowsProcessSource
     }
 
     /**
+     * The private memory this process has committed, in bytes, the figure Task Manager calls
+     * Commit size and `K32GetProcessMemoryInfo` calls `PagefileUsage`: everything the process
+     * allocated, PHP's heap, SQLite's pages, and every library's own allocations, without the
+     * program files it shares. It is read through the handle `GetCurrentProcess` gives, which
+     * needs no right and no close. Null means the platform is not Windows or FFI cannot answer.
+     */
+    public function ownPrivateBytes(): ?int
+    {
+        if (!$this->platform->isWindows()) {
+            return null;
+        }
+        $bindings = self::bindings();
+        if ($bindings === null) {
+            return null;
+        }
+        $kernel32 = $bindings[0];
+
+        try {
+            $counters = @$kernel32->new('PROCESS_MEMORY_COUNTERS');
+            $size = \FFI::sizeof($counters);
+            // @phpstan-ignore property.notFound (a struct FFI\CData exposes its fields)
+            $counters->cb = $size;
+            // @phpstan-ignore method.notFound (bound dynamically by the cdef in bindings())
+            $process = @$kernel32->GetCurrentProcess();
+            // @phpstan-ignore method.notFound (bound dynamically by the cdef in bindings())
+            if (!$process instanceof \FFI\CData || @$kernel32->K32GetProcessMemoryInfo($process, \FFI::addr($counters), $size) === 0) {
+                return null;
+            }
+            // @phpstan-ignore property.notFound (a struct FFI\CData exposes its fields)
+            $bytes = $counters->PagefileUsage;
+            // @phpstan-ignore catch.swallowedException
+        } catch (\Throwable) {
+            // A figure that cannot be read sends the caller to the PHP heap.
+            return null;
+        }
+
+        return is_int($bytes) && $bytes > 0 ? $bytes : null;
+    }
+
+    /**
      * One process's row, or null when it cannot be opened, which is a process that has exited or
      * one this account may not read.
      *
@@ -285,6 +325,7 @@ final class Kernel32ProcessTable implements WindowsProcessSource
                  int32_t Process32FirstW(HANDLE hSnapshot, PROCESSENTRY32W *lppe);
                  int32_t Process32NextW(HANDLE hSnapshot, PROCESSENTRY32W *lppe);
                  HANDLE OpenProcess(uint32_t dwDesiredAccess, int32_t bInheritHandle, uint32_t dwProcessId);
+                 HANDLE GetCurrentProcess(void);
                  int32_t K32GetProcessMemoryInfo(HANDLE Process, PROCESS_MEMORY_COUNTERS *ppsmemCounters, uint32_t cb);
                  int32_t CloseHandle(HANDLE hObject);',
                 'kernel32.dll',

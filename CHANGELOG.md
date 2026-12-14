@@ -221,12 +221,15 @@ All notable changes to this project are documented here. The format follows
   large as the part of the file that had arrived. A library scan now removes them once the upload
   has written nothing to any of its files for a day, and it leaves alone every file of an upload
   that is still running or whose task still waits in the queue.
-- **Performance — The background runner lets go of its database cache when it has nothing to do.**
-  Idle Memory Release and Release Cached Memory reached only the web workers. With Idle Memory
-  Release on, the background runner now empties the cache of library data it read once it has
-  gone the time set in Idle Timeout without a task or other work, and Release Cached Memory
-  reaches it too. That gives back about 10 MB on a large library until its next work reads that
-  data again, and the rest of the runner's memory stays until it restarts itself.
+- **Performance — The background runner gives its memory back when it has nothing to do.**
+  Idle Memory Release and Release Cached Memory reached only the web workers, and the background
+  runner kept the memory its work had grown until it restarted itself about once a day. With Idle
+  Memory Release on, once nobody has used Tabularr for the time set in Idle Timeout, the runner now
+  empties its cache of library data as soon as no task runs, and when it still holds much more
+  memory than when it started, it restarts, as the web workers do, which gives that memory back to
+  the system.
+  Release Cached Memory does the same when the runner has nothing to do. A task that waits in the
+  queue during the restart runs once, and a schedule that falls due then starts on time.
 - **Processing — Fix Subtitle Files reads a subtitle's language from its own file name.** It gave a
   subtitle file named for another language, such as `.de.srt`, the repairs of English letters that a
   scan misread, such as `l'm` to `I'm`, when its text read as English, and a file named `.en.srt` or
