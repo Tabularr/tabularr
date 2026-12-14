@@ -104,6 +104,7 @@ App\Core\Diagnostics\MemoryCompositionProbe
 App\Core\Diagnostics\MemoryReclaimer
 App\Core\Diagnostics\OpcacheStatusSource
 App\Core\Diagnostics\ProcessMemoryReader
+App\Core\Diagnostics\RunnerReleaseRequest
 App\Core\Diagnostics\SpawnedProcessTable
 App\Core\Diagnostics\SqliteMemoryReleaser
 App\Core\Diagnostics\SqlitePageCacheReporter
@@ -363,6 +364,7 @@ App\Realtime\Mercure\MercureTransport
 App\Realtime\Mercure\Presence\CachedMercurePresence
 App\Realtime\Mercure\Presence\MercurePresenceProbe
 App\Realtime\RowMutation\RowMutationPublisher
+App\Scheduling\RunnerMemoryReleaseDuty
 App\Scheduling\SchedulingDuty
 App\Tasks\Batch\Models\ProcessState
 App\Tasks\Batch\Processors\BatchProcessorFactory

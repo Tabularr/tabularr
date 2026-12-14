@@ -6,6 +6,7 @@ namespace App\MetadataProvider\EpisodeOrders;
 
 use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundDuty;
+use App\Core\Background\DutyWithBacklog;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
@@ -27,7 +28,7 @@ use Override;
  * which lets a waiting write take the lock, as {@see \App\Connections\Registry\ConnectionDataClears}
  * does.
  */
-final class EpisodeOrderGroupDuty implements BackgroundDuty
+final class EpisodeOrderGroupDuty implements BackgroundDuty, DutyWithBacklog
 {
     private ?float $lastLook = null;
 
@@ -49,6 +50,13 @@ final class EpisodeOrderGroupDuty implements BackgroundDuty
         $this->pause = $pause ?? static function (int $microseconds): void {
             usleep($microseconds);
         };
+    }
+
+    /** Whether the last pass left more series to read, which the next pass reads at once. */
+    #[Override]
+    public function hasBacklog(): bool
+    {
+        return $this->more;
     }
 
     #[Override]

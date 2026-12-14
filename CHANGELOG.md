@@ -89,6 +89,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A library scan removes the files an upload left when Tabularr stopped during it.**
+  An upload writes each file into the hidden `.tmp` folder of the destination first, and when the
+  server or the upload's task stopped before the upload finished, those files stayed there, as
+  large as the part of the file that had arrived. A library scan now removes them once the upload
+  has written nothing to any of its files for a day, and it leaves alone every file of an upload
+  that is still running.
+- **Performance — The background runner gives its memory back when it has nothing to do.** It kept
+  the library data its work had read, which on a large library held about twice the memory it
+  needs, until it restarted itself once a day. With Idle Memory Release on, it now gives that
+  memory back once it has gone the time set in Idle Timeout without a task or other work, and
+  Release Cached Memory reaches it too.
 - **Library — A scan or Get Latest says when Plex, Jellyfin, or Emby did not answer part of its
   read.** The run kept what that part held and read the library again next time, but its result
   said only how many titles it refreshed, and the Task Monitor showed it as a clean run. The result

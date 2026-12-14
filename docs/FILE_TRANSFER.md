@@ -379,7 +379,11 @@ authority, because a crash can come between handing out the path and writing the
 notes each `.tmp/` it prunes, and an entry there older than a day with no row is deleted when its
 file name is the output name of a file in the folder that holds the `.tmp/`, as
 `TempDirectoryNames::sourcesOfAppOutput()` reads it, so a person's file named with eight hex
-characters the way an output is named stays when no file beside the folder has its name. A row
+characters the way an output is named stays when no file beside the folder has its name. A
+browser upload's staging files, named `upload-<16 hex>-<index>.upload` with a `.complete` marker
+beside a finished one, are taken by that name instead, and only once every file of the same
+upload is older than a day, because a running upload writes to one of them at least once in its
+idle timeout. A row
 and the walk both name a file by the path the app stores, so both sweepers ask about it through
 `WindowsLongPath::forPhp()`, because Windows finds nothing at a share path past `MAX_PATH` in the
 stored spelling and the sweeper would then drop the row and leave the file. A

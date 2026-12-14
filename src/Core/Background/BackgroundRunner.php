@@ -49,8 +49,10 @@ use Throwable;
  *
  * Exactly one runner runs at a time, enforced by the leader lease, and a process that loses
  * the lease exits. Its lifetime is bounded: it spawns a successor and exits when memory or
- * uptime crosses a cap, so no leak survives a generation. Queue resume and idle-memory
- * release ride the scheduling duty's tick, in {@see \App\Scheduling\SchedulingDuty}.
+ * uptime crosses a cap, so no leak survives a generation. Queue resume and the web tier's
+ * idle-memory release ride the scheduling duty's tick, in {@see \App\Scheduling\SchedulingDuty},
+ * and the runner gives its own memory back through the last duty of a pass,
+ * {@see \App\Scheduling\RunnerMemoryReleaseDuty}, once it has been idle.
  *
  * A duty runs only while this runner provably holds the lease. Before each duty the host
  * checks the runtime attachment, and renews the lease after a replacement or once

@@ -13,10 +13,11 @@ namespace App\Core\Diagnostics;
  * the second visit to a folder fast. It leaves no way to hand the memory back short of
  * restarting the service.
  *
- * This is that way, and it is manual. There is no timer, because a worker runs PHP only
- * while it is serving a request, so an idle rule could fire only on the request that ends
+ * This is that way, and in a worker it is manual. There is no timer, because a worker runs PHP
+ * only while it is serving a request, so an idle rule could fire only on the request that ends
  * the idle period, dropping the cache at the moment someone started browsing again. The
- * trigger comes from outside. There is no automatic call after an expensive request either,
+ * trigger comes from outside. The background runner, which does run between requests, calls
+ * it itself once it has been idle, through {@see \App\Scheduling\RunnerMemoryReleaseDuty}. There is no automatic call after an expensive request either,
  * for the same reason in miniature: the request most likely to have filled the cache is the
  * one whose results the next request is most likely to reuse.
  *

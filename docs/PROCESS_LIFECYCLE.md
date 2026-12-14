@@ -920,6 +920,35 @@ root's rendered Caddyfile names, which `ServedPort::rendered()` reads, and a dat
 such as a development data root, is skipped too, because its `server.port` holds only the default,
 7676, the port of a Tabularr installed on the same computer, whose workers are not its own.
 
+### The background runner's own release
+
+The background runner is a process of its own, which neither the idle probes nor a worker's
+release reach, and it keeps the SQLite pages its duties read and the PHP heap they grew until it
+recycles at its memory cap or after a day. `RunnerMemoryReleaseDuty`, the last duty of each
+pass, gives them back through `MemoryReclaimer`, the same release a worker runs, with
+`PRAGMA shrink_memory` on the runner's connection, which covers the attached `runtime.db`.
+
+- It releases once the runner has been idle for `memory.auto_release_idle_minutes`, and again
+  only after the runner was busy and then idle for another window. The runner is idle while no
+  job runs or waits in the queue, which covers every library scan, and no duty that works
+  inside the runner has work in hand, which each such duty answers through `DutyWithBacklog`.
+  A job count the database does not answer counts as busy. `memory.auto_release_enabled`
+  turns it off with the web tier's release.
+- Release Cached Memory asks it too. The worker that serves the button touches
+  `RunnerReleaseRequest`'s file under the runtime directory, and the runner releases at its
+  next look, within ten seconds, whatever it is doing. The button's figures are the worker's
+  alone.
+
+The release runs between passes and never inside a duty, and a job runs in a task worker of its
+own, so a release costs only the next reads of the dropped pages, which the operating system's
+file cache still holds. Each release is one line at info on the `RunnerMemoryReleaseDuty`
+channel with what it gave back. Measured on a Debian 13 guest with a copy of a large library,
+each release gave back about 10 MB, the runner's page cache and what the trim reached, and its
+next passes read most of it back within a minute. Each run of Get Recent Changes from Managers and
+Servers that followed a release took as long as the runs without one, within two seconds. The rest of the
+runner's memory, about 82 MB of PHP heap and 36 MB of the program it shares with the server, is
+memory its code holds, which only a recycle gives back.
+
 The releaser runs in `bin/background-runner.php`, which keeps the code it started with until
 it recycles. After a file-copy deploy, end the runner and the supervisor relaunches it from a
 web worker. SCHEDULING.md "Deploying runner code" covers it. The tick logs at debug except

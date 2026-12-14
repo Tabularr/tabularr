@@ -979,7 +979,8 @@ services:
                 # removed claim code, the record of a port change, the earlier hub history note, the
                 # record of the webhooks an app may have saved late, the metadata providers' shared
                 # turns, the addresses of the Plex connections' host names, the names of this computer that
-                # only the resolver gives, the receipts of the address check's codes, the marker that names
+                # only the resolver gives, the receipts of the address check's codes, a person's request that
+                # the background runner release its memory, the marker that names
                 # the checkout whose code owns a development data root's database copy, and the data root's
                 # own folders.
                 - App\Backup\Recovery\NewerDataRestore
@@ -999,6 +1000,7 @@ services:
                 - App\Core\Database\Migration\SharedCopyGuard
                 - App\Core\Diagnostics\AppProcessTableCache
                 - App\Core\Diagnostics\DirectorySizeReport
+                - App\Core\Diagnostics\RunnerReleaseRequest
                 - App\Core\Diagnostics\WebTierActivityStamp
                 - App\Core\Files\SilentShares
                 - App\Core\Lifecycle\PowerIntentFile

@@ -44,6 +44,7 @@ use App\Core\Diagnostics\OpcacheStatusReader;
 use App\Core\Diagnostics\OpcacheStatusSource;
 use App\Core\Diagnostics\ProcessMemoryReader;
 use App\Core\Diagnostics\ProcessSupervisionReader;
+use App\Core\Diagnostics\RunnerReleaseRequest;
 use App\Core\Diagnostics\SpawnedProcessTable;
 use App\Core\Diagnostics\SqliteMemoryReleaser;
 use App\Core\Diagnostics\SqlitePageCacheReporter;
@@ -110,6 +111,7 @@ use App\Core\Process\ToolIdentityCheck;
 use App\Core\Process\VersionBannerCheck;
 use App\Core\Process\XdgMimeTypeLookup;
 use App\Core\Utils\AwakeClock;
+use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
@@ -138,8 +140,10 @@ use App\Notifications\Script\ScriptTargetModule;
 use App\Notifications\Script\ScriptTargetSender;
 use App\Notifications\Webhook\WebhookTargetModule;
 use App\Realtime\Mercure\MercureFlushedEventsAnnouncer;
+use App\Scheduling\RunnerMemoryReleaseDuty;
 use App\Scheduling\SchedulingDuty;
 use App\Tasks\Execution\FailedTaskHealthCheck;
+use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tools\Provisioning\ArchiveExtractor;
 use App\Tools\Provisioning\CatalogManagedToolLocations;
@@ -411,6 +415,7 @@ final class CoreDefinitions
                         self::resolve($container, LibraryRootPresenceDuty::class),
                         self::resolve($container, \App\Notifications\HealthNotificationDuty::class),
                         self::resolve($container, WatchDuty::class),
+                        self::resolve($container, RunnerMemoryReleaseDuty::class),
                     ],
                     self::resolve($container, EventFlusher::class),
                     self::resolve($container, EventRecorder::class),
@@ -534,6 +539,27 @@ final class CoreDefinitions
             // what "Automatic" resolves to.
             HostTimezone::class            => autowire(),
             AutomaticSettings::class       => autowire(),
+            RunnerReleaseRequest::class    => fn(): RunnerReleaseRequest
+                => new RunnerReleaseRequest(AppDataRoot::runtimeDir() . '/' . RunnerReleaseRequest::FILE_NAME),
+            // The runner's own release looks last in a pass, so a duty that just took on a
+            // backlog keeps it from counting as idle. The duties that work in the runner's own
+            // process are the same instances the runner ticks.
+            RunnerMemoryReleaseDuty::class => fn(Container $container): RunnerMemoryReleaseDuty => new RunnerMemoryReleaseDuty(
+                self::resolve($container, MonotonicClock::class),
+                self::resolve($container, Config::class),
+                self::resolve($container, TaskJobRepository::class),
+                self::resolve($container, MemoryReclaimer::class),
+                self::resolve($container, RunnerReleaseRequest::class),
+                [
+                    self::resolve($container, \App\MediaServer\Notify\OwedScanDuty::class),
+                    self::resolve($container, \App\MediaServer\NfoReads\NfoReadDuty::class),
+                    self::resolve($container, \App\Tasks\SubtitleChecks\SubtitleDownloadDuty::class),
+                    self::resolve($container, \App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupDuty::class),
+                ],
+                self::resolve($container, ByteFormatter::class),
+                self::resolve($container, ResultHandler::class),
+                self::resolve($container, Logger::class),
+            ),
             // The web tier's shared activity reading. It sits under the runtime dir so a
             // worktree writes its own and the scheduler in that tree reads the same one.
             WebTierActivityStamp::class    => function (Container $container): WebTierActivityStamp {
