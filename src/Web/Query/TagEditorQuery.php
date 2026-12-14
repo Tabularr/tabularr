@@ -17,6 +17,7 @@ use App\Core\Utils\RowCast;
 use App\Library\TitleTags\Remote\HeldTagLink;
 use App\Library\TitleTags\Remote\TitleTagOutboundDiffer;
 use App\MediaServer\MediaServerService;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 
 /**
  * Reads what the tag editor shows: one tag with its links and the sources of its titles, the
@@ -141,20 +142,21 @@ final class TagEditorQuery
     /** @return Result<list<array{id: int, title: string, year: int|null, files: int}>> */
     public function titles(int $tagId): Result
     {
+        /* sql-identifier: the year is ShownTitleIdentity's code-built SQL */
         $rows = $this->runner->fetchAll(
             'WITH shown_titles AS MATERIALIZED (
-                 SELECT DISTINCT mt.id, mt.title, mt.release_year
+                 SELECT DISTINCT mt.id, mt.title, ' . ShownTitleIdentity::titleYearSql() . ' AS shown_year
                    FROM media_title_tags mtt JOIN media_titles mt ON mt.id = mtt.media_title_id
                   WHERE mtt.tag_id = :id
-                  ORDER BY mt.title COLLATE NOCASE, mt.release_year, mt.id
+                  ORDER BY mt.title COLLATE NOCASE, shown_year, mt.id
                   LIMIT :limit
              )
-             SELECT mt.id, mt.title, mt.release_year,
+             SELECT st.id, st.title, st.shown_year,
                     (SELECT COUNT(*)
                        FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
-                      WHERE mi.media_title_id = mt.id AND mf.deleted_at IS NULL) AS file_count
-               FROM shown_titles mt
-              ORDER BY mt.title COLLATE NOCASE, mt.release_year, mt.id
+                      WHERE mi.media_title_id = st.id AND mf.deleted_at IS NULL) AS file_count
+               FROM shown_titles st
+              ORDER BY st.title COLLATE NOCASE, st.shown_year, st.id
               LIMIT :limit',
             [
                 ':id' => [$tagId, SQLITE3_INTEGER],
@@ -170,7 +172,7 @@ final class TagEditorQuery
         return Result::successWithArray(array_map(static fn(array $row): array => [
             'id' => RowCast::int($row['id'] ?? null),
             'title' => RowCast::string($row['title'] ?? null),
-            'year' => $row['release_year'] === null ? null : RowCast::int($row['release_year']),
+            'year' => $row['shown_year'] === null ? null : RowCast::int($row['shown_year']),
             'files' => RowCast::int($row['file_count'] ?? null),
         ], $rows->getValue()));
     }

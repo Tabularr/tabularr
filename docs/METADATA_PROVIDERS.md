@@ -213,8 +213,9 @@ the gone or refused IDs are recorded.
 `media_titles` keeps the manager's TheTVDB and TMDB IDs, so a provider never anchors a title on
 its own answer. The media table's TVDB ID and TMDB ID columns, and the detail panel's links, show
 the ID a provider row stands on when a person confirmed it or its links confirm the manager's
-IDs, through `MetadataProviderWinningRow::shownIdSql()`. Filters, sorting, and the search box read
-the stored ID. The provider block's ID Conflict line names the manager's ID when the row stands
+IDs, through `MetadataProviderWinningRow::shownIdSql()`. Filters and sorting read the stored ID,
+and the search box reads the stored ID or the winning provider row's, as
+[The year and IDs a person sees](#the-year-and-ids-a-person-sees) says. The provider block's ID Conflict line names the manager's ID when the row stands
 on another, as in "Sources disagree on the ID. Sonarr names 12549."
 
 ## A provider's lane in a scan
@@ -2772,6 +2773,24 @@ The media table's search finds a title by these names too, as docs/FILTERS.md "T
 A row whose `match_kind` is `search` gives the merge no title, original title, year, or external ID
 until a person confirms it. A wrong search match would otherwise reach a file name through Rename
 Files and Rename Title Folders to Match Media Manager. Its other fields merge as any source's do.
+
+### The year and IDs a person sees
+
+A title whose only match is a search match has no year and no IDs of its own, but what a person
+sees still shows the provider's year. `ShownTitleIdentity::titleYearSql()` reads the title's own
+year, else the year of its winning TheTVDB row, else of its winning TMDB row, and the media
+table's Year column with its filters, sorts, and comparisons, the Posters view, the title page,
+the statistics, the New Subtitles page, the tag editor, the watch history, and both searches read
+it. A search by a TMDB, TheTVDB, or IMDb ID finds a title by its own ID or by
+its winning provider row's, through `ShownTitleIdentity::idMatchSql()` and
+`providerTitleIdsSql()`. A year from a confirmed match, an app, a media server, an NFO file, or
+the folder name is the title's own and wins over the provider's.
+
+Nothing is stored, so a rename, a `.plexmatch` file, an NFO file, a tag sync, a send to an app,
+the History rows that tasks and the library list export read, a match, and the API still read
+only the title's own year and IDs. The provider's year is read at
+query time, and only for a title with no year of its own, because COALESCE stops at the first
+value, so a library whose apps date every title pays nothing for it.
 
 ## What a provider is asked in
 

@@ -165,6 +165,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A title TMDB or TheTVDB matched by its name shows the year they give it.** With only
+  TMDB and TheTVDB connected, a series or a movie whose folder names no year showed a dash in the
+  Year column of the Media page while its title page showed the year, and the Release Year chart
+  and a filter on the year left it out. The Year column with its filters and sorting, the Posters
+  view, the title page, Explore Library, both searches, the tag editor, the New Subtitles page, and
+  the watch history now show the provider's year for such a title, and a search for its TMDB,
+  TheTVDB, or IMDb ID finds it. The year and the IDs are not saved to the title until you confirm
+  the match, so Bulk Rename, Rename Episodes, `.plexmatch` files, NFO files, and what Tabularr sends
+  to your apps keep using only a year from a confirmed match, an app, or the folder name.
 - **Library — A library scan removes the files an upload left when Tabularr stopped during it.**
   An upload writes each file into the hidden `.tmp` folder of the destination first, and when the
   server or the upload's task stopped before the upload finished, those files stayed there, as

@@ -268,7 +268,7 @@ final class GeneralSearchBoundTest extends SearchDatabaseTest
     private function passes(): array
     {
         return array_values(array_filter($this->db->counts, static fn(StatementCount $count): bool => preg_match(
-            '/INDEXED BY idx_media_title\w*_search_name\s+WHERE (title_normalized LIKE|\(kind IN |name_normalized >= :from AND name_normalized < :to AND )/',
+            '/INDEXED BY idx_media_title\w*_search_name\s+WHERE ((?:mt\.)?title_normalized LIKE|\((?:mt\.)?kind IN |name_normalized >= :from AND name_normalized < :to AND )/',
             $count->sql,
         ) === 1));
     }

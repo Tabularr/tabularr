@@ -22,6 +22,7 @@ use App\Library\Models\ArtworkFlags;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerWinningRow;
 use App\MediaTable\Presets\AdditionalFiles;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 use App\Web\Models\MediaQueryState;
 use App\Web\Models\TitleCard;
 use App\Web\Models\TitleCardPage;
@@ -90,7 +91,7 @@ class TitleCardRepository
         $offset = $state->offset();
         $rows = $this->sqliteStatementRunner->fetchAll(
             /* sql-identifier: the set's table is a quoted constant and the winning rows are built from the service enum */
-            'SELECT /* bulk-read-allow: one block of the view, the positions after :after up to :upto */ mt.id, mt.title, mt.title_path, mt.kind, mt.release_year, mt.artist, s.matches, '
+            'SELECT /* bulk-read-allow: one block of the view, the positions after :after up to :upto */ mt.id, mt.title, mt.title_path, mt.kind, ' . ShownTitleIdentity::titleYearSql() . ' AS release_year, mt.artist, s.matches, '
             . 'EXISTS (SELECT 1 FROM media_files lf WHERE lf.file_path = mt.title_path) AS is_loose, '
             . self::posterSql() . ' AS may_hold_poster'
             . ' FROM ' . $set['table'] . ' s CROSS JOIN media_titles mt ON mt.id = s.id'

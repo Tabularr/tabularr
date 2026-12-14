@@ -20,6 +20,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 
 /** Reads which files the library holds for a saved mark, and what a media server calls them. */
 class WatchFileRepository
@@ -100,8 +101,14 @@ class WatchFileRepository
     {
         $names = [];
         foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
-            $in = SqlFragment::inList('id', $chunk, new SqlPlaceholderAllocator());
-            $rows = $this->runner->fetchAll('SELECT id, title, release_year FROM media_titles WHERE ' . $in->sql, $in->bindings, 'watch history titles', LogCategory::forClass(self::class));
+            $in = SqlFragment::inList('mt.id', $chunk, new SqlPlaceholderAllocator());
+            /* sql-identifier: the year is ShownTitleIdentity's code-built SQL, and the ids are a bound placeholder run */
+            $rows = $this->runner->fetchAll(
+                'SELECT mt.id, mt.title, ' . ShownTitleIdentity::titleYearSql() . ' AS release_year FROM media_titles mt WHERE ' . $in->sql,
+                $in->bindings,
+                'watch history titles',
+                LogCategory::forClass(self::class),
+            );
             if ($rows->isFailure()) {
                 return $rows;
             }
