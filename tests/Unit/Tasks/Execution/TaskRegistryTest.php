@@ -318,6 +318,7 @@ final class TaskRegistryTest extends TestCase
             TaskKeys::scan('refresh-metadata-providers'),
             TaskKeys::of(UpdateLibraryStatisticsSystemTask::class),
             TaskKeys::of(RebuildTitleMetadataSystemTask::class),
+            TaskKeys::of(\App\Tasks\System\RebuildFileAddedDatesSystemTask::class),
             TaskKeys::of(SyncTitleTagsSystemTask::class),
             TaskKeys::of(RereadMediaInfoSystemTask::class),
             TaskKeys::of(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class),
@@ -531,6 +532,7 @@ final class TaskRegistryTest extends TestCase
             // Reordering the metadata priority queues this automatically, but a manual re-run
             // is the recovery path when a merge failed or was skipped as already-active.
             TaskKeys::of(RebuildTitleMetadataSystemTask::class),
+            TaskKeys::of(\App\Tasks\System\RebuildFileAddedDatesSystemTask::class),
             // The reconcile task has no dedicated launch surface. A schedule or this modal
             // are the only ways to run it. And it is declared safe to run at any time.
             TaskKeys::of(SyncTitleTagsSystemTask::class),

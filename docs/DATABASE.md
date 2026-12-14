@@ -479,11 +479,11 @@ server that is turned off, turned on, or deleted in `connection_owed_file_dates`
 rows, which took 3 to 5 seconds to date again, too long for the write lock of a settings save.
 `Library\Statistics\FileAddedDatesOwed` dates the files of each recorded connection again, 5,000
 file IDs at a time, each range in its own transaction that moves `after_file_id` on, and deletes the
-row after the last range. A connection changed again during the run is set back to 0. Rebuild Title
-Metadata runs it before it merges, the save that changed the connection queues that run, and
-`ConnectionUseOwedDuty` starts it when no save did, as after this step, which records every media
-server connection that is already off or deleted and holds a file row. Until the run reaches a
-file, the file keeps the date it had.
+row after the last range. A connection changed again during the run is set back to 0. The system
+task Rebuild File Added Dates runs it, the save that changed the connection queues that run ahead of
+the merge of the connection's titles, and `ConnectionUseOwedDuty` starts it when no save did, as
+after this step, which records every media server connection that is already off or deleted and
+holds a file row. Until the run reaches a file, the file keeps the date it had.
 
 The step also makes `connection_owed_title_merges`, one row for each connection that a save turned
 on or off, deleted, marked missing, or brought back, with an AUTOINCREMENT `id`. Such a save used

@@ -207,7 +207,7 @@ final class PendingConfigRestoreTest extends TestCase
     /**
      * Settings that cannot be applied change no connection, so none is compared, even where the
      * restored tables still list what config.json does not. The resync of those tables turns on or
-     * off each connection they hold otherwise, so the titles it left waiting for a merge are merged.
+     * off each connection they hold otherwise, so the files it left waiting are dated and the titles merged.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('snapshotsWithNothingToApply')]
     public function testSettingsThatCannotBeAppliedCompareNoConnection(string $snapshot): void
@@ -219,7 +219,7 @@ final class PendingConfigRestoreTest extends TestCase
 
         self::assertFalse($this->restorer($section)->applyIfPending()->getValue());
 
-        self::assertSame(['merge waiting'], $this->events);
+        self::assertSame(['waiting runs'], $this->events);
         self::assertFileDoesNotExist(SqliteFileSwap::applicableServingPath($this->dbPath));
     }
 

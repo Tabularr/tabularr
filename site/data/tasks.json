@@ -12808,6 +12808,56 @@
             "requires_one_of": [],
             "skips": []
         },
+        "a37d48ec": {
+            "label": "Rebuild File Added Dates",
+            "description": "The files of each media server that was turned on or off, or deleted, take their File Added date again from the media servers in use. Tabularr starts it by itself after such a change, and it asks no media server anything.",
+            "notice": "",
+            "category": "system",
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
+            "scope": "system",
+            "class_file": "src/Tasks/System/RebuildFileAddedDatesSystemTask.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "system"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": []
+            },
+            "options": [
+                {
+                    "key": "run_time_limit_seconds",
+                    "label": "Time Limit Per Run",
+                    "type": "number",
+                    "description": "The task stops after this long, and the next run goes on from there. 0 means no limit.",
+                    "default": 1800,
+                    "min": 0,
+                    "unit": "seconds"
+                }
+            ],
+            "run_options": [],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": []
+        },
         "a41edb3f": {
             "label": "Install Update",
             "description": "The newest release installer is downloaded, verified against the hash from the release feed, and run on Windows. Tabularr restarts on the new version.",

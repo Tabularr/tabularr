@@ -8,7 +8,6 @@ use App\Core\Models\Result;
 use App\Library\EpisodeGuard\EpisodeGuard;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
-use App\Library\Statistics\FileAddedDatesOwed;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\RebuildTitleMetadataSystemTask;
@@ -36,7 +35,6 @@ class RebuildTitleMetadataTaskLauncher
         private readonly TaskRegistry $taskRegistry,
         private readonly MediaTitleOwedMergeRepository $owed,
         private readonly ShownEpisodeRepository $shown,
-        private readonly FileAddedDatesOwed $fileDates,
     ) {}
 
     /**
@@ -54,11 +52,11 @@ class RebuildTitleMetadataTaskLauncher
     }
 
     /**
-     * Queues a run that merges only the titles waiting for a merge, when any is, or when a media
-     * server's files wait for their File Added date. A connection turned on or off owes a merge of
-     * the titles it holds and nothing else, so the run leaves every other title alone and merges each
-     * waiting one once, and a media server's files are dated again first. A save that left nothing
-     * waiting queues nothing.
+     * Queues a run that merges only the titles waiting for a merge, when any is. A connection turned
+     * on or off owes a merge of the titles it holds and nothing else, so the run leaves every other
+     * title alone and merges each waiting one once. A save that left nothing waiting queues nothing.
+     * The files of a media server so changed take their File Added date from
+     * {@see \App\Tasks\System\RebuildFileAddedDatesLauncher}, which the caller queues first.
      *
      * @return Result<mixed> the launch's own result, or a no-op, which the caller logs
      */
@@ -104,12 +102,8 @@ class RebuildTitleMetadataTaskLauncher
         if ($any->isFailure()) {
             return $any;
         }
-        $files = $any->getValue() ? $any : $this->fileDates->anyOwed();
-        if ($files->isFailure()) {
-            return $files;
-        }
-        if (!$files->getValue()) {
-            return Result::noOp('No title is waiting for a merge, and no file for its date.');
+        if (!$any->getValue()) {
+            return Result::noOp('No title is waiting for a merge.');
         }
 
         return $this->taskHandler->launch([
