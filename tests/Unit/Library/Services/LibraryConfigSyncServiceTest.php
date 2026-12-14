@@ -334,6 +334,47 @@ final class LibraryConfigSyncServiceTest extends TestCase
         self::assertTrue($result->isNoOp(), 'Losing the claim means another worker is doing it, not that anything failed.');
     }
 
+    /**
+     * A worker that wins the claim only after another worker finished the same sync does none of
+     * the work again. Two web workers that boot after a hand edit both read "not synced" before
+     * either stamps the file's signature, and the second takes the claim the first released, so
+     * without a second look at the stamp it ran the whole sync again: the library affinity update a
+     * second time, every config cache bumped twice, and connections.changed sent twice.
+     */
+    public function testAWorkerThatWinsTheClaimAfterAnotherSyncedTheSameFileDoesNoWork(): void
+    {
+        $this->appSettingsRepository = $this->createMock(AppSettingsRepository::class);
+        $this->appSettingsRepository->method('getByKey')->willReturnCallback(fn(string $key): Result
+            => Result::successWithArray(isset($this->storedSettings[$key]) ? ['value' => $this->storedSettings[$key]] : [], '', LogLevel::Debug));
+        // The other worker stamps the signature of the same config.json and releases its claim
+        // between this worker's first read and its claim.
+        $this->appSettingsRepository->method('claimUntil')->willReturnCallback(function (): Result {
+            $this->storedSettings['config_sync.config_json_mtime'] = (string) filemtime($this->configPath);
+            $this->storedSettings['config_sync.config_json_hash'] = (string) sha1_file($this->configPath);
+
+            return Result::successWithBool(true, '', LogLevel::Debug);
+        });
+        $this->appSettingsRepository->expects(self::once())->method('releaseClaim')
+            ->willReturn(Result::successWithBool(true, '', LogLevel::Debug));
+        $this->appSettingsRepository->expects(self::never())->method('upsertRaw');
+        $this->libraryRepository->expects(self::never())->method('syncFromConfig');
+        $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinity');
+        $bumps = [];
+        $this->versionedCache = self::createStub(VersionedCache::class);
+        $this->versionedCache->method('bump')->willReturnCallback(static function (string $namespace) use (&$bumps): Result {
+            $bumps[] = $namespace;
+
+            return Result::success('', LogLevel::Debug);
+        });
+        $this->publisher = new \Tests\Support\Realtime\RecordingMercurePublisher();
+
+        $result = $this->service()->syncFromConfigIfNeeded();
+
+        self::assertTrue($result->isNoOp(), $result->getMessage());
+        self::assertSame([], $bumps, 'The other worker already had every worker read config.json again.');
+        self::assertSame([], $this->publisher->events, 'The other worker already told the open pages.');
+    }
+
     /** The winner does the work, and hands the claim back when it is done. */
     public function testTheWinnerSyncsAndThenReleasesTheClaim(): void
     {

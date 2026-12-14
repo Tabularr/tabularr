@@ -221,6 +221,10 @@ All notable changes to this project are documented here. The format follows
   change, as they do after a save on the Connections page. An open System Schedules page shows it
   without a reload.
 
+- **Library — The first start after config.json was edited by hand reads it into the database
+  once.** Two parts of the web server that started together each read the edited file, one just
+  after the other, so the start did that work twice and was slower on a large library.
+
 - **UI — Setup says what Media Server Matching needs while no media server is connected.** The
   list of steps beside each step and the Summary say "Media Server Matching needs a media server",
   or name a media server that has no API key, as the Features step does, instead of calling the

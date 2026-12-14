@@ -170,11 +170,9 @@ class LibraryConfigSyncService implements LibraryProjection
         $signature = $signatureResult->getValue();
         /** @var array{config_json_mtime: int, config_json_hash: string} $status */
         $status = $this->getSyncStatus();
-        $storedMtime = (int) ($status['config_json_mtime'] ?? 0);
-        $storedHash = (string) ($status['config_json_hash'] ?? '');
 
         /** @var array{mtime: int, hash: string} $signature */
-        if (!$force && $storedMtime === (int) $signature['mtime'] && $storedHash === (string) $signature['hash']) {
+        if (!$force && self::isStamped($status, $signature)) {
             $this->retireStaleHold();
 
             return Result::noOp('Config file and database sync metadata already match.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -198,6 +196,14 @@ class LibraryConfigSyncService implements LibraryProjection
         }
 
         try {
+            // Another worker may have synced this same config.json between the read above and
+            // this claim, because the claim is free again once that sync ends. Two web workers
+            // that start after a hand edit do that about 9 ms apart, and the second then ran
+            // the whole sync again: the library affinity update, every cache bump, and the
+            // connections.changed event a second time. The stamp is read again under the claim.
+            if (!$force && self::isStamped($this->getSyncStatus(), $signature)) {
+                return Result::noOp('Another worker has synced this config.json.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            }
             // A forced sync is a person acting, having saved settings or answered the
             // guard's own confirmation. Either way the intent the guard exists to ask for
             // is given, so only the unattended pass is guarded.
@@ -216,6 +222,19 @@ class LibraryConfigSyncService implements LibraryProjection
                     ->log($this->resultHandler, __METHOD__);
             }
         }
+    }
+
+    /**
+     * Whether the sync status names this signature of config.json, so its contents are already in
+     * the database.
+     *
+     * @param array<string, mixed> $status
+     * @param array{mtime: int, hash: string} $signature
+     */
+    private static function isStamped(array $status, array $signature): bool
+    {
+        return Cast::toInt($status['config_json_mtime'] ?? 0) === (int) $signature['mtime']
+            && Cast::toString($status['config_json_hash'] ?? '') === (string) $signature['hash'];
     }
 
     /**
