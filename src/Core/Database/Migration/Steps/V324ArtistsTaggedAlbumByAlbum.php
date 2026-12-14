@@ -9,8 +9,8 @@ use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
-use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
