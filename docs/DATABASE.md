@@ -455,6 +455,17 @@ its own, so a schedule or trigger of such a task with no preset gets one preset 
 after the options it holds on, as V200 gave one. A settings file or preset JSON written before the
 step is read the same way on import, through `V326TaskDefaultsMatchTheirNames::options()`.
 
+`V327TitleAddedDatesFromFiles` dates each title that no media manager and no media server dates
+by the oldest modified time of its files, which `CurrentSchema::titleAddedDateSql()` reads. It
+replaces the triggers that keep `media_titles.added_at` with ones that also watch `media_files`,
+so a title is dated again when a file arrives, leaves, or moves to another title. A file a newer
+version replaced, such as a task's original or a file renamed in its folder, still counts with
+the modified time it had, so a rewrite never moves a title's date. `V150AddedDates` keeps the
+triggers it made in its own copy, because the file triggers name `media_items`, which later steps
+rebuild, and SQLite refuses to rename a table into place while a trigger names it. A step that
+rebuilds `media_items` or `media_files` after this one drops the three `media_files_title_added_*`
+triggers first and creates them again from `CurrentSchema::addedDateStatements()`.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

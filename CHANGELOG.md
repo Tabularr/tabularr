@@ -165,6 +165,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A title that no Sonarr, Radarr, Lidarr, or media server dates gets an added date.**
+  Such a title takes the oldest modified date of its files, as a file without a media server's
+  date already does. A library with only TMDB and TheTVDB now fills the Recently Added shelf of the
+  library band, the Added and History charts of Explore Library, and the Title Added column, and
+  their counts agree, where before they showed nothing. A date from Sonarr, Radarr, Lidarr, or a
+  media server still comes first. A file that Tabularr rewrites, such as with Edit Tracks, Embed
+  Subtitles, or a conversion, leaves its title's date as it was, so a rewrite never makes a title
+  look newly added. The update dates the titles already in your library.
 - **Library — A library scan removes the files an upload left when Tabularr stopped during it.**
   An upload writes each file into the hidden `.tmp` folder of the destination first, and when the
   server or the upload's task stopped before the upload finished, those files stayed there, as
