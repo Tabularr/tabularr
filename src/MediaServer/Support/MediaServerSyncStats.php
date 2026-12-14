@@ -69,6 +69,17 @@ final class MediaServerSyncStats
     private array $touchedTitleIds = [];
 
     /**
+     * The titles whose tags this run read: a title row written with its labels, or a title whose
+     * full metadata answered. A Plex section listing carries no labels, so a title it wrote has
+     * its tags read only once its metadata batch answers, and a batch that failed leaves its
+     * titles out. The tag sync records a read of these titles alone, because the satellite of any
+     * other title still holds what an earlier read said.
+     *
+     * @var array<int, true>
+     */
+    private array $tagsReadTitleIds = [];
+
+    /**
      * Titles a fetch by id found gone from the server, because the item the stored remote id
      * named no longer exists there, each with the remote ids the server answered it does not
      * hold.
@@ -510,6 +521,9 @@ final class MediaServerSyncStats
         foreach ($other->touchedTitleIds as $id => $_) {
             $this->touchedTitleIds[$id] = true;
         }
+        foreach ($other->tagsReadTitleIds as $id => $_) {
+            $this->tagsReadTitleIds[$id] = true;
+        }
         foreach ($other->goneTitleIds as $id => $remoteIds) {
             $this->goneTitleIds[$id] = ($this->goneTitleIds[$id] ?? []) + $remoteIds;
         }
@@ -638,6 +652,24 @@ final class MediaServerSyncStats
         return array_keys($this->touchedTitleIds);
     }
 
+    /** Records a title whose tags this run read. Non-positive ids are ignored. */
+    public function recordTagsRead(int $mediaTitleId): void
+    {
+        if ($mediaTitleId > 0) {
+            $this->tagsReadTitleIds[$mediaTitleId] = true;
+        }
+    }
+
+    /**
+     * The titles whose tags this run read, which the tag sync records as a read of them.
+     *
+     * @return list<int>
+     */
+    public function getTagsReadTitleIds(): array
+    {
+        return array_keys($this->tagsReadTitleIds);
+    }
+
     /**
      * Records a title whose stored remote id `$remoteId` named an item the server no longer
      * holds. A server that rescans a renamed or replaced file can give it a new id, and only a
@@ -708,6 +740,7 @@ final class MediaServerSyncStats
             'paused' => $this->paused,
             'stoppedEarly' => $this->stoppedEarly,
             'touchedTitleIds' => array_keys($this->touchedTitleIds),
+            'tagsReadTitleIds' => array_keys($this->tagsReadTitleIds),
             'goneTitleIds' => $gone,
             'renumberedAlbumIds' => array_keys($this->renumberedAlbumIds),
             'failedFolders' => array_map(strval(...), array_keys($this->failedFolders)),
@@ -748,6 +781,7 @@ final class MediaServerSyncStats
         $stats->paused = Cast::toString($summary['paused'] ?? '');
         $stats->stoppedEarly = ($summary['stoppedEarly'] ?? false) === true;
         $stats->touchedTitleIds = array_fill_keys(Cast::toPositiveIntList($summary['touchedTitleIds'] ?? null), true);
+        $stats->tagsReadTitleIds = array_fill_keys(Cast::toPositiveIntList($summary['tagsReadTitleIds'] ?? null), true);
         foreach (is_array($summary['goneTitleIds'] ?? null) ? $summary['goneTitleIds'] : [] as $gone) {
             $titleId = is_array($gone) ? Cast::toInt($gone[0] ?? 0) : 0;
             if (is_array($gone) && $titleId > 0) {

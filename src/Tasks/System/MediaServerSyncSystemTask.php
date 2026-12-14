@@ -149,8 +149,8 @@ final class MediaServerSyncSystemTask implements ExecutableTask
         }
         /** @var list<string> $paused why each paused connection was not read */
         $paused = [];
-        /** @var array<int, list<int>> $touchedTitleIds each connection's titles this run read; see below */
-        $touchedTitleIds = [];
+        /** @var array<int, list<int>> $tagsReadTitleIds the titles whose tags each connection's sync read; see below */
+        $tagsReadTitleIds = [];
         foreach ($statsByConnection as $connectionId => $stats) {
             $titles += $stats->getTitles();
             $files += $stats->getFiles();
@@ -166,7 +166,7 @@ final class MediaServerSyncSystemTask implements ExecutableTask
                 $partlyRead += $notRead->count() === $before ? 1 : 0;
             }
             if ($stats->pausedBecause() === '') {
-                $touchedTitleIds[$connectionId] = array_values(array_unique($stats->getTouchedTitleIds()));
+                $tagsReadTitleIds[$connectionId] = $stats->getTagsReadTitleIds();
             }
             $parts[] = sprintf(
                 '%s: titles=%d groups=%d members=%s files=%d unmatched=%d swept=%d people=%d enriched=%d',
@@ -205,13 +205,13 @@ final class MediaServerSyncSystemTask implements ExecutableTask
             $message .= ' ' . implode(' ', $paused);
             $failedConnections += count($paused);
         }
-        // The titles each connection's sync wrote a satellite row against are the titles whose
-        // labels it read, so each connection records that read of them, as docs/TITLE_TAG_SYNC.md
-        // "A read" says. A read of the titles alone keeps a routine sync off the whole-catalog
-        // walk, which is docs/LIBRARY_SCAN_CONTRACT.md's rule applied to the sync path, and a
-        // section whose read failed wrote nothing, so it names no title.
+        // Each connection records the read of the titles whose labels its sync read, as
+        // docs/TITLE_TAG_SYNC.md "A read" says. A read of the titles alone keeps a routine sync
+        // off the whole-catalog walk, which is docs/LIBRARY_SCAN_CONTRACT.md's rule applied to the
+        // sync path. A section whose read failed wrote nothing, and a Plex title whose metadata
+        // batch failed keeps the labels an earlier read stored, so neither names a title.
         if ($this->titleTagIntegrationSync !== null) {
-            foreach ($touchedTitleIds as $connectionId => $titleIds) {
+            foreach ($tagsReadTitleIds as $connectionId => $titleIds) {
                 if ($titleIds === []) {
                     continue;
                 }

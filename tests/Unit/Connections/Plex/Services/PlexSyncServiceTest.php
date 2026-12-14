@@ -762,6 +762,32 @@ final class PlexSyncServiceTest extends TestCase
         self::assertSame([1, 0], [$run->stats->getTitlesEnriched(), $run->stats->getPagesFailed()]);
     }
 
+    /**
+     * The section listing carries no labels, so only an answered metadata batch reads a title's
+     * labels: the titles of a batch that failed keep their stored labels and are no tag read,
+     * which the tag sync would otherwise take as what Plex holds now.
+     */
+    public function testOnlyTheTitlesOfAnAnsweredMetadataBatchHaveTheirLabelsRead(): void
+    {
+        $api = $this->createMock(PlexApiClient::class);
+        $api->expects(self::exactly(2))->method('getMetadataBatch')->willReturnOnConsecutiveCalls(
+            Result::runtimeFailure('First batch unavailable.'),
+            Result::successWithArray([99 => ['ratingKey' => 99, 'Label' => [['id' => 1, 'tag' => 'Favorite']]]]),
+        );
+        $session = new \App\Connections\Plex\Services\PlexWalkSession(false, false);
+        foreach (range(1, SettingsRegistry::PLEX_METADATA_BATCH_SIZE) as $key) {
+            $session->enrichmentTargets[$key] = 7;
+        }
+        $session->enrichmentTargets[99] = 8;
+        $run = $this->listingRun();
+        $run->stats->recordTouchedTitle(7);
+        $run->stats->recordTouchedTitle(8);
+        $this->service($api)->finishWalks($session, $run);
+
+        self::assertSame([8], $run->stats->getTagsReadTitleIds());
+        self::assertSame([7, 8], $run->stats->getTouchedTitleIds(), 'both titles stay in the merge scope');
+    }
+
     /** Stored section zero remains unknown in the fetched-item sweep list. */
     public function testInvalidStoredSectionDoesNotBecomeARealLibrary(): void
     {
