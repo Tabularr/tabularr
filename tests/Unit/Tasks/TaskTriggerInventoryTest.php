@@ -273,7 +273,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($withAnswer);
 
         self::assertSame($withTarget, $withAnswer);
-        self::assertCount(9, $withAnswer);
+        self::assertCount(10, $withAnswer);
     }
 
     /** A script that gives the answer names no target, so its refusal says what such a target is. */
