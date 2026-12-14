@@ -12,6 +12,7 @@ use App\Library\Merge\MediaTitleOwedMerges;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\Merge\ScanOwedMergeRepository;
+use App\Library\Statistics\FileAddedDatesOwed;
 use App\Realtime\Mercure\Events\TitleTagsChangedEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
@@ -56,7 +57,7 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
         $mercure->expects($notable ? self::once() : self::never())->method('publishEvent')
             ->with(MercureTopics::titleTags(), self::callback(static fn(TitleTagsChangedEvent $event): bool => $event->toArray()['catalog_changed']))
             ->willReturn(Result::success());
-        $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, $mercure, new ResultHandler(self::createStub(LoggerInterface::class)), self::nfoSweeper(), self::nothingOwed());
+        $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, $mercure, new ResultHandler(self::createStub(LoggerInterface::class)), self::nfoSweeper(), self::nothingOwed(), self::noFileDates());
         $result = $task->execute(new TaskExecutionContext(12, TaskKeys::of(RebuildTitleMetadataSystemTask::class), [], [], null), $reporter);
 
         self::assertTrue($result->isSuccess());
@@ -89,7 +90,7 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
         $debts->method('findAbandoned')->willReturn(Result::successWithArray([]));
         $precedence = self::createStub(MetadataSourcePrecedence::class);
         $precedence->method('resolve')->willReturn([MetadataSource::from('plex')]);
-        $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, self::createStub(MercurePublisher::class), new ResultHandler(self::createStub(LoggerInterface::class)), self::nfoSweeper(), $owed);
+        $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, self::createStub(MercurePublisher::class), new ResultHandler(self::createStub(LoggerInterface::class)), self::nfoSweeper(), $owed, self::noFileDates());
 
         self::assertTrue($task->execute(new TaskExecutionContext(12, TaskKeys::of(RebuildTitleMetadataSystemTask::class), [], [], null), self::createStub(TaskProgressReporter::class))->isSuccess());
         self::assertSame(['repay', 'merge all'], $order);
@@ -111,7 +112,7 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
         $mercure->expects(self::once())->method('publishEvent')->willReturn(Result::success());
         $precedence = self::createStub(MetadataSourcePrecedence::class);
         $precedence->method('resolve')->willReturn([MetadataSource::from('plex')]);
-        $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, $mercure, new ResultHandler(self::createStub(LoggerInterface::class)), self::nfoSweeper(), $owed);
+        $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, $mercure, new ResultHandler(self::createStub(LoggerInterface::class)), self::nfoSweeper(), $owed, self::noFileDates());
 
         $result = $task->execute(
             new TaskExecutionContext(12, TaskKeys::of(RebuildTitleMetadataSystemTask::class), ['owed_only' => true], [], null),
@@ -122,6 +123,70 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('46 titles waiting for a merge were merged again under Plex.', $outcome->terminalMessage());
+    }
+
+    private static function noFileDates(): FileAddedDatesOwed
+    {
+        return self::createConfiguredStub(FileAddedDatesOwed::class, ['anyOwed' => Result::successWithBool(false), 'repay' => Result::successWithInt(0)]);
+    }
+
+    /**
+     * A media server turned on or off owes its files their File Added date, which every run dates
+     * again before it merges, whether it merges every title or only the waiting ones.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    public function testTheFilesOfAServerTurnedOnOrOffAreDatedBeforeTheMerge(bool $owedOnly): void
+    {
+        $order = [];
+        $files = self::createStub(FileAddedDatesOwed::class);
+        $files->method('anyOwed')->willReturn(Result::successWithBool(true));
+        $files->method('repay')->willReturnCallback(static function () use (&$order): Result {
+            $order[] = 'date files';
+
+            return Result::successWithInt(537);
+        });
+        $owed = self::createStub(MediaTitleOwedMerges::class);
+        $owed->method('repay')->willReturnCallback(static function () use (&$order): Result {
+            $order[] = 'repay';
+
+            return Result::successWithInt(0);
+        });
+        $merge = self::createStub(MetadataMergeService::class);
+        $merge->method('mergeAll')->willReturnCallback(static function () use (&$order): Result {
+            $order[] = 'merge all';
+
+            return Result::successWithInt(0);
+        });
+        $debts = self::createStub(ScanOwedMergeRepository::class);
+        $debts->method('findAbandoned')->willReturn(Result::successWithArray([]));
+        $precedence = self::createStub(MetadataSourcePrecedence::class);
+        $precedence->method('resolve')->willReturn([MetadataSource::from('plex')]);
+        $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, self::createStub(MercurePublisher::class), new ResultHandler(self::createStub(LoggerInterface::class)), self::nfoSweeper(), $owed, $files);
+
+        $result = $task->execute(new TaskExecutionContext(12, TaskKeys::of(RebuildTitleMetadataSystemTask::class), ['owed_only' => $owedOnly], [], null), self::createStub(TaskProgressReporter::class));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame($owedOnly ? ['date files', 'repay'] : ['date files', 'repay', 'merge all'], $order);
+    }
+
+    /** A run stopped while it dates files merges nothing, and the next run goes on from its place. */
+    public function testARunStoppedWhileItDatesFilesMergesNothing(): void
+    {
+        $files = self::createStub(FileAddedDatesOwed::class);
+        $files->method('anyOwed')->willReturn(Result::successWithBool(true));
+        $files->method('repay')->willReturn(Result::successWithInt(5));
+        $owed = $this->createMock(MediaTitleOwedMerges::class);
+        $owed->expects(self::never())->method('repay');
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('isCancelRequested')->willReturn(true);
+        $precedence = self::createStub(MetadataSourcePrecedence::class);
+        $precedence->method('resolve')->willReturn([MetadataSource::from('plex')]);
+        $task = new RebuildTitleMetadataSystemTask(self::createStub(MetadataMergeService::class), $precedence, self::createStub(LoggerInterface::class), self::createStub(ScanOwedMergeRepository::class), self::createStub(MercurePublisher::class), new ResultHandler(self::createStub(LoggerInterface::class)), self::nfoSweeper(), $owed, $files);
+
+        $result = $task->execute(new TaskExecutionContext(12, TaskKeys::of(RebuildTitleMetadataSystemTask::class), ['owed_only' => true], [], null), $reporter);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
     }
 
     private static function nothingOwed(): MediaTitleOwedMerges
@@ -194,7 +259,7 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
 
         $mercure = self::createStub(MercurePublisher::class);
         $mercure->method('publishEvent')->willReturn(Result::success());
-        $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, $mercure, new ResultHandler(self::createStub(LoggerInterface::class)), self::nfoSweeper(), self::nothingOwed());
+        $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, $mercure, new ResultHandler(self::createStub(LoggerInterface::class)), self::nfoSweeper(), self::nothingOwed(), self::noFileDates());
 
         return $task->execute($context, $reporter ?? self::createStub(TaskProgressReporter::class));
     }
@@ -223,7 +288,7 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
         $mercure = self::createStub(MercurePublisher::class);
         $mercure->method('publishEvent')->willReturn(Result::success());
 
-        $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, $mercure, new ResultHandler(self::createStub(LoggerInterface::class)), $sweeper, self::nothingOwed());
+        $task = new RebuildTitleMetadataSystemTask($merge, $precedence, self::createStub(LoggerInterface::class), $debts, $mercure, new ResultHandler(self::createStub(LoggerInterface::class)), $sweeper, self::nothingOwed(), self::noFileDates());
         $result = $task->execute(new TaskExecutionContext(12, TaskKeys::of(RebuildTitleMetadataSystemTask::class), [], [], null), self::createStub(TaskProgressReporter::class));
 
         self::assertTrue($result->isSuccess());

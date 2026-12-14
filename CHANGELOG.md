@@ -187,6 +187,13 @@ All notable changes to this project are documented here. The format follows
   subtitles only, so it now says the cleaner was not run on the SSA subtitle, and a row that names
   a format the cleaner does not take names the subtitle's own format rather than WebVTT.
 
+- **Library — A media server that is turned off no longer dates a file.** A file's File Added date,
+  which the file panel, the File Added column and its filter, and the API show, still counted the
+  date of a Plex, Jellyfin, or Emby server that was turned off or deleted, while the file's title
+  already left such a server out. It now counts only the media servers that are turned on. Turning
+  a media server off or on, or deleting it, dates its files again in Rebuild Title Metadata, which
+  the save starts in the background, and until that run reaches a file the file shows the date it
+  had. The update dates again the files of a media server that is already off.
 - **Library — A title that no Sonarr, Radarr, Lidarr, or media server dates gets an added date.**
   Such a title takes the oldest modified date of its files, as a file without a media server's date
   already does. A library with only TMDB and TheTVDB now fills the Recently Added shelf of the

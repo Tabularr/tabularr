@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Statistics;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\RowCast;
+
+/**
+ * Dates again the files of each media server connection that was turned off or on, or deleted,
+ * so a file's File Added date counts only the media servers in use.
+ *
+ * The trigger `connections_file_added_in_use` records such a connection in
+ * `media_file_server_added_dates_owed` in the transaction of the change, with the place 0, and
+ * {@see repay()} dates its files again from that place, {@see FILE_IDS_PER_BATCH} file ids at a
+ * time, each range in a transaction of its own that moves the place on. A batch takes tens of
+ * milliseconds, so a scan or a sync never waits long for the write lock, and a stopped run goes
+ * on from the place it reached. A connection changed again while the run passes its files is
+ * set back to the place 0, which the next batch reads, so its files are all dated again under the
+ * latest change. Until the run passes a file, the file keeps the date it had, while its title's
+ * date is already right.
+ *
+ * Rebuild Title Metadata runs it before it merges, see
+ * {@see \App\Tasks\System\RebuildTitleMetadataSystemTask}.
+ */
+class FileAddedDatesOwed
+{
+    /** How many file ids one batch covers. A range holds at most that many files. */
+    public const int FILE_IDS_PER_BATCH = 5000;
+
+    private readonly SqliteConnection $db;
+    private readonly SqliteStatementRunner $runner;
+    private readonly SqliteTransactionRunner $transactions;
+
+    public function __construct(
+        MainDatabase $mainDatabase,
+        SqliteRunnerFactory $sqliteRunnerFactory,
+        private readonly LoggerInterface $logger,
+        private readonly MonotonicClock $clock,
+    ) {
+        $this->db = $mainDatabase->getDb();
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
+        $this->transactions = $sqliteRunnerFactory->createTransactionRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * Whether any media server connection still owes its files a new date.
+     *
+     * @return Result<bool>
+     */
+    public function anyOwed(): Result
+    {
+        return $this->runner->exists('SELECT 1 FROM media_file_server_added_dates_owed', [], 'any file date owed', LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Dates again the files of every connection that owes them, a batch at a time, and logs one
+     * line with the count when any connection owed them. It stops at the first failure, or when
+     * `$onBatch` returns false, and leaves the place it reached for the next run.
+     *
+     * @param (callable(int): bool)|null $onBatch Called after each batch with the files dated again so far. False stops.
+     * @return Result<int> The files whose date changed.
+     */
+    public function repay(?callable $onBatch = null): Result
+    {
+        $started = $this->clock->now();
+        $lastFile = $this->runner->fetchScalarInt('SELECT IFNULL(MAX(id), 0) FROM media_files', [], 'the last file id', LogCategory::forClass(self::class));
+        if ($lastFile->isFailure()) {
+            return $lastFile;
+        }
+        $changed = 0;
+        $connections = [];
+        while (true) {
+            $batch = null;
+            $ran = $this->transactions->runImmediate(function () use ($lastFile, &$batch): bool {
+                $batch = $this->batch($lastFile->getValue());
+
+                return $batch !== null;
+            }, 'date the files of a media server again');
+            if ($ran === false || $batch === null) {
+                return Result::databaseFailure('The files of a media server turned on or off could not be dated again: ' . $this->db->lastErrorMsg())
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+            if ($batch['connection'] === null) {
+                break;
+            }
+            $connections[$batch['connection']] = true;
+            $changed += $batch['changed'];
+            if ($onBatch !== null && !$onBatch($changed)) {
+                break;
+            }
+        }
+        if ($connections !== []) {
+            $this->logger->info(sprintf(
+                'The File Added date of %s changed after %s turned on or off, or deleted, and the run took %.1f s.',
+                CountFormatter::withNoun($changed, 'file', 'files'),
+                CountFormatter::withNoun(count($connections), 'media server connection was', 'media server connections were'),
+                $this->clock->now() - $started,
+            ), LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithInt($changed, 'Files dated again.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Dates again one range of one owed connection's files and moves its place on, or settles it
+     * once the range passes `$lastFile`. Runs inside the batch's transaction.
+     *
+     * @return array{connection: int|null, changed: int}|null Null when a statement failed.
+     */
+    private function batch(int $lastFile): ?array
+    {
+        $owed = $this->runner->fetchOne(
+            'SELECT connection_id, after_file_id FROM media_file_server_added_dates_owed ORDER BY connection_id',
+            [],
+            'the next connection that owes file dates',
+            LogCategory::forClass(self::class),
+        );
+        if ($owed->isFailure()) {
+            return null;
+        }
+        $row = $owed->getValue();
+        if ($row === null) {
+            return ['connection' => null, 'changed' => 0];
+        }
+        $connection = RowCast::int($row['connection_id'] ?? null);
+        $from = RowCast::int($row['after_file_id'] ?? null) + 1;
+        $to = $from + self::FILE_IDS_PER_BATCH - 1;
+        $files = 'media_file_id IN (SELECT media_file_id FROM mediaserver_files WHERE media_file_id BETWEEN :from AND :to AND connection_id = :connection)';
+        $range = [
+            ':from'       => [$from, SQLITE3_INTEGER],
+            ':to'         => [$to, SQLITE3_INTEGER],
+            ':connection' => [$connection, SQLITE3_INTEGER],
+        ];
+        $dated = $this->runner->execute(
+            /* sql-identifier: fileServerAddedDatesSql() is literal SQL around the placeholders above */
+            'INSERT INTO media_file_server_added_dates (media_file_id, added_at) ' . CurrentSchema::fileServerAddedDatesSql($files) . '
+             ON CONFLICT(media_file_id) DO UPDATE SET added_at = excluded.added_at WHERE added_at IS NOT excluded.added_at',
+            $range,
+            'date the files of a media server again',
+            LogCategory::forClass(self::class),
+        );
+        if ($dated->isFailure()) {
+            return null;
+        }
+        $undated = $this->runner->execute(
+            /* sql-identifier: fileServerAddedDatesSql() is literal SQL around the placeholders above */
+            'DELETE FROM media_file_server_added_dates WHERE ' . $files . '
+               AND media_file_id NOT IN (SELECT media_file_id FROM (' . CurrentSchema::fileServerAddedDatesSql($files) . '))',
+            $range,
+            'clear the dates no media server in use gives',
+            LogCategory::forClass(self::class),
+        );
+        if ($undated->isFailure()) {
+            return null;
+        }
+        $moved = $this->runner->execute(
+            $to >= $lastFile
+                ? 'DELETE FROM media_file_server_added_dates_owed WHERE connection_id = :connection'
+                : 'UPDATE media_file_server_added_dates_owed SET after_file_id = :to WHERE connection_id = :connection',
+            [':connection' => [$connection, SQLITE3_INTEGER], ...($to >= $lastFile ? [] : [':to' => [$to, SQLITE3_INTEGER]])],
+            'move the place of the file dates on',
+            LogCategory::forClass(self::class),
+        );
+        if ($moved->isFailure()) {
+            return null;
+        }
+
+        return ['connection' => $connection, 'changed' => $dated->getValue() + $undated->getValue()];
+    }
+}
