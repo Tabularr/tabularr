@@ -281,7 +281,9 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     /**
      * Puts each file Sonarr moved, and each file chosen as a part of an episode, on its episode in
      * the library, as a rename to an episode order does, because a file's item keeps its episode
-     * through a scan, and a name Sonarr kept still holds the old number.
+     * through a scan, and a name Sonarr kept still holds the old number. A part's item becomes that
+     * part of the episode, as a library scan makes it when a part arrives, so Join Video Parts finds
+     * the parts in the library.
      */
     private function placeMovedFiles(BatchContext $batch): void
     {
@@ -292,9 +294,13 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
         foreach ($batch->getTaskRunFiles() as $file) {
             $fileId = $file->getMediaFileId() ?? 0;
             $number = $numbers[$fileId] ?? null;
-            $inParts = array_any($this->chosen()->parts, static fn(array $group): bool => in_array($fileId, $group, true));
-            if ($number !== null && (isset($this->movedPaths[$file->getRealPath()]) || $inParts) && $number[1] > 0) {
+            $group = array_find($this->chosen()->parts, static fn(array $group): bool => in_array($fileId, $group, true));
+            if ($number !== null && (isset($this->movedPaths[$file->getRealPath()]) || $group !== null) && $number[1] > 0) {
                 $this->items->place($fileId, $number[0], [$number[1]])->log($this->resultHandler, __METHOD__);
+            }
+            $part = $group === null ? false : array_search($fileId, $group, true);
+            if (is_int($part)) {
+                $this->items->asPart($fileId, $part + 1)->log($this->resultHandler, __METHOD__);
             }
         }
     }

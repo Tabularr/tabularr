@@ -19,6 +19,7 @@ use App\MediaManager\MediaManagerTitles;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
 use App\MetadataProvider\EpisodeMap\EpisodeTitleAgreement;
+use App\MetadataProvider\EpisodeRename\EpisodeRenameFile;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -28,6 +29,7 @@ use App\Tasks\User\Rename\RenameFilesInMediaManager;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Web\Presenters\ChooseAndRenameDialog;
 use App\Web\Presenters\ChooseAndRenameFile;
+use App\Web\Presenters\ChooseAndRenameQueued;
 use App\Web\Presenters\EpisodeOrderUser;
 
 /**
@@ -40,6 +42,10 @@ use App\Web\Presenters\EpisodeOrderUser;
  * chosen, which has Sonarr move them all in one Manual Import, as its Manage Episodes does, and then
  * rename them, so Sonarr stays the check. For any other series, the choices are kept where Choose
  * Episodes keeps them and Rename Files to Episode Order renames the series by them.
+ *
+ * Two files chosen for one episode are kept as its parts, or joined into one file, only with the
+ * person's answer, for both kinds of series: they are named ` - part1` and ` - part2`, and Join Video
+ * Parts is queued after the rename for a join.
  *
  * Opening the dialog reads the database, and for a series Sonarr manages asks Sonarr once whether it
  * renames files at all.
@@ -83,7 +89,7 @@ readonly class ChooseAndRename
      *
      * @param array<int, string> $chosen
      * @param bool|null $renames Whether Sonarr renames files, as it answered when the dialog opened, null where it did not.
-     * @return Result<string> The sentence that says what is queued.
+     * @return Result<ChooseAndRenameQueued> What is queued.
      */
     public function start(int $titleId, array $chosen, string $two, ?bool $renames = null): Result
     {
@@ -101,7 +107,9 @@ readonly class ChooseAndRename
             return Result::invalidArgumentFailure('Two files are chosen for one episode, so nothing was renamed. Keep them as parts, join them, or choose again.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return $dialog->mode === ChooseAndRenameDialog::SONARR ? $this->startInSonarr($dialog, $sharing, $two) : $this->startInTabularr($titleId, $dialog, $sharing);
+        $parts = array_values(array_map(self::inPartOrder(...), $sharing));
+
+        return $dialog->mode === ChooseAndRenameDialog::SONARR ? $this->startInSonarr($dialog, $parts, $two) : $this->startInTabularr($titleId, $dialog, $parts, $two);
     }
 
     /**
@@ -119,8 +127,23 @@ readonly class ChooseAndRename
     }
 
     /**
-     * @param array<string, list<ChooseAndRenameFile>> $sharing
-     * @return Result<string>
+     * The files chosen for one episode in the order of their parts. Part 1 is the file on the episode
+     * already, so Sonarr is never asked to put a file on an episode another file keeps, which would
+     * replace that file, and otherwise the first by its file name.
+     *
+     * @param list<ChooseAndRenameFile> $files
+     * @return list<ChooseAndRenameFile>
+     */
+    private static function inPartOrder(array $files): array
+    {
+        usort($files, static fn(ChooseAndRenameFile $a, ChooseAndRenameFile $b): int => [$a->now !== $a->chosen, strnatcasecmp($a->fileName, $b->fileName)] <=> [$b->now !== $b->chosen, 0]);
+
+        return $files;
+    }
+
+    /**
+     * @param list<list<ChooseAndRenameFile>> $sharing Each group of files chosen for one episode, part 1 first.
+     * @return Result<ChooseAndRenameQueued>
      */
     private function startInSonarr(ChooseAndRenameDialog $dialog, array $sharing, string $two): Result
     {
@@ -128,10 +151,6 @@ readonly class ChooseAndRename
         $parts = [];
         $inGroups = [];
         foreach ($sharing as $files) {
-            // Part 1 is the file Sonarr has on the episode already, so Sonarr is never asked to put a
-            // file on an episode another file keeps, which would replace that file. Otherwise it is
-            // the first by its file name.
-            usort($files, static fn(ChooseAndRenameFile $a, ChooseAndRenameFile $b): int => [$a->now !== $a->chosen, strnatcasecmp($a->fileName, $b->fileName)] <=> [$b->now !== $b->chosen, 0]);
             $parts[] = array_map(static fn(ChooseAndRenameFile $file): int => $file->id, $files);
             foreach ($files as $file) {
                 $inGroups[$file->id] = true;
@@ -174,17 +193,22 @@ readonly class ChooseAndRename
         $sentence = 'Rename Files in Media Manager is queued for ' . CountFormatter::withNoun(count($fileIds), 'file', 'files') . ': Sonarr moves '
             . ($dialog->renames === false ? 'them to the episodes you chose, and they keep their names.' : 'them to the episodes you chose, and then renames them.');
 
-        return $two === ChooseAndRenameDialog::JOIN ? $this->thenJoin($parts, $sentence) : Result::successWithString($sentence);
+        return $two === ChooseAndRenameDialog::JOIN ? $this->thenJoin($parts, $sentence) : Result::successWithObject(new ChooseAndRenameQueued($sentence), 'Queued.', LogLevel::Debug);
     }
 
     /**
-     * @param array<string, list<ChooseAndRenameFile>> $sharing
-     * @return Result<string>
+     * Keeps the choices where Choose Episodes keeps them and queues Rename Files to Episode Order on
+     * the series, which names each group of files chosen for one episode as its parts. A group is
+     * handed to the task by the files' library ids, because a file is listed here by its episode.
+     *
+     * @param list<list<ChooseAndRenameFile>> $sharing Each group of files chosen for one episode, part 1 first.
+     * @return Result<ChooseAndRenameQueued>
      */
-    private function startInTabularr(int $titleId, ChooseAndRenameDialog $dialog, array $sharing): Result
+    private function startInTabularr(int $titleId, ChooseAndRenameDialog $dialog, array $sharing, string $two): Result
     {
-        if ($sharing !== []) {
-            return Result::invalidArgumentFailure('Tabularr cannot yet name files Sonarr does not manage as the parts of one episode, so nothing was renamed. Choose again.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        $parts = $this->libraryIdsOf($titleId, $sharing);
+        if ($parts->isFailure()) {
+            return $parts;
         }
         $choices = $this->orders->reorderChoices($titleId);
         if ($choices->isFailure()) {
@@ -206,19 +230,65 @@ readonly class ChooseAndRename
             'task_key'       => $this->taskRegistry->keyFor(RenameToEpisodeOrder::class),
             'target_paths'   => [$titlePath],
             'trigger_source' => 'manual',
+            'options'        => [RenameToEpisodeOrder::CHOSEN_PARTS => (new ChosenEpisodes(parts: $parts->getValue()))->toText()],
         ])->log($this->resultHandler, __METHOD__);
+        if ($launched->isFailure()) {
+            return $launched;
+        }
+        $renamed = array_unique([...array_map(static fn(ChooseAndRenameFile $file): int => $file->id, $dialog->moving()), ...array_merge([], ...array_map(static fn(array $files): array => array_map(static fn(ChooseAndRenameFile $file): int => $file->id, $files), $sharing))]);
+        $sentence = 'Rename Files to Episode Order is queued for this series, and it renames ' . CountFormatter::withNoun(count($renamed), 'file', 'files') . ' to the episodes you chose'
+            . ($sharing === [] ? '.' : ', with the files chosen for one episode named as its parts.');
 
-        return $launched->isFailure()
-            ? $launched
-            : Result::successWithString('Rename Files to Episode Order is queued for this series, and it renames ' . CountFormatter::withNoun(count($dialog->moving()), 'file', 'files') . ' to the episodes you chose.');
+        return $two === ChooseAndRenameDialog::JOIN ? $this->thenJoin($parts->getValue(), $sentence) : Result::successWithObject(new ChooseAndRenameQueued($sentence), 'Queued.', LogLevel::Debug);
+    }
+
+    /**
+     * The library ids of the files of each group, part 1 first. A file is listed by its episode for a
+     * series no media manager manages, and a group whose episode holds more than one video, such as
+     * two versions, cannot be named as parts.
+     *
+     * @param list<list<ChooseAndRenameFile>> $sharing
+     * @return Result<list<list<int>>>
+     */
+    private function libraryIdsOf(int $titleId, array $sharing): Result
+    {
+        if ($sharing === []) {
+            return Result::successWithArray([], 'No parts.', LogLevel::Debug);
+        }
+        $files = $this->renames->files($titleId);
+        if ($files->isFailure()) {
+            return Result::databaseFailure('The files of the series could not be read.')->withCause($files)->withCategory(LogCategory::forClass(self::class));
+        }
+        $byEntry = [];
+        foreach ($files->getValue() as $file) {
+            /** @var EpisodeRenameFile $file */
+            if (count($file->entryIds) === 1) {
+                $byEntry[$file->entryIds[0]][] = $file->mediaFileId;
+            }
+        }
+        $groups = [];
+        foreach ($sharing as $group) {
+            $ids = [];
+            foreach ($group as $file) {
+                if (count($byEntry[$file->id] ?? []) !== 1) {
+                    return Result::invalidArgumentFailure('Tabularr has more than one file, or no file, on the episode of ' . LogText::name($file->fileName) . ', so it cannot name the files as parts, and nothing was renamed. Choose again.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+                }
+                $ids[] = $byEntry[$file->id][0];
+            }
+            $groups[] = $ids;
+        }
+
+        return Result::successWithArray($groups, 'Parts read.', LogLevel::Debug);
     }
 
     /**
      * Queues Join Video Parts on part 1 of each group, which waits for the rename, because two tasks
-     * that change one file never run at once.
+     * that change one file never run at once. Where it cannot be queued, as when the media tools it
+     * needs are missing, the rename still names the files as parts, and the sentence says so, why,
+     * and what to do.
      *
      * @param list<list<int>> $parts
-     * @return Result<string>
+     * @return Result<ChooseAndRenameQueued>
      */
     private function thenJoin(array $parts, string $sentence): Result
     {
@@ -229,8 +299,11 @@ readonly class ChooseAndRename
         ])->log($this->resultHandler, __METHOD__);
 
         return $launched->isFailure()
-            ? Result::successWithString($sentence . ' Join Video Parts was not queued: ' . ReaderMessage::of($launched))
-            : Result::successWithString($sentence . ' Join Video Parts is queued after it and joins the parts into one file.');
+            ? Result::successWithObject(new ChooseAndRenameQueued(
+                $sentence . ' Join Video Parts was not queued, so the parts stay two files, and Plex shows them as one episode. ' . ReaderMessage::of($launched) . ' Then run Join Video Parts on the first part.',
+                warns: true,
+            ), 'Queued without the join.', LogLevel::Debug)
+            : Result::successWithObject(new ChooseAndRenameQueued($sentence . ' Join Video Parts is queued after it and joins the parts into one file.'), 'Queued.', LogLevel::Debug);
     }
 
     /**

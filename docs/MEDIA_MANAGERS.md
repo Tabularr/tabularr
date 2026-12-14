@@ -624,3 +624,11 @@ first, and the move refuses such a pair. After the batch, `RenumberedItems::plac
 moved file's item on its new episode, because an item keeps its episode through a scan, and the
 title is read from Sonarr again. With Rename Episodes unchecked, Sonarr's rename preview is empty,
 so the files keep their names.
+
+Files a person chose for one episode keep a part ending the first one has, such as ` pt1`, and
+take ` - part1` otherwise, and each later part takes the first part's new name with that ending
+and its own index, `MediaPartParser::endingOfPart()`. `RenumberedItems::asPart()` then makes each
+file's item that part of the episode, as a library scan does when a part arrives, so Join Video
+Parts finds the parts in the library. For a series no media manager manages, the dialog hands the
+same groups to Rename Files to Episode Order as its `chosen_parts` option, and
+`EpisodeRenamePlanner` names them, see METADATA_PROVIDERS.md "Renaming to an order".

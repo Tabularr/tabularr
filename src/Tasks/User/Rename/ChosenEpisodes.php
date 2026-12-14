@@ -15,7 +15,9 @@ use App\Core\Utils\Json;
  * Sonarr, which manages one file of an episode.
  *
  * It travels as the run's {@see RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES}, as JSON, and an
- * empty text is an ordinary run.
+ * empty text is an ordinary run. For a series no media manager manages it holds the groups of parts
+ * alone and travels as {@see RenameToEpisodeOrder::CHOSEN_PARTS}, because the choices of episodes are
+ * kept where Choose Episodes keeps them.
  */
 final readonly class ChosenEpisodes
 {

@@ -233,7 +233,7 @@ final class PlexmatchController
         return Response::html($this->viewRenderer->render('partials/choose-and-rename-modal.php', [
             'titleId' => $titleId,
             'dialog'  => $dialog->getValue(),
-            'queued'  => $started->isSuccess() ? $started->getValue() : '',
+            'queued'  => $started->isSuccess() ? $started->getValue() : null,
             'error'   => $started->isFailure() ? ReaderMessage::of($started) : '',
         ]));
     }

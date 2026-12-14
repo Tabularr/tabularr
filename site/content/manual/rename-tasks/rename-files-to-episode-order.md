@@ -41,7 +41,7 @@ A series is renamed completely or not at all, because a series half in one order
 3. It gives the file the number that episode has in the order. A file holding two episodes is renamed only when both sit next to each other in the order.
 4. It checks the whole series first:
    - Every file has a place.
-   - No two files get the same number.
+   - No two files get the same number, unless you chose both for one episode in [Choose Episodes and Rename](/manual/media-table/episode-orders#choose-episodes-and-rename) and kept them as its parts. Those two are named as the parts of the episode, ending in ` - part1` and ` - part2`, or in ` pt1` and ` pt2` where the first part already ends in ` pt1`, and the second part takes the first part's file name with its own part ending, so Plex shows them as one episode.
    - Every new name is free.
    - The run includes every file that changes.
 

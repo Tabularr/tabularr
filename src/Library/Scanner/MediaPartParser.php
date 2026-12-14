@@ -153,6 +153,31 @@ final class MediaPartParser
     }
 
     /**
+     * The ending of part `$part` of an episode, which Plex stacks and {@see partEnding()} reads. It
+     * is `$like`, a part ending a file has, with the index of this part, so ` pt1` gives ` pt2` and
+     * `.cdb` gives `.cdc`, and ` - part2` where there is no such ending or the part is past what the
+     * ending can count. A rename names the files a person chose as the parts of one episode with it,
+     * each from the first part's ending, so a name keeps the ending it has.
+     */
+    public static function endingOfPart(int $part, string $like = ''): string
+    {
+        $index = substr($like, -1);
+        $letters = $index !== '' && ctype_alpha($index);
+        if ($like === '' || $part < 1 || $part > ($letters ? strlen(self::STACK_LETTERS) : 9)) {
+            return ' - part' . $part;
+        }
+        $new = $letters ? self::STACK_LETTERS[$part - 1] : (string) $part;
+
+        return substr($like, 0, -1) . (ctype_upper($index) ? strtoupper($new) : $new);
+    }
+
+    /** A name without its extension and without the part ending {@see partEnding()} reads, `Pilot` of `Pilot - part1`. */
+    public static function withoutPartEnding(string $stem, MediaKind $kind = MediaKind::Series): string
+    {
+        return substr($stem, 0, strlen($stem) - strlen(self::partEnding($stem, $kind)));
+    }
+
+    /**
      * The part words and indexes of a name that may stack, which leaves out an index inside a
      * `{edition-…}` tag.
      *

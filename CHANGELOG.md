@@ -52,8 +52,10 @@ All notable changes to this project are documented here. The format follows
   does, so no file is lost, and then renames them by its own naming settings, or keeps their file
   names while Rename Episodes is unchecked in Sonarr. For a series no media manager manages,
   Tabularr renames the files to the episodes you chose, and their subtitles follow. Two files chosen
-  for one episode are never renamed without asking: for a series Sonarr manages, you keep them as
-  the episode's parts, join them into one file, or choose again. The Rename in Sonarr dialog gains Open in Sonarr, and a file named
+  for one episode are never renamed without asking, whether Sonarr manages the series or not: you
+  keep them as the episode's parts, named ` - part1` and ` - part2` so Plex shows them as one
+  episode, join them into one file, or choose again. When the tools a join needs are missing, the
+  dialog says that the parts stay two files and which tools to set. The Rename in Sonarr dialog gains Open in Sonarr, and a file named
   as one part of an episode, such as ` - part1`, keeps its part ending through Rename Files in Media
   Manager, Rename Temporary Episode Titles, and Rename in Sonarr, and no longer counts as named for
   another episode because of it.

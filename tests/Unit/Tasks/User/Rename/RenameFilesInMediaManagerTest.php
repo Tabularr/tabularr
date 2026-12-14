@@ -660,12 +660,15 @@ final class RenameFilesInMediaManagerTest extends TestCase
         ]);
         $this->commands->expects(self::never())->method('renameFilesAndWait');
         $this->syncsTitles();
+        $parted = [];
+        $this->items = $this->items($parted);
 
         $this->runBatch([$first, $second], [RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES => (new ChosenEpisodes([503 => [1232]], [[503, 507]]))->toText()]);
 
         self::assertFileExists($this->titlePath . '/Season 01/Show - S01E05 - A Crowd of Demons - part1.mkv');
         self::assertFileExists($this->titlePath . '/Season 01/Show - S01E05 - A Crowd of Demons - part2.mkv');
         self::assertFileDoesNotExist($this->titlePath . '/Season 01/Show - S01E07 - Downward Spiral.mkv');
+        self::assertSame([503 => 1, 507 => 2], $parted, 'each file\'s item becomes its part of the episode, so Join Video Parts finds the parts in the library');
     }
 
     /**
@@ -971,8 +974,26 @@ final class RenameFilesInMediaManagerTest extends TestCase
             $this->shortenedNames(),
             $this->keptOrders(),
             $this->scanSyncs ?? new \App\MediaManager\MediaManagerScanSyncs([]),
-            $this->items ?? self::createStub(\App\Library\Identity\RenumberedItems::class),
+            $this->items ?? $this->items(),
         );
+    }
+
+    /**
+     * Items that answer every placement, and note each file named as a part with its part.
+     *
+     * @param array<int, int> $parted
+     */
+    private function items(array &$parted = []): \App\Library\Identity\RenumberedItems
+    {
+        $items = self::createStub(\App\Library\Identity\RenumberedItems::class);
+        $items->method('place')->willReturn(Result::successWithArray([]));
+        $items->method('asPart')->willReturnCallback(static function (int $fileId, int $part) use (&$parted): Result {
+            $parted[$fileId] = $part;
+
+            return Result::successWithInt($fileId);
+        });
+
+        return $items;
     }
 
     private function keptOrders(): \App\MediaServer\EpisodeOrders\KeptOrderRepository

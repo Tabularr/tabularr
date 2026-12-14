@@ -17,17 +17,12 @@ use App\MediaManager\Models\MediaManagerFileRename;
  * rename preview leaves out, is named from the new name of the part beside it, with its own ending.
  *
  * A group of files a person chose for one episode as its parts, in Choose Episodes and Rename, gets
- * the endings ` - part1`, ` - part2`, and so on in its order, and every file after the first is named
- * from the first one's new name, whatever Sonarr suggests for it.
+ * part endings in its order: the first keeps a part ending it has, such as ` pt1`, or takes ` - part1`,
+ * and every file after the first is named from the first one's new name with the same ending and
+ * its own index, whatever Sonarr suggests for it, see {@see MediaPartParser::endingOfPart()}.
  */
 final class MediaManagerPartEndings
 {
-    /** The ending each file of a group a person chose as parts gets, by its place in the group. */
-    public static function endingOf(int $part): string
-    {
-        return ' - part' . $part;
-    }
-
     /**
      * The plan with every part ending kept.
      *
@@ -40,8 +35,9 @@ final class MediaManagerPartEndings
     {
         $assigned = [];
         foreach ($groups as $group) {
+            $like = MediaPartParser::partEnding(self::stem((string) ($group[0] ?? '')));
             foreach (array_values($group) as $index => $path) {
-                $assigned[$path] = self::endingOf($index + 1);
+                $assigned[$path] = MediaPartParser::endingOfPart($index + 1, $like);
             }
         }
         /** @var array<string, string> $stems The new name without its ending and extension, by the folder and stem without ending of the part it was planned for. */
@@ -66,12 +62,12 @@ final class MediaManagerPartEndings
             $first = $group[0] ?? null;
             // Part 1 whose name Sonarr keeps still gets its ending, which the app writes.
             if ($first !== null && !isset($plan[$first])) {
-                $plan[$first] = MediaManagerFileRename::byApp(0, $first, self::folder($first) . '/' . self::withoutEnding(self::stem($first)) . self::endingOf(1) . self::extension($first));
+                $plan[$first] = MediaManagerFileRename::byApp(0, $first, self::folder($first) . '/' . self::withoutEnding(self::stem($first)) . $assigned[$first] . self::extension($first));
             }
             $newFirst = $first === null ? null : $plan[$first] ?? null;
             foreach (array_slice($group, 1) as $index => $path) {
                 $base = $newFirst === null ? self::folder($first ?? $path) . '/' . self::withoutEnding(self::stem($first ?? $path)) : self::folder($newFirst->newPath) . '/' . self::withoutEnding(self::stem($newFirst->newPath));
-                $newPath = $base . self::endingOf($index + 2) . self::extension($path);
+                $newPath = $base . MediaPartParser::endingOfPart($index + 2, MediaPartParser::partEnding(self::stem($newFirst->newPath ?? $first ?? $path))) . self::extension($path);
                 if ($newPath === $path) {
                     unset($plan[$path]);
                     continue;
@@ -102,7 +98,7 @@ final class MediaManagerPartEndings
 
     private static function withoutEnding(string $stem): string
     {
-        return substr($stem, 0, strlen($stem) - strlen(MediaPartParser::partEnding($stem)));
+        return MediaPartParser::withoutPartEnding($stem);
     }
 
     private static function stem(string $path): string

@@ -62,6 +62,31 @@ readonly class RenumberedItems
     }
 
     /**
+     * Makes the file's item part `$part` of its episode, for a file a rename named as that part, as
+     * a library scan does when a part arrives beside the others. Where the episode already has an
+     * item of that part, the file's rows move onto it.
+     *
+     * @return Result<int> The item that holds the file after.
+     */
+    public function asPart(int $mediaFileId, int $part): Result
+    {
+        $item = $this->itemOf($mediaFileId);
+        if ($item->isFailure()) {
+            return $item;
+        }
+        $title = $this->resolver->titleIdOfItem($item->getValue());
+        if ($title->isFailure()) {
+            return $title;
+        }
+        if ($title->getValue() < 1) {
+            return Result::databaseFailure('The renamed part has no item in the library.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        $parted = $this->transaction->run(fn(): Result => $this->identity->renumberEntryItem($title->getValue(), $item->getValue(), $part, DbClock::now()));
+
+        return $parted instanceof Result ? $parted : Result::databaseFailure('The renamed part\'s item was not renumbered.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Points the file's item at the episodes the new name holds.
      *
      * @return Result<array{before: list<int>, after: list<int>}> The item's entries before and after, in order.
