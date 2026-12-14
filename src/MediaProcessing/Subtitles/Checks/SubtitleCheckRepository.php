@@ -17,6 +17,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Library\Files\DeleteReason;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 
 /**
  * Owns `media_subtitle_checks` and `media_new_subtitles`, and the reads of `media_files` the
@@ -69,10 +70,13 @@ class SubtitleCheckRepository
 
     private const string CHECK_COLUMNS = 'id, media_item_id, subtitle_kind, subtitle_hash, video_edge_hash, video_size, check_kind, checked_at';
 
-    /** The columns {@see NewSubtitleListing} reads. */
-    private const string LISTING_COLUMNS = 'n.id, n.media_file_id, n.track_number, n.source_kind, n.reason_kind, n.listed_at, n.checked_at, n.language,
-                    n.ignored_at, mf.filename, mf.file_path, t.id AS title_id, t.title, t.release_year, t.kind AS title_kind,
+    /** The columns {@see NewSubtitleListing} reads, with the year a person sees, as {@see ShownTitleIdentity} reads it. */
+    private static function listingColumns(): string
+    {
+        return 'n.id, n.media_file_id, n.track_number, n.source_kind, n.reason_kind, n.listed_at, n.checked_at, n.language,
+                    n.ignored_at, mf.filename, mf.file_path, t.id AS title_id, t.title, ' . ShownTitleIdentity::titleYearSql('t') . ' AS release_year, t.kind AS title_kind,
                     v.number AS season, e.number AS episode';
+    }
 
     /**
      * The rows of the page whose subtitle file, or whose video for a track, is live, with the
@@ -541,8 +545,9 @@ class SubtitleCheckRepository
         $bindings = $where->bindings;
         $bindings[':limit'] = [$limit, SQLITE3_INTEGER];
         $bindings[':offset'] = [$offset, SQLITE3_INTEGER];
+        /* sql-identifier: the listing columns are this class's own, and the year is ShownTitleIdentity's code-built SQL */
         $rows = $this->runner->fetchAll(
-            'SELECT ' . self::LISTING_COLUMNS . self::TRACK_COLUMNS . ' ' . self::PAGE_ROWS . ' ' . self::EPISODE_JOINS . self::TRACK_JOIN . '
+            'SELECT ' . self::listingColumns() . self::TRACK_COLUMNS . ' ' . self::PAGE_ROWS . ' ' . self::EPISODE_JOINS . self::TRACK_JOIN . '
               WHERE ' . $where->sql . ' ' . self::PAGE_ORDER . ' LIMIT :limit OFFSET :offset',
             $bindings,
             'Read a page of new subtitles',
@@ -819,8 +824,9 @@ class SubtitleCheckRepository
         if ($mediaFileIds === [] || $list === null) {
             return Result::successWithArray([]);
         }
+        /* sql-identifier: the listing columns are this class's own, and the year is ShownTitleIdentity's code-built SQL */
         $rows = $this->runner->fetchAll(
-            'SELECT ' . self::LISTING_COLUMNS . self::TRACK_COLUMNS . '
+            'SELECT ' . self::listingColumns() . self::TRACK_COLUMNS . '
                FROM media_new_subtitles n
                JOIN media_files mf ON mf.id = n.media_file_id
                JOIN media_items i ON i.id = n.media_item_id
@@ -853,8 +859,9 @@ class SubtitleCheckRepository
         if ($videoIds === [] || $list === null) {
             return Result::successWithArray([]);
         }
+        /* sql-identifier: the listing columns are this class's own, and the year is ShownTitleIdentity's code-built SQL */
         $rows = $this->runner->fetchAll(
-            'SELECT ' . self::LISTING_COLUMNS . self::TRACK_COLUMNS . '
+            'SELECT ' . self::listingColumns() . self::TRACK_COLUMNS . '
                FROM media_new_subtitles n
                JOIN media_files mf ON mf.id = n.media_file_id
                JOIN media_items i ON i.id = n.media_item_id
@@ -885,8 +892,9 @@ class SubtitleCheckRepository
         if ($ids === [] || $list === null) {
             return Result::successWithArray([]);
         }
+        /* sql-identifier: the listing columns are this class's own, and the year is ShownTitleIdentity's code-built SQL */
         $rows = $this->runner->fetchAll(
-            'SELECT ' . self::LISTING_COLUMNS . self::TRACK_COLUMNS . '
+            'SELECT ' . self::listingColumns() . self::TRACK_COLUMNS . '
                FROM media_new_subtitles n
                JOIN media_files mf ON mf.id = n.media_file_id
                JOIN media_items i ON i.id = n.media_item_id

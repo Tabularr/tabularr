@@ -138,6 +138,9 @@ final class WallClockElapsedRule implements Rule
         'Scheduling/IdleMemoryReleaser.php' => [
             'time() - $lastActivityAt' => 'The activity stamp is written by web workers and read by the background runner.',
         ],
+        'Scheduling/RunnerMemoryReleaseDuty.php' => [
+            'time() - $activityAt' => 'The activity stamp is written by web workers and read by the background runner.',
+        ],
         'Streaming/HlsIdleSessionDuty.php' => [
             'time() - SettingsRegistry::HLS_IDLE_SECONDS' => 'A session is idle by the modification time web workers give its marker when a player asks for it.',
         ],

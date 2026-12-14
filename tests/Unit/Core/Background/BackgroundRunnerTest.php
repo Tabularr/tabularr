@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundDuty;
 use App\Core\Background\BackgroundLauncher;
 use App\Core\Background\BackgroundRunner;
+use App\Core\Background\DutyThatRecyclesTheRunner;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\ReplaceableDatabase;
 use App\Core\Diagnostics\ProcessSupervisionReader;
@@ -391,6 +392,39 @@ final class BackgroundRunnerTest extends TestCase
     }
 
     /**
+     * A duty that asks for a recycle, as the runner's memory release does when an idle runner
+     * holds noticeably more than when it started, ends the pass in the same recycle the caps
+     * use: every duty shuts down, the successor is launched, and the lease is handed over. A
+     * pass in which no duty asks goes on.
+     */
+    public function testADutyThatAsksForARecycleEndsThePassInTheRecycle(): void
+    {
+        $now = 1_000_000;
+        $this->launcher->expects(self::once())->method('launch')->willReturn(Result::success());
+        $released = 0;
+        $this->leases->method('release')->willReturnCallback(function () use (&$released): Result {
+            $released++;
+
+            return Result::success();
+        });
+        $scheduling = new FakeDuty('scheduling');
+        $release = new RecyclingFakeDuty();
+        $runner = $this->makeRunner([$scheduling, $release], static fn(): int => $now);
+        $this->setLeaseConfirmedAt($runner, $now);
+
+        self::assertNull($this->pass($runner, $now), 'a pass in which no duty asks goes on');
+        self::assertSame(0, $released);
+
+        $release->reason = 'Idle release: the background runner restarts to give its memory back';
+        self::assertSame(0, $this->pass($runner, $now));
+        self::assertSame(2, $scheduling->ticks, 'every duty of the pass ran before the recycle');
+        self::assertSame(1, $scheduling->shutdowns);
+        self::assertSame(1, $release->shutdowns);
+        self::assertSame(1, $released, 'the recycled runner hands its lease to the successor');
+        self::assertNotSame([], $this->logLines('restarts to give its memory back — recycling'));
+    }
+
+    /**
      * The recycle cap sits at three quarters of the PHP memory limit the runner runs under,
      * because a cap at the limit never fires: PHP stops the process at the limit first, and the
      * runner, which runs under PHP's default of 128 MB, stopped that way on a large library
@@ -749,5 +783,37 @@ final class FakeDuty implements BackgroundDuty
     public function shutdown(): void
     {
         $this->shutdowns++;
+    }
+}
+
+/** A duty that asks the runner to recycle once its reason is set. */
+final class RecyclingFakeDuty implements BackgroundDuty, DutyThatRecyclesTheRunner
+{
+    public ?string $reason = null;
+    public int $shutdowns = 0;
+
+    public function name(): string
+    {
+        return 'runner-memory-release';
+    }
+
+    public function tick(): Result
+    {
+        return Result::noOp();
+    }
+
+    public function secondsUntilNextTick(): int
+    {
+        return 10;
+    }
+
+    public function shutdown(): void
+    {
+        $this->shutdowns++;
+    }
+
+    public function recycleReason(): ?string
+    {
+        return $this->reason;
     }
 }
