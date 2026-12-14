@@ -40,6 +40,7 @@ final class HeldLibrariesConfirmTest extends HeldLibrariesTestCase
             'cache_episode_order_groups' => 'a cache, which marks each series the write can move as owed a new grouping',
             'library_paths.updated_at' => 'a timestamp',
             'media_titles.added_at' => 'a title dated by its files is dated again by the files it keeps, and the files come back with their date',
+            'media_file_server_added_dates_owed.after_file_id' => 'a media server the start turned off or on owes its files their date again, which a background run gives them',
         ]);
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'), 'Titles stay.');
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_title_tags'), 'Tags stay.');
