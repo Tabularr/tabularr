@@ -174,9 +174,10 @@ All notable changes to this project are documented here. The format follows
 - **Performance — The background runner gives its memory back when it has nothing to do.**
   Idle Memory Release and Release Cached Memory reached only the web workers, and the background
   runner kept the memory its work had grown until it restarted itself about once a day. With Idle
-  Memory Release on, once the runner has gone the time set in Idle Timeout without a task or other
-  work, it now empties its cache of library data, and when it still holds much more memory than
-  when it started, it restarts, as the web workers do, which gives that memory back to the system.
+  Memory Release on, once nobody has used Tabularr for the time set in Idle Timeout, the runner now
+  empties its cache of library data as soon as no task runs, and when it still holds much more
+  memory than when it started, it restarts, as the web workers do, which gives that memory back to
+  the system.
   Release Cached Memory does the same when the runner has nothing to do. A task that waits in the
   queue during the restart runs once, and a schedule that falls due then starts on time.
 - **Processing — Fix Subtitle Files reads a subtitle's language from its own file name.** It gave a

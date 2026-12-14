@@ -930,9 +930,16 @@ connection, which covers the attached `runtime.db`, and gives the heap back by r
 runner when it holds noticeably more than when it started, as a web worker restarts after its
 idle release.
 
-- It releases once the runner has been idle for `memory.auto_release_idle_minutes`, and again
-  only after the runner was busy and then idle for another window. The runner is idle while no
-  job runs or waits in the queue, which covers every library scan, no job came and went since
+- It releases once nobody has used the app for `memory.auto_release_idle_minutes`, which it reads
+  from `WebTierActivityStamp`, the last page or action the web workers' own idle release reads,
+  or from the runner's start while no page or action has been served, at the first look at which
+  the runner is idle itself. The runner's own tasks do not hold the window, because Get Recent
+  Changes from Managers and Servers runs every 15 minutes on every server with a connection, and
+  a window that each task started again never reached 30 minutes. It releases once for each
+  stretch in which nobody uses the app, whatever tasks run in it, and again only after a page or
+  an action and another window, or after the runner worked and then had nothing to do for a whole
+  window. A runner that has not worked since it started neither releases nor restarts, because
+  its first look already released. The runner is idle while no job runs or waits in the queue, which covers every library scan, no job came and went since
   its last look, which the newest job ID shows, because most scheduled system tasks end in under
   a second and the ten-second look would miss them, and no duty that works inside the runner has
   work in hand, which each such duty answers through `DutyWithBacklog`. A job count the database
@@ -946,8 +953,11 @@ idle release.
   more than right after a release. Its own memory is its anonymous memory from `/proc/self/smaps`, through
   `ProcessMemoryReader::selfMappingTotals()`, which holds PHP's heap, SQLite's pages, and the
   allocator's free space without the program text it shares with the server, whose share moves a
-  few MB whenever a task worker starts or ends. Where smaps cannot be read, on Windows and
-  macOS, it is the PHP heap, `memory_get_usage(true)`. The duty names its reason through
+  few MB whenever a task worker starts or ends. On Windows it is the private memory the process
+  has committed, read through `Kernel32ProcessTable::ownPrivateBytes()`, which holds the same
+  allocations. Only where neither can be read, on macOS, it is the PHP heap,
+  `memory_get_usage(true)`, which misses what SQLite and the other libraries allocate outside
+  PHP. The duty names its reason through
   `DutyThatRecyclesTheRunner`, and `BackgroundRunner` ends the pass in the recycle its memory
   and uptime caps use: every duty shuts down, which ends the folder watcher's child, the
   successor is launched for the same server, and the lease is released for it, which it takes
@@ -972,13 +982,19 @@ of its own, 30.00 MB more than when it started, which only a restart gives back.
 Measured on a Debian 13 guest with a copy of a large library, each release gave back about 10
 MB, the runner's page cache and what the trim reached, and its next passes read most of it back
 within a minute. Each run of Get Recent Changes from Managers and Servers that followed a
-release took as long as the runs without one, within two seconds. Three rounds of a Library
-Scan of every library left the runner 2.25 to 3.15 MB of its own memory above its start, so
-it did not restart, and its PSS read 129.9 to 133.5 MB before and after each scan. With the
-margin at nothing, so that each idle release restarted it, the successor took the lease 0.22 s
-after the recycle line and read 130.1 to 131.3 MB, as a runner a scan had left did. A production
-runner was seen holding about 60 MB of anonymous memory above a fresh one, 161.7 MB, and the
-margin of 24 MB is many times what a scan leaves and well under that.
+release took as long as the runs without one, within two seconds. On the same guest, 55 minutes
+of work the runner dispatched itself, a Library Scan of every library every four minutes, a
+burst of 300 new files under a watched folder with each scan, and Get Recent Changes from
+Managers and Servers against servers that answered, grew its anonymous memory from 99.5 MB to
+105.3 MB, most of it the cache its first passes filled, and on Windows 30 minutes of tasks grew
+its private memory by nothing. The live server's runner read 105.8 and 106.4 MB of PSS an hour
+apart. The margin of 24 MB is therefore far more than the runner's own work leaves, so a restart
+comes only when something grew the runner well beyond its work, such as a leak, and gives that
+back. A production runner once read about 60 MB of anonymous memory above a fresh one, but that
+was its SQLite page cache of 64 MB before the cache was held to 8 MB, which the release now
+gives back without a restart. With the margin at nothing, so that each idle release restarted
+the runner, the successor took the lease 0.22 s after the recycle line and read 130.1 to 131.3
+MB of PSS, as the runner before it did.
 
 The releaser runs in `bin/background-runner.php`, which keeps the code it started with until it
 recycles. After a file-copy deploy, end the runner and the supervisor relaunches it from a web

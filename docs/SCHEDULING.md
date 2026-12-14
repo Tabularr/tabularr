@@ -396,8 +396,8 @@ becomes a logged failure, and the loop continues.
   and exits, so no leak survives a generation. The memory cap is held to three quarters of
   PHP's `memory_limit`, which makes it 96 MB under PHP's default limit of 128 MB, because PHP
   stops a process at its limit before the pass ends, and a cap at the limit never fired. The
-  runner also recycles when it has been idle for Idle Timeout and holds noticeably more memory
-  than when it started, which `RunnerMemoryReleaseDuty` asks for through
+  runner also recycles when nobody has used the app for Idle Timeout, it has no work at that
+  look, and it holds noticeably more memory than when it started, which `RunnerMemoryReleaseDuty` asks for through
   `DutyThatRecyclesTheRunner`, as
   [PROCESS_LIFECYCLE.md "The background runner's own release"](PROCESS_LIFECYCLE.md#the-background-runners-own-release)
   describes. Every recycle ends the pass first, so a due schedule is fired by the successor's

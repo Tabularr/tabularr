@@ -608,12 +608,12 @@
         "memory.auto_release_enabled": {
             "label": "Idle Memory Release",
             "page": "Settings.General",
-            "description": "Tabularr gives its memory back to the system after the time set in Idle Timeout: its web workers restart, and so does its background runner when it holds much more than when it started. The first page afterward is slightly slower while the caches fill again."
+            "description": "Tabularr gives its memory back to the system once nobody has used it for the time set in Idle Timeout: its web workers restart, and so does its background runner when it holds much more than when it started. The first page afterward is slightly slower while the caches fill again."
         },
         "memory.auto_release_idle_minutes": {
             "label": "Idle Timeout",
             "page": "Settings.General",
-            "description": "The web workers restart after Tabularr has gone this long without a page or an action, and the background runner gives its memory back after this long without a task or other work."
+            "description": "The web workers restart after Tabularr has gone this long without a page or an action, and the background runner gives its memory back then too, as soon as no task runs."
         },
         "metadata.certification_country": {
             "label": "Certification Country",

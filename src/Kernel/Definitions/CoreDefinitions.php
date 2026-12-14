@@ -565,6 +565,7 @@ final class CoreDefinitions
                 self::resolve($container, ResultHandler::class),
                 self::resolve($container, Logger::class),
                 self::resolve($container, ProcessMemoryReader::class),
+                self::resolve($container, WebTierActivityStamp::class),
             ),
             // The web tier's shared activity reading. It sits under the runtime dir so a
             // worktree writes its own and the scheduler in that tree reads the same one.
