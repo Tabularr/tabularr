@@ -71,6 +71,24 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
         self::assertSame([], $this->files(), 'Sonarr gives the episode no title to compare with.');
     }
 
+    /**
+     * A file whose name numbers another episode than the one Sonarr has it on, as a release's own name
+     * where Sonarr imported the file onto another episode with Rename Episodes off, is named for another
+     * episode whatever its title says, so the card offers Rename in Sonarr for it (567 1, lab guest 1243).
+     */
+    public function testAFileSonarrHasOnAnotherEpisodeThanItsNameNumbersCounts(): void
+    {
+        $this->named(102, 'Some Show - S01E02 - Two.mkv');
+        $this->exec("UPDATE mediamanager_files SET remote_file_id = '5102' WHERE media_file_id = 102");
+        self::assertSame([], $this->files(), 'The title agrees, and no Sonarr row names the record yet.');
+
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 5102 WHERE media_entry_id = 2010');
+        self::assertSame([102], $this->files(), 'Sonarr has the file on another episode than its name numbers.');
+
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 5102 WHERE media_entry_id = 1020');
+        self::assertSame([], $this->files(), 'A file Sonarr has on the episode its name numbers too, as a file of two episodes, is named rightly.');
+    }
+
     /** A file Sonarr does not manage keeps its own name as its evidence, and a file no longer on disk is none. */
     public function testAFileSonarrDoesNotManageOrThatIsGoneIsNotCounted(): void
     {

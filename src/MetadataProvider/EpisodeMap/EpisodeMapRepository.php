@@ -347,7 +347,8 @@ class EpisodeMapRepository
      * The files of these series that the card's warning counts and Rename in Sonarr covers, by
      * title: each live file Sonarr manages whose file name gives another episode title than Sonarr's
      * title of the episode Sonarr has the file on, as {@see FileNamedOtherwise::ofRows()} compares
-     * them. It reads the names alone, whatever the file's matches say, because Sonarr's placement is
+     * them, and each whose name numbers another episode than the one whose Sonarr row names the file's
+     * record. It reads the names alone, whatever the file's matches say, because Sonarr's placement is
      * the check and a name that disagrees with it is out of date. A file Sonarr does not manage keeps
      * its own name as its evidence, so it is none of them.
      *
@@ -357,11 +358,14 @@ class EpisodeMapRepository
     public function namedOtherwiseFiles(array $titleIds): Result
     {
         $rows = [];
+        $records = [];
         foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
             $titles = SqlBoundList::in('me.media_title_id', $chunk, new SqlPlaceholderAllocator());
             /* sql-identifier: the bound list is a placeholder list of this method, and the winning row subquery and the connection predicate literals built from constants */
             $read = $this->runner->fetchAll(
-                'SELECT me.media_title_id, mf.id AS media_file_id, mf.file_path, mf.filename, mme.title AS sonarr_title
+                'SELECT me.media_title_id, me.id AS entry_id, mf.id AS media_file_id, mf.file_path, mf.filename, mme.title AS sonarr_title,
+                        (SELECT rf.connection_id || \':\' || rf.remote_file_id FROM mediamanager_files rf
+                          WHERE rf.media_file_id = mf.id AND rf.remote_file_id IS NOT NULL AND ' . ConnectionInUseSql::predicate('rf.connection_id') . ' LIMIT 1) AS record
                    FROM media_entries me
                    JOIN media_entry_items mei ON mei.media_entry_id = me.id
                    JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
@@ -377,9 +381,24 @@ class EpisodeMapRepository
                 return $read;
             }
             array_push($rows, ...$read->getValue());
+            $named = $this->runner->fetchAll(
+                'SELECT mme.connection_id, mme.remote_file_id, mme.media_entry_id
+                   FROM media_entries me
+                  CROSS JOIN mediamanager_entries mme ON mme.media_entry_id = me.id
+                  WHERE ' . $titles->sql . ' AND mme.remote_file_id IS NOT NULL',
+                $titles->bindings,
+                'the episodes whose Sonarr rows name a file record, to rename',
+                LogCategory::forClass(self::class),
+            );
+            if ($named->isFailure()) {
+                return $named;
+            }
+            foreach ($named->getValue() as $row) {
+                $records[RowCast::int($row['connection_id'] ?? null) . ':' . RowCast::string($row['remote_file_id'] ?? null)][] = RowCast::int($row['media_entry_id'] ?? null);
+            }
         }
 
-        return Result::successWithArray(FileNamedOtherwise::ofRows($rows), 'Files to rename in Sonarr read.', LogLevel::Debug);
+        return Result::successWithArray(FileNamedOtherwise::ofRows($rows, $records), 'Files to rename in Sonarr read.', LogLevel::Debug);
     }
 
     /**
