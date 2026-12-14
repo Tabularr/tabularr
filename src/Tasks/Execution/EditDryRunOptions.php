@@ -108,7 +108,7 @@ final class EditDryRunOptions
             'task_key' => $job->taskKey,
             'options' => $options,
             'targets' => $present,
-            'scope' => $job->targetPaths === [] ? ($job->targetSummary !== null && $job->targetSummary !== '' ? $job->targetSummary : TaskRunScope::EVERY_LIBRARY) : '',
+            'scope' => self::scopeOf($job, $definition),
             'view_summary' => $definition->targetsTableView() && is_string($options['view_summary'] ?? null) ? $options['view_summary'] : '',
             'preset_ids' => array_map(strval(...), $presetIds),
             'notices' => $notices,
@@ -267,6 +267,20 @@ final class EditDryRunOptions
         }
 
         return array_map(static fn(mixed $item): mixed => is_array($item) ? self::sortedKeys($item) : $item, $value);
+    }
+
+    /**
+     * The scope line of a dry run that named no file or folder, as the run recorded it, or empty
+     * for a run that named some, and for a task whose target is the table's view or a fixed one
+     * of its own, which the dialog names itself.
+     */
+    private static function scopeOf(TaskJob $job, TaskDefinition $definition): string
+    {
+        if ($job->targetPaths !== [] || $definition->targetsTableView() || $definition->fixedTarget() !== '') {
+            return '';
+        }
+
+        return $job->targetSummary !== null && $job->targetSummary !== '' ? $job->targetSummary : TaskRunScope::EVERY_LIBRARY;
     }
 
     /** Says how many of the dry run's files and folders no longer exist. */

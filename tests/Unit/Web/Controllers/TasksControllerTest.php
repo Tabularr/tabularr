@@ -150,6 +150,7 @@ final class TasksControllerTest extends TestCase
             new \App\Web\Services\ExportedViewFiles($this->jobRepo, self::createStub(TaskRegistry::class), self::createStub(ResultHandler::class)),
             $this->pathFiles ?? self::createStub(MediaFileRepository::class),
             new \App\Tasks\System\ViewExport\ViewCsvFileSweeper(self::createStub(\App\Core\Database\MainDatabase::class), new \App\Core\Database\SqliteRunnerFactory(), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class)),
+            new \App\Tasks\Execution\EditDryRunOptions($this->jobRepo, new TaskRegistry(), $lifecycle, $this->pathFiles ?? self::createStub(MediaFileRepository::class), self::createStub(TaskPresetRepository::class), self::createStub(ResultHandler::class)),
         );
     }
 
@@ -257,6 +258,60 @@ final class TasksControllerTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString('"job_id":99', $response->getBody());
+    }
+
+    /**
+     * Edit Options answers the dry run's options with Dry Run on and its files, and its launch
+     * starts a person's run over those files with the posted options and nothing else from the
+     * request: no target and no origin a request names.
+     */
+    public function testEditOptionsAnswersTheDryRunAndLaunchesTheEditedRun(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(self::assertSucceeded(TaskJob::fromRow([
+            'id' => 7,
+            'task_key' => TaskKeys::of(ConvertToMkv::class),
+            'status' => 'completed',
+            'trigger_source' => 'schedule',
+            'origin' => 'schedule',
+            'target_paths_json' => '["/library/A/a.mkv"]',
+            'options_json' => '{"dry_run":true,"update_version_tag":0}',
+        ]))));
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findLiveFileIdsByPaths')->willReturn(Result::successWithArray(['/library/A/a.mkv' => 5]));
+        $this->pathFiles = $files;
+        $this->taskHandler->expects($this->once())->method('launch')->with(self::callback(static function (array $input): bool {
+            return $input['options'] === ['dry_run' => true, 'update_version_tag' => 1]
+                && $input['target_paths'] === ['/library/A/a.mkv']
+                && $input['origin'] === 'manual'
+                && $input['preset_ids'] === [];
+        }))->willReturn(Result::successWithArray(['job_id' => 99]));
+        $controller = $this->controller();
+
+        $form = $controller->editOptions($this->request(routeParams: ['id' => '7']));
+        self::assertSame(200, $form->getStatusCode());
+        $body = json_decode($form->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+        self::assertSame(['dry_run' => true, 'update_version_tag' => 0], $body['data']['options']);
+        self::assertSame([['type' => 'file', 'path' => '/library/A/a.mkv', 'id' => 5]], $body['data']['targets']);
+
+        $launch = $controller->runEditedOptions($this->request([
+            'options' => ['dry_run' => true, 'update_version_tag' => 1],
+            'target_paths' => ['/elsewhere'],
+            'origin' => 'sonarr',
+        ], ['id' => '7']));
+        self::assertSame(200, $launch->getStatusCode());
+        self::assertStringContainsString('"job_id":99', $launch->getBody());
+    }
+
+    /** Edit Options refuses a real run, so no request opens one or starts a run from it. */
+    public function testEditOptionsRefusesARealRun(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->terminalJob()));
+        $this->taskHandler->expects($this->never())->method('launch');
+        $controller = $this->controller();
+
+        self::assertSame(400, $controller->editOptions($this->request(routeParams: ['id' => '7']))->getStatusCode());
+        self::assertSame(400, $controller->runEditedOptions($this->request(['options' => ['dry_run' => true]], ['id' => '7']))->getStatusCode());
     }
 
     public function testUndoRenameLaunchesTheRenameBackAndReturnsTheNewTask(): void

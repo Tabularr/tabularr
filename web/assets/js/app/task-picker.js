@@ -372,19 +372,29 @@ function closeTaskPicker() {
     narrowedRequest++;
     getFolderPicker("task-picker-folders-picker")?.clear();
     // Edit Options closed the dry run's monitor to open the picker, so closing the picker without
-    // a launch goes back to it.
+    // a launch goes back to it, with the focus on Edit Options.
     if (edit && !edit.launching) {
-        openMonitorOf(edit.job_id);
+        openMonitorOf(edit.job_id, true);
     }
 }
 
 /**
  * Opens a run's Task Monitor, where the page has the monitor's anchor.
  * @param {number|string} jobId
+ * @param {boolean} [focusEditOptions]  whether the focus goes to the monitor's Edit Options once it shows
  */
-function openMonitorOf(jobId) {
-    if (Number(jobId) > 0 && document.getElementById("task-log-modal-anchor") !== null && typeof window.htmx !== "undefined") {
-        window.htmx.ajax("GET", "/partials/task-monitor/" + encodeURIComponent(String(jobId)), {target: "#task-log-modal-anchor", swap: "innerHTML"});
+function openMonitorOf(jobId, focusEditOptions = false) {
+    if (Number(jobId) < 1 || document.getElementById("task-log-modal-anchor") === null || typeof window.htmx === "undefined") {
+        return;
+    }
+    const shown = window.htmx.ajax("GET", "/partials/task-monitor/" + encodeURIComponent(String(jobId)), {target: "#task-log-modal-anchor", swap: "innerHTML"});
+    if (focusEditOptions) {
+        void Promise.resolve(shown).then(() => requestAnimationFrame(() => {
+            const button = document.querySelector("#task-monitor-footer [data-action='task-monitor.edit-options']");
+            if (button instanceof HTMLElement) {
+                button.focus();
+            }
+        }));
     }
 }
 
@@ -539,7 +549,7 @@ function targetText(def) {
     if (_edit && def.targets_table_view === true) {
         return "the dry run's view";
     }
-    if (_edit && _edit.targets.length === 0 && _edit.scope !== "") {
+    if (_edit && fixedTarget(def) === "" && _edit.targets.length === 0 && _edit.scope !== "") {
         return _edit.scope.charAt(0).toLowerCase() + _edit.scope.slice(1);
     }
     if (def.targets_table_view === true) {

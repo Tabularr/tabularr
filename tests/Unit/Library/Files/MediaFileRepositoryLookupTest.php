@@ -113,6 +113,23 @@ final class MediaFileRepositoryLookupTest extends TestCase
         self::assertSame([$dir . '/live.mkv', $dir . '/gone.mkv/'], self::assertSucceeded($found));
     }
 
+    // findLiveFileIdsByPaths: the ids of a run's files that are still live
+
+    public function testFindLiveFileIdsByPathsNamesOnlyLiveFilesInTheSpellingGiven(): void
+    {
+        $db = $this->freshDb();
+        $dir = $this->tempDir . '/Show';
+        $itemId = $this->seedChain($db, $dir);
+        $live = $this->insertFile($db, $itemId, $dir . '/live.mkv', size: 1, mtime: 1);
+        $this->insertFile($db, $itemId, $dir . '/gone.mkv', size: 1, mtime: 1, deletedAt: $this->now, reason: 'missing');
+
+        $found = $this->repo()->findLiveFileIdsByPaths([$dir, $dir . '/live.mkv', $dir . '/live.mkv/', $dir . '/gone.mkv', $dir . '/never.mkv', '']);
+
+        // A folder, a deleted file, and a path the library never held have no id, and each
+        // spelling of a live file keeps its own key.
+        self::assertSame([$dir . '/live.mkv' => $live, $dir . '/live.mkv/' => $live], self::assertSucceeded($found));
+    }
+
     // findSubtitleSiblings: direct siblings only
 
     public function testFindSubtitleSiblingsReturnsOnlyDirectSiblingSubtitles(): void

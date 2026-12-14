@@ -218,6 +218,37 @@ final class TaskMonitorFooterViewTest extends TestCase
         self::assertSame(0, $this->countNodes($this->render('running', deferred: 3, detailedWaits: 2), $selector), 'A running run offers the read.');
     }
 
+    /**
+     * A dry run of a task Run Task starts offers Edit Options…, a quiet button before Run for
+     * Real, which stays the one primary button and comes last, while the dry run waits, works,
+     * or has ended, and not while it is being stopped.
+     */
+    public function testADryRunOffersEditOptionsBeforeRunForReal(): void
+    {
+        $editOptions = '//button[@data-action="task-monitor.edit-options"]';
+        foreach (['queued', 'running', 'completed', 'completed_with_errors', 'failed', 'canceled'] as $status) {
+            $footer = $this->render($status, true);
+            $button = $this->element($footer, $editOptions);
+            self::assertSame('Edit Options…', trim($button->textContent), $status);
+            self::assertSame('42', $button->getAttribute('data-job-id'), $status);
+            self::assertStringContainsString('btn--ghost', $button->getAttribute('class'), $status . ': Edit Options is not quiet.');
+        }
+
+        $finished = $this->render('completed', true);
+        $actions = '//div[contains(@class, "modal-footer__actions")]/*[self::a or self::button]';
+        $order = [];
+        foreach ($finished->query($actions) ?: [] as $node) {
+            self::assertInstanceOf(DOMElement::class, $node);
+            $order[] = $node->getAttribute('data-action') ?: $node->getAttribute('hx-post');
+        }
+        self::assertSame(['task-monitor.edit-options', '/ui/tasks/42/run-for-real'], array_values(array_filter($order, static fn(string $action): bool => in_array($action, ['task-monitor.edit-options', '/ui/tasks/42/run-for-real'], true))), 'Edit Options comes before Run for Real.');
+        self::assertSame(1, $this->countNodes($finished, '//*[contains(concat(" ", @class, " "), " btn--primary ")]'), 'Run for Real stays the one primary button.');
+
+        self::assertSame(0, $this->countNodes($this->render('running', true, cancelRequested: true), $editOptions), 'A dry run being stopped offers Edit Options.');
+        self::assertSame(0, $this->countNodes($this->render('completed'), $editOptions), 'A real run offers Edit Options.');
+        self::assertSame(0, $this->countNodes($this->render('completed', true, dialogStartsTask: false), $editOptions), 'A dry run of a task Run Task cannot start offers Edit Options.');
+    }
+
     /** Counts the matching elements after checking that the XPath is valid. */
     private function countNodes(DOMXPath $xpath, string $selector): int
     {
@@ -243,7 +274,7 @@ final class TaskMonitorFooterViewTest extends TestCase
      * @param list<int> $retryIds
      * @param list<int> $realRunIds
      */
-    private function render(string $status, bool $dryRun = false, TaskMonitorMode $mode = TaskMonitorMode::Files, array $counts = [], bool $cancelRequested = false, string $exportUrl = '', int $deferred = 0, array $retryIds = [], int $detailedWaits = 0, array $realRunIds = [], bool $retriesDeferredItself = false): DOMXPath
+    private function render(string $status, bool $dryRun = false, TaskMonitorMode $mode = TaskMonitorMode::Files, array $counts = [], bool $cancelRequested = false, string $exportUrl = '', int $deferred = 0, array $retryIds = [], int $detailedWaits = 0, array $realRunIds = [], bool $retriesDeferredItself = false, bool $dialogStartsTask = true): DOMXPath
     {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/task-monitor-footer.php', [
@@ -256,12 +287,13 @@ final class TaskMonitorFooterViewTest extends TestCase
                 'finished_at' => $status === 'completed' ? '2026-09-22 12:06:04' : null,
                 'cancel_requested_at' => $cancelRequested ? '2026-09-22 12:02:00' : null,
                 'result_deferred' => $deferred,
+                'options_json' => json_encode(['dry_run' => $dryRun]),
             ])),
             'retryIds' => $retryIds,
             'realRunIds' => $realRunIds,
             'detailedWaits' => $detailedWaits,
             'retriesDeferredItself' => $retriesDeferredItself,
-            'definition' => ['category' => 'find', 'result_profile' => 'finder'],
+            'definition' => ['category' => 'find', 'result_profile' => 'finder', 'task_picker_eligible' => $dialogStartsTask],
             'mode' => $mode,
             'dryRun' => $dryRun,
             'tabCounts' => $counts,
@@ -272,7 +304,8 @@ final class TaskMonitorFooterViewTest extends TestCase
         ]);
         $document = new DOMDocument();
         $previous = libxml_use_internal_errors(true);
-        $document->loadHTML($html);
+        // The footer is UTF-8, as Edit Options… shows, and loadHTML() reads ISO-8859-1 unless told.
+        $document->loadHTML('<?xml encoding="UTF-8">' . $html);
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
 
