@@ -13,6 +13,7 @@
 
 import {registerActions} from "app/actions";
 import {dom} from "app/dom";
+import {elapsed} from "app/duration-formatter";
 import {applySidePanelPreference, closeTaskMonitorModal, initTaskMonitor} from "app/task-monitor";
 import {initTaskStageMonitor, stopTaskStageMonitor} from "app/task-stage-monitor";
 
@@ -21,14 +22,7 @@ let durationEventHandler = null;
 
 /** The run duration uses the same units as the stage durations. */
 export function formatRunDuration(seconds) {
-    const whole = Math.max(0, Math.floor(seconds));
-    if (whole < 60) {
-        return `${whole}s`;
-    }
-    if (whole < 3600) {
-        return `${Math.floor(whole / 60)}m ${whole % 60}s`;
-    }
-    return `${Math.floor(whole / 3600)}h ${String(Math.floor(whole / 60) % 60).padStart(2, "0")}m`;
+    return elapsed(seconds);
 }
 
 export function stopRunDuration() {

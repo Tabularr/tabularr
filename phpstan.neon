@@ -1643,3 +1643,10 @@ services:
         class: Tests\PHPStan\Rules\CountNounMustUseFormatterRule
         tags:
             - phpstan.rules.rule
+
+    -
+        # No span of time a person reads written by hand in src/ outside DurationFormatter, apart
+        # from the file formats on the rule's list. See CODING_STANDARDS.md "Displaying spans of time".
+        class: Tests\PHPStan\Rules\DurationTextMustUseFormatterRule
+        tags:
+            - phpstan.rules.rule

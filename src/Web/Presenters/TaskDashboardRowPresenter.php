@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\RunSentence;
 use App\Scheduling\ScheduledTaskLauncher;
 use App\Tasks\Execution\History\BlockedFileCounts;
@@ -162,13 +163,8 @@ final class TaskDashboardRowPresenter
         if ($secs === null) {
             return '-';
         }
-        if ($secs < 60) {
-            return $secs . 's';
-        }
-        if ($secs < 3600) {
-            return floor($secs / 60) . 'm ' . ($secs % 60) . 's';
-        }
-        return floor($secs / 3600) . 'h ' . floor(($secs % 3600) / 60) . 'm';
+
+        return DurationFormatter::elapsed($secs);
     }
 
     /**

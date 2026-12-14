@@ -118,8 +118,8 @@ final class SubtitlePreviewPresenterTest extends TestCase
         $withRuntime = $this->present($this->external('.en.srt', SubtitleFormat::Srt), SubtitlePreviewContent::ready($this->cues(), '/a.srt', null, 1));
         $withoutRuntime = $this->present($this->external('.en.srt', SubtitleFormat::Srt), SubtitlePreviewContent::ready($this->cues(), '/a.srt', null, 1), null);
 
-        self::assertSame('0:14:02 to 0:14:09 of 0:51:34', $withRuntime['rangeLabel']);
-        self::assertSame('0:14:02 to 0:14:09', $withoutRuntime['rangeLabel']);
+        self::assertSame('14:02 to 14:09 of 51:34', $withRuntime['rangeLabel']);
+        self::assertSame('14:02 to 14:09', $withoutRuntime['rangeLabel']);
     }
 
     public function testAMovieWithNoEpisodeCodeIsHeadedByItsTitle(): void
@@ -191,7 +191,7 @@ final class SubtitlePreviewPresenterTest extends TestCase
         foreach ([59_999 => '00:00:59,999', 60_000 => '00:01:00,000', 3_599_999 => '00:59:59,999', 3_600_000 => '01:00:00,000'] as $ms => $expected) {
             self::assertSame($expected, SubtitlePreviewPresenter::cueTime($ms));
         }
-        self::assertSame('0:59:59', SubtitlePreviewPresenter::runtimeTime(3_599_000));
+        self::assertSame('59:59', SubtitlePreviewPresenter::runtimeTime(3_599_000));
         self::assertSame('1:00:00', SubtitlePreviewPresenter::runtimeTime(3_600_000));
         self::assertSame('50.0s', SubtitlePreviewPresenter::cueLength(50_000));
     }
@@ -208,10 +208,10 @@ final class SubtitlePreviewPresenterTest extends TestCase
         }
         $view = $this->present($source, SubtitlePreviewContent::ready($this->cues(), null, null, null), 0.0);
         self::assertSame(['kind' => '', 'note' => ''], $view['player']);
-        self::assertSame('0:14:02 to 0:14:09', $view['rangeLabel']);
+        self::assertSame('14:02 to 14:09', $view['rangeLabel']);
         self::assertFalse($view['canShowRaw']);
         self::assertFalse($view['canDownload']);
-        self::assertSame('0:14:02 to 0:14:09 of 0:00:01', $this->present($source, SubtitlePreviewContent::ready($this->cues(), null, null, null), 0.9996)['rangeLabel']);
-        self::assertSame('0:14:02 to 0:14:09 of 0:00:00', $this->present($source, SubtitlePreviewContent::ready($this->cues(), null, null, null), 0.9994)['rangeLabel']);
+        self::assertSame('14:02 to 14:09 of 0:01', $this->present($source, SubtitlePreviewContent::ready($this->cues(), null, null, null), 0.9996)['rangeLabel']);
+        self::assertSame('14:02 to 14:09 of 0:00', $this->present($source, SubtitlePreviewContent::ready($this->cues(), null, null, null), 0.9994)['rangeLabel']);
     }
 }

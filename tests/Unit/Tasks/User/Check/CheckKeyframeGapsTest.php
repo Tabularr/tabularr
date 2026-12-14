@@ -43,7 +43,7 @@ final class CheckKeyframeGapsTest extends TestCase
         self::assertTrue($outcome->matched);
         self::assertSame('Longest keyframe gap 10.4 s, over 5.0 s', $outcome->report?->summary);
         self::assertSame(
-            ['Longest gap starts at 0:00:06', 'Keyframes: 3', 'Keyframe gap limit: 5.0 s'],
+            ['Longest gap starts at 0:06', 'Keyframes: 3', 'Keyframe gap limit: 5.0 s'],
             $this->texts($outcome->report),
         );
         $tags = $outcome->report->details[3] ?? null;
@@ -77,7 +77,7 @@ final class CheckKeyframeGapsTest extends TestCase
         self::assertFalse($outcome->isSkipped());
         self::assertSame('No keyframe gap over 11.0 s', $outcome->report?->summary);
         self::assertSame(
-            ['Longest keyframe gap: 10.4 s', 'Longest gap starts at 0:00:06', 'Keyframes: 3', 'Keyframe gap limit: 11.0 s'],
+            ['Longest keyframe gap: 10.4 s', 'Longest gap starts at 0:06', 'Keyframes: 3', 'Keyframe gap limit: 11.0 s'],
             $this->texts($outcome->report),
         );
     }
@@ -90,7 +90,7 @@ final class CheckKeyframeGapsTest extends TestCase
         ));
 
         self::assertSame('Longest keyframe gap 12.0 s, over 5.0 s', $outcome->report?->summary);
-        self::assertSame('Longest gap starts at 0:00:02', $outcome->report->details[0]->text);
+        self::assertSame('Longest gap starts at 0:02', $outcome->report->details[0]->text);
         self::assertSame([['text' => '2 gaps over 5.0 s', 'title' => '']], $outcome->report->details[3]->items);
     }
 
@@ -242,7 +242,7 @@ final class CheckKeyframeGapsTest extends TestCase
 
         self::assertTrue($outcome->matched);
         self::assertSame('Longest keyframe gap 12.0 s, over 5.0 s', $outcome->report?->summary);
-        self::assertSame('Longest gap starts at 0:00:00', $outcome->report->details[0]->text);
+        self::assertSame('Longest gap starts at 0:00', $outcome->report->details[0]->text);
         self::assertSame('Keyframes: 2', $outcome->report->details[1]->text);
     }
 

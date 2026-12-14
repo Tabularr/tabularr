@@ -23,7 +23,7 @@ use App\Core\Process\WindowsProcessTree;
 use App\Core\Progress\ProgressCount;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
@@ -614,7 +614,7 @@ final class LaneSupervisor
                 // starts them in their place, and each gets a full window of its own.
                 $this->logger->warning(sprintf(
                     'No lane progress for %s. Terminating the running lane(s)%s.',
-                    DurationWords::format((int) SettingsRegistry::SCAN_LANE_STALL_TIMEOUT_SECONDS),
+                    DurationFormatter::words((int) SettingsRegistry::SCAN_LANE_STALL_TIMEOUT_SECONDS),
                     $this->queued === [] ? '' : ', and the queued ones start in their place',
                 ), LogCategory::forClass(self::class));
                 $this->terminateRunning($only);

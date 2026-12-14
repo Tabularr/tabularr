@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Facts;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
-use App\Core\Utils\PlaybackClock;
 
 /**
  * What a row of New Subtitles says about its subtitle: how its cues measure against the video's
@@ -227,12 +227,8 @@ final readonly class SubtitleRowFacts
     private static function gapLabel(array $gaps): string
     {
         $ms = array_sum(array_map(static fn(SubtitleLineGap $gap): int => $gap->lengthMs(), $gaps));
-        if ($ms < 99 * 60_000 + 30_000) {
-            return 'Lines missing ' . AlertSpan::coarse($ms);
-        }
-        $tenths = (int) round($ms / 360_000);
 
-        return 'Lines missing ' . ($tenths % 10 === 0 ? (string) intdiv($tenths, 10) : number_format($tenths / 10, 1)) . ' h';
+        return 'Lines missing ' . DurationFormatter::alertLabelCoarse($ms);
     }
 
     /**
@@ -247,7 +243,7 @@ final readonly class SubtitleRowFacts
         usort($named, static fn(SubtitleLineGap $a, SubtitleLineGap $b): int => $b->lengthMs() <=> $a->lengthMs());
         $named = array_slice($named, 0, self::GAPS_NAMED);
         usort($named, static fn(SubtitleLineGap $a, SubtitleLineGap $b): int => $a->fromMs <=> $b->fromMs);
-        $spans = array_map(static fn(SubtitleLineGap $gap): string => 'from ' . PlaybackClock::format($gap->fromMs / 1000) . ' to ' . PlaybackClock::format($gap->toMs / 1000), $named);
+        $spans = array_map(static fn(SubtitleLineGap $gap): string => 'from ' . DurationFormatter::position($gap->fromMs / 1000) . ' to ' . DurationFormatter::position($gap->toMs / 1000), $named);
         $counts = array_map(static fn(SubtitleLineGap $gap): string => CountFormatter::format($gap->referenceLines), $named);
         $more = count($gaps) - count($named);
         $one = count($named) === 1;

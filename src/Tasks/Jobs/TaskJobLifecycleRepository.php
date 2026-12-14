@@ -28,7 +28,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DisplayUtils;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
@@ -1471,7 +1471,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
                 $finalStatus = JobLifecycle::Failed->value;
                 $message = sprintf(
                     'The task stopped. It wrote nothing for %s, and Tabularr could not confirm that its worker process still runs.',
-                    DurationWords::format(SettingsRegistry::UNCONFIRMED_WORKER_QUIET_SECONDS),
+                    DurationFormatter::words(SettingsRegistry::UNCONFIRMED_WORKER_QUIET_SECONDS),
                 );
                 $eventSentence = "'%s' stopped. Tabularr could not confirm that its worker process still runs.";
             } elseif ($launcherStopped) {

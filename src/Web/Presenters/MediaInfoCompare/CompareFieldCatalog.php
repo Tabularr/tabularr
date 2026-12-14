@@ -7,8 +7,8 @@ namespace App\Web\Presenters\MediaInfoCompare;
 use App\Core\Utils\BitrateFormatter;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\LanguageUtils;
-use App\Core\Utils\PlaybackClock;
 use App\Library\Rename\ArrMediaInfoFormatter;
 use App\MediaInfo\Display\ServiceKind;
 use App\MediaInfo\Models\MediaInfoAudio;
@@ -83,7 +83,7 @@ final class CompareFieldCatalog
 
         return [
             'format' => self::field('Container', $general?->format),
-            'duration' => self::field('Duration', $general?->duration === null ? '' : PlaybackClock::format($general->duration)),
+            'duration' => self::field('Duration', $general?->duration === null ? '' : DurationFormatter::position($general->duration)),
             'overall_bit_rate' => self::field('Overall bit rate', BitrateFormatter::format($general?->overallBitRate)),
             'file_size' => self::field('File size', $size === null || $size <= 0 ? '' : $this->bytes->format($size) . ' (' . CountFormatter::withNoun($size, 'byte', 'bytes') . ')'),
             'title' => self::field('Title', $general?->title),

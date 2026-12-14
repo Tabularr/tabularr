@@ -16,7 +16,7 @@ use App\Core\Process\MediaToolMemory;
 use App\Core\Process\ProcessReadBytes;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\TempPathProvider;
 use App\MediaInfo\MediaInfoParseSpeed;
@@ -288,7 +288,7 @@ final class MediaInfoReadPool
             'Reading %s file(s) with up to %s MediaInfo process(es) at once, %s each.%s',
             CountFormatter::format($queued),
             CountFormatter::format($concurrency),
-            DurationWords::format($deadline),
+            DurationFormatter::words($deadline),
             $pace === null ? '' : ' ' . $pace->summary(),
         ), LogCategory::forClass(self::class));
 
@@ -633,8 +633,8 @@ final class MediaInfoReadPool
             return self::failedPayload($item, sprintf(
                 'MediaInfo was ended by signal %d after %s, before its deadline of %s, such as by the OOM killer.',
                 $signal,
-                DurationWords::measured($now - $read->startedAt),
-                DurationWords::format($deadline),
+                DurationFormatter::measuredWords($now - $read->startedAt),
+                DurationFormatter::words($deadline),
             ));
         }
         $output = $read->output();

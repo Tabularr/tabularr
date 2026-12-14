@@ -20,7 +20,7 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\DeleteReason;
@@ -271,7 +271,7 @@ class SubtitleManagerRequestRunner
             }
         }
         if ($progress === null) {
-            $within = ' within ' . DurationWords::format(SettingsRegistry::SUBTITLE_RESYNC_WAIT_SECONDS) . '. Its sync may still end later, and the next scan reads the subtitle then.';
+            $within = ' within ' . DurationFormatter::words(SettingsRegistry::SUBTITLE_RESYNC_WAIT_SECONDS) . '. Its sync may still end later, and the next scan reads the subtitle then.';
 
             return [SubtitleManagerRequestState::Failed, SubtitleRequestSentence::named($connection->name . ' did not finish the sync' . $within, $name, $connection->name . ' did not finish the sync of ' . $name . $within), null, null, false, false];
         }

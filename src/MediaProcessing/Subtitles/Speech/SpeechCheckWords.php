@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Speech;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
 
@@ -26,10 +27,10 @@ final class SpeechCheckWords
     {
         return match ($check->kind()) {
             SpeechCheckKind::Waiting, SpeechCheckKind::InSync => '',
-            SpeechCheckKind::Late => 'Lines ' . self::short(abs($check->offsetMs())) . ' late',
-            SpeechCheckKind::Early => 'Lines ' . self::short(abs($check->offsetMs())) . ' early',
+            SpeechCheckKind::Late => 'Lines ' . DurationFormatter::alertLabelCoarse($check->offsetMs(), true) . ' late',
+            SpeechCheckKind::Early => 'Lines ' . DurationFormatter::alertLabelCoarse($check->offsetMs(), true) . ' early',
             SpeechCheckKind::Speed => 'Speed ' . ($check->speed()?->label() ?? ''),
-            SpeechCheckKind::Drift => 'Lines drift ' . self::short($check->driftMs()),
+            SpeechCheckKind::Drift => 'Lines drift ' . DurationFormatter::alertLabelCoarse($check->driftMs(), true),
             SpeechCheckKind::Cut => 'Scene not in video',
             SpeechCheckKind::Parts => 'Lines in ' . count($check->parts) . ' parts',
             SpeechCheckKind::Unclear => 'No sync found',
@@ -197,12 +198,6 @@ final class SpeechCheckWords
     public static function audio(SpeechCheck $check): string
     {
         return $check->audioLanguage === '' ? 'the audio' : 'the ' . $check->audioLanguage . ' audio';
-    }
-
-    /** A length as a label holds it: tenths of a second under a minute, and whole minutes from a minute up. */
-    public static function short(int $ms): string
-    {
-        return $ms < 60_000 ? self::trimmed($ms / 1000) . ' s' : (int) round($ms / 60_000) . ' min';
     }
 
     /** A length as a sentence says it, such as "2.3 seconds" or "3 minutes 3 seconds". */

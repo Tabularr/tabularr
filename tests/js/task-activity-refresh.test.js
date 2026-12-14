@@ -783,12 +783,12 @@ describe('running card elapsed time', () => {
         vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
         vi.advanceTimersByTime(1000);
 
-        expect(elapsed()).toBe('2h 3m elapsed');
+        expect(elapsed()).toBe('2h 03m elapsed');
     });
 
     it('writes the time as the server does, in seconds, then minutes and seconds, then hours and minutes', () => {
         expect([59, 60, 3599, 3600, 7322].map((seconds) => elapsedLabel(seconds * 1000))).toEqual([
-            '59s elapsed', '1m 0s elapsed', '59m 59s elapsed', '1h 0m elapsed', '2h 2m elapsed',
+            '59s elapsed', '1m 0s elapsed', '59m 59s elapsed', '1h 00m elapsed', '2h 02m elapsed',
         ]);
     });
 });

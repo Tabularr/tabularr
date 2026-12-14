@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Facts;
 
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
@@ -204,10 +204,10 @@ final readonly class SubtitleComparison
             return 'Lines up';
         }
         $way = $match->offsetMs < 0 ? ' late' : ' early';
-        $label = 'Runs ' . AlertSpan::of($match->offsetMs, true) . $way;
+        $label = 'Runs ' . DurationFormatter::alertLabel($match->offsetMs, true) . $way;
 
         // Minutes and seconds with "early" run a character past a label's room, so that label keeps the minutes.
-        return strlen($label) <= 20 ? $label : 'Runs ' . AlertSpan::coarse($match->offsetMs, true) . $way;
+        return strlen($label) <= 20 ? $label : 'Runs ' . DurationFormatter::alertLabelCoarse($match->offsetMs, true) . $way;
     }
 
     /**
@@ -248,7 +248,7 @@ final readonly class SubtitleComparison
     {
         $tenths = (int) round(abs($ms) / 100);
         if ($tenths >= 600) {
-            return DurationWords::format((int) round($tenths / 10));
+            return DurationFormatter::words((int) round($tenths / 10));
         }
         if ($tenths === 10) {
             return '1 second';

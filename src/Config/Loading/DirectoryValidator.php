@@ -23,7 +23,7 @@ use App\Core\Logging\BootError;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\SettingsPath;
@@ -371,7 +371,7 @@ final class DirectoryValidator
             BootError::log(sprintf(
                 'This start skipped checking %s, because the process that asks whether they answer did not start within %s.',
                 implode(', ', $answers->unchecked),
-                DurationWords::measured($patience),
+                DurationFormatter::measuredWords($patience),
             ), $scriptName, 'NOTICE');
 
             return array_fill_keys($answers->unchecked, true);
@@ -387,7 +387,7 @@ final class DirectoryValidator
         $message = sprintf(
             '%s did not answer within %s, so this start skipped checking it.',
             $first,
-            DurationWords::measured(SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS),
+            DurationFormatter::measuredWords(SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS),
         );
         if ($silent !== []) {
             $message .= sprintf(

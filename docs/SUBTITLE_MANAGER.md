@@ -1213,7 +1213,7 @@ lost row is read again.
 Each fact has a `label`, a few words the row shows, such as "Ends 41 min late" or
 "Ads found", and a `sentence`, the whole sentence with its count and an example, which the
 label's tooltip shows on the row and in Edit Subtitles' strip. A label follows CODING_STANDARDS
-"Alert labels", which `NewSubtitleAlertLabelRuleTest` holds, and `AlertSpan` writes the spans
+"Alert labels", which `NewSubtitleAlertLabelRuleTest` holds, and `DurationFormatter::alertLabel()` writes the spans
 short enough for it. `warns` asks for a look, which the page draws in the warning
 color, and `pending` says Tabularr has not measured it yet, which the page draws muted. `kind` is
 `not_read`, `clean`, `check:` with a `SubtitleContentCheck` value, `compare`, `language`, or a `SubtitleTimingKind` value, and `speed` is the Basic Sync speed a frame

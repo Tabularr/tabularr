@@ -17,7 +17,7 @@ use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SystemMonotonicClock;
@@ -721,7 +721,7 @@ class FileSearch
         $this->waits[$root] = ($this->waits[$root] ?? 0.0) + $pause;
         $this->logger->notice(sprintf(
             'The walk waited %s for %s to answer, and went on once it did.',
-            DurationWords::format((int) round($pause)),
+            DurationFormatter::words((int) round($pause)),
             $root,
         ), LogChannel::LIBRARY_SCAN);
     }

@@ -18,6 +18,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
@@ -883,7 +884,7 @@ class FixAudioDelay extends AbstractBatchProcessor
             $added = $outputLength - $sourceLength;
             if ($added < $delay / 2) {
                 return Result::commandFailure(
-                    "The output lost an audio track's delay\n" . 'Audio track ' . ($index + 1) . ': ' . round($added, 3) . ' s added, delay ' . round($delay, 3) . ' s',
+                    "The output lost an audio track's delay\n" . 'Audio track ' . ($index + 1) . ': ' . DurationFormatter::preciseSeconds($added) . ' added, delay ' . DurationFormatter::preciseSeconds($delay),
                 );
             }
         }

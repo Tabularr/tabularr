@@ -8,10 +8,10 @@ use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
-use App\Core\Utils\PlaybackClock;
 use App\Library\Extensions\FileTypeService;
 use App\MediaInfo\Compare\TrackIdentity;
 use App\MediaInfo\Compare\TrackPairing;
@@ -209,8 +209,8 @@ final class StagedChangesPresenter
                 && abs($before->durationSeconds - $after->durationSeconds) > 1.0) {
                 $rows['duration'] = self::line(
                     'Length',
-                    from: PlaybackClock::format($before->durationSeconds),
-                    to: PlaybackClock::format($after->durationSeconds),
+                    from: DurationFormatter::position($before->durationSeconds),
+                    to: DurationFormatter::position($after->durationSeconds),
                 );
             }
 

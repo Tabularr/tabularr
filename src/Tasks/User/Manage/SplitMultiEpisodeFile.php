@@ -16,8 +16,8 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
-use App\Core\Utils\PlaybackClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Cleanup\TrashPathProvider;
@@ -403,8 +403,8 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             return ItemResult::skippedFile(TaskSkip::of(
                 self::CUTS_TOO_CLOSE,
                 gap: self::gapSeconds($crowded[1] - $crowded[0]),
-                first: PlaybackClock::formatTenths($crowded[0]),
-                second: PlaybackClock::formatTenths($crowded[1]),
+                first: DurationFormatter::positionTenths($crowded[0]),
+                second: DurationFormatter::positionTenths($crowded[1]),
             ), $filePath);
         }
 
@@ -413,7 +413,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         // file's row why an unsure or unconfirmed cut is where it is.
         $unconfirmedNote = null;
         if ($plan->unconfirmed !== []) {
-            $times = ListWords::joined(array_map(PlaybackClock::format(...), array_values($plan->unconfirmed)));
+            $times = ListWords::joined(array_map(DurationFormatter::position(...), array_values($plan->unconfirmed)));
             $share = self::evenShare($episodeCount, count($plan->unconfirmed));
             if (!$this->allowsUnconfirmedCuts()) {
                 return ItemResult::skippedFile(
@@ -872,9 +872,9 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
                 if ($bestDist > $window * self::UNSURE_CUT_WINDOW_SHARE) {
                     $doubts[$index] = sprintf(
                         'The black screen for the cut at %s is %s from where the cut was expected, at %s.',
-                        PlaybackClock::format((float) $best),
-                        PlaybackClock::format($bestDist),
-                        PlaybackClock::format($target),
+                        DurationFormatter::position((float) $best),
+                        DurationFormatter::position($bestDist),
+                        DurationFormatter::position($target),
                     );
                 }
                 continue;
@@ -894,8 +894,8 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
                 ));
                 $doubts[$index] = sprintf(
                     'No black screen near %s, so the cut is at the chapter mark at %s.',
-                    PlaybackClock::format($fractions[$index]),
-                    PlaybackClock::format($chapter),
+                    DurationFormatter::position($fractions[$index]),
+                    DurationFormatter::position($chapter),
                 );
                 continue;
             }

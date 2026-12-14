@@ -10,7 +10,7 @@ use App\Core\AppVersion;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\RunSentence;
 use App\Core\Utils\TitleYear;
@@ -388,7 +388,7 @@ final class ChatNotificationFacts
 
         return [
             'kind'    => self::kind($title)?->titleLabel() ?? '',
-            'runtime' => $seconds !== null && $seconds >= 60 ? CountFormatter::format((int) round($seconds / 60)) . ' min' : '',
+            'runtime' => $seconds !== null && $seconds >= 60 ? DurationFormatter::runtime($seconds) : '',
             'rated'   => Cast::toString($title['certification'] ?? ''),
             'genres'  => implode(', ', Cast::toStringList($title['genres'] ?? null)),
             'ratings' => implode(', ', $scores),
@@ -479,7 +479,7 @@ final class ChatNotificationFacts
             return '';
         }
 
-        return $finished === $started ? 'Under 1 second' : DurationWords::format($finished - $started);
+        return $finished === $started ? 'Under 1 second' : DurationFormatter::words($finished - $started);
     }
 
     /**

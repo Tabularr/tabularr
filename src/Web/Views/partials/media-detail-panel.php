@@ -6,6 +6,7 @@ use App\Config\Model\MetadataSource;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Library\Merge\MetadataSourceCounts;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerCalendarDay;
@@ -116,15 +117,7 @@ $formatBytes = $byteFormatter !== null
 require __DIR__ . '/_path-display.php';
 /** @var callable(string): string $showPath */
 
-$formatDuration = static function (float $seconds): string {
-    if ($seconds <= 0) return '';
-    $totalMinutes = (int) round($seconds / 60);
-    $hours = intdiv($totalMinutes, 60);
-    $mins = $totalMinutes % 60;
-    if ($hours > 0 && $mins > 0) return $hours . 'h ' . $mins . 'm';
-    if ($hours > 0) return $hours . 'h';
-    return $mins . 'm';
-};
+$formatDuration = DurationFormatter::runtime(...);
 
 $rating = TitleSources::rating(...);
 $percent = static function (mixed $value) use ($rating): string {

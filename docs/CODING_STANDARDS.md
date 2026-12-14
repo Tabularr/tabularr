@@ -90,6 +90,7 @@ These rules hold for every change.
 - [Tabularr draws its own menus](#tabularr-draws-its-own-menus)
 - [The page stays where the person left it](#the-page-stays-where-the-person-left-it)
 - [Displaying dates & times — `DateFormatter` is the single authority](#displaying-dates--times--dateformatter-is-the-single-authority)
+- [Displaying spans of time — `DurationFormatter` is the single authority](#displaying-spans-of-time--durationformatter-is-the-single-authority)
 - [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
 - [Video resolutions — `VideoResolution` is the single authority](#video-resolutions--videoresolution-is-the-single-authority)
 - [Connections in use — `ConnectionInUseSql` is the single authority](#connections-in-use--connectioninusesql-is-the-single-authority)
@@ -1156,11 +1157,41 @@ A call site names its intent rather than a format:
 
 - Never `date()`/`gmdate()`/`strftime()` or hand-rolled "N minutes ago" in `App\Web\Views` /
   `App\Web\Presenters`; never echo a raw DB datetime. Enforced: `DateDisplayMustUseFormatterRule`.
-- A duration or an ETA is a span rather than a date, and bypasses DateFormatter.
+- A duration or an ETA is a span rather than a date, and goes through `DurationFormatter`,
+  which [Displaying spans of time](#displaying-spans-of-time--durationformatter-is-the-single-authority) covers.
 - JS never formats an event timestamp, because a date arrives pre-rendered in an HTMX
   fragment.
 - Machine-facing output (JSON APIs, exports, filenames) uses explicit UTC (`gmdate(DATE_ATOM)`)
   and is out of scope.
+
+---
+
+## Displaying spans of time — `DurationFormatter` is the single authority
+
+Every span of time a person reads goes through `App\Core\Utils\DurationFormatter` on the server
+and `app/duration-formatter` in the browser, which write the same text for the same span. Both
+test suites read `tests/Fixtures/duration-formats.json`. A call site names the kind of span
+rather than a format:
+
+- `elapsed()` and `elapsedMs()` for how long a run or a stage took, as "45s", "3m 7s", or
+  "1h 05m", and `remaining()` for the rough time a run has left, as "~3m left".
+- `runtime()` for the length of a movie or an episode, as "57m", "2h", or "1h 02m".
+- `position()` and `positionTenths()` for a place in a media file as a player shows it, as
+  "22:31" or "1:02:03". `PlaybackClock`, which script tasks call, writes through it.
+- `styled()` for a media table column's own style, such as the Duration column's HH:MM:SS.
+- `alertLabel()` and `alertLabelCoarse()` for a span in an alert label of New Subtitles.
+- `words()`, `measuredWords()`, and `waitingWords()` for a span in a sentence or a log line, as
+  "1 minute 10 seconds".
+
+The minutes after an hour always have two digits, because a span that long stands in rows a
+person compares, and "1h 4m" next to "1h 12m" misreads at a glance.
+
+- No clock `sprintf` pattern and no unit after arithmetic on 60 or 3600 in `src/` outside
+  `DurationFormatter`. A time a file format dictates, such as a subtitle cue's `00:01:02,345` or a
+  chapter's `00:01:02.000000000`, and a time of the day are their own, and the rule lists each
+  class that writes one. Enforced: `DurationTextMustUseFormatterRule`, and in JavaScript
+  `tests/js/duration-ownership.test.js`.
+- `DateFormatter` keeps the ages of instants, such as "5 minutes ago" and the compact "5h".
 
 ---
 
@@ -3224,7 +3255,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (74 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (75 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3302,6 +3333,7 @@ other in both directions, plus the count above.
 | `RequestInputMustUseRequestJsonRule` | JSON read from a request is decoded only by `RequestJson`, under the limits of a request body, wherever the value is handed |
 | `TaskKeyMustNotBeSpelledRule` | No issued task key in a string in `src/` or `bin/` outside its `#[Task]`, system `TaskDefinition`, or media server descriptor, apart from the migration steps and the schema |
 | `ScanWorkStaysInsideItsPathsRule` | Scan code hands a media server, a media manager, a metadata provider, or the change feed only the scan's `ScanFence` or the `ScanPaths` it selected, never plain paths, and only scan code builds a fence over selected paths |
+| `DurationTextMustUseFormatterRule` | No clock pattern or unit after time arithmetic in `src/` outside `DurationFormatter`, apart from the file formats on its list |
 | `CountNounMustUseFormatterRule` | No ternary in `src/` chooses a noun's singular or plural by a count of 1 outside `CountFormatter` |
 | `ConnectionInUseMustUseAuthorityRule` | No SQL in `App\` spells whether a connection is in use or can be asked outside `ConnectionInUseSql`, apart from the migration steps |
 | `ScriptTaskApiOnlyRule` | A file in a listed folder, starting with `examples/script-tasks`, names only PHP built-ins, classes marked `#[ScriptTaskApi]`, and classes in its own folder |

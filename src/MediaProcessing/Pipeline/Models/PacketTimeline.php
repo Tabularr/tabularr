@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Pipeline\Models;
 
-use App\Core\Utils\PlaybackClock;
+use App\Core\Utils\DurationFormatter;
+
 
 /**
  * A container's stated duration, the worst timestamp break in its video and audio tracks, and
@@ -113,8 +114,8 @@ final readonly class PacketTimeline
             '%s stream %d ends at %s of %s.',
             ucfirst($types[$shortest]),
             $shortest,
-            PlaybackClock::format($ends[$shortest]),
-            PlaybackClock::format($duration),
+            DurationFormatter::position($ends[$shortest]),
+            DurationFormatter::position($duration),
         );
     }
 
@@ -149,7 +150,7 @@ final readonly class PacketTimeline
             $chosenStream,
             $chosen['back'] ? 'jump back' : 'skip',
             $chosen['size'],
-            PlaybackClock::format($chosen['at']),
+            DurationFormatter::position($chosen['at']),
         );
     }
 }

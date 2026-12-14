@@ -8,7 +8,7 @@ use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -248,7 +248,7 @@ final readonly class ScanChangeAbsorber
     /** Seconds as the log line says them, as in `4.2 seconds`. */
     private static function seconds(float $seconds): string
     {
-        return DurationWords::measured($seconds);
+        return DurationFormatter::measuredWords($seconds);
     }
 
     private static function countOrNone(int $count): string

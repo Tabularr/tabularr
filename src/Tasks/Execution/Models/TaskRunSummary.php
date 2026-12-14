@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution\Models;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Library\FileUse\FileUseCause;
 use App\Tasks\Batch\Models\ProcessState;
@@ -391,7 +392,7 @@ final readonly class TaskRunSummary implements TaskOutcome
     public function countsMessage(): string
     {
         if ($this->runTimeLimitReachedSeconds > 0) {
-            return 'Stopped after ' . \App\Core\Utils\DurationWords::format($this->runTimeLimitReachedSeconds)
+            return 'Stopped after ' . \App\Core\Utils\DurationFormatter::words($this->runTimeLimitReachedSeconds)
                 . ', the time limit per run, with ' . CountFormatter::format($this->evaluated) . ' of ' . CountFormatter::format($this->total) . ' files done.';
         }
         // First, and unconditionally: a task that worked out its own sentence has said
