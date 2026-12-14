@@ -91,6 +91,8 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: the default a saved run held before schema step 306, a fact about databases written before it that the step reads, not a value anyone tunes.',
         'Core/Database/Migration/Steps/V306AudioLanguagesKeepDefault.php::NEW_DEFAULT'
             => 'STAY: the default schema step 306 writes in place of the old one, which stays as it was when the step shipped, whatever default the task has later, so it is not a value anyone tunes.',
+        'Core/Database/Migration/Steps/V324TaskDefaultsMatchTheirNames.php::OLD_DEFAULTS'
+            => 'STAY: the defaults saved runs of seven tasks held before schema step 324, a fact about databases written before it that the step reads, not a value anyone tunes.',
         'Core/Lifecycle/ServerProcessMemo.php::STALE_SECONDS'
             => 'STAY: how old a stopped php -S development server\'s memo file must be before the next one deletes it, which only keeps that temp folder from growing and runs on no install, so it is not a value anyone tunes.',
         'Web/Setup/SetupWebhookJobs.php::STALE_SECONDS'

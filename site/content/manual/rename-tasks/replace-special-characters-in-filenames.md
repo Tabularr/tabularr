@@ -62,7 +62,7 @@ The default is `_`. Leave it blank to delete each symbol instead. A character no
 
 ### Replace Accented Letters
 
-The option is off by default and sits in the *Advanced* section, because an accented letter is a letter of the title, not a special character. Turn it on for a player or a share that cannot show accented letters.
+The option is off by default and sits in the *Advanced* section, because an accented letter is a letter of the title, not a special character. Turn it on for a player or a share that cannot show accented letters, and `Amélie (2001) – Director’s Cut.mkv` becomes `Amelie (2001) - Director's Cut.mkv`.
 
 ### Extra Characters to Replace
 
@@ -108,12 +108,12 @@ The task renames the video first and its subtitles, NFO file, and pictures after
 
 ## Examples
 
-Each example is the name the task gives a file with the task's defaults, and the last column the name with *Replace Accented Letters* on.
+Each example is the name the task gives a file with the task's defaults.
 
-| Before | After | With accents replaced |
-|---|---|---|
-| `Pokémon Horizons (2023) - S01E01 - Liko’s Pendant ★ [WEBDL-1080p].mkv` | `Pokémon Horizons (2023) - S01E01 - Liko's Pendant _ [WEBDL-1080p].mkv` | `Pokemon Horizons (2023) - S01E01 - Liko's Pendant _ [WEBDL-1080p].mkv` |
-| `Amélie (2001) – Director’s Cut.mkv` | `Amélie (2001) - Director's Cut.mkv` | `Amelie (2001) - Director's Cut.mkv` |
+| Before | After |
+|---|---|
+| `Pokémon Horizons (2023) - S01E01 - Liko’s Pendant ★ [WEBDL-1080p].mkv` | `Pokémon Horizons (2023) - S01E01 - Liko's Pendant _ [WEBDL-1080p].mkv` |
+| `Amélie (2001) – Director’s Cut.mkv` | `Amélie (2001) - Director's Cut.mkv` |
 | `K-On!! ♪ Live House….mkv` | `K-On!! _ Live House....mkv` |
 | `Ke$ha  Live.mkv` | `Ke_ha Live.mkv` |
 | `Clean Name (2020).mkv` | Unchanged: The name has no character to replace |
