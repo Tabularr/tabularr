@@ -535,6 +535,22 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame('No order has every file at the same episode number. In the closest, TMDB Aired, 2 files are at another number.', (string) $short->reason());
     }
 
+    /**
+     * Choose Episodes and Rename lists the episodes of the order Tabularr numbers the series by, which
+     * Rename Files to Episode Order renames by. Each provider's line marks the order it is set to, so
+     * that is the line Tabularr's icon stands on, TVDB's here, and never simply the first marked line.
+     */
+    public function testTheNumberingLineIsTheOneTabularrsIconStandsOn(): void
+    {
+        $tmdb = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 9], null, true);
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 9], null, true);
+        $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Fits, [1 => 9], [$tmdb, $tvdb], '', '', '', true,
+            usedBy: [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TVDB Aired.', 1)]);
+
+        self::assertSame($tvdb, $row->numberingLine());
+        self::assertNull((new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Fits, [1 => 9], [$tmdb, $tvdb], '', '', '', true))->numberingLine());
+    }
+
     private static function server(string $type, int $another, int $unmatched): EpisodeServerShows
     {
         return new EpisodeServerShows(1, $type . ' Main', strtolower($type), 187, $another, $unmatched, $type === 'Plex', $type);

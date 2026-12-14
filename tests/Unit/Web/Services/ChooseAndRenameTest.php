@@ -87,7 +87,7 @@ final class ChooseAndRenameTest extends TestCase
         $text = $options[RenameToEpisodeOrder::CHOSEN_PARTS] ?? '';
         self::assertIsString($text);
         self::assertSame([[701, 702]], ChosenEpisodes::fromText($text)->parts, 'part 1 is the file on the episode, by its library id');
-        self::assertSame([[52, ['e3']]], $this->answered, 'the choice is kept where Choose Episodes keeps it');
+        self::assertSame([[51, ['e3']], [52, ['e3']]], $this->answered, 'both parts are kept where Choose Episodes keeps them, so the part on the episode keeps it');
         self::assertStringContainsString('named as its parts', $started->getValue()->sentence);
         self::assertFalse($started->getValue()->warns);
     }

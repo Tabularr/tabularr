@@ -172,6 +172,18 @@ final readonly class EpisodeOrderReviewRow
     }
 
     /**
+     * The order Tabularr numbers the series by, the line Tabularr's icon in the Used By column stands
+     * on, or null where it stands on none. Each provider's line marks the order that provider is set
+     * to, so the first such line can be TMDB's while Tabularr numbers the series by TVDB's.
+     */
+    public function numberingLine(): ?EpisodeOrderLine
+    {
+        $tabularr = array_find($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->logo === EpisodeOrderUser::TABULARR);
+
+        return $tabularr?->line === null ? null : $this->lines[$tabularr->line] ?? null;
+    }
+
+    /**
      * The sentence that warns of the next episode, where a media server will not match it by the
      * number it airs as, or ''. It names only the servers that show the series in the order
      * Tabularr uses, the order the sentence speaks of, because a server that shows the series in

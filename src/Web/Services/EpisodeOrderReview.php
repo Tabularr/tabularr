@@ -932,7 +932,8 @@ class EpisodeOrderReview
             return $row;
         }
         $found = $row->getValue();
-        $line = $found === null ? null : array_find($found->lines, static fn(EpisodeOrderLine $line): bool => $line->inUse);
+        // The order Rename Files to Episode Order renames by, which may be TVDB's while TMDB's line is set too.
+        $line = $found?->numberingLine();
         if ($line === null) {
             return Result::successWithArray(['service' => '', 'value' => '', 'label' => '', 'files' => [], 'episodes' => []], 'Tabularr numbers the series by no order.', LogLevel::Debug);
         }

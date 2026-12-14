@@ -215,7 +215,14 @@ readonly class ChooseAndRename
             return $choices;
         }
         $service = $choices->getValue()['service'];
-        foreach ($dialog->moving() as $file) {
+        // Every part is answered, also the one on its episode already, because a person's answer for
+        // the other part takes the episode from a match that is not a person's, which would leave
+        // that file with no episode.
+        $answering = [];
+        foreach ([...array_merge([], ...$sharing), ...$dialog->moving()] as $file) {
+            $answering[$file->id] ??= $file;
+        }
+        foreach ($answering as $file) {
             $answered = $this->orders->answer($titleId, $file->id, $service, [$file->chosen])->log($this->resultHandler, __METHOD__);
             if ($answered->isFailure()) {
                 return $answered;

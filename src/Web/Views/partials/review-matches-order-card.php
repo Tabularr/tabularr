@@ -154,11 +154,11 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                 <button type="button" class="btn btn--sm" data-row-action="choose" hx-get="/partials/title/<?= (int) $row->titleId ?>/choose-episodes?<?= ViewEscape::escape(http_build_query(['entries' => implode(',', $row->toChoose)], '', '&', PHP_QUERY_RFC3986)) ?>"
                         hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Opens the files Sonarr does not manage whose episode Tabularr is not sure of">Choose Episodes…</button>
             <?php endif; ?>
-            <?php if ($row->managedBy === '' && $row->namedOtherwise === 0 && $row->lines !== [] && $row->onDisk !== []): ?>
+            <?php $renamesInTabularr = $row->managedBy === '' && $row->namedOtherwise === 0 && $row->lines !== [] && $row->onDisk !== []; ?>
+            <?php if ($renamesInTabularr): ?>
                 <?php // A series no media manager manages is renamed by Tabularr, so the dialog stands beside Compare Episodes whichever order the card is open on.?>
                 <button type="button" class="btn btn--sm" data-row-action="choose-and-rename" hx-get="/partials/title/<?= (int) $row->titleId ?>/choose-and-rename"
                         hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Renames each file to the episode you choose">Choose Episodes and Rename…</button>
-                <span class="pm-reach__status" data-choose-and-rename-status></span>
             <?php endif; ?>
             <?php if ($row->canFetchOrders): ?>
                 <button type="button" class="btn btn--sm btn--holds-press" data-row-action="fetch-orders" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/fetch"
@@ -173,6 +173,10 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <?php endif; ?>
         </div>
     </header>
+    <?php if ($renamesInTabularr): ?>
+        <?php // What the dialog queued stands on a line of its own under the title, because beside the buttons a sentence leaves the title no room.?>
+        <div class="pm-reach__status" data-choose-and-rename-status></div>
+    <?php endif; ?>
     <?php if ((string) $reason !== '' || $wrongOnServers !== []): ?>
         <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-card-reason' => true]) ?>
             <span><?= $reason->namedHtml() ?><?php foreach ($wrongOnServers as $serverWrong): ?><?= (string) $reason !== '' || $serverWrong !== $wrongOnServers[0] ? ' ' : '' ?><span data-card-wrong><?= $wrongButton($serverWrong['text'], $serverWrong['connection'], $serverWrong['type'], $serverWrong['applying'] ?? false) ?></span>.<?php endforeach; ?></span>
