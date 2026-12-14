@@ -47,6 +47,21 @@ The task monitor marks the run *Dry run* and says that files stay unchanged. Whe
 
 The run stays on the {page:Tasks} with the same *Dry run* badge, so you can open its list again later.
 
+## Change an option and try again
+
+When the list shows something you did not want, press *Edit Options…* at the foot of the task monitor. It opens *Run Task* on the same task, with the dry run's options, files, and folders, and *Dry Run* on. Change an option and press *Dry Run & Monitor* to see the new list.
+
+The new dry run gets its own row on the {page:Tasks} and its own *Run for Real*. The first dry run stays as it was, so you can compare the two lists.
+
+*Run Task* opens on the page you are on, and closing it without starting a run takes you back to the task monitor. A few things to know:
+
+- A dry run that a schedule, a trigger, or a script started has *Edit Options…* too, and the new run is yours.
+- A file or folder that is gone since the dry run is left out, and *Run Task* says how many.
+- A file or folder on a drive or network share that does not answer is left out too, and *Run Task* says so. Open *Edit Options…* again once the share is back.
+- *Reset All* there returns the options to the task's defaults but keeps *Dry Run* on.
+- For {task:c89a360c}, the presets the dry run used are chosen again. When one of them was changed or deleted since, *Run Task* says so and leaves it out.
+- While the dry run still waits or works, the new run stops it when it starts, and *Run Task* says so first.
+
 ## Run it for real
 
 *Run for Real* at the foot of the task monitor starts the same task over the same files and folders, with the same options and the dry run turned off. It asks once, because this run changes files.

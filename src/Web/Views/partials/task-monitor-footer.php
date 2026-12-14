@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Tasks\Execution\EditDryRunOptions;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskResultProfile;
@@ -28,6 +29,11 @@ use App\Web\Presenters\ViewEscape;
  * and Read Detailed MediaInfo and Run Again, which a run that left files out because they wait
  * for their Detailed MediaInfo offers, stay quiet and come first, because reading why a file
  * failed comes before running it again, and View Log is a quiet icon.
+ *
+ * Edit Options… is quiet too and follows them. A dry run of a task Run Task starts offers it
+ * while the dry run waits, works, or has ended, and it opens Run Task on the dry run's options,
+ * files, and scope in place, so a person changes an option and starts a new dry run. It is not
+ * offered while the dry run is being stopped.
  *
  * Once a later task retries the run, Open Task opens the newest retry in place of every retry
  * button, so the footer never offers the same retry twice, and a file left after that retry is
@@ -82,6 +88,8 @@ $footerRealRunIn = $dryRun && in_array($footerStatus, ['canceled', 'completed', 
     ? Cast::toInt(reset($footerRealRunIds) ?: 0) : 0;
 // A dry run that waits or works runs for real once it is stopped, and one asked to stop is left alone.
 $footerRealWhileWorking = $dryRun && $footerActive && $footerStatus !== 'cancel_requested';
+// Edit Options, which opens Run Task on the dry run's options, files, and scope.
+$footerEditOptions = $job !== null && EditDryRunOptions::isOffered($job, (bool) ($definition['task_picker_eligible'] ?? false));
 // The files the run left out because they wait for their Detailed MediaInfo.
 $footerDetailedWaits = Cast::toInt($detailedWaits ?? 0);
 $footerStaged = Cast::toInt($tabCounts[TaskMonitorTab::Staged->value] ?? 0);
@@ -166,6 +174,11 @@ $footerNext = match (true) {
                     hx-swap="none" hx-disabled-elt="this"
                     data-hx-after-request="task-monitor.retried">
                 <?= Icon::ReadDetailedAndRetry->html() ?> Read Detailed MediaInfo and Run Again
+            </button>
+        <?php endif; ?>
+        <?php if ($footerEditOptions): ?>
+            <button class="btn btn--ghost" type="button" data-action="task-monitor.edit-options" data-job-id="<?= $jobId ?>">
+                <?= Icon::Options->html() ?> Edit Options…
             </button>
         <?php endif; ?>
         <?php if ($footerHasResults): ?>

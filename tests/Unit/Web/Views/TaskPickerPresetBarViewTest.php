@@ -28,6 +28,7 @@ final class TaskPickerPresetBarViewTest extends TestCase
         $options = json_decode(html_entity_decode($match[1] ?? '', ENT_QUOTES), true, flags: JSON_THROW_ON_ERROR);
         self::assertSame([
             'orderable'   => true,
+            'values'      => [],
             'label'       => 'Active track presets',
             'placeholder' => 'Choose a preset…',
             'source'      => [
@@ -41,6 +42,23 @@ final class TaskPickerPresetBarViewTest extends TestCase
         ], $options);
         self::assertStringNotContainsString('tpol', $html);
         self::assertStringNotContainsString('<datalist', $html);
+    }
+
+    /**
+     * Edit Options opens Edit Tracks' bar with the presets the dry run used chosen, in the dry
+     * run's order, and leaves out an id the task has no preset for.
+     */
+    public function testEditTracksOpensWithTheChosenPresetsInTheirOrder(): void
+    {
+        $html = $this->render(TaskKeys::of(EditTracks::class), [
+            ['id' => 3, 'preset_name' => 'Anime'],
+            ['id' => 7, 'preset_name' => 'Movies'],
+        ], selectedPresetIds: [7, 12, 3]);
+
+        self::assertSame(1, preg_match('/data-token-field="([^"]*)"/', $html, $match));
+        $options = json_decode(html_entity_decode($match[1] ?? '', ENT_QUOTES), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($options);
+        self::assertSame(['7', '3'], $options['values']);
     }
 
     /**
@@ -168,8 +186,9 @@ final class TaskPickerPresetBarViewTest extends TestCase
     /**
      * @param list<array{id: int, preset_name: string, is_built_in?: bool}> $presets
      * @param list<array<string, string>> $menuOptions
+     * @param list<int> $selectedPresetIds
      */
-    private function render(string $taskKey, array $presets, ?int $selectedPresetId = null, array $menuOptions = []): string
+    private function render(string $taskKey, array $presets, ?int $selectedPresetId = null, array $menuOptions = [], array $selectedPresetIds = []): string
     {
         $isEditTracks = $taskKey === TaskKeys::of(EditTracks::class);
         $csrfToken = 'token';

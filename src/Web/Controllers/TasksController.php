@@ -21,6 +21,7 @@ use App\Realtime\Mercure\Events\TaskJobsMutatedEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Execution\EditDryRunOptions;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\TaskFirstScanGate;
 use App\Tasks\Execution\TaskHandler;
@@ -75,6 +76,7 @@ class TasksController
         private readonly ExportedViewFiles    $exportedViewFiles,
         private readonly MediaFileRepository  $mediaFileRepository,
         private readonly ViewCsvFileSweeper   $viewCsvFileSweeper,
+        private readonly EditDryRunOptions    $editDryRunOptions,
     ) {}
 
     public function dashboard(Request $request): Response
@@ -758,6 +760,59 @@ class TasksController
         /** @var array<string, mixed> $value */
         $value = $result->getValue();
         return ApiResponder::ok($value);
+    }
+
+    /**
+     * GET /ui/tasks/{id}/edit-options answers what Edit Options opens the Run Task dialog with
+     * for a dry run: its task, options, files and folders, and the lines the dialog shows.
+     */
+    public function editOptions(Request $request): Response
+    {
+        $id = $request->getRouteId() ?? 0;
+        $result = $this->editDryRunOptions->form($id)->asAnswer()->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            return ApiResponder::error(ReaderMessage::of($result), $result->isFileNotFoundFailure() ? 404 : 400, 'task_edit_refused');
+        }
+
+        return ApiResponder::ok($result->getValue());
+    }
+
+    /**
+     * POST /ui/tasks/{id}/edit-options starts the run Edit Options launches from a dry run, with
+     * the options the dialog posts, and for Edit Tracks the presets it chose. A library whose first
+     * scan has not finished answers with a notice first, as a launch from Run Task does.
+     */
+    public function runEditedOptions(Request $request): Response
+    {
+        $id = $request->getRouteId() ?? 0;
+        $options = $request->getBodyParam('options', []);
+        $presetIds = array_values(array_unique(array_filter(
+            array_map(static fn(mixed $value): int => Cast::toInt($value), (array) $request->getBodyParam('preset_ids', [])),
+            static fn(int $value): bool => $value > 0,
+        )));
+        $result = $this->editDryRunOptions->launch(
+            $id,
+            is_array($options) ? array_filter($options, is_string(...), ARRAY_FILTER_USE_KEY) : [],
+            $presetIds,
+            Cast::toBool($request->getBodyParam(TaskFirstScanGate::ACKNOWLEDGED_INPUT, false)),
+        )->asAnswer()->log($this->resultHandler, __METHOD__);
+        if ($result->isFailureOrNoOp()) {
+            $this->logger->notice('Edit Options launch failed id=' . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));
+            return ApiResponder::error(ReaderMessage::of($result), $result->isFileNotFoundFailure() ? 404 : 400, 'task_run_failed');
+        }
+
+        /** @var array<string, mixed> $value */
+        $value = $result->getValue();
+        return ApiResponder::ok($value);
+    }
+
+    /**
+     * GET /partials/task-picker-modal draws the Run Task dialog for a page that has none, which
+     * Edit Options adds to the page when a dry run's Task Monitor is open there.
+     */
+    public function pickerModalPartial(): Response
+    {
+        return Response::html($this->viewRenderer->render('partials/task-picker-modal.php', []));
     }
 
     /** Launches the run that renames a finished rename job's files back. */

@@ -34,6 +34,8 @@ use App\Web\Services\TrackEditor\TrackPresetLabels;
  * @param string   $taskKey           The task's key.
  * @param bool     $isEditTracks     Whether the task is Edit Tracks, whose presets stack.
  * @param int|null $selectedPresetId The preset the form was filled from, or null for none.
+ * @param list<int> $selectedPresetIds Edit Tracks' presets the bar opens with chosen, in order,
+ *     of which a preset the task does not have is left out.
  * @param string   $csrfToken        CSRF protection token.
  */
 $presets = is_array($presets ?? null) ? $presets : [];
@@ -43,6 +45,11 @@ $menuOptions = is_array($menuOptions ?? null) ? $menuOptions : [];
 $taskKey = Cast::toString($taskKey ?? '');
 $isEditTracks = (bool) ($isEditTracks ?? false);
 $selectedPresetId = isset($selectedPresetId) ? Cast::toInt($selectedPresetId) : null;
+$presetIdsOfTask = array_map(static fn(array $p): string => (string) (int) ($p['id'] ?? 0), array_values($presets));
+$selectedPresetIds = array_values(array_intersect(
+    array_map(static fn(mixed $id): string => (string) Cast::toInt($id), is_array($selectedPresetIds ?? null) ? $selectedPresetIds : []),
+    $presetIdsOfTask,
+));
 $csrfToken = Cast::toString($csrfToken ?? $_SESSION['_csrf_token'] ?? '');
 
 
@@ -79,6 +86,7 @@ $presetsJson = ViewEscape::jsonAttribute(array_values($presets));
 // keeps their row ids out of sight.
 $presetIdsFieldJson = ViewEscape::jsonAttribute([
     'orderable'   => true,
+    'values'      => $selectedPresetIds,
     'label'       => 'Active track presets',
     'placeholder' => 'Choose a preset…',
     'source'      => [

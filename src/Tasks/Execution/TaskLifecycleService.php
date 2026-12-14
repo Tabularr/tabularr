@@ -230,6 +230,72 @@ class TaskLifecycleService
     }
 
     /**
+     * The options Edit Options opens a dry run's Run Task dialog with, and the options its new
+     * run starts from: the dry run's own options as a person's repeat of it carries them, with
+     * Dry Run on. The dialog sends back only the options it shows, so an option it never shows,
+     * such as the table view a view's dry run read or the File List Source {@see sameFileSource()}
+     * sets, reaches the new run from here.
+     *
+     * @return array<string, mixed>
+     */
+    public function editableOptions(TaskJob $job): array
+    {
+        return array_replace($this->sameFileSource($job, self::PERSON, $this->relaunchOptions($job)), ['dry_run' => true]);
+    }
+
+    /**
+     * Launches the run Edit Options starts from a dry run: a person's run of the dry run's task
+     * over `$targetPaths`, the dry run's files and folders that still exist, with the dialog's
+     * `$options` over {@see editableOptions()} and the dry run's whole scope when it covered one.
+     * Edit Tracks takes `$presetIds` and plans its files again, because the options it changes
+     * change the plan, and no other task the dialog starts carries a plan.
+     *
+     * The dry run keeps its rows and its own Run for Real. One that still waits or works is
+     * stopped as {@see cancel()} stops it once the new run has launched, because the two would
+     * read the same files, and the answer says so with `stopped_dry_run`.
+     *
+     * @param list<string> $targetPaths
+     * @param array<string, mixed> $options
+     * @param list<int> $presetIds
+     * @return Result<mixed>
+     */
+    public function runWithEditedOptions(TaskJob $job, array $targetPaths, array $options, array $presetIds, bool $firstScanAcknowledged): Result
+    {
+        $working = JobLifecycle::isUnfinishedStatus($job->status)
+            && $job->status !== JobLifecycle::CancelRequested->value
+            && $job->cancelRequestedAt === null;
+        $launch = $this->taskHandler->launch([
+            'preset_ids' => $this->isEditTracks($job) ? $presetIds : [],
+            'task_key' => $job->taskKey,
+            'target_paths' => $targetPaths,
+            'run_all' => $job->runsWholeScope(),
+            'scan_gates' => $job->scanGates(),
+            'trigger_source' => self::PERSON,
+            'origin' => self::PERSON,
+            'options' => array_replace($this->editableOptions($job), $options),
+            TaskFirstScanGate::NOTICE_INPUT => true,
+            TaskFirstScanGate::ACKNOWLEDGED_INPUT => $firstScanAcknowledged,
+        ])->asAnswer()->log($this->resultHandler, __METHOD__);
+        if ($launch->isFailureOrNoOp() || !$working) {
+            return $launch;
+        }
+        $payload = $launch->getValue();
+        $payload = is_array($payload) ? $payload : [];
+        if (Cast::toInt($payload['job_id'] ?? 0) < 1) {
+            // A first-scan notice launched nothing yet, so the dry run goes on until the person answers it.
+            return $launch;
+        }
+
+        // The new run stands whether or not the stop goes through, and the stop's own failure is
+        // logged where it happens.
+        $this->cancel($job->id)->log($this->resultHandler, __METHOD__);
+        $payload['stopped_dry_run'] = true;
+
+        return Result::successWithArray($payload, 'Stopped dry run #' . $job->id . ' and launched the run with its edited options.')
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Run a job's task again over only the files it failed, all of them or the given ones,
      * with the same options.
      *
