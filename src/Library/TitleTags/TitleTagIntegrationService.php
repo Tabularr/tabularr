@@ -943,7 +943,8 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
             ? "temp.pull_scope sc CROSS JOIN {$satellite} s ON s.media_title_id = sc.media_title_id"
             : "{$satellite} s";
         $splitArtist = '';
-        if (!$mediaServer && $provider === 'lidarr') {
+        // Only a Lidarr row names an artist, so on Sonarr and Radarr the memory finds no row.
+        if (!$mediaServer) {
             $split = $this->rememberSplitArtists($source, $connectionId);
             if ($split->isFailure()) {
                 return $split;

@@ -37,7 +37,7 @@ use App\Web\Query\TagViewRemoteRow;
 
 /** @var TagViewPage<TagViewRemoteRow> $rows */
 $search = is_string($q ?? null) ? $q : '';
-$everyApp = (($query ?? [])['app'] ?? '') === '';
+$everyApp = !is_array($query ?? null) || ($query['app'] ?? '') === '';
 require __DIR__ . '/_pane-sort.php';
 /** @var callable(string, string, string, string=): string $sortHeader */
 
