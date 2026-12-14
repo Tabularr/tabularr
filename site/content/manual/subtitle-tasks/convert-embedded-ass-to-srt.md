@@ -1,6 +1,6 @@
 ---
 title: Convert Embedded ASS to SRT
-description: Convert Embedded ASS to SRT turns the plain ASS subtitle tracks inside an MKV or MP4 into SRT tracks in the same place, so a TV or player that cannot draw ASS shows them, and can clean them on the way.
+description: Convert Embedded ASS to SRT turns the plain ASS subtitle tracks inside an MKV or MP4 into SRT tracks in the same place, so a TV or player that cannot draw ASS shows them.
 order: 6
 covers:
   - task:5ae46524
@@ -68,7 +68,7 @@ When the option is off, a styled track stays ASS, and the video is left with "1 
 
 ### Clean Subtitles After Conversion
 
-The option is on by default. When it is on, each converted track is cleaned, and so is every SRT or ASS track of the same video in a language of *Track Languages to Convert*. Cleaning runs only beside a conversion, so a video with no ASS track to convert is left as it is, and {task:d306d14d} cleans it. The note of each such SRT track says that Tabularr picked it to clean beside the conversion, or, in a video with no ASS track to convert, that Tabularr did not pick it. *Subtitle Languages to Clean* narrows which of them are cleaned, as in {task:4b48ea81}, whose [Options](/manual/subtitle-tasks/clean-subtitle-files#options) section explains the cleaning. The threshold, the gap, and the grace are always the defaults.
+The option is off by default and sits in the *Advanced* section, because cleaning is what {task:d306d14d} is for. When it is on, each converted track is also cleaned, and so is every SRT or ASS track of the same video in a language of *Track Languages to Convert*. Cleaning runs only beside a conversion, so a video with no ASS track to convert is left as it is, and {task:d306d14d} cleans it. The note of each such SRT track says that Tabularr picked it to clean beside the conversion, or, in a video with no ASS track to convert, that Tabularr did not pick it. *Subtitle Languages to Clean* narrows which of them are cleaned, as in {task:4b48ea81}, whose [Options](/manual/subtitle-tasks/clean-subtitle-files#options) section explains the cleaning. The threshold, the gap, and the grace are always the defaults.
 
 ## What it skips
 
@@ -112,7 +112,7 @@ A video holding ASS and VTT tracks converts its ASS tracks here, and {task:4f522
 
 ### A plain English track
 
-`Show - S01E01.mkv` holds an English ASS track with the two lines of [the first example of Convert Subtitle Files](/manual/subtitle-tasks/convert-subtitle-files#an-ass-subtitle-to-srt), and a French ASS track. With the defaults, the English track becomes the SRT shown there, in the same position, and is cleaned. The French track is outside *Track Languages to Convert*, so it stays ASS. The task monitor's line says "Converted 1 ASS subtitle to SRT".
+`Show - S01E01.mkv` holds an English ASS track with the two lines of [the first example of Convert Subtitle Files](/manual/subtitle-tasks/convert-subtitle-files#an-ass-subtitle-to-srt), and a French ASS track. With the defaults, the English track becomes the SRT shown there, in the same position. The French track is outside *Track Languages to Convert*, so it stays ASS. The task monitor's line says "Converted 1 ASS subtitle to SRT".
 
 ### A styled track
 

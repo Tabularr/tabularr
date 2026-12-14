@@ -1,6 +1,6 @@
 ---
 title: Replace Special Characters in Filenames
-description: Replace Special Characters in Filenames replaces symbols, accented letters, and typographic punctuation in file names with plain characters, so every player, share, and client can open the files.
+description: Replace Special Characters in Filenames replaces symbols and typographic punctuation in file names with plain characters, so every player, share, and client can open the files.
 order: 6
 covers:
   - task:d40f1014
@@ -28,7 +28,7 @@ Titles contain stars, music notes, curly apostrophes, and accented letters, and 
 <!-- task:summary d40f1014 -->
 
 1. It removes any byte order mark, invalid UTF-8 bytes, and control characters from the file's name.
-2. With *Replace Accented Letters* on, each accented Latin letter becomes its plain letter, so é becomes e and ñ becomes n. Letters of other scripts keep their marks, because there a mark makes a different letter.
+2. With *Replace Accented Letters* on, which it is not by default, each accented Latin letter becomes its plain letter, so é becomes e and ñ becomes n. Letters of other scripts keep their marks, because there a mark makes a different letter.
 3. A symbol such as ★, ♪, ♥, ∞, $ or π, and each of the *Extra Characters to Replace*, becomes the *Replacement Character*.
 4. Typographic punctuation becomes its plain form:
    - A curly apostrophe or a straight double quote becomes `'`.
@@ -60,6 +60,10 @@ It needs only write access to the folder. The task reads nothing but the file's 
 
 The default is `_`. Leave it blank to delete each symbol instead. A character no file system allows in a name, such as `:` or `/`, is refused, and the run uses `_` and logs a warning.
 
+### Replace Accented Letters
+
+The option is off by default and sits in the *Advanced* section, because an accented letter is a letter of the title, not a special character. Turn it on for a player or a share that cannot show accented letters.
+
 ### Extra Characters to Replace
 
 Each entry adds characters to the ones the task replaces, such as `#` or `&` for a share that refuses them. A slash or a backslash is ignored, because no name can contain one.
@@ -84,7 +88,7 @@ A clean name is listed as unchanged, not skipped, because the task read it and f
 
 ### Folder names keep their characters
 
-The task cleans file names, never folder names, so `Pokémon (1997)/Pokémon.mkv` becomes `Pokémon (1997)/Pokemon.mkv`. Rename the folder of a series or a film with {task:79c42c09}, or by hand.
+The task cleans file names, never folder names, so with *Replace Accented Letters* on, `Pokémon (1997)/Pokémon.mkv` becomes `Pokémon (1997)/Pokemon.mkv`. Rename the folder of a series or a film with {task:79c42c09}, or by hand.
 
 ### Curly double quotes stay
 
@@ -104,12 +108,12 @@ The task renames the video first and its subtitles, NFO file, and pictures after
 
 ## Examples
 
-Each example is the name the task gives a file with the task's defaults.
+Each example is the name the task gives a file with the task's defaults, and the last column the name with *Replace Accented Letters* on.
 
-| Before | After |
-|---|---|
-| `Pokémon Horizons (2023) - S01E01 - Liko’s Pendant ★ [WEBDL-1080p].mkv` | `Pokemon Horizons (2023) - S01E01 - Liko's Pendant _ [WEBDL-1080p].mkv` |
-| `Amélie (2001) – Director’s Cut.mkv` | `Amelie (2001) - Director's Cut.mkv` |
+| Before | After | With accents replaced |
+|---|---|---|
+| `Pokémon Horizons (2023) - S01E01 - Liko’s Pendant ★ [WEBDL-1080p].mkv` | `Pokémon Horizons (2023) - S01E01 - Liko's Pendant _ [WEBDL-1080p].mkv` | `Pokemon Horizons (2023) - S01E01 - Liko's Pendant _ [WEBDL-1080p].mkv` |
+| `Amélie (2001) – Director’s Cut.mkv` | `Amélie (2001) - Director's Cut.mkv` | `Amelie (2001) - Director's Cut.mkv` |
 | `K-On!! ♪ Live House….mkv` | `K-On!! _ Live House....mkv` |
 | `Ke$ha  Live.mkv` | `Ke_ha Live.mkv` |
 | `Clean Name (2020).mkv` | Unchanged: The name has no character to replace |

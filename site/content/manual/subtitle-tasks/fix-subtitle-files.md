@@ -39,10 +39,9 @@ Subtitles reach a library from many places: a disc rip, an OCR pass, a conversio
 - A one-word cue on screen for a quarter of a second.
 - Two cues whose times overlap, so one covers the other or the player drops one.
 - A line too long for one row, or a cue on three rows.
-- An advertisement for the site that made the subtitle, before the first line of dialogue.
 - Text from the wrong encoding, such as `â€™` where an apostrophe belongs.
 
-The task reads each `.srt` file, cleans it as {task:4b48ea81} does, and runs the fixer over the text. It writes the file only when a cue's text or times changed, and it keeps a copy of the original.
+The task reads each `.srt` file and runs the fixer over the text. With *Subtitle Cleaning* on, it cleans the file first, as {task:4b48ea81} does. It writes the file only when a cue's text or times changed, and it keeps a copy of the original.
 
 ## How it works
 
@@ -109,13 +108,13 @@ A Sonarr or Radarr import names the video it imported, so a trigger on import fi
 
 ### The three presets
 
-*Presets* in *Run Task* offers three ways to start. Each sets every fix switch, every number, *Remove Subtitle Credits*, and *Score Credit Words*, and leaves the other cleaning options as they are.
+*Presets* in *Run Task* offers three ways to start. Each turns *Subtitle Cleaning* on, sets every fix switch, every number, *Advertisements*, *Remove Subtitle Credits*, and *Score Credit Words*, and leaves the other cleaning options as they are.
 
 | Preset | What it changes from the defaults |
 |---|---|
-| *Safe Text Normalization* | *Repair Timing Mistakes*, *Wrap Long Lines*, *Merge Overlapping Cues*, and *Advertisements* off, so only the text errors are repaired. No start or end moves, no line is wrapped, and no advertisement or credit is removed. |
-| *Standard Fix* | Nothing. Text errors and plain timing mistakes are repaired, advertisements are removed, only a row longer than *Wrap Length Threshold* is wrapped, and every credit stays. No cue is merged, split, or extended. |
-| *Advanced One-Line Reshape* | Shapes each subtitle toward one wide row and rewrites its style: *Keep Line Breaks* off, *Wrap Length Threshold* 50, and *Merge and Split Cues*, *Extend Short Cues*, *Unwrap Short Lines*, *Merge Fast Cues*, *Merge Duplicate Cues*, *Split Long Cues*, *Separate Lyrics*, *Separate SDH Cues*, *Move Lyrics to Top*, *Move SDH to Top*, *Lower Uncrowded Cues*, *Restyle Punctuation and Capitals*, *Remove Subtitle Credits*, and *Score Credit Words* on |
+| *Safe Text Normalization* | *Subtitle Cleaning* on, and *Repair Timing Mistakes*, *Wrap Long Lines*, and *Merge Overlapping Cues* off, so only the text errors are repaired. No start or end moves, no line is wrapped, and no advertisement or credit is removed. |
+| *Standard Fix* | *Subtitle Cleaning* and *Advertisements* on. Text errors and plain timing mistakes are repaired, advertisements are removed, only a row longer than *Wrap Length Threshold* is wrapped, and every credit stays. No cue is merged, split, or extended. |
+| *Advanced One-Line Reshape* | Shapes each subtitle toward one wide row and rewrites its style: *Keep Line Breaks* off, *Wrap Length Threshold* 50, and *Subtitle Cleaning*, *Advertisements*, *Merge and Split Cues*, *Extend Short Cues*, *Unwrap Short Lines*, *Merge Fast Cues*, *Merge Duplicate Cues*, *Split Long Cues*, *Separate Lyrics*, *Separate SDH Cues*, *Move Lyrics to Top*, *Move SDH to Top*, *Lower Uncrowded Cues*, *Restyle Punctuation and Capitals*, *Remove Subtitle Credits*, and *Score Credit Words* on |
 
 *Safe Text Normalization* and *Standard Fix* suit a subtitle from a disc or a streaming service, and neither changes a word, a punctuation mark, or a time that is not a mistake. *Advanced One-Line Reshape* suits a subtitle made by OCR or by a fan, and it changes nearly every cue of any subtitle.
 
@@ -131,8 +130,8 @@ A master switch turns a group of steps on and off. While it is off, no step unde
 
 | Master switch | Default | The steps under it |
 |---|---|---|
-| *Subtitle Cleaning* | On | *Subtitle Languages to Clean*, *Advertisements*, and the text corrections |
-| *Advertisements* | On | The ad patterns, *Strings to Keep*, and *Strings to Remove* |
+| *Subtitle Cleaning* | Off | *Subtitle Languages to Clean*, *Advertisements*, and the text corrections |
+| *Advertisements* | Off | The ad patterns, *Strings to Keep*, and *Strings to Remove* |
 | *Merge and Split Cues* | Off | *Merge Fast Cues*, *Merge Duplicate Cues*, *Merge Overlapping Cues*, *Split Long Cues*, *Separate Lyrics*, *Separate SDH Cues*, and the removal of a cue with no words |
 | *Merge Duplicate Cues* | Off | *Merge Duplicates Only* |
 | *Wrap Long Lines* | On | *Keep Line Breaks* |
@@ -142,7 +141,7 @@ A master switch turns a group of steps on and off. While it is off, no step unde
 
 ### Subtitle Cleaning
 
-It cleans each subtitle as {task:4b48ea81} does before any fix runs, and it never cleans after the fix. While it is off, no subtitle is cleaned. *Advertisements*, under it, turns the removal of advertisements on and off, while the text corrections still run. Because the text corrections run first, *Remove Malformed Timing Lines* takes the number and timing line of another cue out of a cue's text, such as `299 00:15: 00:15:14,145`, before the fix wraps or measures any line, so such a cue is never wrapped. A fix keeps every credit, such as `Subtitles by` and a name, while *Remove Subtitle Credits* and *Score Credit Words* are off, as they are by default, because a subtitle from a disc or a streaming service credits the people who made it as a fan subtitle does. [Clean Subtitle Files](/manual/subtitle-tasks/clean-subtitle-files#strings-to-keep-and-strings-to-remove) says how *Strings to Keep* and *Strings to Remove* match a cue.
+It is off by default and sits in the *Advanced* section with every cleaning option, because removing advertisements and credits is what {task:4b48ea81} is for. When it is on, the task also cleans each subtitle as {task:4b48ea81} does before any fix runs, and it never cleans after the fix. While it is off, no subtitle is cleaned. *Advertisements*, under it, turns the removal of advertisements on and off, while the text corrections still run. Because the text corrections run first, *Remove Malformed Timing Lines* takes the number and timing line of another cue out of a cue's text, such as `299 00:15: 00:15:14,145`, before the fix wraps or measures any line, so such a cue is never wrapped. A fix keeps every credit, such as `Subtitles by` and a name, while *Remove Subtitle Credits* and *Score Credit Words* are off, as they are by default, because a subtitle from a disc or a streaming service credits the people who made it as a fan subtitle does. [Clean Subtitle Files](/manual/subtitle-tasks/clean-subtitle-files#strings-to-keep-and-strings-to-remove) says how *Strings to Keep* and *Strings to Remove* match a cue.
 
 ### Repair Text Errors and Restyle Punctuation and Capitals
 
@@ -288,7 +287,7 @@ See you tomorrow.
 
 ### Cleaning first
 
-The same run removes an advertisement before the dialogue, because *Subtitle Cleaning* is on and the subtitle is English.
+A run with *Subtitle Cleaning* and *Advertisements* on, as *Standard Fix* has them, also removes an advertisement before the dialogue, because the subtitle is English.
 
 ```srt
 1

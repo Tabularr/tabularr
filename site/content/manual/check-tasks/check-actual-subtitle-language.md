@@ -29,7 +29,7 @@ The task reads each subtitle's text, decides which language the words are in, an
 3. It extracts each embedded track it keeps, with mkvextract for an MKV and with FFmpeg for any other container, and reads each subtitle file as it is.
 4. It reads which language the text is in and compares it with the tag. Only a clear reading counts: a subtitle whose text is too short or too mixed to decide is passed over, and so is one tagged in a language the check cannot read.
 5. A subtitle that reads as another language is flagged, and so is an untagged one that reads clearly as one language. The flagged subtitles are listed in the *Reads As* column, such as "Track 3: Tagged French, but the text reads as English".
-6. With *Copy Flagged to Trash* on, which it is by default, a copy of each flagged embedded track goes to the trash, so you can open it and read it. A dry run copies none.
+6. With *Copy Flagged to Trash* on, a copy of each flagged embedded track goes to the trash, so you can open it and read it. A dry run copies none.
 7. A file with no flagged subtitle says whether the text of its subtitles matches their tags, such as "The subtitle's text matches its English tag" for one subtitle or "Every subtitle's text matches its language tag" for several. When it has more than one, or one the check could not judge, a line below the result answers for each subtitle, such as "Track 4: Tagged French, but the language of the text could not be told". A file with a subtitle the check could not judge is listed as *Blocked*, because nobody knows yet whether that subtitle matches its tag. When the check left some of the file's subtitles out, another line says how many, such as "The check left out 2 subtitles, because their language or format is not in Tagged Languages to Check or Subtitle Formats to Check".
 
 {page:NewSubtitles} reads the text of each new text subtitle with the same detection and the same rule for a clear reading, and a subtitle this task would list as reading as another language shows an alert there, such as "Reads as French". The page never flags an untagged subtitle, and never reads an image subtitle.
@@ -38,7 +38,7 @@ Each subtitle file is read once per run, even when a run reaches it both from it
 
 ### Undo
 
-It changes no subtitle and no video, so a run leaves nothing to undo. Nothing waits in [Staged Files](/manual/tasks/staged-files), and no version is added to a file's [File History](/manual/tasks/file-history). The copies of flagged tracks in [the trash](/manual/tasks/trash) are extra files beside the originals, and the trash deletes them when they expire.
+It changes no subtitle and no video, so a run leaves nothing to undo. Nothing waits in [Staged Files](/manual/tasks/staged-files), and no version is added to a file's [File History](/manual/tasks/file-history). The copies *Copy Flagged to Trash* puts in [the trash](/manual/tasks/trash) are extra files beside the originals, and the trash deletes them when they expire.
 
 ## What it needs
 
@@ -53,6 +53,10 @@ An embedded track is extracted before it is read, so a video needs mkvextract fo
 ### Tagged Languages to Check
 
 The default checks English and untagged subtitles, `en` and `und`. `und` covers a track with no language tag and a file whose name gives none. Add the languages your library holds, or leave the list blank to check every subtitle.
+
+### Copy Flagged to Trash
+
+The option is off by default and sits in the *Advanced* section. Turn it on to read a flagged embedded track: each one is also copied to the trash as a subtitle file of its own, which you can open in a text editor. No file in a library changes.
 
 ### Logged Cues Per Subtitle
 

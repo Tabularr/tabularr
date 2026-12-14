@@ -48,8 +48,10 @@ The ad-removal patterns remain English-based.
 
 ## Advertisements and a person's strings
 
-The same tasks share Advertisements under `remove_advertisements`, on by default, which turns the
-ad cleaning on and off while the text corrections still run. Strings to Keep, `strings_to_keep`,
+The same tasks share Advertisements under `remove_advertisements`, which turns the ad cleaning on
+and off while the text corrections still run. It is on by default in the Clean tasks, and off in
+the Fix tasks, whose Subtitle Cleaning is off by default too, because cleaning is what the Clean
+tasks are named for. Strings to Keep, `strings_to_keep`,
 and Strings to Remove, `strings_to_remove`, start empty and work only while Advertisements is
 on. Each is a list of whole values, so a string may hold a comma, and
 `SubtitleCleaningOptions::fromValues()` reads one text as one string and drops a blank string
