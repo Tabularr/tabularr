@@ -53,7 +53,8 @@ final class ConnectionInUseSqlTest extends TestCase
             self::assertNotFalse($result);
             $found = [];
             while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
-                $found[] = (int) $row[0];
+                self::assertIsInt($row[0]);
+                $found[] = $row[0];
             }
             return $found;
         };

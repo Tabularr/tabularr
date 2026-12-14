@@ -61,7 +61,7 @@ final class EpisodeCodeMustUseAuthorityRule implements Rule
 
     private static function isChecked(Scope $scope): bool
     {
-        if (!str_contains(str_replace('\\', '/', $scope->getFile()), '/src/')) {
+        if (!self::isAppSource(str_replace('\\', '/', $scope->getFile()))) {
             return false;
         }
 
@@ -71,5 +71,11 @@ final class EpisodeCodeMustUseAuthorityRule implements Rule
     private static function error(): \PHPStan\Rules\IdentifierRuleError
     {
         return RuleErrorBuilder::message(self::MESSAGE)->identifier('episode.codeByHand')->build();
+    }
+
+    /** Whether the file is Tabularr's own source, which the websites under site/, presets/, and feedback/ are not. */
+    private static function isAppSource(string $file): bool
+    {
+        return str_contains($file, '/src/') && preg_match('#/(?:site|presets|feedback)/src/#', $file) !== 1;
     }
 }

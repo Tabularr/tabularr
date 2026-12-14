@@ -180,7 +180,7 @@ final class CountNounMustUseFormatterRule implements Rule
     private static function isChecked(Scope $scope): bool
     {
         $file = str_replace('\\', '/', $scope->getFile());
-        if (!str_contains($file, '/src/')) {
+        if (!self::isAppSource($file)) {
             return false;
         }
 
@@ -190,5 +190,11 @@ final class CountNounMustUseFormatterRule implements Rule
     private static function error(string $message): \PHPStan\Rules\IdentifierRuleError
     {
         return RuleErrorBuilder::message($message)->identifier('count.nounByHand')->build();
+    }
+
+    /** Whether the file is Tabularr's own source, which the websites under site/, presets/, and feedback/ are not. */
+    private static function isAppSource(string $file): bool
+    {
+        return str_contains($file, '/src/') && preg_match('#/(?:site|presets|feedback)/src/#', $file) !== 1;
     }
 }

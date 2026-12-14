@@ -115,7 +115,7 @@ final class FileFormatListMustUseCatalogRule implements Rule
 
     private static function isChecked(Scope $scope): bool
     {
-        if (!str_contains(str_replace('\\', '/', $scope->getFile()), '/src/')) {
+        if (!self::isAppSource(str_replace('\\', '/', $scope->getFile()))) {
             return false;
         }
         if (str_starts_with($scope->getNamespace() ?? '', 'App\\Core\\Database\\Migration')) {
@@ -124,5 +124,11 @@ final class FileFormatListMustUseCatalogRule implements Rule
         $class = $scope->getClassReflection()?->getName();
 
         return $class === null || (!in_array($class, self::CATALOGS, true) && !array_key_exists($class, self::OTHER_QUESTIONS));
+    }
+
+    /** Whether the file is Tabularr's own source, which the websites under site/, presets/, and feedback/ are not. */
+    private static function isAppSource(string $file): bool
+    {
+        return str_contains($file, '/src/') && preg_match('#/(?:site|presets|feedback)/src/#', $file) !== 1;
     }
 }
