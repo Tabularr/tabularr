@@ -57,8 +57,8 @@ final class TitleTagMappingExclusionServiceTest extends TitleTagStorageTest
         self::assertSucceeded($this->fixture->integration->syncInbound());
         self::assertSucceeded($this->service->setExclusion(1, 10, true));
         self::assertSucceeded($this->service->setExclusion(1, 11, true));
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (11, 1, 'manual', 'manual', '2026-01-01', '2026-01-01')");
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (11, 1, 'person', '', '2026-01-01')");
         $this->exec("UPDATE mediamanager_titles SET tags_json = '[]' WHERE media_title_id = 11");
         $enqueuer = new TitleTagPushEnqueuer($this->main, $this->logger, $this->factory, $this->owedPushes);
         $differ = new TitleTagOutboundDiffer($this->main, $this->logger, $this->factory, $this->owedPushes, $this->transaction);

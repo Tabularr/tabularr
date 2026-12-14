@@ -125,9 +125,9 @@ final class TitleTagEditorControllerTest extends TestCase
             (12, 2, 'sonarr', '12', '[7]', '{$now}', '{$now}')");
         $this->exec("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, enabled, created_at, updated_at)
             VALUES (30, 'bidirectional', 1, '7', 'anime', 1, 1, '{$now}', '{$now}')");
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES
-            (10, 1, 'integration', 'mapping:30', '{$now}', '{$now}'),
-            (11, 1, 'manual', '', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES
+            (10, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 30), ''), '{$now}'),
+            (11, 1, 'person', '', '{$now}')");
     }
 
     /** A refused merge preserves the source tag and its dependencies. */
@@ -794,8 +794,8 @@ final class TitleTagEditorControllerTest extends TestCase
             $id = 100 + $number;
             $this->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
                 VALUES ({$id}, 'A{$id}', 'a{$id}', '/m/{$id}', 'series', '{$now}', '{$now}')");
-            $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-                VALUES ({$id}, 1, 'manual', '', '{$now}', '{$now}')");
+            $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+                VALUES ({$id}, 1, 'person', '', '{$now}')");
         }
         $html = $this->controller->titlesDialog(new Request('GET', '/partials/tags/titles', ['id' => '1']))->getBody();
         self::assertSame($limit, substr_count($html, 'class="ttag-title-link"'));

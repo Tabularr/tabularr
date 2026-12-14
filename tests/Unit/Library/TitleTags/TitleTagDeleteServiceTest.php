@@ -252,8 +252,8 @@ final class TitleTagDeleteServiceTest extends TestCase
     private function assign(int $titleId, int $tagId, string $sourceKind, string $sourceKey): void
     {
         $this->exec(sprintf(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES (%d, %d, '%s', '%s', '%s', '%s')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (%d, %d, '%s', '%s', '%s')",
             $titleId,
             $tagId,
             $sourceKind,

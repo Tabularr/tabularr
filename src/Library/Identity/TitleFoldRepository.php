@@ -90,19 +90,20 @@ class TitleFoldRepository
     }
 
     /**
-     * The tags that are on for the title folded into another and off for the kept title, which
-     * the fold carries as Tabularr's own change through `TitleTagChanges`, so the kept title's
-     * links then owe what differs.
+     * The tags a person turned on for the title folded into another, or Tabularr on their behalf,
+     * that are off for the kept title. The fold carries them as Tabularr's own change through
+     * `TitleTagChanges`, so the kept title's links then owe what differs. A tag a connection or a
+     * rule turned on stays for that connection's next read or that rule's next run.
      *
      * @return Result<list<int>>
      */
     public function tagsToCarry(int $fromTitleId, int $toTitleId): Result
     {
         $read = $this->runner->fetchAll(
-            'SELECT f.tag_id FROM media_title_tags f
-              WHERE f.media_title_id = :from
+            "SELECT f.tag_id FROM media_title_tags f
+              WHERE f.media_title_id = :from AND f.source_kind IN ('person', 'tabularr')
                 AND NOT EXISTS (SELECT 1 FROM media_title_tags k WHERE k.media_title_id = :to AND k.tag_id = f.tag_id)
-              ORDER BY f.tag_id',
+              ORDER BY f.tag_id",
             [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER]],
             'tags to carry',
             LogCategory::forClass(self::class),

@@ -1000,8 +1000,8 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             "UPDATE mediamanager_titles SET remote_id = 102 WHERE media_title_id = 11",
         ));
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, reason, created_at, updated_at)
-             VALUES (10, 1, 'manual', 'manual', '', '{$now}', '{$now}')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (10, 1, 'person', '', '{$now}')",
         ));
         self::assertTrue($this->db->exec(
             "INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, enabled, created_at, updated_at)

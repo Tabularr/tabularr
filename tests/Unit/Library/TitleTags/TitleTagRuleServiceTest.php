@@ -1347,9 +1347,9 @@ final class TitleTagRuleServiceTest extends TestCase
         self::assertTrue($this->db->exec("INSERT INTO tag_mappings (id, connection_id, remote_key, remote_name, direction, tag_id, enabled, created_at, updated_at)
             VALUES (40, 9, '5', 'movies', 'bidirectional', {$tag->id}, 1, '2000-01-01', '2000-01-01')"));
         // Title 1's pull came after the rule's tag, as an echo of its push. Title 3's came first.
-        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (1, {$tag->id}, 'integration', 'mapping:40', '2999-01-01 00:00:00', '2999-01-01 00:00:00'),
-                   (3, {$tag->id}, 'integration', 'mapping:40', '2000-01-01 00:00:00', '2000-01-01 00:00:00')"));
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (1, {$tag->id}, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 40), ''), '2999-01-01 00:00:00'),
+                   (3, {$tag->id}, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 40), ''), '2000-01-01 00:00:00')"));
         self::assertTrue($this->db->exec("UPDATE media_titles SET kind = 'episode' WHERE id IN (1, 3)"));
 
         self::assertTrue($this->rules->run($rule->id)->isSuccess());
@@ -1373,15 +1373,15 @@ final class TitleTagRuleServiceTest extends TestCase
         self::assertTrue($this->db->exec("INSERT INTO tag_mappings (id, connection_id, remote_key, remote_name, direction, tag_id, enabled, created_at, updated_at)
             VALUES (40, 9, '5', 'movies', 'bidirectional', {$tag->id}, 1, '2000-01-01', '2000-01-01')"));
         // The person's own app tag on title 1 is pulled first, then the rule gives the tag.
-        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (1, {$tag->id}, 'integration', 'mapping:40', '2026-11-26 10:00:00', '2026-11-26 10:00:00')"));
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (1, {$tag->id}, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 40), ''), '2026-11-26 10:00:00')"));
         $rule = $this->saveRule('Movie rule', [$tag->id], 'maintain', 'any_file', [
             $this->condition('title', 'kind', 'eq', ['movie']),
         ]);
         self::assertTrue($this->rules->run($rule->id)->isSuccess());
         // Title 3's pull echoes the rule's tag in that same second.
-        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (3, {$tag->id}, 'integration', 'mapping:40', '2026-11-26 10:00:00', '2026-11-26 10:00:00')"));
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (3, {$tag->id}, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 40), ''), '2026-11-26 10:00:00')"));
         self::assertTrue($this->db->exec("UPDATE media_title_tags SET created_at = '2026-11-26 10:00:00' WHERE source_kind = 'rule'"));
         self::assertTrue($this->db->exec("UPDATE media_titles SET kind = 'episode' WHERE id IN (1, 3)"));
 
@@ -1403,8 +1403,8 @@ final class TitleTagRuleServiceTest extends TestCase
         self::assertTrue($this->db->exec("INSERT INTO tag_mappings (id, connection_id, remote_key, remote_name, direction, tag_id, enabled, created_at, updated_at)
             VALUES (40, 9, '5', 'movies', 'bidirectional', {$tag->id}, 1, '2000-01-01', '2000-01-01')"));
         self::assertTrue($this->db->exec("INSERT INTO mediamanager_auto_tag_rules (connection_id, remote_rule_id, name, remove_automatically, tag_ids_json) VALUES (9, 1, 'Films', 0, '[5]')"));
-        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (1, {$tag->id}, 'integration', 'mapping:40', '2999-01-01 00:00:00', '2999-01-01 00:00:00')"));
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (1, {$tag->id}, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 40), ''), '2999-01-01 00:00:00')"));
         self::assertTrue($this->db->exec("UPDATE media_titles SET kind = 'episode' WHERE id = 1"));
 
         self::assertTrue($this->rules->run($rule->id)->isSuccess());

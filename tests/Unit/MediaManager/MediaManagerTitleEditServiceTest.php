@@ -342,8 +342,8 @@ final class MediaManagerTitleEditServiceTest extends TestCase
     private function owner(int $tagId, string $kind, string $key): void
     {
         self::assertTrue($this->db->exec(sprintf(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES (10, %d, '%s', '%s', '%s', '%s')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (10, %d, '%s', '%s', '%s')",
             $tagId,
             $kind,
             $key,

@@ -13,21 +13,18 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\MediaIdentityRepository;
-use App\Library\TitleTags\Remote\RemoteTagConnectionResolver;
 use App\Library\TitleTags\Remote\RemoteTagGateway;
 use App\Library\TitleTags\Remote\RemoteTagGatewayRegistry;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushDrainer;
-use App\Library\TitleTags\Remote\TitleTagSatelliteMirror;
+use App\Library\TitleTags\State\TitleTagSender;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 
 /**
- * Builds a {@see TitleTagPushDrainer} over a test database.
+ * Builds the {@see TitleTagSender} and the registry of gateways over a test database.
  *
- * {@see TitleTagPushDrainer} is final, so a test that only needs one to satisfy a
- * constructor builds a real one. The default gateway records rather than sends and the
- * default registry serves no connection, which makes the drain a no-op for the many
- * tests that are not about pushing.
+ * {@see TitleTagSender} is final, so a test that only needs one to satisfy a constructor builds
+ * a real one through {@see TitleTagStack}. The default gateway records rather than sends and the
+ * default registry of connections serves none, which postpones every send in the many tests that
+ * are not about sending.
  */
 final class RemoteTagPushFixture
 {
@@ -39,35 +36,28 @@ final class RemoteTagPushFixture
         return new RemoteTagGatewayRegistry(array_fill_keys($gateway->types(), $gateway));
     }
 
-    public static function drainer(
+    /** The sender over a test database, with its own authorities. */
+    public static function sender(
         MainDatabase $mainDatabase,
         LoggerInterface $logger,
         SqliteRunnerFactory $runnerFactory,
         MediaWriteTransaction $transaction,
-        ?TitleTagOwedPushRepository $owedPushes = null,
         ?RecordingRemoteTagGateway $gateway = null,
         ?StubConnectionRegistry $connections = null,
-    ): TitleTagPushDrainer {
-        $gateway ??= new RecordingRemoteTagGateway();
+    ): TitleTagSender {
+        return self::stack($mainDatabase, $logger, $runnerFactory, $transaction, $gateway, $connections)->sender;
+    }
 
-        return new TitleTagPushDrainer(
-            $mainDatabase,
-            $logger,
-            $runnerFactory,
-            $owedPushes ?? new TitleTagOwedPushRepository($mainDatabase, $logger, $runnerFactory),
-            RemoteTagPushFixture::registry($gateway),
-            new RemoteTagConnectionResolver(
-                $mainDatabase,
-                $logger,
-                $runnerFactory,
-                $connections ?? StubConnectionRegistry::empty(),
-            ),
-            new TitleTagSatelliteMirror($mainDatabase, $logger, $runnerFactory),
-            $transaction,
-            new ResultHandler($logger),
-            new \Tests\Support\StubMediaServerPause(),
-            self::satellites($mainDatabase, $logger),
-        );
+    /** The authorities of the tag state and the sender over a test database. */
+    public static function stack(
+        MainDatabase $mainDatabase,
+        LoggerInterface $logger,
+        SqliteRunnerFactory $runnerFactory,
+        MediaWriteTransaction $transaction,
+        ?RecordingRemoteTagGateway $gateway = null,
+        ?StubConnectionRegistry $connections = null,
+    ): TitleTagStack {
+        return new TitleTagStack($mainDatabase, $logger, $runnerFactory, $transaction, $gateway, $connections);
     }
 
     /** The catalog writer a push drainer records the name an app answered through. */

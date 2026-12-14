@@ -229,7 +229,7 @@ final class LibraryDataPurgerTest extends TestCase
         $now = "'2026-01-01 00:00:00'";
         yield 'a manual tag' => ['tags', [
             "INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (9, 'kept', 'Kept', 'kept', $now, $now)",
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES (:title, 9, 'manual', '', $now, $now)",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (:title, 9, 'person', '', $now)",
         ]];
         yield 'a hidden tag link' => ['hidden_links', [
             "INSERT INTO connections (id, config_key, name, type) VALUES (4, 'plex-4', 'Plex', 'plex')",
@@ -879,8 +879,8 @@ final class LibraryDataPurgerTest extends TestCase
         $db->exec("UPDATE media_files SET deleted_at = '{$this->now}', deleted_reason = 'missing' WHERE id = {$innerGoneFileId}");
         $db->exec("INSERT INTO tags (tag_key, label, label_normalized, created_at, updated_at) VALUES ('mine', 'Mine', 'mine', '{$this->now}', '{$this->now}')");
         $tagId = (int) $db->lastInsertRowID();
-        $db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-                   VALUES ({$innerTitleId}, {$tagId}, 'manual', 'user', '{$this->now}', '{$this->now}')");
+        $db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+                   VALUES ({$innerTitleId}, {$tagId}, 'person', '', '{$this->now}')");
 
         $result = $this->createPurger($db, [$outerFileId])->purgeByPath($outerPath);
 
@@ -1304,8 +1304,8 @@ final class LibraryDataPurgerTest extends TestCase
              VALUES (1, 'misfiled', 'Misfiled', 'misfiled', '{$this->now}', '{$this->now}')",
         );
         $db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES ({$misfiledTitleId}, 1, 'manual', 'manual', '{$this->now}', '{$this->now}')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES ({$misfiledTitleId}, 1, 'person', '', '{$this->now}')",
         );
 
         [$orphanTitleId, , $orphanItemId, $orphanFileId] = $this->seedEpisodeWithFile(

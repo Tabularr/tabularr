@@ -96,9 +96,9 @@ final class TitleAppTagEditorQueryTest extends TestCase
     {
         self::assertTrue($this->db->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at)
             VALUES (1, 'uhd', '4K', '4k', '', ''), (2, 'kids', 'Kids', 'kids', '', '')"));
-        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (7, 1, 'manual', 'manual', '', ''), (7, 1, 'rule', '3', '', ''), (8, 1, 'manual', 'manual', '', ''),
-                   (9, 1, 'manual', 'manual', '', ''), (8, 2, 'manual', 'manual', '', ''), (10, 2, 'manual', 'manual', '', '')"));
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (7, 1, 'person', '', ''), (7, 1, 'rule', '3', ''), (8, 1, 'person', '', ''),
+                   (9, 1, 'person', '', ''), (8, 2, 'person', '', ''), (10, 2, 'person', '', '')"));
         self::assertTrue($this->db->exec("INSERT INTO mediaserver_titles (connection_id, service, remote_id, media_title_id, library_type, labels_json, created_at, updated_at)
             VALUES (2, 'plex', '201', 7, 'movie', '[]', '', ''), (2, 'plex', '202', 10, 'album', '[]', '', ''),
                    (2, 'plex', '203', 9, NULL, '[]', '', '')"));

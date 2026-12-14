@@ -164,7 +164,7 @@ class MovedTitleFold
             return $tags;
         }
         if ($tags->getValue() !== []) {
-            $carried = $this->tagChanges->apply(array_map(
+            $carried = $this->tagChanges->applyInTransaction(array_map(
                 static fn(int $tagId): TitleTagChange => TitleTagChange::add($pair->titleId, $tagId, TitleTagSource::tabularr()),
                 $tags->getValue(),
             ));

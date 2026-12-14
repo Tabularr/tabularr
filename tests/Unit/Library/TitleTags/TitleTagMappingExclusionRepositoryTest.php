@@ -42,11 +42,11 @@ final class TitleTagMappingExclusionRepositoryTest extends TitleTagStorageTest
 
     public function testRemovingAnIntegrationAssignmentPreservesEveryOtherOwnerAndTitle(): void
     {
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES
-            (10, 1, 'manual', 'manual', '2026-01-01', '2026-01-01'),
-            (10, 1, 'rule', '1', '2026-01-01', '2026-01-01'),
-            (10, 2, 'integration', 'mapping:2', '2026-01-01', '2026-01-01'),
-            (11, 1, 'integration', 'mapping:1', '2026-01-01', '2026-01-01')");
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES
+            (10, 1, 'person', '', '2026-01-01'),
+            (10, 1, 'rule', '1', '2026-01-01'),
+            (10, 2, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 2), ''), '2026-01-01'),
+            (11, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 1), ''), '2026-01-01')");
 
         self::assertSame(1, self::assertSucceeded($this->repository->removeIntegrationAssignment(1, 10)));
         self::assertSame([

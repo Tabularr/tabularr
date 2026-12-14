@@ -59,8 +59,8 @@ final class TitleTagStripTest extends TestCase
              VALUES (1, 'anime', 'Anime', 'anime', '{$now}', '{$now}')",
         ));
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES (7, 1, 'manual', 'manual', '{$now}', '{$now}')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (7, 1, 'person', '', '{$now}')",
         ));
     }
 
@@ -159,7 +159,7 @@ final class TitleTagStripTest extends TestCase
     public function testLaneUsesConfiguredOrderingAndChipSize(): void
     {
         self::assertTrue($this->db->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (2, 'zulu', 'Zulu', 'zulu', '', '')"));
-        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES (7, 2, 'manual', 'manual', '', '')"));
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (7, 2, 'person', '', '')"));
         self::assertTrue($this->db->exec("UPDATE media_title_tags SET source_kind = 'rule', source_key = '1' WHERE tag_id = 1"));
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($this->db);

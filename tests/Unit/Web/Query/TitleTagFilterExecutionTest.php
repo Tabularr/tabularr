@@ -52,12 +52,12 @@ final class TitleTagFilterExecutionTest extends TestCase
         ));
         self::assertTrue($this->db->exec(
             "INSERT INTO media_title_tags
-                (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
+                (media_title_id, tag_id, source_kind, source_key, changed_at)
              VALUES
-                (1, 10, 'manual', 'manual', '{$now}', '{$now}'),
-                (1, 10, 'rule', 'rule-1', '{$now}', '{$now}'),
-                (1, 20, 'manual', 'manual', '{$now}', '{$now}'),
-                (2, 10, 'manual', 'manual', '{$now}', '{$now}')",
+                (1, 10, 'person', '', '{$now}'),
+                (1, 10, 'rule', 'rule-1', '{$now}'),
+                (1, 20, 'person', '', '{$now}'),
+                (2, 10, 'person', '', '{$now}')",
         ));
     }
 

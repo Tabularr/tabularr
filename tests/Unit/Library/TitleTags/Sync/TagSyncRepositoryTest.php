@@ -118,12 +118,12 @@ final class TagSyncRepositoryTest extends TestCase
         $now = self::NOW;
         $this->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
             VALUES (20, 'T', 't', '/t', 'movie', '{$now}', '{$now}')");
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (20, 1, 'integration', 'mapping:10', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (20, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 10), ''), '{$now}')");
         self::assertFalse($this->used(1, [10, 11]), 'what the gone links pulled does not count');
 
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (20, 1, 'manual', 'manual', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (20, 1, 'person', '', '{$now}')");
         self::assertTrue($this->used(1, [10, 11]));
 
         self::assertFalse($this->used(2, []));

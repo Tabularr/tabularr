@@ -597,7 +597,7 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
                     $changes[] = TitleTagChange::remove($mediaTitleId, $tagId, TitleTagSource::person());
                 }
             }
-            $removed = $this->changes->apply($changes);
+            $removed = $this->changes->applyInTransaction($changes);
             if ($removed->isFailure()) {
                 return $removed;
             }
@@ -731,7 +731,7 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
                 $changes[] = TitleTagChange::remove($titleId, $tagId, $source);
             }
         }
-        $applied = $this->changes->apply($changes);
+        $applied = $this->changes->applyInTransaction($changes);
         if ($applied->isFailure()) {
             return $applied;
         }

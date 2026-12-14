@@ -435,9 +435,9 @@ final class MediaIdentityRepositoryTest extends TestCase
         foreach ([$orphanTitleId, $referencedTitleId] as $titleId) {
             self::assertTrue($db->exec(
                 "INSERT INTO media_title_tags
-                    (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
+                    (media_title_id, tag_id, source_kind, source_key, changed_at)
                  VALUES
-                    ({$titleId}, 1, 'manual', 'manual', '{$now}', '{$now}')",
+                    ({$titleId}, 1, 'person', '', '{$now}')",
             ));
         }
 

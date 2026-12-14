@@ -180,7 +180,7 @@ final class TitleTagAssignmentRepository
             $titles->getValue(),
         );
 
-        return $this->changes->apply($changes);
+        return $this->changes->applyInTransaction($changes);
     }
 
     /**

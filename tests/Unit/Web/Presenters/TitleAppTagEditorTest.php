@@ -372,7 +372,7 @@ final class TitleAppTagEditorTest extends TestCase
 
     private function owner(string $kind, string $key): void
     {
-        $stmt = $this->db->prepare("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES (7, 1, :kind, :key, '', '')");
+        $stmt = $this->db->prepare("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (7, 1, :kind, :key, '')");
         self::assertNotFalse($stmt);
         $stmt->bindValue(':kind', $kind, SQLITE3_TEXT);
         $stmt->bindValue(':key', $key, SQLITE3_TEXT);

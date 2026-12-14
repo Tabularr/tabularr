@@ -263,7 +263,7 @@ class EmptiedTitleHandover
 
                 return $tagIds === []
                     ? Result::successWithInt(0)
-                    : $this->tagChanges->apply(array_map(
+                    : $this->tagChanges->applyInTransaction(array_map(
                         static fn(int $tagId): TitleTagChange => TitleTagChange::add($targetId, $tagId, TitleTagSource::tabularr()),
                         array_values(array_unique($tagIds)),
                     ));

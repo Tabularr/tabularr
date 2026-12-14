@@ -848,9 +848,9 @@ final class TitleTagServiceTest extends TestCase
         $now = '2026-07-29 00:00:00';
         self::assertTrue($this->db->exec(
             "INSERT INTO media_title_tags
-                (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
+                (media_title_id, tag_id, source_kind, source_key, changed_at)
              VALUES
-                ({$titleId}, {$tagId}, '{$sourceType}', '{$sourceKey}', '{$now}', '{$now}')",
+                ({$titleId}, {$tagId}, '{$sourceType}', '{$sourceKey}', '{$now}')",
         ));
     }
 }

@@ -11,7 +11,6 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
 use PHPUnit\Framework\TestCase;
 
 /** Builds title-tag storage over the production schema in memory. */
@@ -25,7 +24,7 @@ abstract class TitleTagStorageTest extends TestCase
     protected SqliteRunnerFactory $factory;
     protected MediaWriteTransaction $transaction;
     protected TagSyncFixture $fixture;
-    protected TitleTagOwedPushRepository $owedPushes;
+    protected TitleTagStack $stack;
 
     protected function setUp(): void
     {
@@ -38,11 +37,12 @@ abstract class TitleTagStorageTest extends TestCase
         $this->logger = self::createStub(LoggerInterface::class);
         $this->factory = new SqliteRunnerFactory();
         (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $this->logger)))->create();
+        RuntimeAttachment::ensure($this->db);
         $this->transaction = new MediaWriteTransaction($this->main, $this->logger, $this->factory);
         $config = self::createStub(Config::class);
         $config->method('settingInt')->willReturn(15);
         $this->fixture = TagSyncFixture::create($this->main, $this->logger, $this->factory, $this->transaction, $config);
-        $this->owedPushes = new TitleTagOwedPushRepository($this->main, $this->logger, $this->factory);
+        $this->stack = $this->fixture->stack;
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr', 'Sonarr', 'sonarr')");
         foreach ([1, 2] as $id) {
             $this->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at)
@@ -56,9 +56,10 @@ abstract class TitleTagStorageTest extends TestCase
             $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, tags_json, created_at, updated_at)
                 VALUES ({$id}, 1, 'sonarr', '{$id}', '[1]', '2026-01-01', '2026-01-01')");
         }
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (10, 1, 'integration', 'mapping:1', '2026-01-01', '2026-01-01')");
-        $this->exec('INSERT INTO tag_owed_pushes (id, mapping_id, media_title_id, operation, available_at, created_at, updated_at) VALUES (1, 1, 10, \'add\', \'2000-01-01\', \'2000-01-01\', \'2000-01-01\')');
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, via_connection_id, changed_at)
+            VALUES (10, 1, 'connection', '1', NULL, '2026-01-01')");
+        $this->exec("INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, send_operation, send_state, attempts, available_at)
+            VALUES (1, 10, 0, 'add', 'waiting', 0, '2000-01-01')");
         $this->exec("INSERT INTO tag_definitions (id, kind, name, name_normalized, config_json, created_at, updated_at)
             VALUES (1, 'rule', 'Rule', 'rule', '{\"conditions\":[{\"source\":\"title\",\"field\":\"title_tags\",\"values\":[\"tag-1\"]}]}', '2026-01-01', '2026-01-01')");
         $this->exec('INSERT INTO tag_definition_tags (definition_id, tag_id) VALUES (1, 1)');

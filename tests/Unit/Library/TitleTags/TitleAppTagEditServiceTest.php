@@ -545,8 +545,8 @@ final class TitleAppTagEditServiceTest extends TestCase
              VALUES (11, 2, 'plex', 'rk-11', '1', 'series', '[]', '{$now}', '{$now}')",
         ));
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES (11, 2, 'manual', 'manual', '{$now}', '{$now}')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (11, 2, 'person', '', '{$now}')",
         ));
     }
 
@@ -633,8 +633,8 @@ final class TitleAppTagEditServiceTest extends TestCase
     private function owner(int $tagId, string $kind, string $key): void
     {
         self::assertTrue($this->db->exec(sprintf(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES (10, %d, '%s', '%s', '%s', '%s')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (10, %d, '%s', '%s', '%s')",
             $tagId,
             $kind,
             $key,

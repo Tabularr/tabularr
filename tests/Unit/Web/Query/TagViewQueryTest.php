@@ -167,11 +167,11 @@ final class TagViewQueryTest extends TestCase
             (101, 'One', 'one', '/one', 'movie', '{$now}', '{$now}'),
             (102, 'Two', 'two', '/two', 'movie', '{$now}', '{$now}')");
         $this->write("INSERT INTO media_title_tags
-            (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES
-            (101, 2, 'manual', 'manual', '{$now}', '{$now}'),
-            (101, 2, 'rule', 'rule:1', '{$now}', '{$now}'),
-            (102, 2, 'manual', 'manual', '{$now}', '{$now}'),
-            (101, 1, 'integration', 'mapping:10', '{$now}', '{$now}')");
+            (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES
+            (101, 2, 'person', '', '{$now}'),
+            (101, 2, 'rule', '1', '{$now}'),
+            (102, 2, 'person', '', '{$now}'),
+            (101, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 10), ''), '{$now}')");
         $this->write("INSERT INTO mediamanager_tags
             (connection_id, service, remote_tag_id, name, title_count) VALUES
             (1, 'sonarr', '7', 'faraway', 4), (1, 'sonarr', '8', '-rawr', 2),

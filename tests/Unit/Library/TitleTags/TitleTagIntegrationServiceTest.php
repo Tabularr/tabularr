@@ -356,8 +356,8 @@ final class TitleTagIntegrationServiceTest extends TestCase
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
         self::assertTrue($this->db->exec("UPDATE mediamanager_tags SET name = 'decoy' WHERE connection_id = 1 AND remote_tag_id = '208'"));
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, reason, created_at, updated_at)
-             VALUES (11, 1, 'manual', 'manual', '', '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (11, 1, 'person', '', '2026-01-01 00:00:00')",
         ));
 
         self::assertTrue($this->pushEnqueuer->enqueueForTitles([10, 11])->isSuccess());
@@ -390,10 +390,8 @@ final class TitleTagIntegrationServiceTest extends TestCase
     {
         self::assertTrue($this->service->saveMapping(null, 'plex', 'inbound', 4, 'Anime', 1, true)->isSuccess());
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, reason,
-                                           created_at, updated_at)
-             VALUES (12, 1, 'integration', 'mapping:1', 'Mapped from plex',
-                     '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (12, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 1), ''), '2026-01-01 00:00:00')",
         ));
 
         $sync = $this->service->syncInbound();
@@ -411,10 +409,8 @@ final class TitleTagIntegrationServiceTest extends TestCase
     {
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true)->isSuccess());
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, reason,
-                                           created_at, updated_at)
-             VALUES (14, 1, 'integration', 'mapping:1', 'Mapped from servarr',
-                     '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (14, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 1), ''), '2026-01-01 00:00:00')",
         ));
 
         $sync = $this->service->syncInbound();
@@ -576,10 +572,9 @@ final class TitleTagIntegrationServiceTest extends TestCase
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'outbound', 1, '208', 1, true)->isSuccess());
         self::assertTrue($this->service->saveMapping(null, 'radarr', 'outbound', 2, '208', 1, true)->isSuccess());
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, reason,
-                                           created_at, updated_at)
-             VALUES (10, 1, 'manual', 'user', '', '2026-01-01 00:00:00', '2026-01-01 00:00:00'),
-                    (14, 1, 'manual', 'user', '', '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (10, 1, 'person', '', '2026-01-01 00:00:00'),
+                    (14, 1, 'person', '', '2026-01-01 00:00:00')",
         ));
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[33]' WHERE media_title_id IN (10, 14)"));
 

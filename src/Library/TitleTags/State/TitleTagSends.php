@@ -673,7 +673,9 @@ final class TitleTagSends
     }
 
     /**
-     * Compares the pairs of one connection's links with what each link confirmed. A pair whose
+     * Compares the pairs of one connection's links with what each link confirmed. A title whose
+     * items hold the tag on some and not all counts as holding it, as a read counts it, so a tag
+     * one library of a server dropped is neither sent back nor read as a removal. A pair whose
      * title has no item the connection answered since the update owes nothing new, and neither
      * does a hidden pair or a title the connection does not have.
      *
@@ -728,7 +730,7 @@ final class TitleTagSends
              SELECT m.id, i.media_title_id,
                     CASE
                         WHEN {$ruleHold} THEN NULL
-                        WHEN {$on} AND COALESCE(r.confirmed, 0) <> 1 THEN 'add'
+                        WHEN {$on} AND COALESCE(r.confirmed, 0) = 0 THEN 'add'
                         WHEN NOT {$on} AND COALESCE(r.confirmed, 0) IN (1, 2) THEN 'remove'
                     END,
                     COALESCE(r.confirmed, 0)

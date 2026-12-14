@@ -119,9 +119,8 @@ final class TitleTagInboundSyncPlanIntegrationTest extends TestCase
     {
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'outbound', 1, '208', 1, true)->isSuccess());
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, reason,
-                                           created_at, updated_at)
-             VALUES (10, 1, 'manual', 'manual', '', '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (10, 1, 'person', '', '2026-01-01 00:00:00')",
         ));
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[33]' WHERE media_title_id = 10"));
 

@@ -61,12 +61,12 @@ final class TagEditorQueryTest extends TestCase
             (21, 'bidirectional', 1, '7', 'anime', 1, 1, '{$now}', '{$now}'),
             (22, 'inbound', 3, '5', 'anime', 1, 1, '{$now}', '{$now}'),
             (23, 'inbound', 4, 'anime', 'Anime', 1, 1, '{$now}', '{$now}')");
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES
-            (10, 1, 'integration', 'mapping:21', '{$now}', '{$now}'),
-            (11, 1, 'integration', 'mapping:21', '{$now}', '{$now}'),
-            (11, 1, 'integration', 'mapping:20', '{$now}', '{$now}'),
-            (12, 1, 'manual', '', '{$now}', '{$now}'),
-            (13, 1, 'rule', 'rule:1', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES
+            (10, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 21), ''), '{$now}'),
+            (11, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 21), ''), '{$now}'),
+            (11, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 20), ''), '{$now}'),
+            (12, 1, 'person', '', '{$now}'),
+            (13, 1, 'rule', '1', '{$now}')");
     }
 
     protected function tearDown(): void
@@ -123,8 +123,8 @@ final class TagEditorQueryTest extends TestCase
             $label = sprintf('A%04d', $number);
             $this->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
                 VALUES ({$id}, '{$label}', '{$label}', '/m/{$id}', 'series', '{$now}', '{$now}')");
-            $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-                VALUES ({$id}, 1, 'manual', '', '{$now}', '{$now}'), ({$id}, 1, 'rule', 'rule:1', '{$now}', '{$now}')");
+            $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+                VALUES ({$id}, 1, 'person', '', '{$now}'), ({$id}, 1, 'rule', '1', '{$now}')");
         }
         $this->exec("INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (100, 101, '{$now}', '{$now}')");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, deleted_at, created_at) VALUES

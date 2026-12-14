@@ -107,8 +107,8 @@ final class TitleTagRuleCoverageTest extends TestCase
         $created = [$rule->name, $rule->tagIds, $rule->conditions, $this->queueRows(), $this->assignmentRows()];
         self::assertSucceeded($this->service->run($rule->id));
         $stats = $this->db->querySingle('SELECT stats_json FROM tag_definitions WHERE id = ' . $rule->id);
-        $this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES
-            (1, 1, 'manual', 'manual', '2026-10-06', '2026-10-06'), (2, 1, 'rule', '999', '2026-10-06', '2026-10-06')");
+        $this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES
+            (1, 1, 'person', '', '2026-10-06'), (2, 1, 'rule', '999', '2026-10-06')");
         self::assertSucceeded($this->repo->deleteQueueItems($this->queueIds()));
         $edited = self::assertSucceeded($this->service->save(
             $rule->id,

@@ -217,8 +217,8 @@ final class TagKeyUnicodeTest extends TitleTagStorageTest
         self::assertSame([['id' => 1]], $this->scopeRows(true, $key, true));
         $differ = new TitleTagOutboundDiffer($this->main, $this->logger, $this->factory, $this->owedPushes, $this->transaction);
         self::assertSame(['add' => 0, 'remove' => 1], self::assertSucceeded($differ->enqueueDifferences(true)));
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (11, 1, 'manual', 'manual', '2026-01-01', '2026-01-01')");
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (11, 1, 'person', '', '2026-01-01')");
         self::assertSame(['add' => 1, 'remove' => 0], self::assertSucceeded($differ->enqueueDifferences(true)));
         self::assertSame(1, self::assertSucceeded($this->fixture->integration->queueRemoteClear(1)));
         self::assertSame([['media_title_id' => 11]], $this->rows('SELECT media_title_id FROM tag_owed_pushes WHERE media_title_id = 11'));

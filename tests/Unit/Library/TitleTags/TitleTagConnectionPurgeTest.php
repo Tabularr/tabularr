@@ -141,10 +141,10 @@ final class TitleTagConnectionPurgeTest extends TestCase
             "INSERT INTO tag_mappings (id, connection_id, remote_key, remote_name, direction, tag_id, enabled, created_at, updated_at)
              VALUES (1, 1, '208', 'kids', 'bidirectional', 1, 1, '{$now}', '{$now}'),
                     (2, 2, '208', 'kids', 'bidirectional', 1, 1, '{$now}', '{$now}')",
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES (10, 1, 'integration', 'mapping:1', '{$now}', '{$now}'),
-                    (10, 1, 'integration', 'mapping:2', '{$now}', '{$now}'),
-                    (11, 1, 'manual', 'manual', '{$now}', '{$now}')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (10, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 1), ''), '{$now}'),
+                    (10, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 2), ''), '{$now}'),
+                    (11, 1, 'person', '', '{$now}')",
             "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, available_at, created_at, updated_at)
              VALUES (1, 11, 'add', '{$now}', '{$now}', '{$now}'),
                     (2, 11, 'add', '{$now}', '{$now}', '{$now}')",

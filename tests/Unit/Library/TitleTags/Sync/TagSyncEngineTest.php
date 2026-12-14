@@ -416,8 +416,8 @@ final class TagSyncEngineTest extends TestCase
         $this->catalog(self::SONARR, [2 => 'anime'], [10 => [2]]);
         $kids = $this->tag('Kids');
         $link = $this->link(self::SONARR, '1', 'kids', $kids);
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (11, {$kids}, 'integration', 'mapping:{$link}', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (11, {$kids}, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = {$link}), ''), '" . self::NOW . "')");
         $this->saveSettings(self::SONARR, ['mode' => 'automatic', 'remote_delete' => 'delete']);
 
         $plan = $this->apply(self::SONARR)->plan;
@@ -434,8 +434,8 @@ final class TagSyncEngineTest extends TestCase
         $this->catalog(self::SONARR, [2 => 'anime', 5 => 'kids'], [10 => [2]]);
         $kids = $this->tag('Kids');
         $link = $this->link(self::SONARR, '1', 'kids', $kids);
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (11, {$kids}, 'integration', 'mapping:{$link}', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (11, {$kids}, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = {$link}), ''), '" . self::NOW . "')");
         $this->saveSettings(self::SONARR, ['mode' => 'review']);
 
         $applied = $this->apply(self::SONARR);
@@ -456,8 +456,8 @@ final class TagSyncEngineTest extends TestCase
         $used = $this->tag('Used');
         $this->link(self::SONARR, '1', 'unused', $unused);
         $this->link(self::SONARR, '2', 'used', $used);
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (12, {$used}, 'manual', 'manual', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (12, {$used}, 'person', '', '" . self::NOW . "')");
         $this->saveSettings(self::SONARR, ['mode' => 'review', 'remote_delete' => 'delete']);
 
         $applied = $this->engine->apply(self::SONARR);

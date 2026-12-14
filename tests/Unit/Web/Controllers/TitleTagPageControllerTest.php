@@ -1135,8 +1135,8 @@ final class TitleTagPageControllerTest extends TestCase
         for ($id = 1; $id <= $count; $id++) {
             $this->write("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
                 VALUES ({$id}, 'T{$id}', 't{$id}', '/t{$id}', 'series', '{$now}', '{$now}')");
-            $this->write("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-                VALUES ({$id}, 1, 'integration', 'mapping:10', '{$now}', '{$now}')");
+            $this->write("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+                VALUES ({$id}, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 10), ''), '{$now}')");
         }
     }
 

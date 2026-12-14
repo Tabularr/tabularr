@@ -42,8 +42,6 @@ use App\Library\Identity\TitleFolderName;
 use App\Library\Identity\TitleFoldRepository;
 use App\Library\Libraries\LibraryFirstScans;
 use App\Library\Scanner\ScanState;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\ValueObjects\TitleMetadata;
 use App\MediaInfo\History\MediaInfoSnapshotRepository;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -63,6 +61,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\MigrationStates;
+use Tests\Support\TitleTagStack;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -468,7 +467,7 @@ final class MovedTitleFoldTest extends TestCase
     {
         [$old, $oldFiles] = $this->series(self::OLD, 424242, [1, 2, 3, 4], live: false);
         [$new, $newFiles] = $this->series(self::NEW, 424242, [1, 2, 3, 4, 5], live: true);
-        $this->db()->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES ($new, 1, 'user', '', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->db()->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES ($new, 1, 'person', '', '" . self::NOW . "')");
         self::assertSucceeded($this->finder()->record($oldFiles, [], self::NOW));
         $pairId = self::assertSucceeded($this->pairs()->openPage(null, 10, 0))[0]->pairId;
         $oldItems = $this->itemsOf($old);
@@ -634,11 +633,11 @@ final class MovedTitleFoldTest extends TestCase
         $this->db()->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES
             (2, 'hand', 'Hand', 'hand', '" . self::NOW . "', '" . self::NOW . "'),
             (3, 'plex', 'Plex Label', 'plex label', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->db()->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES
-            ($new, 2, 'manual', 'manual', '2026-11-20 08:00:00', '2026-11-20 08:00:00'),
-            ($new, 1, 'manual', 'manual', '2026-11-20 08:00:00', '2026-11-20 08:00:00'),
-            ($new, 3, 'integration', 'plex:5', '" . self::NOW . "', '" . self::NOW . "'),
-            ($old, 3, 'integration', 'plex:5', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->db()->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES
+            ($new, 2, 'person', '', '2026-11-20 08:00:00'),
+            ($new, 1, 'person', '', '2026-11-20 08:00:00'),
+            ($new, 3, 'connection', '5', '" . self::NOW . "'),
+            ($old, 3, 'connection', '5', '" . self::NOW . "')");
         $this->db()->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service, provider_id, confirmed_at) VALUES
             ($new, 'tmdb', '99', '" . self::NOW . "'), ($new, 'tvdb', '1', '" . self::NOW . "'), ($old, 'tvdb', '424242', '" . self::NOW . "'), ($new, 'imdb', 'tt1', '" . self::NOW . "')");
         $this->db()->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service, episode_orders_hidden_at) VALUES ($old, 'imdb', '" . self::NOW . "')");
@@ -650,10 +649,11 @@ final class MovedTitleFoldTest extends TestCase
 
         self::assertSame([$old . ':plex:ja-JP'], $this->column("SELECT media_title_id || ':' || first_source || ':' || provider_language FROM media_title_metadata_choices"), 'The kept title takes the metadata choices it has none of.');
         self::assertSame(
-            ['1:manual', '1:user', '2:manual', '3:integration'],
+            ['1:person', '2:tabularr', '3:connection'],
             $this->column("SELECT tag_id || ':' || source_kind FROM media_title_tags WHERE media_title_id = $old ORDER BY tag_id, source_kind"),
+            'The hand tag is carried as Tabularr\'s change; the kept title keeps its own tags and the Plex label.',
         );
-        self::assertSame('2026-11-20 08:00:00', $this->scalar("SELECT created_at FROM media_title_tags WHERE media_title_id = $old AND tag_id = 2"));
+        self::assertSame(['2:added:tabularr'], $this->column("SELECT tag_id || ':' || change_kind || ':' || source_kind FROM runtime.title_tag_changes WHERE media_title_id = $old"));
         self::assertSame(
             ['imdb:tt1', 'tmdb:99', 'tvdb:424242'],
             $this->column("SELECT service || ':' || provider_id FROM metadataprovider_title_choices WHERE media_title_id = $old ORDER BY service"),
@@ -788,13 +788,13 @@ final class MovedTitleFoldTest extends TestCase
         [$old, $oldFiles] = $this->series(self::OLD, 424242, [1], live: false);
         [$new] = $this->series(self::NEW, 424242, [1], live: true);
         $mapping = $this->handTagPushedToSonarr();
-        $this->db()->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES ($new, 2, 'manual', 'manual', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->db()->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES ($new, 2, 'person', '', '" . self::NOW . "')");
         self::assertSucceeded($this->finder()->record($oldFiles, [], self::NOW));
 
         self::assertSucceeded($this->fold()->fold(self::assertSucceeded($this->pairs()->openPage(null, 10, 0))[0]->pairId, self::NOW));
 
-        self::assertSame(["$mapping:$old:add"], $this->column("SELECT mapping_id || ':' || media_title_id || ':' || operation FROM tag_owed_pushes"));
+        self::assertSame(["$mapping:$old:add"], $this->column("SELECT mapping_id || ':' || media_title_id || ':' || send_operation FROM tag_mapping_titles WHERE send_state IS NOT NULL"));
         self::assertSame(['1:7'], $this->column("SELECT connection_id || ':' || remote_id FROM mediamanager_titles WHERE media_title_id = $old"));
     }
 
@@ -807,14 +807,14 @@ final class MovedTitleFoldTest extends TestCase
         [$old, $oldFiles] = $this->series(self::OLD, 424242, [1], live: false);
         [$new] = $this->series(self::NEW, 424242, [1], live: true);
         $mapping = $this->handTagPushedToSonarr();
-        $this->db()->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES ($new, 2, 'manual', 'manual', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->db()->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES ($new, 2, 'person', '', '" . self::NOW . "')");
         $this->db()->exec("INSERT INTO tag_mapping_exclusions (mapping_id, media_title_id, created_at) VALUES ($mapping, $new, '2026-11-20 08:00:00')");
         self::assertSucceeded($this->finder()->record($oldFiles, [], self::NOW));
 
         self::assertSucceeded($this->fold()->fold(self::assertSucceeded($this->pairs()->openPage(null, 10, 0))[0]->pairId, self::NOW));
 
-        self::assertSame([], $this->column("SELECT mapping_id || ':' || media_title_id || ':' || operation FROM tag_owed_pushes"), 'A hidden link is owed no push.');
+        self::assertSame([], $this->column("SELECT mapping_id || ':' || media_title_id || ':' || send_operation FROM tag_mapping_titles WHERE send_state IS NOT NULL"), 'A hidden link is owed no send.');
         self::assertSame(["$mapping:2026-11-20 08:00:00"], $this->column("SELECT mapping_id || ':' || created_at FROM tag_mapping_exclusions WHERE media_title_id = $old"));
     }
 
@@ -884,6 +884,9 @@ final class MovedTitleFoldTest extends TestCase
         $this->db()->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (2, 'hand', 'Hand', 'hand', '" . self::NOW . "', '" . self::NOW . "')");
         $this->db()->exec("INSERT INTO tag_mappings (id, connection_id, remote_key, remote_name, direction, tag_id, created_at, updated_at)
             VALUES (10, 1, '5', 'hand', 'bidirectional', 2, '" . self::NOW . "', '" . self::NOW . "')");
+        // Sonarr has read each series, so a change to a title's tags is compared and sent.
+        $this->db()->exec("INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at)
+            SELECT connection_id, media_title_id, remote_id, '" . self::NOW . "' FROM mediamanager_titles WHERE connection_id = 1");
 
         return 10;
     }
@@ -913,7 +916,7 @@ final class MovedTitleFoldTest extends TestCase
     {
         $titleId = $this->title($path, 'series', $tvdbId, null);
         if (!$live) {
-            $this->db()->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES ($titleId, 1, 'user', '', '" . self::NOW . "', '" . self::NOW . "')");
+            $this->db()->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES ($titleId, 1, 'person', '', '" . self::NOW . "')");
         }
         $this->db()->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at) VALUES ($titleId, 1, 'sonarr', '7', '" . self::NOW . "', '" . self::NOW . "')");
         $volume = $this->identity()->findOrCreateMediaVolume($titleId, 1, self::NOW);
@@ -1009,7 +1012,7 @@ final class MovedTitleFoldTest extends TestCase
             new TitleFoldRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory()),
             $this->identity(),
             $this->purger(),
-            new TitleTagPushEnqueuer($this->mainDatabase(), $logger, new SqliteRunnerFactory(), new TitleTagOwedPushRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory())),
+            (new TitleTagStack($this->mainDatabase(), $logger, new SqliteRunnerFactory(), new MediaWriteTransaction($this->mainDatabase(), $logger, new SqliteRunnerFactory())))->changes,
             $logger,
         );
     }
