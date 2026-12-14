@@ -14,8 +14,8 @@ use App\MetadataProvider\EpisodeRename\EpisodeRenameFile;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
-use App\Tasks\User\Rename\ChosenEpisodes;
 use App\Tasks\User\Manage\JoinVideoParts;
+use App\Tasks\User\Rename\ChosenEpisodes;
 use App\Tasks\User\Rename\RenameFilesInMediaManager;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Web\Presenters\ChooseAndRenameDialog;
@@ -106,6 +106,7 @@ final class ChooseAndRenameTest extends TestCase
     {
         $started = $this->tabularrService()->start(30, [52 => 'e3'], ChooseAndRenameDialog::JOIN);
 
+        self::assertTrue($started->isSuccess(), $started->getMessage());
         self::assertSame([RenameToEpisodeOrder::class, JoinVideoParts::class], $this->launchedTasks(), 'the join is queued after the rename, which it waits for');
         self::assertSame([701], $this->launched[1]['media_file_ids'] ?? null);
         self::assertStringContainsString('Join Video Parts is queued after it', $started->getValue()->sentence);

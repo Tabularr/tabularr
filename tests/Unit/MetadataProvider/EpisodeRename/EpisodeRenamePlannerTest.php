@@ -353,7 +353,7 @@ final class EpisodeRenamePlannerTest extends EpisodeRenameDatabaseTest
     {
         $row = $this->rows("SELECT id FROM media_files WHERE filename = '" . str_replace("'", "''", $name) . "'")[0] ?? [];
 
-        return (int) ($row['id'] ?? 0);
+        return \App\Core\Utils\Cast::toInt($row['id'] ?? 0);
     }
 
     /**

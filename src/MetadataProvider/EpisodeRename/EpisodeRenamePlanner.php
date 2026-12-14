@@ -347,8 +347,9 @@ class EpisodeRenamePlanner
         $stem = pathinfo($first->newPath, PATHINFO_FILENAME);
         $newPath = dirname($first->newPath) . '/' . MediaPartParser::withoutPartEnding($stem)
             . MediaPartParser::endingOfPart($file->part, MediaPartParser::partEnding($stem)) . ($extension === '' ? '' : '.' . $extension);
+        $episodes = $file->toEpisodes;
         $read = $this->parser->parse($newPath);
-        if ($read->volumeNumber !== $file->toSeason || $read->entryNumbers !== $file->toEpisodes) {
+        if ($episodes === [] || $read->volumeNumber !== $file->toSeason || $read->entryNumbers !== $episodes) {
             return $file->as(EpisodeRenameState::NoNumber);
         }
         $fitted = $this->nameFitter->fit($file->path, $newPath, true, $longNames, $listing);
@@ -360,7 +361,7 @@ class EpisodeRenamePlanner
             return $file->as(EpisodeRenameState::TooLong);
         }
 
-        return $file->to($file->toSeason, $file->toEpisodes, EpisodeRenameState::Rename, $newPath);
+        return $file->to($file->toSeason, $episodes, EpisodeRenameState::Rename, $newPath);
     }
 
     private function renamed(EpisodeRenameFile $file, string $titlePath, EpisodeOrderMembers $members, ?SeasonFolderNames $folders, ?LongNameMode $longNames, SidecarFolderListing $listing): EpisodeRenameFile
