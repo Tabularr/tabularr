@@ -1128,7 +1128,13 @@ episodes its count, and Rename in Sonarr, the dialog the button beside that warn
 as `FileNamedOtherwise`. It reads the names alone, whatever the file's matches say, because the
 episode Sonarr has a file on is the check: each live file Sonarr manages, which a `mediamanager_files`
 row of a connection in use says, whose file name's episode title, by `EpisodeMatchRun::titleText()`,
-disagrees with Sonarr's titles of the episodes the file holds, by `EpisodeTitleAgreement`. That one
+disagrees with Sonarr's titles of the episodes the file holds, by `EpisodeTitleAgreement`. Where
+Sonarr's episode rows name the file's record (`mediamanager_entries.remote_file_id`), those episodes
+are the ones the file holds, so their titles are compared, and a file whose name's season and episode
+numbers, such as S01E02, give none of them is named for another episode whatever its title, as a
+release's own name Sonarr imported onto another episode. Rename in Sonarr gives it Sonarr's name, and
+the scan keeps the renamed file's media item on the episode of its old name, which is why the numbers
+in the name and not the episode the item sits on are compared. That one
 comparison also gives the Same chips and the rename sentence of the dialog of the files a media server
 shows wrong, so a cell that reads Same never stands beside an offer to rename. Two titles disagree
 when their words differ. Letter case, punctuation, colons, spacing, and accents do not count, because

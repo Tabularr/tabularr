@@ -94,8 +94,9 @@ All notable changes to this project are documented here. The format follows
 - **Library — A file Sonarr manages is on the episode Sonarr has it on, whatever number its file name
   holds.** Where Sonarr keeps a release's own file name and a file was imported onto another episode,
   Tabularr placed the file on the episode its name numbers. Tabularr now keeps which file Sonarr has
-  on each episode, a database update that the next Get Latest from Media Managers fills in, and places
-  the file on Sonarr's episode.
+  on each episode, a database update that the next Get Latest from Media Managers fills in, places
+  the file on Sonarr's episode, and offers Rename in Sonarr for a file whose name numbers another
+  episode than the one Sonarr has it on.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
   title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
   listed the file's old record as skipped and the file again at the end of the list with its
