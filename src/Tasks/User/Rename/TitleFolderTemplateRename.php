@@ -135,6 +135,10 @@ class TitleFolderTemplateRename
             if (!FileTransfer::isCaseOnlyRename($titlePath, $newTitlePath) && file_exists(WindowsLongPath::forPhp($newTitlePath))) {
                 return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::TargetExists, 'A folder or file named ' . LogText::name($plan->newName ?? '') . ' is already beside the title folder.');
             }
+            $standing = $this->libraryHoldsAt($titlePath, $newTitlePath, 'title folder');
+            if ($standing !== null) {
+                return $standing;
+            }
             $dropped = $this->droppedId($titlePath, $newTitlePath, $context->scope, $titleFormat);
             if ($dropped !== null) {
                 return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::DropsId, $dropped);
@@ -235,10 +239,38 @@ class TitleFolderTemplateRename
             if ($taken) {
                 return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::TargetExists, 'The season folder ' . LogText::name($entry) . ' would take the name ' . LogText::name($name) . ', which a folder or file in the title folder already has.');
             }
+            $standing = FileTransfer::isCaseOnlyRename($titlePath . '/' . $entry, $titlePath . '/' . $name) ? null : $this->libraryHoldsAt($titlePath, $titlePath . '/' . $name, 'season folder');
+            if ($standing !== null) {
+                return $standing;
+            }
             $seasons[] = ['old' => $titlePath . '/' . $entry, 'new' => $name];
         }
 
         return $seasons;
+    }
+
+    /**
+     * The plan that keeps the title when the library still holds a title, a file, or a library
+     * path at `$newPath`, or null when it holds none there. The folder must not move then, because
+     * its stored paths could not follow it, and the next library scan would find its files missing
+     * at the old folder and new at the new one. Such rows stand where a folder was once and is gone
+     * from the disk, because a scan never deletes a title. `$what` names the folder, as "title folder".
+     */
+    private function libraryHoldsAt(string $titlePath, string $newPath, string $what): ?TitleFolderTemplatePlan
+    {
+        $conflicts = $this->storedPaths->conflictsUnder($newPath)->log($this->resultHandler, __METHOD__);
+        if ($conflicts->isFailure()) {
+            return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::LibraryUnread, 'The library could not be read to check that it holds nothing at the new ' . $what . ' name ' . LogText::name(basename($newPath)) . '.');
+        }
+        $standing = $conflicts->getValue();
+        if ($standing['titles'] === 0 && $standing['live_files'] === 0 && $standing['library_paths'] === 0) {
+            return null;
+        }
+
+        return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::TargetExists, sprintf(
+            'The library already holds a title at the folder name %s, though no folder has that name on the disk. Scan the library, remove that title with Remove Empty Titles on the Database settings page, and run the task again.',
+            LogText::name(basename($newPath)),
+        ));
     }
 
     /**

@@ -70,6 +70,9 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
     /** @var list<array{string, string}> Each stored-path move, old then new. */
     private array $storedMoves = [];
 
+    /** @var array<string, array{live_files: int, titles: int, library_paths: int}> The rows the library holds at a path, by that path. */
+    private array $standing = [];
+
     protected function setUp(): void
     {
         $this->root = PathNormalizer::normalize($this->createTemporaryDirectory('title-folders-from-template'));
@@ -149,6 +152,43 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         self::assertTrue($outcome?->isFailed());
         self::assertSame('The new folder name is taken', $outcome->report?->summary);
         self::assertDirectoryExists($this->title . '/Season 1');
+    }
+
+    /**
+     * A title the library still holds at the new folder name, though its folder is gone from the
+     * disk, fails the title before the folder moves, because the stored paths could not follow the
+     * folder there, and the next library scan would find the moved files missing and new.
+     */
+    public function testATitleTheLibraryHoldsAtTheNewNameFailsTheTitleBeforeTheFolderMoves(): void
+    {
+        $this->standing[$this->root . '/Show (2020) {tvdb-81189}'] = ['live_files' => 0, 'titles' => 1, 'library_paths' => 0];
+        $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->task()->processBatch($batch);
+
+        $outcome = $batch->getOutcome($file);
+        self::assertTrue($outcome?->isFailed());
+        self::assertSame('The new folder name is taken', $outcome->report?->summary);
+        self::assertStringContainsString('The library already holds a title at the folder name Show (2020) {tvdb-81189}', $outcome->report->details[0]->text ?? '');
+        self::assertDirectoryExists($this->title . '/Season 1');
+        self::assertDirectoryDoesNotExist($this->root . '/Show (2020) {tvdb-81189}');
+        self::assertSame([], $this->storedMoves);
+    }
+
+    /** A season folder name the library still holds files under fails the title the same way. */
+    public function testASeasonFolderTheLibraryHoldsFilesUnderFailsTheTitleBeforeAnyFolderMoves(): void
+    {
+        $this->standing[$this->title . '/Season 01'] = ['live_files' => 2, 'titles' => 0, 'library_paths' => 0];
+        $this->formats = ['library.sonarr_series_folder_format' => 'show'];
+        $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->task(seasons: true)->processBatch($batch);
+
+        self::assertTrue($batch->getOutcome($file)?->isFailed());
+        self::assertDirectoryExists($this->title . '/Season 1');
+        self::assertSame([], $this->storedMoves);
     }
 
     public function testSeasonFoldersChangeOnlyWhenAskedAndSpecialsKeepTheirName(): void
@@ -275,7 +315,7 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
             }
         };
         $stored = $this->createStub(MediaLocationMoveRepository::class);
-        $stored->method('conflictsUnder')->willReturn(Result::successWithArray(['titles' => 0, 'live_files' => 0, 'library_paths' => 0], 'none'));
+        $stored->method('conflictsUnder')->willReturnCallback(fn(string $prefix): Result => Result::successWithArray($this->standing[$prefix] ?? ['titles' => 0, 'live_files' => 0, 'library_paths' => 0], 'counted'));
         $stored->method('rewrite')->willReturnCallback(function (MediaLocationMove $move): Result {
             $this->storedMoves[] = [$move->oldPrefix, $move->newPrefix];
 

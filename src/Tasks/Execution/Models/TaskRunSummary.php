@@ -49,8 +49,12 @@ use Override;
  */
 final readonly class TaskRunSummary implements TaskOutcome
 {
-    /** The failure count sentence, `12 of 1,200 files failed, 1,188 were checked, and 3 changed.`. */
-    private const string FAILURE_COUNT_SENTENCE = '/^[\d,]+ of [\d,]+ (?:files?|[a-z][a-z ]*?) failed(?:,? (?:and )?[\d,]+ [^.]*)?\.$/';
+    /**
+     * The failure count sentence, `12 of 1,200 files failed, 1,188 were checked, and 3 changed.`.
+     * Its one free text is a safety policy's name, which stands in quotes and may hold a dot, so a
+     * dot inside quotes does not end the sentence.
+     */
+    private const string FAILURE_COUNT_SENTENCE = '/^[\d,]+ of [\d,]+ (?:files?|[a-z][a-z ]*?) failed(?:,? (?:and )?[\d,]+ (?:[^."]|"[^"]*")*)?\.$/';
 
     /** The failure count sentence before it counted the total, `12 files failed (0 checked of 12).`. */
     private const string UNCOUNTED_FAILURE_COUNT_SENTENCE = '/^[\d,]+ files? failed \(.*\)\.$/';

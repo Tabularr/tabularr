@@ -205,6 +205,7 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor
             TitleFolderTemplateState::DropsId           => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::DROPS_ID)->withDetail(FileReportDetail::text($plan->detail))),
             TitleFolderTemplateState::AlreadyNamed      => ProcessOutcome::unchanged(TaskSkip::of(self::ALREADY_NAMED)),
             TitleFolderTemplateState::TargetExists      => ProcessOutcome::failed()->withReport(FileReport::summary('The new folder name is taken')->withDetail(FileReportDetail::text($plan->detail))),
+            TitleFolderTemplateState::LibraryUnread     => ProcessOutcome::failed()->withReport(FileReport::summary('The library could not be read')->withDetail(FileReportDetail::text($plan->detail))),
         };
     }
 

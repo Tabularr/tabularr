@@ -40,8 +40,11 @@ enum TitleFolderTemplateState: string
     /** The new name drops an ID tag a media server matches the folder by. */
     case DropsId = 'drops_id';
 
-    /** A folder or file already stands at the new name. */
+    /** A folder or file already stands at the new name on the disk, or the library holds a title there. */
     case TargetExists = 'target_exists';
+
+    /** The library could not be read to check the new folder name, so nothing moves. */
+    case LibraryUnread = 'library_unread';
 
     /** A file of the title is in use, which the plan's in-use answer names. */
     case InUse = 'in_use';

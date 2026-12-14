@@ -138,6 +138,9 @@ final class TaskRunSummaryTest extends TestCase
         yield 'a reason that only starts like it' => ['1 of 3 files failed to move because the disk is full.', false];
         yield 'wording before it counted the total' => ['1,234 files failed (5 checked, 2 skipped of 1,241).', true];
         yield 'what the summary writes' => [(new TaskRunSummary(total: 3, evaluated: 1, failed: 2, skipped: 0, changed: 1))->terminalMessage(), true];
+        yield 'a safety policy whose name has a dot' => [(new TaskRunSummary(total: 3, evaluated: 1, failed: 1, skipped: 1, changed: 1, protectedBy: ['Keep v2.0 files' => 1]))->terminalMessage(), true];
+        yield 'a safety policy whose name ends a sentence' => [(new TaskRunSummary(total: 3, evaluated: 1, failed: 1, skipped: 1, changed: 1, protectedBy: ['Dr. Who' => 1]))->terminalMessage(), true];
+        yield 'a title run that names its rows' => [(new TaskRunSummary(total: 7, evaluated: 6, failed: 1, skipped: 0, changed: 3))->inWords(new \App\Tasks\Execution\Models\TaskResultWording(noun: 'title folder', nouns: 'title folders'))->terminalMessage(), true];
         yield 'old wording' => ['Finished with 1 error(s) (0 checked of 1).', true];
         yield 'old wording, many' => ['Finished with 12 error(s) (0 checked of 12).', true];
         yield 'surrounding space' => ["  Finished with 1 error(s) (0 checked of 1).\n", true];
