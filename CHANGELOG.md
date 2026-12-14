@@ -29,9 +29,11 @@ All notable changes to this project are documented here. The format follows
 
 - **Connections — The first tag sync after the update sends each connection the tags it missed.**
   The update keeps every title's tags as they are, and the first read of each connection changes
-  no title. From then on Tabularr knows which tags each connection holds, so the next sync sends a
-  linked connection each tag that is on here and that it does not hold, and takes off each tag that
-  is off here and that it still holds. On a large library this is a few dozen tags.
+  no title. The first Sync Title Tags after the update reads each tag linked to Plex, Jellyfin, or
+  Emby on every title there. From then on Tabularr knows which tags each connection holds, so the
+  next sync sends a linked connection each tag that is on here and that it does not hold, and takes
+  off each tag that is off here and that it still holds. On a large library this is a few dozen
+  tags.
 - **Connections — Unlinking a connection tag and deleting a rule leave the titles their tags.**
   Before the update, unlinking took off the tags the link had brought in, and deleting an Auto
   Tagging rule took off the tags it had given. Now the titles keep them, so remove the tag from

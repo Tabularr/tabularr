@@ -72,6 +72,13 @@ hidden on the title is neither read nor sent, a held link reads nothing, and a c
 turned off reads nothing, so a change made there while it was off is read as its change when it is
 on again. No server tells when a tag changed, so a change is timed by the read that found it.
 
+A sync of Plex, Jellyfin, or Emby reads an item again only when the item changed there, so after
+the update Sync Title Tags reads every item of those servers that no read answered since, before
+it records its reads: each linked tag, as a send's read-back reads it, Plex by one label query for
+each library section and Jellyfin and Emby by the items' ids. That is the first read of those items,
+which records what they hold and changes no title, so a change a person makes in the server
+afterwards is read as that server's change. A connection whose read fails is read at the next run.
+
 A read that asked the connection just now is fresh. A read of the satellite alone, which a new
 link, an import, a library scan, Show Here, and Sync Title Tags make, skips the items no fresh read
 answered since the update, because before it the satellite held Plex's sends as done, and it counts
@@ -99,7 +106,7 @@ or an answer confirms it:
 | Connection | Confirmed by |
 |---|---|
 | Plex | A read-back: the label catalog for the label's key, then one label query for each library section, `GET /library/sections/{s}/all?type={t}&label={key}`, which lists every item holding it. Plex answers a label edit with no state, and answers 200 to an edit with a wrong section type that changes nothing. |
-| Jellyfin, Emby | The gateway's read of each item after its write, which carries the item's tags. |
+| Jellyfin, Emby | The gateway's read of each item after its write, which carries the item's tags. A read-back by the items' ids, 200 a request, serves the first read after the update. |
 | Sonarr, Radarr, Lidarr | The editor's answer, which carries each item's tags. |
 
 A send the connection did not keep counts an attempt and goes again after a backoff, and after

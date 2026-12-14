@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\TitleTags\State;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Database\MainDatabase;
@@ -37,6 +38,7 @@ use App\Library\TitleTags\Remote\ServarrTagKey;
 use App\Library\TitleTags\Remote\TitleTagSatelliteMirror;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaServer\MediaServerPause;
+use App\MediaServer\MediaServerService;
 
 /**
  * Sends the sends that wait, and confirms each by the connection's answer or a read-back.
@@ -227,6 +229,133 @@ final class TitleTagSender
         }
 
         return Result::successWithInt($settled, sprintf('%s send(s) left sent were settled.', CountFormatter::format($settled)), $settled === 0 ? LogLevel::Debug : LogLevel::Info);
+    }
+
+    /**
+     * The first read after the update of each Plex, Jellyfin, and Emby connection named, or of
+     * every one, over the titles whose items no read answered since, which Sync Title Tags runs
+     * before it records its reads.
+     *
+     * A sync of a media server reads an item again only when it changed there, and the update left
+     * every item unread. Without this read an item would stay unread until it changed, and the
+     * first change a person made to it in the server would be recorded with no change, as the
+     * first read after the update is. So each linked tag is read on those items as a send's
+     * read-back reads it: Plex by one label query for each library section, Jellyfin and Emby by
+     * the items' ids. What it read is written into the satellite and recorded as a fresh read. A
+     * connection any of whose links could not be read is left for the next run, and a title an
+     * answer left out stays unread.
+     *
+     * @param list<int>|null $connectionIds
+     * @return Result<int> the titles read
+     */
+    public function readUnreadServers(?array $connectionIds = null): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        /* sql-identifier: ConnectionInUseSql builds the test from a literal column */
+        $rows = $this->runner->fetchAll(
+            'SELECT DISTINCT k.connection_id, k.media_title_id FROM tag_connection_items k
+               JOIN connections c ON c.id = k.connection_id
+              WHERE k.tags_read_at IS NULL
+                AND c.type IN (SELECT value FROM json_each(:types))
+                AND ' . ConnectionInUseSql::predicate('c.id') . '
+                AND (:connections IS NULL OR k.connection_id IN (SELECT value FROM json_each(:connections)))
+                AND EXISTS (SELECT 1 FROM tag_mappings m WHERE m.connection_id = k.connection_id AND m.enabled = 1)
+              ORDER BY k.connection_id, k.media_title_id',
+            [
+                ':types' => [Json::encodeValue(array_map(static fn(MediaServerService $service): string => $service->value, MediaServerService::cases())) ?? '[]', SQLITE3_TEXT],
+                ':connections' => $connectionIds === null ? [null, SQLITE3_NULL] : [Json::encodeValue(array_values($connectionIds)) ?? '[]', SQLITE3_TEXT],
+            ],
+            'titles unread since the update',
+            $category,
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $byConnection = [];
+        foreach ($rows->getValue() as $row) {
+            $byConnection[RowCast::int($row['connection_id'] ?? null)][] = RowCast::int($row['media_title_id'] ?? null);
+        }
+
+        $read = 0;
+        foreach ($byConnection as $connectionId => $titleIds) {
+            $done = $this->readUnreadTitles($connectionId, $titleIds);
+            if ($done->isFailure()) {
+                $this->logger->info(sprintf('The first read of connection %d since the update waits for the next sync: %s', $connectionId, $done->getMessage()), $category);
+                continue;
+            }
+            $read += $done->getValue();
+        }
+
+        return Result::successWithInt($read, sprintf('%s title(s) read for the first time since the update.', CountFormatter::format($read)), $read === 0 ? LogLevel::Debug : LogLevel::Info);
+    }
+
+    /**
+     * Reads every linked tag of one media server on the titles named, writes it into the
+     * satellite, and records it as a fresh read of the titles every answer covered.
+     *
+     * @param list<int> $titleIds
+     * @return Result<int> the titles read
+     */
+    private function readUnreadTitles(int $connectionId, array $titleIds): Result
+    {
+        $target = $this->connections->forMapping($connectionId);
+        if ($target === null) {
+            return Result::commandFailure('The connection is not usable.');
+        }
+        $paused = $this->pause->reason($connectionId, $target->name);
+        if ($paused !== '') {
+            return Result::commandFailure($paused);
+        }
+        $gateway = $this->gateways->forProvider($target->type);
+        if ($gateway === null) {
+            return Result::commandFailure('No remote tag support for ' . $target->type . '.');
+        }
+        /* sql-identifier: HeldTagLink builds the held test from the literal alias it is given */
+        $links = $this->runner->fetchAll(
+            'SELECT m.remote_key FROM tag_mappings m
+              WHERE m.connection_id = :connection_id AND m.enabled = 1 AND ' . HeldTagLink::isNotHeldSql('m') . '
+              ORDER BY m.id',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'links to read',
+            LogCategory::forClass(self::class),
+        );
+        if ($links->isFailure()) {
+            return $links;
+        }
+        $read = 0;
+        foreach (array_chunk($titleIds, SettingsRegistry::TITLE_TAG_PUSH_CHUNK_SIZE) as $chunk) {
+            $items = $this->mirror->itemsFor($connectionId, false, $chunk);
+            if ($items->isFailure()) {
+                return $items;
+            }
+            $answered = array_fill_keys($chunk, true);
+            foreach ($links->getValue() as $link) {
+                $key = RowCast::string($link['remote_key'] ?? null);
+                $holds = $gateway->readBack($target, new RemoteTagIdentity($key, $key), $items->getValue());
+                if ($holds->isFailure()) {
+                    return $holds;
+                }
+                /** @var array<array-key, bool> $held */
+                $held = $holds->getValue();
+                $written = $this->mediaWriteTransaction->run(fn(): Result => $this->mirror->writeReadBackLabel($connectionId, $key, $held))
+                    ?? Result::databaseFailure('The read could not be written into the satellite.');
+                if ($written->isFailure()) {
+                    return $written;
+                }
+                foreach ($items->getValue() as $item) {
+                    if (!array_key_exists($item->remoteId, $held)) {
+                        unset($answered[$item->mediaTitleId]);
+                    }
+                }
+            }
+            $recorded = $this->reads->record($connectionId, array_keys($answered), true);
+            if ($recorded->isFailure()) {
+                return $recorded;
+            }
+            $read += count($answered);
+        }
+
+        return Result::successWithInt($read);
     }
 
     /**

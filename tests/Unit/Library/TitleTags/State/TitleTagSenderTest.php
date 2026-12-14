@@ -319,6 +319,47 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         self::assertSame([['media_title_id' => 10]], $this->rows('SELECT media_title_id FROM media_title_tags WHERE tag_id = 1'));
     }
 
+    /**
+     * A media server's sync reads an item again only when it changed there, so Sync Title Tags
+     * reads the items no read answered since the update: each linked tag by the read-back, written
+     * into the satellite and recorded as the first read, which changes no title. After it, a
+     * change made in the server is read as that server's change. A read-back that fails leaves the
+     * items unread for the next run.
+     */
+    public function testTheFirstReadOfAServerAfterTheUpdateReadsItsUnreadItems(): void
+    {
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (2, 'plex', 'Plex', 'plex')");
+        $this->exec("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at) VALUES (3, 'bidirectional', 2, 'Kids', 'Kids', 1, '2026-01-01', '2026-01-01')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, library_type, labels_json, created_at, updated_at)
+            VALUES (10, 2, 'plex', 'rk-10', 'series', '[\"Kids\"]', '2026-01-01', '2026-01-01'), (11, 2, 'plex', 'rk-11', 'series', '[]', '2026-01-01', '2026-01-01')");
+        $this->exec("INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at) VALUES (2, 10, 'rk-10', NULL), (2, 11, 'rk-11', NULL)");
+        $this->exec("INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed) VALUES (3, 10, NULL)");
+        $this->gateway->confirms = false;
+        $on = $this->rows('SELECT media_title_id FROM media_title_tags WHERE tag_id = 1 ORDER BY media_title_id');
+        self::assertContains(['media_title_id' => 10], $on);
+        self::assertNotContains(['media_title_id' => 11], $on);
+        $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
+
+        $this->gateway->readBackHolds = null;
+        self::assertSucceeded($sender->readUnreadServers());
+        self::assertSame([['n' => 2]], $this->rows('SELECT COUNT(*) AS n FROM tag_connection_items WHERE connection_id = 2 AND tags_read_at IS NULL'), 'a read-back that fails reads nothing');
+
+        $this->gateway->readBacks = [];
+        $this->gateway->readBackHolds = ['rk-10' => false, 'rk-11' => false];
+        self::assertSame(2, self::assertSucceeded($sender->readUnreadServers()));
+
+        self::assertSame([['rk-10', 'rk-11']], $this->gateway->readBacks);
+        self::assertSame([['n' => 0]], $this->rows('SELECT COUNT(*) AS n FROM tag_connection_items WHERE connection_id = 2 AND tags_read_at IS NULL'));
+        self::assertSame([['labels_json' => '[]']], $this->rows("SELECT labels_json FROM mediaserver_titles WHERE remote_id = 'rk-10'"), 'the satellite holds what Plex answered');
+        self::assertSame($on, $this->rows('SELECT media_title_id FROM media_title_tags WHERE tag_id = 1 ORDER BY media_title_id'), 'the first read changes no title');
+
+        // Now a label a person adds in Plex is that server's change.
+        $this->exec("UPDATE mediaserver_titles SET labels_json = '[\"Kids\"]' WHERE remote_id = 'rk-11'");
+        self::assertSucceeded($this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->reads->record(2, [11], true));
+        self::assertContains(['media_title_id' => 11], $this->rows('SELECT media_title_id FROM media_title_tags WHERE tag_id = 1 ORDER BY media_title_id'), 'the label added in Plex is an addition');
+        self::assertSame(0, self::assertSucceeded($sender->readUnreadServers()), 'nothing is left unread');
+    }
+
     /** The drain's closing sentence counts what it sent, what waits after a failure, and what a held link keeps. */
     public function testTheDrainSentenceCountsEachKind(): void
     {

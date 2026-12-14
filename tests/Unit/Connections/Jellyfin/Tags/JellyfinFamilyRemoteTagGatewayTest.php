@@ -62,6 +62,42 @@ final class JellyfinFamilyRemoteTagGatewayTest extends TestCase
         self::assertSame(['family', 'lab from jellyfin'], $outcome->reported[0]->tagKeys);
     }
 
+    /**
+     * The first read of the server after the update reads the items by their ids, 200 a request,
+     * and says for each item it answered whether it holds the tag, in any letter case. An item the
+     * answer leaves out is unread, and a request that fails fails the read.
+     */
+    public function testAReadBackReadsTheItemsByTheirIdsAndLeavesOutAnItemNotAnswered(): void
+    {
+        $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getAdministratorUserId')->willReturn(Result::successWithString('u1'));
+        $asked = [];
+        $api->method('getItemsByIds')->willReturnCallback(static function (string $b, string $t, array $ids) use (&$asked): Result {
+            $asked[] = count($ids);
+
+            return Result::successWithArray(array_values(array_filter([
+                in_array('a', $ids, true) ? ['Id' => 'a', 'Tags' => ['Road Trip']] : null,
+                in_array('b', $ids, true) ? ['Id' => 'b', 'TagItems' => [['Name' => 'road trip']]] : null,
+                in_array('c', $ids, true) ? ['Id' => 'c', 'Tags' => ['Other']] : null,
+            ])));
+        });
+        $items = [new RemoteTagItem(1, 'a', 'lib', 'movie'), new RemoteTagItem(2, 'b', 'lib', 'movie'), new RemoteTagItem(3, 'c', 'lib', 'movie'), new RemoteTagItem(4, 'gone', 'lib', 'movie')];
+        foreach (range(1, 200) as $n) {
+            $items[] = new RemoteTagItem(10 + $n, 'x' . $n, 'lib', 'movie');
+        }
+
+        $holds = (new JellyfinFamilyRemoteTagGateway($api))->readBack(self::target('jellyfin'), new RemoteTagIdentity('Road Trip', 'Road Trip'), $items);
+
+        self::assertTrue($holds->isSuccess(), $holds->getMessage());
+        self::assertSame(['a' => true, 'b' => true, 'c' => false], $holds->getValue());
+        self::assertSame([200, 4], $asked);
+
+        $failing = self::createStub(JellyfinFamilyApiClient::class);
+        $failing->method('getAdministratorUserId')->willReturn(Result::successWithString('u1'));
+        $failing->method('getItemsByIds')->willReturn(Result::runtimeFailure('HTTP 503 from the server', LogLevel::Warning));
+        self::assertTrue((new JellyfinFamilyRemoteTagGateway($failing))->readBack(self::target('emby'), new RemoteTagIdentity('Road Trip', 'Road Trip'), $items)->isFailure());
+    }
+
     public function testATagIsNotResolvedWhenTheCatalogCannotBeRead(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);

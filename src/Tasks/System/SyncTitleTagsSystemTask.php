@@ -195,6 +195,11 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         }
         $reporter->forceNextStageFlush();
         $reporter->emit('running', 60, $dryRun ? 'Skipping the record of connected tags in the preview.' : 'Recording the tags of each connection.', null, 'info');
+        // A media server's items that no read answered since the update are read first, because
+        // its sync reads an item again only when the item changed there.
+        if (!$dryRun) {
+            $this->sender->readUnreadServers($connectionIds)->log($this->resultHandler, __METHOD__);
+        }
         $mappingSync = $dryRun ? null : $this->titleTagIntegrationSync->readTags(null, null, $connectionIds);
         if ($mappingSync !== null && $mappingSync->isFailure()) {
             return $mappingSync;
