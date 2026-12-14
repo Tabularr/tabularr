@@ -218,6 +218,31 @@ final class FirstScanStepTest extends SettingsControllerFixture
         self::assertSame('3 folders not counted', $estimate->filesCaption());
     }
 
+    /**
+     * A folder whose count found no file before its time ran out is not counted, because "more
+     * than 0" says nothing, so a share too slow for any count says the folders could not be counted.
+     */
+    public function testAFolderThatFoundNoFileInItsTimeIsNotCounted(): void
+    {
+        $this->seedLibrary('tv', 'TV Shows', ['/srv/a', '/srv/b']);
+        $this->counters([]);
+        $clock = new SettableMonotonicClock();
+        $this->replace(MonotonicClock::class, $clock);
+        $folders = self::createStub(SetupFolderCheck::class);
+        $folders->method('check')->willReturnCallback(static function (string $path, bool $forNewPath, float $seconds = SetupFolderCheck::COUNT_SECONDS) use ($clock): FolderCheck {
+            $clock->advance($seconds);
+
+            return new FolderCheck(FolderState::Found, 0, false);
+        });
+        $this->replace(SetupFolderCheck::class, $folders);
+
+        $estimate = $this->service(FirstScanEstimator::class)->estimate();
+
+        self::assertSame(0, $estimate->countedFolders);
+        self::assertSame('Not counted', $estimate->filesValue());
+        self::assertSame('The folders could not be counted', $estimate->filesCaption());
+    }
+
     public function testTheEstimateFragmentShowsTheLibrariesAndTheFilesAndNoTime(): void
     {
         $this->seedLibrary('tv', 'TV Shows', ['/srv/tv', '/srv/tv-hq']);

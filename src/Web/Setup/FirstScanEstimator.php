@@ -98,7 +98,9 @@ final readonly class FirstScanEstimator
                 break;
             }
             $check = $this->folderCheck->check($folder, false, $left);
-            if ($check->state !== FolderState::Found || $check->refusal !== '') {
+            // A count that ran out of time before it found a file counted nothing, so the folder
+            // is left out rather than shown as "more than 0".
+            if ($check->state !== FolderState::Found || $check->refusal !== '' || (!$check->complete && $check->files === 0)) {
                 continue;
             }
             $counted++;
