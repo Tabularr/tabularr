@@ -90,41 +90,28 @@ class TitleFoldRepository
     }
 
     /**
-     * Gives the kept title the manual tags of the title folded into it that it lacks. A tag a
-     * connection put on the folded title is left to that connection's sync, which reads it at
-     * the kept title once Scan & Update has run.
+     * The tags that are on for the title folded into another and off for the kept title, which
+     * the fold carries as Tabularr's own change through `TitleTagChanges`, so the kept title's
+     * links then owe what differs.
      *
-     * @return Result<list<int>> The tags carried.
+     * @return Result<list<int>>
      */
-    public function carryManualTags(int $fromTitleId, int $toTitleId, string $now): Result
+    public function tagsToCarry(int $fromTitleId, int $toTitleId): Result
     {
         $read = $this->runner->fetchAll(
-            "SELECT DISTINCT f.tag_id FROM media_title_tags f
-              WHERE f.media_title_id = :from AND f.source_kind = 'manual'
-                AND NOT EXISTS (SELECT 1 FROM media_title_tags k
-                                 WHERE k.media_title_id = :to AND k.tag_id = f.tag_id AND k.source_kind = 'manual')",
+            'SELECT f.tag_id FROM media_title_tags f
+              WHERE f.media_title_id = :from
+                AND NOT EXISTS (SELECT 1 FROM media_title_tags k WHERE k.media_title_id = :to AND k.tag_id = f.tag_id)
+              ORDER BY f.tag_id',
             [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER]],
-            'findManualTagsToCarry',
+            'tags to carry',
             LogCategory::forClass(self::class),
         );
         if ($read->isFailure()) {
             return $read;
         }
-        $tagIds = array_map(static fn(array $row): int => RowCast::int($row['tag_id'] ?? null), $read->getValue());
-        if ($tagIds === []) {
-            return Result::successWithArray([]);
-        }
-        $carried = $this->runner->execute(
-            "INSERT OR IGNORE INTO media_title_tags
-                (media_title_id, tag_id, source_kind, source_key, assigned_by_user_id, reason, created_at, updated_at)
-             SELECT :to, tag_id, source_kind, source_key, assigned_by_user_id, reason, created_at, :now
-               FROM media_title_tags WHERE media_title_id = :from AND source_kind = 'manual'",
-            [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]],
-            'carryManualTags',
-            LogCategory::forClass(self::class),
-        );
 
-        return $carried->isFailure() ? $carried : Result::successWithArray($tagIds);
+        return Result::successWithArray(array_map(static fn(array $row): int => RowCast::int($row['tag_id'] ?? null), $read->getValue()));
     }
 
     /**

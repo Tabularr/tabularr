@@ -18,7 +18,10 @@ use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TitleTag;
 use App\Library\TitleTags\Models\TitleTagRule;
 use App\Library\TitleTags\Models\TitleTagRulePreview;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
+use App\Library\TitleTags\State\TitleTagChange;
+use App\Library\TitleTags\State\TitleTagChangeOutcome;
+use App\Library\TitleTags\State\TitleTagChanges;
+use App\Library\TitleTags\State\TitleTagSource;
 use App\MediaTable\Fields\TrackPosition;
 use App\MediaTable\Presets\FilterValueCheck;
 
@@ -36,7 +39,7 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
         private readonly TitleTagRepository $tagRepository,
         private readonly TitleTagRuleMatcher $matcher,
         private readonly MediaWriteTransaction $mediaWriteTransaction,
-        private readonly TitleTagPushEnqueuer $pushEnqueuer,
+        private readonly TitleTagChanges $changes,
         private readonly ExtensionGroups $extensionGroups,
     ) {}
 
@@ -184,30 +187,8 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
                 return $saved;
             }
 
-            if ($existingRule !== null) {
-                $removedTagIds = array_values(array_diff($existingRule->tagIds, $outputTagIds));
-                if ($removedTagIds !== []) {
-                    $assigned = $this->ruleRepository->assignedTitleIds($existingRule->id);
-                    if ($assigned->isFailure()) {
-                        return $assigned;
-                    }
-                    $removed = $this->ruleRepository->removeAssignmentsForRuleTags(
-                        $existingRule,
-                        $removedTagIds,
-                        $assigned->getValue(),
-                    );
-                    if ($removed->isFailure()) {
-                        return $removed;
-                    }
-                    // The removal is queued here, because every later run asks only the links
-                    // of the tags the rule still gives.
-                    $queued = $this->queuePushesOf($assigned->getValue(), $removedTagIds);
-                    if ($queued->isFailure()) {
-                        return $queued;
-                    }
-                }
-            }
-
+            // A tag the rule no longer gives stays on the titles it gave it to, as it does when the
+            // rule is deleted, and keeps the rule as its last change.
             $outputs = $this->ruleRepository->replaceOutputTags($saved->getValue(), $outputTagIds);
             if ($outputs->isFailure()) {
                 return $outputs;
@@ -361,25 +342,13 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
         }
 
         $outcome = $this->mediaWriteTransaction->run(function () use ($rule, $preview, $recordStats): Result {
-            $delta = $this->ruleRepository->reconcileAssignments(
+            $delta = $this->reconcile(
                 $rule,
                 $preview->getValue()->matchingTitleIds,
                 $preview->getValue()->assignmentTitleIdsToRemove,
             );
             if ($delta->isFailure()) {
                 return $delta;
-            }
-
-            // A rule is the user's intent expressed once, so a rule-owned assignment pushes
-            // like a hand-placed one. Only the links of the rule's own tags are asked, because
-            // the run changed no other tag, and a link of another tag would read a tag a person
-            // gave the title in the app, which no pull has read yet, as one nobody wants there.
-            $queued = $this->queuePushesOf(array_values(array_unique([
-                ...$preview->getValue()->matchingTitleIds,
-                ...$preview->getValue()->assignmentTitleIdsToRemove,
-            ])), $rule->tagIds);
-            if ($queued->isFailure()) {
-                return $queued;
             }
 
             $stats = !$recordStats ? $delta : $this->ruleRepository->updateRunStats(
@@ -616,14 +585,26 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
             if ($rule->getValue() === null) {
                 return Result::invalidArgumentFailure('The Auto Tagging rule no longer exists.');
             }
-            $removed = $this->ruleRepository->removeAssignmentsForRule($rule->getValue(), [$mediaTitleId]);
+            // The rule's tags it turned on last come off the title, as a person's removal, which
+            // also keeps every other rule that gives them off it.
+            $changes = [];
+            foreach ($rule->getValue()->tagIds as $tagId) {
+                $held = $this->ruleRepository->titleIdsHoldingLiveTags($ruleId, [$tagId]);
+                if ($held->isFailure()) {
+                    return $held;
+                }
+                if (in_array($mediaTitleId, $held->getValue()['any'], true)) {
+                    $changes[] = TitleTagChange::remove($mediaTitleId, $tagId, TitleTagSource::person());
+                }
+            }
+            $removed = $this->changes->apply($changes);
             if ($removed->isFailure()) {
                 return $removed;
             }
-            // No run looks at an excluded title again, so the removal in the apps is queued here.
-            $queued = $this->queuePushesOf([$mediaTitleId], $rule->getValue()->tagIds);
+            /** @var TitleTagChangeOutcome $outcome */
+            $outcome = $removed->getValue();
 
-            return $queued->isFailure() ? $queued : $removed;
+            return Result::successWithInt($outcome->removed, 'The rule is kept off the title.');
         });
 
         return $outcome instanceof Result
@@ -701,17 +682,8 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
             if ($rule->isFailure()) {
                 return $rule;
             }
-            $assigned = $this->ruleRepository->assignedTitleIds($ruleId);
-            if ($assigned->isFailure()) {
-                return $assigned;
-            }
-            $deleted = $this->ruleRepository->deleteRule($ruleId);
-            if ($deleted->isFailure() || $rule->getValue() === null) {
-                return $deleted;
-            }
-            $queued = $this->queuePushesOf($assigned->getValue(), $rule->getValue()->tagIds);
-
-            return $queued->isFailure() ? $queued : $deleted;
+            // The tags the rule turned on stay on, so deleting it changes no title.
+            return $this->ruleRepository->deleteRule($ruleId);
         });
 
         return $outcome instanceof Result
@@ -720,18 +692,62 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
     }
 
     /**
-     * Queues what the links of these tags owe for these titles. A rule with no tag queues
-     * nothing, because the enqueuer reads an empty tag list as every link of the titles.
+     * The changes of one run: each tag of the rule that is not archived is turned on where the rule
+     * matches and the rule is not kept off the title, and a `maintain` rule turns it off where the
+     * rule does not match and its last change was this rule's, so a tag a person or a connection
+     * gave stays. An archived tag is neither given nor taken.
      *
-     * @param list<int> $titleIds
-     * @param list<int> $tagIds
-     * @return Result<int>
+     * @param list<int> $matchingTitleIds
+     * @param list<int> $removalTitleIds
+     * @return Result<array{added: int, removed: int}>
      */
-    private function queuePushesOf(array $titleIds, array $tagIds): Result
+    private function reconcile(TitleTagRule $rule, array $matchingTitleIds, array $removalTitleIds): Result
     {
-        return $tagIds === []
-            ? Result::successWithInt(0, 'The rule gives no tag, so no link owes a push.', LogLevel::Debug)
-            : $this->pushEnqueuer->enqueueForTitles($titleIds, $tagIds);
+        $live = $this->ruleRepository->liveTagIds($rule->tagIds);
+        if ($live->isFailure()) {
+            return $live;
+        }
+        $excluded = $this->ruleRepository->exclusionTitleIds($rule->id);
+        if ($excluded->isFailure()) {
+            return $excluded;
+        }
+        $keptOff = array_flip($excluded->getValue());
+        $source = TitleTagSource::rule($rule->id);
+        $changes = [];
+        foreach ($live->getValue() as $tagId) {
+            foreach ($matchingTitleIds as $titleId) {
+                if (!isset($keptOff[$titleId])) {
+                    $changes[] = TitleTagChange::add($titleId, $tagId, $source);
+                }
+            }
+            if ($rule->assignmentMode !== 'maintain' || $removalTitleIds === []) {
+                continue;
+            }
+            $given = $this->ruleRepository->titleIdsHoldingLiveTags($rule->id, [$tagId]);
+            if ($given->isFailure()) {
+                return $given;
+            }
+            foreach (array_intersect($removalTitleIds, $given->getValue()['any']) as $titleId) {
+                $changes[] = TitleTagChange::remove($titleId, $tagId, $source);
+            }
+        }
+        $applied = $this->changes->apply($changes);
+        if ($applied->isFailure()) {
+            return $applied;
+        }
+        /** @var TitleTagChangeOutcome $outcome */
+        $outcome = $applied->getValue();
+        $count = static fn(int $count): string => match ($count) {
+            0 => 'no title',
+            1 => '1 title',
+            default => CountFormatter::format($count) . ' titles',
+        };
+
+        return Result::successWithArray(
+            ['added' => $outcome->added, 'removed' => $outcome->removed],
+            sprintf('The rule tagged %s and untagged %s.', $count($outcome->added), $count($outcome->removed)),
+            LogLevel::Debug,
+        );
     }
 
     /**

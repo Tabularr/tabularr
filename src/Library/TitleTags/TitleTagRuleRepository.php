@@ -22,7 +22,6 @@ use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\TitleTags\Models\TitleTagRule;
-use App\Library\TitleTags\Remote\TitleTagMappingScopeSql;
 
 /**
  * Persistence for the Auto Tagging rules, their reconcile queue and their exclusions.
@@ -32,8 +31,9 @@ use App\Library\TitleTags\Remote\TitleTagMappingScopeSql;
  * queue and its exclusions in `tag_definition_titles` under a `kind` discriminator with a
  * `dedupe_key` carrying the uniqueness.
  *
- * A rule id reaches beyond this table, because a `media_title_tags` row of
- * `source_kind = 'rule'` carries the rule id in `source_key`. Nothing here re-ids a rule.
+ * A rule id reaches beyond this table, because a tag a rule turned on last carries the rule id
+ * in its `media_title_tags.source_key`, under `source_kind = 'rule'`. Nothing here re-ids a rule,
+ * and nothing here changes a tag: a run's changes go through `TitleTagChanges`.
  */
 final class TitleTagRuleRepository
 {
@@ -524,36 +524,6 @@ final class TitleTagRuleRepository
     }
 
     /**
-     * @param list<int> $titleIds
-     * @return Result<int>
-     */
-    public function removeAssignmentsForRule(TitleTagRule $rule, array $titleIds): Result
-    {
-        return $this->removeAssignmentsForRuleTags($rule, $rule->tagIds, $titleIds);
-    }
-
-    /**
-     * @param list<int> $tagIds
-     * @param list<int> $titleIds
-     * @return Result<int>
-     */
-    public function removeAssignmentsForRuleTags(
-        TitleTagRule $rule,
-        array $tagIds,
-        array $titleIds,
-    ): Result {
-        $changed = 0;
-        foreach ($tagIds as $tagId) {
-            $removed = $this->deleteRuleAssignments($rule, $tagId, $titleIds);
-            if ($removed->isFailure()) {
-                return $removed;
-            }
-            $changed += $removed->getValue();
-        }
-        return Result::successWithInt($changed, 'Excluded automatic assignments removed.', $changed === 0 ? LogLevel::Debug : LogLevel::Verbose);
-    }
-
-    /**
      * @param list<int> $tagIds
      * @return Result<list<int>>
      */
@@ -676,54 +646,6 @@ final class TitleTagRuleRepository
         return Result::successWithArray($samples, 'Title samples loaded.', LogLevel::Debug);
     }
 
-    /**
-     * @param list<int> $matchingTitleIds
-     * @param list<int> $removalTitleIds
-     * @return Result<array{added: int, removed: int}>
-     */
-    public function reconcileAssignments(
-        TitleTagRule $rule,
-        array $matchingTitleIds,
-        array $removalTitleIds,
-    ): Result {
-        $live = $this->liveTagIds($rule->tagIds);
-        if ($live->isFailure()) {
-            return $live;
-        }
-        $added = 0;
-        $removed = 0;
-        // An archived output tag stays on the rule and is neither added nor removed until a
-        // person restores it.
-        foreach ($live->getValue() as $tagId) {
-            $inserted = $this->insertRuleAssignments($rule, $tagId, $matchingTitleIds);
-            if ($inserted->isFailure()) {
-                return $inserted;
-            }
-            $added += $inserted->getValue();
-
-            if ($rule->assignmentMode !== 'maintain') {
-                continue;
-            }
-            $deleted = $this->deleteRuleAssignments($rule, $tagId, $removalTitleIds);
-            if ($deleted->isFailure()) {
-                return $deleted;
-            }
-            $removed += $deleted->getValue();
-        }
-
-        $assignments = static fn(int $count): string => match ($count) {
-            0 => 'none',
-            1 => '1 assignment',
-            default => CountFormatter::format($count) . ' assignments',
-        };
-
-        return Result::successWithArray(
-            ['added' => $added, 'removed' => $removed],
-            sprintf('The rule added %s and removed %s.', $assignments($added), $assignments($removed)),
-            LogLevel::Debug,
-        );
-    }
-
     /** @return Result<int> */
     public function updateRunStats(
         int $ruleId,
@@ -782,21 +704,7 @@ final class TitleTagRuleRepository
             return Result::successWithInt(0, 'No such rule — nothing deleted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $assigned = $this->assignedTitleIds($ruleId);
-        if ($assigned->isFailure()) {
-            return $assigned;
-        }
-        foreach ($rule->getValue()->tagIds as $tagId) {
-            $removed = $this->deleteRuleAssignments(
-                $rule->getValue(),
-                $tagId,
-                $assigned->getValue(),
-            );
-            if ($removed->isFailure()) {
-                return $removed;
-            }
-        }
-
+        // The tags the rule turned on stay on, and keep it as their last change.
         foreach (['tag_definition_titles', 'tag_definition_tags'] as $table) {
             $deleted = $this->runner->execute(
                 "DELETE FROM {$table} WHERE definition_id = :definition_id",
@@ -807,16 +715,6 @@ final class TitleTagRuleRepository
             if ($deleted->isFailure()) {
                 return $deleted;
             }
-        }
-
-        $assignments = $this->runner->execute(
-            "DELETE FROM media_title_tags WHERE source_kind = 'rule' AND source_key = :source_key",
-            [':source_key' => [(string) $ruleId, SQLITE3_TEXT]],
-            'deleteRule assignments',
-            LogCategory::forClass(self::class),
-        );
-        if ($assignments->isFailure()) {
-            return $assignments;
         }
 
         return $this->runner->execute(
@@ -863,7 +761,7 @@ final class TitleTagRuleRepository
      * @param list<int> $tagIds
      * @return Result<list<int>>
      */
-    private function liveTagIds(array $tagIds): Result
+    public function liveTagIds(array $tagIds): Result
     {
         if ($tagIds === []) {
             return Result::successWithArray([], 'No output tags.', LogLevel::Debug);
@@ -929,110 +827,6 @@ final class TitleTagRuleRepository
             'queue',
             LogCategory::forClass(self::class),
         );
-    }
-
-    /**
-     * @param list<int> $titleIds
-     * @return Result<int>
-     */
-    private function insertRuleAssignments(TitleTagRule $rule, int $tagId, array $titleIds): Result
-    {
-        $changed = 0;
-        foreach (array_chunk($titleIds, SettingsRegistry::TITLE_TAG_SELECTION_CHUNK_SIZE) as $chunkIndex => $chunk) {
-            $now = DbClock::now();
-            $run = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
-            $bindings = $run->bindings;
-            $bindings[':tag_id'] = [$tagId, SQLITE3_INTEGER];
-            $bindings[':source_key'] = [(string) $rule->id, SQLITE3_TEXT];
-            $bindings[':reason'] = [$rule->name, SQLITE3_TEXT];
-            $bindings[':now'] = [$now, SQLITE3_TEXT];
-            $insert = $this->runner->execute(
-                "INSERT OR IGNORE INTO media_title_tags
-                    (media_title_id, tag_id, source_kind, source_key, reason, created_at, updated_at)
-                 SELECT id, :tag_id, 'rule', :source_key, :reason, :now, :now
-                   FROM media_titles
-                  WHERE id IN ({$run->sql})
-                    AND NOT EXISTS (
-                        SELECT 1 FROM tag_definition_titles tdt
-                         WHERE tdt.definition_id = :rule_id
-                           AND tdt.kind = 'exclusion'
-                           AND tdt.media_title_id = media_titles.id
-                    )",
-                $bindings + [':rule_id' => [$rule->id, SQLITE3_INTEGER]],
-                'insertRuleAssignments',
-                LogCategory::forClass(self::class),
-            );
-            if ($insert->isFailure()) {
-                return $insert;
-            }
-            $changed += $insert->getValue();
-        }
-
-        return Result::successWithInt($changed, 'Rule assignments added.', LogLevel::Debug);
-    }
-
-    /**
-     * @param list<int> $titleIds
-     * @return Result<int>
-     */
-    private function deleteRuleAssignments(TitleTagRule $rule, int $tagId, array $titleIds): Result
-    {
-        $changed = 0;
-        foreach (array_chunk($titleIds, SettingsRegistry::TITLE_TAG_SELECTION_CHUNK_SIZE) as $chunkIndex => $chunk) {
-            $run = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
-            $bindings = $run->bindings;
-            $bindings[':tag_id'] = [$tagId, SQLITE3_INTEGER];
-            $bindings[':source_key'] = [(string) $rule->id, SQLITE3_TEXT];
-            // A link that sends pulls the tag it sent back as the app's own, and that echo would
-            // keep the tag here and in the app once the rule lets go. An app tag pulled before
-            // the rule gave the tag is the app's, and stays. Times are whole seconds, so within
-            // one second the row written first came first. A link the app's own rule stops
-            // never sent the tag, so its pull stays too.
-            /* sql-identifier: the placeholder run is SqlFragment::placeholders() over bound ids, and appRuleAddsTag() is a fixed fragment */
-            $echo = $this->runner->execute(
-                "DELETE FROM media_title_tags
-                  WHERE source_kind = 'integration'
-                    AND tag_id = :tag_id
-                    AND media_title_id IN ({$run->sql})
-                    AND EXISTS (
-                        SELECT 1 FROM tag_mappings m
-                         WHERE 'mapping:' || m.id = media_title_tags.source_key
-                           AND m.tag_id = media_title_tags.tag_id
-                           AND m.enabled = 1
-                           AND m.direction IN ('bidirectional', 'outbound')
-                           AND NOT " . TitleTagMappingScopeSql::appRuleAddsTag() . ")
-                    AND EXISTS (
-                        SELECT 1 FROM media_title_tags given
-                         WHERE given.source_kind = 'rule'
-                           AND given.source_key = :source_key
-                           AND given.tag_id = media_title_tags.tag_id
-                           AND given.media_title_id = media_title_tags.media_title_id
-                           AND (given.created_at < media_title_tags.created_at
-                                OR (given.created_at = media_title_tags.created_at AND given.rowid < media_title_tags.rowid)))",
-                $bindings,
-                'deleteRuleAssignments echo',
-                LogCategory::forClass(self::class),
-            );
-            if ($echo->isFailure()) {
-                return $echo;
-            }
-            $delete = $this->runner->execute(
-                "DELETE FROM media_title_tags
-                  WHERE source_kind = 'rule'
-                    AND source_key = :source_key
-                    AND tag_id = :tag_id
-                    AND media_title_id IN ({$run->sql})",
-                $bindings,
-                'deleteRuleAssignments',
-                LogCategory::forClass(self::class),
-            );
-            if ($delete->isFailure()) {
-                return $delete;
-            }
-            $changed += $delete->getValue();
-        }
-
-        return Result::successWithInt($changed, 'Rule assignments removed.', LogLevel::Debug);
     }
 
     /** The stable identity of one rule excluding one title. */

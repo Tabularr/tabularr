@@ -26,11 +26,12 @@ use App\Core\Utils\CountFormatter;
  * else the connection of the oldest link row, and the oldest row's time as the time of the
  * change. So every title keeps exactly the tags it had, and no row a person made is lost.
  *
- * Each queued send of `tag_owed_pushes` becomes its link's send in `tag_mapping_titles`, and a
- * send a connection refused stays refused. No other link record is made, because what each
- * connection holds is unknown until its first read: the satellite columns held Plex's sends as
- * done. `tag_connection_items` starts with every item the satellite rows name, unread, so the
- * first read of each connection after the update records what it holds and changes no title.
+ * Each link gets a record in `tag_mapping_titles` of every title whose satellite row holds the
+ * link's tag, with `confirmed` unknown, because the satellite columns held Plex's sends as done,
+ * and each queued send of `tag_owed_pushes` becomes its link's send there, a send a connection
+ * refused staying refused. `tag_connection_items` starts with every item the satellite rows
+ * name, unread, so the first read of each connection after the update records what it holds and
+ * changes no title, while a link made after the update reads as a new link.
  *
  * `tag_owed_pushes` and `tag_mapping_split_artists` go, because the link records hold the sends
  * and a change is now read against what Lidarr last confirmed. One transaction covers it all, so
@@ -47,6 +48,36 @@ final class V327TitleTagStates implements MigrationStep
 
     /** The attempts at or above which the queue held the send of a copy, which sends nothing. */
     private const int COPY_ATTEMPTS = 7;
+
+    /**
+     * A record with `confirmed` unknown for each link and title whose satellite row holds the
+     * link's tag: a media server's label of the link's name, matched without letter case, or the
+     * name the label catalog holds under the link's key, and a Servarr tag of the link's number,
+     * or of the number the tag catalog holds under a link keyed by a name.
+     */
+    private const array HELD_PAIRS = [
+        "INSERT OR IGNORE INTO tag_mapping_titles (mapping_id, media_title_id, confirmed)
+         SELECT DISTINCT m.id, s.media_title_id, NULL
+           FROM tag_mappings m
+           JOIN connections c ON c.id = m.connection_id AND c.type IN ('plex', 'jellyfin', 'emby')
+           JOIN mediaserver_titles s ON s.connection_id = m.connection_id
+           JOIN media_titles mt ON mt.id = s.media_title_id
+           CROSS JOIN json_each(CASE WHEN json_valid(s.labels_json) THEN s.labels_json ELSE '[]' END) j
+          WHERE lower(CAST(j.value AS TEXT)) = lower(m.remote_key)
+             OR lower(CAST(j.value AS TEXT)) IN (SELECT lower(ml.name) FROM mediaserver_labels ml
+                                                  WHERE ml.connection_id = m.connection_id AND ml.remote_tag_id = m.remote_key)",
+        "INSERT OR IGNORE INTO tag_mapping_titles (mapping_id, media_title_id, confirmed)
+         SELECT DISTINCT m.id, s.media_title_id, NULL
+           FROM tag_mappings m
+           JOIN connections c ON c.id = m.connection_id AND c.type IN ('sonarr', 'radarr', 'lidarr')
+           JOIN mediamanager_titles s ON s.connection_id = m.connection_id
+           JOIN media_titles mt ON mt.id = s.media_title_id
+           CROSS JOIN json_each(CASE WHEN json_valid(s.tags_json) THEN s.tags_json ELSE '[]' END) j
+          WHERE CAST(j.value AS TEXT) = m.remote_key
+             OR CAST(j.value AS TEXT) IN (SELECT st.remote_tag_id FROM mediamanager_tags st
+                                           WHERE st.connection_id = m.connection_id
+                                             AND m.remote_key LIKE 'name:%' AND lower(st.name) = lower(substr(m.remote_key, 6)))",
+    ];
 
     public function targetVersion(): int
     {
@@ -139,16 +170,27 @@ final class V327TitleTagStates implements MigrationStep
         }
         $states = (int) $db->querySingle('SELECT COUNT(*) FROM media_title_tags');
 
+        foreach (self::HELD_PAIRS as $sql) {
+            /* sql-identifier: both statements are literals of this class */
+            if ($db->exec($sql) === false) {
+                return Result::databaseFailure('Could not record what each link held: ' . $db->lastErrorMsg())->withCategory($category);
+            }
+        }
+
         $sends = 0;
         if ((int) $db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'tag_owed_pushes'") === 1) {
             $moved = $db->prepare(
-                'INSERT OR IGNORE INTO tag_mapping_titles
+                'INSERT INTO tag_mapping_titles
                     (mapping_id, media_title_id, confirmed, send_operation, send_state, attempts, last_error, available_at)
                  SELECT owed.mapping_id, owed.media_title_id, NULL, owed.operation, ' . self::SEND_STATE . ',
                         MIN(owed.attempts, :refused - 1), owed.last_error, owed.available_at
                    FROM tag_owed_pushes owed
                    JOIN tag_mappings m ON m.id = owed.mapping_id
-                   JOIN media_titles mt ON mt.id = owed.media_title_id',
+                   JOIN media_titles mt ON mt.id = owed.media_title_id
+                  WHERE true
+                 ON CONFLICT (mapping_id, media_title_id) DO UPDATE SET
+                     send_operation = excluded.send_operation, send_state = excluded.send_state, attempts = excluded.attempts,
+                     last_error = excluded.last_error, available_at = excluded.available_at',
             );
             if ($moved === false) {
                 return Result::databaseFailure('Could not read the queued tag sends: ' . $db->lastErrorMsg())->withCategory($category);

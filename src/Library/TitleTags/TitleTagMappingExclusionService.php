@@ -7,20 +7,22 @@ namespace App\Library\TitleTags;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 
 /** Hides or restores one link's assignment on a title without writing to the app. */
 final class TitleTagMappingExclusionService
 {
     public function __construct(
         private readonly TitleTagMappingExclusionRepository $exclusions,
-        private readonly TitleTagOwedPushRepository $owedPushes,
+        private readonly TitleTagSends $sends,
         private readonly MediaWriteTransaction $transaction,
         private readonly TitleTagInboundSync $inbound,
     ) {}
 
     /**
-     * Sets the hide and returns the number of assignments removed or restored.
+     * Sets the hide and returns the number of tags Show Here turned on. A hidden pair is neither
+     * read nor sent, so hiding forgets what the link confirmed and owes there and leaves the
+     * title's tags as they are, and Show Here reads the pair from the satellite as a first read.
      *
      * @return Result<int>
      */
@@ -45,13 +47,9 @@ final class TitleTagMappingExclusionService
             if ($saved->isFailure()) {
                 return $saved;
             }
-            $removed = $this->exclusions->removeIntegrationAssignment($mappingId, $mediaTitleId);
-            if ($removed->isFailure()) {
-                return $removed;
-            }
-            $deleted = $this->owedPushes->deleteForPair($mappingId, $mediaTitleId);
+            $forgotten = $this->sends->forgetPair($mappingId, $mediaTitleId);
 
-            return $deleted->isFailure() ? $deleted : $removed;
+            return $forgotten->isFailure() ? $forgotten : Result::successWithInt(0, 'The connection tag is hidden on this title.');
         });
 
         return $outcome instanceof Result
@@ -66,12 +64,16 @@ final class TitleTagMappingExclusionService
      */
     private function show(int $mappingId, int $mediaTitleId): Result
     {
-        $deleted = $this->exclusions->setExcluded($mappingId, $mediaTitleId, false);
+        $deleted = $this->transaction->run(function () use ($mappingId, $mediaTitleId): Result {
+            $shown = $this->exclusions->setExcluded($mappingId, $mediaTitleId, false);
+
+            return $shown->isFailure() ? $shown : $this->sends->forgetPair($mappingId, $mediaTitleId);
+        }) ?? Result::databaseFailure('The connection tag could not be shown on this title.');
         if ($deleted->isFailure()) {
             return $deleted;
         }
 
-        $pulled = $this->inbound->syncInbound([$mediaTitleId], [$mappingId]);
+        $pulled = $this->inbound->readTags([$mediaTitleId], [$mappingId]);
         if ($pulled->isFailure()) {
             return $pulled;
         }

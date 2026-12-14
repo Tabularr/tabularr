@@ -140,6 +140,34 @@ final class TitleTagSends
     }
 
     /**
+     * Compares every link of one tag on every title the tag is on for or a link of it confirmed or
+     * owes, which a merge does once the merged tag's links have moved to the tag it kept.
+     *
+     * @return Result<int>
+     */
+    public function oweTag(int $tagId): Result
+    {
+        $setup = $this->setUp();
+        if ($setup->isFailure()) {
+            return $setup;
+        }
+        $loaded = $this->runner->execute(
+            'INSERT OR IGNORE INTO temp.owe_pairs (media_title_id, tag_id)
+             SELECT media_title_id, tag_id FROM media_title_tags WHERE tag_id = :tag_id
+             UNION
+             SELECT r.media_title_id, m.tag_id FROM tag_mapping_titles r JOIN tag_mappings m ON m.id = r.mapping_id WHERE m.tag_id = :tag_id',
+            [':tag_id' => [$tagId, SQLITE3_INTEGER]],
+            'load the pairs of one tag',
+            LogCategory::forClass(self::class),
+        );
+        if ($loaded->isFailure()) {
+            return $loaded;
+        }
+
+        return $this->compare(null);
+    }
+
+    /**
      * The whole comparison of every link that sends, or of the links of the connections named:
      * each title whose tag is on, each title a connection holds the tag on, and each send owed.
      *

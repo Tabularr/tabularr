@@ -13,29 +13,24 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\Sync\TagSyncScheduleStore;
 
 /**
  * Deletes a connection's tag links, skips, former links and sync settings before its type changes.
  *
  * A link's remote key names a tag in the old app: a Sonarr tag id read by Radarr is another
- * tag, and a Plex label name read by Sonarr is none. So the links go with the assignments
- * they pulled and the pushes they queued, and the connection starts over as Off with no own
- * schedule. Local tags stay. It runs inside the caller's transaction and opens none of its own.
+ * tag, and a Plex label name read by Sonarr is none. So the links go with what they confirmed
+ * and owe, and the items the connection answered, and the connection starts over as Off with
+ * no own schedule. The titles keep their tags. It runs inside the caller's transaction and opens
+ * none of its own.
  */
 final class TitleTagConnectionPurge implements ConnectionTypeChangePurge
 {
     private const string CATEGORY = self::class;
 
-    /** Each statement in order: pulled assignments, queued pushes, and remembered artists go before their links. */
+    /** Each statement in order, after the link records go. */
     private const array STATEMENTS = [
-        'pulled assignments' => "DELETE FROM media_title_tags
-             WHERE source_kind = 'integration'
-               AND source_key IN (SELECT 'mapping:' || id FROM tag_mappings WHERE connection_id = :connection_id)",
-        'queued pushes' => 'DELETE FROM tag_owed_pushes
-             WHERE mapping_id IN (SELECT id FROM tag_mappings WHERE connection_id = :connection_id)',
-        'remembered artists' => 'DELETE FROM tag_mapping_split_artists
-             WHERE mapping_id IN (SELECT id FROM tag_mappings WHERE connection_id = :connection_id)',
         'links' => 'DELETE FROM tag_mappings WHERE connection_id = :connection_id',
         'skips' => 'DELETE FROM tag_remote_skips WHERE connection_id = :connection_id',
         'former links' => 'DELETE FROM tag_former_links WHERE connection_id = :connection_id',
@@ -49,6 +44,7 @@ final class TitleTagConnectionPurge implements ConnectionTypeChangePurge
         LoggerInterface $logger,
         SqliteRunnerFactory $sqliteRunnerFactory,
         private readonly TagSyncScheduleStore $schedules,
+        private readonly TitleTagSends $sends,
     ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner(
             $mainDatabase->getDb(),
@@ -59,6 +55,10 @@ final class TitleTagConnectionPurge implements ConnectionTypeChangePurge
 
     public function purgeConnection(int $connectionId): Result
     {
+        $records = $this->sends->forgetConnection($connectionId);
+        if ($records->isFailure()) {
+            return $records;
+        }
         $deleted = [];
         foreach (self::STATEMENTS as $what => $sql) {
             $result = $this->runner->execute(

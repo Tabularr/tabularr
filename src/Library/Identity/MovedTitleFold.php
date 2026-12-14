@@ -10,7 +10,9 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Library\Cleanup\LibraryDataPurger;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
+use App\Library\TitleTags\State\TitleTagChange;
+use App\Library\TitleTags\State\TitleTagChanges;
+use App\Library\TitleTags\State\TitleTagSource;
 
 /**
  * Keeps one title of a pair Metadata Matches offers, once the user confirms it: the title whose
@@ -32,7 +34,7 @@ class MovedTitleFold
         private readonly TitleFoldRepository      $folds,
         private readonly MediaIdentityRepository  $identity,
         private readonly LibraryDataPurger        $purger,
-        private readonly TitleTagPushEnqueuer     $tagPushes,
+        private readonly TitleTagChanges          $tagChanges,
         private readonly LoggerInterface          $logger,
     ) {}
 
@@ -157,14 +159,17 @@ class MovedTitleFold
         if ($metadata->isFailure()) {
             return $metadata;
         }
-        $tags = $this->folds->carryManualTags($pair->newTitleId, $pair->titleId, $now);
+        $tags = $this->folds->tagsToCarry($pair->newTitleId, $pair->titleId);
         if ($tags->isFailure()) {
             return $tags;
         }
         if ($tags->getValue() !== []) {
-            $pushes = $this->tagPushes->enqueueForTitles([$pair->titleId], $tags->getValue());
-            if ($pushes->isFailure()) {
-                return $pushes;
+            $carried = $this->tagChanges->apply(array_map(
+                static fn(int $tagId): TitleTagChange => TitleTagChange::add($pair->titleId, $tagId, TitleTagSource::tabularr()),
+                $tags->getValue(),
+            ));
+            if ($carried->isFailure()) {
+                return $carried;
             }
         }
 

@@ -36,7 +36,7 @@ use App\MediaServer\MediaServerService;
  * | What the read says | What follows |
  * |---|---|
  * | The title has no item the connection answered before | A tag the item holds is an addition made in that connection. Nothing held is no removal. |
- * | The first read of the title's items after the update | Recorded as confirmed, no change. |
+ * | The first read of the title's items after the update, of a link the update gave a record | Recorded as confirmed, no change. A link made after the update reads as a new link. |
  * | None of the items answered before is in the read: the server made the item again | Recorded as confirmed, no change, and the comparison sends the title's state to it. |
  * | A send of the link waits or was sent | Confirmed when every item holds what was sent. Otherwise no change, and a sent send that a fresh read does not find counts an attempt. |
  * | The item holds a tag it did not hold at the last confirmed read | Added in that connection. |
@@ -376,8 +376,9 @@ final class TitleTagReads implements TitleTagInboundSync
         /* sql-identifier: the sibling test and the sent branch are literals chosen above */
         $judged = $this->runner->execute(
             "UPDATE temp.read_pairs SET action = CASE
-                 WHEN kind = 'unread' OR kind = 'remade' THEN 'record'
-                 WHEN kind = 'new' THEN CASE WHEN held_now = 1 AND {$everySibling} THEN 'added' ELSE 'record' END
+                 WHEN kind = 'remade' THEN 'record'
+                 WHEN kind = 'unread' AND record_id IS NOT NULL THEN 'record'
+                 WHEN kind IN ('new', 'unread') THEN CASE WHEN held_now = 1 AND {$everySibling} THEN 'added' ELSE 'record' END
                  WHEN send_state IN ('waiting', 'sent')
                       AND ((send_operation = 'add' AND all_hold = 1) OR (send_operation = 'remove' AND held_now = 0)) THEN 'applied'
                  {$sentAction}
