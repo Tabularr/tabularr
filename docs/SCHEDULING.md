@@ -358,7 +358,7 @@ has work. An idle runner measured about 28 MB of private memory on Linux on 2026
 
 | Duty | Does |
 |---|---|
-| `SchedulingDuty` | Resumes the queue, releases idle memory, and fires due schedules |
+| `SchedulingDuty` | Resumes the queue, offers the web tier its idle memory release, and fires due schedules |
 | `NotificationDispatchDuty` | Starts the notification sender when a delivery's retry falls due, and once a day when finished deliveries are old enough to prune |
 | `JobDeadlineDuty` | Fails a job past its time limit plus a grace, as TASK_ENGINE "Time limits" describes |
 | `TaskStallDuty` | Marks a job waiting on a share that stopped answering |
@@ -375,6 +375,7 @@ has work. An idle runner measured about 28 MB of private memory on Linux on 2026
 | `HlsOutputDuty` | Stops a video preview that wrote more than it may, as [VIDEO_PREVIEW_PLAYBACK.md](VIDEO_PREVIEW_PLAYBACK.md#how-much-a-preview-may-write) describes |
 | `HealthNotificationDuty` | Raises a `health.alert` notification for each health issue it has not announced, once a minute |
 | `WatchDuty` | Turns filesystem events into targeted scans, as [FILESYSTEM_WATCHING.md](FILESYSTEM_WATCHING.md) describes |
+| `RunnerMemoryReleaseDuty` | Gives the runner's own cached memory back once it has been idle for the idle window, and when a person presses Release Cached Memory, as [PROCESS_LIFECYCLE.md](PROCESS_LIFECYCLE.md#the-background-runners-own-release) describes |
 
 Scheduling comes first, so a due schedule is never held behind a watch pass blocked on its
 inotify pipe. Every duty is an enqueuer that reads a few rows per tick and hands work to a
