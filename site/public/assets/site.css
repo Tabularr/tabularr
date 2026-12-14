@@ -130,6 +130,9 @@ code, kbd, pre { font-family: var(--font-mono); }
 .code-keep wbr { display: none; }
 
 /* Header */
+/* A heading or a box that a link jumps to stops this far below the top of the window, which clears
+   the sticky header with room to spare. The narrow-screen rules below raise it with the header. */
+:root { --jump-stop: 80px; }
 header.site { position: sticky; top: 0; z-index: 10; background: var(--header-bg); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
 header.site .wrap { display: flex; gap: 28px; align-items: center; height: 60px; }
 .brand { display: flex; align-items: center; }
@@ -240,14 +243,14 @@ details[open] > summary > .docs-nav-chevron { transform: rotate(90deg); }
 .prose h1 { margin: 0 0 12px; font-size: 38px; line-height: 1.15; font-weight: 600; letter-spacing: -0.015em; color: var(--emphasis); }
 .prose .lede { margin: 0 0 var(--gap-text); font-size: 18.5px; color: var(--text); }
 .prose .meta { display: flex; gap: 16px; padding-bottom: 22px; margin-bottom: var(--gap-sub); font-size: 13.5px; color: var(--text); border-bottom: 1px solid var(--border); }
-.prose h2 { margin: var(--gap-sub) 0 12px; font-size: 26px; line-height: 1.25; font-weight: 600; color: var(--emphasis); scroll-margin-top: 80px; }
+.prose h2 { margin: var(--gap-sub) 0 12px; font-size: 26px; line-height: 1.25; font-weight: 600; color: var(--emphasis); scroll-margin-top: var(--jump-stop); }
 
 /* A ## heading outside the steps opens its section with more space above, a hairline under it and
    a short teal bar in the margin beside its text. A step keeps its number. */
 .prose > h2 { position: relative; margin: var(--gap-section) 0 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .prose > h2::before { content: ""; position: absolute; top: 0.3em; bottom: calc(12px + 0.3em); left: -18px; width: 3px; background: var(--accent); border-radius: 2px; }
 .prose .meta + h2, .prose .meta + .steps { margin-top: 0; }
-.prose h3 { margin: var(--gap-sub) 0 8px; font-size: 19px; font-weight: 600; color: var(--emphasis); scroll-margin-top: 80px; }
+.prose h3 { margin: var(--gap-sub) 0 8px; font-size: 19px; font-weight: 600; color: var(--emphasis); scroll-margin-top: var(--jump-stop); }
 .prose p { margin: 0 0 var(--gap-text); }
 .prose ul, .prose ol { padding-left: 36px; margin: 0 0 var(--gap-text); }
 .prose li { margin: 0; }
@@ -313,7 +316,7 @@ a.docs-list-title:hover { text-decoration: none; }
 [data-js] .docs-tabs-bar { display: flex; }
 [data-js] .docs-tabs-title { display: none; }
 [data-js] .docs-tabs-panel:not(.is-on) { display: none; }
-.docs-fold { margin: 0 0 var(--gap-text); scroll-margin-top: 80px; }
+.docs-fold { margin: 0 0 var(--gap-text); scroll-margin-top: var(--jump-stop); }
 /* A run of folds reads as one group. */
 .docs-fold + .docs-fold { margin-top: calc(8px - var(--gap-text)); }
 .docs-fold > summary { display: flex; gap: 6px; align-items: baseline; width: fit-content; font-size: 14.5px; font-weight: 500; color: var(--accent-text); list-style: none; cursor: pointer; }
@@ -443,7 +446,7 @@ a.docs-list-title:hover { text-decoration: none; }
 
 /* The desktop app: a drawn Windows title bar around a real screenshot, and a file being
    dragged out of it to Explorer. */
-.desk { display: grid; grid-template-columns: 1fr 1.45fr; gap: 64px; align-items: center; scroll-margin-top: 90px; }
+.desk { display: grid; grid-template-columns: 1fr 1.45fr; gap: 64px; align-items: center; scroll-margin-top: calc(var(--jump-stop) + 10px); }
 .desk .kicker { font: 500 12.5px var(--font-mono); color: var(--accent-text); --caps-spacing: 0.08em; }
 .desk h2 { margin: 6px 0 12px; font-size: 34px; line-height: 1.15; font-weight: 600; color: var(--emphasis); letter-spacing: -0.015em; }
 .desk p { margin: 0 0 14px; }
@@ -618,7 +621,7 @@ section.readonly { margin-top: 104px; padding: 72px 0; background: var(--bg-deep
 .pick[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .pick .detected { display: none; margin-top: 4px; font-size: 11.5px; font-weight: 500; color: var(--gold); }
 .pick.is-yours .detected { display: block; }
-.download-panel { max-width: 960px; padding: 28px 32px 30px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); scroll-margin-top: 80px; }
+.download-panel { max-width: 960px; padding: 28px 32px 30px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); scroll-margin-top: var(--jump-stop); }
 .download-panel + .download-panel { margin-top: 22px; }
 .download-panel[hidden] { display: none; }
 .panel-head { display: flex; gap: 20px; align-items: center; justify-content: space-between; padding-bottom: 22px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
@@ -650,7 +653,7 @@ section.readonly { margin-top: 104px; padding: 72px 0; background: var(--bg-deep
 
 /* About: where it began, the promises the app keeps, and the name. */
 .about { max-width: 820px; padding-bottom: 96px; margin: 0 auto; }
-.about h2 { margin: 72px 0 14px; font-size: 28px; font-weight: 600; color: var(--emphasis); scroll-margin-top: 80px; }
+.about h2 { margin: 72px 0 14px; font-size: 28px; font-weight: 600; color: var(--emphasis); scroll-margin-top: var(--jump-stop); }
 .about p { margin: 0 0 16px; font-size: 17px; }
 .promises { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
 .promise { padding: 20px 22px; background: var(--surface); border: 1px solid var(--border); border-top: 2px solid var(--accent); border-radius: 12px; }
@@ -689,8 +692,8 @@ section.readonly { margin-top: 104px; padding: 72px 0; background: var(--bg-deep
 .brand-head h1 { font-weight: 300; }
 .brand-get { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 26px; }
 .brand-head .brand-get-note { margin-top: 12px; font-size: 14.5px; color: var(--muted); }
-.brand-page h2 { margin: 64px 0 12px; font-size: 30px; font-weight: 300; letter-spacing: -0.01em; color: var(--emphasis); scroll-margin-top: 80px; }
-.brand-page h3 { margin: 44px 0 4px; font-size: 22px; font-weight: 400; color: var(--emphasis); scroll-margin-top: 80px; }
+.brand-page h2 { margin: 64px 0 12px; font-size: 30px; font-weight: 300; letter-spacing: -0.01em; color: var(--emphasis); scroll-margin-top: var(--jump-stop); }
+.brand-page h3 { margin: 44px 0 4px; font-size: 22px; font-weight: 400; color: var(--emphasis); scroll-margin-top: var(--jump-stop); }
 .brand-page p { max-width: 760px; margin: 0 0 14px; font-size: 16.5px; }
 .brand-terms { max-width: 760px; padding-left: 22px; margin: 0 0 16px; font-size: 16.5px; }
 .brand-terms li { margin: 4px 0; }
@@ -792,8 +795,11 @@ footer .made-by span { display: block; }
 footer .made-by a { display: inline; line-height: inherit; }
 footer .trademarks { grid-column: 1 / -1; margin: 0; padding-top: 20px; font-size: 13px; border-top: 1px solid var(--border); }
 
-/* The header gives up its search pill before its links run into the logo, and then puts the links
-   on a line of their own, which scrolls sideways on a phone. */
+/* The header gives up its search pill before its links run into the logo. At 920 pixels and below the
+   links take a line of their own under the logo, and where the logo's line has no room for the GitHub
+   button, the theme button, and Download, they wrap onto a line of their own between the two. The
+   10 pixel row gap keeps each wrapped line clear of the one above it, and it stands in for the
+   links' own top padding, so a header whose buttons fit beside the logo keeps its height. */
 @media (width <= 1120px) {
     header.site .wrap { gap: 18px; }
     nav.main { gap: 16px; }
@@ -802,20 +808,31 @@ footer .trademarks { grid-column: 1 / -1; margin: 0; padding-top: 20px; font-siz
 }
 
 @media (width <= 920px) {
-    header.site .wrap { flex-wrap: wrap; row-gap: 0; height: auto; padding-top: 12px; }
-    nav.main { order: 3; flex-basis: 100%; gap: 18px; padding: 10px 0 8px; overflow-x: auto; font-size: 14.5px; white-space: nowrap; scrollbar-width: none; }
+    header.site .wrap { flex-wrap: wrap; row-gap: 10px; height: auto; padding-top: 12px; }
+    nav.main { order: 3; flex-basis: 100%; gap: 18px; padding: 0 0 8px; overflow-x: auto; font-size: 14.5px; white-space: nowrap; scrollbar-width: none; }
+    :root { --jump-stop: 108px; }
     .docs-nav, .examples { top: 91px; }
-    .prose h2, .prose h3, .docs-fold { scroll-margin-top: 108px; }
 }
 
 /* On a phone one line cannot hold every link whole, and nothing shows that a line scrolls, so the
-   links wrap onto a second line, and a heading a link jumps to stops below the taller header. The
-   footer's first column, with the logo and the credit, spans the whole width, so the credit takes
-   two lines as it does on a desktop and not four in half the width. */
+   links take two fixed lines: Features, Guides, Manual, and API, then the rest. An empty item as
+   wide as the menu ends the first line, and it is a line of its own, so each row gap is half the
+   space between the two lines of links. The footer's first column, with the logo and the credit,
+   spans the whole width, so the credit takes two lines as it does on a desktop and not four in
+   half the width. */
 @media (width <= 500px) {
-    nav.main { flex-wrap: wrap; gap: 6px 12px; overflow-x: visible; font-size: 14px; }
-    .prose h2, .prose h3, .docs-fold { scroll-margin-top: 136px; }
+    nav.main { flex-wrap: wrap; gap: 3px 12px; overflow-x: visible; font-size: 14px; }
+    nav.main::after { flex-basis: 100%; content: ""; }
+    nav.main a:nth-child(n + 5) { order: 1; }
+    :root { --jump-stop: 136px; }
     footer .wrap > :first-child { grid-column: 1 / -1; }
+}
+
+/* At 414 pixels and below the buttons wrap under the logo, a line that makes the header 42 pixels
+   taller. They fit beside the light theme's logo from 415 pixels and beside the dark theme's from
+   413, so at 413 and 414 pixels a dark header stops a heading lower than it needs to. */
+@media (width <= 414px) {
+    :root { --jump-stop: 178px; }
 }
 
 @media (width <= 1100px) {
@@ -859,7 +876,7 @@ footer .trademarks { grid-column: 1 / -1; margin: 0; padding-top: 20px; font-siz
 .release { padding-bottom: 40px; margin-bottom: 44px; border-bottom: 1px solid var(--border); }
 .release:last-child { border-bottom: 0; }
 .release-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; margin-bottom: 8px; }
-.release-head h2 { margin: 0; font-size: 28px; font-weight: 600; color: var(--emphasis); scroll-margin-top: 110px; }
+.release-head h2 { margin: 0; font-size: 28px; font-weight: 600; color: var(--emphasis); scroll-margin-top: calc(var(--jump-stop) + 30px); }
 .release-head time { font-size: 14.5px; color: var(--muted); }
 .release-pill { padding: 2px 10px; font-size: 12.5px; font-weight: 500; color: var(--gold); background: var(--gold-soft); border-radius: 999px; }
 .release-summary { max-width: 760px; margin: 0 0 22px; }
@@ -893,7 +910,7 @@ footer .trademarks { grid-column: 1 / -1; margin: 0; padding-top: 20px; font-siz
     .area-list .release-entry { margin-left: 0; }
 }
 /* An entry a search result links to: its area opens and the entry takes the teal wash. */
-.release-entry:target { background: var(--accent-soft); scroll-margin-top: 110px; }
+.release-entry:target { background: var(--accent-soft); scroll-margin-top: calc(var(--jump-stop) + 30px); }
 
 /* Search: one box, the section filter, and results with the matched words marked. */
 .search { max-width: 820px; padding: 0 0 96px; margin: 0 auto; }
