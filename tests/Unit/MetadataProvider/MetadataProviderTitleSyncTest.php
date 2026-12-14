@@ -3239,10 +3239,16 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
         $this->provider->titles['series:20'] = new MetadataProviderTitle('20', MediaKind::Series, 'Show', 'Show', 2020, 'en', externalIds: ['tmdb' => '20']);
         $this->exec('UPDATE mediamanager_titles SET tmdb_id = 20 WHERE media_title_id = 1');
+        $before = RowCast::int($this->rows('SELECT COALESCE(MAX(id), 0) AS id FROM media_title_events')[0]['id'] ?? null);
         $this->sync([1]);
 
         self::assertSame('20', $this->row(1)['provider_id']);
         self::assertSame([301], $this->answeredEntries(), 'Only the other series keeps its answer.');
+        self::assertSame(
+            ['24:0', '24:0'],
+            array_map(static fn(array $row): string => $row['action'] . ':' . $row['actor'], $this->rows("SELECT action, actor FROM media_title_events WHERE id > $before ORDER BY id")),
+            'The Title History says Tabularr took the answers back, not a person.',
+        );
     }
 
     /** An earlier connection of the provider holds the series' episodes, so its answers are not the moved record's. */

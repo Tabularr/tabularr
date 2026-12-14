@@ -8,9 +8,12 @@ use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
+use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleEventAction;
 use App\Library\TitleHistory\TitleHistory;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
+use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
@@ -75,6 +78,58 @@ final class TitleHistoryTriggersTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($written->isSuccess());
         self::assertSame(['21:1:', '1:0:9', '21:0:9'], $this->column("SELECT action || ':' || actor || ':' || COALESCE(job_id, '') FROM media_title_events ORDER BY id"));
+    }
+
+    /**
+     * Shorten Long Paths for Windows keeps the name it gave a folder, which is Tabularr's change,
+     * so the row says so rather than that a person kept the name on purpose.
+     */
+    public function testAShortenedFolderNameIsTabularrsChange(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'A', '/m/A Long Name', 'movie', 'now', 'now')");
+        $choices = new MediaTitleFolderChoiceRepository($this->main, $this->logger, new SqliteRunnerFactory());
+
+        self::assertTrue($choices->keepShortened('/m/A Long Name', 'A', '', 'now')->isSuccess());
+        self::assertTrue($choices->forgetShortened('/m/A Long Name', 'A')->isSuccess());
+
+        self::assertSame(['22:0', '22:0'], $this->column("SELECT action || ':' || actor FROM media_title_events ORDER BY id"));
+    }
+
+    /** Rename Episodes carries a file's episode matches to the episodes it has now, which is Tabularr's change. */
+    public function testEpisodeMatchesCarriedToAFilesNewEpisodesAreTabularrsChange(): void
+    {
+        $this->entries();
+        $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, joined, created_at, updated_at) VALUES (11, 'themoviedb', 'person', '41', 1, 'now', 'now')");
+        $start = (int) $this->rows('SELECT COALESCE(MAX(id), 0) AS id FROM media_title_events')[0]['id'];
+        $map = new EpisodeMapRepository($this->main, $this->logger, new SqliteRunnerFactory());
+        $rows = $map->storedMatches(1);
+        self::assertTrue($rows->isSuccess());
+
+        self::assertTrue($map->carry([11, 12], [12 => $rows->getValue()[11] ?? []])->isSuccess());
+
+        self::assertSame(['24:0', '24:0'], $this->column("SELECT action || ':' || actor FROM media_title_events WHERE id > $start ORDER BY id"));
+    }
+
+    /** A purge that removes an episode no file names any more takes its match with it, which no person did. */
+    public function testAPurgedEpisodesMatchIsNotAPersonsChange(): void
+    {
+        $this->entries();
+        $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, joined, created_at, updated_at) VALUES (11, 'themoviedb', 'person', '41', 1, 'now', 'now')");
+        $start = (int) $this->rows('SELECT COALESCE(MAX(id), 0) AS id FROM media_title_events')[0]['id'];
+        $purge = new MediaIdentityPurgeRepository($this->main, $this->logger, new SqliteRunnerFactory());
+
+        self::assertTrue($purge->deleteOrphanedMediaEntries([11])->isSuccess());
+
+        self::assertSame(0, (int) $this->rows('SELECT COUNT(*) AS n FROM media_entries WHERE id = 11')[0]['n']);
+        self::assertSame(['24:0'], $this->column("SELECT action || ':' || actor FROM media_title_events WHERE id > $start ORDER BY id"));
+    }
+
+    /** One series with two episodes and no items, so neither holds a file. */
+    private function entries(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'A', '/m/A', 'series', 'now', 'now')");
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 1, 'now', 'now')");
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (11, 1, 1, 1, 'now', 'now'), (12, 1, 1, 2, 'now', 'now')");
     }
 
     /** @return list<string> */

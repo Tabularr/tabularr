@@ -42,7 +42,21 @@ class TitleHistory
      */
     public function record(TitleChangeCause $cause, callable $write): Result
     {
-        $before = $this->lastEventId();
+        return self::recordOn($this->runner, $cause, $write);
+    }
+
+    /**
+     * {@see record()} on a repository's own runner, for a repository whose write is Tabularr's
+     * change while its trigger names a person, such as a provider fetch that takes back a person's
+     * episode answers. The caller holds the write transaction.
+     *
+     * @template T
+     * @param callable(): Result<T> $write
+     * @return Result<T>
+     */
+    public static function recordOn(SqliteStatementRunner $runner, TitleChangeCause $cause, callable $write): Result
+    {
+        $before = self::lastEventIdOn($runner);
         if ($before->isFailure()) {
             return $before;
         }
@@ -50,7 +64,7 @@ class TitleHistory
         if ($written->isFailure()) {
             return $written;
         }
-        $named = $this->name($cause, $before->getValue());
+        $named = self::nameOn($runner, $cause, $before->getValue());
 
         return $named->isFailure() ? $named : $written;
     }
@@ -62,7 +76,7 @@ class TitleHistory
      */
     public function lastEventId(): Result
     {
-        return $this->runner->fetchScalarInt('SELECT COALESCE(MAX(id), 0) FROM media_title_events', [], 'last title event', LogCategory::forClass(self::class));
+        return self::lastEventIdOn($this->runner);
     }
 
     /**
@@ -73,7 +87,19 @@ class TitleHistory
      */
     public function name(TitleChangeCause $cause, int $afterId): Result
     {
-        return $this->runner->execute(
+        return self::nameOn($this->runner, $cause, $afterId);
+    }
+
+    /** @return Result<int> */
+    private static function lastEventIdOn(SqliteStatementRunner $runner): Result
+    {
+        return $runner->fetchScalarInt('SELECT COALESCE(MAX(id), 0) FROM media_title_events', [], 'last title event', LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<int> */
+    private static function nameOn(SqliteStatementRunner $runner, TitleChangeCause $cause, int $afterId): Result
+    {
+        return $runner->execute(
             'UPDATE media_title_events SET actor = :actor, job_id = :job,
                     part_of = CASE WHEN id IS :part THEN part_of ELSE COALESCE(part_of, :part) END
               WHERE id > :after',

@@ -23,6 +23,8 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Library\Extensions\FileTypeService;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleHistory;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MediaServer\Support\MediaServerWinningRow;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -826,7 +828,9 @@ class EpisodeMapRepository
     }
 
     /**
-     * Gives a file's matches to the entries it has now.
+     * Gives a file's matches to the entries it has now. The Title History names the rows this
+     * writes Tabularr's, because Rename Episodes moved the file, and its trigger would otherwise
+     * say a person matched and cleared each episode.
      *
      * @param list<int> $cleared The entries whose matches go first: those the file left, and those it has now.
      * @param array<int, list<array<string, mixed>>> $given What {@see storedMatches()} read, by the entry it goes to.
@@ -836,35 +840,10 @@ class EpisodeMapRepository
     {
         $failure = null;
         $done = $this->transactions->runImmediate(function () use ($cleared, $given, &$failure): bool {
-            $in = SqlFragment::inList('media_entry_id', $cleared, new SqlPlaceholderAllocator());
-            $step = $this->runner->execute('DELETE FROM metadataprovider_entry_matches WHERE ' . $in->sql, $in->bindings, 'episode map matches cleared', LogCategory::forClass(self::class));
-            foreach ($given as $entryId => $rows) {
-                foreach ($step->isFailure() ? [] : $rows as $row) {
-                    $step = $this->runner->execute(
-                        'INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, converted_from, converted_id, converted_at, set_aside_answer_json, created_at, updated_at)
-                         VALUES (:media_entry_id, :service, :state, :provider_id, :provider_ids_json, :proofs_json, :joined, :converted_from, :converted_id, :converted_at, :set_aside_answer_json, :now, :now)',
-                        [
-                            ':media_entry_id'    => [$entryId, SQLITE3_INTEGER],
-                            ':service'           => [RowCast::string($row['service'] ?? null), SQLITE3_TEXT],
-                            ':state'             => [RowCast::string($row['state'] ?? null), SQLITE3_TEXT],
-                            ':provider_id'       => self::text(RowCast::nullableString($row['provider_id'] ?? null)),
-                            ':provider_ids_json' => self::text(RowCast::nullableString($row['provider_ids_json'] ?? null)),
-                            ':proofs_json'       => self::text(RowCast::nullableString($row['proofs_json'] ?? null)),
-                            ':joined'            => [RowCast::int($row['joined'] ?? null), SQLITE3_INTEGER],
-                            ':converted_from'    => self::text(RowCast::nullableString($row['converted_from'] ?? null)),
-                            ':converted_id'      => self::text(RowCast::nullableString($row['converted_id'] ?? null)),
-                            ':converted_at'      => self::text(RowCast::nullableString($row['converted_at'] ?? null)),
-                            ':set_aside_answer_json' => self::text(RowCast::nullableString($row['set_aside_answer_json'] ?? null)),
-                            ':now'               => [DbClock::now(), SQLITE3_TEXT],
-                        ],
-                        'episode map match carried',
-                        LogCategory::forClass(self::class),
-                    );
-                }
-            }
-            $failure = $step->isFailure() ? $step : null;
+            $named = TitleHistory::recordOn($this->runner, TitleChangeCause::tabularr(), fn(): Result => $this->carryInTransaction($cleared, $given));
+            $failure = $named->isFailure() ? $named : null;
 
-            return $step->isSuccess();
+            return $named->isSuccess();
         }, 'episode map matches carried');
         if ($failure instanceof Result) {
             return Result::databaseFailure($failure->getMessage())->withCategory(LogCategory::forClass(self::class));
@@ -873,6 +852,43 @@ class EpisodeMapRepository
         return $done === true
             ? Result::success('Matches carried.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
             : Result::databaseFailure('The episode matches were not carried.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * @param list<int> $cleared
+     * @param array<int, list<array<string, mixed>>> $given
+     * @return Result<int>
+     */
+    private function carryInTransaction(array $cleared, array $given): Result
+    {
+        $in = SqlFragment::inList('media_entry_id', $cleared, new SqlPlaceholderAllocator());
+        $step = $this->runner->execute('DELETE FROM metadataprovider_entry_matches WHERE ' . $in->sql, $in->bindings, 'episode map matches cleared', LogCategory::forClass(self::class));
+        foreach ($given as $entryId => $rows) {
+            foreach ($step->isFailure() ? [] : $rows as $row) {
+                $step = $this->runner->execute(
+                    'INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, converted_from, converted_id, converted_at, set_aside_answer_json, created_at, updated_at)
+                         VALUES (:media_entry_id, :service, :state, :provider_id, :provider_ids_json, :proofs_json, :joined, :converted_from, :converted_id, :converted_at, :set_aside_answer_json, :now, :now)',
+                    [
+                        ':media_entry_id'    => [$entryId, SQLITE3_INTEGER],
+                        ':service'           => [RowCast::string($row['service'] ?? null), SQLITE3_TEXT],
+                        ':state'             => [RowCast::string($row['state'] ?? null), SQLITE3_TEXT],
+                        ':provider_id'       => self::text(RowCast::nullableString($row['provider_id'] ?? null)),
+                        ':provider_ids_json' => self::text(RowCast::nullableString($row['provider_ids_json'] ?? null)),
+                        ':proofs_json'       => self::text(RowCast::nullableString($row['proofs_json'] ?? null)),
+                        ':joined'            => [RowCast::int($row['joined'] ?? null), SQLITE3_INTEGER],
+                        ':converted_from'    => self::text(RowCast::nullableString($row['converted_from'] ?? null)),
+                        ':converted_id'      => self::text(RowCast::nullableString($row['converted_id'] ?? null)),
+                        ':converted_at'      => self::text(RowCast::nullableString($row['converted_at'] ?? null)),
+                        ':set_aside_answer_json' => self::text(RowCast::nullableString($row['set_aside_answer_json'] ?? null)),
+                        ':now'               => [DbClock::now(), SQLITE3_TEXT],
+                    ],
+                    'episode map match carried',
+                    LogCategory::forClass(self::class),
+                );
+            }
+        }
+
+        return $step;
     }
 
     /**

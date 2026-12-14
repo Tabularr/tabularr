@@ -26,6 +26,8 @@ use App\Library\Cleanup\PurgeWorkTables;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileRemovalRepository;
 use App\Library\Libraries\LibraryPathAffinitySql;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleHistory;
 
 /**
  * Collects the identity rows a user-confirmed purge reaches, and deletes the ones no file
@@ -943,6 +945,18 @@ class MediaIdentityPurgeRepository
         if ($candidateEntryIds === []) {
             return Result::successWithInt(0);
         }
+
+        // An episode's match goes with the episode, which the Title History names Tabularr's,
+        // because its trigger would otherwise say a person cleared the match.
+        return TitleHistory::recordOn($this->sqliteStatementRunner, TitleChangeCause::tabularr(), fn(): Result => $this->deleteOrphanedEntryChunks($candidateEntryIds));
+    }
+
+    /**
+     * @param int[] $candidateEntryIds
+     * @return Result<int>
+     */
+    private function deleteOrphanedEntryChunks(array $candidateEntryIds): Result
+    {
 
         $total = 0;
         foreach (array_chunk($candidateEntryIds, 500) as $chunk) {
