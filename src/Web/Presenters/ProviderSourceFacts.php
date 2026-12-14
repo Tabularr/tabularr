@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\Json;
 use App\MediaTable\Fields\FieldValueNames;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
@@ -159,7 +160,7 @@ final class ProviderSourceFacts
     /** The next episode as S05E02, or '' when the provider names none. */
     private static function nextEpisode(mixed $season, mixed $episode): string
     {
-        return is_numeric($season) && is_numeric($episode) ? sprintf('S%02dE%02d', Cast::toInt($season), Cast::toInt($episode)) : '';
+        return is_numeric($season) && is_numeric($episode) ? EpisodeCode::episode(Cast::toInt($season), Cast::toInt($episode)) : '';
     }
 
     /** @return list<string> The names of a stored JSON list, without the empty ones. */

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Core\Utils\CountFormatter;
 use App\Web\Config\AppDestination;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpIndex;
@@ -24,7 +25,7 @@ use App\Web\Presenters\ViewEscape;
 $entry = $page->entry;
 $meta = $entry->where;
 if ($index->groupOf($entry->path)?->overview?->path !== $entry->path) {
-    $meta[] = $entry->minutes === 1 ? '1 minute to read' : $entry->minutes . ' minutes to read';
+    $meta[] = CountFormatter::withNoun($entry->minutes, 'minute', 'minutes') . ' to read';
 }
 [$previous, $next] = $index->neighbors($entry->path);
 

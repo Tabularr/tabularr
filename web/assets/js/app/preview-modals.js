@@ -18,6 +18,7 @@ import {modalCloseHtml, modalHelpHtml, modalTitleHtml} from "app/modal-chrome";
 import {setActionsStatus} from "app/task-picker";
 import {toast} from "app/toast";
 import {createComboBox} from "app/combobox";
+import {countNoun} from "app/count-formatter";
 import {ensurePlayerRuntime} from "app/player-runtime";
 import {mountVideoPlayer, playbackTokenParam} from "app/player-mount";
 import {graphicsAccelerationNote} from "app/graphics-acceleration";
@@ -57,16 +58,26 @@ function setCookie(name, value, maxAgeSeconds) {
 }
 
 // --- Module-level state ---
-const PREVIEW_IMAGE_EXTS = new Set(["jpg", "jpeg", "png", "webp", "gif", "bmp", "avif", "tiff", "tif"]);
-const PREVIEW_VIDEO_EXTS = new Set(["mkv", "mp4", "m4v", "webm", "avi", "mov"]);
-const PREVIEW_AUDIO_EXTS = new Set(["mp3", "flac", "aac", "ogg", "opus", "wav", "aiff", "aif", "alac", "m4a", "wma", "mka", "oga", "ra", "dts", "ac3", "eac3", "truehd"]);
-const PREVIEW_TEXT_EXTS = new Set(["srt", "ass", "ssa", "vtt", "nfo", "txt", "log", "json", "xml"]);
+/**
+ * Whether the preview renders `ext` as `family`, from the lists the page carries from
+ * App\Web\Presenters\PreviewableMedia, which reads the video containers from
+ * App\MediaProcessing\Formats\VideoContainers. The page is the one source, so the preview never
+ * offers a file the server would not.
+ *
+ * @param {"image"|"video"|"audio"|"text"} family
+ * @param {string} ext
+ * @returns {boolean}
+ */
+function rendersAs(family, ext) {
+    const list = appState.previewFormats?.[family];
+    return Array.isArray(list) && list.includes(ext);
+}
 
 /**
  * Says whether {@link openPreviewModal} renders this extension rather than falling through
  * to the download.
  *
- * The four sets above are the dispatch table, so this answers from the table rather than from
+ * The page's lists are the dispatch table, so this answers from them rather than from
  * a copy at the call site. A hand-written copy goes stale: one that listed no audio extension
  * left a right-clicked MP3 with no Open row while a double-click on the same row played it.
  *
@@ -79,10 +90,10 @@ const PREVIEW_TEXT_EXTS = new Set(["srt", "ass", "ssa", "vtt", "nfo", "txt", "lo
 function isPreviewableExtension(fileExtension) {
     const ext = String(fileExtension || "").toLowerCase().replace(/^\./, "");
 
-    return PREVIEW_IMAGE_EXTS.has(ext)
-        || PREVIEW_VIDEO_EXTS.has(ext)
-        || PREVIEW_AUDIO_EXTS.has(ext)
-        || PREVIEW_TEXT_EXTS.has(ext);
+    return rendersAs("image", ext)
+        || rendersAs("video", ext)
+        || rendersAs("audio", ext)
+        || rendersAs("text", ext);
 }
 
 /**
@@ -457,7 +468,7 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
         ? (() => {
             const codecList = [...new Set(transcodedTracks.map((/** @type {*} */ t) => t.display_format || t.format).filter(Boolean))];
             const codecStr = codecList.length > 0 ? codecList.join(", ") : "incompatible codec";
-            return `Audio is being transcoded to AAC for browser compatibility. Original codec${codecList.length > 1 ? "s" : ""}: ${codecStr}.`;
+            return `Audio is being transcoded to AAC for browser compatibility. Original ${countNoun(Math.max(1, codecList.length), "codec", "codecs")}: ${codecStr}.`;
         })()
         : "";
     const audioTranscodeWarningHtml = hasAudioTranscode
@@ -1338,13 +1349,13 @@ function openPreviewModal(mediaFileId, fileExtension, filename) {
     const ext = String(fileExtension || "").toLowerCase().replace(/^\./, "");
     const name = filename || ("File #" + mediaFileId);
 
-    if (PREVIEW_IMAGE_EXTS.has(ext)) {
+    if (rendersAs("image", ext)) {
         openImagePreviewModal(mediaFileId, name);
-    } else if (PREVIEW_VIDEO_EXTS.has(ext)) {
+    } else if (rendersAs("video", ext)) {
         void openVideoPreviewModal(mediaFileId, name, ext);
-    } else if (PREVIEW_AUDIO_EXTS.has(ext)) {
+    } else if (rendersAs("audio", ext)) {
         void openAudioPreviewModal(mediaFileId, name, ext);
-    } else if (PREVIEW_TEXT_EXTS.has(ext)) {
+    } else if (rendersAs("text", ext)) {
         openTextPreviewModal(mediaFileId, name, ext);
     } else {
         openNoPreviewFallback(mediaFileId, ext, name);
@@ -1409,11 +1420,11 @@ function openTrashedVersionPreviewModal(mediaFileId, fileExtension, displayName)
 function openTrashedFilePreview(serveUrl, mediainfoUrl, fileExtension, name, fileBase, mediaFileId) {
     const ext = String(fileExtension || "").toLowerCase().replace(/^\./, "");
 
-    if (PREVIEW_VIDEO_EXTS.has(ext)) {
+    if (rendersAs("video", ext)) {
         void openVideoPreviewModal(mediaFileId, name, ext, {mediainfoUrl, subtitlesUrl: null, serveUrl, fileBase});
-    } else if (PREVIEW_AUDIO_EXTS.has(ext)) {
+    } else if (rendersAs("audio", ext)) {
         void openAudioPreview({filename: name, serveUrl, mediainfoUrl, fileBase});
-    } else if (PREVIEW_TEXT_EXTS.has(ext)) {
+    } else if (rendersAs("text", ext)) {
         const {body} = buildPreviewShell(name);
         loadTextPreviewInto(body, serveUrl, ext);
     } else {
@@ -1540,7 +1551,7 @@ function openMediaRow(row) {
 function openStagedOutputPreview(stagedId, index, fileExtension, name, startSeconds = 0) {
     const base = "/ui/staged/" + Number(stagedId) + "/outputs/" + Number(index);
     const ext = String(fileExtension || "").toLowerCase().replace(/^\./, "");
-    if (PREVIEW_VIDEO_EXTS.has(ext)) {
+    if (rendersAs("video", ext)) {
         void openVideoPreviewModal(null, name, ext, {
             mediainfoUrl: base + "/mediainfo", subtitlesUrl: base + "/subtitles", serveUrl: base + "/serve", fileBase: base, startSeconds,
         });

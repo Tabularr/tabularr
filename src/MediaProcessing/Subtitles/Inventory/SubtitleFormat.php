@@ -169,6 +169,60 @@ enum SubtitleFormat: string
         };
     }
 
+    /**
+     * Whether Basic Sync and Sync to Audio retime a file of this format, which the retimer reads as
+     * cues or as ASS events. Every text file format is one.
+     */
+    public function canRetime(): bool
+    {
+        return match ($this) {
+            self::Srt, self::Ass, self::Ssa, self::WebVtt => true,
+            default => false,
+        };
+    }
+
+    /**
+     * The formats Convert Subtitle Files writes a file of this format to: SRT to ASS, and ASS and
+     * WebVTT to SRT. ffmpeg converts SSA to SRT too, which only an upload does.
+     *
+     * @return list<self>
+     */
+    public function convertsTo(): array
+    {
+        return match ($this) {
+            self::Srt => [self::Ass],
+            self::Ass, self::WebVtt => [self::Srt],
+            default => [],
+        };
+    }
+
+    /** Whether an upload converts a file of this format to SRT, which ffmpeg does for ASS, SSA, and WebVTT. */
+    public function convertsToSrtOnUpload(): bool
+    {
+        return match ($this) {
+            self::Ass, self::Ssa, self::WebVtt => true,
+            default => false,
+        };
+    }
+
+    /** Whether Embed Subtitles muxes a file of this format, which mkvmerge reads for every text format, PGS, and VobSub. */
+    public function canEmbed(): bool
+    {
+        return match ($this) {
+            self::Srt, self::Ass, self::Ssa, self::WebVtt, self::Pgs, self::VobSub => true,
+            default => false,
+        };
+    }
+
+    /** Whether mkvmerge reads a file of this format in the character set it is told, which a WebVTT file, always UTF-8, is not. */
+    public function readsWithCharset(): bool
+    {
+        return match ($this) {
+            self::Srt, self::Ass, self::Ssa => true,
+            default => false,
+        };
+    }
+
     /** Allows the cleaner to process a sidecar in this format. */
     public function canClean(): bool
     {
@@ -233,6 +287,24 @@ enum SubtitleFormat: string
     public static function cleanableExtensions(): array
     {
         return self::extensionsWhere(static fn(self $format): bool => $format->canClean());
+    }
+
+    /** @return list<string> Lists the extensions of the text subtitle files: SRT, ASS, SSA, and WebVTT. */
+    public static function textFileExtensions(): array
+    {
+        return self::extensionsWhere(static fn(self $format): bool => $format->isText());
+    }
+
+    /** @return list<string> Lists the extensions Embed Subtitles muxes. */
+    public static function embeddableExtensions(): array
+    {
+        return self::extensionsWhere(static fn(self $format): bool => $format->canEmbed());
+    }
+
+    /** @return list<string> Lists the extensions a file the retimer reads may have. */
+    public static function retimableExtensions(): array
+    {
+        return self::extensionsWhere(static fn(self $format): bool => $format->canRetime());
     }
 
     /** @return list<string> Lists the sidecar extensions duration trimming processes by default. */

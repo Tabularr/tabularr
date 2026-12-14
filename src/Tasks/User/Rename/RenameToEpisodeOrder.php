@@ -854,7 +854,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         ] as [$state, $one, $many]) {
             $count = count($plan->inState($state));
             if ($count > 0) {
-                $sentences[] = sprintf($count === 1 ? $one : $many, $numbers($state));
+                $sentences[] = sprintf(CountFormatter::noun($count, $one, $many), $numbers($state));
             }
         }
 

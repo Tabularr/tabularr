@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Utils\ArrayUtils;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Library\FileUse\FileUseCause;
 use App\Tasks\Batch\Models\FileSource;
@@ -217,20 +218,9 @@ class BatchRunReporter
         return CountFormatter::format($int);
     }
 
+    /** How long the run took, as {@see DurationFormatter::elapsedMs()} writes it, such as "3m 7s" or "1h 05m". */
     private function formatElapsedTime(float $startTime): string
     {
-        $endTime = $this->monotonicClock->now();
-        $elapsed = $endTime - $startTime;
-
-        if ($elapsed < 60) {
-            $value = round($elapsed, 3);
-            return $value . ' secs';
-        }
-        if ($elapsed < 3600) {
-            $value = round($elapsed / 60, 2);
-            return $value . ' mins';
-        }
-        $value = round($elapsed / 3600, 2);
-        return $value . ' hours';
+        return DurationFormatter::elapsedMs((int) round(max(0.0, $this->monotonicClock->now() - $startTime) * 1000));
     }
 }

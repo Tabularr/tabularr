@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaServer\ProviderSetup;
 
+use App\Core\Utils\CountFormatter;
+
 /** What the metadata provider answered a media server's request with, or why it answered nothing. */
 enum ProviderRequestOutcome: string
 {
@@ -68,7 +70,7 @@ enum ProviderRequestOutcome: string
     public function sentence(int $items): string
     {
         return match ($this) {
-            self::Answered     => $items === 1 ? 'Answered with 1 item.' : 'Answered with ' . number_format($items) . ' items.',
+            self::Answered     => 'Answered with ' . CountFormatter::withNoun($items, 'item', 'items') . '.',
             self::NotSure      => 'Nothing was answered, because Tabularr has no text of it that it is sure of.',
             self::OwnKeyNeeded => "Nothing was answered, because TVDB's text needs a key of your own in the TVDB connection.",
             self::NothingToAdd => 'Nothing was answered, because Tabularr gives Plex no pictures or extras.',

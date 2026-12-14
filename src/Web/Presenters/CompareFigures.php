@@ -36,8 +36,8 @@ final readonly class CompareFigures
 
         return match (true) {
             $count === 0 => '',
-            $view === ReviewMatchesQuery::COMPARE_TITLES => 'Start with ' . $number . ($count === 1 ? ' title that ' : ' titles that ') . $has . ' has and ' . $lacks . ' lacks.',
-            $view === ReviewMatchesQuery::COMPARE_RECORDS => 'Start with ' . $number . ' ' . $lacks . ($count === 1 ? ' record that does not name the right ' : ' records that do not name the right ') . $has . ' record.',
+            $view === ReviewMatchesQuery::COMPARE_TITLES => 'Start with ' . $number . ' ' . CountFormatter::noun($count, 'title', 'titles') . ' that ' . $has . ' has and ' . $lacks . ' lacks.',
+            $view === ReviewMatchesQuery::COMPARE_RECORDS => 'Start with ' . $number . ' ' . $lacks . ' ' . CountFormatter::noun($count, 'record that does not', 'records that do not') . ' name the right ' . $has . ' record.',
             $side === CompareSide::Tvdb => 'Start with ' . $number . ' series whose seasons no TMDB order splits as TVDB does.',
             default => 'Start with ' . $number . ' series whose seasons TVDB splits differently.',
         };

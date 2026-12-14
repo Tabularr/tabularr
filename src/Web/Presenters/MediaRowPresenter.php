@@ -9,6 +9,8 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\VisibleText;
 use App\Library\TitleTags\Models\TitleTag;
@@ -315,38 +317,6 @@ final class MediaRowPresenter
             return number_format($number, $unit === 'bytes' ? 0 : 2) . ' ' . $suffix;
         };
 
-        $secondsAs = static function (float $secondsValue, string $style): string {
-            $wholeSeconds = (int) $secondsValue;
-            return match ($style) {
-                'minutes' => number_format($secondsValue / 60, 2) . ' min',
-                'hours' => number_format($secondsValue / 3600, 2) . ' hr',
-                'hms' => sprintf('%02d:%02d:%02d', intdiv($wholeSeconds, 3600), intdiv($wholeSeconds % 3600, 60), $wholeSeconds % 60),
-                'ms' => number_format($secondsValue * 1000, 0) . ' ms',
-                default => number_format($secondsValue, 2) . ' s',
-            };
-        };
-
-        $minutesAs = static function (float $minutesValue, string $style): string {
-            $totalSeconds = (int) round($minutesValue * 60);
-            return match ($style) {
-                'seconds' => number_format($minutesValue * 60, 2) . ' s',
-                'hours' => number_format($minutesValue / 60, 2) . ' hr',
-                'hms' => sprintf('%02d:%02d:%02d', (int) floor($minutesValue / 60), (int) floor($minutesValue) % 60, $totalSeconds % 60),
-                'ms' => number_format($minutesValue * 60000, 0) . ' ms',
-                default => number_format($minutesValue, 0) . ' min',
-            };
-        };
-
-        $hoursAs = static function (float $hoursValue, string $style): string {
-            $totalSeconds = (int) round($hoursValue * 3600);
-            return match ($style) {
-                'seconds' => number_format($hoursValue * 3600, 2) . ' s',
-                'minutes' => number_format($hoursValue * 60, 2) . ' min',
-                'hms' => sprintf('%02d:%02d:%02d', (int) floor($hoursValue), (int) floor($hoursValue * 60) % 60, $totalSeconds % 60),
-                default => number_format($hoursValue, 2) . ' hr',
-            };
-        };
-
         $booleanAs = static function (mixed $item, string $style): string {
             if (!is_numeric($item)) {
                 return Cast::toString($item);
@@ -473,15 +443,15 @@ final class MediaRowPresenter
             return ((int) ($numerator / $divisor)) . ':' . ((int) ($denominator / $divisor));
         };
 
-        $formatScalar = static function (mixed $item, string $type, string $style) use ($bytesWithUnit, $secondsAs, $minutesAs, $hoursAs, $booleanAs, $applyTextModifier, $ratioAsProportional, $dateFormatter): string {
+        $formatScalar = static function (mixed $item, string $type, string $style) use ($bytesWithUnit, $booleanAs, $applyTextModifier, $ratioAsProportional, $dateFormatter): string {
             if ($item === '-') {
                 return '-';
             }
             return match ($type) {
                 'bytes' => is_numeric($item) ? $bytesWithUnit((int) $item, $style) : Cast::toString($item),
-                'seconds' => is_numeric($item) ? $secondsAs((float) $item, $style) : Cast::toString($item),
-                'minutes' => is_numeric($item) ? $minutesAs((float) $item, $style) : Cast::toString($item),
-                'hours' => is_numeric($item) ? $hoursAs((float) $item, $style) : Cast::toString($item),
+                'seconds' => is_numeric($item) ? DurationFormatter::styled((float) $item, 'seconds', $style) : Cast::toString($item),
+                'minutes' => is_numeric($item) ? DurationFormatter::styled((float) $item, 'minutes', $style) : Cast::toString($item),
+                'hours' => is_numeric($item) ? DurationFormatter::styled((float) $item, 'hours', $style) : Cast::toString($item),
                 'fps' => !is_numeric($item)
                     ? Cast::toString($item)
                     : match ($style) {
@@ -554,14 +524,7 @@ final class MediaRowPresenter
                         if ($volume === 0 && $entry === 0) {
                             return '-';
                         }
-                        return match ($style) {
-                            'dotted' => sprintf('S%02d.E%02d', $volume, $entry),
-                            'dash' => sprintf('S%02d - E%02d', $volume, $entry),
-                            'x_padded' => sprintf('%02d x %02d', $volume, $entry),
-                            'x_plain' => sprintf('%d x %d', $volume, $entry),
-                            'numeric' => sprintf('%d.%02d', $volume, $entry),
-                            default => sprintf('S%02dE%02d', $volume, $entry),
-                        };
+                        return EpisodeCode::styled($volume, $entry, $style);
                     })($item, $style)
                     : Cast::toString($item),
                 // resolution values are structured as "label:width:height" (e.g. "1080p:1920:1080")

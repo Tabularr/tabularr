@@ -28,6 +28,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\StageTimer;
 use App\Core\Utils\StoredJsonProblem;
 use App\Library\Libraries\LibraryRepository;
+use App\Library\Models\ArtworkKind;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
 use App\MediaServer\MediaServerService;
@@ -1335,12 +1336,6 @@ class MediaTableService
         return $ids;
     }
 
-    /** A title's poster through the artwork proxy, which answers with the best source's. */
-    public function posterUrl(int $mediaTitleId): string
-    {
-        return $this->mediaRowEnricher->buildArtworkUrl($mediaTitleId, 'poster');
-    }
-
     /**
      * The files a task launched on a selection acts on. While a filter, a search, or a run's
      * results narrow the table, a selected folder stands for the files of it the table shows,
@@ -1533,7 +1528,7 @@ class MediaTableService
 
         return Result::successWithArray([
             'query' => $term,
-            'items' => array_map($this->suggestionItem(...), $files),
+            'items' => $this->suggestionItems($files),
             'has_more' => $payload['has_more'],
             'shown_count' => count($files),
             'stopped' => !$payload['complete'],
@@ -1562,29 +1557,35 @@ class MediaTableService
 
         return Result::successWithArray([
             'query' => $term,
-            'items' => array_map($this->suggestionItem(...), $items),
+            'items' => $this->suggestionItems($items),
             'shown_count' => count($items),
         ], 'Close suggestions prepared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * One hit as the suggestions partial and the JSON answer read it.
+     * The hits as the suggestions partial and the JSON answer read them. Artwork exists only for
+     * hits backed by a title, and people and artists keep their type-icon fallback.
+     *
+     * @param list<GeneralSearchResult> $items
+     * @return list<array<string, mixed>>
+     */
+    private function suggestionItems(array $items): array
+    {
+        $posters = $this->titleArtworkUrls->posters(array_values(array_filter(
+            array_map(static fn(GeneralSearchResult $item): int => $item->mediaTitleId ?? 0, $items),
+            static fn(int $id): bool => $id > 0,
+        )));
+
+        return array_map(fn(GeneralSearchResult $item): array => $this->suggestionItem($item, $posters[$item->mediaTitleId ?? 0] ?? ''), $items);
+    }
+
+    /**
+     * One hit as the suggestions partial and the JSON answer read it, with its title's poster.
      *
      * @return array<string, mixed>
      */
-    private function suggestionItem(GeneralSearchResult $item): array
+    private function suggestionItem(GeneralSearchResult $item, string $poster): array
     {
-        // Artwork exists only for hits backed by a canonical title. People
-        // and artists keep their type-icon fallback.
-        $artwork = $this->titleArtworkUrls->forTitle(
-            $item->mediaTitleId,
-            ['poster'],
-            $item->servarrArtworkPresent,
-            $item->servarrArtworkFlags,
-            array_values($item->mediaServerArtwork),
-        );
-        $poster = $artwork->url('poster');
-
         return [
             'entity_type' => $item->entityType,
             'id' => $item->entityId,
@@ -1640,7 +1641,7 @@ class MediaTableService
         $suggestions = $payload['items'];
         $hasMore = $payload['has_more'];
         $shownCount = count($suggestions);
-        $items = array_map($this->suggestionItem(...), $suggestions);
+        $items = $this->suggestionItems($suggestions);
 
         // Path-scan suggestion
         // If the user typed something that looks like a filesystem path AND
@@ -2346,40 +2347,16 @@ class MediaTableService
     }
 
     /**
-     * Sets the row's `poster`, `banner` and `fanart` URLs through {@see TitleArtworkUrls}.
-     * A row with no title id has none, because a file without a title has no media manager
-     * title either. Null masks intentionally remain fetchable.
+     * Sets the row's `poster`, `banner` and `fanart` addresses through {@see TitleArtworkUrls}, and
+     * none for a row with no title id.
      *
      * @param array<string, mixed> $row
      * @return array<string, mixed>
      */
     private function withArtwork(array $row, ?int $mediaTitleId): array
     {
-        $types = ['poster', 'banner', 'fanart'];
-        if ($mediaTitleId === null || $mediaTitleId < 1) {
-            foreach ($types as $type) {
-                $row[$type] = '';
-            }
-
-            return $row;
-        }
-        $servarrTitleId = isset($row['servarr_title_id']) ? Cast::toInt($row['servarr_title_id']) : null;
-        $servarrPresent = $servarrTitleId !== null && $servarrTitleId > 0;
-        $servarrFlags = isset($row['servarr_artwork_flags']) ? Cast::toInt($row['servarr_artwork_flags']) : null;
-        $mediaServers = [];
-        foreach (MediaServerService::cases() as $service) {
-            $details = is_array($row[$service->value . '_details'] ?? null)
-                ? $row[$service->value . '_details']
-                : [];
-            $remoteId = trim(Cast::toString($details['remote_id'] ?? ''));
-            $connectionId = isset($details['connection_id']) ? Cast::toInt($details['connection_id']) : 0;
-            $mediaServers[] = [
-                'present' => $remoteId !== '' && $remoteId !== '0' && $connectionId > 0,
-                'flags' => isset($details['artwork_flags']) ? Cast::toInt($details['artwork_flags']) : null,
-            ];
-        }
-        $artwork = $this->titleArtworkUrls->forTitle($mediaTitleId, $types, $servarrPresent, $servarrFlags, $mediaServers);
-        foreach ($types as $type) {
+        $artwork = $this->titleArtworkUrls->forTitle($mediaTitleId, [ArtworkKind::Poster, ArtworkKind::Banner, ArtworkKind::Fanart]);
+        foreach (['poster', 'banner', 'fanart'] as $type) {
             $row[$type] = $artwork->url($type);
         }
 

@@ -1,0 +1,50 @@
+{
+    "image": [
+        "jpg",
+        "jpeg",
+        "png",
+        "gif",
+        "webp",
+        "bmp",
+        "avif"
+    ],
+    "video": [
+        "mkv",
+        "mp4",
+        "m4v",
+        "mov",
+        "avi",
+        "webm"
+    ],
+    "audio": [
+        "mp3",
+        "flac",
+        "aac",
+        "ogg",
+        "opus",
+        "wav",
+        "aiff",
+        "aif",
+        "alac",
+        "m4a",
+        "wma",
+        "mka",
+        "oga",
+        "ra",
+        "dts",
+        "ac3",
+        "eac3",
+        "truehd"
+    ],
+    "text": [
+        "srt",
+        "ass",
+        "ssa",
+        "vtt",
+        "txt",
+        "nfo",
+        "json",
+        "xml",
+        "log"
+    ]
+}

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Repositories;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Tmdb\TmdbModule;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\Changes\RunningWriters;
 use App\Core\Database\Schema\CacheSchema;
@@ -30,6 +33,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\Temp\TemporaryDirectory;
 use Tests\Support\Web\SeedsMediaTableRows;
+use Tests\Support\Web\TitleArtworkUrlsFactory;
 
 /** Pins which titles the Posters view shows, their counts and order, and when a kept set is read again. */
 final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
@@ -242,24 +246,33 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
         self::assertSame([2 => [], 1 => ['/m4k/Beta (2001)'], 4 => ['/m/Beta (2001)'], 6 => [], 3 => []], $also);
     }
 
-    /** A poster may come from a media manager, or from a media server that does not prove it absent. */
-    public function testAPosterMayComeFromASourceThatDoesNotProveItAbsent(): void
+    /**
+     * The view's cards take their posters from the artwork authority, which gives a media manager's
+     * title and a title a media server does not prove a poster absent for the plain address, a title
+     * whose server proves it absent the provider's poster, and a title no source holds none.
+     */
+    public function testTheCardsPostersComeFromTheArtworkAuthority(): void
     {
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr', 'S', 'sonarr'), (2, 'plex', 'P', 'plex'), (3, 'tmdb', 'T', 'themoviedb')");
         $stamps = "'2026-11-01', '2026-11-01'";
         $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at) VALUES (2, 1, 'sonarr', '5', {$stamps})");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, library_type, remote_id, artwork_flags, created_at, updated_at) VALUES
             (1, 2, 'plex', '1', 'movie', '11', 1, {$stamps}), (3, 2, 'plex', '1', 'movie', '13', 0, {$stamps}), (4, 2, 'plex', '1', 'movie', '14', NULL, {$stamps})");
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, poster_path, fetched_at, created_at, updated_at) VALUES (3, 3, 'themoviedb', '1', 'source_id', '/p.jpg', '2026-11-01', {$stamps})");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, poster_path, artwork_flags, fetched_at, created_at, updated_at) VALUES (3, 3, 'themoviedb', '1', 'source_id', '/p.jpg', 1, '2026-11-01', {$stamps})");
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getConnection')->willReturnCallback(static fn(string $key): ?Connection => $key === 'tmdb' ? new Connection('tmdb', 'T', TmdbModule::TYPE, true, '', 443, true, '', 'aaaa.bbbb.cccc', '') : null);
+        $ids = array_map(static fn(TitleCard $card): int => $card->id, $this->page($this->state())->cards);
 
-        $may = [];
-        foreach ($this->page($this->state())->cards as $card) {
-            $may[$card->id] = $card->sourceMayHoldPoster;
-        }
-        ksort($may);
+        $posters = TitleArtworkUrlsFactory::over($this->main, $registry)->posters($ids);
+        ksort($posters);
 
-        self::assertSame([1 => true, 2 => true, 3 => false, 4 => true, 6 => false], $may);
-        self::assertSame([3 => ['tmdb']], $this->successValue($this->cards->providerPosterConnections([3, 6])));
+        self::assertSame([
+            1 => '/media/1/artwork?type=poster',
+            2 => '/media/2/artwork?type=poster',
+            3 => '/media/3/artwork?type=poster&source=provider',
+            4 => '/media/4/artwork?type=poster',
+            6 => '',
+        ], $posters);
     }
 
     /** Blocks read positions of one set, so a page past the first matches nothing again. */

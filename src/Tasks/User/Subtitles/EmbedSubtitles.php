@@ -34,6 +34,7 @@ use App\MediaInfo\Display\ServiceKind;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\FileReplacement;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -215,7 +216,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         return $keepsFiles && !$checksCarried;
     }
 
-    public const array DEFAULT_TARGET_EXTS = ['mkv', 'mp4'];
+    public const array DEFAULT_TARGET_EXTS = VideoContainers::EMBED_INTO;
 
     #[SkipReason(when: 'The file is not a video, such as a subtitle a run on a folder picks up when its file types include one.')]
     private const string NOT_A_VIDEO = 'This task processes video files only';
@@ -309,22 +310,20 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     }
 
     /**
-     * The sidecar formats mkvmerge reads, which a blank `subtitle_extensions` stands for. A requested
-     * extension outside it is dropped, because one unreadable input fails the whole mux. A
-     * VobSub `.sub` is never listed, because it is embedded through its `.idx`.
+     * The sidecar formats mkvmerge reads, which a blank `subtitle_extensions` stands for: every
+     * format {@see SubtitleFormat::canEmbed()} names, and USF, which mkvmerge reads too and no
+     * format of the Subtitle Manager names. A requested extension outside it is dropped, because
+     * one unreadable input fails the whole mux. A VobSub `.sub` is never listed, because it is
+     * embedded through its `.idx`. Only a text file is transcoded to UTF-8, which
+     * {@see SubtitleFormat::textFileExtensions()} names, because transcoding a bitmap sidecar would
+     * corrupt it.
      *
-     * @var list<string>
+     * @return list<string>
      */
-    public const array EMBEDDABLE_EXTS = ['srt', 'ass', 'ssa', 'vtt', 'sup', 'idx', 'usf'];
-
-    /**
-     * Text subtitle containers safe to transcode to UTF-8, which never includes a bitmap
-     * format such as .sup.
-     *
-     * It is deliberately not an option. This is a fact about the formats rather than a
-     * policy about this run, and transcoding a bitmap sidecar would corrupt it.
-     */
-    private const array TEXT_SUBTITLE_EXTS = ['srt', 'ass', 'ssa', 'vtt'];
+    public static function embeddableExtensions(): array
+    {
+        return [...SubtitleFormat::embeddableExtensions(), 'usf'];
+    }
 
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
@@ -336,7 +335,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         }
         $convertToMkv = $this->optionEnabled('convert_to_mkv', self::DEFAULT_CONVERT_TO_MKV)
             && $sourceExtension !== 'mkv';
-        if ($sourceExtension !== 'mkv' && $sourceExtension !== 'mp4' && !$convertToMkv) {
+        if (!VideoContainers::has(VideoContainers::EMBED_INTO, $sourceExtension) && !$convertToMkv) {
             return $this->skippedItem(TaskSkip::of(self::KEEPS_NO_CONTAINER), LogCategory::forClass(self::class));
         }
 
@@ -361,7 +360,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         $sidecars = [];
         foreach ($this->sidecarScanner->orderSrtLast($found) as $sidecar) {
             if ($sourceExtension === 'mp4' && !$convertToMkv
-                && !in_array($sidecar['extension'], self::TEXT_SUBTITLE_EXTS, true)) {
+                && !in_array($sidecar['extension'], SubtitleFormat::textFileExtensions(), true)) {
                 $this->logger->info('Not embedded in MP4 because this subtitle format is not text: ' . LogText::name(basename($sidecar['path'])), LogCategory::forClass(self::class));
                 continue;
             }
@@ -605,7 +604,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
      */
     private function videoCarries(array $tracks, array $sidecar): bool
     {
-        if (!in_array($sidecar['extension'], self::TEXT_SUBTITLE_EXTS, true) || !CueListLoader::canRead($sidecar['extension'])) {
+        if (!in_array($sidecar['extension'], SubtitleFormat::textFileExtensions(), true) || !CueListLoader::canRead($sidecar['extension'])) {
             return false;
         }
         $cues = $this->cueListLoader->fromPath($sidecar['path'])->withLogLevel(LogLevel::Verbose)->log($this->resultHandler, __METHOD__);
@@ -743,7 +742,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
      */
     private function prepareSidecar(string $sidecarPath, string $extension, bool $cleanText): string
     {
-        if (!in_array($extension, self::TEXT_SUBTITLE_EXTS, true)) {
+        if (!in_array($extension, SubtitleFormat::textFileExtensions(), true)) {
             return $sidecarPath;
         }
 
@@ -788,19 +787,19 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     {
         $listed = $this->listOption('subtitle_extensions', self::DEFAULT_SUBTITLE_EXTENSIONS);
         if ($listed === []) {
-            return self::EMBEDDABLE_EXTS;
+            return self::embeddableExtensions();
         }
         $unknown = [];
         $requested = ExtensionListParser::parse(implode(',', $listed), $this->extensionGroupService->getMergedGroups(), $unknown);
         foreach ($unknown as $group) {
             $this->logger->warning('Unknown extension group "@' . $group . '" in Subtitle Formats to Embed.', LogCategory::forClass(self::class));
         }
-        $unsupported = array_diff($requested, self::EMBEDDABLE_EXTS);
+        $unsupported = array_diff($requested, self::embeddableExtensions());
         if ($unsupported !== []) {
             $this->logger->debug('Ignored subtitle formats mkvmerge cannot embed: ' . implode(', ', $unsupported), LogCategory::forClass(self::class));
         }
 
-        return array_values(array_intersect($requested, self::EMBEDDABLE_EXTS));
+        return array_values(array_intersect($requested, self::embeddableExtensions()));
     }
 
     /**

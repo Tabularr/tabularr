@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Scanner;
 
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\SettingsPath;
@@ -551,7 +551,7 @@ final class ScanOutcomeSentence
             $parts[] = sprintf(
                 '%s did not answer for %s when the scan began, so the scan waited and went on once it answered.',
                 $path,
-                DurationWords::format((int) round($seconds)),
+                DurationFormatter::words((int) round($seconds)),
             );
         }
 
@@ -570,7 +570,7 @@ final class ScanOutcomeSentence
             $parts[] = sprintf(
                 '%s did not answer for %s while the walk was in it, so the scan waited and went on once it answered.',
                 $path,
-                DurationWords::format((int) round($seconds)),
+                DurationFormatter::words((int) round($seconds)),
             );
         }
 

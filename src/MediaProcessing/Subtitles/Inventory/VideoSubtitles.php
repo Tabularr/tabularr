@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Inventory;
 
+use App\Core\Utils\EpisodeCode;
+
 /**
  * One video and its subtitle sources in display order: external files by name, then
  * embedded tracks by stream order.
@@ -42,15 +44,6 @@ final readonly class VideoSubtitles
      */
     public function episodeCode(): string
     {
-        if ($this->episodes === []) {
-            return '';
-        }
-
-        $prefix = $this->season === null ? '' : sprintf('S%02d', $this->season);
-        $first = min($this->episodes);
-        $last = max($this->episodes);
-        $code = $prefix . sprintf('E%02d', $first);
-
-        return $last === $first ? $code : $code . sprintf('-E%02d', $last);
+        return EpisodeCode::ofEpisodes($this->season, $this->episodes);
     }
 }

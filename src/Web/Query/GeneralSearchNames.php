@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Query;
 
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
@@ -49,7 +50,7 @@ final class GeneralSearchNames
     {
         return self::range(
             'SELECT n.media_title_id AS id, n.name_normalized AS name,
-                    (n.connection_id IS NULL OR (c.enabled = 1 AND c.deleted_at IS NULL)) AS in_use
+                    (n.connection_id IS NULL OR ' . ConnectionInUseSql::row('c') . ') AS in_use
                FROM media_title_names n INDEXED BY idx_media_title_names_search_name
                LEFT JOIN connections c ON c.id = n.connection_id
               WHERE n.name_normalized >= :from AND n.name_normalized < :to

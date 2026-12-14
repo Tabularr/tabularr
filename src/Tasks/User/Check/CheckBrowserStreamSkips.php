@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Streaming\MatroskaKeyframeFrames;
@@ -196,11 +197,11 @@ class CheckBrowserStreamSkips extends AbstractBatchProcessor
         $matched = count($skips) > $limit;
         $total = array_sum(array_map(static fn(PlexWebSkip $skip): float => $skip->seconds(), $skips));
         $listed = array_map(
-            static fn(PlexWebSkip $skip): array => ['text' => self::position($skip->startSeconds) . ' for ' . self::seconds($skip->seconds())],
+            static fn(PlexWebSkip $skip): array => ['text' => DurationFormatter::position($skip->startSeconds) . ' for ' . self::seconds($skip->seconds())],
             array_slice($skips, 0, self::LISTED_SKIPS),
         );
         $details = [
-            FileReportDetail::text('First skip at ' . self::position($skips[0]->startSeconds)),
+            FileReportDetail::text('First skip at ' . DurationFormatter::position($skips[0]->startSeconds)),
             FileReportDetail::text($keyframes),
             FileReportDetail::text('Stream skip limit: ' . CountFormatter::format($limit)),
             FileReportDetail::tags('Skips', $listed, $matched ? FileReportTagTone::Found : FileReportTagTone::Fact),
@@ -225,7 +226,7 @@ class CheckBrowserStreamSkips extends AbstractBatchProcessor
         foreach ($details as $detail) {
             $report = $report->withDetail($detail);
         }
-        $this->logger->info(sprintf('Found %d Plex Web skips, %s in all; the first is at %s.', count($skips), self::seconds($total), self::position($skips[0]->startSeconds)));
+        $this->logger->info(sprintf('Found %d Plex Web skips, %s in all; the first is at %s.', count($skips), self::seconds($total), DurationFormatter::position($skips[0]->startSeconds)));
 
         return Result::successWithObject(ProcessOutcome::matched()->withReport($report), 'Plex Web skips predicted.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
@@ -256,11 +257,4 @@ class CheckBrowserStreamSkips extends AbstractBatchProcessor
         return number_format($seconds, 1, '.', ',') . ' s';
     }
 
-    /** A playback position as h:mm:ss, such as "0:00:21". */
-    private static function position(float $seconds): string
-    {
-        $whole = (int) floor($seconds);
-
-        return sprintf('%d:%02d:%02d', intdiv($whole, 3600), intdiv($whole % 3600, 60), $whole % 60);
-    }
 }

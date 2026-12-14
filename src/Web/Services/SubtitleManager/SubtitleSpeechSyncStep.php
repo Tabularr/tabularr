@@ -6,6 +6,7 @@ namespace App\Web\Services\SubtitleManager;
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Database\MediaInfoRepository;
@@ -487,7 +488,7 @@ final readonly class SubtitleSpeechSyncStep
                 'number' => $i + 1,
                 'lines' => $first === $last ? (string) $first : $first . ' to ' . $last,
                 'at' => '',
-                'moves' => abs($part->offsetMs) < SpeechCheck::IN_SYNC_MS ? 'Not moved' : SpeechCheckWords::long(abs($part->offsetMs)) . ($part->offsetMs < 0 ? ' earlier' : ' later'),
+                'moves' => abs($part->offsetMs) < SpeechCheck::IN_SYNC_MS ? 'Not moved' : DurationFormatter::offsetWords(abs($part->offsetMs)) . ($part->offsetMs < 0 ? ' earlier' : ' later'),
                 'speed' => SpeechCheck::speedOf($part->factor)?->label() ?? (abs($part->factor - 1.0) < 0.00002 ? 'No Change' : 'Stretched'),
                 'sure' => isset($check->partRatios[$i]) ? SpeechCertainty::ofRatio($check->partRatios[$i])->label() : '',
                 'sureReason' => isset($check->partRatios[$i]) ? SpeechCheckWords::partCertaintyReason($check->partRatios[$i]) : '',
@@ -776,7 +777,7 @@ final readonly class SubtitleSpeechSyncStep
         $last = array_pop($words);
         $list = $words === [] ? (string) $last : implode(', ', $words) . (count($words) > 1 ? ',' : '') . ' and ' . $last;
 
-        return (count($lines) === 1 ? 'Line ' : 'Lines ') . $list;
+        return CountFormatter::noun(count($lines), 'Line ', 'Lines ') . $list;
     }
 
     private static function videoOf(SubtitleInventory $inventory, int $videoId): ?VideoSubtitles

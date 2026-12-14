@@ -2114,7 +2114,7 @@
         },
         "c89a360c": {
             "label": "Edit Tracks",
-            "description": "Audio, subtitle, and video tracks in MKV and MP4 files are reordered, removed, retagged, and given new flags.",
+            "description": "Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags.",
             "icon": "fa-sliders"
         },
         "cb0081ea": {

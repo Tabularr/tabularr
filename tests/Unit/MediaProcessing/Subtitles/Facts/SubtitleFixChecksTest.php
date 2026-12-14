@@ -6,7 +6,7 @@ namespace Tests\Unit\MediaProcessing\Subtitles\Facts;
 
 use App\Config\Config;
 use App\Core\Utils\DisplayUtils;
-use App\MediaProcessing\Subtitles\Facts\AlertSpan;
+use App\Core\Utils\DurationFormatter;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
 use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
@@ -266,14 +266,14 @@ final class SubtitleFixChecksTest extends TestCase
     /** A span in a label is short: seconds under a minute, minutes and seconds under ten minutes, and whole minutes above. */
     public function testASpanInALabelIsShort(): void
     {
-        self::assertSame('41 s', AlertSpan::of(41_400));
-        self::assertSame('1.4 s', AlertSpan::of(-1_400, true));
-        self::assertSame('2 s', AlertSpan::of(2_000, true));
-        self::assertSame('4 min 4 s', AlertSpan::of(244_000));
-        self::assertSame('5 min', AlertSpan::of(300_000));
-        self::assertSame('1 min', AlertSpan::of(59_970, true));
-        self::assertSame('41 min', AlertSpan::of(41 * 60_000 + 20_000));
-        self::assertSame('10 min', AlertSpan::coarse(599_000));
-        self::assertSame('59.9 s', AlertSpan::coarse(59_900, true));
+        self::assertSame('41 s', DurationFormatter::alertLabel(41_400));
+        self::assertSame('1.4 s', DurationFormatter::alertLabel(-1_400, true));
+        self::assertSame('2 s', DurationFormatter::alertLabel(2_000, true));
+        self::assertSame('4 min 4 s', DurationFormatter::alertLabel(244_000));
+        self::assertSame('5 min', DurationFormatter::alertLabel(300_000));
+        self::assertSame('1 min', DurationFormatter::alertLabel(59_970, true));
+        self::assertSame('41 min', DurationFormatter::alertLabel(41 * 60_000 + 20_000));
+        self::assertSame('10 min', DurationFormatter::alertLabelCoarse(599_000));
+        self::assertSame('59.9 s', DurationFormatter::alertLabelCoarse(59_900, true));
     }
 }

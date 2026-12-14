@@ -17,6 +17,7 @@
 import {badgeClass} from "app/badge";
 import {emptyLineClass} from "app/empty-state";
 import {escapeHtml, setParts} from "app/core";
+import {position} from "app/count-formatter";
 import {iconClasses, iconGlyph, iconHtml} from "app/icons";
 import {readStoredVolume, storeVolume} from "app/player-volume";
 import {setValueTitle} from "app/value-title";
@@ -61,16 +62,7 @@ export function formatClock(seconds) {
         return "--:--";
     }
 
-    const total = Math.floor(seconds);
-    const hours = Math.floor(total / 3600);
-    const minutes = Math.floor((total % 3600) / 60);
-    const secs = total % 60;
-
-    if (hours > 0) {
-        return `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-    }
-
-    return `${minutes}:${String(secs).padStart(2, "0")}`;
+    return position(seconds);
 }
 
 /**

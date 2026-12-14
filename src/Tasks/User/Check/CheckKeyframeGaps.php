@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Streaming\MatroskaKeyframeFrames;
@@ -152,7 +153,7 @@ class CheckKeyframeGaps extends AbstractBatchProcessor
         }
 
         $details = [
-            FileReportDetail::text('Longest gap starts at ' . self::position($longestStart)),
+            FileReportDetail::text('Longest gap starts at ' . DurationFormatter::position($longestStart)),
             FileReportDetail::text('Keyframes: ' . CountFormatter::format(count($times))),
             FileReportDetail::text('Keyframe gap limit: ' . self::seconds($limit)),
         ];
@@ -181,7 +182,7 @@ class CheckKeyframeGaps extends AbstractBatchProcessor
             $overLimit,
             self::seconds($limit),
             self::seconds($longest),
-            self::position($longestStart),
+            DurationFormatter::position($longestStart),
         ));
 
         return Result::successWithObject(ProcessOutcome::matched()->withReport($report), 'Keyframe gaps over the limit.', LogLevel::Debug)
@@ -213,11 +214,4 @@ class CheckKeyframeGaps extends AbstractBatchProcessor
         return number_format($seconds, 1, '.', ',') . ' s';
     }
 
-    /** A playback position as h:mm:ss, such as "0:00:12". */
-    private static function position(float $seconds): string
-    {
-        $whole = (int) floor($seconds);
-
-        return sprintf('%d:%02d:%02d', intdiv($whole, 3600), intdiv($whole % 3600, 60), $whole % 60);
-    }
 }

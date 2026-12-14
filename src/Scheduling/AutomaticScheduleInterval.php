@@ -7,9 +7,9 @@ namespace App\Scheduling;
 use App\Config\Automatic\AutomaticValue;
 use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
-use App\Core\Progress\Stage;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\LibraryFileCount;
 use App\Scheduling\Models\Schedule;
@@ -125,7 +125,7 @@ class AutomaticScheduleInterval
             $median = $count % 2 === 0 ? ($durations[$middle - 1] + $durations[$middle]) / 2 : $durations[$middle];
             $raw = (int) ceil($median * 100 / (86400 * SettingsRegistry::SCHEDULE_AUTOMATIC_RUN_SHARE_PERCENT));
             $days = max($rule['floor'], min($rule['ceiling'], $raw));
-            $duration = Stage::durationLabel((int) round($median * 1000));
+            $duration = DurationFormatter::elapsedMs((int) round($median * 1000));
             $sentence = $raw > $rule['ceiling']
                 ? sprintf('The last %s runs took a median of %s, which is capped at %d days.', CountFormatter::format($count), $duration, $rule['ceiling'])
                 : sprintf(

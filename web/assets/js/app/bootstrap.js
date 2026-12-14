@@ -113,6 +113,7 @@ export function parseBootstrap() {
             : [];
     }
     appState.columnSortKeys = window.mediaUiBootstrap.columnSortKeys || {};
+    appState.previewFormats = {...appState.previewFormats, ...(window.mediaUiBootstrap.previewFormats || {})};
     appState.availableProviders = Array.isArray(window.mediaUiBootstrap.enabledProviders)
         ? window.mediaUiBootstrap.enabledProviders.map(String)
         : [];

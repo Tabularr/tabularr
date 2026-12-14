@@ -23,7 +23,7 @@ final readonly class MatchesCount
     /** The rest of the sentence after the count. */
     public function text(): string
     {
-        return $this->count === 1 ? $this->one : $this->many;
+        return CountFormatter::noun($this->count, $this->one, $this->many);
     }
 
     /** The whole sentence, for a test or a screen reader. */

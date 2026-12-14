@@ -17,6 +17,7 @@ use App\Library\FileUse\FileUseCause;
 use App\MediaInfo\DetailedMediaInfoNeed;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
@@ -77,12 +78,12 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
     keepsNoCopy        : true,
     fileHistoryRestores: true,
     stagesOutput       : true,
-    description        : 'Audio, subtitle, and video tracks in MKV and MP4 files are reordered, removed, retagged, and given new flags.',
+    description        : 'Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags.',
     icon               : 'fa-sliders',
     category           : 'edit',
     changeVerb         : 'edited',
     defaults           : [
-        'include_extensions'            => ['mkv', 'mp4', 'm4v'],
+        'include_extensions'            => VideoContainers::EDIT_TRACKS,
         'skip_processed'          => false,
     ],
     // `ask_connections_to_rescan` is a master option, declared in

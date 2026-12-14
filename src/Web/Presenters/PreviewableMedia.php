@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\MediaProcessing\Formats\VideoContainers;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
+
 /**
  * Which file extensions the in-app preview modal can actually open, server-side.
  *
@@ -35,7 +38,7 @@ final class PreviewableMedia
      *
      * @var list<string>
      */
-    private const array VIDEO = ['mkv', 'mp4', 'm4v', 'mov', 'avi', 'webm'];
+    private const array VIDEO = VideoContainers::PREVIEW;
 
     /** @var list<string> */
     private const array AUDIO = [
@@ -43,14 +46,8 @@ final class PreviewableMedia
         'wma', 'mka', 'oga', 'ra', 'dts', 'ac3', 'eac3', 'truehd',
     ];
 
-    /**
-     * `sub` is absent. A VobSub `.sub` is a binary bitmap stream paired with an `.idx`, so
-     * the text preview would render a screenful of mojibake. `.ssa` is plain text like
-     * `.ass` and is listed on both sides of the wire.
-     *
-     * @var list<string>
-     */
-    private const array TEXT = ['srt', 'vtt', 'ass', 'ssa', 'txt', 'nfo', 'json', 'xml', 'log'];
+    /** @var list<string> the text files that are no subtitle */
+    private const array TEXT_DOCUMENTS = ['txt', 'nfo', 'json', 'xml', 'log'];
 
     /** @var list<string> */
     private const array IMAGE = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif'];
@@ -69,8 +66,31 @@ final class PreviewableMedia
         $ext = self::normalize($extension);
 
         return self::isPlayable($ext)
-            || in_array($ext, self::TEXT, true)
+            || in_array($ext, self::text(), true)
             || in_array($ext, self::IMAGE, true);
+    }
+
+    /**
+     * The extensions the preview renders, by family, which the page hands the browser, so the
+     * preview's dispatch reads the same lists and keeps no copy.
+     *
+     * @return array{image: list<string>, video: list<string>, audio: list<string>, text: list<string>}
+     */
+    public static function forBrowser(): array
+    {
+        return ['image' => self::IMAGE, 'video' => self::VIDEO, 'audio' => self::AUDIO, 'text' => self::text()];
+    }
+
+    /**
+     * The text files the preview reads: the text subtitle files {@see SubtitleFormat::textFileExtensions()}
+     * names and the documents. `sub` is absent, because a VobSub `.sub` is a binary bitmap stream
+     * paired with an `.idx`, so the text preview would render a screenful of mojibake.
+     *
+     * @return list<string>
+     */
+    private static function text(): array
+    {
+        return [...SubtitleFormat::textFileExtensions(), ...self::TEXT_DOCUMENTS];
     }
 
     private static function normalize(string $extension): string

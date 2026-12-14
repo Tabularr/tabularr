@@ -744,6 +744,10 @@ services:
                 # its claim is that a whole request, with every cache write production wires, does not
                 # wait for another process that holds runtime.db.
                 - Tests\Integration\Web\HeldRuntimeDatabaseTest
+                # The title artwork pages test serves every page that shows a title's image through
+                # the real kernel, with a fake TMDB image host in its container, because its claim is
+                # that every image address a whole page gives answers an image.
+                - Tests\Integration\Web\TitleArtworkPagesTest
                 # The merge's order tests boot the real container through this trait, because their
                 # claim is that the merge with every collaborator production wires gives one answer
                 # in any order.
@@ -1566,6 +1570,13 @@ services:
             - phpstan.rules.rule
 
     -
+        # A title's image address comes only from TitleArtworkUrls, which chooses its source.
+        # See CODING_STANDARDS.md "Title artwork addresses".
+        class: Tests\PHPStan\Rules\TitleArtworkAddressMustUseAuthorityRule
+        tags:
+            - phpstan.rules.rule
+
+    -
         class: Tests\PHPStan\Rules\LogCategoryMustBeDeclaredRule
         tags:
             - phpstan.rules.rule
@@ -1626,5 +1637,42 @@ services:
         # built-ins, classes marked #[ScriptTaskApi] and classes in its own folder, which is the
         # contract a script task holds to. See CODING_STANDARDS.md "Script tasks — the public set".
         class: Tests\PHPStan\Rules\ScriptTaskApiOnlyRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # No SQL in App\ spells whether a connection is in use, or whether Tabularr can ask it,
+        # outside ConnectionInUseSql. The migration steps keep their SQL. See CODING_STANDARDS.md
+        # "Connections in use — `ConnectionInUseSql` is the single authority".
+        class: Tests\PHPStan\Rules\ConnectionInUseMustUseAuthorityRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # No noun chosen by a count outside CountFormatter in src/, whether the two forms are
+        # literals or the caller's. See CODING_STANDARDS.md "Displaying counts".
+        class: Tests\PHPStan\Rules\CountNounMustUseFormatterRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # No span of time a person reads written by hand in src/ outside DurationFormatter, apart
+        # from the file formats on the rule's list. See CODING_STANDARDS.md "Displaying spans of time".
+        class: Tests\PHPStan\Rules\DurationTextMustUseFormatterRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # No episode code built by hand in src/ outside EpisodeCode, apart from EpisodeParser's
+        # own lines about what it read. See CODING_STANDARDS.md "Episode codes".
+        class: Tests\PHPStan\Rules\EpisodeCodeMustUseAuthorityRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # No hand-written list in src/ of the file types a feature takes outside VideoContainers and
+        # SubtitleFormat, apart from task defaults and the classes the rule names with their reasons.
+        # See CODING_STANDARDS.md "File types a feature takes".
+        class: Tests\PHPStan\Rules\FileFormatListMustUseCatalogRule
         tags:
             - phpstan.rules.rule

@@ -56,7 +56,6 @@ use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\System\KeepAsOneTitleLauncher;
 use App\Tasks\System\KeepAsOneTitleSystemTask;
-use App\Web\Services\ArtworkProxyUrlBuilder;
 use App\Web\Services\MovedTitleReview;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -582,7 +581,7 @@ final class MovedTitleFoldTest extends TestCase
         $review = new MovedTitleReview(
             $this->pairs(),
             new KeepAsOneTitleLauncher($handler, $registry, $queue, new ResultHandler($logger)),
-            new ArtworkProxyUrlBuilder(),
+            \Tests\Support\Web\TitleArtworkUrlsFactory::over($this->mainDatabase(), self::createStub(\App\Connections\Registry\ConnectionRegistry::class)),
             new ResultHandler($logger),
             $this->sharedCounts($this->mainDatabase(), $logger),
         );

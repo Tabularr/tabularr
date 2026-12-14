@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\EpisodeGuard;
 
+use App\Core\Utils\EpisodeCode;
+
 /** One file in the Media Server Episode Matching area of Metadata Matches. */
 final readonly class ShownEpisodeRow
 {
@@ -46,6 +48,6 @@ final readonly class ShownEpisodeRow
     /** The file's number, as S02E01. */
     public function numberLabel(): string
     {
-        return sprintf('S%02dE%02d', $this->seasonNumber, $this->number);
+        return EpisodeCode::episode($this->seasonNumber, $this->number);
     }
 }

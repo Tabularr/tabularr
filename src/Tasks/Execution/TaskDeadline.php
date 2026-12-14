@@ -8,7 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\Result;
 use App\Core\Process\CommandDeadline;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Models\TimeLimit;
@@ -257,7 +257,7 @@ class TaskDeadline implements CommandDeadline
     {
         $seconds = $limit === TimeLimit::PerRun ? $this->runLimit : $this->fileLimit;
         $scope = $limit === TimeLimit::PerRun ? 'run' : 'file';
-        return 'Stopped after ' . DurationWords::format($seconds) . ', the time limit per ' . $scope . '.';
+        return 'Stopped after ' . DurationFormatter::words($seconds) . ', the time limit per ' . $scope . '.';
     }
 
     public function fileLimitSeconds(): int

@@ -35,7 +35,7 @@ final readonly class FilterReach
         $cheap = array_values(array_filter(
             [$this->first, ...$conditions],
             static fn(?SqlFragment $condition): bool => $condition !== null
-                && preg_match('/\bFROM (?!json_each)/', (string) preg_replace(MediaTableSearchCondition::OTHER_NAME_SET_PATTERN, '', $condition->sql)) !== 1,
+                && preg_match('/\bFROM (?!json_each)/', (string) preg_replace(MediaTableSearchCondition::otherNameSetPattern(), '', $condition->sql)) !== 1,
         ));
 
         return new self($this->everyFile && $conditions === [], $cheap === [] ? null : SqlFragment::merge(' AND ', ...$cheap));

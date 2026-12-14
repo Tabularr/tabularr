@@ -6,8 +6,8 @@ namespace App\Web\Presenters;
 
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\PathNormalizer;
-use App\Core\Utils\PlaybackClock;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Rename\SidecarFiles;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -357,8 +357,8 @@ final class StagedFilesPresenter
             'isPart'       => $file->role === StagedFileRole::Part,
             'startSeconds' => $file->startSeconds,
             'lengthSeconds' => $length,
-            'start'        => $file->startSeconds !== null ? PlaybackClock::format($file->startSeconds) : '',
-            'length'       => $length !== null ? PlaybackClock::format($length) : '',
+            'start'        => $file->startSeconds !== null ? DurationFormatter::position($file->startSeconds) : '',
+            'length'       => $length !== null ? DurationFormatter::position($length) : '',
             'size'         => $size !== false ? $this->bytes->format($size) : ($placed ? 'In the folder' : 'Missing'),
             'missing'      => $size === false && !$placed,
             'placed'       => $placed,
@@ -471,7 +471,7 @@ final class StagedFilesPresenter
             $length = $output['lengthSeconds'] ?? 0.0;
             $episode = preg_match('/S\d+E\d+/i', $output['name'], $match) === 1 ? ' (' . strtoupper($match[0]) . ')' : '';
             $segments[] = [
-                'at'    => PlaybackClock::format($position),
+                'at'    => DurationFormatter::position($position),
                 'share' => round($position / $total * 100, 2),
                 'width' => round($length / $total * 100, 2),
                 'label' => 'Part ' . (count($segments) + 1) . $episode,

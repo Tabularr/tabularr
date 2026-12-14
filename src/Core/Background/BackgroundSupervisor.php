@@ -15,7 +15,7 @@ use App\Core\Process\ProcessLeaseRepository;
 use App\Core\Process\ProcessLeaseStatus;
 use App\Core\Process\ProcessSwitch;
 use App\Core\Process\ServerProcess;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ProcessUtils;
 use App\Core\Utils\ResultHandler;
@@ -190,7 +190,7 @@ class BackgroundSupervisor
             return $this->launchUnderClaim($lease, sprintf(
                 'The background runner, pid %d, has not checked in for %s although it still runs, so a new runner starts and the old one ends when it next checks in.',
                 $lease->holderPid,
-                DurationWords::format($late),
+                DurationFormatter::words($late),
             ));
         }
 
@@ -243,7 +243,7 @@ class BackgroundSupervisor
             $this->logger->info(sprintf(
                 'The background runner, pid %d, has not checked in for %s, but it still runs, so no second runner starts. A runner cannot check in while Optimize Databases holds the database.',
                 $lease->holderPid,
-                DurationWords::format($late),
+                DurationFormatter::words($late),
             ), LogCategory::forClass(self::class));
         }
 

@@ -33,7 +33,6 @@ use App\Web\Repositories\CompareSites;
 use App\Web\Repositories\EpisodeOrderReviewRepository;
 use App\Web\Repositories\MediaManagerLookupRepository;
 use App\Web\Repositories\MediaRowEnrichmentRepository;
-use App\Web\Services\ArtworkProxyUrlBuilder;
 use App\Web\Services\CompareProviders;
 use App\Web\Services\EpisodeMatchingPlaces;
 use App\Web\Services\MediaRowColumnResolver;
@@ -54,6 +53,11 @@ use Tests\Support\StubConnectionRegistry;
 final class CompareProvidersTest extends LibraryMutationDatabaseTest
 {
     use \Tests\Support\Database\SharedCountsOnTheDatabase;
+    use \Tests\Support\Artwork\ProvidersOnlyArtwork;
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
+
+    /** The artwork authority the comparison asks, which the test of the posters replaces. */
+    private ?\App\Web\Services\TitleArtworkUrls $artwork = null;
 
     protected function setUp(): void
     {
@@ -189,6 +193,28 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
         self::assertSame(['https://thetvdb.com/series/one-piece#seasons', 'https://thetvdb.com/dereferrer/series/81189#seasons-official'], array_map(static fn($row): string => $row->seasonsUrl, $rows));
     }
 
+    /** On an install whose only artwork source is TMDB, every poster Different Seasons shows answers an image. */
+    public function testEveryPosterOfDifferentSeasonsAnswersAnImageOnAProvidersOnlyInstall(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Absolute One', '/a', 'series', 'now', 'now'), (2, 'No Slug Yet', '/b', 'series', 'now', 'now')");
+        self::holdProviderImages($this->db, [1, 2]);
+        $this->artwork = $this->providersOnlyArtwork($this->main, $this->createTemporaryDirectory('compare-posters'));
+        $repository = self::createStub(CompareProvidersRepository::class);
+        $repository->method('seasonsCounts')->willReturn(Result::successWithArray(['differ' => 2, 'noOrder' => 0]));
+        $repository->method('seasonsPage')->willReturn(Result::successWithArray([
+            ['id' => 1, 'title' => 'Absolute One', 'year' => 2001, 'path' => '/a', 'tvdbId' => '81797', 'tmdbId' => '37854'],
+            ['id' => 2, 'title' => 'No Slug Yet', 'year' => 2002, 'path' => '/b', 'tvdbId' => '81189', 'tmdbId' => '1396'],
+        ]));
+        $of = static fn(): array => ['tvdb' => [1 => 10], 'tmdb' => [1 => 20], 'tvdbOrder' => 'aired', 'tmdbOrder' => 'aired', 'tvdbSlug' => '', 'orders' => []];
+        $repository->method('seasonsOf')->willReturn(Result::successWithArray([1 => $of(), 2 => $of()]));
+        $orders = self::createStub(EpisodeOrderReviewRepository::class);
+        $orders->method('seasons')->willReturn(Result::successWithArray([]));
+
+        $rows = $this->compare($repository, $orders)->page(new ReviewMatchesQuery(ReviewMatchesQuery::COMPARE_SEASONS, side: CompareSide::Tmdb))->getValue()['seasons'];
+
+        $this->assertEveryAddressAnswersAnImage(array_map(static fn($row): string => $row->poster, $rows));
+    }
+
     /**
      * Each series of the page on screen carries the place of its card on Episode Matching, which
      * its Open in Episode Matching opens, and a failed read of the places leaves the tables.
@@ -289,7 +315,7 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
             new MetadataProviderTitlesRegistry(['themoviedb' => $tmdb, 'thetvdb' => $tvdb]),
             new ProviderAvailability(StubConnectionRegistry::of([StubConnectionRegistry::connection('themoviedb'), StubConnectionRegistry::connection('thetvdb')])),
             $connections,
-            new ArtworkProxyUrlBuilder(),
+            $this->artwork ?? \Tests\Support\Web\TitleArtworkUrlsFactory::over($this->main, self::createStub(\App\Connections\Registry\ConnectionRegistry::class)),
             new ResultHandler($this->logger),
             $this->sharedCounts($this->main, $this->logger),
             $titleMatching,
@@ -327,7 +353,6 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
             $this->factory,
             self::createStub(LibraryRegistry::class),
             self::createStub(Config::class),
-            new ArtworkProxyUrlBuilder(),
             $managers,
             $servers,
             self::createStub(StyleWhenMatcher::class),

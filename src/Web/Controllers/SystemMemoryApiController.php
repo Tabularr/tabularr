@@ -13,6 +13,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DurationFormatter;
 use App\Scheduling\MemoryReleaseReason;
 use App\Web\Api\ApiAuthGuard;
 use App\Web\Http\ApiResponder;
@@ -73,9 +74,9 @@ class SystemMemoryApiController
 
         if ($threshold !== null && $idleSeconds < $threshold) {
             return $this->refusal($workerId, $idleSeconds, MemoryReleaseReason::ACTIVE, sprintf(
-                'This worker served a request %.0fs ago, inside the %ds idle window.',
-                $idleSeconds,
-                $threshold,
+                'This worker served a request %s ago, inside the %s idle window.',
+                DurationFormatter::elapsed((int) round($idleSeconds)),
+                DurationFormatter::elapsed($threshold),
             ));
         }
 

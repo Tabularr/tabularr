@@ -31,7 +31,7 @@ final class MediaDetailTitlePanelMutationTest extends TestCase
         yield 'half minute' => [30.0, '1m'];
         yield 'above half minute' => [31.0, '1m'];
         yield 'whole hour' => [3600.0, '1h'];
-        yield 'hour and minute' => [3660.0, '1h 1m'];
+        yield 'hour and minute' => [3660.0, '1h 01m'];
     }
 
     /** Empty title facts omit their rows and count tables. */

@@ -9,6 +9,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackTitles;
 use App\MediaProcessing\Subtitles\Embedding\SubtitleInsertionPlan;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 
 /**
  * Builds the commands that rewrite a video's subtitle tracks in one mux.
@@ -44,9 +45,6 @@ final readonly class RewriteCommandBuilder
         'commentary' => 'comment',
     ];
 
-    /** Subtitle file extensions mkvmerge reads through a character set. */
-    private const array CHARSET_EXTENSIONS = ['srt', 'ass', 'ssa'];
-
     public function __construct(private ToolPathResolver $toolPaths) {}
 
     /** Copies every source track and inserts a bare subtitle using its planned properties. */
@@ -68,7 +66,7 @@ final readonly class RewriteCommandBuilder
         );
 
         return $command->with($sourcePath)
-            ->withWhen(in_array($extension, self::CHARSET_EXTENSIONS, true), '--sub-charset', '0:UTF-8')
+            ->withWhen(SubtitleFormat::fromExtension($extension)->readsWithCharset(), '--sub-charset', '0:UTF-8')
             ->withAll($this->mkvMergePropertyOptions(0, $plan->addition->properties, null))
             ->with('--compression', '0:none', $contentPath, '--track-order', implode(',', $order));
     }
@@ -81,7 +79,7 @@ final readonly class RewriteCommandBuilder
 
         return $this->toolPaths->commandLine(ExternalTool::MkvMerge)
             ->with('-o', $trackFile)
-            ->withWhen(in_array($extension, self::CHARSET_EXTENSIONS, true), '--sub-charset', '0:UTF-8')
+            ->withWhen(SubtitleFormat::fromExtension($extension)->readsWithCharset(), '--sub-charset', '0:UTF-8')
             ->withAll($this->mkvMergePropertyOptions(0, $track->properties, null))
             ->with($contentPath);
     }

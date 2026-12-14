@@ -44,7 +44,7 @@ final readonly class TagSyncPlan
         return sprintf(
             '%s of them archived because the %s %s still used',
             CountFormatter::format($archived),
-            $archived === 1 ? 'tag' : 'tags',
+            CountFormatter::noun($archived, 'tag', 'tags'),
             $archived === 1 ? 'is' : 'are',
         );
     }

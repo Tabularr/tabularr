@@ -16,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Net\ServerPortCheck;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PerfTrace;
@@ -326,9 +327,9 @@ final class MercureTransport
 
         $this->circuitOpenUntil = $this->monotonicClock->now() + SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_COOLDOWN_SECONDS;
         $this->logger->warning(sprintf(
-            'Circuit opened after %d consecutive publish failures; suppressing publishes for %ds.',
+            'Circuit opened after %d consecutive publish failures; suppressing publishes for %s.',
             $this->consecutiveFailures,
-            SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_COOLDOWN_SECONDS,
+            DurationFormatter::elapsed(SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_COOLDOWN_SECONDS),
         ), LogChannel::MERCURE_DIAGNOSTICS);
     }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\EpisodeRename;
 
+use App\Core\Utils\EpisodeCode;
+
 /** One file of a series with the number it has and the one an episode order gives it. */
 final readonly class EpisodeRenameFile
 {
@@ -101,8 +103,6 @@ final readonly class EpisodeRenameFile
     /** @param non-empty-list<int> $episodes */
     private static function spelled(int $season, array $episodes): string
     {
-        $last = $episodes[count($episodes) - 1];
-
-        return sprintf('S%02dE%02d', $season, $episodes[0]) . (count($episodes) > 1 ? sprintf('-E%02d', $last) : '');
+        return EpisodeCode::range($season, $episodes[0], $episodes[count($episodes) - 1]);
     }
 }

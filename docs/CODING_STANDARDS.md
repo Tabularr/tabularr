@@ -90,8 +90,13 @@ These rules hold for every change.
 - [Tabularr draws its own menus](#tabularr-draws-its-own-menus)
 - [The page stays where the person left it](#the-page-stays-where-the-person-left-it)
 - [Displaying dates & times — `DateFormatter` is the single authority](#displaying-dates--times--dateformatter-is-the-single-authority)
+- [Displaying spans of time — `DurationFormatter` is the single authority](#displaying-spans-of-time--durationformatter-is-the-single-authority)
+- [File types a feature takes — `VideoContainers` and `SubtitleFormat`](#file-types-a-feature-takes--videocontainers-and-subtitleformat)
+- [Episode codes — `EpisodeCode` is the single authority](#episode-codes--episodecode-is-the-single-authority)
 - [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
 - [Video resolutions — `VideoResolution` is the single authority](#video-resolutions--videoresolution-is-the-single-authority)
+- [Connections in use — `ConnectionInUseSql` is the single authority](#connections-in-use--connectioninusesql-is-the-single-authority)
+- [Title artwork addresses](#title-artwork-addresses)
 - [Displaying counts](#displaying-counts)
 - [Mercure (Real-Time Push)](#mercure-real-time-push)
 - [HTMX/API Error Responses Must Be Logged](#htmxapi-error-responses-must-be-logged)
@@ -1155,11 +1160,82 @@ A call site names its intent rather than a format:
 
 - Never `date()`/`gmdate()`/`strftime()` or hand-rolled "N minutes ago" in `App\Web\Views` /
   `App\Web\Presenters`; never echo a raw DB datetime. Enforced: `DateDisplayMustUseFormatterRule`.
-- A duration or an ETA is a span rather than a date, and bypasses DateFormatter.
+- A duration or an ETA is a span rather than a date, and goes through `DurationFormatter`,
+  which [Displaying spans of time](#displaying-spans-of-time--durationformatter-is-the-single-authority) covers.
 - JS never formats an event timestamp, because a date arrives pre-rendered in an HTMX
   fragment.
 - Machine-facing output (JSON APIs, exports, filenames) uses explicit UTC (`gmdate(DATE_ATOM)`)
   and is out of scope.
+
+---
+
+## Displaying spans of time — `DurationFormatter` is the single authority
+
+Every span of time a person reads goes through `App\Core\Utils\DurationFormatter` on the server
+and `app/count-formatter` in the browser, which write the same text for the same span. Both
+test suites read `tests/Fixtures/duration-formats.json`. A call site names the kind of span
+rather than a format:
+
+- `elapsed()` and `elapsedMs()` for how long a run or a stage took, as "45s", "3m 7s", or
+  "1h 05m", and `remaining()` for the rough time a run has left, as "~3m left".
+- `runtime()` for the length of a movie or an episode, as "57m", "2h", or "1h 02m".
+- `position()` and `positionTenths()` for a place in a media file as a player shows it, as
+  "22:31" or "1:02:03". `PlaybackClock`, which script tasks call, writes through it.
+- `styled()` for a media table column's own style, such as the Duration column's HH:MM:SS.
+- `alertLabel()` and `alertLabelCoarse()` for a span in an alert label of New Subtitles.
+- `words()`, `measuredWords()`, and `waitingWords()` for a span in a sentence or a log line, as
+  "1 minute 10 seconds".
+
+The minutes after an hour always have two digits, because a span that long stands in rows a
+person compares, and "1h 4m" next to "1h 12m" misreads at a glance.
+
+- No clock `sprintf` pattern and no unit after arithmetic on 60 or 3600 in `src/` outside
+  `DurationFormatter`. A time a file format dictates, such as a subtitle cue's `00:01:02,345` or a
+  chapter's `00:01:02.000000000`, and a time of the day are their own, and the rule lists each
+  class that writes one. Enforced: `DurationTextMustUseFormatterRule`, and in JavaScript
+  `tests/js/duration-ownership.test.js`.
+- `DateFormatter` keeps the ages of instants, such as "5 minutes ago" and the compact "5h".
+
+---
+
+## File types a feature takes — `VideoContainers` and `SubtitleFormat`
+
+`App\MediaProcessing\Formats\VideoContainers` names the video containers each feature takes, one
+list per feature: Edit Tracks, a rewrite of the tracks, Embed Subtitles, a blank forced track,
+Extract Subtitles, and the preview. The capability methods of
+`App\MediaProcessing\Subtitles\Inventory\SubtitleFormat`, such as `canRetime()`, `canClean()`,
+`canEmbed()`, and `convertsTo()`, name the subtitle formats each feature reads. Every gate, every
+page's offer, and every refusal reads them, so a page offers a feature for exactly the files its
+task takes, and the browser reads the preview's lists from the page, which
+`PreviewableMedia::forBrowser()` writes.
+
+- A list says what Tabularr's own tool path does with the type, checked on real files with the
+  tools a feature runs. A type a tool handles that no feature offers yet is named on its list's
+  docblock, because offering it widens what a task does, which is a decision of its own.
+- A task's default, a value under `include_extensions` or `exclude_extensions` or a `DEFAULT_`
+  constant, is an option a person changes. It names a catalog list when it is one, and it never
+  widens what a task does by default.
+- No hand-written list in `src/` of containers with `mkv`, or of subtitle formats of two
+  families, outside the catalogs. A list of one family, such as the MP4 family that says which
+  muxer writes a file, answers another question. Enforced: `FileFormatListMustUseCatalogRule`,
+  whose `OTHER_QUESTIONS` names each class that keeps a list for another question.
+
+---
+
+## Episode codes — `EpisodeCode` is the single authority
+
+`App\Core\Utils\EpisodeCode` writes the code a person reads for an episode, "S01E02", a run of
+episodes, "S01E01-E02", a season, "S01", a special, "S00E05", and an absolute number, "#12", and
+the media table's Episode column writes each of its styles through `styled()`. A double episode
+reads one way everywhere, from its first episode to its last. `app/episode-ordinal` writes the
+standard code in the browser, and both test suites read `tests/Fixtures/episode-codes.json`.
+
+- A code another program reads is that program's format and a named method of `EpisodeCode`
+  with the program it serves, such as `plexmatch()` for a `.plexmatch` line, so a change to
+  how Tabularr shows a code never changes what that program reads.
+- No `sprintf` pattern such as `S%02dE%02d` and no padded number after a literal `S` or `E` in
+  `src/` outside `EpisodeCode`. Reading a code out of a name is `EpisodeParser`'s job, and its
+  own lines are exempt. Enforced: `EpisodeCodeMustUseAuthorityRule`.
 
 ---
 
@@ -1204,6 +1280,56 @@ form, and a test proves the two equal over a grid of sizes.
 
 ---
 
+## Connections in use — `ConnectionInUseSql` is the single authority
+
+`App\Connections\Registry\ConnectionInUseSql` writes the two SQL conditions a read of a
+connection's rows asks. A connection is in use when it is turned on and not deleted, so a
+connection that is turned off keeps its rows and gives a title nothing until it is on again.
+Tabularr can ask a connection when it is in use and holds an API key, which is a condition of its
+own, because the rows a keyless connection stored stay true while a call to it fails. A read of
+stored rows asks `predicate()` for a connection's ID, or `row()` for a joined `connections` row, and
+only work that calls the service, such as a media manager's library binding or fill, asks
+`canBeAskedRow()`.
+
+- No SQL in `App\` spells either condition, `enabled = 1` beside `deleted_at IS NULL` or
+  `api_key <> ''`, outside `ConnectionInUseSql`. The migration steps keep the SQL they shipped
+  with. Enforced: `ConnectionInUseMustUseAuthorityRule`.
+- A read that wants every connection that is not deleted, turned on or off, asks for
+  `deleted_at IS NULL` alone, because that is another question.
+- `Connection::isUsable()` is the PHP answer for one loaded connection, which also asks for an
+  address.
+
+---
+
+## Title artwork addresses
+
+`App\Web\Services\TitleArtworkUrls` gives the address of every image of a title a page shows:
+a title's poster, banner, and fanart, a season's poster, and an episode's still. A page,
+presenter, or dialog names the titles and the kinds it shows, and the authority reads every
+source fact itself and answers each kind's address and the source it comes from, or none, which
+the page draws as the empty frame. It answers a list of titles in a fixed number of queries, so a
+page of 100 titles costs the same queries as a page of one. docs/METADATA_PROVIDERS.md
+[Provider artwork and credits](METADATA_PROVIDERS.md#provider-artwork-and-credits) says which
+source each image comes from.
+
+- The rule of which source may hold an image is `App\Library\Artwork\TitleArtworkFacts::from()`,
+  with `ArtworkFlags::mediaManagerMayHold()` and `ArtworkFlags::mediaServerMayHold()`, which the
+  artwork route's walk asks too. Nothing else repeats it in PHP or in SQL.
+- `ArtworkProxyUrlBuilder` writes the addresses, and only the authority and the artwork route use
+  it. A caller never passes a source fact, never builds an address, and never adds to one.
+- The artwork route answers a plain address that no media manager or media server gives an image
+  for with the metadata provider's image, so an address the authority gave shows an image while
+  any source holds one. Exporting artwork and a chat message's poster never read a provider's image.
+- Enforced: `TitleArtworkAddressMustUseAuthorityRule`, which refuses a name of
+  `ArtworkProxyUrlBuilder`, a string holding the route's path, and a concatenation whose written
+  parts together write a title's artwork address in `src/` outside the authority, the builder, and
+  the route, and `TitleArtworkAddressesComeFromTheAuthorityTest`, which refuses the path written
+  as text anywhere else in `src/`, the views included, and in the browser scripts of
+  `web/assets/js/app/`, where only the two scripts that match an address a page was given may
+  name it.
+
+---
+
 ## Displaying counts
 
 Every displayed integer count uses `App\Core\Utils\CountFormatter` in PHP and
@@ -1212,9 +1338,16 @@ browser's locale. `format()` and `formatCount()` format the number alone. `withN
 `countText()` append the caller's explicit singular or plural form, choosing singular only for 1.
 The shared fixture is `tests/Fixtures/count-formats.json`.
 
-`DisplayCountOwnershipTest` and `tests/js/display-count-ownership.test.js` guard noun ternaries
-and browser locale formatting. Their noun-only allowlists preserve separate markup and vocabulary.
-Versions, IDs, ports, and measurements retain their own formats.
+A noun a count chooses goes through `noun()` or `withNoun()` in PHP and `countNoun()` or
+`countText()` in JavaScript, whether the two forms are literals such as "file" and "files" or
+forms the caller gives. A noun before a list, such as "The subtitle files" before their names,
+is chosen by the list's count the same way. A verb or a pronoun that agrees with a count, such as
+"is" or "them", is not a counted noun and stays where it is.
+
+- No ternary in `src/` compares a value with 1 and chooses between a noun's two forms outside
+  `CountFormatter`. Enforced: `CountNounMustUseFormatterRule`, and in JavaScript
+  `tests/js/display-count-ownership.test.js`, which also refuses browser locale formatting.
+- Versions, IDs, ports, and measurements keep their own formats.
 
 ---
 
@@ -3195,7 +3328,8 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (72 as of 2026-11; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (78 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (73 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3268,9 +3402,15 @@ other in both directions, plus the count above.
 | `ConstructorOnlyPropertyMustBeReadonlyRule` | A typed instance property written only in `__construct()` is `readonly` |
 | `LogCategoryMustBeDeclaredRule` | Log categories derive from class identity or use the central channel catalog |
 | `WallClockElapsedRule` | Wall-clock subtraction appears only in reasoned shared-timestamp and calendar cases |
+| `TitleArtworkAddressMustUseAuthorityRule` | A title's image address is built only by `TitleArtworkUrls`, the builder it uses, and the artwork route |
 | `JsonEncodeMustUseJsonRule` | Source JSON encoding uses `Json`, apart from reasoned adapter boundaries and an immutable migration |
 | `JsonDecodeMustUseJsonRule` | Source JSON decoding uses `Json`, apart from named HTTP adapters and frozen migration steps |
 | `RequestInputMustUseRequestJsonRule` | JSON read from a request is decoded only by `RequestJson`, under the limits of a request body, wherever the value is handed |
 | `TaskKeyMustNotBeSpelledRule` | No issued task key in a string in `src/` or `bin/` outside its `#[Task]`, system `TaskDefinition`, or media server descriptor, apart from the migration steps and the schema |
 | `ScanWorkStaysInsideItsPathsRule` | Scan code hands a media server, a media manager, a metadata provider, or the change feed only the scan's `ScanFence` or the `ScanPaths` it selected, never plain paths, and only scan code builds a fence over selected paths |
+| `FileFormatListMustUseCatalogRule` | No hand-written list in `src/` of the file types a feature takes outside `VideoContainers` and `SubtitleFormat`, apart from task defaults and the classes on its list |
+| `EpisodeCodeMustUseAuthorityRule` | No episode code built by hand in `src/` outside `EpisodeCode`, apart from `EpisodeParser`'s own lines |
+| `DurationTextMustUseFormatterRule` | No clock pattern or unit after time arithmetic in `src/` outside `DurationFormatter`, apart from the file formats on its list |
+| `CountNounMustUseFormatterRule` | No ternary in `src/` chooses a noun's singular or plural by a count of 1 outside `CountFormatter` |
+| `ConnectionInUseMustUseAuthorityRule` | No SQL in `App\` spells whether a connection is in use or can be asked outside `ConnectionInUseSql`, apart from the migration steps |
 | `ScriptTaskApiOnlyRule` | A file in a listed folder, starting with `examples/script-tasks`, names only PHP built-ins, classes marked `#[ScriptTaskApi]`, and classes in its own folder |

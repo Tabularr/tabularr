@@ -21,6 +21,7 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\VideoResolution;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaTable\Presets\UiPresetRepository;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
@@ -43,7 +44,7 @@ use App\Web\ValueCatalogs\LanguageCatalog;
 final class TrackEditorPresenter
 {
     /** @var list<string> */
-    public const array SUPPORTED_CONTAINERS = ['mkv', 'mp4', 'm4v'];
+    public const array SUPPORTED_CONTAINERS = VideoContainers::EDIT_TRACKS;
 
     public function __construct(
         private readonly MediaFileRepository  $mediaFileRepository,

@@ -182,13 +182,13 @@ class EpisodeOrderReviewRepository
         }
         $on = SqlFragment::inList('s.shown_episode', $kinds, new SqlPlaceholderAllocator());
         $wrong = $this->runner->fetchAll(
-            /* sql-identifier: JUDGED is a literal constant, and the kinds are a bound list */
+            /* sql-identifier: ShownEpisodeRepository::judged() gives static SQL over a literal alias, and the kinds are a bound list */
             'SELECT /* bulk-read-allow: one row per series and media server that shows a file of it wrong, about 370 series on the reference library */ me.media_title_id AS title_id, s.connection_id,
                     MAX(CASE WHEN mv.number IS 0 THEN 0 ELSE 1 END) AS regular
                FROM mediaserver_entries s INDEXED BY idx_mediaserver_entries_shown_episode
                CROSS JOIN media_entries me ON me.id = s.media_entry_id
                LEFT JOIN media_volumes mv ON mv.id = me.media_volume_id
-               JOIN connections c ON c.id = s.connection_id AND ' . ShownEpisodeRepository::JUDGED . '
+               JOIN connections c ON c.id = s.connection_id AND ' . ShownEpisodeRepository::judged() . '
               WHERE s.shown_episode IS NOT NULL AND ' . $on->sql . ' AND s.shown_episode_hidden_at IS NULL
               GROUP BY me.media_title_id, s.connection_id',
             $on->bindings,

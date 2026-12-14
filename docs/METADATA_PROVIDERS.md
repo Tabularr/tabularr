@@ -1898,7 +1898,7 @@ reads them through an index.
 
 Media Server Matching judges each media server alone, Plex, Jellyfin, and Emby alike. Its one page,
 Media Server: No Match, lists each series that a server whose rows Tabularr judges, as
-`ShownEpisodeRepository::JUDGED` says, shows with a file at the wrong episode or at none, of a kind
+`ShownEpisodeRepository::judged()` says, shows with a file at the wrong episode or at none, of a kind
 whose switch is on, and draws the series as its Episode Matching card, because fixing a server
 means finding the order the server should show the series in. The card's server columns count the
 wrong files, a click on a count opens the dialog of the files the server shows wrong, which lists them and changes
@@ -2588,10 +2588,17 @@ a title's name and its poster come from the same provider where both answer.
   with the people, and a movie answers in full anyway. A poster or banner in the title's language
   comes first, then one with no text. A backdrop prefers no text. The higher score wins among
   equals. The episode pages name each episode's still.
-- `TitleArtworkUrls` chooses every artwork URL a page shows. A kind a media manager or media
-  server may hold gets the source walk's URL. A kind they all prove absent gets the artwork URL
-  with `source=provider` when an enabled provider holds it, and the empty frame otherwise. A media manager cannot prove a poster absent, so a title Sonarr or Radarr
-  holds keeps the source walk for its poster.
+- `TitleArtworkUrls` is the one authority for every image of a title a page shows, as
+  CODING_STANDARDS.md [Title artwork addresses](CODING_STANDARDS.md#title-artwork-addresses) says.
+  It reads every source itself, a page of titles in a fixed number of queries, and the rule is
+  `TitleArtworkFacts::from()`. A kind a media manager or media server in use may hold gets the
+  source walk's address. A kind they all prove absent gets the address with `source=provider` when
+  a usable provider holds it, and the empty frame otherwise. A media manager cannot prove a poster
+  absent, so a title Sonarr or Radarr holds keeps the source walk for its poster until the cache
+  records that the walk found none, and then a provider that holds one gives it.
+- The artwork route answers a plain address that no media manager or media server gives an image
+  for with the provider's image, from the provider's own cache key. So a title Sonarr holds without
+  a poster, and a title whose Plex does not answer, show the provider's image on every page.
 - A season folder shows its season's poster, and an episode file shows its season's poster with
   the episode's still at the head of the header. A media server that holds the season or the
   episode gives its own image. Otherwise the provider's shows, and the title's poster stands
@@ -2610,7 +2617,9 @@ a title's name and its poster come from the same provider where both answer.
   season, or an episode and `provider-person:` for a person, so nothing else reads it. Exporting
   artwork and a chat message's poster never use one, since each puts a copy where the app
   cannot expire it.
-- The library band's shelf and backdrop take a title whose only artwork is a provider's.
+- The library band's shelf and backdrop take a title whose only artwork is a provider's. The
+  statistics keep the titles, and the band asks `TitleArtworkUrls` for their images when it shows
+  them, keeping for the backdrop the titles that have a wide image.
 
 A title no other source credits takes the provider's credits. The request asks for them only for
 such a title, so a title Plex covers costs no byte more. A media server connection that is off credits

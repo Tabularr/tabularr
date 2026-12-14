@@ -1,4 +1,4 @@
-import {countText} from "app/count-formatter";
+import {countText, elapsed} from "app/count-formatter";
 import {onMercureOpen} from "app/mercure-stream";
 import {appState} from "app/state";
 import {setValueTitle} from "app/value-title";
@@ -272,20 +272,13 @@ function durationWords(ms) {
 
 /**
  * A run's elapsed time as the server writes it on the card, such as "45s elapsed", "3m 9s
- * elapsed", or "1h 5m elapsed".
+ * elapsed", or "1h 05m elapsed".
  *
  * @param {number} ms
  * @returns {string}
  */
 export function elapsedLabel(ms) {
-    const seconds = Math.max(0, Math.floor(ms / 1000));
-    if (seconds < 60) {
-        return `${seconds}s elapsed`;
-    }
-    if (seconds < 3600) {
-        return `${Math.floor(seconds / 60)}m ${seconds % 60}s elapsed`;
-    }
-    return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m elapsed`;
+    return `${elapsed(ms / 1000)} elapsed`;
 }
 
 /**

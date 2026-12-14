@@ -31,12 +31,16 @@ use App\Notifications\NotificationPosters;
 final class CachedTitleArtwork implements NotificationPosters
 {
     /**
-     * Bumped to 3 when Jellyfin and Emby joined the
-     * source list, so every cached MISS recorded under policy 2 was decided without ever
-     * asking them. Left at 2, a title whose only artwork lives on Jellyfin would keep
-     * serving the old 404 until the cache expired on its own.
+     * The version of what a title's plain key holds and what its address answers. A browser keeps
+     * the answer to an address that names a version, so a change to what an address answers bumps
+     * it, and every address a page gives changes with it.
+     *
+     * It was bumped to 3 when Jellyfin and Emby joined the source list, because a miss recorded
+     * before was decided without asking them. It is 4 since the artwork route answers a plain
+     * address that no media manager or media server holds an image for with the metadata
+     * provider's image, so a browser that kept the 404 of a recorded miss asks again.
      */
-    public const int SOURCE_POLICY_VERSION = 3;
+    public const int SOURCE_POLICY_VERSION = 4;
 
     public function __construct(
         private readonly LoggerInterface $logger,
@@ -63,22 +67,24 @@ final class CachedTitleArtwork implements NotificationPosters
     }
 
     /**
-     * {@see ArtworkCacheStore::versionOf()} of the title's poster, against what it would come from
-     * now, so a new match changes the poster's address.
+     * {@see ArtworkCacheStore::versionOf()} of a title's image of one kind, from its media managers
+     * and media servers or, with `$fromProvider`, from its metadata providers, against the origin it
+     * would come from now, so a new match changes the image's address.
      */
-    public function posterVersion(int $mediaTitleId, bool $fromProvider): ?string
+    public function version(int $mediaTitleId, ArtworkKind $kind, bool $fromProvider, string $origin): ?string
     {
         return $fromProvider
-            ? $this->artworkCacheStore->versionOf(
-                MetadataProviderImageKeys::TITLE_PREFIX . $mediaTitleId . '_' . ArtworkKind::Poster->value,
-                '',
-                fn(): string => $this->artworkResolver->providerOrigin($mediaTitleId, ArtworkKind::Poster),
-            )
-            : $this->artworkCacheStore->versionOf(
-                self::cacheKey($mediaTitleId, ArtworkKind::Poster),
-                self::dueKey($mediaTitleId),
-                fn(): string => $this->artworkResolver->origin($mediaTitleId),
-            );
+            ? $this->artworkCacheStore->versionOf(MetadataProviderImageKeys::TITLE_PREFIX . $mediaTitleId . '_' . $kind->value, '', static fn(): string => $origin)
+            : $this->artworkCacheStore->versionOf(self::cacheKey($mediaTitleId, $kind), self::dueKey($mediaTitleId), static fn(): string => $origin);
+    }
+
+    /**
+     * Whether the title's media managers and media servers answered that none holds an image of the
+     * kind, as a miss the cache still records for the sources the title has now.
+     */
+    public function sourcesHoldNone(int $mediaTitleId, ArtworkKind $kind, string $origin): bool
+    {
+        return $this->artworkCacheStore->holdsMiss(self::cacheKey($mediaTitleId, $kind), self::dueKey($mediaTitleId), $origin);
     }
 
     /**
@@ -130,7 +136,7 @@ final class CachedTitleArtwork implements NotificationPosters
             MetadataProviderImageKeys::TITLE_PREFIX . $mediaTitleId . '_' . $kind->value,
             null,
             fn(): string => $this->artworkResolver->providerOrigin($mediaTitleId, $kind),
-            fn(): ?ResolvedArtwork => $this->artworkResolver->resolveFromProviders($mediaTitleId, $kind),
+            fn(ArtworkFetchDiagnostics $diagnostics): ?ResolvedArtwork => $this->artworkResolver->resolveFromProviders($mediaTitleId, $kind, $diagnostics),
             $kind === ArtworkKind::Poster,
             $ask,
         );
@@ -152,7 +158,7 @@ final class CachedTitleArtwork implements NotificationPosters
                 ? fn(): string => $this->artworkResolver->providerSeasonOrigin($mediaTitleId, $seasonNumber)
                 : fn(): string => $this->artworkResolver->origin($mediaTitleId),
             fn(ArtworkFetchDiagnostics $diagnostics, ?ImageValidator $held): ?ResolvedArtwork => $fromProvider
-                ? $this->artworkResolver->resolveSeasonFromProviders($mediaTitleId, $seasonNumber)
+                ? $this->artworkResolver->resolveSeasonFromProviders($mediaTitleId, $seasonNumber, $diagnostics)
                 : $this->artworkResolver->resolveTitleSeason($mediaTitleId, $seasonNumber, $diagnostics, $held),
             true,
             $ask,
@@ -174,7 +180,7 @@ final class CachedTitleArtwork implements NotificationPosters
                 ? fn(): string => $this->artworkResolver->providerEpisodeOrigin($mediaTitleId, $seasonNumber, $episodeNumber)
                 : fn(): string => $this->artworkResolver->origin($mediaTitleId),
             fn(ArtworkFetchDiagnostics $diagnostics, ?ImageValidator $held): ?ResolvedArtwork => $fromProvider
-                ? $this->artworkResolver->resolveEpisodeFromProviders($mediaTitleId, $seasonNumber, $episodeNumber)
+                ? $this->artworkResolver->resolveEpisodeFromProviders($mediaTitleId, $seasonNumber, $episodeNumber, $diagnostics)
                 : $this->artworkResolver->resolveTitleEpisode($mediaTitleId, $seasonNumber, $episodeNumber, $diagnostics, $held),
             false,
             $ask,
@@ -240,8 +246,9 @@ final class CachedTitleArtwork implements NotificationPosters
     /**
      * Asks the sources for an image and stores the answer. A source may confirm the held image, send
      * another, or say it is gone. One whose sources failed to answer goes on being served and is
-     * asked about again an hour later. A miss is cached, because reaching one costs about 25 requests
-     * (see ServarrCoverClient's path, filename, and key fan-out).
+     * asked about again an hour later, and so is a first ask no source answered, as a miss that ends
+     * then. A miss is cached, because reaching one costs about 25 requests (see ServarrCoverClient's
+     * path, filename, and key fan-out).
      *
      * @param (\Closure(): string)|null $origin
      * @param \Closure(ArtworkFetchDiagnostics, ?ImageValidator): ?ResolvedArtwork $resolve
@@ -255,7 +262,9 @@ final class CachedTitleArtwork implements NotificationPosters
         $resolved = $resolve($diagnostics, $held?->validator);
         if ($resolved === null) {
             if ($held === null || $diagnostics->errors === []) {
-                $this->artworkCacheStore->storeMiss($cacheKey, $origin === null ? '' : $origin());
+                // A source that did not answer may hold the image, so that miss is asked about
+                // again as a held image's would be, an hour later.
+                $this->artworkCacheStore->storeMiss($cacheKey, $origin === null ? '' : $origin(), $diagnostics->errors === [] ? null : SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS);
 
                 return null;
             }

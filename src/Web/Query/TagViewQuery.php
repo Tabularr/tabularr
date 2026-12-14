@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Query;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -278,6 +279,7 @@ final class TagViewQuery
      */
     public function unlinked(string $sort = 'remote', string $dir = 'asc', string $q = '', int $page = 1, int $per = 25): Result
     {
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $rows = $this->runner->fetchAll(
             'SELECT k.connection_id, c.name AS connection_name, c.type AS connection_type,
                     k.remote_key, k.skip_kind, k.created_at,
@@ -292,7 +294,7 @@ final class TagViewQuery
                                WHERE ml.connection_id = k.connection_id AND UNICODE_LOWER(ml.name) = UNICODE_LOWER(k.remote_key)), 0) AS title_count
                FROM tag_remote_skips k
                JOIN connections c ON c.id = k.connection_id
-              WHERE c.deleted_at IS NULL AND c.enabled = 1 AND k.skip_kind = :kind',
+              WHERE ' . ConnectionInUseSql::row('c') . ' AND k.skip_kind = :kind',
             [':kind' => ['unlinked', SQLITE3_TEXT]],
             'unlinked connection tags',
             LogCategory::forClass(self::CATEGORY),

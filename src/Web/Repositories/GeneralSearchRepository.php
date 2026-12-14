@@ -8,7 +8,6 @@ use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundValues;
-use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
@@ -20,9 +19,6 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\RowCast;
-use App\MediaManager\MediaManagerWinningRow;
-use App\MediaServer\MediaServerService;
-use App\MediaServer\Support\MediaServerWinningRow;
 use App\Web\Config\GeneralSearchTypeCatalog;
 use App\Web\Models\GeneralSearchResult;
 use App\Web\Query\CloseSearchMatch;
@@ -91,7 +87,6 @@ class GeneralSearchRepository
         $hasMore = $page->getValue()['has_more'];
         $closeSearch = !$hasMore && GeneralSearchCloseMatches::applies($term) && !$this->hasCompleteTitleMatch($term, $rows);
         $rows = $this->attachLibraryPresence($rows, $deadline);
-        $rows = $this->attachArtworkAvailability($rows, $deadline);
 
         $this->logger->debug(sprintf(
             'Indexed search completed in %.2fms (term_len=%s types=%s rows=%s has_more=%s).',
@@ -129,7 +124,6 @@ class GeneralSearchRepository
             return Result::databaseFailure($found->getMessage());
         }
         $rows = $this->attachLibraryPresence($found->getValue(), $deadline);
-        $rows = $this->attachArtworkAvailability($rows, $deadline);
 
         return Result::successWithArray(['items' => self::results($rows)], 'Close matches loaded.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
@@ -227,7 +221,7 @@ class GeneralSearchRepository
             if ($read->isFailure()) {
                 return Result::databaseFailure($read->getMessage());
             }
-            $rows = $this->attachArtworkAvailability($read->getValue(), $deadline);
+            $rows = $read->getValue();
         }
         // A file whose row was not read in time is one the search did not get to.
         $complete = $found->getValue()['complete'] && count($rows) === count($shown);
@@ -468,71 +462,5 @@ class GeneralSearchRepository
         }
 
         return $titlesWithFiles;
-    }
-
-    /**
-     * Adds source presence and tri-state artwork masks, for as many titles as the deadline leaves.
-     * A title without them stays unknown, so search remains available and the proxy fetches its
-     * poster on demand.
-     *
-     * @param list<array<string, mixed>> $rows
-     * @return list<array<string, mixed>>
-     */
-    private function attachArtworkAvailability(array $rows, SearchDeadline $deadline): array
-    {
-        $titleIds = [];
-        foreach ($rows as $row) {
-            $titleId = RowCast::int($row['media_title_id'] ?? null);
-            if ($titleId > 0) {
-                $titleIds[$titleId] = true;
-            }
-        }
-        $availabilityByTitle = $this->inSlices(array_keys($titleIds), $deadline, $this->fetchArtworkAvailability(...));
-        foreach ($rows as &$row) {
-            $row = array_merge($row, $availabilityByTitle[RowCast::int($row['media_title_id'] ?? null)] ?? []);
-        }
-        unset($row);
-
-        return $rows;
-    }
-
-    /**
-     * @param non-empty-list<int> $titleIds
-     * @return array<int, array<string, mixed>>|null
-     */
-    private function fetchArtworkAvailability(array $titleIds): ?array
-    {
-        $in = SqlFragment::placeholders($titleIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
-        // A remote id is TEXT, a Plex rating key or a Jellyfin GUID, so presence is a
-        // non-empty remote_id other than the '0' placeholder, the test the linked predicate uses.
-        $mediaServerColumns = '';
-        foreach (MediaServerService::cases() as $service) {
-            $flags = MediaServerWinningRow::titleWinningColumnSubquery('artwork_flags', 'mt.id', $service);
-            $remoteId = MediaServerWinningRow::titleWinningColumnSubquery('remote_id', 'mt.id', $service);
-            $mediaServerColumns .= ",\n                    {$flags} AS {$service->value}_artwork_flags"
-                . ",\n                    CASE WHEN COALESCE({$remoteId}, '') NOT IN ('', '0') THEN 1 ELSE 0 END AS {$service->value}_artwork_present";
-        }
-        /* sql-identifier: a run of named placeholders, one per bound id */
-        $fetch = $this->statementRunner->fetchAll(
-            'SELECT mt.id AS media_title_id,
-                    mmt.artwork_flags AS servarr_artwork_flags,
-                    CASE WHEN CAST(mmt.remote_id AS INTEGER) > 0 THEN 1 ELSE 0 END AS servarr_artwork_present'
-                    . $mediaServerColumns . '
-               FROM media_titles mt
-               LEFT JOIN mediamanager_titles mmt ON mmt.id = ' . MediaManagerWinningRow::titleWinningIdSubquery('mt.id') . '
-              WHERE mt.id IN (' . $in->sql . ')',
-            $in->bindings,
-            'attachArtworkAvailability',
-            LogCategory::forClass(self::class),
-        );
-        if ($fetch->isFailure()) {
-            return null;
-        }
-        $availabilityByTitle = [];
-        foreach ($fetch->getValue() as $availability) {
-            $availabilityByTitle[RowCast::int($availability['media_title_id'] ?? null)] = $availability;
-        }
-
-        return $availabilityByTitle;
     }
 }

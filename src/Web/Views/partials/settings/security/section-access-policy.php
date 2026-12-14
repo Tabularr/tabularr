@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\SettingsPath;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
@@ -124,12 +125,7 @@ use App\Web\Security\NetworkAccess;
                                     </span>
                                 <?php endforeach; ?>
                                 <?php if ($olderRefusedNames > 0): ?>
-                                    <span class="settings-row-actions"><?= ViewEscape::escape(sprintf(
-                                        $olderRefusedNames === 1
-                                            ? 'It also refused %d older name, which this list no longer shows.'
-                                            : 'It also refused %d older names, which this list no longer shows.',
-                                        $olderRefusedNames,
-                                    )) ?></span>
+                                    <span class="settings-row-actions"><?= ViewEscape::escape('It also refused ' . CountFormatter::withNoun($olderRefusedNames, 'older name', 'older names') . ', which this list no longer shows.') ?></span>
                                 <?php endif; ?>
                             </span>
                         <?= Callout::close() ?>

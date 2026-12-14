@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Facts;
 
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
@@ -204,10 +204,10 @@ final readonly class SubtitleComparison
             return 'Lines up';
         }
         $way = $match->offsetMs < 0 ? ' late' : ' early';
-        $label = 'Runs ' . AlertSpan::of($match->offsetMs, true) . $way;
+        $label = 'Runs ' . DurationFormatter::alertLabel($match->offsetMs, true) . $way;
 
         // Minutes and seconds with "early" run a character past a label's room, so that label keeps the minutes.
-        return strlen($label) <= 20 ? $label : 'Runs ' . AlertSpan::coarse($match->offsetMs, true) . $way;
+        return strlen($label) <= 20 ? $label : 'Runs ' . DurationFormatter::alertLabelCoarse($match->offsetMs, true) . $way;
     }
 
     /**
@@ -222,7 +222,7 @@ final readonly class SubtitleComparison
         }
         $partner = $match->method === SubtitleTimingMethod::Text ? 'the same line there' : 'a line there';
         $agreeing = $match->agreeing . ' of its ' . $match->subjectLines . ' spoken lines start within half a second of ' . $partner;
-        $moved = abs($match->offsetMs) < self::NOTICEABLE_OFFSET_MS ? '' : self::seconds($match->offsetMs) . ($match->offsetMs < 0 ? ' earlier' : ' later');
+        $moved = abs($match->offsetMs) < self::NOTICEABLE_OFFSET_MS ? '' : DurationFormatter::offsetWords($match->offsetMs) . ($match->offsetMs < 0 ? ' earlier' : ' later');
         $watch = 'so you can watch it on the video before you apply it.';
 
         $rates = $match->speed->rates();
@@ -234,26 +234,12 @@ final readonly class SubtitleComparison
                 . ($opensBasicSync ? ' Basic Sync opens with that speed' . ($moved === '' ? '' : ' and offset') . ' filled in, ' . $watch : '');
         }
         if ($moved === '') {
-            $within = (int) round(abs($match->offsetMs) / 100) === 0 ? 'at the same moments as ' : 'within about ' . self::seconds($match->offsetMs) . ' of ';
+            $within = (int) round(abs($match->offsetMs) / 100) === 0 ? 'at the same moments as ' : 'within about ' . DurationFormatter::offsetWords($match->offsetMs) . ' of ';
 
             return 'The lines of this subtitle start ' . $within . $reference . ': ' . $agreeing . '.';
         }
 
-        return 'This subtitle is about ' . self::seconds($match->offsetMs) . ($match->offsetMs < 0 ? ' late' : ' early') . ' against ' . $reference
+        return 'This subtitle is about ' . DurationFormatter::offsetWords($match->offsetMs) . ($match->offsetMs < 0 ? ' late' : ' early') . ' against ' . $reference
             . '. Moved ' . $moved . ', ' . $agreeing . '.' . ($opensBasicSync ? ' Basic Sync opens with that offset filled in, ' . $watch : '');
-    }
-
-    /** An offset's size in words, to a tenth of a second below a minute, such as "1.4 seconds". */
-    public static function seconds(int $ms): string
-    {
-        $tenths = (int) round(abs($ms) / 100);
-        if ($tenths >= 600) {
-            return DurationWords::format((int) round($tenths / 10));
-        }
-        if ($tenths === 10) {
-            return '1 second';
-        }
-
-        return ($tenths % 10 === 0 ? (string) intdiv($tenths, 10) : number_format($tenths / 10, 1)) . ' seconds';
     }
 }

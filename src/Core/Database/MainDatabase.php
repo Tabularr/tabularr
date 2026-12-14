@@ -14,6 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
 
 /**
@@ -453,10 +454,10 @@ class MainDatabase implements MainConnection, SqlitePageCacheReporter, SqliteMem
         $sinceLast = $this->lastWedgeRecoveryAt === null ? 0.0 : $now - $this->lastWedgeRecoveryAt;
         if ($this->lastWedgeRecoveryAt !== null && $sinceLast < SettingsRegistry::SQLITE_WEDGE_RECOVERY_MIN_INTERVAL_SECONDS) {
             $this->logger->warning(sprintf(
-                'Declining to recover the wedged connection: the last recovery was %ds ago '
-                . '(floor is %ds). Reason given: %s',
-                $sinceLast,
-                SettingsRegistry::SQLITE_WEDGE_RECOVERY_MIN_INTERVAL_SECONDS,
+                'Declining to recover the wedged connection: the last recovery was %s ago '
+                . '(floor is %s). Reason given: %s',
+                DurationFormatter::elapsed((int) $sinceLast),
+                DurationFormatter::elapsed(SettingsRegistry::SQLITE_WEDGE_RECOVERY_MIN_INTERVAL_SECONDS),
                 $reason,
             ), LogCategory::forClass(self::class));
 

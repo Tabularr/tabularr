@@ -21,6 +21,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\TrackRemovalWriter;
 use App\Tasks\Batch\Models\SearchMode;
@@ -96,9 +97,6 @@ class RemoveNonEnglishAudio extends AbstractBatchProcessor
     public const array DEFAULT_LANGUAGES_TO_KEEP = ['en', 'enm', 'mul'];
 
     public const bool DEFAULT_REMOVE_UNTAGGED = false;
-
-    /** @var list<string> */
-    private const array FFMPEG_CONTAINERS = ['mp4', 'm4v', 'mov'];
 
     #[SkipReason(when: 'Every audio track is in Audio Languages to Keep.')]
     private const string NOTHING_OUTSIDE = 'Every audio track is in {languages}';
@@ -228,7 +226,7 @@ class RemoveNonEnglishAudio extends AbstractBatchProcessor
         }
 
         $container = strtolower($taskRunFile->getExtension());
-        if ($container !== 'mkv' && !in_array($container, self::FFMPEG_CONTAINERS, true)) {
+        if (!VideoContainers::has(VideoContainers::REWRITE_TRACKS, $container)) {
             return $this->skippedItem(TaskSkip::of(self::OTHER_CONTAINER), LogCategory::forClass(self::class));
         }
         if (count($removedTracks) === count($tracks)) {

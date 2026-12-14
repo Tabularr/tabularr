@@ -15,13 +15,13 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\TitlePage;
 use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\Merge\MetadataMergeService;
-use App\Library\Models\ArtworkKind;
 use App\Library\Scanner\MediaKindEntryParsers;
 use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
@@ -97,7 +97,7 @@ class EpisodeOrderReview
         private readonly MetadataProviderTitlesRegistry $titles,
         private readonly OrderChangeRepository $changes,
         private readonly ProviderAvailability $availability,
-        private readonly ArtworkProxyUrlBuilder $artworkUrls,
+        private readonly TitleArtworkUrls $artworkUrls,
         private readonly ResultHandler $resultHandler,
         private readonly WrongEpisodeReview $wrong,
         private readonly EpisodeRenameRepository $renames,
@@ -424,6 +424,7 @@ class EpisodeOrderReview
             // The files to choose the episodes of only add the card's Choose Episodes button, so a failed read draws the cards without it.
             $toChoose = $this->map->waitingUnmanaged($ids)->log($this->resultHandler, __METHOD__);
             $applying = $this->applyingOrders($ids);
+            $posters = $this->artworkUrls->posters($ids);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
@@ -450,6 +451,7 @@ class EpisodeOrderReview
                     $toReview->isSuccess() ? $toReview->getValue()[$titleId] ?? [] : null,
                     $byNumber->isSuccess() ? $byNumber->getValue()[$titleId] ?? [] : null,
                     $toChoose->isSuccess() ? $toChoose->getValue()[$titleId] ?? [] : [],
+                    $posters[$titleId] ?? '',
                 );
             }
         }
@@ -1143,7 +1145,7 @@ class EpisodeOrderReview
      *                                          read, which counts one for each.
      * @param list<int> $toChoose The series' files Sonarr does not manage that wait for a person, by media entry.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = [], int $namedOtherwise = 0, int $toRename = 0, ?array $toReview = [], ?array $byNumber = [], array $toChoose = []): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = [], int $namedOtherwise = 0, int $toRename = 0, ?array $toReview = [], ?array $byNumber = [], array $toChoose = [], string $poster = ''): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
@@ -1171,7 +1173,7 @@ class EpisodeOrderReview
             RowCast::nullableString($row['server_service'] ?? null) === null
                 ? ''
                 : (ConnectionTypes::find(RowCast::string($row['server_service'] ?? null))->label ?? '') . ': ' . ($order !== '' ? $order : self::libraryDefault($row)),
-            $this->artworkUrls->build(RowCast::int($row['id'] ?? null), ArtworkKind::Poster->value),
+            $poster,
             MetadataProviderTitlePage::url($tmdb, MediaKind::Series->titleKind(), RowCast::string($row['tmdb_provider_id'] ?? null)),
             RowCast::nullableString($row['episode_lists_fetched_at'] ?? null) !== null,
             $newestFits === null ? null : $newestFits === 1,
@@ -2089,13 +2091,13 @@ class EpisodeOrderReview
     /** A file's own number, as S02E01. */
     private static function numberOf(FileEpisode $file): string
     {
-        return sprintf('S%02dE%02d', $file->seasonNumber ?? 0, $file->number);
+        return EpisodeCode::episode($file->seasonNumber ?? 0, $file->number);
     }
 
     /** @param array{season: int, number: int, absolute: int|null, id: string, name: string, date: string|null} $member */
     private static function place(EpisodeOrderMembers $members, array $member): string
     {
-        return $members->absolute && $member['absolute'] !== null ? '#' . $member['absolute'] : sprintf('S%02dE%02d', $member['season'], $member['number']);
+        return $members->absolute && $member['absolute'] !== null ? EpisodeCode::absolute($member['absolute']) : EpisodeCode::episode($member['season'], $member['number']);
     }
 
     /** The provider type of an id scheme, or ''. */

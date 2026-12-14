@@ -13,7 +13,7 @@
  */
 
 import {copyText} from "app/clipboard";
-import {formatCount} from "app/count-formatter";
+import {countText, formatCount} from "app/count-formatter";
 import {requestJson} from "app/json-request";
 import {getMediaGrid} from "app/media-grid";
 import {collectFilterParams} from "app/presets";
@@ -100,7 +100,7 @@ export async function copyRows(grid, rows) {
     }
     const copied = await copyText([grid.columnHeaders().map(clean).join("\t"), ...read].join("\n"));
     if (copied) {
-        toast.success(read.length === 1 ? "Copied 1 row as text." : `Copied ${formatCount(read.length)} rows as text.`);
+        toast.success(`Copied ${countText(read.length, "row", "rows")} as text.`);
     } else {
         toast.error("The rows could not be put on the clipboard.");
     }

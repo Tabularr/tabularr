@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaServer\Repositories;
 
 use App\Config\Model\LibraryKind;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -51,12 +52,13 @@ class MediaServerLibraryFillRepository
     {
         // It carries `/* bulk-read-allow */` because it returns one row per library and media
         // server that serves it, a few dozen on the reference library.
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $fetch = $this->sqliteStatementRunner->fetchAll(
             'SELECT /* bulk-read-allow */ DISTINCT lp.library_id, lpms.connection_id, c.config_key, c.type, l.config_key AS library_key
                FROM library_paths lp
                JOIN libraries l ON l.id = lp.library_id AND l.deleted_at IS NULL AND l.kind = :kind
                JOIN library_path_media_servers lpms ON lpms.library_path_id = lp.id
-               JOIN connections c ON c.id = lpms.connection_id AND c.deleted_at IS NULL AND c.enabled = 1
+               JOIN connections c ON c.id = lpms.connection_id AND ' . ConnectionInUseSql::row('c') . '
               WHERE lp.deleted_at IS NULL
               ORDER BY lpms.connection_id, lp.library_id',
             [':kind' => [LibraryKind::Library->value, SQLITE3_TEXT]],
@@ -91,12 +93,13 @@ class MediaServerLibraryFillRepository
     {
         // It carries `/* bulk-read-allow */` because it returns one row per library path and
         // media server it names, a few dozen on the reference library.
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $fetch = $this->sqliteStatementRunner->fetchAll(
             'SELECT /* bulk-read-allow */ lp.library_id, lpms.connection_id, lp.path
                FROM library_paths lp
                JOIN libraries l ON l.id = lp.library_id AND l.deleted_at IS NULL AND l.kind = :kind
                JOIN library_path_media_servers lpms ON lpms.library_path_id = lp.id
-               JOIN connections c ON c.id = lpms.connection_id AND c.deleted_at IS NULL AND c.enabled = 1
+               JOIN connections c ON c.id = lpms.connection_id AND ' . ConnectionInUseSql::row('c') . '
               WHERE lp.deleted_at IS NULL
               ORDER BY lpms.connection_id, lp.library_id, lp.path',
             [':kind' => [LibraryKind::Library->value, SQLITE3_TEXT]],
@@ -152,12 +155,13 @@ class MediaServerLibraryFillRepository
     {
         // It carries `/* bulk-read-allow */` because it returns one row per library and media
         // server that serves it.
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $fetch = $this->sqliteStatementRunner->fetchAll(
             'SELECT /* bulk-read-allow */ DISTINCT lp.library_id, lpms.connection_id, COALESCE(f.filled_at, \'\') AS since
                FROM library_paths lp
                JOIN libraries l ON l.id = lp.library_id AND l.deleted_at IS NULL AND l.kind = :kind
                JOIN library_path_media_servers lpms ON lpms.library_path_id = lp.id
-               JOIN connections c ON c.id = lpms.connection_id AND c.deleted_at IS NULL AND c.enabled = 1
+               JOIN connections c ON c.id = lpms.connection_id AND ' . ConnectionInUseSql::row('c') . '
                LEFT JOIN "runtime"."mediaserver_library_fills" f ON f.library_id = lp.library_id AND f.connection_id = lpms.connection_id
               WHERE lp.deleted_at IS NULL
                 AND (f.library_id IS NULL OR f.open_since IS NOT NULL)
@@ -223,13 +227,14 @@ class MediaServerLibraryFillRepository
      */
     public function forgetUnserved(): Result
     {
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $tries = $this->sqliteStatementRunner->execute(
             'DELETE FROM "runtime"."mediaserver_library_fill_tries"
               WHERE NOT EXISTS (SELECT 1
                       FROM library_paths lp
                       JOIN libraries l ON l.id = lp.library_id AND l.deleted_at IS NULL AND l.kind = :kind
                       JOIN library_path_media_servers lpms ON lpms.library_path_id = lp.id
-                      JOIN connections c ON c.id = lpms.connection_id AND c.deleted_at IS NULL AND c.enabled = 1
+                      JOIN connections c ON c.id = lpms.connection_id AND ' . ConnectionInUseSql::row('c') . '
                      WHERE lp.deleted_at IS NULL
                        AND lp.library_id = "runtime"."mediaserver_library_fill_tries".library_id
                        AND lpms.connection_id = "runtime"."mediaserver_library_fill_tries".connection_id)',
@@ -241,13 +246,14 @@ class MediaServerLibraryFillRepository
             return $tries;
         }
 
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         return $this->sqliteStatementRunner->execute(
             'DELETE FROM "runtime"."mediaserver_library_fills"
               WHERE NOT EXISTS (SELECT 1
                       FROM library_paths lp
                       JOIN libraries l ON l.id = lp.library_id AND l.deleted_at IS NULL AND l.kind = :kind
                       JOIN library_path_media_servers lpms ON lpms.library_path_id = lp.id
-                      JOIN connections c ON c.id = lpms.connection_id AND c.deleted_at IS NULL AND c.enabled = 1
+                      JOIN connections c ON c.id = lpms.connection_id AND ' . ConnectionInUseSql::row('c') . '
                      WHERE lp.deleted_at IS NULL
                        AND lp.library_id = "runtime"."mediaserver_library_fills".library_id
                        AND lpms.connection_id = "runtime"."mediaserver_library_fills".connection_id)',

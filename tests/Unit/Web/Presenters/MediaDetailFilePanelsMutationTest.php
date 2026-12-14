@@ -37,7 +37,7 @@ final class MediaDetailFilePanelsMutationTest extends TestCase
         self::assertSame([
             ['label' => 'Format', 'value' => 'Matroska, version 4'],
             ['label' => 'Tracks', 'value' => '2 video, 1 audio, 1 subtitle'],
-            ['label' => 'Duration', 'value' => '1h 1m 2s'],
+            ['label' => 'Duration', 'value' => '1h 01m 2s'],
             ['label' => 'Title', 'value' => 'Title'],
             ['label' => 'Muxed with', 'value' => 'Mux'],
             ['label' => 'Muxing library', 'value' => 'Library'],
@@ -61,7 +61,7 @@ final class MediaDetailFilePanelsMutationTest extends TestCase
         yield 'below half second' => [0.49, ''];
         yield 'half second' => [0.5, '1s'];
         yield 'minute carry' => [59.5, '1m 0s'];
-        yield 'whole hour' => [3600.0, '1h 0m 0s'];
+        yield 'whole hour' => [3600.0, '1h 00m 0s'];
     }
 
     /** Bitrate facts select units at the megabit boundary. */

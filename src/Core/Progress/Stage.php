@@ -6,6 +6,7 @@ namespace App\Core\Progress;
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\RowCast;
 
 /**
@@ -71,26 +72,7 @@ final readonly class Stage
             return '';
         }
 
-        return self::durationLabel($this->elapsedMs);
-    }
-
-    /** Formats a duration consistently with the task monitor. */
-    public static function durationLabel(int $elapsedMs): string
-    {
-        $seconds = intdiv(max(0, $elapsedMs), 1000);
-        if ($seconds < 1) {
-            return '<1s';
-        }
-        if ($seconds < 60) {
-            return $seconds . 's';
-        }
-        if ($seconds < 3600) {
-            return intdiv($seconds, 60) . 'm ' . ($seconds % 60) . 's';
-        }
-
-        // Minutes past the hour are zero-padded. At this length the figure is compared
-        // between rows, and "1h 4m" next to "1h 12m" misreads at a glance.
-        return intdiv($seconds, 3600) . 'h ' . str_pad((string) (intdiv($seconds, 60) % 60), 2, '0', STR_PAD_LEFT) . 'm';
+        return DurationFormatter::elapsedMs($this->elapsedMs);
     }
 
     /**

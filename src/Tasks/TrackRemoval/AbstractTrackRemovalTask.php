@@ -14,6 +14,7 @@ use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\TrackRemovalWriter;
@@ -127,7 +128,7 @@ abstract class AbstractTrackRemovalTask extends AbstractBatchProcessor
         if ($selection->removed === []) {
             return ItemResult::unchanged($this->skipWithNotice(TaskSkip::of(self::NO_MATCH, kind: $kind), $selection));
         }
-        if (!in_array(strtolower($taskRunFile->getExtension()), ['mkv', 'mp4', 'm4v', 'mov'], true)) {
+        if (!VideoContainers::has(VideoContainers::REWRITE_TRACKS, $taskRunFile->getExtension())) {
             return ItemResult::skipped(TaskSkip::of(self::OTHER_CONTAINER, tracks: ucfirst($kind) . ' tracks'));
         }
         $sources = [];

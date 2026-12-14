@@ -233,7 +233,7 @@ final readonly class MatchesOverviewModel
     {
         foreach ($ordered as [$count, [$one, $many], $opens]) {
             if ($count > 0) {
-                return [$count === 1 ? $one : $many, $opens];
+                return [CountFormatter::noun($count, $one, $many), $opens];
             }
         }
 

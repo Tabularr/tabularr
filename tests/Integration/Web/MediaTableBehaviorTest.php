@@ -35,7 +35,11 @@ use App\Kernel\Definitions\RealtimeDefinitions;
 use App\Kernel\Definitions\TasksDefinitions;
 use App\Kernel\Definitions\UpdatesDefinitions;
 use App\Kernel\Definitions\WebDefinitions;
+use App\Library\Artwork\ArtworkSourceRepository;
 use App\Library\Artwork\CachedTitleArtwork;
+use App\Library\Artwork\ProviderArtworkSources;
+use App\Library\Artwork\TitleArtworkFactsReader;
+use App\Library\Artwork\TitleSourceOrder;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Services\LibraryConfigSyncService;
 use App\MediaTable\Presets\MediaControlRegistry;
@@ -51,6 +55,7 @@ use App\Web\Services\MediaTableContextResolver;
 use App\Web\Services\MediaTableService;
 use App\Web\Services\MediaViewCsvRows;
 use App\Web\Services\SelectionTrashResolver;
+use App\Web\Services\TitleArtworkUrls;
 use App\Web\Services\TitleCards;
 use App\Web\Services\WebRuntimeBootstrapper;
 use DI\Container;
@@ -1713,8 +1718,8 @@ final class MediaTableBehaviorTest extends TestCase
         self::assertSame(['', ''], $poster());
 
         $this->insert("INSERT INTO connections (config_key, type, name, created_at, updated_at) VALUES ('tmdb-test', 'tmdb', 'TMDB', ?, ?)", ['2026-01-01', '2026-01-01']);
-        $this->insert('INSERT INTO metadataprovider_titles (connection_id, media_title_id, service, provider_id, match_kind, poster_path, fetched_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-            $this->db->lastInsertRowID(), $ids['nested'], 'tmdb', '7', 'search', '/p.jpg', '2026-01-01 00:00:00', '2026-01-01', '2026-01-01',
+        $this->insert('INSERT INTO metadataprovider_titles (connection_id, media_title_id, service, provider_id, match_kind, poster_path, artwork_flags, fetched_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+            $this->db->lastInsertRowID(), $ids['nested'], 'tmdb', '7', 'search', '/p.jpg', 1, '2026-01-01 00:00:00', '2026-01-01', '2026-01-01',
         ]);
         self::assertSame(['', ''], $poster(), 'A provider no connection can use holds no poster to show.');
 
@@ -1722,12 +1727,13 @@ final class MediaTableBehaviorTest extends TestCase
         $connection = new Connection('tmdb-test', 'TMDB', 'tmdb', true, 'api.example', 443, true, '', 'a key of a test', '');
         $registry = self::createStub(ConnectionRegistry::class);
         $registry->method('getConnection')->willReturnCallback(static fn(string $key): ?Connection => $key === 'tmdb-test' ? $connection : null);
+        $sources = $this->service(ArtworkSourceRepository::class);
+        $order = $this->service(TitleSourceOrder::class);
+        $providers = new ProviderArtworkSources($sources, $registry, $order);
         $titles = new TitleCards(
             $this->service(TitleCardRepository::class),
             $this->service(LibraryRepository::class),
-            $registry,
-            $this->service(ArtworkProxyUrlBuilder::class),
-            $this->service(CachedTitleArtwork::class),
+            new TitleArtworkUrls($this->service(ArtworkProxyUrlBuilder::class), new TitleArtworkFactsReader($sources, $providers, $order), $sources, $providers, $this->service(CachedTitleArtwork::class)),
             $this->service(TitleSortValues::class),
             $this->service(ResultHandler::class),
         );

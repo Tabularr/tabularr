@@ -79,6 +79,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A time past an hour reads the same everywhere.** The Task Dashboard, a running task's
+  card, and the runtime of a movie or an episode write the minutes after an hour with two digits,
+  as "1h 05m", as the Task Monitor already did. A position in a file that Check Browser Stream
+  Skips, Check Keyframe Gaps, or the subtitle preview names reads as a player shows it, "0:21"
+  rather than "0:00:21", and the runtime in a chat notification reads "1h 35m" rather than
+  "95 min". The length of a file in its details reads "1h 02m 3s", the time a task run took at
+  the end of its log reads "2m 5s" rather than "2.08 mins", and how far Sync to Audio moves the
+  lines reads as New Subtitles says it, "1 minute" rather than "60 seconds".
+
 - **Tasks — A task does only what its name says unless you turn more on.** The option that does
   more sits in the Advanced section of the task's options and is off: Copy Flagged to Trash of
   Check Actual Subtitle Language, Clean Subtitles After Conversion of Convert Embedded ASS to SRT and
@@ -165,6 +174,35 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A refusal in Edit Subtitles names every container its task takes.** Edit Subtitles said
+  Edit Tracks changes MKV and MP4 files only, and that an embedded track's video must be MKV or MP4,
+  while Edit Tracks also changes M4V files and the other track tasks also rewrite M4V and MOV files.
+  Each refusal now names the containers its task takes.
+
+- **Tasks — Edit Tracks' description names M4V files.** The Run Task list said Edit Tracks changes
+  MKV and MP4 files, while it also changes M4V files.
+
+- **UI — A New Subtitles row promises a clean only where Clean runs.** An SSA subtitle's row
+  said how many advertisements Clean in Edit Subtitles removes, while Clean takes SRT and ASS
+  subtitles only, so it now says the cleaner was not run on the SSA subtitle, and a row that names
+  a format the cleaner does not take names the subtitle's own format rather than WebVTT.
+
+- **UI — Posters show on every page when TMDB or TheTVDB holds them.** On an install whose
+  only artwork came from TMDB or TheTVDB, every poster on the Metadata Matches lists was a broken
+  image, while the Posters view and the title page showed the same posters. Every page that shows
+  a title's poster, banner, or backdrop, a season's poster, or an episode's still now takes it from
+  the same place, so it shows the image of Plex, Jellyfin, Emby, Sonarr, or Radarr where one holds
+  it and the image of TMDB or TheTVDB where none does. A series Sonarr holds without a poster, and
+  a title whose Plex does not answer, show the image of TMDB or TheTVDB too. The library band's
+  backdrop can be a title whose only wide image comes from TMDB or TheTVDB, from the first look
+  after the update, because each library's statistics are computed again then. The Posters view also
+  reads its posters in a fixed number of database reads whatever the number of titles, rather
+  than several for each title.
+- **UI — A picture that did not load because its source did not answer shows again an hour
+  later.** When Plex, Jellyfin, Emby, Sonarr, Radarr, TMDB, or TheTVDB did not answer the first time
+  Tabularr asked it for a title's poster, banner, or backdrop, a season's poster, or an episode's
+  still, the picture stayed empty for six hours, even after the source answered again. Tabularr now
+  asks again an hour later.
 - **Library — A library scan removes the files an upload left when Tabularr stopped during it.**
   An upload writes each file into the hidden `.tmp` folder of the destination first, and when the
   server or the upload's task stopped before the upload finished, those files stayed there, as

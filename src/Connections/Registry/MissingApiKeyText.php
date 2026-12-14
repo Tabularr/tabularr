@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 
 /**
@@ -39,6 +40,6 @@ final class MissingApiKeyText
             $connections,
         );
 
-        return (count($names) === 1 ? 'the connection ' : 'the connections ') . ListWords::joined($names);
+        return CountFormatter::noun(count($names), 'the connection ', 'the connections ') . ListWords::joined($names);
     }
 }

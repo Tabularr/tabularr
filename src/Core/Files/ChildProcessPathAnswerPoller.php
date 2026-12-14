@@ -7,7 +7,7 @@ namespace App\Core\Files;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 
 /**
@@ -156,7 +156,7 @@ final class ChildProcessPathAnswerPoller implements PathAnswerPoller
             'The process that asks whether %s %s did not start within %s, so this pass did not check %s.',
             ListWords::firstAndMore(array_map('strval', array_keys($ended))),
             count($ended) === 1 ? 'answers' : 'answer',
-            DurationWords::measured($this->startSeconds),
+            DurationFormatter::measuredWords($this->startSeconds),
             count($ended) === 1 ? 'it' : 'them',
         ), LogCategory::forClass(self::class));
 

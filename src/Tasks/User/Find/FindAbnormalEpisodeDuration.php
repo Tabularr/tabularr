@@ -16,6 +16,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -306,7 +307,7 @@ class FindAbnormalEpisodeDuration extends AbstractBatchProcessor
                 . $this->displayUtils->colorReset(),
             );
             $this->logger->info(
-                'The file has a bitrate of ' . BitrateFormatter::formatKilobits($bitrate) . ', a size of ' . $this->byteFormatter->formatMegabytes($filesize) . ', and a duration of ' . (int) ($duration / 60) . ' min.',
+                'The file has a bitrate of ' . BitrateFormatter::formatKilobits($bitrate) . ', a size of ' . $this->byteFormatter->formatMegabytes($filesize) . ', and a duration of ' . DurationFormatter::words((int) round($duration)) . '.',
             );
             $this->logger->verbose(
                 str_pad('Average:', 10)
@@ -314,7 +315,7 @@ class FindAbnormalEpisodeDuration extends AbstractBatchProcessor
                 . str_pad('Average:', 10)
                 . str_pad($this->byteFormatter->formatMegabytes($averageFilesize), 15)
                 . str_pad('Average:', 10)
-                . str_pad((int) ($averageDuration / 60) . ' mins', 15),
+                . str_pad(DurationFormatter::runtime($averageDuration), 15),
             );
             return Result::successWithObject(ProcessOutcome::matched()->withReport($report), 'Abnormal duration.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }

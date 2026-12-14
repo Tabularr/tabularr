@@ -84,7 +84,7 @@ $id = Cast::toString($pagination['id'] ?? 'pagination');
 $ariaLabel = Cast::toString($pagination['ariaLabel'] ?? 'Pages');
 $itemSingular = Cast::toString($pagination['itemSingular'] ?? 'item');
 $itemPlural = Cast::toString($pagination['itemPlural'] ?? $itemSingular . 's');
-$itemLabel = $total === 1 ? $itemSingular : $itemPlural;
+$itemLabel = CountFormatter::noun($total, $itemSingular, $itemPlural);
 $pageSizeName = Cast::toString($pagination['pageSizeName'] ?? 'per_page');
 $pageSizeComboId = Cast::toString($pagination['pageSizeComboId'] ?? $id . '-page-size');
 $pageSizeOptions = is_array($pagination['pageSizeOptions'] ?? null) ? $pagination['pageSizeOptions'] : [];

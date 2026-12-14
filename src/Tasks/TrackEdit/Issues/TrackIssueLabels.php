@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackEdit\Issues;
 
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
 use App\Tasks\TrackEdit\StreamKind;
@@ -84,7 +85,7 @@ final readonly class TrackIssueLabels
             StreamKind::Audio => 'audio track',
             StreamKind::Text => 'subtitle',
         };
-        return $count === 1 ? $noun : $noun . 's';
+        return CountFormatter::noun($count, $noun, $noun . 's');
     }
 
     private static function letter(StreamKind $kind): string

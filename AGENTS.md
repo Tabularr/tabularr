@@ -9,7 +9,7 @@ edge cases in matching sections.
 
 The engineering standards (architecture, Result pattern, SQL, Mercure, DI, testing) live in
 [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md), are binding, and are enforced by
-72 custom PHPStan rules. `PhpstanRuleInventoryTest` keeps that count, the registrations and
+78 custom PHPStan rules. `PhpstanRuleInventoryTest` keeps that count, the registrations and
 the doc's rules index in step, and this sentence with them.
 
 Before writing code, read that document's opening rules. Its table
@@ -236,9 +236,9 @@ full.
   not callable in `App\` outside a reasoned allowlist.
   ([docs/FILE_TRANSFER.md](docs/FILE_TRANSFER.md))
 - Single authorities own the data root, paths, dates, real-time, connections, media kinds,
-  video resolutions, versions and settings. `AppDataRoot`, `PathNormalizer`, `DateFormatter`,
-  `MercureTopics`, `ConnectionRegistry`, `MediaKind`, `VideoResolution` and `AppVersion` are
-  never hand-rolled, and nothing
+  video resolutions, title artwork addresses, versions and settings. `AppDataRoot`,
+  `PathNormalizer`, `DateFormatter`, `MercureTopics`, `ConnectionRegistry`, `MediaKind`,
+  `VideoResolution`, `TitleArtworkUrls` and `AppVersion` are never hand-rolled, and nothing
   re-reads `getenv('MERCURE_*')` or its siblings. Every setting is
   declared in `App\Config\SettingsRegistry` with one store, and is read through
   `Config::setting*()` without an inline default. See CODING_STANDARDS "Settings storage —

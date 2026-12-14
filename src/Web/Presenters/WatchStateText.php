@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\DurationFormatter;
 use App\MediaServer\WatchHistory\WatchRestoreAction;
 use App\MediaServer\WatchHistory\WatchRestoreLine;
 use App\MediaServer\WatchHistory\WatchState;
@@ -80,12 +81,7 @@ final class WatchStateText
 
     private static function time(int $milliseconds): string
     {
-        $seconds = intdiv($milliseconds, 1000);
-        $hours = intdiv($seconds, 3600);
-
-        return $hours > 0
-            ? sprintf('%d:%02d:%02d', $hours, intdiv($seconds, 60) % 60, $seconds % 60)
-            : sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60);
+        return DurationFormatter::position($milliseconds / 1000);
     }
 
     private static function rating(float $rating): string

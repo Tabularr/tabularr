@@ -16,6 +16,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaInfo\StillImageFormat;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\TrackRemovalWriter;
@@ -73,7 +74,7 @@ class RemoveImageTracks extends AbstractBatchProcessor
      *
      * @var list<string>
      */
-    private const array CONTAINERS = ['mkv', 'mp4', 'm4v', 'mov'];
+    private const array CONTAINERS = VideoContainers::REWRITE_TRACKS;
 
     #[SkipReason(when: 'The file is in a container the task cannot rewrite, such as AVI, WebM, or an audio file.', blocked: true)]
     private const string OTHER_CONTAINER = 'Image tracks are removed from MKV, MP4, M4V, and MOV files only';

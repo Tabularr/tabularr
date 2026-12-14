@@ -43,7 +43,7 @@ final readonly class MovedTitleRow
             CountFormatter::withNoun($this->pair->newFiles, 'file at the new folder', 'files at the new folder'),
         ];
         if ($this->pair->tags !== []) {
-            $facts[] = (count($this->pair->tags) === 1 ? 'Tag ' : 'Tags ') . implode(', ', $this->pair->tags);
+            $facts[] = CountFormatter::noun(count($this->pair->tags), 'Tag ', 'Tags ') . implode(', ', $this->pair->tags);
         }
         foreach ($this->pair->managers as $service) {
             $facts[] = ConnectionTypeCatalog::label($service);

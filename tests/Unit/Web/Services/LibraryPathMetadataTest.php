@@ -276,15 +276,15 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
         $plan = $this->metadata()->plan(self::path(), self::path('themoviedb', language: 'ja-JP'));
         self::assertNotNull($plan);
         $cache = new ArtworkCacheStore($this->config(), $this->logger);
-        $cache->storeImage('v3_1_poster', new CoverImage('x', 'image/jpeg'));
-        $cache->storeImage('v3_4_poster', new CoverImage('x', 'image/jpeg'));
+        $cache->storeImage('v4_1_poster', new CoverImage('x', 'image/jpeg'));
+        $cache->storeImage('v4_4_poster', new CoverImage('x', 'image/jpeg'));
 
         self::assertEquals(new LibraryPathMetadataSaved(['TMDB is asked again in the background.']), $this->metadata()->saved($plan));
 
         self::assertSame([['media_title_id' => 1, 'connection_id' => 3]], $this->rows('SELECT media_title_id, connection_id FROM "runtime"."metadataprovider_owed_fetches"'));
         self::assertSame([null, 'fetch-owed-themoviedb'], array_map(static fn(array $task): mixed => $task['scan_gates'] ?? null, $this->launched), 'The merge of every title, then the pass.');
-        self::assertNull($cache->read('v3_1_poster'));
-        self::assertNotNull($cache->read('v3_4_poster'));
+        self::assertNull($cache->read('v4_1_poster'));
+        self::assertNotNull($cache->read('v4_4_poster'));
     }
 
     public function testASaveThatChangesNothingQueuesNothing(): void

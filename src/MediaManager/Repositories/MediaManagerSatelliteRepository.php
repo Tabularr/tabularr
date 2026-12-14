@@ -7,6 +7,7 @@ namespace App\MediaManager\Repositories;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
@@ -178,14 +179,14 @@ class MediaManagerSatelliteRepository
     /** @return Result<list<MediaManagerPathConnection>> */
     private function loadLibraryPathConnections(): Result
     {
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             'SELECT lp.path, lp.media_type,
                     s.id, s.config_key, s.name, s.type, s.address, s.port, s.ssl, s.base_url, s.api_key
              FROM library_paths lp
              INNER JOIN libraries l ON l.id = lp.library_id AND l.kind = :kind
-             INNER JOIN connections s ON s.id = lp.media_manager_connection_id AND s.deleted_at IS NULL AND s.enabled = 1
+             INNER JOIN connections s ON s.id = lp.media_manager_connection_id AND ' . ConnectionInUseSql::canBeAskedRow('s') . '
              WHERE lp.deleted_at IS NULL
-               AND s.api_key != \'\'
              ORDER BY length(lp.path) DESC',
             [':kind' => [LibraryKind::Library->value, SQLITE3_TEXT]],
             'getLibraryPathConnections',

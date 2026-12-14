@@ -7,6 +7,7 @@ namespace App\MetadataProvider\NextEpisode;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\EpisodeCode;
 use App\Library\Identity\ChangedRows;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\EpisodeOrder;
@@ -167,6 +168,6 @@ class NextEpisodeUpkeep
 
     private static function spelled(int $season, int $number): string
     {
-        return sprintf('S%02dE%02d', $season, $number);
+        return EpisodeCode::episode($season, $number);
     }
 }

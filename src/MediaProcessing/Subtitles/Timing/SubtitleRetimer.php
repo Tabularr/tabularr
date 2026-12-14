@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Timing;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\MediaProcessing\Subtitles\CueTime;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 
 /**
  * Rewrites the cue times of an SRT, WebVTT, ASS or SSA text by a {@see SubtitleSyncChange}
@@ -76,7 +77,7 @@ final class SubtitleRetimer
     /** Whether this retimes a file of this extension. */
     public static function canRetime(string $extension): bool
     {
-        return in_array(strtolower(ltrim($extension, '.')), ['srt', 'vtt', 'ass', 'ssa'], true);
+        return SubtitleFormat::fromExtension($extension)->canRetime();
     }
 
     /**

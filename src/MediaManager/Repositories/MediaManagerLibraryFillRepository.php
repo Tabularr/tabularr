@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaManager\Repositories;
 
 use App\Config\Model\LibraryKind;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -26,10 +27,14 @@ use App\MediaManager\MediaManagerLibraryBindingSql;
  */
 class MediaManagerLibraryFillRepository
 {
-    private const string SERVED = 'FROM library_paths lp
-          JOIN libraries l ON l.id = lp.library_id AND l.deleted_at IS NULL AND l.kind = :kind
-          JOIN connections c ON c.id = lp.media_manager_connection_id AND c.deleted_at IS NULL AND c.enabled = 1 AND c.api_key <> \'\'
-         WHERE lp.deleted_at IS NULL';
+    /** The pairs of a library and a media manager that serves it, as the FROM and WHERE clauses of a read. */
+    private static function served(): string
+    {
+        return 'FROM library_paths lp
+              JOIN libraries l ON l.id = lp.library_id AND l.deleted_at IS NULL AND l.kind = :kind
+              JOIN connections c ON c.id = lp.media_manager_connection_id AND ' . ConnectionInUseSql::canBeAskedRow('c') . '
+             WHERE lp.deleted_at IS NULL';
+    }
 
     private readonly SqliteStatementRunner $sqliteStatementRunner;
 
@@ -56,8 +61,8 @@ class MediaManagerLibraryFillRepository
         // It carries `/* bulk-read-allow */` because it returns one row per library and media
         // manager bound to it, a few dozen on the reference library.
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            /* sql-identifier: SERVED is a literal of this class */
-            'SELECT /* bulk-read-allow */ DISTINCT lp.library_id, lp.media_manager_connection_id AS connection_id, c.config_key, c.type, l.config_key AS library_key ' . self::SERVED
+            /* sql-identifier: served() gives literal SQL and the authority's static condition */
+            'SELECT /* bulk-read-allow */ DISTINCT lp.library_id, lp.media_manager_connection_id AS connection_id, c.config_key, c.type, l.config_key AS library_key ' . self::served()
             . ' ORDER BY connection_id, lp.library_id',
             [':kind' => [LibraryKind::Library->value, SQLITE3_TEXT]],
             'servedLibraries',
@@ -91,8 +96,8 @@ class MediaManagerLibraryFillRepository
         // It carries `/* bulk-read-allow */` because it returns one row per library and media
         // manager bound to it.
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            /* sql-identifier: SERVED is a literal of this class */
-            'SELECT /* bulk-read-allow */ DISTINCT lp.library_id, lp.media_manager_connection_id AS connection_id ' . self::SERVED . '
+            /* sql-identifier: served() gives literal SQL and the authority's static condition */
+            'SELECT /* bulk-read-allow */ DISTINCT lp.library_id, lp.media_manager_connection_id AS connection_id ' . self::served() . '
                 AND NOT EXISTS (SELECT 1 FROM "runtime"."mediamanager_library_fills" f
                                  WHERE f.library_id = lp.library_id AND f.connection_id = lp.media_manager_connection_id)
                 AND EXISTS (SELECT 1 FROM media_files mf WHERE mf.library_id = lp.library_id AND mf.deleted_at IS NULL)
@@ -162,9 +167,9 @@ class MediaManagerLibraryFillRepository
     public function forgetUnserved(): Result
     {
         return $this->sqliteStatementRunner->execute(
-            /* sql-identifier: SERVED is a literal of this class */
+            /* sql-identifier: served() gives literal SQL and the authority's static condition */
             'DELETE FROM "runtime"."mediamanager_library_fills"
-              WHERE NOT EXISTS (SELECT 1 ' . self::SERVED . '
+              WHERE NOT EXISTS (SELECT 1 ' . self::served() . '
                        AND lp.library_id = "runtime"."mediamanager_library_fills".library_id
                        AND lp.media_manager_connection_id = "runtime"."mediamanager_library_fills".connection_id)',
             [':kind' => [LibraryKind::Library->value, SQLITE3_TEXT]],

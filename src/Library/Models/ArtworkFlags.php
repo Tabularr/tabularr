@@ -152,34 +152,26 @@ final class ArtworkFlags
     }
 
     /**
-     * True only when every present source reports the artwork absent. A missing source is
-     * not a candidate, and a null flag mask stays unknown, which leaves fetch-on-demand in
-     * place.
-     *
-     * @param list<array{present: bool, flags: int|null}> $mediaServers One entry per media server.
+     * Whether a media manager's title row may hold the kind, which is false only when its flags
+     * prove the kind absent. A media manager cannot prove a poster absent, see
+     * {@see SERVARR_UNPROVABLE_ABSENCE}, and an album's fanart is its artist's, so it reads the
+     * artist's bit. A kind no flag describes may always be held.
      */
-    public static function suppressArtworkUrl(
-        string $type,
-        bool $servarrPresent,
-        ?int $servarrFlags,
-        array $mediaServers = [],
-    ): bool {
-        $requiredBits = match ($type) {
-            'poster' => ArtworkFlags::POSTER,
-            'banner' => ArtworkFlags::BANNER,
-            'fanart' => ArtworkFlags::FANART | ArtworkFlags::ARTIST_FANART,
-            default => 0,
-        };
-        if ($requiredBits === 0) {
-            return false;
-        }
+    public static function mediaManagerMayHold(ArtworkKind $kind, ?int $flags, bool $hasArtist): bool
+    {
+        $bit = $kind === ArtworkKind::Fanart && $hasArtist ? self::ARTIST_FANART : $kind->bit();
 
-        foreach ($mediaServers as $source) {
-            if ($source['present'] && ArtworkFlags::has($source['flags'], $requiredBits) !== false) {
-                return false;
-            }
-        }
+        return $bit === null || self::servarrHas($flags, $bit) !== false;
+    }
 
-        return !$servarrPresent || ArtworkFlags::servarrHas($servarrFlags, $requiredBits) === false;
+    /**
+     * Whether a media server's title row may hold the kind, which is false only when the server's
+     * own inventory says it holds none. A kind no flag describes may always be held.
+     */
+    public static function mediaServerMayHold(ArtworkKind $kind, ?int $flags): bool
+    {
+        $bit = $kind->bit();
+
+        return $bit === null || self::has($flags, $bit) !== false;
     }
 }

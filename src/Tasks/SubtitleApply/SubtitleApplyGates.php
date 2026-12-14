@@ -33,7 +33,7 @@ final readonly class SubtitleApplyGates
 {
     public const string IMAGE_BASED = 'Image-based subtitles have no text.';
 
-    public const string TRACK_EDIT_CONTAINER = 'Edit Tracks changes MKV and MP4 files only.';
+    public const string TRACK_EDIT_CONTAINER = 'Edit Tracks changes MKV, MP4, and M4V files only.';
 
     public const string EXTRACT_EXTERNAL = 'Only embedded tracks can be extracted.';
 
@@ -99,12 +99,13 @@ final readonly class SubtitleApplyGates
 
         if ($action === SubtitleApplyAction::Convert) {
             $target = strtolower(Cast::toString($options['target_format'] ?? 'srt'));
-            if (!in_array($target, ['srt', 'ass'], true)) {
+            $targetFormat = SubtitleFormat::fromExtension($target);
+            if (!in_array($targetFormat, [SubtitleFormat::Srt, SubtitleFormat::Ass], true)) {
                 return 'Choose SRT or ASS as the output subtitle format.';
             }
             if ($source->isExternal()) {
                 $input = strtolower(pathinfo($source->path, PATHINFO_EXTENSION));
-                if (!in_array($input . ':' . $target, ['ass:srt', 'vtt:srt', 'srt:ass'], true)) {
+                if (!in_array($targetFormat, SubtitleFormat::fromExtension($input)->convertsTo(), true)) {
                     return match (true) {
                         $input === $target => 'The file is already ' . strtoupper($target) . '.',
                         $target === 'ass' => 'Only an SRT file converts to ASS.',
@@ -236,8 +237,8 @@ final readonly class SubtitleApplyGates
             return self::EMBED_EMBEDDED;
         }
         $extension = strtolower(pathinfo($source->path, PATHINFO_EXTENSION));
-        if (!in_array($extension, EmbedSubtitles::EMBEDDABLE_EXTS, true)) {
-            return $definition->getLabel() . ' works on ' . self::extensionList(EmbedSubtitles::EMBEDDABLE_EXTS) . ' files.';
+        if (!in_array($extension, EmbedSubtitles::embeddableExtensions(), true)) {
+            return $definition->getLabel() . ' works on ' . self::extensionList(EmbedSubtitles::embeddableExtensions()) . ' files.';
         }
         $containers = $this->includedExtensions($definition, $options);
         $container = strtolower(pathinfo($videoPath, PATHINFO_EXTENSION));

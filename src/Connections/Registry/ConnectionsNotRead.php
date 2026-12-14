@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Registry;
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ListWords;
 
@@ -167,7 +168,7 @@ final class ConnectionsNotRead
             '%s %s, so %s.',
             ListWords::joined($names),
             $this->leftOut === [] && $this->accounts === [] && $this->noneAnswered() ? 'did not answer' : 'could not be read',
-            count($names) === 1 ? $one : $many,
+            CountFormatter::noun(count($names), $one, $many),
         );
 
         $reasons = [$this->failed === [] ? '' : $this->failedReasons(), $this->accountReasons(), $this->leftOutSentences(null, null)];
@@ -253,7 +254,7 @@ final class ConnectionsNotRead
         $since = array_map(fn(ConnectionOutage $outage): string => $this->dates->absoluteUnbroken($outage->since), $this->leftOut);
         // What the task did about them comes before the times, because the Task Dashboard shows the
         // first two lines of the message and several times can fill both.
-        $so = $one === null || $many === null ? ' ' : ', so ' . (count($names) === 1 ? $one : $many) . ', ';
+        $so = $one === null || $many === null ? ' ' : ', so ' . CountFormatter::noun(count($names), $one, $many) . ', ';
         if (count($names) === 1) {
             $lead = sprintf('%s was left out%sbecause it has been unavailable since %s.', $names[0], $so, $since[$names[0]]);
         } elseif (count(array_unique($since)) === 1) {

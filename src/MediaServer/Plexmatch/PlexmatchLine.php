@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Plexmatch;
 
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\Json;
 
 /** One episode line: the file, by its path in the series folder, and the episode Plex is told it holds. */
@@ -14,7 +15,7 @@ final readonly class PlexmatchLine
     /** The line as Plex reads it. */
     public function text(): string
     {
-        return sprintf('ep: S%02dE%02d: %s', $this->season, $this->episode, $this->path);
+        return 'ep: ' . EpisodeCode::plexmatch($this->season, $this->episode) . ': ' . $this->path;
     }
 
     /** The season and the number as one comparable value. */

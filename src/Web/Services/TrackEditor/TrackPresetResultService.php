@@ -13,6 +13,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\Tasks\TrackEdit\Compiler\TrackRecipeV2Compiler;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
 use App\Tasks\TrackEdit\TrackFileSnapshot;
@@ -30,7 +31,7 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
  */
 final class TrackPresetResultService
 {
-    private const array CONTAINERS = ['mkv', 'mp4', 'm4v'];
+    private const array CONTAINERS = VideoContainers::EDIT_TRACKS;
 
     public function __construct(
         private readonly MediaFileRepository $mediaFileRepository,

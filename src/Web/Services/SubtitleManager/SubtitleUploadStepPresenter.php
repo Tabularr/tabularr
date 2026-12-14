@@ -12,6 +12,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Naming\SubtitleFileNamer;
 use App\Tasks\SubtitleApply\SubtitleApplyRouting;
@@ -111,7 +112,7 @@ final readonly class SubtitleUploadStepPresenter
                 $type = 'full';
             }
             $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-            $convert = in_array($extension, ['ass', 'ssa', 'vtt'], true);
+            $convert = SubtitleFormat::fromExtension($extension)->convertsToSrtOnUpload();
             $videoStem = pathinfo($video->path, PATHINFO_FILENAME);
             $targetName = SubtitleFileNamer::compose(
                 $videoStem,
