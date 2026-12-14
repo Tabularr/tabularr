@@ -37,6 +37,18 @@ final class TmdbArtworkTest extends TestCase
         }
     }
 
+    /** Write Artwork Files saves a poster and a backdrop at the size TMDB keeps them. */
+    public function testAnOriginalIsTheImageAtTheSizeTmdbKeepsIt(): void
+    {
+        $http = new ScriptedHttpClient([self::image(), self::image()]);
+        $artwork = new TmdbArtwork($http);
+
+        self::assertNotNull($artwork->fetchTitleArt(self::connection(), '/poster.jpg', ArtworkKind::Poster, true));
+        self::assertNotNull($artwork->fetchTitleArt(self::connection(), '/backdrop.jpg', ArtworkKind::Fanart, true));
+
+        self::assertSame(['https://image.tmdb.org/t/p/original/poster.jpg', 'https://image.tmdb.org/t/p/original/backdrop.jpg'], array_column($http->sent, 'url'));
+    }
+
     public function testABannerIsNeverAsked(): void
     {
         $http = new ScriptedHttpClient([]);

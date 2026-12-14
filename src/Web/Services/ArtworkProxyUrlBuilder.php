@@ -15,6 +15,9 @@ final class ArtworkProxyUrlBuilder
     /** The `source` value that asks the metadata providers for the image. */
     public const string PROVIDER_SOURCE = 'provider';
 
+    /** The `source` value that asks for an album's cover from its own folder. */
+    public const string FOLDER_SOURCE = 'folder';
+
     /**
      * @param string $type One of poster|fanart|banner.
      */
@@ -38,6 +41,14 @@ final class ArtworkProxyUrlBuilder
         $url = $this->build($mediaTitleId, $type);
 
         return $url === '' ? '' : $url . '&source=' . self::PROVIDER_SOURCE;
+    }
+
+    /** The URL of an album's cover from its own folder. */
+    public function buildFolder(?int $mediaTitleId): string
+    {
+        $url = $this->build($mediaTitleId, 'poster');
+
+        return $url === '' ? '' : $url . '&source=' . self::FOLDER_SOURCE;
     }
 
     /**

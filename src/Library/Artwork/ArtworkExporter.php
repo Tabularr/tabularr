@@ -29,7 +29,6 @@ use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\FilmFileRole;
 use App\Library\Scanner\FilmFileRoleParser;
 use App\Library\TitleTags\TitleTagPolicyService;
-use App\MediaServer\MediaServerService;
 
 /** Saves one title's original artwork through the library file-transfer boundary. */
 final readonly class ArtworkExporter
@@ -113,7 +112,7 @@ final readonly class ArtworkExporter
                         continue;
                     }
                     $targets = array_map(static fn(string $folder): string => PathNormalizer::join($folder, $options->seasonName($season['number'])), array_values($season['folders']));
-                    $this->exportKind($title['id'], ArtworkKind::Poster, $targets, $options, $dryRun, $prefix, $volumeId, $progress);
+                    $this->exportKind($title['id'], ArtworkKind::Poster, $targets, $options, $dryRun, $prefix, ['volume' => $volumeId, 'number' => $season['number']], $progress);
                 }
             }
         }
@@ -137,11 +136,15 @@ final readonly class ArtworkExporter
         return null;
     }
 
-    /** Fetches one kind once and installs it at every requested basename.
+    /**
+     * Fetches one kind once and installs it at every requested basename.
+     *
      * @param list<string> $targets
+     * @param array{volume: int, number: int}|null $season The season whose poster this is, or null for the title's image.
      */
-    private function exportKind(int $titleId, ArtworkKind $kind, array $targets, ArtworkExportOptions $options, bool $dryRun, string $prefix, ?int $volumeId, ArtworkExportProgress $progress, bool $album = false): void
+    private function exportKind(int $titleId, ArtworkKind $kind, array $targets, ArtworkExportOptions $options, bool $dryRun, string $prefix, ?array $season, ArtworkExportProgress $progress, bool $album = false): void
     {
+        $volumeId = $season['volume'] ?? null;
         if ($targets === []) {
             return;
         }
@@ -167,18 +170,25 @@ final readonly class ArtworkExporter
             return;
         }
         $diagnostics = new ArtworkFetchDiagnostics();
-        $source = $options->source === 'automatic' ? null : $options->source;
-        $resolved = $volumeId === null
-            ? $this->resolver->resolve($titleId, $kind, true, $source, $diagnostics)
-            : $this->resolver->resolveSeason($volumeId, $source, $diagnostics, $titleId, true);
+        $source = $options->source === ArtworkExportOptions::AUTOMATIC ? null : $options->source;
+        $resolved = $this->resolve($titleId, $kind, $source, $season, $diagnostics);
         foreach ($diagnostics->errors as $error) {
             $progress->details[] = ['text' => $prefix . $error, 'action' => 'fact'];
+        }
+        $folderCover = $resolved === null && $album && $source === null ? $this->resolver->folderCover($titleId) : null;
+        if ($folderCover !== null && !$folderCover['embedded']) {
+            // The cover is already an image in the album folder, so writing it again would only copy it.
+            $progress->details[] = ['text' => $prefix . 'Kept the album cover the folder already holds in ' . basename($folderCover['path']), 'action' => 'kept'];
+            return;
+        }
+        if ($folderCover !== null) {
+            $resolved = $this->resolver->resolveFromFolder($titleId);
         }
         if ($resolved === null) {
             $label = match ($kind) {
                 ArtworkKind::Poster => $album ? 'album cover' : ($volumeId === null ? 'poster' : 'season poster'), ArtworkKind::Fanart => 'background', ArtworkKind::Banner => 'banner', ArtworkKind::ClearLogo => 'clear logo', ArtworkKind::SquareArt => 'square art',
             };
-            $message = $source === null ? 'No ' . $label . ' on any source' : ($source === MetadataSource::SERVARR ? 'Media manager' : MediaServerService::tryFrom($source)?->label() ?? $source) . ' has no ' . $label;
+            $message = $source === null ? 'No ' . $label . ' on any source' : ArtworkExportOptions::sourceLabel($source) . ' has no ' . $label;
             $progress->details[] = ['text' => $prefix . $message, 'action' => 'kept'];
             return;
         }
@@ -217,6 +227,30 @@ final readonly class ArtworkExporter
             };
             $progress->details[] = ['text' => $prefix . $verb . basename($path) . ' from ' . $resolved->sourceName . ', ' . $image->width . ' × ' . $image->height . ', ' . $this->bytes->format(strlen($resolved->image->body)), 'action' => $existing === [] ? 'added' : 'changed'];
         }
+    }
+
+    /**
+     * The image of one kind from the source the export names, or with Automatic from the first source
+     * that has it: the media managers and media servers in the title's order, then the metadata
+     * providers in theirs, as the pages show it. An album's cover from its own folder comes after
+     * them, and {@see exportKind()} asks for it.
+     *
+     * @param array{volume: int, number: int}|null $season
+     */
+    private function resolve(int $titleId, ArtworkKind $kind, ?string $source, ?array $season, ArtworkFetchDiagnostics $diagnostics): ?ResolvedArtwork
+    {
+        $provider = $source !== null && ArtworkExportOptions::isProvider($source);
+        $fromSources = $provider ? null : match ($season) {
+            null    => $this->resolver->resolve($titleId, $kind, true, $source, $diagnostics),
+            default => $this->resolver->resolveSeason($season['volume'], $source, $diagnostics, $titleId, true),
+        };
+        if ($fromSources !== null || ($source !== null && !$provider)) {
+            return $fromSources;
+        }
+
+        return $season === null
+            ? $this->resolver->resolveFromProviders($titleId, $kind, $diagnostics, true, $source)
+            : $this->resolver->resolveSeasonFromProviders($titleId, $season['number'], $diagnostics, true, $source);
     }
 
     /**
