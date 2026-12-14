@@ -267,6 +267,23 @@ describe('Edit Options', () => {
         await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-action')).toBe('task-monitor.edit-options'));
     });
 
+    it('puts the focus on Edit Options when the monitor\'s answer is swapped in after the request ends', async () => {
+        await openDryRunOptions('7');
+        ajax.mockImplementation((method, url) => {
+            if (url === '/partials/task-monitor/7') {
+                setTimeout(() => {
+                    document.getElementById('task-log-modal-anchor').innerHTML = `<div id="task-monitor-modal" role="dialog" aria-modal="true">
+                        <div id="task-monitor-footer"><button type="button" data-action="task-monitor.edit-options" data-job-id="7">Edit Options…</button></div></div>`;
+                }, 60);
+            }
+            return Promise.resolve();
+        });
+
+        closeTaskPicker();
+
+        await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-action')).toBe('task-monitor.edit-options'));
+    });
+
     it('launches through the dry run with the form\'s options alone and opens the new run\'s monitor', async () => {
         await openDryRunOptions('7');
         field('crf').value = '28';

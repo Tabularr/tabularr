@@ -9,6 +9,7 @@ import {calloutHtml} from "app/callout";
 import {confirmDialog} from "app/confirm";
 import {emptyLineHtml} from "app/empty-state";
 import {focusedOpener, pushLayer} from "app/escape-layers";
+import {syncModalFocus} from "app/modal-focus";
 import {hasHelpTopic, taskHelpTopic} from "app/help-topics";
 import {ICON_GLYPHS, iconClasses, iconGlyph, iconHtml} from "app/icons";
 import {getFolderPicker, loadFolderPicker} from "app/folder-picker";
@@ -384,18 +385,40 @@ function closeTaskPicker() {
  * @param {boolean} [focusEditOptions]  whether the focus goes to the monitor's Edit Options once it shows
  */
 function openMonitorOf(jobId, focusEditOptions = false) {
-    if (Number(jobId) < 1 || document.getElementById("task-log-modal-anchor") === null || typeof window.htmx === "undefined") {
+    const anchor = document.getElementById("task-log-modal-anchor");
+    if (Number(jobId) < 1 || anchor === null || typeof window.htmx === "undefined") {
         return;
     }
-    const shown = window.htmx.ajax("GET", "/partials/task-monitor/" + encodeURIComponent(String(jobId)), {target: "#task-log-modal-anchor", swap: "innerHTML"});
     if (focusEditOptions) {
-        void Promise.resolve(shown).then(() => requestAnimationFrame(() => {
-            const button = document.querySelector("#task-monitor-footer [data-action='task-monitor.edit-options']");
-            if (button instanceof HTMLElement) {
-                button.focus();
-            }
-        }));
+        focusEditOptionsWhenShown(anchor);
     }
+    window.htmx.ajax("GET", "/partials/task-monitor/" + encodeURIComponent(String(jobId)), {target: "#task-log-modal-anchor", swap: "innerHTML"});
+}
+
+/**
+ * Puts the focus on the monitor's Edit Options once the monitor's answer is swapped in, which
+ * comes after its request ends. The dialog takes the focus as it opens, so the modal stack is
+ * read first and Edit Options takes the focus from the dialog. A monitor that never shows gives
+ * up after ten seconds.
+ * @param {HTMLElement} anchor  the monitor's anchor
+ */
+function focusEditOptionsWhenShown(anchor) {
+    const focus = () => {
+        const button = anchor.querySelector("#task-monitor-footer [data-action='task-monitor.edit-options']");
+        if (!(button instanceof HTMLElement)) {
+            return false;
+        }
+        syncModalFocus();
+        button.focus();
+        return true;
+    };
+    const watch = new MutationObserver(() => {
+        if (focus()) {
+            watch.disconnect();
+        }
+    });
+    watch.observe(anchor, {childList: true, subtree: true});
+    setTimeout(() => watch.disconnect(), 10000);
 }
 
 /**
