@@ -2133,13 +2133,13 @@ async function launchEditedRun(edit, taskKey, options, monitor) {
     const posted = await postLaunch(`/ui/tasks/${encodeURIComponent(String(edit.job_id))}/edit-options`, bodyObj);
     if (posted === null) {
         setActionsStatus("");
-        openMonitorOf(edit.job_id);
+        openMonitorOf(edit.job_id, true);
         return;
     }
     const {response, payload} = posted;
     if (!response.ok || !payload?.ok) {
         reportLaunchFailure(extractErrorMessage(payload, "Failed to queue task."));
-        openMonitorOf(edit.job_id);
+        openMonitorOf(edit.job_id, true);
         return;
     }
     const jobId = Number(payload?.data?.job_id || 0);
@@ -2147,7 +2147,9 @@ async function launchEditedRun(edit, taskKey, options, monitor) {
     const monitorOpens = monitorOpensFor(monitor, jobId);
     const stopped = payload?.data?.stopped_dry_run === true ? ` Dry run #${edit.job_id} stopped.` : "";
     setActionsStatus(monitorOpens && stopped === "" ? "" : `Task queued${jobId > 0 ? " (#" + jobId + ")" : ""}.${stopped}${removalSentence(payload?.data?.removed_tracks)}`, "success", {placement: "stack"});
-    openMonitorOf(monitorOpens ? jobId : edit.job_id);
+    // Run goes back to the dry run's monitor, which Edit Options opened Run Task from, so the
+    // focus goes back to Edit Options, as it does when Run Task closes without a launch.
+    openMonitorOf(monitorOpens ? jobId : edit.job_id, !monitorOpens);
 }
 
 /**

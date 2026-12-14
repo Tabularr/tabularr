@@ -284,13 +284,21 @@ describe('Edit Options', () => {
         expect(ajax).not.toHaveBeenCalledWith('GET', '/partials/task-monitor/7', expect.anything());
     });
 
-    it('goes back to the dry run\'s monitor after Run', async () => {
+    it('goes back to the dry run\'s monitor after Run, with the focus on Edit Options', async () => {
         await openDryRunOptions('7');
+        ajax.mockImplementation((method, url) => {
+            if (url === '/partials/task-monitor/7') {
+                document.getElementById('task-log-modal-anchor').innerHTML = `<div id="task-monitor-footer">
+                    <button type="button" data-action="task-monitor.edit-options" data-job-id="7">Edit Options…</button></div>`;
+            }
+            return Promise.resolve();
+        });
 
         launchPickerTask();
 
         await vi.waitFor(() => expect(ajax).toHaveBeenCalledWith('GET', '/partials/task-monitor/7', {target: '#task-log-modal-anchor', swap: 'innerHTML'}));
         expect(ajax.mock.calls.filter(([, url]) => url === '/partials/task-monitor/7')).toHaveLength(1);
+        await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-action')).toBe('task-monitor.edit-options'));
     });
 
     it('opens the next ordinary Run Task without the dry run', async () => {
