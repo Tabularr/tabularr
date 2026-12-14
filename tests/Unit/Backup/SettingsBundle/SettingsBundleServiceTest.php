@@ -49,9 +49,11 @@ use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\System\BackUpDatabaseSystemTask;
 use App\Tasks\System\SyncTitleTagsSystemTask;
+use App\Tasks\User\Check\CheckSubtitleLanguages;
 use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Manage\AskConnectionsToRescan;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
+use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use App\Web\Repositories\PathNavRepository;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -76,6 +78,9 @@ use Tests\Support\TitleTagConfigurationTransferFixture;
 final class SettingsBundleServiceTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+
+    /** The last format written before seven tasks turned their extra work off by default. */
+    private const int BEFORE_TASK_DEFAULTS = 18;
 
     private SqliteConnection $db;
     private SettingsBundleService $service;
@@ -1006,6 +1011,65 @@ final class SettingsBundleServiceTest extends TestCase
         self::assertSame(2, $summary['task_presets']);
         $descriptions = array_map(static fn(TaskPreset $preset): array => [$preset->presetName, $preset->description], $this->presets());
         self::assertSame([['English first', 'Moves English audio first.'], ['Nightly scan', null]], $descriptions);
+    }
+
+    /**
+     * A settings file written before seven tasks turned their extra work off by default ran that
+     * work wherever it left the option out. Its presets arrive with the option on, and a schedule
+     * or trigger of such a task with no preset arrives with the preset schema step V326 gives one,
+     * which a second import finds and shares. A current file arrives as it is written.
+     */
+    public function testAnOlderBundleKeepsTheExtraWorkOfTheTasksWhoseDefaultsTurnedOff(): void
+    {
+        $check = TaskKeys::of(CheckSubtitleLanguages::class);
+        $fix = TaskKeys::of(FixSubtitleFiles::class);
+        $older = ['version' => self::BEFORE_TASK_DEFAULTS, 'task_presets' => [
+            ['preset_name' => 'Spanish', 'task_key' => $check, 'options' => ['preview_lines' => 3]],
+            ['preset_name' => 'No copies', 'task_key' => $check, 'options' => ['backup_to_trash' => false]],
+        ], 'schedules' => [
+            ['task_key' => $fix] + $this->scheduleRow('Nightly fix'),
+            ['task_key' => $check, 'presets' => [['name' => 'No copies']]] + $this->scheduleRow('Nightly check'),
+        ], 'triggers' => [
+            ['name' => 'Sonarr: Check', 'source' => 'sonarr', 'task_key' => $check, 'presets' => []],
+        ]];
+        $this->import($older);
+        $this->import($older);
+        $this->import(['version' => SettingsBundleService::BUNDLE_VERSION, 'task_presets' => [
+            ['preset_name' => 'Current', 'task_key' => $check, 'options' => ['preview_lines' => 3]],
+        ], 'schedules' => [
+            ['task_key' => $fix] + $this->scheduleRow('Current fix'),
+        ]]);
+
+        $presets = [];
+        foreach ($this->presets() as $preset) {
+            if (in_array($preset->taskKey, [$check, $fix], true) && !$preset->isBuiltIn()) {
+                $presets[$preset->presetName . ' / ' . $preset->taskKey] = [$preset->id, $preset->options];
+            }
+        }
+        ksort($presets);
+        self::assertSame([
+            'Copy Flagged to Trash / ' . $check                => ['backup_to_trash' => true],
+            'Current / ' . $check                              => ['preview_lines' => 3],
+            'No copies / ' . $check                            => ['backup_to_trash' => false],
+            'Spanish / ' . $check                              => ['preview_lines' => 3, 'backup_to_trash' => true],
+            'Subtitle Cleaning and Advertisements / ' . $fix   => ['clean_first' => true, 'remove_advertisements' => true],
+        ], array_map(static fn(array $preset): array => $preset[1], $presets));
+
+        $schedules = [];
+        foreach ($this->schedules() as $schedule) {
+            $schedules[$schedule->scheduleName] = $schedule->presetIds;
+        }
+        self::assertSame([
+            'Current fix'   => [],
+            'Nightly check' => [$presets['No copies / ' . $check][0]],
+            'Nightly fix'   => [$presets['Subtitle Cleaning and Advertisements / ' . $fix][0]],
+        ], array_intersect_key($schedules, array_flip(['Current fix', 'Nightly check', 'Nightly fix'])));
+        $triggers = $this->triggerRepository->listAll();
+        self::assertTrue($triggers->isSuccess());
+        self::assertSame(
+            [['Sonarr: Check', [$presets['Copy Flagged to Trash / ' . $check][0]]]],
+            array_map(static fn(\App\Tasks\Triggers\Trigger $trigger): array => [$trigger->name, $trigger->presetIds], $triggers->getValue()),
+        );
     }
 
     /** A bundle from before the rescan tasks and options were joined keeps what each row asked. */

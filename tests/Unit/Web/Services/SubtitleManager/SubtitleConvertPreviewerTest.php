@@ -14,6 +14,7 @@ use App\Tasks\User\Subtitles\ConvertSubtitles;
 use App\Web\Services\SubtitleManager\SubtitleConvertPreview;
 use App\Web\Services\Subtitles\LocatedSubtitleSource;
 use App\Web\Services\Subtitles\SubtitlePreviewState;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\BuildsSubtitleConvertStep;
 use Tests\Support\Subtitles\BuildsSubtitlePreview;
@@ -83,7 +84,7 @@ final class SubtitleConvertPreviewerTest extends TestCase
     {
         $this->extracted([new EmbeddedTextTrack(6, '777', 'S_TEXT/ASS', EmbeddedTextTrackKind::Text, 't6.ass', 'ass')], ['t6.ass' => self::ASS_WITH_AD]);
 
-        $preview = $this->preview($this->embeddedKey('777'), ['target_format' => 'ass']);
+        $preview = $this->preview($this->embeddedKey('777'), ['target_format' => 'ass', 'clean_subtitle_text' => true]);
 
         self::assertSame(SubtitlePreviewState::Ready, $preview->state);
         self::assertSame('srt', $preview->target, 'An embedded track converts to SRT whatever the external target is.');
@@ -95,11 +96,20 @@ final class SubtitleConvertPreviewerTest extends TestCase
         self::assertStringNotContainsString('opensubtitles', $preview->afterText());
     }
 
-    public function testCleanSubtitleFilesOffLeavesTheConvertedTrackAsItIs(): void
+    /** @return iterable<string, array{array<string, bool>}> */
+    public static function runsThatDoNotClean(): iterable
+    {
+        yield 'Clean Subtitles After Conversion off' => [['clean_subtitle_text' => false]];
+        yield 'the defaults, because cleaning is what the Clean tasks are for' => [[]];
+    }
+
+    /** @param array<string, bool> $options */
+    #[DataProvider('runsThatDoNotClean')]
+    public function testCleanSubtitleFilesOffLeavesTheConvertedTrackAsItIs(array $options): void
     {
         $this->extracted([new EmbeddedTextTrack(6, '777', 'S_TEXT/ASS', EmbeddedTextTrackKind::Text, 't6.ass', 'ass')], ['t6.ass' => self::ASS_WITH_AD]);
 
-        $preview = $this->preview($this->embeddedKey('777'), ['clean_subtitle_text' => false]);
+        $preview = $this->preview($this->embeddedKey('777'), $options);
 
         self::assertNull($preview->cleaned);
         self::assertStringContainsString('opensubtitles', $preview->afterText());

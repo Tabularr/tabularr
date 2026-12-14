@@ -2152,7 +2152,8 @@
                     "label": "Refresh Series in Plex",
                     "type": "checkbox",
                     "description": "Plex scans and refreshes each series after its file is written. When this is off, Plex reads the file at its next scan, and some episodes wait for a refresh.",
-                    "default": true
+                    "default": true,
+                    "folded": true
                 }
             ],
             "run_options": [
@@ -2646,7 +2647,7 @@
         },
         "1a61c5be": {
             "label": "Check Actual Subtitle Language",
-            "description": "Lists subtitles whose text reads as a different language from their tag, and can copy the flagged tracks to the trash.",
+            "description": "Lists subtitles whose text reads as a different language from their tag.",
             "notice": "",
             "category": "check",
             "labels": [
@@ -2770,8 +2771,9 @@
                     "key": "backup_to_trash",
                     "label": "Copy Flagged to Trash",
                     "type": "checkbox",
-                    "description": "Each flagged embedded track is copied to the trash, so it can be read, and no file in a library changes. A dry run copies none.",
-                    "default": true
+                    "description": "Each flagged embedded track is also copied to the trash as a subtitle file of its own, so you can read it. No file in a library changes, and a dry run copies none.",
+                    "default": false,
+                    "folded": true
                 },
                 {
                     "key": "preview_lines",
@@ -3657,7 +3659,7 @@
         },
         "247a092a": {
             "label": "Remove Words from Track Titles",
-            "description": "Chosen keywords are removed from the container and track titles of video files.",
+            "description": "Chosen keywords are removed from the track titles of video files.",
             "notice": "",
             "category": "edit",
             "labels": [
@@ -3736,16 +3738,17 @@
                     "key": "keywords",
                     "label": "Title Keywords to Strip",
                     "type": "tag-input",
-                    "description": "Each of these is removed from the container title and every track title wherever it appears, using a case-insensitive substring match rather than whole words. What is left is trimmed of surrounding spaces, dashes, and slashes. The list starts empty, so a run cleans nothing until you add a keyword.",
+                    "description": "Each of these is removed from every title the run cleans wherever it appears, using a case-insensitive substring match rather than whole words. What is left is trimmed of surrounding spaces, dashes, and slashes. The list starts empty, so a run cleans nothing until you add a keyword.",
                     "default": []
                 },
                 {
                     "key": "clean_container_title",
                     "label": "Clean Container Title",
                     "type": "checkbox",
-                    "description": "The title of the file itself is cleaned.",
-                    "default": true,
-                    "heading": "Titles to Clean"
+                    "description": "The keywords are also removed from the title of the file itself, which a player may show in place of the file name.",
+                    "default": false,
+                    "heading": "Titles to Clean",
+                    "folded": true
                 },
                 {
                     "key": "clean_video_titles",
@@ -4069,9 +4072,13 @@
                     "key": "clean_first",
                     "label": "Subtitle Cleaning",
                     "type": "checkbox",
-                    "description": "Each subtitle is cleaned as Clean Subtitle Files cleans it, before any fix runs. When this is off, no subtitle is cleaned.",
-                    "default": true,
-                    "heading": "Cleaning"
+                    "description": "Each subtitle is also cleaned as Clean Subtitle Files cleans it, before any fix runs, which repairs broken text and, with Advertisements on, removes ads. When this is off, no subtitle is cleaned.",
+                    "default": false,
+                    "heading": "Cleaning",
+                    "names": [
+                        "Advertisements"
+                    ],
+                    "folded": true
                 },
                 {
                     "key": "cleaning_languages",
@@ -4083,18 +4090,20 @@
                         "enm",
                         "und"
                     ],
-                    "heading": "Cleaning"
+                    "heading": "Cleaning",
+                    "folded": true
                 },
                 {
                     "key": "remove_advertisements",
                     "label": "Advertisements",
                     "type": "checkbox",
                     "description": "Cues that hold an ad, such as a subtitle site's address, are removed or flagged, and so are credits when Remove Subtitle Credits is on. When this is off, no cue is removed or flagged, and only the text corrections run.",
-                    "default": true,
+                    "default": false,
                     "heading": "Cleaning",
                     "names": [
                         "Remove Subtitle Credits"
-                    ]
+                    ],
+                    "folded": true
                 },
                 {
                     "key": "fix_music_notes",
@@ -4956,18 +4965,21 @@
                     "name": "Safe Text Normalization",
                     "description": "Only text errors are repaired, such as broken characters, escape codes, and empty brackets, and a cue that held nothing else is removed. No start or end moves, no line is wrapped, and no advertisement or credit is removed, so an MP4 whose subtitles overlap is left as it is.",
                     "changes": {
+                        "clean_first": true,
                         "repair_timing": false,
                         "break_long_lines": false,
                         "merge_overlapping": false,
-                        "remove_advertisements": false,
                         "mp4_overlap_removal": false
                     }
                 },
                 {
                     "key": "standard",
                     "name": "Standard Fix",
-                    "description": "Text errors and plain timing mistakes are repaired, advertisements are removed, and only a row longer than the wrap length is wrapped. No cue is merged, split, or extended, and every credit stays. These are the task defaults.",
-                    "changes": []
+                    "description": "Text errors and plain timing mistakes are repaired, advertisements are removed, and only a row longer than the wrap length is wrapped. No cue is merged, split, or extended, and every credit stays.",
+                    "changes": {
+                        "clean_first": true,
+                        "remove_advertisements": true
+                    }
                 },
                 {
                     "key": "prefer-one-line",
@@ -4976,6 +4988,7 @@
                     "changes": {
                         "score_credits": true,
                         "remove_credits": true,
+                        "clean_first": true,
                         "modify_lines": true,
                         "keep_line_breaks": false,
                         "extend_short_lines": true,
@@ -4990,7 +5003,8 @@
                         "join_short_lines": true,
                         "restyle_text": true,
                         "other_lyric_markers": true,
-                        "wrap_above_chars": 50
+                        "wrap_above_chars": 50,
+                        "remove_advertisements": true
                     }
                 }
             ],
@@ -5406,8 +5420,9 @@
                     "key": "season_folders",
                     "label": "Move to Season Folders",
                     "type": "checkbox",
-                    "description": "A file whose season changes moves to that season's folder.",
-                    "default": true
+                    "description": "A file whose season changes is also moved into that season's folder, where Sonarr and Plex look for it. When this is off, the file is renamed in the folder it is in.",
+                    "default": true,
+                    "folded": true
                 },
                 {
                     "key": "in_part",
@@ -6821,9 +6836,12 @@
                     "key": "clean_first",
                     "label": "Subtitle Cleaning",
                     "type": "checkbox",
-                    "description": "Each subtitle is cleaned as Clean Subtitle Files cleans it, before any fix runs. When this is off, no subtitle is cleaned.",
+                    "description": "Each subtitle is also cleaned as Clean Subtitle Files cleans it, before any fix runs, which repairs broken text and, with Advertisements on, removes ads. When this is off, no subtitle is cleaned.",
                     "default": true,
                     "heading": "Fix Cleaning",
+                    "names": [
+                        "Advertisements"
+                    ],
                     "folded": true
                 },
                 {
@@ -8855,12 +8873,13 @@
                     "key": "clean_subtitle_text",
                     "label": "Clean Subtitles After Conversion",
                     "type": "checkbox",
-                    "description": "Each converted track is cleaned as Clean Subtitle Files cleans a file, and so is every SRT or ASS track of the same video in Track Languages to Convert. A video with no VTT track to convert is left as it is, and Clean Embedded Subtitles is the task that cleans such a video.",
-                    "default": true,
+                    "description": "Each converted track is also cleaned as Clean Subtitle Files cleans a file, which removes ads and repairs broken text, and so is every SRT or ASS track of the same video in Track Languages to Convert. A video with no VTT track to convert is left as it is.",
+                    "default": false,
                     "heading": "Cleaning",
                     "names": [
                         "Track Languages to Convert"
-                    ]
+                    ],
+                    "folded": true
                 },
                 {
                     "key": "cleaning_languages",
@@ -8872,7 +8891,8 @@
                         "enm",
                         "und"
                     ],
-                    "heading": "Cleaning"
+                    "heading": "Cleaning",
+                    "folded": true
                 }
             ],
             "run_options": [
@@ -9947,12 +9967,13 @@
                     "key": "clean_subtitle_text",
                     "label": "Clean Subtitles After Conversion",
                     "type": "checkbox",
-                    "description": "Each converted track is cleaned as Clean Subtitle Files cleans a file, and so is every SRT or ASS track of the same video in Track Languages to Convert. A video with no ASS track to convert is left as it is, and Clean Embedded Subtitles is the task that cleans such a video.",
-                    "default": true,
+                    "description": "Each converted track is also cleaned as Clean Subtitle Files cleans a file, which removes ads and repairs broken text, and so is every SRT or ASS track of the same video in Track Languages to Convert. A video with no ASS track to convert is left as it is.",
+                    "default": false,
                     "heading": "Cleaning",
                     "names": [
                         "Track Languages to Convert"
-                    ]
+                    ],
+                    "folded": true
                 },
                 {
                     "key": "cleaning_languages",
@@ -9964,7 +9985,8 @@
                         "enm",
                         "und"
                     ],
-                    "heading": "Cleaning"
+                    "heading": "Cleaning",
+                    "folded": true
                 }
             ],
             "run_options": [
@@ -11254,7 +11276,8 @@
                     "label": "Refresh Media Servers",
                     "type": "checkbox",
                     "description": "Once the run is over, Plex refreshes each movie and series it wrote for in a library on an NFO agent, and Jellyfin and Emby read the changed folders. A server whose Scan Requests is Off is not asked.",
-                    "default": true
+                    "default": true,
+                    "folded": true
                 },
                 {
                     "key": "write_poster_addresses",
@@ -17079,7 +17102,7 @@
         },
         "d40f1014": {
             "label": "Replace Special Characters in Filenames",
-            "description": "Symbols in filenames are replaced, accented letters become plain ones, and invisible characters are removed.",
+            "description": "Symbols in filenames are replaced, and invisible characters are removed.",
             "notice": "",
             "category": "rename",
             "labels": [
@@ -17122,8 +17145,9 @@
                     "key": "transliterate_accents",
                     "label": "Replace Accented Letters",
                     "type": "checkbox",
-                    "description": "Accented letters become plain ones, so é becomes e and ñ becomes n. When this is off, accented letters stay in the name.",
-                    "default": true
+                    "description": "Accented letters become plain ones too, so é becomes e and ñ becomes n. When this is off, accented letters stay in the name.",
+                    "default": false,
+                    "folded": true
                 },
                 {
                     "key": "extra_characters",
@@ -17457,9 +17481,13 @@
                     "key": "clean_first",
                     "label": "Subtitle Cleaning",
                     "type": "checkbox",
-                    "description": "Each subtitle is cleaned as Clean Subtitle Files cleans it, before any fix runs. When this is off, no subtitle is cleaned.",
-                    "default": true,
-                    "heading": "Cleaning"
+                    "description": "Each subtitle is also cleaned as Clean Subtitle Files cleans it, before any fix runs, which repairs broken text and, with Advertisements on, removes ads. When this is off, no subtitle is cleaned.",
+                    "default": false,
+                    "heading": "Cleaning",
+                    "names": [
+                        "Advertisements"
+                    ],
+                    "folded": true
                 },
                 {
                     "key": "cleaning_languages",
@@ -17471,18 +17499,20 @@
                         "enm",
                         "und"
                     ],
-                    "heading": "Cleaning"
+                    "heading": "Cleaning",
+                    "folded": true
                 },
                 {
                     "key": "remove_advertisements",
                     "label": "Advertisements",
                     "type": "checkbox",
                     "description": "Cues that hold an ad, such as a subtitle site's address, are removed or flagged, and so are credits when Remove Subtitle Credits is on. When this is off, no cue is removed or flagged, and only the text corrections run.",
-                    "default": true,
+                    "default": false,
                     "heading": "Cleaning",
                     "names": [
                         "Remove Subtitle Credits"
-                    ]
+                    ],
+                    "folded": true
                 },
                 {
                     "key": "fix_music_notes",
@@ -18330,17 +18360,20 @@
                     "name": "Safe Text Normalization",
                     "description": "Only text errors are repaired, such as broken characters, escape codes, and empty brackets, and a cue that held nothing else is removed. No start or end moves, no line is wrapped, and no advertisement or credit is removed, so a subtitle from a disc or a streaming service stays as it is.",
                     "changes": {
+                        "clean_first": true,
                         "repair_timing": false,
                         "break_long_lines": false,
-                        "merge_overlapping": false,
-                        "remove_advertisements": false
+                        "merge_overlapping": false
                     }
                 },
                 {
                     "key": "standard",
                     "name": "Standard Fix",
-                    "description": "Text errors and plain timing mistakes are repaired, advertisements are removed, and only a row longer than the wrap length is wrapped. No cue is merged, split, or extended, and every credit stays. These are the task defaults.",
-                    "changes": []
+                    "description": "Text errors and plain timing mistakes are repaired, advertisements are removed, and only a row longer than the wrap length is wrapped. No cue is merged, split, or extended, and every credit stays.",
+                    "changes": {
+                        "clean_first": true,
+                        "remove_advertisements": true
+                    }
                 },
                 {
                     "key": "prefer-one-line",
@@ -18349,6 +18382,7 @@
                     "changes": {
                         "score_credits": true,
                         "remove_credits": true,
+                        "clean_first": true,
                         "modify_lines": true,
                         "keep_line_breaks": false,
                         "extend_short_lines": true,
@@ -18363,7 +18397,8 @@
                         "join_short_lines": true,
                         "restyle_text": true,
                         "other_lyric_markers": true,
-                        "wrap_above_chars": 50
+                        "wrap_above_chars": 50,
+                        "remove_advertisements": true
                     }
                 }
             ],

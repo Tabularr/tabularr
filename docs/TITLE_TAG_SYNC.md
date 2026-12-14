@@ -84,9 +84,8 @@ link to the same tag here. Plex, Jellyfin, and Emby each tag a movie, a series, 
 album, and a music title here is an album, so a media server's link reads and writes the album's
 own label or tag, Plex's type 9 album and Jellyfin's and Emby's MusicAlbum, and never its artist's.
 Two albums of one artist keep their own tags there, unlike Lidarr, which tags only artists, as
-"Save and results" below says. A tag that a Lidarr link also carries is the exception, because
-Lidarr's pull gives the artist's tag to every album of the artist here, so a media server's pushing
-link then sends it to each of those albums there too, as lab guest 1250 showed on 2026-12-13. A media server's music library and its video libraries can be one
+"Save and results" below says, and they keep them when the tag is linked to Lidarr too, as "Lidarr
+and the albums of an artist" below says. A media server's music library and its video libraries can be one
 connection or separate ones, and each connection reaches the albums of the libraries it serves.
 
 A Sonarr, Radarr, or Lidarr link keeps the name its remote tag had when the link was made, in
@@ -112,6 +111,50 @@ one of the reads fails, the albums keep the labels their rows hold and the sync 
 read, so its result says so and the next sync reads the section again rather than skipping it as
 unchanged. A labeled album that the metadata read leaves out keeps its labels too. A Plex connection
 requires an API key in the app even if its server accepts requests without one.
+
+### Lidarr and the albums of an artist
+
+Lidarr tags an artist while a Lidarr title here is an album, so a Lidarr link's pull reads the
+artist's tags on each of its albums. A link of Plex, Jellyfin, or Emby that pulls the same tag reads
+each album by itself. Once an album of the artist carries the tag from such a link, or from a person
+or an Auto Tagging rule here while such a link exists, `tag_mapping_split_artists` remembers the
+artist for the Lidarr link, and the Lidarr link's pull gives the tag to none of that artist's albums
+that such a link has. Each of those albums then carries the tag only where a media server or another
+owner holds it, so two albums of one artist keep different tags while Lidarr holds the tag on the
+artist. An owner here counts before any media server has taken the tag, because Lidarr's push can
+land first, as it does while a media server does not answer, and the tag would otherwise reach every
+album. An artist is not remembered while a media server's link waits to add the tag to an album that
+carries it only through Lidarr, because that album keeps the tag through Lidarr until the add reaches
+the server. The memory goes when Lidarr no longer carries the tag on the artist, when no media server
+link pulls the tag any more, and with the link.
+The media servers pull before Sonarr, Radarr, and Lidarr, so the Lidarr pull reads what they hold now.
+
+The memory is what tells two changes apart that leave the same state behind, the artist holding the
+tag in Lidarr and no album carrying it here: a person took the tag off the last album in a media
+server, and a person added the tag to the artist in Lidarr. Only the first is an artist whose albums
+carried the tag one by one.
+
+The memory also says whether the tag is the artist's own in Lidarr, which it is when the Lidarr
+link's pull had given it to the artist's albums before the artist was remembered. The albums of such
+an artist that no media server link of the tag has keep the tag from Lidarr, because nothing else
+holds them apart from the artist. The albums of an artist whose albums were tagged one by one get
+nothing from Lidarr, because Lidarr holds the tag only for the albums that carry it.
+
+Lidarr's push follows the albums. The artist gets the tag when one of its albums carries it from
+another owner, and loses it only when none of its albums carries it, because a removal takes the tag
+off the artist and so off every album, which `TitleTagMappingScopeSql::artistAlbumCarriesTag()`
+adds to the owed operation.
+
+| What changes | What follows |
+|---|---|
+| A person adds a tag to an artist in Lidarr, and no album of the artist carries it from another owner | Every album of the artist gets it here, and a media server's pushing link sends it to each album there. The next sync finds the servers holding it, remembers the artist, and the albums keep the tag through the servers, so the albums' owners settle at the second sync. The albums no media server has keep it from Lidarr. |
+| A person gives a tag to one album, here or in a media server | Lidarr's push gives it to the artist, the artist is remembered, and no other album of the artist gets it, the albums no media server has included. |
+| A person removes the tag from the last album that carries it, in a media server | The album loses it here, no other album gets it, and Lidarr's push takes it off the artist, which the next pull then forgets. When the tag is the artist's own in Lidarr and an album no media server has keeps it, Lidarr keeps it on the artist. |
+| A person removes the tag from one album in a media server, while another album of the artist carries it | That album loses it here unless another owner holds it on that album, and Lidarr keeps it on the artist. |
+| A person removes the tag from the artist in Lidarr, while a media server holds it on an album | The pull forgets the artist, the albums keep the tag through the media servers, and Lidarr's push gives it back to the artist, as a removal in one app does while another holds the tag. |
+| A tag linked to Lidarr and to no media server that pulls it | Every album of the artist carries it, because Lidarr tags artists. |
+| A person turns off the connection of a media server that holds the albums apart | The albums keep the tags they have, and nothing is queued, because the memory stays until the connection is on again. Only an album of an artist whose tag is Lidarr's own gets the tag from Lidarr while that connection is the one that has it. |
+| A person unlinks the tag's last media server link that pulls it | The pull forgets the artist, every album of the artist gets the tag from Lidarr, as a tag linked only to Lidarr does, and Lidarr keeps it on the artist. |
 
 ## Connection settings
 
@@ -388,7 +431,9 @@ If the rows changed, it writes nothing, including the settings, and returns an u
 preview. A matching confirm saves the settings, applies the rows, pulls assignments for
 the new links, and queues a reconcile scoped to the connection for outbound work. The
 ordinary Automatic run plans and applies the same row types. To review is derived from
-current Review plans, so it has no separate saved queue.
+current Review plans, so it has no separate saved queue. With All chosen, its Connection column names
+each row's connection, because two connections can offer a tag of one name, and with one connection
+chosen the switch names it.
 
 ## Editing an app's tags on one title
 
@@ -440,8 +485,9 @@ any other, so the note of each section, that Save adds the tag to this title and
 for every new link however many older pushes wait.
 
 Lidarr tags artists, while a Lidarr title here is an album. Writes, refreshes, and the mirror
-address the album's artist, so every album of one artist shares its tags. An album row with
-no artist ID has no item to tag. Plex, Jellyfin, and Emby tag the album itself, so a Save there
+address the album's artist, so every album of one artist shares its tags in Lidarr, and its albums
+here share them except where a media server tags them album by album, as "Lidarr and the albums of
+an artist" says. An album row with no artist ID has no item to tag. Plex, Jellyfin, and Emby tag the album itself, so a Save there
 changes this album alone.
 
 | Outcome | Editor behavior |

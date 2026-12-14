@@ -206,7 +206,7 @@ An album's file always holds the MusicBrainz IDs of now, because no player keeps
 
 ### Refresh Media Servers
 
-The option is on by default. Once the run is over, each media server that holds a title the run wrote for reads the new files:
+The option is on by default and sits in the *Advanced* section. Once the run is over, each media server that holds a title the run wrote for reads the new files:
 
 - Plex refreshes the movie or the series, in a library whose agent reads NFO files. A library on another agent is not asked. A series refresh reads the files of its episodes too.
 - Where Plex does not hold the title yet, it scans the title's folder to add it. A movie without a folder of its own shares its folder with other movies, so Plex only looks there for new files, and the other movies stay as they are.

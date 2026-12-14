@@ -196,6 +196,12 @@ if (($rows ?? null) instanceof TagViewPage && $kind === 'app') {
             $switches[] = [$summary?->connection((int) $id)->name ?? 'Connection ' . $id, $count, $openApp === $id, ['app' => $id], true];
         }
     }
+    // The chosen connection keeps its switch once its last row is imported or skipped, so the
+    // list's empty line speaks of that connection while the other connections' rows still wait.
+    $chosen = $openApp !== '' ? $summary?->connection((int) $openApp) : null;
+    if ($chosen !== null && !array_key_exists('app:' . $openApp, $rows->counts)) {
+        $switches[] = [$chosen->name, 0, true, ['app' => $openApp], true];
+    }
 }
 $switchHtml = '';
 if ($switches !== []) {

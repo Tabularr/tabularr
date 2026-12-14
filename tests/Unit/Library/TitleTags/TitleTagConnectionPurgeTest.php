@@ -79,6 +79,7 @@ final class TitleTagConnectionPurgeTest extends TestCase
         self::assertSame(['title-tag-sync:2'], $this->column("SELECT system_key FROM schedules WHERE system_key LIKE 'title-tag-sync:%'"));
         self::assertSame(['mapping:2', 'manual'], $this->column('SELECT source_key FROM media_title_tags ORDER BY source_key DESC'));
         self::assertSame([2], $this->ids('SELECT mapping_id FROM tag_owed_pushes'));
+        self::assertSame([2], $this->ids('SELECT mapping_id FROM tag_mapping_split_artists'));
         self::assertSame(1, $this->scalar('SELECT COUNT(*) FROM tags'));
     }
 
@@ -120,7 +121,7 @@ final class TitleTagConnectionPurgeTest extends TestCase
 
         self::assertTrue($purged->isSuccess(), $purged->getMessage());
         self::assertSame(
-            'Purged the tag sync rows of connection 1: 1 pulled assignments, 1 queued pushes, 1 links, 1 skips, 1 former links, 1 sync settings.',
+            'Purged the tag sync rows of connection 1: 1 pulled assignments, 1 queued pushes, 1 remembered artists, 1 links, 1 skips, 1 former links, 1 sync settings.',
             $purged->getMessage(),
         );
     }
@@ -151,6 +152,8 @@ final class TitleTagConnectionPurgeTest extends TestCase
              VALUES (1, '33', 'unlinked', '{$now}'), (2, '33', 'unlinked', '{$now}')",
             "INSERT INTO tag_former_links (connection_id, remote_name, tag_id, created_at)
              VALUES (1, 'kids-old', 1, '{$now}'), (2, 'kids-old', 1, '{$now}')",
+            "INSERT INTO tag_mapping_split_artists (mapping_id, artist_remote_id, created_at)
+             VALUES (1, '5', '{$now}'), (2, '5', '{$now}')",
         ];
         foreach ($statements as $sql) {
             self::assertTrue($this->db->exec($sql), $this->db->lastErrorMsg());

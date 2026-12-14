@@ -142,6 +142,7 @@ use App\Tasks\Execution\TaskRunOptions;
             'type'        => 'checkbox',
             'label'       => 'Refresh Media Servers',
             'description' => 'Once the run is over, Plex refreshes each movie and series it wrote for in a library on an NFO agent, and Jellyfin and Emby read the changed folders. A server whose Scan Requests is Off is not asked.',
+            'folded'      => true,
         ],
         [
             'key'         => self::OPTION_POSTERS,

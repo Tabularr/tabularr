@@ -392,8 +392,16 @@ final class StripSpecialCharactersTest extends TestCase
 
     // helpers
 
+    /**
+     * The task, with Replace Accented Letters on unless the test gives its own options, because
+     * the names these tests read hold accents as well as symbols.
+     */
     private function task(StringUtils $stringUtils, bool $dryRun, ?SidecarFiles $sidecarFiles = null, ?TaskRunOptions $taskOptions = null): StripSpecialCharacters
     {
+        if ($taskOptions === null) {
+            $taskOptions = new TaskRunOptions();
+            $taskOptions->initialize(['transliterate_accents' => true]);
+        }
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
         $config->method('runOptions')->willReturn($runOptions);
@@ -407,7 +415,7 @@ final class StripSpecialCharactersTest extends TestCase
             $stringUtils,
             $this->presenter(),
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
-            $taskOptions ?? new TaskRunOptions(),
+            $taskOptions,
             FileTransferFactory::renamedNameFitter(),
         );
     }
@@ -483,9 +491,10 @@ final class StripSpecialCharactersTest extends TestCase
         return $captured;
     }
 
-    public function testTheDefaultsReplaceWithAnUnderscoreAndTransliterate(): void
+    /** An accented letter is a letter, not a special character, so the defaults keep it. */
+    public function testTheDefaultsReplaceWithAnUnderscoreAndKeepAccents(): void
     {
-        self::assertSame(['replacement' => '_', 'transliterate' => true, 'extra' => []], $this->argumentsFor([]));
+        self::assertSame(['replacement' => '_', 'transliterate' => false, 'extra' => []], $this->argumentsFor([]));
     }
 
     public function testTheOptionsReachTheStripper(): void

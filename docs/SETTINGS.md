@@ -530,6 +530,14 @@ current seed through `ScheduleSeeder::currentSeedFor()`, as schema step 250 does
 installation's own rows. A days schedule with no start date in the file keeps this
 installation's start date, or counts from the day of the import.
 
+A file older than format 19 comes from before seven tasks turned their extra work off by default,
+and its presets, schedules, and triggers of those tasks did that work wherever they left the option
+out. The import reads them as schema step V326 rewrote the stored rows: each such option a task
+preset leaves out arrives on, through `V326TaskDefaultsMatchTheirNames::options()`, and a schedule
+or trigger of such a task with no preset arrives with the preset the step gives one, holding the old
+defaults under the step's name and description. One already here with that description and those
+options is shared, so a second import adds none. A file of format 19 or later arrives as written.
+
 ### What a file names
 
 A row ID is local to one installation, so no file holds one. A file holds what the row is, and an

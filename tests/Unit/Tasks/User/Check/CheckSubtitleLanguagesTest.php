@@ -372,7 +372,7 @@ final class CheckSubtitleLanguagesTest extends TestCase
     {
         $trash = $this->createTemporaryDirectory('mislabeled-trash');
         $video = $this->file('Movie.mkv');
-        $task = $this->task(tracks: [$this->track(3, 'eng', self::spanish())], trashDir: $trash);
+        $task = $this->task(['backup_to_trash' => true], [$this->track(3, 'eng', self::spanish())], trashDir: $trash);
 
         $item = new TaskRunFile($video);
         $task->processBatch(new BatchContext([$item]));
@@ -383,7 +383,16 @@ final class CheckSubtitleLanguagesTest extends TestCase
         self::assertNotSame([], array_diff(scandir($trash) ?: [], ['.', '..']), 'the copy reached the trash');
     }
 
-    public function testDisablingBackupLeavesTheTrashAndLedgerEmpty(): void
+    /** @return iterable<string, array{array<string, bool>}> */
+    public static function runsThatCopyNothing(): iterable
+    {
+        yield 'Copy Flagged to Trash off' => [['backup_to_trash' => false]];
+        yield 'the defaults, because copying is more than a check' => [[]];
+    }
+
+    /** @param array<string, bool> $options */
+    #[DataProvider('runsThatCopyNothing')]
+    public function testARunThatCopiesNothingLeavesTheTrashAndLedgerEmpty(array $options): void
     {
         $trash = $this->createTemporaryDirectory('mislabeled-disabled-trash');
         $video = $this->file('Movie.mkv');
@@ -391,7 +400,7 @@ final class CheckSubtitleLanguagesTest extends TestCase
         $provider->expects(self::never())->method('getTrashVariantFile')
             ->willReturn(Result::invalidArgumentFailure('Backup is disabled.'));
         $task = $this->task(
-            options: ['backup_to_trash' => false],
+            options: $options,
             tracks: [$this->track(3, 'eng', self::spanish())],
             trashDir: $trash,
             trashPathProvider: $provider,

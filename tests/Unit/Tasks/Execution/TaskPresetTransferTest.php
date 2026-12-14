@@ -26,6 +26,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\TrackEdit\Recipe\V2\TrackCustomRuleParser;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
 use App\Tasks\TrackEdit\TrackLanguageNormalizer;
+use App\Tasks\User\Check\CheckSubtitleLanguages;
 use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -172,7 +173,7 @@ final class TaskPresetTransferTest extends TestCase
 
         self::assertTrue($exported->isSuccess(), $exported->getMessage());
         self::assertSame(
-            '{"format":"task-preset","version":2,"task_key":"f1c7e0a1","task":"Fixture Built-In Task","name":"Wide Lines","description":"Merges lines.","options":{"merge_lines":true,"languages":["en","ja"]}}',
+            '{"format":"task-preset","version":3,"task_key":"f1c7e0a1","task":"Fixture Built-In Task","name":"Wide Lines","description":"Merges lines.","options":{"merge_lines":true,"languages":["en","ja"]}}',
             $exported->getValue(),
         );
     }
@@ -188,6 +189,23 @@ final class TaskPresetTransferTest extends TestCase
 
         self::assertSame([], $preset->problems);
         self::assertSame(['allow_unconfirmed_cuts' => true, 'delay_seconds' => 3, 'include_extensions' => ['mkv'], 'black_min_seconds' => 0.2], $preset->options);
+    }
+
+    /**
+     * A preset written before seven tasks turned their extra work off by default ran with that
+     * work on where it left the option out, so it arrives with the option on, as schema step V326
+     * gave the stored presets. A current preset that leaves it out takes today's default.
+     */
+    public function testAnOlderPresetKeepsTheExtraWorkItLeftToTheOldDefault(): void
+    {
+        $check = TaskKeys::of(CheckSubtitleLanguages::class);
+        $older = $this->read(self::json(['version' => 2, 'task_key' => $check, 'options' => ['preview_lines' => 3]]));
+        $current = $this->read(self::json(['task_key' => $check, 'options' => ['preview_lines' => 3]]));
+        $chosen = $this->read(self::json(['version' => 2, 'task_key' => $check, 'options' => ['backup_to_trash' => false]]));
+
+        self::assertSame(['preview_lines' => 3, 'backup_to_trash' => true], $older->options);
+        self::assertSame(['preview_lines' => 3], $current->options);
+        self::assertSame(['backup_to_trash' => false], $chosen->options, 'A value the older preset holds stays.');
     }
 
     /** A current preset that names an old key is told so, and the key is left out. */
@@ -308,7 +326,7 @@ final class TaskPresetTransferTest extends TestCase
         yield 'not JSON' => ['{"format":', 'The text is not a task preset JSON string.'];
         yield 'a JSON list' => ['[1, 2]', 'The text is not a task preset JSON string.'];
         yield 'another format' => [self::json(['format' => 'column-preset']), 'The JSON is not a task preset, because its format is not "task-preset".'];
-        yield 'a newer version' => [self::json(['version' => 3]), 'A newer version of Tabularr wrote this preset, in format version 3.'];
+        yield 'a newer version' => [self::json(['version' => TaskPresetTransfer::VERSION + 1]), 'A newer version of Tabularr wrote this preset, in format version ' . (TaskPresetTransfer::VERSION + 1) . '.'];
         yield 'no version' => [self::json(['version' => '1']), 'The preset JSON has no format version Tabularr reads.'];
         yield 'an unknown task' => [self::json(['task_key' => 'deadbeef', 'task' => 'Gone Task']), 'Tabularr has no task "Gone Task" with the key "deadbeef".'];
         yield 'no name' => [self::json(['name' => '  ']), 'The preset JSON has no name.'];

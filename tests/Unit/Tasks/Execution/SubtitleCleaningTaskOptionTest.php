@@ -182,8 +182,9 @@ final class SubtitleCleaningTaskOptionTest extends TestCase
             }
             $ads = array_values(array_filter($schema, static fn(array $field): bool => ($field['key'] ?? null) === SubtitleCleaningOptions::ADVERTISEMENTS))[0] ?? [];
             self::assertSame('Advertisements', $ads['label'] ?? null, $class);
-            self::assertArrayNotHasKey('folded', $ads, $class . ' keeps Advertisements in view.');
-            self::assertTrue($definition->getDefaultOptions()[SubtitleCleaningOptions::ADVERTISEMENTS] ?? null, $class);
+            // A fix cleans only when a person turns Subtitle Cleaning on, so its Advertisements is off and in Advanced.
+            self::assertSame($isFix, $ads['folded'] ?? false, $class . ($isFix ? ' folds' : ' keeps') . ' Advertisements ' . ($isFix ? 'into Advanced.' : 'in view.'));
+            self::assertSame(!$isFix, $definition->getDefaultOptions()[SubtitleCleaningOptions::ADVERTISEMENTS] ?? null, $class);
             if ($isFix) {
                 $cleaning = [...$keys, SubtitleCleaningOptions::ADVERTISEMENTS, SubtitleCleaningTaskOption::KEY,
                     ...array_map(static fn(CueTextCorrection $case): string => $case->value, CueTextCorrection::cases())];

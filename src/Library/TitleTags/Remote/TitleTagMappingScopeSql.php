@@ -127,12 +127,35 @@ final class TitleTagMappingScopeSql
     }
 
     /**
+     * Matches when another album of the title's Lidarr artist carries the mapping's tag, whoever
+     * put it there. Lidarr tags the artist, so the artist keeps a tag while one of its albums
+     * carries it. A title of another connection type has no artist on the mapping's connection,
+     * so nothing matches for it.
+     */
+    public static function artistAlbumCarriesTag(string $titleExpression): string
+    {
+        return "EXISTS (
+                    SELECT 1 FROM mediamanager_titles own_album
+                     CROSS JOIN mediamanager_titles other_album
+                        ON other_album.connection_id = own_album.connection_id
+                       AND other_album.artist_remote_id = own_album.artist_remote_id
+                       AND other_album.media_title_id <> own_album.media_title_id
+                     CROSS JOIN media_title_tags other_owner
+                        ON other_owner.media_title_id = other_album.media_title_id AND other_owner.tag_id = m.tag_id
+                     WHERE own_album.media_title_id = {$titleExpression}
+                       AND own_album.connection_id = m.connection_id
+                       AND own_album.artist_remote_id IS NOT NULL)";
+    }
+
+    /**
      * The push a mapping owes for one title: `add`, `remove`, or nothing.
      *
      * An add needs local intent the mapping did not itself import. A remove needs the opposite
      * of intent, and the mapping's own imported row is not that, because a bidirectional
      * mapping treating its own row as no local reason would delete from the remote everything
-     * it had just pulled in. A remove is owed only when no owner asserts the tag.
+     * it had just pulled in. A remove is owed only when no owner asserts the tag, and for a
+     * Lidarr album only when no other album of its artist carries the tag either, because the
+     * remove would take the tag off the artist and so off the album that carries it.
      *
      * Hidden pairs and the in-between case yield NULL, which the caller drops.
      */
@@ -142,7 +165,8 @@ final class TitleTagMappingScopeSql
                     WHEN EXISTS (SELECT 1 FROM tag_mapping_exclusions hidden
                                   WHERE hidden.mapping_id = m.id AND hidden.media_title_id = {$titleExpression}) THEN NULL
                     WHEN " . self::carriesTagFromAnotherOwner($titleExpression) . " THEN 'add'
-                    WHEN NOT " . self::carriesTagFromAnyOwner($titleExpression) . " THEN 'remove'
+                    WHEN NOT " . self::carriesTagFromAnyOwner($titleExpression) . '
+                         AND NOT ' . self::artistAlbumCarriesTag($titleExpression) . " THEN 'remove'
                     ELSE NULL
                 END";
     }

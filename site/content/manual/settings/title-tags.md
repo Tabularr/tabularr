@@ -116,7 +116,7 @@ A tag belongs to one group or none, and *Edit Group* sets the group's *Name*, *C
 
 A link connects a tag here to one tag on one connection, and several connections can link to the same tag. *Pull* copies the linked connection's tag assignments here. *Both Ways* also adds the tag in the linked connection to each of its titles that has it here, whether from you, a rule, or another connection. A connection tag that doesn't exist yet is created along with the first one.
 
-*Link to a tag here* opens from a row waiting for review under a connection, and links that connection tag to a tag you choose. It says so when the connection tag is no longer waiting for review.
+*To review* lists the new tags of every connection whose *Mode* is *Review*, and with *All* chosen, its *Connection* column says which connection each tag comes from. *Link to a tag here* opens from a row waiting for review under a connection, and links that connection tag to a tag you choose. It says so when the connection tag is no longer waiting for review.
 
 *Unlink from* a connection removes the link and the assignments it pulled in. The tag here stays, with its other links. The next sync skips that connection tag until you restore it from the connection's *Skipped* list.
 
@@ -441,6 +441,6 @@ Links added or removed in *Edit Tag* apply at once. *Cancel* closes the dialog b
 
 A tag created in Sonarr, Radarr, or Lidarr is lowercase with dashes, such as `keep-forever`, so its name there can be different from its name here.
 
-Plex, Jellyfin, and Emby tag a music album itself, so two albums of one artist can carry different tags there. Lidarr tags the artist instead, so a tag you give one album there reaches every album of that artist. When a tag is also linked to Lidarr, every album of an artist that has it in Lidarr gets it here, so a link that sends the tag to Plex, Jellyfin, or Emby puts it on each of those albums there too.
+Plex, Jellyfin, and Emby tag a music album itself, so two albums of one artist can carry different tags there. Lidarr tags the artist instead, so a tag you give one album there reaches the artist. When a tag is linked to Lidarr and to Plex, Jellyfin, or Emby, the albums keep their own tags: once you give the tag to one album of an artist, here or in one of those servers, Lidarr's tag on that artist puts it on no other album of the artist. A tag you add to an artist in Lidarr still reaches every album of that artist, here and in the servers. To take a tag off an artist's albums, remove it in Plex, Jellyfin, or Emby, because Lidarr gets it back while an album there carries it.
 
 Jellyfin and Emby keep on each title the spelling a tag was saved with, so Tabularr sends a tag the server has already in the server's own spelling, and a new tag as you typed it. Jellyfin's tags also include the keywords it reads from TMDB, which can run to thousands, so set the connection's *Tags* to *Only Matching* in its [sync settings](#sync-settings) before you set its *Mode* to *Automatic*.

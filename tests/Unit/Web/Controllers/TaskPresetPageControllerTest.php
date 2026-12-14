@@ -229,10 +229,10 @@ final class TaskPresetPageControllerTest extends TestCase
 
     public function testThePreviewOfRefusedJsonSaysWhyAndCannotImport(): void
     {
-        $html = $this->controller()->importPreview(new Request('POST', '/settings/task-presets/import/preview', [], [], ['preset_json' => self::presetJson(['version' => 3])]))->getBody();
+        $html = $this->controller()->importPreview(new Request('POST', '/settings/task-presets/import/preview', [], [], ['preset_json' => self::presetJson(['version' => TaskPresetTransfer::VERSION + 1])]))->getBody();
 
         self::assertStringContainsString('data-import-ready="0"', $html);
-        self::assertStringContainsString('A newer version of Tabularr wrote this preset, in format version 3.', $html);
+        self::assertStringContainsString('A newer version of Tabularr wrote this preset, in format version ' . (TaskPresetTransfer::VERSION + 1) . '.', $html);
     }
 
     public function testAnEmptyTextHasNoPreview(): void

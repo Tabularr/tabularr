@@ -1003,6 +1003,23 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertStringContainsString('hx-get="/partials/tags/view?view=review&amp;q=d&amp;app=2"', $html);
     }
 
+    /**
+     * Once the chosen connection has no row left, its switch stays chosen with 0, and the list says
+     * that no tag of that connection waits, rather than that none waits while another connection's do.
+     */
+    public function testTheChosenConnectionStaysChosenOnceItsLastRowIsImported(): void
+    {
+        self::assertTrue($this->settings->save(1, ['mode' => 'review'])->isSuccess());
+        self::assertTrue($this->settings->save(2, ['mode' => 'review'])->isSuccess());
+
+        $html = $this->reviewPost(['action' => 'import', 'all' => '1', 'view' => 'review', 'app' => '1']);
+
+        self::assertMatchesRegularExpression('/All <span class="ttag-state-count">3<\/span>/', $html);
+        self::assertMatchesRegularExpression('/aria-pressed="true"[^>]*><bdi>Sonarr A<\/bdi> <span class="ttag-state-count">0<\/span>/', $html);
+        self::assertStringContainsString('No tag of <bdi>Sonarr A</bdi> waits for review.', $html);
+        self::assertStringNotContainsString('No connection tag waits for review.', $html);
+    }
+
     public function testLinkToOffersEveryTagAndLinksTheRowToTheChosenOne(): void
     {
         self::assertTrue($this->settings->save(2, ['mode' => 'review'])->isSuccess());

@@ -8,6 +8,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **Tasks — Seven tasks no longer do extra work by default.** A new run of Check Actual Subtitle
+  Language copies no flagged track to the trash, Convert Embedded ASS to SRT and Convert Embedded
+  VTT to SRT clean nothing, Fix Embedded Subtitles and Fix Subtitle Files neither clean nor remove
+  advertisements, Remove Words from Track Titles leaves the title of the file itself, and Replace
+  Special Characters in Filenames keeps accented letters. Your presets, schedules, and triggers of
+  these tasks keep doing what they did, and so do a run waiting in the queue during the update and
+  Retry or Run for Real of a run from before it.
+  A schedule or trigger without a preset gets one that turns the extra work on. A settings file or
+  a preset JSON exported before the update is imported the same way, while one exported after it
+  cannot be imported by an earlier version. A script that starts one of these tasks through the API
+  without naming the option gets the new default.
 - **Processing — Saved language lists at an English default gain `enm`.** The update adds `enm`
   beside `en` to every preset, schedule, and waiting run whose language list was exactly the old
   default of a task that keeps or works on English tracks, Subtitle Languages to Clean of every task
@@ -57,8 +68,10 @@ All notable changes to this project are documented here. The format follows
   you add in Edit Title Tags, and a link's tags now reach the album in Plex, Jellyfin, and Emby, as
   they reach a movie or a series, and a label or tag you give an album there comes back here after
   Sync Title Tags. The album itself carries the tag, so two albums of one artist can carry
-  different tags there, unless the tag is also linked to Lidarr, which tags the artist and so
-  gives the tag to every album of that artist. Edit Title Tags on an album shows a section for
+  different tags there, also when the tag is linked to Lidarr, which tags the artist: once you
+  give the tag to one album of an artist, here or in a server, Lidarr's tag on that artist no
+  longer puts it on the artist's other albums, and a tag you add to an artist in Lidarr still
+  reaches each of its albums. Edit Title Tags on an album shows a section for
   each of those servers, and a connection that serves only a music library, such as a separate
   Plex for music, syncs and counts its albums' tags on the Tags page. When Plex does not answer which albums carry a label,
   the albums keep the tags they have here, and the sync says that a read failed and reads the
@@ -66,6 +79,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — A task does only what its name says unless you turn more on.** The option that does
+  more sits in the Advanced section of the task's options and is off: Copy Flagged to Trash of
+  Check Actual Subtitle Language, Clean Subtitles After Conversion of Convert Embedded ASS to SRT and
+  Convert Embedded VTT to SRT, Subtitle Cleaning and Advertisements of Fix Embedded Subtitles and Fix
+  Subtitle Files, Clean Container Title of Remove Words from Track Titles, and Replace Accented
+  Letters of Replace Special Characters in Filenames. The built-in Fix presets still clean and
+  remove advertisements. Refresh Series in Plex of Write .plexmatch Files, Refresh Media Servers of
+  Write NFO Files, and Move to Season Folders of Rename Files to Episode Order stay on, because the
+  task's main job needs them, and move into the Advanced section too.
 - **Settings — The Naming Formats section of the File Naming page holds every Sonarr and Radarr
   naming format.** It replaces Filename Layouts and holds the Standard, Daily, and Anime episode
   formats, the Series Folder Format, the Season Folder Format, the Standard Movie Format, and the
@@ -177,6 +199,13 @@ All notable changes to this project are documented here. The format follows
   titles got the newly linked tag at once than the line under the section promised, and when one
   Save linked two tags, the second got none. Save now sends each newly linked tag first, to this
   title and up to 500 others, and the waiting changes follow.
+- **Settings — To review on the Tags page says which connection each new tag comes from.** With
+  All chosen, two connections that offer a tag of one name, such as Jellyfin and Emby, showed two
+  rows that read the same, so you could not tell which one Import or Skip acted on. A Connection
+  column now names each row's connection. With one connection chosen, importing or skipping its
+  last row left no connection chosen and said that no connection tag waited while another
+  connection's tags still did; the connection now stays chosen with 0, and the list says that no
+  tag of it waits.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
   title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
   listed the file's old record as skipped and the file again at the end of the list with its
