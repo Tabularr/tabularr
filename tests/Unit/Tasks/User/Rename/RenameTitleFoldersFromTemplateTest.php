@@ -170,7 +170,7 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         $outcome = $batch->getOutcome($file);
         self::assertTrue($outcome?->isFailed());
         self::assertSame('The new folder name is taken', $outcome->report?->summary);
-        self::assertStringContainsString('The library already holds a title at the folder name Show (2020) {tvdb-81189}', $outcome->report->details[0]->text ?? '');
+        self::assertStringContainsString('The library already holds a title at the folder name Show (2020) {tvdb-81189} from a folder that is gone from the disk', $outcome->report->details[0]->text ?? '');
         self::assertDirectoryExists($this->title . '/Season 1');
         self::assertDirectoryDoesNotExist($this->root . '/Show (2020) {tvdb-81189}');
         self::assertSame([], $this->storedMoves);

@@ -268,7 +268,7 @@ class TitleFolderTemplateRename
         }
 
         return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::TargetExists, sprintf(
-            'The library already holds a title at the folder name %s, though no folder has that name on the disk. Scan the library, remove that title with Remove Empty Titles on the Database settings page, and run the task again.',
+            'The library already holds a title at the folder name %s from a folder that is gone from the disk, so the folder keeps its name, because the library could not follow the move.',
             LogText::name(basename($newPath)),
         ));
     }
