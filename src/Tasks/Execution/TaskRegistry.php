@@ -1024,6 +1024,34 @@ class TaskRegistry implements TaskLabels
             fixedTarget: 'every title',
         );
 
+        // Registered before the tasks that conflict with every writer of a connection's rows, so it
+        // waits for them as Rebuild Title Metadata does. It conflicts with Rebuild Title Metadata
+        // too, so the merge a change of a connection's use queues behind it waits until the files
+        // are dated, as it did when one run did both, and the save spawns one worker, not two.
+        $definitions[] = new TaskDefinition(
+            'a37d48ec',
+            \App\Tasks\System\RebuildFileAddedDatesSystemTask::class,
+            'Rebuild File Added Dates',
+            'The files of each media server that was turned on or off, or deleted, take their File Added date again from the media servers in use. Tabularr starts it by itself after such a change, and it asks no media server anything.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long, and the next run goes on from there. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
+            ],
+            ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_REBUILD_FILE_ADDED_DATES_RUN_TIME_LIMIT_SECONDS],
+            'fa-calendar',
+            'system',
+            showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
+            writesFiles: false,
+            schedulable: Schedulable::StartedByTabularr,
+            triggerable: Triggerable::WorksOnAFixedTarget,
+            fixedTarget: 'the files of each media server turned on or off',
+            conflictsWith: self::keysOfClasses($definitions, [\App\Tasks\System\RebuildTitleMetadataSystemTask::class]),
+        );
+
         $definitions[] = new TaskDefinition(
             '15411cb5',
             \App\Tasks\System\SyncTitleTagsSystemTask::class,
@@ -2220,6 +2248,7 @@ class TaskRegistry implements TaskLabels
     {
         $writers = [
             \App\Tasks\System\RebuildTitleMetadataSystemTask::class,
+            \App\Tasks\System\RebuildFileAddedDatesSystemTask::class,
             \App\Tasks\System\SyncTitleTagsSystemTask::class,
             \App\Tasks\System\DatabaseOptimizeSystemTask::class,
             \App\Tasks\System\PruneHistoryAndLogsSystemTask::class,

@@ -10,7 +10,8 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * The run's queue, startup, cancellation or failure state stays visible above its details. A
- * queued scan a running scan takes in says so, from `$intakeLine` and `$intakeJobId`. A run that
+ * queued scan a running scan takes in says so, from `$intakeLine` and `$intakeJobId`, and a queued run
+ * that another run holds back names that run, from `$waitLine`. A run that
  * finished with errors, or finished and still needs attention, shows its whole sentence, because
  * the Task Dashboard row shows it in at most two lines and leaves the rest to this view.
  */
@@ -32,8 +33,10 @@ $stateTitle = match ($stateStatus) {
 };
 $intakeLine = is_string($intakeLine ?? null) ? $intakeLine : '';
 $intakeJobId = is_int($intakeJobId ?? null) ? $intakeJobId : 0;
+$waitLine = is_string($waitLine ?? null) ? $waitLine : '';
 $stateMessage = match (true) {
     $stateStatus === 'queued' && $intakeLine !== '' => ucfirst($intakeLine) . '. Task #' . $intakeJobId . ' walks them before it finishes, and this run then ends.',
+    $stateStatus === 'queued' && $waitLine !== '' => $waitLine,
     default => '',
 };
 $stateMessage = $stateMessage !== '' ? $stateMessage : match ($stateStatus) {

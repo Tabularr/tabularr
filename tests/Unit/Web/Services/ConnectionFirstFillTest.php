@@ -16,6 +16,7 @@ use App\Library\ValueObjects\ScanGates;
 use App\MetadataProvider\ProvidersTurnedOn;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\System\RebuildFileAddedDatesLauncher;
 use App\Web\Services\ConnectionFirstFill;
 use App\Web\Services\LibraryScanService;
 use App\Web\Services\MetadataProviderBackfill;
@@ -80,17 +81,31 @@ final class ConnectionFirstFillTest extends TestCase
 
     /**
      * A save that turned a connection on or off, by Setup, a settings file import, a restore, or the
-     * Connections page, merges the titles it left waiting, in a run of their own, when it closes.
+     * Connections page, queues Rebuild File Added Dates for the files it left waiting and then the
+     * merge of the titles it left waiting, each in a run of its own, when it closes.
      */
-    public function testASaveThatLeftTitlesWaitingMergesThem(): void
+    public function testASaveThatLeftFilesAndTitlesWaitingQueuesTheDatingAndThenTheMerge(): void
     {
         $serving = self::createStub(LibraryConnectionServing::class);
         $serving->method('startServing')->willReturn([]);
+        $order = [];
         $rebuild = $this->createMock(RebuildTitleMetadataTaskLauncher::class);
-        $rebuild->expects(self::exactly(2))->method('launchForTitlesWaiting')->willReturn(Result::successWithArray(['job_id' => 9]));
+        $rebuild->expects(self::exactly(2))->method('launchForTitlesWaiting')->willReturnCallback(static function () use (&$order): Result {
+            $order[] = 'merge';
 
-        $this->firstFill($serving, self::createStub(LibraryRepository::class), self::createStub(TaskHandler::class), $rebuild)->afterSave([]);
-        $this->firstFill($serving, self::createStub(LibraryRepository::class), self::createStub(TaskHandler::class), $rebuild)->mergeTitlesWaiting();
+            return Result::successWithArray(['job_id' => 9]);
+        });
+        $dates = $this->createMock(RebuildFileAddedDatesLauncher::class);
+        $dates->expects(self::exactly(2))->method('launchWhenOwed')->willReturnCallback(static function () use (&$order): Result {
+            $order[] = 'date files';
+
+            return Result::successWithArray(['job_id' => 8]);
+        });
+
+        $this->firstFill($serving, self::createStub(LibraryRepository::class), self::createStub(TaskHandler::class), $rebuild, dates: $dates)->afterSave([]);
+        $this->firstFill($serving, self::createStub(LibraryRepository::class), self::createStub(TaskHandler::class), $rebuild, dates: $dates)->queueConnectionUseRuns();
+
+        self::assertSame(['date files', 'merge', 'date files', 'merge'], $order);
     }
 
     /**
@@ -127,7 +142,7 @@ final class ConnectionFirstFillTest extends TestCase
         self::assertSame([[TaskKeys::scan($preset), $preset, 'auto']], $launches);
     }
 
-    private function firstFill(LibraryConnectionServing $serving, LibraryRepository $repository, TaskHandler $handler, ?RebuildTitleMetadataTaskLauncher $rebuild = null, ?ProvidersTurnedOn $providers = null): ConnectionFirstFill
+    private function firstFill(LibraryConnectionServing $serving, LibraryRepository $repository, TaskHandler $handler, ?RebuildTitleMetadataTaskLauncher $rebuild = null, ?ProvidersTurnedOn $providers = null, ?RebuildFileAddedDatesLauncher $dates = null): ConnectionFirstFill
     {
         $logger = self::createStub(LoggerInterface::class);
         $refresh = self::createStub(LibraryAffinityRefresh::class);
@@ -138,12 +153,17 @@ final class ConnectionFirstFillTest extends TestCase
             $rebuild->method('launchForTitlesWaiting')->willReturn(Result::noOp());
         }
 
+        if ($dates === null) {
+            $dates = self::createStub(RebuildFileAddedDatesLauncher::class);
+            $dates->method('launchWhenOwed')->willReturn(Result::noOp());
+        }
+
         if ($providers === null) {
             $providers = self::createStub(ProvidersTurnedOn::class);
             $providers->method('usable')->willReturn([]);
             $providers->method('oweTurnedOn')->willReturn([]);
         }
 
-        return new ConnectionFirstFill($serving, $scans, new ResultHandler($logger), $logger, $rebuild, $providers, new MetadataProviderBackfill($scans, new ResultHandler($logger)));
+        return new ConnectionFirstFill($serving, $scans, new ResultHandler($logger), $logger, $rebuild, $providers, new MetadataProviderBackfill($scans, new ResultHandler($logger)), $dates);
     }
 }
