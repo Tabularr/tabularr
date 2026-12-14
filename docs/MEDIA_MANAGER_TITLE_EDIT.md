@@ -170,8 +170,8 @@ Access, both linking to the switch.
 ## Why it works this way
 
 - Tags are read only here. A second editor of app tags would have to repeat the rule warnings,
-  the cleanup of other owners, and the hides that Edit Title Tags does, or leave tags the sync
-  puts back.
+  the change here that a removal makes, and the hides that Edit Title Tags does, or leave tags
+  the sync puts back.
 - The path is read only, and Move Title moves the files. Letting Sonarr or Radarr move them
   would bypass `FileTransfer`, the trash, the read-only gate, and the task log, and a path change
   with no move points the app at a folder that does not exist.

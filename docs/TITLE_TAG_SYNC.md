@@ -164,7 +164,7 @@ alone.
 ## Identity and catalog
 
 A tag here is identified by `tags.id`. Its label can change without changing its group,
-assignments, or app links. Each app link identifies one connection and one remote tag. Sonarr,
+the titles it is on for, or its app links. Each app link identifies one connection and one remote tag. Sonarr,
 Radarr, and Lidarr use that connection's numeric tag ID. Plex, Jellyfin, and Emby use the tag's
 name without case. One remote tag can have one link on a connection, and several connections can
 link to the same tag here. Plex, Jellyfin, and Emby each tag a movie, a series, and a music
@@ -234,15 +234,15 @@ than to all instances of its app type.
 
 | Mode | New remote tags | Existing links |
 |---|---|---|
-| Off | No new link is made and no review row is listed. | Their assignments continue to sync, and the card shows a sync of theirs that failed. A missing remote tag is not treated as deleted in this mode. |
-| Review | An eligible tag appears under To review for Import, Link to, or Skip. | Their assignments continue to sync. |
-| Automatic | An eligible tag is linked or creates a tag here. | Their assignments continue to sync. |
+| Off | No new link is made and no review row is listed. | They keep reading and sending, and the card shows a sync of theirs that failed. A missing remote tag is not treated as deleted in this mode. |
+| Review | An eligible tag appears under To review for Import, Link to, or Skip. | They keep reading and sending. |
+| Automatic | An eligible tag is linked or creates a tag here. | They keep reading and sending. |
 
 Changing Off to Review or Automatic opens a preview before the change takes effect. Pull
-links bring remote assignments here. Both ways links also send local assignment changes to
-the app. Both ways sets the direction of links the sync creates; it does not create remote
-tags for every tag here. A person can link a tag here to a new app tag in the tag editor.
-Its first push creates the remote tag, or finds one of that name, and the link then keeps the
+links bring the changes made in the app here and send nothing back. Both ways links also send
+each change made here to the app. Both ways sets the direction of links the sync creates; it
+does not create remote tags for every tag here. A person can link a tag here to a new app tag
+in the tag editor. Its first send creates the remote tag, or finds one of that name, and the link then keeps the
 tag's number. Sonarr, Radarr, and Lidarr receive a lowercase name with dashes, such as
 `keep-forever`.
 
