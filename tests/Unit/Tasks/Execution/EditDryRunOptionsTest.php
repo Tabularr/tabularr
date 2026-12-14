@@ -35,6 +35,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Tasks\BuildsStoppedRunLogs;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Edit Options opens Run Task on a dry run's options, files, and scope, and its launch starts a
@@ -46,6 +47,7 @@ final class EditDryRunOptionsTest extends TestCase
 {
     use AssertsResults;
     use BuildsStoppedRunLogs;
+    use CreatesTemporaryDirectories;
 
     private string $root = '';
 
@@ -298,27 +300,7 @@ final class EditDryRunOptionsTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->root = str_replace('\\', '/', sys_get_temp_dir()) . '/edit-dry-run-' . bin2hex(random_bytes(4));
-        mkdir($this->root, 0o777, true);
-    }
-
-    protected function tearDown(): void
-    {
-        $this->removeTree($this->root);
-    }
-
-    private function removeTree(string $path): void
-    {
-        if (is_dir($path)) {
-            foreach (scandir($path) ?: [] as $entry) {
-                if ($entry !== '.' && $entry !== '..') {
-                    $this->removeTree($path . '/' . $entry);
-                }
-            }
-            rmdir($path);
-        } elseif (is_file($path)) {
-            unlink($path);
-        }
+        $this->root = str_replace('\\', '/', $this->createTemporaryDirectory('edit-dry-run'));
     }
 
     /** @param array<string, mixed> $row */

@@ -65,6 +65,7 @@ use Tests\Support\Tasks\TaskKeys;
 final class TasksControllerTest extends TestCase
 {
     use BuildsStoppedRunLogs;
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
     use \Tests\Support\Tasks\CreatesHistoryFilterResolver;
 
     use \Tests\Support\AssertsResults;
@@ -267,7 +268,7 @@ final class TasksControllerTest extends TestCase
      */
     public function testEditOptionsAnswersTheDryRunAndLaunchesTheEditedRun(): void
     {
-        $file = str_replace('\\', '/', (string) tempnam(sys_get_temp_dir(), 'edit-options'));
+        $file = str_replace('\\', '/', $this->createTemporaryFile('edit-options', 'a.mkv'));
         $this->jobRepo->method('getById')->willReturn(Result::successWithObject(self::assertSucceeded(TaskJob::fromRow([
             'id' => 7,
             'task_key' => TaskKeys::of(ConvertToMkv::class),
@@ -301,7 +302,6 @@ final class TasksControllerTest extends TestCase
             'target_paths' => ['/elsewhere'],
             'origin' => 'sonarr',
         ], ['id' => '7']));
-        unlink($file);
         self::assertSame(200, $launch->getStatusCode());
         self::assertStringContainsString('"job_id":99', $launch->getBody());
     }
