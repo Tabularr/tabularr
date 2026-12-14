@@ -84,7 +84,9 @@ link to the same tag here. Plex, Jellyfin, and Emby each tag a movie, a series, 
 album, and a music title here is an album, so a media server's link reads and writes the album's
 own label or tag, Plex's type 9 album and Jellyfin's and Emby's MusicAlbum, and never its artist's.
 Two albums of one artist keep their own tags there, unlike Lidarr, which tags only artists, as
-"Save and results" below says. A media server's music library and its video libraries can be one
+"Save and results" below says. A tag that a Lidarr link also carries is the exception, because
+Lidarr's pull gives the artist's tag to every album of the artist here, so a media server's pushing
+link then sends it to each of those albums there too, as lab guest 1250 showed on 2026-12-13. A media server's music library and its video libraries can be one
 connection or separate ones, and each connection reaches the albums of the libraries it serves.
 
 A Sonarr, Radarr, or Lidarr link keeps the name its remote tag had when the link was made, in
