@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Library\TitleTags\Models;
 
 /**
- * Whether an Auto Tagging rule's tag goes to one Sonarr, Radarr, or Lidarr connection.
+ * Whether an Auto Tagging rule's tag goes to one connection that carries tags: Sonarr, Radarr,
+ * Lidarr, Plex, Jellyfin, or Emby.
  *
  * `$remoteName` is the app tag the send uses: the linked one, a catalog tag with the same name,
- * or the name a first push creates. `$blockingRules` names the app's own auto tagging rules
- * that add that app tag, and a send is never made while one does. A send of a tag the rule's
+ * or the name a first push creates, which a media server makes when the first title carries it.
+ * `$blockingRules` names a Sonarr, Radarr, or Lidarr app's own auto tagging rules that add that
+ * app tag, and a send is never made while one does. A send of a tag the rule's
  * save makes, such as a starter's tag the library lacks, carries `NEW_TAG_ID` as its tag id
  * until that save gives the tag its own.
  */

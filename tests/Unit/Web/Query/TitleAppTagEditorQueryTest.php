@@ -87,6 +87,24 @@ final class TitleAppTagEditorQueryTest extends TestCase
         }
     }
 
+    /**
+     * A tag's count is the connection's titles that have it from any source, each once, and a
+     * media server counts only the movies and series it takes labels on.
+     */
+    public function testTagTitleCountsAreTheConnectionsTitlesThatHaveEachTag(): void
+    {
+        self::assertTrue($this->db->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at)
+            VALUES (1, 'uhd', '4K', '4k', '', ''), (2, 'kids', 'Kids', 'kids', '', '')"));
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
+            VALUES (7, 1, 'manual', 'manual', '', ''), (7, 1, 'rule', '3', '', ''), (8, 1, 'manual', 'manual', '', ''),
+                   (9, 1, 'manual', 'manual', '', ''), (8, 2, 'manual', 'manual', '', ''), (10, 2, 'manual', 'manual', '', '')"));
+        self::assertTrue($this->db->exec("INSERT INTO mediaserver_titles (connection_id, service, remote_id, media_title_id, library_type, labels_json, created_at, updated_at)
+            VALUES (2, 'plex', '201', 7, 'movie', '[]', '', ''), (2, 'plex', '202', 10, 'album', '[]', '', '')"));
+
+        self::assertSame([1 => 2, 2 => 1], self::assertSucceeded($this->query->tagTitleCounts(1, false)));
+        self::assertSame([1 => 1], self::assertSucceeded($this->query->tagTitleCounts(2, true)));
+    }
+
     public function testFailedQueriesStayFailures(): void
     {
         self::assertTrue($this->db->exec('DROP TABLE mediamanager_tags'));
@@ -96,6 +114,8 @@ final class TitleAppTagEditorQueryTest extends TestCase
         self::assertTrue($this->query->links(2, true)->isFailure());
         self::assertTrue($this->db->exec('DROP TABLE connections'));
         self::assertTrue($this->query->configKey(1)->isFailure());
+        self::assertTrue($this->db->exec('DROP TABLE media_title_tags'));
+        self::assertTrue($this->query->tagTitleCounts(1, false)->isFailure());
         self::assertTrue($this->db->exec('DROP TABLE tag_mappings'));
         self::assertTrue($this->query->links(1, false)->isFailure());
     }

@@ -310,7 +310,7 @@ final class TitleTagPartialsTest extends TestCase
         $empty = $this->renderDefinitionPane('rules', []);
         self::assertStringContainsString('No Auto Tagging rule yet', $empty);
         self::assertStringContainsString('by file name or anything the <span class="option-name">Media Table</span> filters on', $empty);
-        self::assertStringContainsString('Sonarr, Radarr, and Lidarr', $empty);
+        self::assertStringContainsString('Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby', $empty);
         self::assertStringContainsString('data-ttag-new-rule', $empty);
         self::assertStringContainsString('No safety policy yet.', $this->renderDefinitionPane('policies', []));
         self::assertStringContainsString('No rule matches “anime”.', $this->renderDefinitionPane('rules', [], 'anime'));

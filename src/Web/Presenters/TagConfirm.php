@@ -214,7 +214,8 @@ final class TagConfirm
 
     /**
      * Enable All's question: how many rules the search shows that it turns on, and how many of
-     * them send their tags to the apps named, by type. A search names itself in quotes.
+     * them send their tags to the apps named, by type, Plex, Jellyfin, and Emby among them. A
+     * search names itself in quotes.
      *
      * @param list<string> $types the connection types the sending rules reach, in role order
      */
@@ -224,7 +225,8 @@ final class TagConfirm
         if ($rules === 0) {
             return ($search === '' ? 'Every rule here' : 'Every rule' . $match) . ' is on already.';
         }
-        $apps = ListWords::joined(array_map(ConnectionTypeCatalog::label(...), $types), 'or');
+        // One sending rule reaches every app named, and several rules each reach some of them.
+        $apps = ListWords::joined(array_map(ConnectionTypeCatalog::label(...), $types), $sending === 1 ? 'and' : 'or');
         $sends = match (true) {
             $sending === 0 => '',
             $rules === 1 => ' It sends its tags to ' . $apps . '.',

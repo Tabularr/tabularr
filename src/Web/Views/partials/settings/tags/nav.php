@@ -11,6 +11,8 @@ use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\ServiceMark;
+use App\Web\Presenters\StateDot;
+use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Query\TagPageSummary;
 
@@ -48,8 +50,10 @@ if ($summary->connections !== []) {
     foreach ($summary->connections as $card) {
         $off = $card->mode === TagSyncMode::Off;
         $named['app:' . $card->connectionId] = true;
+        // An Off connection still syncs its linked tags, so it shows its links like any other,
+        // and the muted dot its sync card shows marks it off.
         $apps[] = ['app:' . $card->connectionId, ServiceMark::html($card->type, 'sm'), $card->name,
-            $off ? '<span class="ttag-nav-count">Off</span>' : $count($card->linkCount), $off ? ' is-off' : ''];
+            ($off ? StateDot::html(StateDotTone::forTagSync('off'), 'Sync off') : '') . $count($card->linkCount), $off ? ' is-off' : ''];
     }
     usort($apps, static fn(array $a, array $b): int => strnatcasecmp($a[2], $b[2]));
     $apps[] = ['review', $icon('fa-solid fa-inbox'), 'To review', $reviewCount > 0

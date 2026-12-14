@@ -212,6 +212,104 @@ final class TitleAppTagEditServiceTest extends TestCase
             'keep-forever',
             $this->db->querySingle("SELECT name FROM mediamanager_tags WHERE connection_id = 1 AND remote_tag_id = '55'"),
         );
+        self::assertSame(
+            [['Keep Forever', '55', 'keep-forever', 'bidirectional']],
+            $this->rows("SELECT t.label, m.remote_key, m.remote_name, m.direction FROM tag_mappings m JOIN tags t ON t.id = m.tag_id WHERE m.connection_id = 1"),
+            'The created app tag has a tag here of the typed name, linked to it.',
+        );
+    }
+
+    /** A Plex label created on the title gets a tag here of its name, linked Both Ways, which the title then has. */
+    public function testACreatedPlexLabelMakesALinkedTagHereThatTheTitleHas(): void
+    {
+        $write = $this->onlyWrite($this->save([], [new AppTagChange(self::PLEX, create: ['Date Night'])]));
+
+        self::assertSame([AppTagWriteStatus::Kept, 'Date Night'], [$write->status, $write->tagKey]);
+        self::assertSame(
+            [['Date Night', 'Date Night', 'bidirectional']],
+            $this->rows('SELECT t.label, m.remote_key, m.direction FROM tag_mappings m JOIN tags t ON t.id = m.tag_id WHERE m.connection_id = 2'),
+        );
+        self::assertSame([['Date Night', 'integration']], $this->rows(
+            "SELECT t.label, a.source_kind FROM media_title_tags a JOIN tags t ON t.id = a.tag_id WHERE a.media_title_id = 10",
+        ));
+    }
+
+    /** An app tag a link names already is in the tagging system, so a create of it makes no tag here. */
+    public function testACreatedAppTagALinkNamesAlreadyMakesNoTagHere(): void
+    {
+        $this->link(1, self::PLEX, 'Date Night', 1, 'inbound');
+
+        $this->save([], [new AppTagChange(self::PLEX, create: ['date night'])]);
+
+        self::assertSame(['Dont encode', 'Anime'], array_column($this->rows('SELECT label FROM tags ORDER BY id'), 0));
+        self::assertSame([['1']], $this->rows('SELECT tag_id FROM tag_mappings'));
+    }
+
+    /**
+     * A tag here sent to Plex, which it has no link to, is added to the title by its label, linked
+     * Both Ways, and queued and sent to every other title in Plex that has it.
+     */
+    public function testATagSentToPlexWithNoLinkIsLinkedAddedAndSentToEveryTitleThatHasIt(): void
+    {
+        $this->secondPlexTitleWithAnime();
+
+        $write = $this->onlyWrite($this->save([], [new AppTagChange(self::PLEX, send: [2])]));
+
+        self::assertSame([AppTagWriteStatus::Kept, 'Anime', 2], [$write->status, $write->tagKey, $write->sentTagId]);
+        self::assertSame([['2', 'Anime', 'Anime', 'bidirectional']], $this->rows('SELECT tag_id, remote_key, remote_name, direction FROM tag_mappings'));
+        self::assertSame(
+            [['add', 'Anime', [10]], ['add', 'Anime', [11]]],
+            array_map(static fn(array $apply): array => [$apply['operation'], $apply['tag'], $apply['title_ids']], $this->gateway->applied),
+            'The title is written at once, and the inline drain sends the new link to the other title.',
+        );
+        self::assertSame([['2', 'integration']], $this->rows('SELECT tag_id, source_kind FROM media_title_tags WHERE media_title_id = 10'));
+    }
+
+    /** A tag sent to Plex that already links there is added by its link, and no link is made. */
+    public function testATagSentToPlexThatLinksThereIsAddedByItsLinkOnly(): void
+    {
+        $this->link(5, self::PLEX, 'anime', 2, 'bidirectional');
+
+        $write = $this->onlyWrite($this->save([], [new AppTagChange(self::PLEX, send: [2])]));
+
+        self::assertSame([AppTagWriteStatus::Kept, 'anime'], [$write->status, $write->tagKey]);
+        self::assertSame([['5']], $this->rows('SELECT id FROM tag_mappings'));
+    }
+
+    /** A tag sent to Sonarr is added by the catalog tag of its dashed name and linked to that tag's number. */
+    public function testATagSentToSonarrIsLinkedToTheCatalogTagOfItsName(): void
+    {
+        $write = $this->onlyWrite($this->save([], [new AppTagChange(self::SONARR, send: [2])]));
+
+        self::assertSame([AppTagWriteStatus::Kept, '44'], [$write->status, $write->tagKey]);
+        self::assertSame([['2', '44', 'anime', 'bidirectional']], $this->rows('SELECT tag_id, remote_key, remote_name, direction FROM tag_mappings'));
+        self::assertSame('[33,44]', $this->tagsJson(self::SONARR));
+    }
+
+    /** A send to an app tag another tag here links to is refused before anything is written. */
+    public function testASendToAnAppTagAnotherTagLinksToIsRefused(): void
+    {
+        $this->link(5, self::PLEX, 'Anime', 1, 'inbound');
+
+        $saved = $this->service->save(self::TITLE, [], [new AppTagChange(self::PLEX, send: [2])]);
+
+        self::assertSame(
+            [false, 'Anime is not sent to Plex, because the label Anime there is linked to the tag Dont encode here. Pick Dont encode instead.'],
+            [$saved->isSuccess(), $saved->getMessage()],
+        );
+        self::assertSame([], $this->gateway->applied);
+    }
+
+    /** A created name that is a tag here, active or archived, is refused, because Save would make that tag again. */
+    public function testACreatedNameThatIsATagHereIsRefused(): void
+    {
+        $saved = $this->service->save(self::TITLE, [], [new AppTagChange(self::PLEX, create: ['  ANIME '])]);
+        self::assertSame([false, 'Anime is a tag here already. Pick it in the Plex section to send it there.'], [$saved->isSuccess(), $saved->getMessage()]);
+
+        self::assertTrue($this->db->exec('UPDATE tags SET is_archived = 1 WHERE id = 2'));
+        $archived = $this->service->save(self::TITLE, [], [new AppTagChange(self::PLEX, create: ['anime'])]);
+        self::assertSame([false, 'Restore the tag Anime before you create it in Plex.'], [$archived->isSuccess(), $archived->getMessage()]);
+        self::assertSame([], $this->gateway->applied);
     }
 
     public function testRemovingAnAppTagRemovesTheManualAndRuleOwnersALinkWouldPushBack(): void
@@ -366,6 +464,37 @@ final class TitleAppTagEditServiceTest extends TestCase
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
 
         return $saved->getValue();
+    }
+
+    /** Title 11, a second series Plex holds, which has the tag Anime here. */
+    private function secondPlexTitleWithAnime(): void
+    {
+        $now = self::NOW;
+        self::assertTrue($this->db->exec(
+            "INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
+             VALUES (11, 'Other Show', 'other show', '/media/other-show', 'series', '{$now}', '{$now}')",
+        ));
+        self::assertTrue($this->db->exec(
+            "INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, remote_library_id, library_type, labels_json, created_at, updated_at)
+             VALUES (11, 2, 'plex', 'rk-11', '1', 'series', '[]', '{$now}', '{$now}')",
+        ));
+        self::assertTrue($this->db->exec(
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
+             VALUES (11, 2, 'manual', 'manual', '{$now}', '{$now}')",
+        ));
+    }
+
+    /** @return list<list<string>> */
+    private function rows(string $sql): array
+    {
+        $result = $this->db->query($sql);
+        self::assertNotFalse($result);
+        $rows = [];
+        while (is_array($row = $result->fetchArray(SQLITE3_NUM))) {
+            $rows[] = array_map(static fn(mixed $value): string => RowCast::string($value), $row);
+        }
+
+        return $rows;
     }
 
     private function onlyWrite(TitleAppTagEditOutcome $outcome): AppTagWrite

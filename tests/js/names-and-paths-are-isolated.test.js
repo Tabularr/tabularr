@@ -24,6 +24,7 @@ const EXEMPT = {
     'context-menus.js files': 'The value is a count of files, such as "3 files".',
     'file-clipboard.js folder': 'The value is a phrase Tabularr writes, such as "their old folders".',
     'file-upload.js formatCount(maxFiles)': 'The value is a number.',
+    'title-tag-app-sections.js formatCount(titles)': 'The value is a number.',
     'folder-picker.js names': 'The list is made of names that isolate() wraps one by one.',
     'settings-trash.js offlineFoldersText(payload.offline_folders)': 'offlineFoldersText() writes each folder through isolatePath().',
     'header-columns.js name': "The name is the label of a field in Tabularr's own catalog, such as Width.",

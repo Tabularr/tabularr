@@ -2,17 +2,21 @@
 
 declare(strict_types=1);
 
+use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Library\TitleTags\Models\RuleTagSend;
 use App\Library\TitleTags\Sync\RuleTagSendService;
+use App\MediaServer\MediaServerService;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * The rule dialog's Send to Connections list: one box per output tag and Sonarr, Radarr, or
- * Lidarr connection. A send one of the app's own auto tagging rules stops is shown off and
- * locked, with the rule named. `sends_shown` tells the save that the list was there to read,
+ * The rule dialog's Send to Connections list: one box per output tag and enabled connection that
+ * carries tags, Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby, the connections the tag editor's
+ * Link a Connection Tag lists. A send a Sonarr, Radarr, or Lidarr app's own auto tagging rules
+ * stop is shown off and locked, with the rule named. A media server makes a new label or tag when
+ * the first title carries it, and its line says so. `sends_shown` tells the save that the list was there to read,
  * and `shown[]` names each box, so the save changes only the sends it listed. A tag the rule's
  * save makes is listed by its name, its boxes keyed by the tag id -1, and `new_tag` carries that
  * name to the save, which links the boxes checked for it once the tag is made.
@@ -33,7 +37,7 @@ $newTag = isset($newTag) && is_string($newTag) ? $newTag : '';
 <?php if (!$hasTags): ?>
     <?= EmptyState::line('Choose output tags to send them to a connection.') ?>
 <?php elseif ($sends === []): ?>
-    <?= EmptyState::line('No Sonarr, Radarr, or Lidarr connection is on.') ?>
+    <?= EmptyState::line('No Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection is on.') ?>
 <?php else: ?>
     <input type="hidden" name="sends_shown" value="1">
     <?php if ($newTag !== ''): ?>
@@ -52,6 +56,12 @@ $newTag = isset($newTag) && is_string($newTag) ? $newTag : '';
                 $send->blocked() => RuleTagSendService::refusal($send),
                 $send->sends() => 'Sent as ' . $send->remoteName . '.',
                 $send->mappingId !== null => 'Linked to ' . $send->remoteName . ', which only pulls. Checking it sends the tag too.',
+                $send->createsRemote && MediaServerService::tryFrom($send->connectionType) !== null => sprintf(
+                    'Creates the %s %s in %s with the first title that has it.',
+                    ConnectionTypeCatalog::tagNoun($send->connectionType),
+                    $send->remoteName,
+                    $send->connectionName,
+                ),
                 $send->createsRemote => 'Creates ' . $send->remoteName . ' in ' . $send->connectionName . '.',
                 default => 'Links to ' . $send->remoteName . ' in ' . $send->connectionName . '.',
             };

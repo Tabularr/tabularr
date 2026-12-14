@@ -147,7 +147,7 @@ final class TagViewQueryTest extends TestCase
                 $skips,
                 $owedPushes,
                 $transaction,
-            )),
+            ), $this->settings),
         );
 
         $now = self::NOW;
