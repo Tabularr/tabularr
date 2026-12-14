@@ -959,7 +959,7 @@ class EpisodeOrderReview
         }
 
         return Result::successWithArray([
-            'service' => $line->service, 'value' => $line->value, 'label' => $line->label, 'files' => $listed, 'episodes' => array_values($episodes),
+            'service' => $line->service, 'value' => $line->value, 'label' => trim($line->provider . ' ' . $line->label), 'files' => $listed, 'episodes' => array_values($episodes),
         ], 'The episodes to choose from read.', LogLevel::Debug);
     }
 

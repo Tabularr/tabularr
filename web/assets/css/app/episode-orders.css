@@ -273,3 +273,8 @@
     margin-top: 0;
     color: var(--text);
 }
+
+/* Choose Episodes and Rename's sentence above its list keeps a gap from the list. */
+.eo-rename__empty + .eo-rename__list {
+    margin-top: var(--space-4);
+}

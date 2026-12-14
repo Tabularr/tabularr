@@ -232,6 +232,9 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringNotContainsString('wrong episode', $card, 'Nothing on the card says Sonarr may have a file under the wrong episode.');
         self::assertStringContainsString('1 file is named for another episode than the one Sonarr has it under.', $one);
         self::assertStringNotContainsString('data-named-otherwise', $this->render('partials/review-matches-order-card.php', ['row' => self::card()]));
+        self::assertSame(1, substr_count($card, 'Choose Episodes and Rename…</button>'), 'A series Sonarr manages has the dialog beside Rename in Sonarr alone.');
+        $own = $this->render('partials/review-matches-order-card.php', ['row' => self::card()]);
+        self::assertMatchesRegularExpression('~Compare Episodes</button>.*?data-row-action="choose-and-rename" hx-get="/partials/title/1/choose-and-rename".*?>Choose Episodes and Rename…</button>~s', $own, 'A series no media manager manages has the dialog beside Compare Episodes.');
     }
 
     /**

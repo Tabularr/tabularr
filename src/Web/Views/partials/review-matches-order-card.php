@@ -154,7 +154,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                 <button type="button" class="btn btn--sm" data-row-action="choose" hx-get="/partials/title/<?= (int) $row->titleId ?>/choose-episodes?<?= ViewEscape::escape(http_build_query(['entries' => implode(',', $row->toChoose)], '', '&', PHP_QUERY_RFC3986)) ?>"
                         hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Opens the files Sonarr does not manage whose episode Tabularr is not sure of">Choose Episodes…</button>
             <?php endif; ?>
-            <?php if ($row->managedBy === '' && $row->lines !== [] && $row->onDisk !== []): ?>
+            <?php if ($row->managedBy === '' && $row->namedOtherwise === 0 && $row->lines !== [] && $row->onDisk !== []): ?>
                 <?php // A series no media manager manages is renamed by Tabularr, so the dialog stands beside Compare Episodes whichever order the card is open on.?>
                 <button type="button" class="btn btn--sm" data-row-action="choose-and-rename" hx-get="/partials/title/<?= (int) $row->titleId ?>/choose-and-rename"
                         hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Renames each file to the episode you choose">Choose Episodes and Rename…</button>
