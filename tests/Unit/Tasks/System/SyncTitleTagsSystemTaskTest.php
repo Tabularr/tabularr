@@ -324,6 +324,22 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame(1, substr_count($executed->getMessage(), 'waiting after a failure'), $executed->getMessage());
     }
 
+    /**
+     * The summary counts the sends that wait after a failure once both drains are done, whichever
+     * drain they failed in, as the sends of each link report them.
+     */
+    public function testTheSummaryCountsASendThatFailedInTheFirstDrain(): void
+    {
+        $this->gateway->failApplyOnConnectionIds = [1];
+
+        $executed = $this->task->execute($this->context(), $this->reporter());
+
+        self::assertTrue($executed->isSuccess(), $executed->getMessage());
+        $failed = (int) $this->db->querySingle("SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IN ('waiting', 'sent') AND COALESCE(last_error, '') <> ''");
+        self::assertGreaterThan(0, $failed);
+        self::assertStringContainsString(sprintf('%d waiting after a failure', $failed), $executed->getMessage());
+    }
+
     public function testARunThatChangedNothingLeavesTheOpenTablesAlone(): void
     {
         $this->remoteMatchesTheLocalTags();

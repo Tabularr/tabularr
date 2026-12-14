@@ -261,18 +261,20 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             $reporter->emit('running', 85, 'Pushing tag changes to the connected applications.', null, 'info');
             $sentLater = $this->drainEverything($reporter, 85, 98);
             $sentLater->log($this->resultHandler, __METHOD__);
-            if ($sentLater->isSuccess()) {
-                $sentCount += $sentLater->getValue()['sent'];
-                $sentences[] = TitleTagSender::drainSentence($sentCount, $sentLater->getValue()['failed'], $sentLater->getValue()['held']);
-            } else {
-                $sentences[] = ReaderMessage::of($sentLater);
-            }
             $status = $this->sendStatus->statusByMapping($connectionIds);
             $status->log($this->resultHandler, __METHOD__);
             if ($status->isFailure()) {
                 return $status;
             }
             $queuedCount = array_sum(array_column($status->getValue(), 'failed'));
+            // What waits after a failure is read once both drains are done, because a send that
+            // failed in the first drain waits for its backoff and the second drain does not try it.
+            if ($sentLater->isSuccess()) {
+                $sentCount += $sentLater->getValue()['sent'];
+                $sentences[] = TitleTagSender::drainSentence($sentCount, $queuedCount, $sentLater->getValue()['held']);
+            } else {
+                $sentences[] = ReaderMessage::of($sentLater);
+            }
             $waiting = array_values(array_filter(
                 array_map(static fn(array $mapping): array => ['count' => $mapping['waiting'], 'reason' => $mapping['waiting_reason']], $status->getValue()),
                 static fn(array $mapping): bool => $mapping['count'] > 0,
