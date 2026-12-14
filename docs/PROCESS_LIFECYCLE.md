@@ -935,22 +935,28 @@ idle release.
   job runs or waits in the queue, which covers every library scan, no job came and went since
   its last look, which the newest job ID shows, because most scheduled system tasks end in under
   a second and the ten-second look would miss them, and no duty that works inside the runner has
-  work in hand, which each such duty answers through `DutyWithBacklog`.
-  A job count the database does not answer counts as busy. `memory.auto_release_enabled`
-  turns the release and the restart off with the web tier's release.
-- After the release it reads the PHP heap, `memory_get_usage(true)`, and the runner restarts when
-  that is at least `RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES` more than the heap it read at
-  its first look, once every duty had run once, and the runner has been busy at least once since
-  it started. The duty names its reason through `DutyThatRecyclesTheRunner`, and
-  `BackgroundRunner` ends the pass in the recycle its memory and uptime caps use: every duty shuts
-  down, which ends the folder watcher's child, the successor is launched for the same server, and
-  the lease is released for it, which it takes within its acquire retries. So the runner restarts
-  at most once for each idle stretch, and its successor, which starts idle, never restarts before
-  it has worked.
+  work in hand, which each such duty answers through `DutyWithBacklog`. A job count the database
+  does not answer counts as busy. `memory.auto_release_enabled` turns the release and the
+  restart off with the web tier's release.
+- After the release it reads the runner's own memory, and the runner restarts when that is at
+  least `RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES`, 24 MB, more than it read at its first
+  look, once every duty had run once, and the runner has been busy at least once since it
+  started. The first look lets go of the cache too before it reads, so both figures are read
+  after a release, because a fresh runner whose cache its first passes filled read about 15 MB
+  more than right after a release. Its own memory is its anonymous memory from `/proc/self/smaps`, through
+  `ProcessMemoryReader::selfMappingTotals()`, which holds PHP's heap, SQLite's pages, and the
+  allocator's free space without the program text it shares with the server, whose share moves a
+  few MB whenever a task worker starts or ends. Where smaps cannot be read, on Windows and
+  macOS, it is the PHP heap, `memory_get_usage(true)`. The duty names its reason through
+  `DutyThatRecyclesTheRunner`, and `BackgroundRunner` ends the pass in the recycle its memory
+  and uptime caps use: every duty shuts down, which ends the folder watcher's child, the
+  successor is launched for the same server, and the lease is released for it, which it takes
+  within its acquire retries. So the runner restarts at most once for each idle stretch, and its
+  successor, which starts idle, never restarts before it has worked.
 - Release Cached Memory asks it too. The worker that serves the button touches
-  `RunnerReleaseRequest`'s file under the runtime directory, and the runner releases at its
-  next look, within ten seconds, whatever it is doing, and restarts by the same rules when it is
-  idle at that look, without waiting for the idle window. The button's figures are the worker's
+  `RunnerReleaseRequest`'s file under the runtime directory, and the runner releases at its next
+  look, within ten seconds, whatever it is doing, and restarts by the same rules when it is idle
+  at that look, without waiting for the idle window. The button's figures are the worker's
   alone.
 
 The release runs between passes and never inside a duty, and a job runs in a task worker of its
@@ -958,15 +964,26 @@ own, so a release costs only the next reads of the dropped pages, which the oper
 file cache still holds, and a restart touches no run. A job that waits in the queue stays there
 for the successor, and a schedule that falls due during the restart is fired by the successor's
 first pass, because the schedules live in the database. Each release is one line at info on the
-`RunnerMemoryReleaseDuty` channel that says what it gave back, the heap, how much it grew since the
-runner started, and whether the runner restarts, as "Idle release: the background runner restarts
-to give its memory back to the system. It holds 90.00 MB of PHP memory, 26.00 MB more than when it
-started, which only a restart gives back." MEASURED_PARAGRAPH
+`RunnerMemoryReleaseDuty` channel that says what it gave back, the memory of its own, how much
+that grew since the runner started, and whether the runner restarts, as "Idle release: the
+background runner restarts to give its memory back to the system. It holds 130.00 MB of memory
+of its own, 30.00 MB more than when it started, which only a restart gives back."
 
-The releaser runs in `bin/background-runner.php`, which keeps the code it started with until
-it recycles. After a file-copy deploy, end the runner and the supervisor relaunches it from a
-web worker. SCHEDULING.md "Deploying runner code" covers it. The tick logs at debug except
-for a release, at info, and a failure, at warning, so read the release lines to judge whether it
+Measured on a Debian 13 guest with a copy of a large library, each release gave back about 10
+MB, the runner's page cache and what the trim reached, and its next passes read most of it back
+within a minute. Each run of Get Recent Changes from Managers and Servers that followed a
+release took as long as the runs without one, within two seconds. Three rounds of a Library
+Scan of every library left the runner 2.25 to 3.15 MB of its own memory above its start, so
+it did not restart, and its PSS read 129.9 to 133.5 MB before and after each scan. With the
+margin at nothing, so that each idle release restarted it, the successor took the lease 0.22 s
+after the recycle line and read 130.1 to 131.3 MB, as a runner a scan had left did. A production
+runner was seen holding about 60 MB of anonymous memory above a fresh one, 161.7 MB, and the
+margin of 24 MB is many times what a scan leaves and well under that.
+
+The releaser runs in `bin/background-runner.php`, which keeps the code it started with until it
+recycles. After a file-copy deploy, end the runner and the supervisor relaunches it from a web
+worker. SCHEDULING.md "Deploying runner code" covers it. The tick logs at debug except for a
+release, at info, and a failure, at warning, so read the release lines to judge whether it
 works.
 
 ## Invariants

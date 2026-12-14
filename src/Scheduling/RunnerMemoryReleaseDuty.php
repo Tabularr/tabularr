@@ -66,12 +66,11 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
 
     /**
      * How much more of its own memory than at its first look the runner holds before an idle
-     * release restarts it. On a Debian 13 guest with a copy of a large library the runner held
-     * 98.9 MB of anonymous memory idle, 104.4 MB after a Library Scan of every library, 94.4 MB
-     * right after its release and 104.4 MB again ten seconds later, so a scan leaves it within the
-     * release's own swing of about 10 MB, while a production runner was seen at 161.7 MB. The
-     * margin is twice that swing and more, so a runner restarts only when it holds what a restart
-     * gives back.
+     * release restarts it. On a Debian 13 guest with a copy of a large library, three rounds of a
+     * Library Scan of every library left the runner 2.25 to 3.15 MB above its start, while a
+     * production runner was seen holding about 60 MB of anonymous memory above a fresh one. The
+     * margin is many times what a scan leaves and well under that, so a runner restarts only when
+     * a restart gives back a noticeable amount.
      */
     public const int RESTART_MARGIN_BYTES = 24 * 1048576;
 
