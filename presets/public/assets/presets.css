@@ -4,7 +4,7 @@
 /* The list of presets. */
 .ps-head { padding: 52px 0 34px; }
 .ps-search { max-width: 560px; margin: 26px auto 0; text-align: left; }
-.ps-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 44px; padding-top: 12px; padding-bottom: 96px; scroll-margin-top: 60px; }
+.ps-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 44px; padding-top: 12px; padding-bottom: 96px; scroll-margin-top: calc(var(--jump-stop) - 20px); }
 .ps-side h2, .ps-facts h3 { margin: 26px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .ps-side h2:first-child, .ps-facts h3:first-child { margin-top: 0; }
 .ps-list { display: grid; gap: 1px; }
@@ -162,10 +162,10 @@
 .ps-facts { font-size: 14.5px; }
 .ps-facts p { margin: 0; }
 .ps-facts .ps-report { margin-top: 26px; }
-.ps-facts h3[id] { scroll-margin-top: 90px; }
+.ps-facts h3[id] { scroll-margin-top: calc(var(--jump-stop) + 10px); }
 .ps-rating { margin: 10px 0 6px; }
 /* I Use This in Tabularr opens the rating for a person who saved the preset in the app. */
-.ps-use { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 14px 16px; margin: 10px 0 14px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; scroll-margin-top: 80px; }
+.ps-use { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 14px 16px; margin: 10px 0 14px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; scroll-margin-top: var(--jump-stop); }
 .ps-use p { margin: 0; }
 .ps-use .btn { font-family: var(--font-ui); }
 .ps-use .ps-small { margin: 0; }

@@ -23,7 +23,7 @@ textarea.fb-input { min-height: 190px; resize: vertical; }
 .fb-form .btn[hidden] { display: none; }
 .fb-form .btn.primary { padding: 11px 24px; }
 .fb-error { margin: 8px 0 0; font-size: 14px; color: var(--danger); }
-.fb-refused { scroll-margin-top: 90px; padding: 14px 18px; margin: 0 0 26px; font-size: 15px; color: var(--text); background: color-mix(in oklch, var(--danger) 10%, transparent); border: 1px solid color-mix(in oklch, var(--danger) 45%, transparent); border-radius: 10px; }
+.fb-refused { scroll-margin-top: calc(var(--jump-stop) + 10px); padding: 14px 18px; margin: 0 0 26px; font-size: 15px; color: var(--text); background: color-mix(in oklch, var(--danger) 10%, transparent); border: 1px solid color-mix(in oklch, var(--danger) 45%, transparent); border-radius: 10px; }
 .fb-refused:focus { outline: none; }
 .fb-refused strong { display: block; color: var(--emphasis); }
 .fb-refused p { margin: 4px 0 0; }
