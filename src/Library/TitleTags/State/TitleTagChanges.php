@@ -133,6 +133,14 @@ final class TitleTagChanges
         $steps = [
             // Of two changes of one pair, the later one counts.
             ['DELETE FROM temp.tag_changes_in WHERE seq NOT IN (SELECT MAX(seq) FROM temp.tag_changes_in GROUP BY media_title_id, tag_id)', []],
+            // A title purged or a tag deleted since the change was asked for takes no change, as a
+            // selection a page held from before the purge names titles that are gone.
+            [
+                'DELETE FROM temp.tag_changes_in
+                  WHERE NOT EXISTS (SELECT 1 FROM media_titles mt WHERE mt.id = tag_changes_in.media_title_id)
+                     OR NOT EXISTS (SELECT 1 FROM tags t WHERE t.id = tag_changes_in.tag_id)',
+                [],
+            ],
             // An addition applies when the tag is off. One read from a connection names the removal it
             // overrode when that removal came after the connection's previous read of the pair.
             [

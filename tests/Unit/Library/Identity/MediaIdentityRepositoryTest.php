@@ -22,6 +22,7 @@ use App\Library\ValueObjects\TitleMetadata;
 use PHPUnit\Framework\TestCase;
 use SQLite3;
 use Tests\Support\AssertsResults;
+use Tests\Support\RuntimeAttachment;
 use Tests\Support\MainDatabaseWrites;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -763,8 +764,12 @@ final class MediaIdentityRepositoryTest extends TestCase
 
     private function createMediaIdentityPurgeRepository(): MediaIdentityPurgeRepository
     {
+        $main = $this->createMainDatabase();
+        // A purge deletes the title's tag history from the runtime database, which the stub migration does not attach.
+        RuntimeAttachment::ensure($main->getDb());
+
         return new MediaIdentityPurgeRepository(
-            $this->createMainDatabase(),
+            $main,
             self::createStub(LoggerInterface::class),
             new SqliteRunnerFactory(),
         );

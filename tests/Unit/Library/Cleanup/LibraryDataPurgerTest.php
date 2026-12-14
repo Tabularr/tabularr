@@ -38,6 +38,7 @@ use App\MediaServer\Repositories\MediaServerFileRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\ProbeGuardFactory;
+use Tests\Support\RuntimeAttachment;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -2235,5 +2236,7 @@ final class LibraryDataPurgerTest extends TestCase
 
         $migrator = new SchemaMigrator(new \App\Core\Utils\SystemMonotonicClock(), $libraryDb, self::createStub(LoggerInterface::class), $taskDb, $cacheDb, MigrationStates::temporary(), MigrationStates::temporaryLock());
         $migrator->migrate();
+        // A purge deletes the title's tag history from the runtime database, which the stub does not attach.
+        RuntimeAttachment::ensure($db);
     }
 }
