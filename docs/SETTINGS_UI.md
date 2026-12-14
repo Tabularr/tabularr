@@ -157,7 +157,7 @@ the Show Advanced rule. A piece shared across the app is a component of
 | `.control-affix` | A number field with its unit inside, from `SettingsUnitChip::html()`. |
 | `.settings-readonly` | The read-only field: a `control-affix control-affix--readonly` holding a nameless `<input readonly>` and the lock glyph in a `control-affix__lock`, the part forms.css gives every read-only field, which the Edit Title dialog's path uses too. General's data directory, Database's database directory, and Logs' log directory. |
 | `.dir-status-wrap` | A directory field with its picker button and its validation line. |
-| `.settings-check` | A checkbox beside a value, such as File Naming's Automatic layout source. |
+| `.settings-check` | A checkbox beside a value, such as the Automatic checkbox of a naming format on the File Naming page. |
 | `.settings-list` | A list of rows outside a section card, in the dialogs and the loaded islands. |
 | `.settings-col-wide`, `.settings-col-standard`, `.settings-col-depth` | A table column that leaves below 1200px, below 960px, or while the master list is beside the detail. |
 | `.settings-master-detail`, `.settings-master`, `.settings-master-head`, `.settings-master-item` | The master and detail: a 300px list card and the chosen entry's detail. `--strip`, for three entries or fewer, draws the list as one row of chips above the detail with no card, and its Add button at the row's far end. When the frame around the list and the detail, `.settings-master-frame`, is narrower than 1180px, which is about 1450px of window with the sidebar open, a longer list draws the same chips inside its card, because six stat tiles beside the list then have too little room to show a count of files past a million. Libraries. |

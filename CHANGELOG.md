@@ -14,7 +14,8 @@ All notable changes to this project are documented here. The format follows
   File Naming settings page, with one row for each title in the Task Monitor and a dry run that shows
   each new name first. A title that Sonarr or Radarr manages keeps its folder, and its row names
   Rename Title Folders to Match Media Manager, which renames it there. A folder or file already at
-  the new name fails the title, a folder name kept on purpose stays, and a new name that would drop
+  the new name, or a title the library still holds at that name, fails the title before anything
+  moves, a folder name kept on purpose stays, and a new name that would drop
   the ID a media server matches the folder by is refused with how to add the ID to the format. The
   whole folder moves with every file in it, so every file is checked for use first, and Tabularr's
   records and the media servers that show the library follow the folder. Rename Season Folders, in
@@ -41,18 +42,20 @@ All notable changes to this project are documented here. The format follows
   Movie Folder Format. Each follows Sonarr or Radarr while its Automatic box is checked, and Pull
   Sonarr or Pull Radarr fills every format of that app at once. Without Sonarr or Radarr, the
   folder, daily, and anime formats start from the TRaSH guides' formats, and the two Standard
-  formats start empty, so the version tag and the shortening of long names work as before.
+  formats start empty, so the version tag and the shortening of long names work as before. Prune
+  History and Logs, which refreshes the Automatic formats, says how many media managers it read them
+  from.
 - **Library — Rename from Template names files with the Naming Formats when no template is
   chosen.** With neither a Template Preset nor a Filename Template, an episode takes the Standard
   Episode Format and a movie the Standard Movie Format, or the built-in format while one is empty,
   and a file that is neither keeps its name. Rename Title Folders, in the Advanced section and off at
   first, renames each title folder too after its files, as Rename Title Folders from Template does,
-  and Undo Rename then gives the files their names back in the renamed folder.
+  and Undo Rename then gives the files their names back in the renamed folder, which keeps its new
+  name, as Undo's confirmation says.
 - **Tasks — A task that counts in its own words reads its result as a sentence.** The closing line
   of a run names what it counts in its first count, as "Completed: 4 title folders checked, 4
   changed." in place of "Completed: of 4 title folders, 4 were checked and 4 changed.", and a Task
   Dashboard row that shows only such counts names them too, as "1,100 title folders blocked".
-
 - **Tasks — The Task Monitor lists one row for each season or title of a task that works on whole
   seasons or titles.** Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask
   Connections to Rescan, Delete Title, Lock and Unlock Titles and Summaries in Media Servers, Write
@@ -98,6 +101,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A failed run protected by a safety policy whose name has a dot shows why it failed.**
+  The Task Dashboard row of a run in which files failed shows the most common reason in place of
+  the counts, and a run whose sentence named a policy such as "Keep v2.0 files" showed the counts
+  instead.
 - **Library — Rename Title Folders to Match Media Manager no longer moves a folder while one of its
   files is in use.** Every file of the title, the ones outside the run's selection included, is
   checked for use before Sonarr or Radarr is asked, and a file in use defers the whole title with a
