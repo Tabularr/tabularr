@@ -69,7 +69,7 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/reorder-files" hx-include="#
                 <div class="eo-reorder__intro">
                     <p class="eo-rename__empty"><?= ViewEscape::escape($dialog->intro()) ?></p>
                     <button type="button" class="btn btn--sm btn--holds-press" data-row-action="auto-match" <?= $redraw ?> hx-vals="<?= ViewEscape::jsonAttribute(['auto' => '1']) ?>"
-                            data-tooltip="Sets each file to the episode whose title its file name gives, and leaves a file blank where no one episode has that title"><?= Icon::ReorderAutoMatch->html() ?> Auto Match by Title</button>
+                            data-tooltip="Sets each file to the episode whose title its file name gives, or leaves it blank"><?= Icon::ReorderAutoMatch->html() ?> Auto Match by Title</button>
                 </div>
                 <?php
                 $sharedLine = [];
