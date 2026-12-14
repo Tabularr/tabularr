@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\Connection;
 use App\Connections\Tmdb\TmdbModule;
 use App\Connections\Tvdb\TvdbModule;
+use App\Core\Models\LogLevel;
 use App\Library\Models\ArtworkFlags;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\BatchContext;
@@ -54,6 +55,28 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         self::assertFileExists($this->title . '/banner.png');
         self::assertStringContainsString('Wrote poster.png from TMDB', $report);
         self::assertStringContainsString('Wrote banner.png from TheTVDB', $report);
+    }
+
+    /**
+     * A provider's original larger than an image may be is refused without a fault: the report says
+     * the request failed, the next provider's image is written, and the other kinds go on.
+     */
+    public function testAProvidersOriginalOverTheLimitIsRefusedAndTheNextProviderAsked(): void
+    {
+        $this->seedTitle();
+        $this->seedProviders();
+        $this->options->initialize(['export_fanart' => true]);
+        $this->response = static fn(string $url): array => $url === self::TMDB_ORIGINAL . '/poster.jpg'
+            ? ['ok' => false, 'status' => 0, 'body' => '', 'error' => 'The answer was larger than 32 MB, the most Tabularr reads from this address, so it was not read.', 'errno' => 42, 'content_type' => '']
+            : self::http(200, (string) base64_decode(self::PNG));
+
+        $report = $this->export([$this->video()]);
+
+        self::assertSame([self::TMDB_ORIGINAL . '/poster.jpg', self::TVDB_POSTER, self::TMDB_ORIGINAL . '/backdrop.jpg'], $this->requests);
+        self::assertStringContainsString('Artwork request failed', $report);
+        self::assertStringContainsString('Wrote poster.png from TheTVDB', $report);
+        self::assertStringContainsString('Wrote fanart.png from TMDB', $report);
+        self::assertSame([], [...$this->logger->messagesAt(LogLevel::Warning), ...$this->logger->messagesAt(LogLevel::Error)]);
     }
 
     public function testANamedProviderIsTheOnlyOneAsked(): void

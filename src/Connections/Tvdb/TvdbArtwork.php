@@ -53,7 +53,7 @@ final readonly class TvdbArtwork implements MetadataProviderArtwork
 
     public function fetchTitleArt(Connection $connection, string $path, ArtworkKind $kind, bool $original = false): ?CoverImage
     {
-        return in_array($kind, [ArtworkKind::Poster, ArtworkKind::Fanart, ArtworkKind::Banner], true) ? $this->fetch($path) : null;
+        return in_array($kind, [ArtworkKind::Poster, ArtworkKind::Fanart, ArtworkKind::Banner], true) ? $this->fetch($path, $original) : null;
     }
 
     public function fetchEpisodeStill(Connection $connection, string $path): ?CoverImage
@@ -73,13 +73,16 @@ final readonly class TvdbArtwork implements MetadataProviderArtwork
         return $clean === '' ? null : self::IMAGE_BASE_URL . $clean;
     }
 
-    /** A bounded raster image from the artwork host, or null for a refused path or a failed fetch. */
-    private function fetch(string $value): ?CoverImage
+    /**
+     * A bounded raster image from the artwork host, or null for a refused path or a failed fetch. An
+     * `$original`, which Write Artwork Files saves, takes the larger limit of a saved image.
+     */
+    private function fetch(string $value, bool $original = false): ?CoverImage
     {
         $path = self::path($value);
         if ($path === '') {
             return null;
         }
-        return MetadataProviderImageFetch::fetch($this->httpClient, self::IMAGE_BASE_URL . $path);
+        return MetadataProviderImageFetch::fetch($this->httpClient, self::IMAGE_BASE_URL . $path, $original);
     }
 }

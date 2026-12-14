@@ -18,14 +18,18 @@ final class MetadataProviderImageFetch
 {
     private const array RASTER_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-    /** The image at a full address, or null for a failed fetch or a body that is not a raster image. */
-    public static function fetch(HttpClient $http, string $url): ?CoverImage
+    /**
+     * The image at a full address, or null for a failed fetch or a body that is not a raster image.
+     * An `$original`, which Write Artwork Files saves, may be as large as a media server's original,
+     * and an image a page shows keeps the smaller limit of its size.
+     */
+    public static function fetch(HttpClient $http, string $url, bool $original = false): ?CoverImage
     {
         $response = $http->get($url, ['Accept: image/*'], [
             'connect_timeout' => SettingsRegistry::METADATA_PROVIDER_IMAGE_CONNECT_TIMEOUT_SECONDS,
             'timeout'         => SettingsRegistry::METADATA_PROVIDER_IMAGE_FETCH_TIMEOUT_SECONDS,
             'follow_location' => false,
-            'max_bytes'       => SettingsRegistry::METADATA_PROVIDER_IMAGE_MAX_BYTES,
+            'max_bytes'       => $original ? SettingsRegistry::MEDIA_ARTWORK_FETCH_MAX_BYTES : SettingsRegistry::METADATA_PROVIDER_IMAGE_MAX_BYTES,
         ]);
         if (!$response['ok'] || $response['status'] < 200 || $response['status'] >= 300) {
             return null;

@@ -18,6 +18,9 @@ final class ScriptedHttpClient extends HttpClient
     /** @var list<array{url: string, headers: list<string>}> */
     public array $sent = [];
 
+    /** @var list<array<string, mixed>> The options of each request, in the order of {@see $sent}. */
+    public array $options = [];
+
     /** @param list<HttpResponse> $responses */
     public function __construct(private array $responses)
     {
@@ -27,6 +30,7 @@ final class ScriptedHttpClient extends HttpClient
     public function request(string $method, string $url, #[\SensitiveParameter] array $headers = [], array|string|null $jsonBody = null, array $options = []): array
     {
         $this->sent[] = ['url' => $url, 'headers' => array_values($headers)];
+        $this->options[] = $options;
         $next = array_shift($this->responses);
         if ($next === null) {
             Assert::fail('No scripted answer is left for ' . $method . ' ' . $url . '.');

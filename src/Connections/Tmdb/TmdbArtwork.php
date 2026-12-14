@@ -58,7 +58,6 @@ final readonly class TmdbArtwork implements MetadataProviderArtwork
         return $this->fetch(self::PROFILE_SIZE, $path);
     }
 
-    /** A bounded raster image from the image host, or null for a refused path or a failed fetch. */
     /** The image at the size TMDB keeps it, which a player that fetches it scales itself. */
     public function publicAddress(string $path): ?string
     {
@@ -67,11 +66,15 @@ final readonly class TmdbArtwork implements MetadataProviderArtwork
         return $clean === '' ? null : self::IMAGE_BASE_URL . self::ORIGINAL_SIZE . $clean;
     }
 
+    /**
+     * A bounded raster image from the image host, or null for a refused path or a failed fetch. An
+     * original takes the larger limit of an image Write Artwork Files saves.
+     */
     private function fetch(string $size, string $path): ?CoverImage
     {
         if (TmdbTitleMapper::imagePath($path) === '') {
             return null;
         }
-        return MetadataProviderImageFetch::fetch($this->httpClient, self::IMAGE_BASE_URL . $size . $path);
+        return MetadataProviderImageFetch::fetch($this->httpClient, self::IMAGE_BASE_URL . $size . $path, $size === self::ORIGINAL_SIZE);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Tmdb;
 
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Tmdb\TmdbArtwork;
 use App\Connections\Tmdb\TmdbModule;
@@ -47,6 +48,25 @@ final class TmdbArtworkTest extends TestCase
         self::assertNotNull($artwork->fetchTitleArt(self::connection(), '/backdrop.jpg', ArtworkKind::Fanart, true));
 
         self::assertSame(['https://image.tmdb.org/t/p/original/poster.jpg', 'https://image.tmdb.org/t/p/original/backdrop.jpg'], array_column($http->sent, 'url'));
+    }
+
+    /**
+     * An original may be as large as a media server's original, because TMDB keeps backdrops up to
+     * 3840 pixels wide, while an image a page shows keeps the smaller limit of its size.
+     */
+    public function testAnOriginalMayBeAsLargeAsAMediaServersOriginal(): void
+    {
+        $http = new ScriptedHttpClient([self::image(), self::image(), self::image()]);
+        $artwork = new TmdbArtwork($http);
+
+        $artwork->fetchTitleArt(self::connection(), '/poster.jpg', ArtworkKind::Poster, true);
+        $artwork->fetchTitleArt(self::connection(), '/backdrop.jpg', ArtworkKind::Fanart, true);
+        $artwork->fetchTitleArt(self::connection(), '/poster.jpg', ArtworkKind::Poster);
+
+        self::assertSame(
+            [SettingsRegistry::MEDIA_ARTWORK_FETCH_MAX_BYTES, SettingsRegistry::MEDIA_ARTWORK_FETCH_MAX_BYTES, SettingsRegistry::METADATA_PROVIDER_IMAGE_MAX_BYTES],
+            array_column($http->options, 'max_bytes'),
+        );
     }
 
     public function testABannerIsNeverAsked(): void
