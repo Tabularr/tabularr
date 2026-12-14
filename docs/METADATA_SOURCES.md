@@ -435,7 +435,8 @@ A metadata provider's expiry and deletion, Clear Connection Data for any connect
 item a merge newly judges another work, and an NFO file that says less than it did or went owe the merge.
 A connection of any source turned on or off, deleted, or brought back owes a plain merge of the
 titles it holds a row of, with `data_went` 0, because the merge then reads another connection's row,
-or none. "A connection that is off" below has the rule.
+or none. The save records the connection alone, and the next repayment or scan owes its titles
+before it merges. "A connection that is off" below has the rule.
 Any merge of a title that owes one merges it as the repayment does, so a scan or a sync that reaches
 the title first gives the same values as the repayment, which then changes nothing.
 

@@ -8,6 +8,7 @@ use App\Core\Background\BackgroundDuty;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Statistics\FileAddedDatesOwed;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -15,24 +16,25 @@ use App\Tasks\Jobs\TaskJobRepository;
 use Override;
 
 /**
- * Starts Rebuild Title Metadata, with only the waiting titles, by itself while the files of a media
- * server turned on or off, or deleted, still wait for their File Added date, see
- * {@see FileAddedDatesOwed}.
+ * Starts Rebuild Title Metadata, with only the waiting titles, by itself while a connection turned
+ * on or off, deleted, marked missing, or brought back still waits for its titles to be owed a merge,
+ * see {@see MediaTitleOwedMergeRepository::oweRecordedConnections()}, or the files of a media server
+ * so changed still wait for their File Added date, see {@see FileAddedDatesOwed}.
  *
- * A save that turns a server on or off queues that run itself, so this duty catches only what no
- * save queued: an update that found a server already off, and a run that a stop, a restart, or
- * Cancel ended before it dated every file, which goes on from the place it reached. It looks once a
- * minute while files wait, and every {@see SETTLED_SECONDS} once none waits, and it starts nothing
- * while a run of the task waits or runs, or for {@see REST_SECONDS} after one ended.
+ * A save that turns a connection on or off queues that run itself, so this duty catches only what
+ * no save queued: an update that found a server already off, and a run that a stop, a restart, or
+ * Cancel ended before it owed every title or dated every file, which goes on from there. It looks
+ * once a minute while anything waits, and every {@see SETTLED_SECONDS} once nothing waits, and it
+ * starts nothing while a run of the task waits or runs, or for {@see REST_SECONDS} after one ended.
  */
-final class FileAddedDatesOwedDuty implements BackgroundDuty
+final class ConnectionUseOwedDuty implements BackgroundDuty
 {
     private const int TICK_SECONDS = 60;
 
     /** How long after a run of the task ended the duty waits before it starts another. */
     public const int REST_SECONDS = 600;
 
-    /** How long the duty waits between two looks once no file waits. */
+    /** How long the duty waits between two looks once no title and no file waits. */
     public const int SETTLED_SECONDS = 600;
 
     private ?float $lastTick = null;
@@ -41,6 +43,7 @@ final class FileAddedDatesOwedDuty implements BackgroundDuty
 
     public function __construct(
         private readonly FileAddedDatesOwed $fileDates,
+        private readonly MediaTitleOwedMergeRepository $titles,
         private readonly TaskHandler $taskHandler,
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskJobRepository $jobs,
@@ -51,7 +54,7 @@ final class FileAddedDatesOwedDuty implements BackgroundDuty
     #[Override]
     public function name(): string
     {
-        return 'file-added-dates-owed';
+        return 'connection-use-owed';
     }
 
     #[Override]
@@ -69,7 +72,10 @@ final class FileAddedDatesOwedDuty implements BackgroundDuty
             return Result::noOp();
         }
         $this->lastTick = $this->clock->now();
-        $owed = $this->fileDates->anyOwed()->log($this->handler, __METHOD__);
+        $owed = $this->titles->anyConnectionRecorded()->log($this->handler, __METHOD__);
+        if ($owed->isSuccess() && !$owed->getValue()) {
+            $owed = $this->fileDates->anyOwed()->log($this->handler, __METHOD__);
+        }
         if ($owed->isFailure() || !$owed->getValue()) {
             $this->wait = $owed->isFailure() ? self::TICK_SECONDS : self::SETTLED_SECONDS;
 
@@ -90,7 +96,7 @@ final class FileAddedDatesOwedDuty implements BackgroundDuty
             'target_paths'   => [],
             'trigger_source' => 'auto',
             'options'        => [RebuildTitleMetadataSystemTask::OWED_ONLY => true],
-            'target_summary' => 'The files of each media server turned on or off, dated again by the media servers in use.',
+            'target_summary' => 'The titles and files of each connection turned on or off, after a run that stopped or an update.',
         ])->log($this->handler, __METHOD__);
 
         return $launched->isFailure() ? Result::noOp() : Result::success();

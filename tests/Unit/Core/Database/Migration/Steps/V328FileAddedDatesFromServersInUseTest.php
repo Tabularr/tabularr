@@ -18,7 +18,8 @@ use Tests\Support\MigrationFailureConnection;
 /**
  * Pins a file's File Added date to the media servers in use: the triggers that leave out a
  * server that is off, the record a server turned off or on leaves for the background run, and
- * the step that records every server already off on a database from before, atomically.
+ * the step that records every server already off on a database from before and makes the table
+ * where a save records a connection whose titles owe a merge, atomically.
  *
  * Plex (1) and Jellyfin (2) both hold file 1, Plex alone holds file 2, and Sonarr (3) holds none.
  */
@@ -113,6 +114,11 @@ final class V328FileAddedDatesFromServersInUseTest extends TestCase
         foreach (CurrentSchema::FILE_ADDED_DATE_TRIGGERS as $trigger) {
             self::assertSame(1, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = '{$trigger}'"), $trigger);
         }
+        self::assertSame(
+            preg_replace('/\s+/', ' ', CurrentSchema::CONNECTION_OWED_TITLE_MERGES_DDL),
+            preg_replace('/\s+/', ' ', 'CREATE TABLE IF NOT EXISTS ' . substr((string) $this->db->querySingle("SELECT sql FROM sqlite_master WHERE name = 'connection_owed_title_merges'"), strlen('CREATE TABLE '))),
+            'The table where a save records a connection whose titles owe a merge is the one a fresh database has.',
+        );
     }
 
     #[DataProvider('failures')]
@@ -126,7 +132,7 @@ final class V328FileAddedDatesFromServersInUseTest extends TestCase
         $result = (new V328FileAddedDatesFromServersInUse())->apply($this->db, $this->ddl, $this->logger)->log(new ResultHandler($this->logger));
 
         self::assertTrue($result->isFailure());
-        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('connection_owed_file_dates', 'connections_file_added_in_use')"));
+        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('connection_owed_file_dates', 'connections_file_added_in_use', 'connection_owed_title_merges')"));
         self::assertSame(1, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE name = 'mediaserver_files_added_inserted'"), 'The trigger from before stays.');
     }
 
@@ -138,6 +144,7 @@ final class V328FileAddedDatesFromServersInUseTest extends TestCase
             'drop'    => ['DROP TRIGGER IF EXISTS mediaserver_files_added_deleted'],
             'table'   => ['CREATE TABLE IF NOT EXISTS connection_owed_file_dates'],
             'record'  => ['INSERT INTO connection_owed_file_dates (connection_id, after_file_id)'],
+            'titles'  => ['CREATE TABLE IF NOT EXISTS connection_owed_title_merges'],
             'commit'  => ['COMMIT'],
         ];
     }
@@ -149,6 +156,7 @@ final class V328FileAddedDatesFromServersInUseTest extends TestCase
             $this->exec("DROP TRIGGER {$trigger}");
         }
         $this->exec('DROP TABLE connection_owed_file_dates');
+        $this->exec('DROP TABLE connection_owed_title_merges');
         foreach (CurrentSchema::addedDateStatements() as $sql) {
             if (str_contains($sql, 'ON mediaserver_files')) {
                 $this->exec($sql);

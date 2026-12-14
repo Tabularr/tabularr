@@ -7,7 +7,7 @@ covers:
   - src/Tasks/System/RebuildTitleMetadataSystemTask.php
   - src/Web/Services/RebuildTitleMetadataTaskLauncher.php
   - src/Library/Statistics/FileAddedDatesOwed.php
-  - src/Tasks/System/FileAddedDatesOwedDuty.php
+  - src/Tasks/System/ConnectionUseOwedDuty.php
 help:
   - task:ea85805a
 ---
@@ -64,7 +64,7 @@ It has no schedule of its own. Each scan already does this for the titles it tou
 
 ### A file shows its old File Added date until the run reaches it
 
-After a media server is turned off, a title already leaves that server's date out, but each of its files shows the date that server gave until this task reaches the file. A large server takes a few seconds. If the run stops first, or an update finds a media server already off, Tabularr starts the task again by itself within a few minutes, and it goes on from where it stopped.
+After a media server is turned off, a title already leaves that server's date out, but each of its files shows the date that server gave until this task reaches the file. A large server takes a few seconds. If the run stops before it has worked out the titles of a connection you turned on or off or dated every file, or an update finds a media server already off, Tabularr starts the task again by itself within a few minutes, and it goes on from where it stopped.
 
 ### A value no source holds stays blank
 

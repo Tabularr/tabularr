@@ -15,7 +15,8 @@ use App\Core\Models\Result;
 
 /**
  * A file's File Added date counts only the media servers whose connections are in use, as a
- * title's date already does.
+ * title's date already does, and a save that turns a connection on or off records only the
+ * connection, whose titles a later run owes a merge.
  *
  * The step replaces the triggers that keep `media_file_server_added_dates` with the ones
  * {@see CurrentSchema::currentAddedDateStatements()} makes, which read only a connection in use,
@@ -23,8 +24,14 @@ use App\Core\Models\Result;
  * that is off or deleted and holds file rows. The step dates no file itself, because a server
  * can hold half a million file rows: Rebuild Title Metadata dates the files of each recorded
  * connection again in small batches, which the background runner starts within a minute of the
- * update, see {@see \App\Tasks\System\FileAddedDatesOwedDuty}. One transaction covers the
- * step, so a failure changes nothing, and a second run records the same connections again.
+ * update, see {@see \App\Tasks\System\ConnectionUseOwedDuty}.
+ *
+ * The step also makes `connection_owed_title_merges`, where such a save records the connection
+ * rather than owing the merge of every title it holds inside its own transaction, which took over
+ * 5 seconds for a media server on a large library. It records no connection there, because a
+ * connection changed before the update already owed its titles in `media_title_owed_merges`. One
+ * transaction covers the step, so a failure changes nothing, and a second run records the same
+ * connections again.
  */
 final class V328FileAddedDatesFromServersInUse implements MigrationStep
 {
@@ -35,7 +42,7 @@ final class V328FileAddedDatesFromServersInUse implements MigrationStep
 
     public function describe(): string
     {
-        return 'Dating each file only by the media servers whose connections are in use';
+        return 'Dating each file only by the media servers whose connections are in use, and recording a connection turned on or off for a later merge of its titles';
     }
 
     /** @return Result<null> */
@@ -75,9 +82,10 @@ final class V328FileAddedDatesFromServersInUse implements MigrationStep
               WHERE NOT ' . ConnectionInUseSql::row('c') . '
                 AND EXISTS (SELECT 1 FROM mediaserver_files WHERE connection_id = c.id)
              ON CONFLICT(connection_id) DO UPDATE SET after_file_id = 0',
+            CurrentSchema::CONNECTION_OWED_TITLE_MERGES_DDL,
         ];
         foreach ($statements as $sql) {
-            /* sql-identifier: the trigger names, currentAddedDateStatements() and ConnectionInUseSql::row() are literal SQL */
+            /* sql-identifier: the trigger names, currentAddedDateStatements(), ConnectionInUseSql::row() and the table's DDL are literal SQL */
             if ($db->exec($sql) === false) {
                 return $db->lastErrorMsg();
             }

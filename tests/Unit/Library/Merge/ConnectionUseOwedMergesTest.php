@@ -17,9 +17,9 @@ use Tests\Support\SeriesTextDatabaseTest;
 
 /**
  * Turning a metadata provider, media manager, or media server connection on or off, deleting it, or
- * bringing it back owes a merge of every title it holds a row of, in the transaction of the change,
- * and repaying the debt stores what the next connection that is on gives, with no request to any of
- * them.
+ * bringing it back records the connection in the transaction of the change, and the next repayment
+ * owes a merge of every title it holds a row of and stores what the next connection that is on
+ * gives, with no request to any of them.
  *
  * Some Show is held by TMDB connection 3 and by a newer TMDB connection 6, and its own choices put
  * TMDB first, so its stored name is the name of the TMDB row the merge reads. Sonarr connection 7
@@ -63,6 +63,7 @@ final class ConnectionUseOwedMergesTest extends SeriesTextDatabaseTest
         self::assertSame('Some Show on TMDB', $this->storedName());
 
         $this->sync(lowerOn: false);
+        $this->oweRecorded();
         self::assertSame([1 => 0], $this->debts(), 'Only the title the connection holds owes a plain merge.');
         $this->repay();
         self::assertSame('Some Show on the new TMDB', $this->storedName());
@@ -76,6 +77,7 @@ final class ConnectionUseOwedMergesTest extends SeriesTextDatabaseTest
     public function testDeletingTheLowerConnectionMergesItsTitlesAgain(): void
     {
         $this->sync(lowerOn: true, deleted: ['tmdb-3']);
+        $this->oweRecorded();
         self::assertSame([1 => 0], $this->debts());
         $this->repay();
 
@@ -91,11 +93,13 @@ final class ConnectionUseOwedMergesTest extends SeriesTextDatabaseTest
         self::assertSame('TV-MA', $this->certification(2));
 
         $this->sync(lowerOn: true, sonarrOn: false);
+        $this->oweRecorded();
         self::assertSame([2 => 0], $this->debts(), 'Only the title Sonarr holds owes a plain merge.');
         $this->repay();
         self::assertNull($this->certification(2));
 
         $this->sync(lowerOn: true);
+        $this->oweRecorded();
         self::assertSame([2 => 0], $this->debts());
         $this->repay();
         self::assertSame('TV-MA', $this->certification(2));
@@ -105,8 +109,89 @@ final class ConnectionUseOwedMergesTest extends SeriesTextDatabaseTest
     public function testTurningAMediaServerOffOwesTheTitlesOfItsEpisodes(): void
     {
         $this->sync(lowerOn: true, plexOn: false);
+        $this->oweRecorded();
 
         self::assertSame([1 => 0], $this->debts());
+    }
+
+    /**
+     * The save records only the connection, so it writes one row however many titles the
+     * connection holds, and the titles owe their merge once a repayment reads the record.
+     */
+    public function testTheSaveRecordsOnlyTheConnection(): void
+    {
+        $this->sync(lowerOn: false, sonarrOn: false);
+
+        self::assertSame([], $this->debts(), 'The save owes no title a merge itself.');
+        self::assertSame([3, 7], $this->recorded());
+        self::assertTrue($this->owed->anyOwed()->getValue(), 'A recorded connection is something waiting for a merge.');
+        self::assertTrue($this->owed->anyConnectionRecorded()->getValue());
+
+        $this->repay();
+        self::assertSame([], $this->recorded(), 'The repayment reads the record and settles it.');
+        self::assertSame([], $this->debts());
+        self::assertSame('Some Show on the new TMDB', $this->storedName());
+        self::assertNull($this->certification(2));
+        self::assertFalse($this->owed->anyOwed()->getValue());
+    }
+
+    /**
+     * A connection turned off and on again before a repayment reads its record keeps one record,
+     * and its titles are merged once under the state the second change left.
+     */
+    public function testAConnectionTurnedOffAndOnBeforeTheRunKeepsOneRecord(): void
+    {
+        $this->sync(lowerOn: false);
+        $this->sync(lowerOn: true);
+
+        self::assertSame([3], $this->recorded());
+        $this->repay();
+        self::assertSame('Some Show on TMDB', $this->storedName());
+        self::assertSame([], $this->recorded());
+    }
+
+    /**
+     * A connection changed again while a repayment owes its titles stays recorded, because what
+     * the repayment owed may be merged under the state before the second change, so the next
+     * repayment owes its titles again.
+     */
+    public function testAConnectionChangedAgainWhileItsTitlesAreOwedStaysRecorded(): void
+    {
+        $this->sync(lowerOn: false);
+        // The first title the repayment owes stands for the moment a second save records the
+        // connection again, between the repayment's read of the record and its settling.
+        $this->exec('CREATE TEMP TABLE changed_again (done INTEGER)');
+        $this->exec("CREATE TEMP TRIGGER change_again AFTER INSERT ON media_title_owed_merges
+            WHEN NOT EXISTS (SELECT 1 FROM changed_again)
+            BEGIN
+                INSERT INTO changed_again VALUES (1);
+                UPDATE connections SET enabled = 1 WHERE config_key = 'tmdb-3';
+            END");
+        $this->exec("CREATE TEMP TRIGGER record_again AFTER UPDATE OF enabled ON connections
+            BEGIN
+                DELETE FROM connection_owed_title_merges WHERE connection_id = NEW.id;
+                INSERT INTO connection_owed_title_merges (connection_id) VALUES (NEW.id);
+            END");
+
+        $owed = $this->owed->oweRecordedConnections();
+        self::assertTrue($owed->isSuccess(), $owed->getMessage());
+
+        self::assertSame([1 => 0], $this->debts());
+        self::assertSame([3], $this->recorded(), 'The record of the second change stays for the next repayment.');
+    }
+
+    /** A connection that holds no title row is settled with nothing owed. */
+    public function testAConnectionThatHoldsNothingIsSettledWithNothingOwed(): void
+    {
+        $this->exec("INSERT INTO connection_owed_title_merges (connection_id) VALUES (4)");
+        $this->exec('DELETE FROM metadataprovider_titles WHERE connection_id = 4');
+
+        $owed = $this->owed->oweRecordedConnections();
+
+        self::assertTrue($owed->isSuccess(), $owed->getMessage());
+        self::assertSame(0, $owed->getValue());
+        self::assertSame([], $this->recorded());
+        self::assertSame([], $this->debts());
     }
 
     /** A connection whose type changes owes the titles its provider rows named, before they go. */
@@ -130,6 +215,18 @@ final class ConnectionUseOwedMergesTest extends SeriesTextDatabaseTest
         $kept = array_values(array_filter($all, static fn(Connection $connection): bool => !in_array($connection->id, $deleted, true)));
         $synced = $this->connections->syncFromConfig($kept, $deleted);
         self::assertTrue($synced->isSuccess(), $synced->getMessage());
+    }
+
+    private function oweRecorded(): void
+    {
+        $owed = $this->owed->oweRecordedConnections();
+        self::assertTrue($owed->isSuccess(), $owed->getMessage());
+    }
+
+    /** @return list<int> The connections recorded as turned on or off, whose titles a repayment owes a merge. */
+    private function recorded(): array
+    {
+        return array_map(static fn(array $row): int => RowCast::int($row['connection_id']), $this->rows('SELECT connection_id FROM connection_owed_title_merges ORDER BY connection_id'));
     }
 
     private function repay(): void

@@ -481,9 +481,21 @@ rows, which took 3 to 5 seconds to date again, too long for the write lock of a 
 file IDs at a time, each range in its own transaction that moves `after_file_id` on, and deletes the
 row after the last range. A connection changed again during the run is set back to 0. Rebuild Title
 Metadata runs it before it merges, the save that changed the connection queues that run, and
-`FileAddedDatesOwedDuty` starts it when no save did, as after this step, which records every media
+`ConnectionUseOwedDuty` starts it when no save did, as after this step, which records every media
 server connection that is already off or deleted and holds a file row. Until the run reaches a
 file, the file keeps the date it had.
+
+The step also makes `connection_owed_title_merges`, one row for each connection that a save turned
+on or off, deleted, marked missing, or brought back, with an AUTOINCREMENT `id`. Such a save used
+to owe the merge of every title the connection holds a row of inside its own transaction, which
+took about 5.5 seconds for a media server on a library of 700,000 files, almost all of it the read
+of the connection's episodes. `ConnectionUseOwedMerges` now writes only this row, and
+`MediaTitleOwedMergeRepository::oweRecordedConnections()`, which every repayment of owed merges and
+every scan calls first, reads the connection's titles outside any write transaction, owes them a
+merge 400 at a time in short writes of their own, and deletes the row by its `id`. A connection
+recorded again while its titles are owed gets a new `id`, so its row stays for the next repayment,
+which owes the titles again under the latest change. The step records no connection there, because
+a change before the update already owed its titles in `media_title_owed_merges`.
 
 ### Change journal
 

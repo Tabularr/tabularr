@@ -833,15 +833,20 @@ The merge stores what it chooses in `media_titles` and `media_title_details`, so
 connection is on changes nothing in the Media Table until the title is merged again.
 `ConnectionRepository::syncFromConfig()` therefore names every connection that a save took into use
 or out of it, by turning it on or off, deleting it, or bringing it back, to the
-`ConnectionUseChange` port, and `ConnectionUseOwedMerges` owes a plain merge of every title
-that a metadata provider, a media manager, or a media server among them holds a row of, through a
-title, a season, or an episode, in the same transaction as the save. The merge asks no source
-anything, because it reads the rows that are already stored. Every save that can turn a connection
+`ConnectionUseChange` port, and `ConnectionUseOwedMerges` records each of them in
+`connection_owed_title_merges`, in the same transaction as the save. The record names the
+connection alone, because reading every title a media server holds took over 4 seconds on a large
+library, too long for the save to wait. `MediaTitleOwedMergeRepository::oweRecordedConnections()`,
+which every repayment of owed merges and every scan calls first, then owes a plain merge of every
+title that a metadata provider, a media manager, or a media server among them holds a row of,
+through a title, a season, or an episode, in short writes outside the save. The merge asks no
+source anything, because it reads the rows that are already stored. Every save that can turn a connection
 on or off, on the Connections page, in Setup, from an imported settings file, or from a restored
 backup, closes through `ConnectionServingSave::afterSave()`, which `ConnectionFirstFill` implements,
 and a restore that brings no settings calls `mergeTitlesWaiting()` alone. Both start Rebuild Title
-Metadata with its option `owed_only` when a title waits, so the run merges only the titles that wait
-and nothing else, once. Runtime step 73 owes the same merge once for every title that a provider
+Metadata with its option `owed_only` when a title or a recorded connection waits, so the run merges
+only the titles that wait and nothing else, once, and `ConnectionUseOwedDuty` starts that run when
+a record outlives a run that stopped. Runtime step 73 owes the same merge once for every title that a provider
 connection which is off or deleted already held when it ran, and runtime step 75 does the same for
 the media managers and the media servers.
 

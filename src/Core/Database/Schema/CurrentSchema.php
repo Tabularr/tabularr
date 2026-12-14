@@ -3095,6 +3095,20 @@ SQL;
         'mediaserver_files_added_inserted', 'mediaserver_files_added_updated', 'mediaserver_files_added_deleted',
     ];
 
+    /**
+     * The connections turned on or off, deleted, marked missing, or brought back whose titles a
+     * merge has not yet been owed for. A save writes one row for each such connection, and
+     * {@see \App\Library\Merge\MediaTitleOwedMergeRepository::oweRecordedConnections()} owes
+     * the merges of every title the connection holds a row of later, outside the save, because
+     * reading those titles took over 4 seconds for a media server on a large library. A
+     * connection recorded again gets a new `id`, which AUTOINCREMENT never gives twice, so a run
+     * that owed its titles before the second change leaves the newer row for the next run.
+     */
+    public const string CONNECTION_OWED_TITLE_MERGES_DDL = 'CREATE TABLE IF NOT EXISTS connection_owed_title_merges (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                connection_id INTEGER NOT NULL UNIQUE
+            )';
+
     /** The names of the triggers {@see currentAddedDateStatements()} creates that keep a title's date. */
     public const array TITLE_ADDED_DATE_TRIGGERS = [
         'connections_title_added_in_use',
@@ -4130,6 +4144,7 @@ END',
                 data_went ' . self::OWED_MERGE_DATA_WENT . ',
                 FOREIGN KEY (media_title_id) REFERENCES media_titles(id)
             )',
+            self::CONNECTION_OWED_TITLE_MERGES_DDL,
             'CREATE INDEX IF NOT EXISTS idx_metadataprovider_volumes_fetched ON metadataprovider_volumes(fetched_at)',
             ...self::METADATA_PROVIDER_ENTRIES_INDEXES,
             self::METADATA_PROVIDER_ENTRIES_PROVIDER_ID_INDEX,

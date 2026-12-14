@@ -887,8 +887,9 @@ container, and `VOCABULARY` is empty. CODING_STANDARDS "Layers" has the whole ta
 
 `App\Connections\Registry` also declares `ConnectionUseChange`, which `ConnectionRepository::syncFromConfig()`
 tells, inside the save's transaction, the IDs of every connection the save took into use or out of it.
-`ConnectionUseOwedMerges` in `App\Library\Merge` implements it and owes a merge of the titles that any
-connection among them holds, so the registry reaches the merge without naming a layer above it.
+`ConnectionUseOwedMerges` in `App\Library\Merge` implements it and records each connection among them
+in `connection_owed_title_merges`, whose titles the next repayment of owed merges owes a merge, so the
+registry reaches the merge without naming a layer above it.
 METADATA_PROVIDERS.md ["Which connection's row counts"](METADATA_PROVIDERS.md#which-connections-row-counts)
 says why.
 

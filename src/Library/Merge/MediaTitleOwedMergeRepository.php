@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Merge;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -146,50 +147,143 @@ class MediaTitleOwedMergeRepository
     }
 
     /**
-     * Owes a plain merge of every title these connections hold a row of, because turning one on or
-     * off moves which metadata provider, media manager, or media server row those titles read. A
-     * title held only through a season or an episode owes one too. A title already owed for data
-     * that went keeps that debt, and its generation moves on, so a merge running now does not settle
-     * it. A connection of any other kind holds no such row and owes nothing.
+     * Records that these connections were turned on or off, deleted, marked missing, or brought
+     * back, which moves which metadata provider, media manager, or media server row their titles
+     * read, so every title they hold a row of owes a plain merge. It runs inside the transaction
+     * of the change and writes one row for each connection rather than one for each title,
+     * because reading a media server's titles took over 4 seconds on a large library, and
+     * {@see oweRecordedConnections()} owes the titles later. A connection recorded again gets a
+     * new `id`, so a run that is owing its titles from the earlier record leaves the new one.
      *
      * @param non-empty-list<int> $connectionIds
      * @return Result<null>
      */
-    public function oweConnectionsChangingUse(array $connectionIds): Result
+    public function recordConnectionsChangingUse(array $connectionIds): Result
     {
-        $allocator = new SqlPlaceholderAllocator();
-        $selects = [];
-        $bindings = [];
-        foreach (self::CONNECTION_TITLE_SOURCES as $source) {
-            $in = SqlFragment::inList('s.connection_id', $connectionIds, $allocator);
-            $selects[] = sprintf($source, $in->sql);
-            $bindings = [...$bindings, ...$in->bindings];
-        }
-        $written = $this->runner->execute(
-            /* sql-identifier: the sources are the constant's literal SQL around placeholders built above */
-            'INSERT INTO media_title_owed_merges (media_title_id, owed_at, generation, data_went)
-             SELECT media_title_id, :owed_at, 1, 0 FROM (' . implode(' UNION ', $selects) . ') WHERE true
-             ON CONFLICT(media_title_id) DO UPDATE SET owed_at = excluded.owed_at, generation = generation + 1',
-            [':owed_at' => [DbClock::now(), SQLITE3_TEXT], ...$bindings],
-            'owe the merges of connections turned on or off',
+        $deleteIn = SqlFragment::inList('connection_id', $connectionIds, new SqlPlaceholderAllocator());
+        $cleared = $this->runner->execute(
+            'DELETE FROM connection_owed_title_merges WHERE ' . $deleteIn->sql,
+            $deleteIn->bindings,
+            'clear the earlier record of connections turned on or off',
             LogCategory::forClass(self::class),
         );
-        if ($written->isFailure()) {
-            return $written;
+        if ($cleared->isFailure()) {
+            return $cleared;
+        }
+        $values = [];
+        $bindings = [];
+        foreach (array_values(array_unique($connectionIds)) as $index => $connectionId) {
+            $values[] = '(:c' . $index . ')';
+            $bindings[':c' . $index] = [$connectionId, SQLITE3_INTEGER];
+        }
+        $recorded = $this->runner->execute(
+            /* sql-identifier: the VALUES list is placeholders built above */
+            'INSERT INTO connection_owed_title_merges (connection_id) VALUES ' . implode(', ', $values),
+            $bindings,
+            'record connections turned on or off',
+            LogCategory::forClass(self::class),
+        );
+        if ($recorded->isFailure()) {
+            return $recorded;
         }
 
         /** @var Result<null> */
-        return Result::success('Owed merges recorded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::success('Connections turned on or off recorded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * Whether any title is owed a merge.
+     * Owes a plain merge of every title each recorded connection holds a row of, a title held only
+     * through a season or an episode included, and settles each record once its titles are owed.
+     *
+     * The titles of a connection are read outside any write transaction, because the read takes
+     * seconds for a media server on a large library, and owed {@see SettingsRegistry::METADATA_MERGE_CHUNK}
+     * at a time, each in a short write of its own. A title already owed for data that went keeps
+     * that debt, and its generation moves on, so a merge running now does not settle it. The
+     * records are read once, so a connection recorded again while its titles are owed keeps its
+     * new record for the next call, which owes them again under the latest change. A failure
+     * leaves the record for the next call.
+     *
+     * @return Result<int> The titles owed a merge.
+     */
+    public function oweRecordedConnections(): Result
+    {
+        $records = $this->runner->fetchAll(
+            'SELECT id, connection_id FROM connection_owed_title_merges ORDER BY id',
+            [],
+            'connections turned on or off whose titles owe a merge',
+            LogCategory::forClass(self::class),
+        );
+        if ($records->isFailure()) {
+            return $records;
+        }
+        $owed = 0;
+        foreach ($records->getValue() as $record) {
+            $titles = $this->runner->fetchColumnList(
+                self::connectionTitlesSql(),
+                [':connection_id' => [RowCast::int($record['connection_id'] ?? null), SQLITE3_INTEGER]],
+                'the titles of a connection turned on or off',
+                LogCategory::forClass(self::class),
+            );
+            if ($titles->isFailure()) {
+                return $titles;
+            }
+            foreach (array_chunk(array_map(RowCast::int(...), $titles->getValue()), SettingsRegistry::METADATA_MERGE_CHUNK) as $chunk) {
+                $written = $this->owe($chunk, false);
+                if ($written->isFailure()) {
+                    return $written;
+                }
+            }
+            $settled = $this->runner->execute(
+                'DELETE FROM connection_owed_title_merges WHERE id = :id',
+                [':id' => [RowCast::int($record['id'] ?? null), SQLITE3_INTEGER]],
+                'settle the record of a connection turned on or off',
+                LogCategory::forClass(self::class),
+            );
+            if ($settled->isFailure()) {
+                return $settled;
+            }
+            $owed += count($titles->getValue());
+        }
+
+        return Result::successWithInt($owed, 'Titles of connections turned on or off owed a merge.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Every title the connection `:connection_id` holds a row of, through a title, a season, or an
+     * episode, once each.
+     */
+    public static function connectionTitlesSql(): string
+    {
+        return 'SELECT media_title_id FROM (' . implode(' UNION ', array_map(
+            static fn(string $source): string => sprintf($source, 's.connection_id = :connection_id'),
+            self::CONNECTION_TITLE_SOURCES,
+        )) . ')';
+    }
+
+    /**
+     * Whether a connection turned on or off still waits for its titles to be owed a merge.
+     *
+     * @return Result<bool>
+     */
+    public function anyConnectionRecorded(): Result
+    {
+        return $this->runner->exists('SELECT 1 FROM connection_owed_title_merges', [], 'any connection turned on or off', LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether any title is owed a merge, or a connection turned on or off waits for its titles to
+     * be owed one.
      *
      * @return Result<bool>
      */
     public function anyOwed(): Result
     {
-        return $this->runner->exists('SELECT 1 FROM media_title_owed_merges', [], 'any title owed a merge', LogCategory::forClass(self::class));
+        return $this->runner->exists(
+            'SELECT 1 FROM media_title_owed_merges UNION ALL SELECT 1 FROM connection_owed_title_merges',
+            [],
+            'any title owed a merge',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**

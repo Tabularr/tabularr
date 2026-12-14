@@ -1109,6 +1109,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $this->mergeService->expects(self::never())->method('mergeTitles');
         $owed = $this->createMock(\App\Library\Merge\MediaTitleOwedMerges::class);
         $owed->expects(self::exactly($repaid))->method('repay')->willReturn(Result::successWithInt(1));
+        $owed->method('oweRecordedConnections')->willReturn(Result::successWithInt(0));
         $owed->method('owedTitles')->willReturn(Result::successWithInt(1));
         $libraries = FixedLibraryRegistry::of([new Library('lib', 'Lib', '', [new LibraryPath('/lib', 'movie', 1, null, false, readNfo: $reads)])]);
         $gates = new ScanGates(reconcileFiles: true);
@@ -1121,6 +1122,34 @@ final class ScanEnrichmentRunnerTest extends TestCase
             progress: self::buildScanProgressReporterFactory($registry, libraries: $libraries)->create($gates, new \App\Library\Scanner\NullScanProgressListener()),
             mediaTitleOwedMerges: $owed,
         );
+    }
+
+    /**
+     * A connection turned on or off is recorded alone, so the scan owes its titles a merge before
+     * it counts the titles owed, and the bar prices the merge step with them rather than standing
+     * at 99% while it merges them.
+     */
+    public function testAScanOwesTheTitlesOfAConnectionTurnedOnOrOffBeforeItCountsTheOwedTitles(): void
+    {
+        $this->mediainfoRepository->method('getLiveMediaFileIdsWithoutMediaInfo')->willReturn([]);
+        $calls = [];
+        $owed = $this->createMock(\App\Library\Merge\MediaTitleOwedMerges::class);
+        $owed->expects(self::atLeastOnce())->method('oweRecordedConnections')->willReturnCallback(static function () use (&$calls): Result {
+            $calls[] = 'owe';
+
+            return Result::successWithInt(3);
+        });
+        $owed->method('owedTitles')->willReturnCallback(static function () use (&$calls): Result {
+            $calls[] = 'count';
+
+            return Result::successWithInt(3);
+        });
+        $owed->method('repay')->willReturn(Result::successWithInt(0));
+        $gates = new ScanGates(reconcileFiles: true);
+
+        $this->runEnrichment($gates, rawDirs: [], cleanupDirs: ['/lib'], mediaTitleOwedMerges: $owed);
+
+        self::assertSame(['owe', 'count'], array_slice($calls, 0, 2));
     }
 
     /** @return iterable<string, array{bool, int}> */

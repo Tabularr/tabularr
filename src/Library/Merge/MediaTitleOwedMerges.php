@@ -19,8 +19,10 @@ use App\Nfo\Storage\NfoArtistJoin;
  * people and other names follow its NFO file then as well.
  *
  * The owed rows are written in the transaction of the delete or the read, so they outlive a stopped
- * process and a failed merge. The task that clears a connection, the Prune History and Logs sweeps, and
- * every scan's final merge repay them.
+ * process and a failed merge. The task that clears a connection, the Prune History and Logs sweeps,
+ * Rebuild Title Metadata, and every scan's final merge repay them. A connection turned on or off is
+ * recorded alone, and each repayment owes its titles a merge first, so a scan or a sweep that runs
+ * before the run the save queued merges them too.
  */
 class MediaTitleOwedMerges
 {
@@ -30,6 +32,17 @@ class MediaTitleOwedMerges
         private readonly ?NfoTitlePeopleAndNames $nfoNames = null,
         private readonly ?NfoArtistJoin $nfoArtists = null,
     ) {}
+
+    /**
+     * Owes a merge of the titles of each connection turned on or off, which the save recorded alone,
+     * so {@see owedTitles()} counts them. {@see repay()} does it first as well.
+     *
+     * @return Result<int> The titles owed a merge.
+     */
+    public function oweRecordedConnections(): Result
+    {
+        return $this->owed->oweRecordedConnections();
+    }
 
     /**
      * How many titles are owed a merge, which {@see repay()} merges.
@@ -42,8 +55,8 @@ class MediaTitleOwedMerges
     }
 
     /**
-     * Repays every owed merge, a chunk at a time, and stops at the first failure, which leaves
-     * the rest owed.
+     * Owes the titles of each connection turned on or off a merge, then repays every owed merge, a
+     * chunk at a time, and stops at the first failure, which leaves the rest owed.
      *
      * @param (callable(int): bool)|null $onChunk Called after each chunk with the titles merged so far. False stops.
      * @param ChangedRows|null $changes Takes every row the merges changed.
@@ -51,6 +64,10 @@ class MediaTitleOwedMerges
      */
     public function repay(?callable $onChunk = null, ?ChangedRows $changes = null): Result
     {
+        $recorded = $this->oweRecordedConnections();
+        if ($recorded->isFailure()) {
+            return $recorded;
+        }
         $repaid = 0;
         $seen = [];
         while (true) {

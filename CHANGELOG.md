@@ -218,6 +218,12 @@ All notable changes to this project are documented here. The format follows
   a media server off or on, or deleting it, dates its files again in Rebuild Title Metadata, which
   the save starts in the background, and until that run reaches a file the file shows the date it
   had. The update dates again the files of a media server that is already off.
+- **Settings — Turning a connection on or off no longer makes the save wait on a large library.**
+  A save on the Connections page, in Setup, from an imported settings file, or from a restored
+  backup that turned a Plex, Jellyfin, or Emby server on or off took up to 9 seconds on a library of
+  700,000 files, because the save itself looked up every title the server holds. The save now
+  records only the connection, and Rebuild Title Metadata, which the save starts in the background,
+  looks up those titles before it works them out again.
 - **Library — A title that no Sonarr, Radarr, Lidarr, or media server dates gets an added date.**
   Such a title takes the oldest modified date of its files, as a file without a media server's date
   already does. A library with only TMDB and TheTVDB now fills the Recently Added shelf of the

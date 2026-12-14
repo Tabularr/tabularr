@@ -124,8 +124,8 @@ waits for the user's answer, as CONNECTIONS.md
 [A connection missing from config.json](CONNECTIONS.md#a-connection-missing-from-configjson) says.
 
 A restore whose settings turn a connection on or off closes through `ConnectionServingSave::afterSave()`,
-as a save on the Connections page does, so it owes a merge of every title that connection holds and
-starts Rebuild Title Metadata with Merge Only Waiting Titles. A restore without settings calls
+as a save on the Connections page does, so it records that connection, whose titles the run owes a
+merge, and starts Rebuild Title Metadata with Merge Only Waiting Titles. A restore without settings calls
 `ConnectionServingSave::mergeTitlesWaiting()`, so the merges the restored database already owes run too.
 
 ### `runtime.db` is not in a backup
