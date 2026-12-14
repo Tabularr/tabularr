@@ -27,7 +27,22 @@ All notable changes to this project are documented here. The format follows
   undetermined, so a Subtitle Languages to Clean list of your own that holds `und` but not `enm` no
   longer cleans them: add `enm` to such a list to keep cleaning them.
 
+- **Connections — The first tag sync after the update sends each connection the tags it missed.**
+  The update keeps every title's tags as they are, and the first read of each connection changes
+  no title. From then on Tabularr knows which tags each connection holds, so the next sync sends a
+  linked connection each tag that is on here and that it does not hold, and takes off each tag that
+  is off here and that it still holds. On a large library this is a few dozen tags.
+- **Connections — Unlinking a connection tag and deleting a rule leave the titles their tags.**
+  Before the update, unlinking took off the tags the link had brought in, and deleting an Auto
+  Tagging rule took off the tags it had given. Now the titles keep them. Use Unlink and clear, or
+  remove the tag from the titles, when you want them gone.
+
 ### Added
+
+- **Connections — Edit Title Tags shows what changed each tag, and the title's History.** Each
+  tag's tooltip says what changed it last and when, such as "Added in Plex, Dec 12, 2026", and the
+  History section of Edit Title Tags lists the title's tag changes, newest first, with who made
+  each one. This library lists every tag that is on for the title, and you can remove any of them.
 
 - **Tasks — Edit Options in a dry run's Task Monitor.** When a dry run's list is not what you
   wanted, Edit Options… opens Run Task on the same task, with the dry run's options, files, and
@@ -78,6 +93,16 @@ All notable changes to this project are documented here. The format follows
   library again next time.
 
 ### Changed
+
+- **Connections — A tag is on or off for a title, and every connection follows its last change.**
+  A change made in Plex, Jellyfin, Emby, Sonarr, Radarr, or Lidarr since the last sync is brought
+  here and sent to every other connection the tag is linked to, and a change made here is sent to
+  each of them. When a tag is added on one side and removed on the other between two syncs, the
+  addition wins. A rule's tag removed in a connection stays removed on that title, as a removal
+  here does. A Pull link brings its connection's changes here and sends nothing back, so a tag you
+  remove here stays removed. A send counts as done only once the connection's answer or a read
+  shows it, so a change a server accepted and did not make is sent again rather than taken as a
+  removal.
 
 - **Tasks — A task does only what its name says unless you turn more on.** The option that does
   more sits in the Advanced section of the task's options and is off: Copy Flagged to Trash of
@@ -164,6 +189,11 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Connections — A tag removed in Plex, Jellyfin, or Emby no longer comes back.** Removing a tag
+  in one media server took it off here and in the other servers, and the next sync put it back
+  in all three, because Tabularr could not tell who had removed it. The removal now stays, here and
+  in every server.
 
 - **Library — A library scan removes the files an upload left when Tabularr stopped during it.**
   An upload writes each file into the hidden `.tmp` folder of the destination first, and when the
