@@ -30,6 +30,8 @@ A tag set here and the same tag in Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Em
 
 The order matters: because changes are brought in before anything is sent, a tag added in the other app is kept here instead of being deleted there.
 
+The first run after you update Tabularr to this version also reads every tag linked to Plex, Jellyfin, or Emby on every title there before step 4, one library section at a time, which takes a minute or two on a library of 50,000 titles. A run you stop, or that reaches its *Time Limit Per Run*, keeps the sections it read, and the next run reads the rest.
+
 ### Undo
 
 It changes no media file, but it does change tags here and in the connected apps, and nothing undoes that automatically. *Preview Changes Only* shows those changes first.
