@@ -578,8 +578,9 @@ class ScheduleController
 
     /**
      * Schedule id to why the scheduler skips that row now, for a connection's own tag sync
-     * whose connection is disabled or deleted, and for a schedule whose preset or own options
-     * set an option its task refuses on a schedule. A schedule of a retired task is off, and
+     * whose connection is disabled or deleted, for a schedule whose task needs a connection that
+     * no usable one serves, and for a schedule whose preset or own options set an option its
+     * task refuses on a schedule. A schedule of a retired task is off, and
      * its row says so from the turned-off sentences instead. A failed
      * read shows no sentence, because the rows are still right without it.
      *
@@ -590,7 +591,7 @@ class ScheduleController
     {
         $reasons = $this->tagSyncSkips->reasons()->log($this->resultHandler, __METHOD__);
 
-        return ($reasons->isSuccess() ? $reasons->getValue() : []) + $this->unschedulable->optionReasons($schedules);
+        return ($reasons->isSuccess() ? $reasons->getValue() : []) + $this->unschedulable->connectionReasons($schedules) + $this->unschedulable->optionReasons($schedules);
     }
 
     /**

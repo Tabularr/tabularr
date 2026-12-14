@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Config\Registry\ProviderAvailability;
+use App\Connections\Registry\ConnectionNeed;
+
 /**
  * The catalog of events the app sends to its notification targets.
  *
@@ -38,6 +41,16 @@ enum NotificationEventType: string
             self::UpdateAvailable => 'Update Available',
             self::Test => null,
         };
+    }
+
+    /**
+     * What the event cannot happen without, which {@see ProviderAvailability::meets()} answers, or null for an
+     * event any install sends. While it is not met, a target's event list says so on the event's
+     * row and does not offer it, because it would never come.
+     */
+    public function connectionNeed(): ?ConnectionNeed
+    {
+        return $this === self::EpisodeMismatch ? ConnectionNeed::server() : null;
     }
 
     /**

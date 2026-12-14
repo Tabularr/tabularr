@@ -38,7 +38,7 @@ It changes no media file, but it does change tags here and in the connected apps
 
 <!-- task:needs 15411cb5 -->
 
-It needs a Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection that is turned on. Without one, the run says so and ends. Plex needs an API key in Tabularr even if its server accepts requests without one. Jellyfin and Emby need an API key and a server administrator, because Tabularr reads and writes a title's tags as that administrator.
+It needs a Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection that is turned on to sync tags. Without one, the run applies the queued *Auto Tagging* rules, skips every step that asks an app, and says so, so its daily schedule keeps applying the rules you save. Plex needs an API key in Tabularr even if its server accepts requests without one. Jellyfin and Emby need an API key and a server administrator, because Tabularr reads and writes a title's tags as that administrator.
 
 ## Options
 

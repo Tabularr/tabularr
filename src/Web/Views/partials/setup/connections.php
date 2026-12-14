@@ -33,7 +33,9 @@ use App\Web\Setup\SetupStep;
  * @var array{required: array<string, string>, options: array<string, string>, readNfo: bool} $metadataChoices
  * @var array<string, array{label: string, returns_here: bool, needs_address: bool, site: string}> $connection_sign_ins
  * @var list<string> $connectedTypes The type of each connected app, which the comparison of the apps' settings shows first.
+ * @var string $appsNeeded What the work of an app needs while no media manager or media server is connected, or ''
  */
+$appsNeeded ??= '';
 ?>
 <div class="setup-stack" data-setup-connections data-provider-types="<?= ViewEscape::escape(implode(' ', array_column($providers, 'type'))) ?>">
     <div class="setup-step-head">
@@ -64,7 +66,7 @@ use App\Web\Setup\SetupStep;
                         <?php elseif ($provider['needsOwnKey'] && !$provider['holdsKey']): ?>
                             <span class="setup-row__desc">Needs a key of your own, because this build of Tabularr carries none. Enter it in the connection's settings on the <?= AppLink::html(SettingsDestination::Connections) ?> page.</span>
                         <?php else: ?>
-                            <span class="setup-row__desc">Looks up titles, summaries, and artwork by the IDs your apps hold.<?= $provider['needsOwnKey'] ? '' : ' Ready with the key this build carries, so there is nothing to set up.' ?></span>
+                            <span class="setup-row__desc"><?= $appsNeeded === '' ? 'Looks up titles, summaries, and artwork by the IDs your apps hold.' : 'Looks up titles, summaries, and artwork by the name and year of each folder.' ?><?= $provider['needsOwnKey'] ? '' : ' Ready with the key this build carries, so there is nothing to set up.' ?></span>
                         <?php endif; ?>
                     </div>
                     <div class="setup-row__value">

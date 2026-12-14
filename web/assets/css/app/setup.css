@@ -1016,6 +1016,12 @@
     min-width: 250px;
 }
 
+/* What a row's work needs while no connection serves it, said in place of its control. */
+.setup-row__needs {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
 /* A row whose closed list, such as What Detailed Adds, opens under its description. The list
    takes a grid line of its own under the text, so the control is centered against the name and
    the description only and stays where it is while the list opens and closes. */

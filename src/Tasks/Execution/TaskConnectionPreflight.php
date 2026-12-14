@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution;
 
 use App\Config\Registry\ProviderAvailability;
+use App\Connections\Registry\ConnectionNeed;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\MissingApiKeyText;
@@ -18,7 +19,8 @@ use App\Tasks\Execution\Models\TaskDefinition;
  *
  * Every launch door asks the refusal before a job exists, as it asks {@see TaskToolPreflight}:
  * {@see TaskHandler::launch()} for the app and the API, and {@see \App\Tasks\Cli\CliTaskRunner}
- * for `bin/run.php`. Only a task that declares `requiredConnections` is gated.
+ * for `bin/run.php`. Only a task that declares `requiredConnections` is gated. Whether a task's
+ * need is met is {@see ProviderAvailability::meets()}' answer, which a schedule of the task reads too.
  */
 final readonly class TaskConnectionPreflight
 {
@@ -33,6 +35,21 @@ final readonly class TaskConnectionPreflight
     public function __construct(
         private ProviderAvailability $providerAvailability,
     ) {}
+
+    /**
+     * The task's need as {@see ProviderAvailability::meets()} answers it: each role it requires, narrowed to the
+     * types that serve the task, and met by any of them when the task accepts any role.
+     */
+    public static function needOf(TaskDefinition $definition): ConnectionNeed
+    {
+        $roles = $definition->getRequiredConnections();
+
+        return ConnectionNeed::ofTypes(
+            $roles,
+            array_map(static fn(ConnectionRole $role): array => self::servingTypes($definition, $role), $roles),
+            $definition->acceptsAnyRequiredConnection(),
+        );
+    }
 
     /**
      * The connected services that serve this task, in the catalog's order, each as its type,
@@ -112,17 +129,7 @@ final readonly class TaskConnectionPreflight
      */
     private function unservedTypes(TaskDefinition $definition): array
     {
-        foreach (self::servingTypeGroups($definition) as $types) {
-            foreach ($types as $type) {
-                if ($this->providerAvailability->hasConnectionType($type)) {
-                    continue 2;
-                }
-            }
-
-            return $types;
-        }
-
-        return [];
+        return $this->providerAvailability->unservedTypes(self::needOf($definition));
     }
 
     /**
@@ -133,12 +140,7 @@ final readonly class TaskConnectionPreflight
      */
     private static function servingTypeGroups(TaskDefinition $definition): array
     {
-        $groups = [];
-        foreach ($definition->getRequiredConnections() as $role) {
-            $groups[] = self::servingTypes($definition, $role);
-        }
-
-        return $definition->acceptsAnyRequiredConnection() && $groups !== [] ? [array_merge(...$groups)] : $groups;
+        return self::needOf($definition)->typeGroups();
     }
 
     /**

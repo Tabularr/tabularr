@@ -34,7 +34,7 @@ use App\Web\Setup\SetupTriggers;
  * @var bool $firstRun
  * @var array{schedules: array<string, mixed>, triggers: array<string, mixed>, webhookRun: \App\Web\Setup\SetupWebhookRun|null} $automation
  */
-/** @var array{timezone: string, libraryScan: array{value: string, time: string, options: array<string, string>, timed: bool}, watch: array{on: bool, paths: int, watched: int, libraries: int, onShares: int, shareNote: string, supported: bool, reason: string}, recentChanges: array{value: string, options: array<string, string>}, backups: array{value: string, options: array<string, string>}, backupsKept: int, updates: bool} $schedules */
+/** @var array{timezone: string, libraryScan: array{value: string, time: string, options: array<string, string>, timed: bool}, watch: array{on: bool, paths: int, watched: int, libraries: int, onShares: int, shareNote: string, supported: bool, reason: string}, recentChanges: array{value: string, options: array<string, string>}, recentChangesNeeds: string, backups: array{value: string, options: array<string, string>}, backupsKept: int, updates: bool} $schedules */
 $schedules = $automation['schedules'];
 /** @var array{address: string, stored: string, apps: list<array{id: string, name: string, type: string, logo: string, trigger: int, triggerUid: string, triggerName: string, task: string, linked: bool, set: bool, unread: bool, address: string, checked: bool, events: list<string>, uncheckedEvent: string, subtitles: bool, elsewhere: string}>, split: bool} $triggers */
 $triggers = $automation['triggers'];
@@ -99,7 +99,7 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
                         <?php else: ?>
                             Starts a scan of a title folder when something under it changes.
                             <?php if ($watch['onShares'] > 0): ?>
-                                <?= ViewEscape::escape($watch['shareNote']) ?> <?= ViewEscape::escape((string) $watch['onShares']) ?> of your <?= ViewEscape::escape((string) $watch['libraries']) ?> <?= $watch['libraries'] === 1 ? 'library has' : 'libraries have' ?> a folder on one, so keep <?= OptionName::html('Library Scan') ?> and <?= OptionName::html('Get Recent Changes from Managers and Servers') ?> on.
+                                <?= ViewEscape::escape($watch['shareNote']) ?> <?= ViewEscape::escape((string) $watch['onShares']) ?> of your <?= ViewEscape::escape((string) $watch['libraries']) ?> <?= $watch['libraries'] === 1 ? 'library has' : 'libraries have' ?> a folder on one, so keep <?= OptionName::html('Library Scan') ?><?= $schedules['recentChangesNeeds'] === '' ? ' and ' . OptionName::html('Get Recent Changes from Managers and Servers') : '' ?> on.
                             <?php endif; ?>
                             <?php if (!$watch['on'] && $watch['watched'] > 0): ?>
                                 Monitoring is on for <?= ViewEscape::escape((string) $watch['watched']) ?> of <?= ViewEscape::escape((string) $watch['paths']) ?> folders now.
@@ -114,20 +114,25 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
                     <?= ToggleSwitch::html($watch['on'] && $watch['supported'], $watchInput, small: true) ?>
                 </div>
             </div>
-            <?php foreach ([['recent_changes', 'Get Recent Changes from Managers and Servers', 'Asks your apps what changed since the last run, so a new episode shows up before the next Library Scan.', $schedules['recentChanges']], ['backups', 'Back Up Database', $schedules['backupsKept'] > 0 ? 'Copies the database to the backups folder and deletes every copy but the newest ' . $schedules['backupsKept'] . '.' : 'Copies the database to the backups folder and keeps every copy.', $schedules['backups']]] as [$field, $label, $desc, $row]): ?>
+            <?php // A row whose schedule needs a connection that is not there says so in place of its choice, and posts nothing, so its interval stays.?>
+            <?php foreach ([['recent_changes', 'Get Recent Changes from Managers and Servers', $schedules['recentChangesNeeds'] === '' ? 'Asks your apps what changed since the last run, so a new episode shows up before the next Library Scan.' : 'Asks media managers and media servers what changed since the last run, so a new episode shows up before the next Library Scan.', $schedules['recentChanges'], $schedules['recentChangesNeeds']], ['backups', 'Back Up Database', $schedules['backupsKept'] > 0 ? 'Copies the database to the backups folder and deletes every copy but the newest ' . $schedules['backupsKept'] . '.' : 'Copies the database to the backups folder and keeps every copy.', $schedules['backups'], '']] as [$field, $label, $desc, $row, $needs]): ?>
                 <div class="setup-row">
                     <div class="setup-row__key">
                         <span class="setup-row__label"><?= ViewEscape::escape($label) ?></span>
                         <span class="setup-row__desc"><?= ViewEscape::escape($desc) ?></span>
                     </div>
                     <div class="setup-row__value">
-                        <div class="dynamic-combobox setup-select" id="setup-<?= ViewEscape::escape($field) ?>"
-                             data-combo="<?= ViewEscape::jsonAttribute([
-                                 'name' => $field,
-                                 'value' => $row['value'],
-                                 'ariaLabel' => $label,
-                                 'options' => array_map(static fn(string $value, string $optionLabel): array => ['value' => $value, 'label' => $optionLabel], array_map(strval(...), array_keys($row['options'])), array_values($row['options'])),
-                             ]) ?>"></div>
+                        <?php if ($needs !== ''): ?>
+                            <span class="setup-row__needs" data-setup-needs><?= ViewEscape::escape($needs) ?></span>
+                        <?php else: ?>
+                            <div class="dynamic-combobox setup-select" id="setup-<?= ViewEscape::escape($field) ?>"
+                                 data-combo="<?= ViewEscape::jsonAttribute([
+                                     'name' => $field,
+                                     'value' => $row['value'],
+                                     'ariaLabel' => $label,
+                                     'options' => array_map(static fn(string $value, string $optionLabel): array => ['value' => $value, 'label' => $optionLabel], array_map(strval(...), array_keys($row['options'])), array_values($row['options'])),
+                                 ]) ?>"></div>
+                        <?php endif; ?>
                     </div>
                 </div>
             <?php endforeach; ?>

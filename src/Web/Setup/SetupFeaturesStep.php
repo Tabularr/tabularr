@@ -6,6 +6,7 @@ namespace App\Web\Setup;
 
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
+use App\Config\Registry\ProviderAvailability;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -29,7 +30,11 @@ use App\Web\ValueCatalogs\LanguageCatalog;
  * Settings pages write, so a change in one place shows in the other.
  *
  * @phpstan-type FeatureRow array{setting: FeatureSetting, value: string, on: bool}
- * @phpstan-type FeatureView array{feature: Feature, on: bool, rows: list<FeatureRow>}
+ * A feature whose connection need is not met, as {@see ProviderAvailability::meets()} answers it, carries what
+ * it needs in `needs`, and the step shows that in place of its settings and posts them as they
+ * are, so they stay.
+ *
+ * @phpstan-type FeatureView array{feature: Feature, on: bool, rows: list<FeatureRow>, needs: string}
  */
 final readonly class SetupFeaturesStep
 {
@@ -39,6 +44,7 @@ final readonly class SetupFeaturesStep
         private LanguageCatalog       $languageCatalog,
         private ResultHandler         $resultHandler,
         private OnlinePresets         $onlinePresets,
+        private ProviderAvailability  $providerAvailability,
     ) {}
 
     /**
@@ -58,7 +64,13 @@ final readonly class SetupFeaturesStep
                     'on'      => $setting->control === FeatureControl::Switch && $this->config->settingBool($setting->key),
                 ];
             }
-            $features[] = ['feature' => $feature, 'on' => $rows[0]['on'], 'rows' => $rows];
+            $need = $feature->connectionNeed();
+            $features[] = [
+                'feature' => $feature,
+                'on'      => $rows[0]['on'],
+                'rows'    => $rows,
+                'needs'   => $need === null ? '' : $this->providerAvailability->unmetSentence($need),
+            ];
         }
 
         return ['features' => $features, 'languages' => $this->languageCatalog->baseLanguages()];

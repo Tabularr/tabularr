@@ -7,6 +7,7 @@ namespace App\Config\Registry;
 use App\Config\Model\MediaKindGrain;
 use App\Config\Model\MetadataSource;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionNeed;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
@@ -72,6 +73,48 @@ final class ProviderAvailability
         }
 
         return false;
+    }
+
+    /**
+     * Whether every group of `$need` has a usable connection, which is the one answer to "what
+     * does this need, and is it connected" for a task on Run Task, a schedule on System Schedules,
+     * a feature on Setup's Features step, a notification event, and a row of Setup. A need of
+     * nothing is met.
+     */
+    public function meets(ConnectionNeed $need): bool
+    {
+        return $this->unservedTypes($need) === [];
+    }
+
+    /**
+     * What a page says where the work lives while `$need` is not met, such as "Needs a media
+     * manager or media server", or an empty string when it is met. The work does not run while it
+     * is not met, so it starts on its own once a connection is added.
+     */
+    public function unmetSentence(ConnectionNeed $need): string
+    {
+        return $this->meets($need) ? '' : $need->sentence();
+    }
+
+    /**
+     * The types of the first group of `$need` that no usable connection serves, or an empty list
+     * when every group is served. Run Task names these on a refused task's tile.
+     *
+     * @return list<string>
+     */
+    public function unservedTypes(ConnectionNeed $need): array
+    {
+        foreach ($need->typeGroups() as $types) {
+            foreach ($types as $type) {
+                if ($this->hasConnectionType($type)) {
+                    continue 2;
+                }
+            }
+
+            return $types;
+        }
+
+        return [];
     }
 
     /** Whether at least one usable connection of this `connections.type` exists. */

@@ -14,7 +14,9 @@ use App\Library\Libraries\UnscannedFileCounter;
 
 /**
  * The First Scan step's figures: the libraries whose first scan has not finished, and the
- * files the media servers count in their folders, {@see UnscannedFileCounter}.
+ * files the media servers count in their folders, {@see UnscannedFileCounter}. With no media
+ * server to ask, each folder's files are counted as the Libraries step counted them, through
+ * {@see SetupFolderCheck}, so the step shows the count the person saw a step before.
  */
 final readonly class FirstScanEstimator
 {
@@ -23,6 +25,7 @@ final readonly class FirstScanEstimator
         private LibraryRegistry      $libraryRegistry,
         private UnscannedFileCounter $counter,
         private ResultHandler        $resultHandler,
+        private SetupFolderCheck     $folderCheck,
     ) {}
 
     /**
@@ -55,6 +58,9 @@ final readonly class FirstScanEstimator
         $libraries = $read->isSuccess() ? $read->getValue() : [];
         $folders = $libraries === [] ? [] : array_values(array_unique(array_merge(...array_values($libraries))));
         $count = $this->counter->count($folders);
+        if ($count->asked === [] && $folders !== []) {
+            return $this->countedOnDisk(count($libraries), $folders, $read->isSuccess());
+        }
 
         return new FirstScanEstimate(
             count($libraries),
@@ -66,5 +72,29 @@ final readonly class FirstScanEstimator
             $this->libraryRegistry->getLibraries() !== [],
             $read->isSuccess(),
         );
+    }
+
+    /**
+     * The estimate with each folder's files counted on disk, as the Libraries step counts them.
+     * A folder that is missing, silent, or refused is left out of the count.
+     *
+     * @param list<string> $folders
+     */
+    private function countedOnDisk(int $libraries, array $folders, bool $readable): FirstScanEstimate
+    {
+        $counted = 0;
+        $files = 0;
+        $complete = true;
+        foreach ($folders as $folder) {
+            $check = $this->folderCheck->check($folder, false);
+            if ($check->state !== FolderState::Found || $check->refusal !== '') {
+                continue;
+            }
+            $counted++;
+            $files += $check->files;
+            $complete = $complete && $check->complete;
+        }
+
+        return new FirstScanEstimate($libraries, count($folders), $counted, $files, [], [], true, $readable, true, $complete);
     }
 }

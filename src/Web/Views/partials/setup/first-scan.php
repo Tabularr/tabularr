@@ -29,7 +29,13 @@ use App\Web\Templating\AssetVersionStamp;
  * @var bool $firstRun Whether this is the first run, whose foot offers Later.
  * @var DetailedMediaInfoMode $detailedMediaInfo The choice the settings hold.
  * @var bool|null $showIllustrations Settings → General → Illustrations, a template global.
+ * @var string $appsNeeded What the work of an app needs while no media manager or media server is
+ *      connected, or '', in which case the metadata providers are named where the apps would be
+ * @var string $metadataProviders The metadata providers by name, such as "TVDB and TMDB"
  */
+$appsNeeded ??= '';
+// Who sends titles and posters: the person's apps, or with none the metadata providers by name.
+$senders = $appsNeeded === '' ? 'your apps' : ($metadataProviders ?? '');
 $robotUrl = ($showIllustrations ?? true) ? SettingsRegistry::randomIllustrationUrl('setup_summary') : '';
 ?>
 <div class="setup-stack">
@@ -47,14 +53,14 @@ $robotUrl = ($showIllustrations ?? true) ? SettingsRegistry::randomIllustrationU
         <div class="setup-stack">
             <?php // A count that is not answered says so in place of the tiles, which setup.js writes.?>
             <div class="setup-tiles" hx-get="/setup/first-scan/estimate" hx-trigger="load" hx-swap="outerHTML" aria-busy="true" data-setup-estimate>
-                <?php foreach (['Libraries' => 'Counting the new libraries and their folders', 'Files' => 'Asking your media servers for their file counts'] as $label => $counting): ?>
+                <?php foreach (['Libraries' => 'Counting the new libraries and their folders', 'Files' => $appsNeeded === '' ? 'Asking your media servers for their file counts' : 'Counting the files in the new folders'] as $label => $counting): ?>
                     <div class="stat-tile stat-tile--loading" role="status"><span class="stat-tile__value"><?= Spinner::html(large: true) ?></span><span class="stat-tile__label"><?= ViewEscape::escape($label) ?></span><span class="stat-tile__caption"><?= ViewEscape::escape($counting) ?></span></div>
                 <?php endforeach; ?>
             </div>
             <ol class="setup-order">
                 <li><span class="setup-order__when">First</span><span>Files appear in the <?= OptionName::html('Media Table') ?>, folder by folder, with their sizes and the names of their folders.</span></li>
-                <li><span class="setup-order__when">Next</span><span>Tracks and languages fill in as MediaInfo reads each file, and your apps send titles and posters meanwhile.</span></li>
-                <li><span class="setup-order__when">By the end</span><span>Titles, years, and the rest of what your apps know are in, and the libraries show their totals.</span></li>
+                <li><span class="setup-order__when">Next</span><span>Tracks and languages fill in as MediaInfo reads each file, and <?= ViewEscape::escape($senders) ?> send titles and posters meanwhile.</span></li>
+                <li><span class="setup-order__when">By the end</span><span>Titles, years, and the rest of what <?= ViewEscape::escape($senders) ?> know are in, and the libraries show their totals.</span></li>
             </ol>
             <?php // One paragraph, because the stack's gap would set the second sentence apart as a section of its own.?>
             <p class="field-help">You can use Tabularr while it scans. Closing this page does not stop the scan.<?php if ($firstRun): ?>

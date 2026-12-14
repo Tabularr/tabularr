@@ -33,7 +33,7 @@ A right click on a target's row opens the menu at the end of the row at the mous
 
 ## Add Target
 
-*Add Target* asks for the kind, a *Webhook*, a chat or push service, or a *Script*, then for its address and the *Events* it receives. Each event can be narrowed down, such as to some libraries or to a minimum severity. Which files *Media Server Shows the Wrong Episode* counts is set by the *Media Server Matching* switches of [Title Matching](metadata.md#title-matching) on {page:Settings.Metadata}. *Send Test* sends a test at once and shows the answer. [Add a target](../../guides/monitoring/notifications.md#add-a-target) describes each field.
+*Add Target* asks for the kind, a *Webhook*, a chat or push service, or a *Script*, then for its address and the *Events* it receives. Each event can be narrowed down, such as to some libraries or to a minimum severity. With no media server connected, *Media Server Shows the Wrong Episode* says “Needs a media server” and cannot be checked, because no event of it would come. Which files it counts is set by the *Media Server Matching* switches of [Title Matching](metadata.md#title-matching) on {page:Settings.Metadata}. *Send Test* sends a test at once and shows the answer. [Add a target](../../guides/monitoring/notifications.md#add-a-target) describes each field.
 
 {setting:server.app_address} on {page:Settings.General} lets a chat or push message link back to the task run, {page:Settings.Status}, or the library.
 

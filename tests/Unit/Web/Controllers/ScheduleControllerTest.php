@@ -79,6 +79,9 @@ final class ScheduleControllerTest extends TestCase
     /** The registry the controller reads instead of the stub, for a test of what a task answers. */
     private ?TaskRegistry $realRegistry = null;
 
+    /** The usable connections the schedules' needs are read against, every media manager and server unless a test says otherwise. */
+    private ?\App\Config\Registry\ProviderAvailability $connections = null;
+
     /** @var array<array-key, mixed>|null */
     private ?array $backupCardData = null;
 
@@ -157,7 +160,7 @@ final class ScheduleControllerTest extends TestCase
             new TitleTagSyncScheduleSkips($this->scheduleRepository, $this->connectionRepository()),
             $this->automaticInterval(),
             \Tests\Support\Clock\ZonedScheduleClock::in(),
-            new \App\Scheduling\UnschedulableTaskSchedules($registry, $this->taskPresetRepository, self::createStub(ResultHandler::class)),
+            new \App\Scheduling\UnschedulableTaskSchedules($registry, $this->taskPresetRepository, self::createStub(ResultHandler::class), $this->connections ?? \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()),
         );
     }
 
@@ -366,6 +369,23 @@ final class ScheduleControllerTest extends TestCase
         $this->controller()->listPartial(new Request('GET', '/settings/schedules/list'));
 
         self::assertSame([31 => 'Skipped while Sonarr 4K is disabled.'], $this->listData['skipNotes'] ?? null);
+    }
+
+    /**
+     * With only TMDB and TheTVDB, the Get Recent Changes from Managers and Servers row says what it
+     * needs, and the list draws that under its name with a dash for its next run.
+     */
+    public function testTheListSaysWhatAScheduleNeedsWhileNoConnectionServesIt(): void
+    {
+        $this->realRegistry = new TaskRegistry();
+        $this->connections = \Tests\Support\StubConnectionRegistry::withTypes('tmdb', 'tvdb')->providers();
+        $recent = self::assertSucceeded(Schedule::fromRow(['id' => 41, 'schedule_name' => 'Get Recent Changes from Managers and Servers', 'kind' => Schedule::KIND_SYSTEM, 'system_key' => 'recent-changes', 'task_key' => TaskKeys::of(\App\Tasks\System\RecentChangesSyncSystemTask::class), 'enabled' => 1, 'next_due_at' => '2026-09-28 19:00:00']));
+        $backup = self::assertSucceeded(Schedule::fromRow(['id' => 42, 'schedule_name' => 'Back Up Database', 'kind' => Schedule::KIND_SYSTEM, 'system_key' => 'database-backup', 'task_key' => TaskKeys::of(\App\Tasks\System\BackUpDatabaseSystemTask::class), 'enabled' => 1, 'next_due_at' => '2026-09-28 19:00:00']));
+        $this->listedSchedules = [$recent, $backup];
+
+        $this->controller()->listPartial(new Request('GET', '/settings/system-schedules/list'));
+
+        self::assertSame([41 => 'Needs a media manager or media server'], $this->listData['skipNotes'] ?? null);
     }
 
     public function testAddScheduleOffersOnlyTheTasksAScheduleMayRun(): void
