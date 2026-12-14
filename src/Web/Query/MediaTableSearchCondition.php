@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Query;
 
 use App\Connections\Registry\ConnectionInUseSql;
+use App\Core\Database\LikePattern;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\TitleNormalizer;
@@ -70,7 +71,7 @@ final class MediaTableSearchCondition
                 '(' . ShownTitleIdentity::titleYearSql() . " = {$yearName} OR {$yearFallbackColumn} LIKE {$fallbackName} ESCAPE '\\')",
                 [
                     $yearName     => [(int) $parsed->year, SQLITE3_INTEGER],
-                    $fallbackName => ['%' . self::escapeLike((string) $parsed->year) . '%', SQLITE3_TEXT],
+                    $fallbackName => [LikePattern::contains((string) $parsed->year), SQLITE3_TEXT],
                 ],
             );
         }
@@ -141,7 +142,7 @@ final class MediaTableSearchCondition
 
         $foldedName = $alloc->next();
         $bindings = [
-            $foldedName => ['%' . self::escapeLike(TitleNormalizer::normalize($term)) . '%', SQLITE3_TEXT],
+            $foldedName => [LikePattern::contains(TitleNormalizer::normalize($term)), SQLITE3_TEXT],
         ];
 
         $ors = ["mt.title_normalized LIKE {$foldedName} ESCAPE '\\'"];
@@ -266,15 +267,5 @@ final class MediaTableSearchCondition
                 )",
             [$name => [strtolower($term), SQLITE3_TEXT]],
         );
-    }
-
-    /**
-     * Escapes the LIKE wildcards `\`, `%` and `_`, so a user value matches literally under
-     * `ESCAPE '\'`. There is no SQL quoting here, because the escaped value is bound rather
-     * than interpolated, so only the wildcard characters are touched.
-     */
-    public static function escapeLike(string $value): string
-    {
-        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
     }
 }

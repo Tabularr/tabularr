@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Checks;
 
+use App\Core\Database\LikePattern;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -1164,8 +1165,8 @@ class SubtitleCheckRepository
             $bindings[':filter_no_language'] = [in_array(NewSubtitleFilter::NO_LANGUAGE, $filter->languages, true) ? 1 : 0, SQLITE3_INTEGER];
         }
         if ($filter->search !== '') {
-            $where .= " AND (t.title LIKE :search ESCAPE '!' OR mf.file_path LIKE :search ESCAPE '!')";
-            $bindings[':search'] = ['%' . strtr($filter->search, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%', SQLITE3_TEXT];
+            $where .= " AND (t.title LIKE :search ESCAPE '\\' OR mf.file_path LIKE :search ESCAPE '\\')";
+            $bindings[':search'] = [LikePattern::contains($filter->search), SQLITE3_TEXT];
         }
         if ($withAlert && $filter->alert !== null) {
             $where .= ' AND (' . NewSubtitleAlertRepository::ALERT_KINDS . ' & :filter_alert) <> 0';

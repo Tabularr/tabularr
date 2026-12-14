@@ -356,12 +356,17 @@ Datetime storage is UTC instants with local presentation. A DB column that repre
 instant (`created_at`, `queued_at`, `last_run_at`, …) uses canonical naive-UTC text
 `Y-m-d H:i:s`, which matches `CURRENT_TIMESTAMP`, and is written via
 `App\Core\Utils\DbClock::now()` or `fromTimestamp()` rather than `date()` or a local-time
-`DateTimeImmutable`. Never mix text shapes, meaning naive, `...Z`, and offset, in one column,
+`DateTimeImmutable`. Only `DbClock` calls `gmdate()` in that format, which
+`DatabaseTimestampMustUseDbClockRule` enforces. Never mix text shapes, meaning naive, `...Z`, and offset, in one column,
 because that breaks lexical chronological ordering. Normalize an external instant with
 `DbClock::normalize()` at the adapter boundary. A calendar date (`release_date`) and a
 source-owned string (`encoded_date`) keep their source representation. A log timestamp is
 different, and uses the configured timezone with an explicit offset (see
 [Logging](#logging)).
+
+A `LIKE` pattern built from what a person types goes through `App\Core\Database\LikePattern`
+and pairs with `ESCAPE '\'`, so a `%` or an `_` in a search matches that character rather than
+any text, and no class keeps its own copy of the escaping.
 
 A statement error is never swallowed.
 
@@ -3438,6 +3443,7 @@ other in both directions, plus the count above.
 | `FileTransferMustBeUsedRule` | No `rename()` or `copy()` in `App\` outside an allowlist of non-media callers, because media bytes move through `FileTransfer` |
 | `FileCreationMustUseFileTransferRule` | No `file_put_contents()`, writing `fopen()`, `touch()`, `mkdir()`, `tempnam()`, `link()` or `symlink()` in `App\` outside an allowlist of callers that never create anything in a library, because what lands there takes its folder's permissions through `FileTransfer` |
 | `IsWritableMustNotDecideRule` | No `is_writable()` in `App\` outside an allowlist that tries a no again by a write, because `DirectoryWriteProbe` answers by a write |
+| `DatabaseTimestampMustUseDbClockRule` | No `gmdate()` in the database timestamp format `Y-m-d H:i:s` outside `DbClock`, which every datetime column is written through |
 | `DateDisplayMustUseFormatterRule` | No `date()`, `gmdate()` or `strftime()` in `App\Web\Views` or `App\Web\Presenters`, which use `DateFormatter` |
 | `AppPageHrefMustUseAppLinkRule` | A literal settings, Dashboard, or Staged Files href in Web markup goes through `AppLink` |
 | `MediaQueryMustBindValuesRule` | No quote-doubling `str_replace` escape in `App\`, and a `build*Condition` method returns `SqlFragment` rather than `string` |

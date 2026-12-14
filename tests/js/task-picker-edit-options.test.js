@@ -193,7 +193,7 @@ describe('Edit Options', () => {
     it('takes the dry run\'s files and folders as the target, not the table selection, and shows its lines', async () => {
         await openDryRunOptions('7');
 
-        expect(document.querySelector('[data-target-chip]')?.textContent).toContain('2 files in 1 folder selected');
+        expect(document.querySelector('[data-target-chip]')?.textContent).toContain('2 files and 1 folder selected');
         expect(document.getElementById('task-picker-notices')?.textContent?.replace(/\s+/g, ' ')).toContain('of the dry run no longer exists, so this run leaves it out.');
         expect(document.getElementById('task-picker-change-folders')?.hidden).toBe(true);
     });

@@ -745,8 +745,6 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/setup/libraries.php' => [
             // The step's list loads in place of its placeholder.
             ['id=setup-libraries-list', 'outerHTML'],
-            // The Add Library dialog's folder check fills its line under the Folder box.
-            ['id=setup-library-folder', 'innerHTML'],
         ],
         'partials/setup/library-suggestions.php' => [
             ['hx-post=/setup/libraries/folder', 'innerHTML'],

@@ -14,7 +14,7 @@ vi.mock('app/csrf', () => ({postForm: (...args) => postForm(...args)}));
 vi.mock('app/toast', () => ({toast: {success: (...args) => toastSuccess(...args), error: vi.fn()}}));
 
 import {installActionDelegation} from 'app/actions';
-import {commitLabel} from 'app/setup-libraries';
+import {commitLabel, forgetFolderChecks} from 'app/setup-libraries';
 
 installActionDelegation();
 
@@ -89,12 +89,12 @@ function renderWithDialog() {
             <section data-setup-added hidden><div data-setup-added-list></div></section>
             <button type="button" id="add" data-action="setup.add-library">Add Library</button>
         </form>
-        <template id="setup-added-library-template" data-kinds='{"series":{"label":"Series","icon":"<i></i>"},"unknown":{"label":"Other","icon":""}}'>
+        <template id="setup-added-library-template" data-kinds='{"series":{"label":"Series","icon":"<i></i>"},"movie":{"label":"Movies","icon":"<i></i>"},"unknown":{"label":"Other","icon":""}}'>
             <div class="choice-card setup-lib" data-setup-library data-setup-added-library>
                 <input type="checkbox" name="library[]" checked data-action-change="setup.library-check" data-setup-proposal>
                 <label class="setup-lib__head"><span data-setup-added-icon></span><span data-setup-added-name></span><span data-setup-added-kind></span></label>
-                <span><button type="button" data-action="setup.remove-added-library">Remove</button></span>
-                <ul><li><span data-setup-added-folder></span><span data-setup-added-check></span></li></ul>
+                <span><button type="button" data-action="setup.edit-added-library">Edit</button><button type="button" data-action="setup.remove-added-library">Remove</button></span>
+                <ul data-setup-added-folders><li><span data-setup-added-folder></span><span data-setup-added-check></span></li></ul>
                 <div class="setup-lib__view" data-action-change="setup.library-view">
                     <span class="setup-lib__view-label" id="setup-added-view-label">Default View</span>
                     <div role="radiogroup" aria-labelledby="setup-added-view-label">${views('setup-added-view', 'last_used', 'data-setup-view')}</div>
@@ -106,12 +106,26 @@ function renderWithDialog() {
                 <input type="text" id="setup-library-name" name="name">
                 <div data-action-change="setup.library-kind"><input type="hidden" name="media_type" value="series"></div>
                 <div data-setup-library-views data-views-by-kind='{"movie":"flat","series":"folder","music":"last_used","unknown":"last_used"}'>${views('setup-library-view', 'folder', '', 'default_view')}</div>
-                <input type="text" id="setup-library-folder" name="path">
+                <div data-setup-folders>
+                    <div data-setup-folder>
+                        <input type="text" id="setup-library-folder" name="path" data-action-input="setup.library-folder-typed" data-action-change="setup.library-folder-chosen">
+                        <button type="button" data-action="setup.remove-library-folder" hidden>Remove This Folder</button>
+                        <span id="setup-library-check" data-setup-folder-check></span>
+                    </div>
+                </div>
+                <button type="button" id="add-folder" data-action="setup.add-library-folder">Add Another Folder</button>
             </form>
-            <span id="setup-library-check"></span>
+            <template id="setup-library-folder-template">
+                <div data-setup-folder>
+                    <input type="text" name="path" data-action-input="setup.library-folder-typed" data-action-change="setup.library-folder-chosen">
+                    <button type="button" data-action="setup.remove-library-folder">Remove This Folder</button>
+                    <span data-setup-folder-check></span>
+                </div>
+            </template>
             <div id="setup-library-message"></div>
             <button type="button" id="cancel" data-action="setup.close-library">Cancel</button>
-            <button type="button" id="save-library" data-action="setup.save-library">Add Library</button>
+            <h2 id="setup-library-modal-title">Add Library</h2>
+            <button type="button" id="save-library" data-action="setup.save-library" data-setup-library-save><i></i> Add Library</button>
         </div>
         <button type="button" id="commit" data-action="setup.commit">Next</button>`;
 }
@@ -138,12 +152,42 @@ function type(id, value) {
 const counted = '<span class="setup-path__icon is-ok"><i></i></span><span class="setup-path__meta">79 files</span>';
 const refused = '<span class="setup-path__icon is-refused"><i></i></span><span class="setup-path__meta is-refused">This folder overlaps /srv, which the library Media holds.</span>';
 
-/** Fills the dialog with Films at /srv/films and presses its Add Library, with the check answering `answer`. */
+/**
+ * Writes a folder into a box as the folder picker does, with an input and then a change.
+ *
+ * @param {HTMLInputElement} input @param {string} value
+ */
+function choose(input, value) {
+    input.value = value;
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+    input.dispatchEvent(new Event('change', {bubbles: true}));
+}
+
+/** A folder check that answers only when the test says so. */
+function pendingCheck() {
+    /** @type {(html: string) => void} */
+    let answer = () => {};
+    postForm.mockImplementationOnce(() => new Promise((resolve) => {
+        answer = (html) => resolve({ok: true, text: async () => html});
+    }));
+    return (html) => answer(html);
+}
+
+/** The folder rows of the dialog. */
+const folderBoxes = () => /** @type {HTMLInputElement[]} */ (Array.from(document.querySelectorAll('#setup-library-form [data-setup-folder] input[name="path"]')));
+
+/** Opens the dialog, fills it with Films at /srv/films, lets the check answer `answer`, and presses its Add Library. */
 async function addFilms(answer) {
     document.getElementById('add').click();
+    await fillFilms(answer);
+}
+
+/** Fills the open dialog with Films at /srv/films, lets the check answer `answer`, and presses its Add Library. */
+async function fillFilms(answer) {
     type('setup-library-name', ' Films ');
-    type('setup-library-folder', '/srv/films');
     postForm.mockResolvedValue({ok: true, text: async () => answer});
+    choose(/** @type {HTMLInputElement} */ (document.getElementById('setup-library-folder')), '/srv/films');
+    await flush();
     document.getElementById('save-library').click();
     await flush();
 }
@@ -152,6 +196,7 @@ describe("the Libraries step's Add Library dialog", () => {
     beforeEach(() => {
         postForm.mockReset();
         toastSuccess.mockReset();
+        forgetFolderChecks();
     });
 
     afterEach(() => {
@@ -240,11 +285,185 @@ describe("the Libraries step's Add Library dialog", () => {
         expect(document.getElementById('setup-library-message').textContent).toBe('This folder overlaps /srv, which the library Media holds.');
         expect(document.querySelector('[data-setup-added-library]')).toBeNull();
     });
+
+    it('says that Tabularr counts the files the moment a folder is in its box, and shows the count when it lands', async () => {
+        renderWithDialog();
+        document.getElementById('add').click();
+        const answer = pendingCheck();
+
+        choose(folderBoxes()[0], '/srv/films');
+
+        const line = document.getElementById('setup-library-check');
+        expect(line.textContent).toBe('Counting files');
+        expect(line.querySelector('.spinner')).not.toBeNull();
+        expect(postForm).toHaveBeenCalledTimes(1);
+
+        answer(counted);
+        await flush();
+        expect(line.textContent).toBe('79 files');
+    });
+
+    it('waits for typing to rest before it asks, while the line already says it counts', async () => {
+        vi.useFakeTimers();
+        try {
+            renderWithDialog();
+            document.getElementById('add').click();
+            pendingCheck();
+
+            type('setup-library-folder', '/srv/fi');
+            type('setup-library-folder', '/srv/films');
+            expect(document.getElementById('setup-library-check').textContent).toBe('Counting files');
+            expect(postForm).not.toHaveBeenCalled();
+
+            vi.advanceTimersByTime(500);
+            expect(postForm).toHaveBeenCalledTimes(1);
+            expect(postForm.mock.calls[0][1].get('path')).toBe('/srv/films');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('adds the library at once while the count runs, and the count lands on the card', async () => {
+        renderWithDialog();
+        document.getElementById('add').click();
+        type('setup-library-name', 'Films');
+        const answer = pendingCheck();
+        choose(folderBoxes()[0], '/srv/films');
+
+        document.getElementById('save-library').click();
+
+        expect(document.getElementById('setup-library-modal').hidden).toBe(true);
+        const card = document.querySelector('[data-setup-added-library]');
+        expect(card.querySelector('[data-setup-added-check]').textContent).toBe('Counting files');
+        expect(postForm).toHaveBeenCalledTimes(1);
+
+        answer(counted);
+        await flush();
+        expect(card.querySelector('[data-setup-added-check]').textContent).toBe('79 files');
+        expect(/** @type {HTMLInputElement} */ (card.querySelector('input[name="library[]"]')).checked).toBe(true);
+    });
+
+    it('unchecks a card whose folder the check refuses after it was added, and says why on its line', async () => {
+        renderWithDialog();
+        document.getElementById('add').click();
+        type('setup-library-name', 'Films');
+        const answer = pendingCheck();
+        choose(folderBoxes()[0], '/srv/films');
+        document.getElementById('save-library').click();
+        expect(document.getElementById('commit').textContent).toBe('Add 1 Library');
+
+        answer(refused);
+        await flush();
+
+        const card = document.querySelector('[data-setup-added-library]');
+        expect(/** @type {HTMLInputElement} */ (card.querySelector('input[name="library[]"]')).checked).toBe(false);
+        expect(card.querySelector('[data-setup-added-check]').textContent).toBe('This folder overlaps /srv, which the library Media holds.');
+        expect(document.getElementById('commit').textContent).toBe('Next');
+    });
+
+    it('adds a library of two folders, each with its own check, and the card lists both', async () => {
+        renderWithDialog();
+        document.getElementById('add').click();
+        type('setup-library-name', 'Films');
+        expect(/** @type {HTMLElement} */ (document.querySelector('[data-action="setup.remove-library-folder"]')).hidden).toBe(true);
+        postForm.mockResolvedValue({ok: true, text: async () => counted});
+
+        choose(folderBoxes()[0], '/srv/films');
+        document.getElementById('add-folder').click();
+        expect(folderBoxes()).toHaveLength(2);
+        expect(folderBoxes()[1].getAttribute('aria-label')).toBe('Folder 2');
+        expect(Array.from(document.querySelectorAll('[data-action="setup.remove-library-folder"]')).map((button) => /** @type {HTMLElement} */ (button).hidden)).toEqual([false, false]);
+        choose(folderBoxes()[1], '/mnt/more films');
+        await flush();
+        document.getElementById('save-library').click();
+        await flush();
+
+        expect(postForm.mock.calls.map(([, fields]) => fields.get('path'))).toEqual(['/srv/films', '/mnt/more films']);
+        const card = document.querySelector('[data-setup-added-library]');
+        expect(JSON.parse(/** @type {HTMLInputElement} */ (card.querySelector('input[name="library[]"]')).value).paths.map((path) => path.local)).toEqual(['/srv/films', '/mnt/more films']);
+        expect(Array.from(card.querySelectorAll('[data-setup-added-folders] li')).map((line) => line.textContent)).toEqual(['/srv/films79 files', '/mnt/more films79 files']);
+    });
+
+    it('refuses the same folder listed twice', async () => {
+        renderWithDialog();
+        document.getElementById('add').click();
+        type('setup-library-name', 'Films');
+        postForm.mockResolvedValue({ok: true, text: async () => counted});
+        choose(folderBoxes()[0], '/srv/films');
+        document.getElementById('add-folder').click();
+        choose(folderBoxes()[1], '/srv/films');
+        await flush();
+
+        document.getElementById('save-library').click();
+
+        expect(document.getElementById('setup-library-message').textContent).toBe('The same folder is listed twice. Remove one of them.');
+        expect(document.querySelector('[data-setup-added-library]')).toBeNull();
+    });
+
+    it('takes a folder out with its Remove, and the first box keeps the Folder label', async () => {
+        renderWithDialog();
+        document.getElementById('add').click();
+        postForm.mockResolvedValue({ok: true, text: async () => counted});
+        choose(folderBoxes()[0], '/srv/films');
+        document.getElementById('add-folder').click();
+        choose(folderBoxes()[1], '/mnt/more');
+        await flush();
+
+        /** @type {HTMLElement} */ (document.querySelectorAll('[data-action="setup.remove-library-folder"]')[0]).click();
+
+        expect(folderBoxes().map((box) => box.value)).toEqual(['/mnt/more']);
+        expect(folderBoxes()[0].id).toBe('setup-library-folder');
+        expect(/** @type {HTMLElement} */ (document.querySelector('[data-action="setup.remove-library-folder"]')).hidden).toBe(true);
+        expect(document.getElementById('setup-library-check').textContent).toBe('79 files');
+    });
+
+    it('opens Edit filled in, and its save puts the card back in its place without counting again', async () => {
+        renderWithDialog();
+        await addFilms(counted);
+        document.getElementById('add').click();
+        type('setup-library-name', 'Shows');
+        choose(folderBoxes()[0], '/srv/shows');
+        await flush();
+        document.getElementById('save-library').click();
+        await flush();
+        const asked = postForm.mock.calls.length;
+        const films = /** @type {HTMLElement} */ (document.querySelector('[data-setup-added-library]'));
+
+        /** @type {HTMLElement} */ (films.querySelector('[data-action="setup.edit-added-library"]')).click();
+
+        expect(document.getElementById('setup-library-modal').hidden).toBe(false);
+        expect(document.getElementById('setup-library-modal-title').textContent).toBe('Edit Library');
+        expect(document.getElementById('save-library').textContent).toBe(' Save Library');
+        expect(/** @type {HTMLInputElement} */ (document.getElementById('setup-library-name')).value).toBe('Films');
+        expect(folderBoxes().map((box) => box.value)).toEqual(['/srv/films']);
+        expect(document.getElementById('setup-library-check').textContent).toBe('79 files');
+
+        const kind = /** @type {HTMLInputElement} */ (document.querySelector('#setup-library-form [name="media_type"]'));
+        kind.value = 'movie';
+        kind.dispatchEvent(new Event('change', {bubbles: true}));
+        document.getElementById('add-folder').click();
+        choose(folderBoxes()[1], '/srv/shows');
+        await flush();
+        document.getElementById('save-library').click();
+
+        const cards = Array.from(document.querySelectorAll('[data-setup-added-library]'));
+        expect(cards.map((card) => card.querySelector('[data-setup-added-name]').textContent)).toEqual(['Films', 'Shows']);
+        const plan = JSON.parse(/** @type {HTMLInputElement} */ (cards[0].querySelector('input[name="library[]"]')).value);
+        expect([plan.paths.map((path) => [path.local, path.media_type]), plan.default_view]).toEqual([[['/srv/films', 'movie'], ['/srv/shows', 'movie']], 'flat']);
+        expect(cards[0].querySelector('[data-setup-added-kind]').textContent).toBe('Movies');
+        expect(postForm.mock.calls.length).toBe(asked);
+        expect(document.activeElement).toBe(cards[0].querySelector('[data-action="setup.edit-added-library"]'));
+
+        document.getElementById('add').click();
+        expect(document.getElementById('setup-library-modal-title').textContent).toBe('Add Library');
+        expect(folderBoxes().map((box) => box.value)).toEqual(['']);
+    });
 });
 
 describe("the Libraries step's Default View", () => {
     beforeEach(() => {
         postForm.mockReset();
+        forgetFolderChecks();
     });
 
     afterEach(() => {
@@ -266,7 +485,7 @@ describe("the Libraries step's Default View", () => {
         expect(chosen()).toBe('flat');
 
         /** @type {HTMLInputElement} */ (document.getElementById('setup-library-view-folder')).checked = true;
-        await addFilms(counted);
+        await fillFilms(counted);
 
         const box = /** @type {HTMLInputElement} */ (document.querySelector('[data-setup-added-library] input[name="library[]"]'));
         expect(JSON.parse(box.value).default_view).toBe('folder');

@@ -47,6 +47,7 @@ final readonly class ReviewMatchRow
      * @param array<string, ?ProviderRecordFacts> $records What each provider's record says of the title, or null where it has not matched it, keyed by service in the order a Matched view's comparison shows them.
      * @param array<string, string> $goneIds The title's IDs whose own provider answered it no longer holds them, keyed by column, which the card and the Details mark.
      * @param array<string, int> $sources How many of the title's details each source gave in its last merge, the most first.
+     * @param array{label: string, type: string, url: string}|null $managerLink The title's page in the media manager in use that holds it, or null where none holds it.
      */
     public function __construct(
         public int $titleId,
@@ -69,6 +70,7 @@ final readonly class ReviewMatchRow
         public array $records = [],
         public array $goneIds = [],
         public array $sources = [],
+        public ?array $managerLink = null,
     ) {}
 
 

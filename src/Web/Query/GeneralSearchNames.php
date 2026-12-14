@@ -6,6 +6,7 @@ namespace App\Web\Query;
 
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\BuiltQuery;
+use App\Core\Database\LikePattern;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Library\TitleNames\TitleNameRepository;
@@ -354,7 +355,7 @@ final class GeneralSearchNames
             $name = $allocator->next();
             $conditions[] = new SqlFragment(
                 "{$column} LIKE {$name} ESCAPE '\\'",
-                [$name => ['%' . MediaTableSearchCondition::escapeLike($term) . '%', SQLITE3_TEXT]],
+                [$name => [LikePattern::contains($term), SQLITE3_TEXT]],
             );
         }
         $where = SqlFragment::merge(' AND ', ...$conditions);

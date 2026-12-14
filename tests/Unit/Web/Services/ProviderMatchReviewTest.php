@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Services;
 
 use App\Config\Config;
 use App\Config\Model\MediaKind;
+use App\Config\Registry\LibraryRegistry;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRepository;
@@ -17,7 +18,10 @@ use App\Core\Database\TitleSearch;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
+use App\Core\Utils\SystemMonotonicClock;
 use App\ImageCache\ArtworkCacheStore;
+use App\Kernel\Definitions\MediaManagerDefinitions;
+use App\Kernel\Definitions\MediaServerDefinitions;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\Identity\PeopleRepository;
 use App\Library\Libraries\LibraryAffinityRefresh;
@@ -25,6 +29,8 @@ use App\Library\Libraries\LibraryRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\TitleNames\TitleNameRepository;
 use App\Library\ValueObjects\ScanGates;
+use App\MediaManager\MediaManagerDeepLinks;
+use App\MediaServer\MediaServerDeepLinks;
 use App\MediaServer\ProviderSetup\ProviderTextServers;
 use App\MetadataProvider\Matching\MetadataProviderMatcher;
 use App\MetadataProvider\MetadataProviderArtworkRegistry;
@@ -42,14 +48,25 @@ use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 use App\MetadataProvider\RequiredProviders;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Results\TaskResultRepository;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
+use App\Web\Query\FilterConditionBuilder;
+use App\Web\Repositories\MediaManagerLookupRepository;
+use App\Web\Repositories\MediaRowEnrichmentRepository;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\LibraryScanService;
+use App\Web\Services\MediaRowColumnResolver;
+use App\Web\Services\MediaRowEnricher;
+use App\Web\Services\PlexNotSentColumnResolver;
 use App\Web\Services\ProviderMatchReview;
+use App\Web\Services\StyleWhenMatcher;
+use App\Web\Services\TitleEpisodeOrderColumnResolver;
+use App\Web\Services\TitleManagerLinks;
 use App\Web\Services\WrongEpisodeReview;
+use DI\Container;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
 use Tests\Support\LibraryMutationDatabaseTest;
@@ -566,6 +583,28 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
      * from the answers a fetch recorded. A TMDB connection's answer about a TheTVDB ID says only
      * that TMDB links no record to it, so it marks nothing.
      */
+    /**
+     * A title that a media manager in use holds links to its page there, from the rows the
+     * database holds, and a title no manager holds or whose manager is off has no link.
+     */
+    public function testATitleAManagerInUseHoldsLinksToItsPageThere(): void
+    {
+        $this->exec("INSERT INTO connections (id, config_key, name, type, web_url, enabled) VALUES (10, 'radarr', 'Radarr', 'radarr', 'http://radarr.test', 1), (11, 'radarr-old', 'Old Radarr', 'radarr', 'http://old.test', 0)");
+        $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, slug, created_at, updated_at) VALUES (4, 10, 'radarr', 'title-4-104', 'now', 'now'), (2, 11, 'radarr', 'title-2-102', 'now', 'now')");
+
+        $links = [];
+        foreach ($this->review()->page(new ReviewMatchesQuery(ReviewMatchesQuery::MATCHED_PREFIX . self::TMDB, ReviewMatchesQuery::ALL, 1, 20, [self::TMDB, self::TVDB]))->getValue()['rows'] as $row) {
+            self::assertInstanceOf(ReviewMatchRow::class, $row);
+            $links[$row->titleId] = $row->managerLink;
+        }
+
+        self::assertSame([
+            2 => null,
+            4 => ['label' => 'Radarr', 'type' => 'radarr', 'url' => 'http://radarr.test/movie/title-4-104'],
+            8 => null,
+        ], $links, 'Title 2 is held only by a Radarr that is off, and no manager holds title 8.');
+    }
+
     public function testAnIdItsOwnProviderNoLongerHoldsIsMarkedOnTheCard(): void
     {
         $this->exec('UPDATE media_titles SET tmdb_id = 139579, tvdb_id = 5555 WHERE id = 1');
@@ -699,6 +738,35 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
             ),
             $counts ?? $this->sharedCounts($this->main, $this->logger),
             $this->providerText ?? self::createStub(ProviderTextServers::class),
+            new TitleManagerLinks($this->main, $this->logger, $this->factory, $this->enricher()),
+        );
+    }
+
+    /** The links of the media table, with the real deep links of every media manager and this test's database. */
+    private function enricher(): MediaRowEnricher
+    {
+        $container = new Container(array_merge(MediaManagerDefinitions::definitions(), MediaServerDefinitions::definitions()));
+        $managers = $container->get(MediaManagerDeepLinks::class);
+        $servers = $container->get(MediaServerDeepLinks::class);
+        self::assertInstanceOf(MediaManagerDeepLinks::class, $managers);
+        self::assertInstanceOf(MediaServerDeepLinks::class, $servers);
+        $resultHandler = new ResultHandler($this->logger);
+
+        return new MediaRowEnricher(
+            $this->logger,
+            $resultHandler,
+            new MediaRowColumnResolver(new SystemMonotonicClock(), $this->logger, $resultHandler, self::createStub(MediaRowEnrichmentRepository::class), self::createStub(MediaManagerLookupRepository::class), new FilterConditionBuilder()),
+            self::createStub(LibraryRepository::class),
+            self::createStub(TaskResultRepository::class),
+            $this->main,
+            $this->factory,
+            self::createStub(LibraryRegistry::class),
+            self::createStub(Config::class),
+            $managers,
+            $servers,
+            self::createStub(StyleWhenMatcher::class),
+            self::createStub(PlexNotSentColumnResolver::class),
+            self::createStub(TitleEpisodeOrderColumnResolver::class),
         );
     }
 

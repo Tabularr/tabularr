@@ -54,7 +54,7 @@ final readonly class TitleSearch
     /** The LIKE pattern that holds a word anywhere, with `\`, `%`, and `_` escaped by `\`. */
     public static function pattern(string $word): string
     {
-        return '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $word) . '%';
+        return LikePattern::contains($word);
     }
 
     /**

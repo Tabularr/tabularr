@@ -72,7 +72,7 @@ use App\Web\Security\NetworkAccess;
                 <p class="field-help" id="network-access-hint"<?= $showRemoteAccessHint ? '' : ' hidden' ?>>Remote access starts once a password is set.</p>
                 <?php if ($plainHttpPage): ?>
                     <p class="field-help" id="security-plain-http-note"
-                       data-stored-access="<?= ViewEscape::escape($networkAccess->value) ?>" hidden>Saving <span class="option-name">Anywhere</span> asks you to confirm once, because this page is served over plain HTTP and passwords from other networks would travel unencrypted.</p>
+                       data-stored-access="<?= ViewEscape::escape($networkAccess->value) ?>" hidden>Saving <span class="option-name">Anywhere</span> asks you to confirm once, because Tabularr answers over plain HTTP, and a password typed on a device outside your network would travel unencrypted.</p>
                 <?php endif; ?>
             </div>
         </div>

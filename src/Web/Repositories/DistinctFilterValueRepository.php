@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Repositories;
 
 use App\Connections\Registry\ConnectionInUseSql;
+use App\Core\Database\LikePattern;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SharedStrings;
 use App\Core\Database\SqlIdentifier;
@@ -105,7 +106,7 @@ class DistinctFilterValueRepository
             }
             $role = $safe === 'person' ? null : $safe;
             $roleClause = $role !== null ? ' AND j.role_kind = :role' : '';
-            $likeClause = $q !== '' ? " AND LOWER(p.name) LIKE '%' || LOWER(:q) || '%'" : '';
+            $likeClause = $q !== '' ? " AND LOWER(p.name) LIKE '%' || LOWER(:q) || '%' ESCAPE '\\'" : '';
             $sql = "SELECT DISTINCT p.name AS value
                        FROM (SELECT person_id, role_kind FROM media_title_people mtp WHERE " . ConnectionInUseSql::creditCountsAcrossTitles('mtp') . "
                              UNION ALL
@@ -120,7 +121,7 @@ class DistinctFilterValueRepository
                 $bindings[':role'] = [$role, SQLITE3_TEXT];
             }
             if ($q !== '') {
-                $bindings[':q'] = [$q, SQLITE3_TEXT];
+                $bindings[':q'] = [LikePattern::escape($q), SQLITE3_TEXT];
             }
             return $this->shapeDistinctFilterValues($sql, $bindings, $limitClamped, $source, $field);
         }
@@ -174,7 +175,7 @@ class DistinctFilterValueRepository
             }
             $bindings = [':service' => [$providerSource['type'], SQLITE3_TEXT]];
             if ($q !== '') {
-                $bindings[':q'] = [$q, SQLITE3_TEXT];
+                $bindings[':q'] = [LikePattern::escape($q), SQLITE3_TEXT];
             }
 
             return $this->shapeDistinctFilterValues($sql, $bindings, $limit, $source, $field);
@@ -196,14 +197,14 @@ class DistinctFilterValueRepository
         // the same way. The generic tail below would compile
         // `SELECT DISTINCT "library_title" FROM mediaserver_titles` and fail prepare().
         if ($mediaServerSource !== null && $safeField === 'library_title') {
-            $likeClause = $q !== '' ? " AND LOWER(title) LIKE '%' || LOWER(:q) || '%'" : '';
+            $likeClause = $q !== '' ? " AND LOWER(title) LIKE '%' || LOWER(:q) || '%' ESCAPE '\\'" : '';
             $sql = "SELECT DISTINCT title AS value
                        FROM mediaserver_libraries
                       WHERE title IS NOT NULL AND TRIM(title) != ''
                         {$sourceScope}
                         {$likeClause}
                       LIMIT " . ($limit + 1);
-            $bindings = $q !== '' ? [':q' => [$q, SQLITE3_TEXT]] : [];
+            $bindings = $q !== '' ? [':q' => [LikePattern::escape($q), SQLITE3_TEXT]] : [];
 
             return $this->shapeDistinctFilterValues($sql, $bindings, $limit, $source, $field);
         }
@@ -214,7 +215,7 @@ class DistinctFilterValueRepository
         // a media manager gave, which are values that match no file.
         if (MetadataProviderDetailFields::isListField($source, $safeField)) {
             $type = MetadataProviderColumnGroups::parse($source)['type'] ?? '';
-            $likeClause = $q !== '' ? " AND LOWER(_dj.value) LIKE '%' || LOWER(:q) || '%'" : '';
+            $likeClause = $q !== '' ? " AND LOWER(_dj.value) LIKE '%' || LOWER(:q) || '%' ESCAPE '\\'" : '';
             /* sql-identifier: the items are MetadataProviderDetailFields' literal SQL, and the type is the catalog's literal */
             $sql = 'SELECT DISTINCT _dj.value AS value
                       FROM metadataprovider_titles _dt
@@ -224,13 +225,13 @@ class DistinctFilterValueRepository
                        AND _dj.value IS NOT NULL' . $likeClause . '
                      LIMIT ' . ($limit + 1);
 
-            return $this->shapeDistinctFilterValues($sql, $q !== '' ? [':q' => [$q, SQLITE3_TEXT]] : [], $limit, $source, $field);
+            return $this->shapeDistinctFilterValues($sql, $q !== '' ? [':q' => [LikePattern::escape($q), SQLITE3_TEXT]] : [], $limit, $source, $field);
         }
 
         // A media manager title's alternate and translated names are rows of media_title_names.
         $nameKind = $source === 'mediamanager_title' ? (MediaColumnReferenceCatalog::TITLE_NAME_FIELD_KINDS[$safeField] ?? null) : null;
         if ($nameKind !== null) {
-            $likeClause = $q !== '' ? " AND LOWER(name) LIKE '%' || LOWER(:q) || '%'" : '';
+            $likeClause = $q !== '' ? " AND LOWER(name) LIKE '%' || LOWER(:q) || '%' ESCAPE '\\'" : '';
             $sql = "SELECT DISTINCT name AS value
                        FROM media_title_names
                       WHERE kind = :kind AND (connection_id IS NULL OR " . ConnectionInUseSql::predicate('connection_id') . ")
@@ -238,14 +239,14 @@ class DistinctFilterValueRepository
                       LIMIT " . ($limit + 1);
             $bindings = [':kind' => [$nameKind, SQLITE3_TEXT]];
             if ($q !== '') {
-                $bindings[':q'] = [$q, SQLITE3_TEXT];
+                $bindings[':q'] = [LikePattern::escape($q), SQLITE3_TEXT];
             }
             return $this->shapeDistinctFilterValues($sql, $bindings, $limit, $source, $field);
         }
 
         // Generic "person (any role)": distinct names across every role_kind.
         if ($source === 'title' && $safeField === 'person') {
-            $likeClause = $q !== '' ? " AND LOWER(p.name) LIKE '%' || LOWER(:q) || '%'" : '';
+            $likeClause = $q !== '' ? " AND LOWER(p.name) LIKE '%' || LOWER(:q) || '%' ESCAPE '\\'" : '';
             $sql = "SELECT DISTINCT p.name AS value
                        FROM media_title_people mtp
                        JOIN people p ON p.id = mtp.person_id
@@ -253,7 +254,7 @@ class DistinctFilterValueRepository
                         AND " . ConnectionInUseSql::creditCountsAcrossTitles('mtp') . "
                         {$likeClause}
                       LIMIT " . ($limit + 1);
-            $bindings = $q !== '' ? [':q' => [$q, SQLITE3_TEXT]] : [];
+            $bindings = $q !== '' ? [':q' => [LikePattern::escape($q), SQLITE3_TEXT]] : [];
             return $this->shapeDistinctFilterValues($sql, $bindings, $limit, $source, $field);
         }
 
@@ -262,7 +263,7 @@ class DistinctFilterValueRepository
         // into people.
         $peopleRole = ['actors' => 'actor', 'directors' => 'director', 'writers' => 'writer', 'producers' => 'producer'][$source === 'title' ? $safeField : ''] ?? null;
         if ($peopleRole !== null) {
-            $likeClause = $q !== '' ? " AND LOWER(p.name) LIKE '%' || LOWER(:q) || '%'" : '';
+            $likeClause = $q !== '' ? " AND LOWER(p.name) LIKE '%' || LOWER(:q) || '%' ESCAPE '\\'" : '';
             $sql = "SELECT DISTINCT p.name AS value
                        FROM media_title_people mtp
                        JOIN people p ON p.id = mtp.person_id
@@ -273,7 +274,7 @@ class DistinctFilterValueRepository
                       LIMIT " . ($limit + 1);
             $bindings = [':role' => [$peopleRole, SQLITE3_TEXT]];
             if ($q !== '') {
-                $bindings[':q'] = [$q, SQLITE3_TEXT];
+                $bindings[':q'] = [LikePattern::escape($q), SQLITE3_TEXT];
             }
             return $this->shapeDistinctFilterValues($sql, $bindings, $limit, $source, $field);
         }
@@ -287,7 +288,7 @@ class DistinctFilterValueRepository
                 return Result::invalidArgumentFailure('Unknown entry field: ' . $field, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
             }
 
-            $likeClause = $q !== '' ? " AND LOWER(CAST({$expr} AS TEXT)) LIKE '%' || LOWER(:q) || '%'" : '';
+            $likeClause = $q !== '' ? " AND LOWER(CAST({$expr} AS TEXT)) LIKE '%' || LOWER(:q) || '%' ESCAPE '\\'" : '';
             $sql = "SELECT DISTINCT CAST({$expr} AS TEXT) AS value
                        FROM media_entries me
                        LEFT JOIN media_volumes mvo ON mvo.id = me.media_volume_id
@@ -295,7 +296,7 @@ class DistinctFilterValueRepository
                          AND TRIM(CAST({$expr} AS TEXT)) != ''
                          {$likeClause}
                        LIMIT " . ($limit + 1);
-            $bindings = $q !== '' ? [':q' => [$q, SQLITE3_TEXT]] : [];
+            $bindings = $q !== '' ? [':q' => [LikePattern::escape($q), SQLITE3_TEXT]] : [];
 
             return $this->shapeDistinctFilterValues($sql, $bindings, $limit, $source, $field);
         }
@@ -308,7 +309,7 @@ class DistinctFilterValueRepository
         // A shared string field's column holds ids, so the distinct values are the strings
         // those ids name, each read once from the shared table.
         if (MediaColumnReferenceCatalog::readsSharedString($source, $safeField)) {
-            $likeClause = $q !== '' ? " AND LOWER(s.value) LIKE '%' || LOWER(:q) || '%'" : '';
+            $likeClause = $q !== '' ? " AND LOWER(s.value) LIKE '%' || LOWER(:q) || '%' ESCAPE '\\'" : '';
             // A join streams, so the LIMIT stops the walk early. An IN list would collect
             // every reference of the table first, 69 ms against 0.2 ms on production's copy.
             $sql = "SELECT DISTINCT s.value AS value
@@ -318,7 +319,7 @@ class DistinctFilterValueRepository
                         AND TRIM(s.value) != ''
                         {$likeClause}
                       LIMIT " . ($limit + 1);
-            $bindings = $q !== '' ? [':q' => [$q, SQLITE3_TEXT]] : [];
+            $bindings = $q !== '' ? [':q' => [LikePattern::escape($q), SQLITE3_TEXT]] : [];
 
             return $this->shapeDistinctFilterValues($sql, $bindings, $limit, $source, $field);
         }
@@ -328,7 +329,7 @@ class DistinctFilterValueRepository
         $quotedField = MediaColumnReferenceCatalog::fieldValueSql($source, $safeField, (string) $quotedField);
         $likeClause = '';
         if ($q !== '') {
-            $likeClause = ' AND LOWER(CAST(' . $quotedField . ' AS TEXT)) LIKE \'%\' || LOWER(:q) || \'%\'';
+            $likeClause = ' AND LOWER(CAST(' . $quotedField . ' AS TEXT)) LIKE \'%\' || LOWER(:q) || \'%\' ESCAPE \'\\\'';
         }
 
         $sql = "SELECT DISTINCT CAST({$quotedField} AS TEXT) AS value
@@ -341,7 +342,7 @@ class DistinctFilterValueRepository
 
         $bindings = [];
         if ($q !== '') {
-            $bindings[':q'] = [$q, SQLITE3_TEXT];
+            $bindings[':q'] = [LikePattern::escape($q), SQLITE3_TEXT];
         }
 
         return $this->shapeDistinctFilterValues($sql, $bindings, $limit, $source, $field);
@@ -472,7 +473,7 @@ class DistinctFilterValueRepository
         $jsonQuery = Json::encodeValue($q, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($q !== '' && is_string($jsonQuery)) {
             $searchClause = "AND {$quotedField} LIKE :q ESCAPE '\\'";
-            $bindings[':q'] = ['%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], substr($jsonQuery, 1, -1)) . '%', SQLITE3_TEXT];
+            $bindings[':q'] = [LikePattern::contains(substr($jsonQuery, 1, -1)), SQLITE3_TEXT];
         }
         $sql = "SELECT {$quotedField}, rowid AS stored_row_id
                 FROM {$quotedTable}

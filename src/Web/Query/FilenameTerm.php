@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Query;
 
+use App\Core\Database\LikePattern;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\TitleNormalizer;
@@ -45,7 +46,7 @@ final class FilenameTerm
             $parts = self::parts($spelling);
             if (count($parts) === 1) {
                 $ors[] = "{$column} LIKE {$name} ESCAPE '\\'";
-                $bindings[$name] = ['%' . MediaTableSearchCondition::escapeLike($spelling) . '%', SQLITE3_TEXT];
+                $bindings[$name] = [LikePattern::contains($spelling), SQLITE3_TEXT];
                 continue;
             }
             $ors[] = "{$column} GLOB {$name}";

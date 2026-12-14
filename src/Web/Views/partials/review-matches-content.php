@@ -424,11 +424,17 @@ $halfTips = [];
                         <?php endif; ?>
                         <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($row->title, $row->year)) ?></h2>
                         <p class="pm-row-folder"><span><?= ViewEscape::escape($row->kindLabel()) ?></span><span><?= ViewEscape::escape($row->label) ?></span><span data-tooltip="The title's folder"><?= ViewEscape::name($row->folder) ?></span></p>
-                        <?php if ($facts !== [] || $idLinks !== []): ?>
+                        <?php if ($facts !== [] || $idLinks !== [] || $row->managerLink !== null): ?>
                             <p class="pm-row-facts">
                                 <?php foreach ($facts as $fact): ?>
                                     <span><?= ViewEscape::escape($fact) ?></span>
                                 <?php endforeach; ?>
+                                <?php // The manager goes before the IDs, whose number differs from title to title, so it stands in one place on every row.?>
+                                <?php if ($row->managerLink !== null): ?>
+                                    <span><a class="pm-manager-link" href="<?= ViewEscape::escape($row->managerLink['url']) ?>" target="_blank" rel="noreferrer noopener"
+                                       style="--pm-manager: var(--<?= ViewEscape::escape($row->managerLink['type']) ?>, var(--accent))"
+                                       data-tooltip="<?= ViewEscape::escape('Open ' . TitleYear::name($row->title, $row->year) . ' in ' . $row->managerLink['label']) ?>"><?= ViewEscape::escape($row->managerLink['label']) ?></a></span>
+                                <?php endif; ?>
                                 <?php foreach ($idLinks as $link): ?>
                                     <span><?= SiteIdLink::withCopy($link['label'], $link['id'], $link['url'], $link['gone']) ?></span>
                                 <?php endforeach; ?>
