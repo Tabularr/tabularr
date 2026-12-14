@@ -20,6 +20,16 @@ declare(strict_types=1);
  */
 return [
     [
+        'name' => 'Episodes',
+        'sentence' => "or Sonarr's own way: Manage Episodes on the series in Sonarr",
+        'why' => "Manage Episodes is Sonarr's own screen, which the manual writes plain because it is no control of Tabularr's.",
+    ],
+    [
+        'name' => 'Move',
+        'sentence' => 'even with the import mode Move and Rename Episodes checked',
+        'why' => "Move is an import mode of Sonarr's Manual Import, which the manual writes plain because it is no control of Tabularr's.",
+    ],
+    [
         'name' => 'Lines',
         'sentence' => 'Lines 2.7 s late, Lines in 3 parts, No sync found, or another alert of the',
         'why' => 'The words are alert labels of the check against the audio, with their figures, which the manual writes plain because no label reads those exact words.',
