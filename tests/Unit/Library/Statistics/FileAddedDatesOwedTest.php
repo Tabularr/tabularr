@@ -44,18 +44,18 @@ final class FileAddedDatesOwedTest extends LibraryMutationDatabaseTest
     {
         $this->exec('UPDATE connections SET enabled = 0 WHERE id = 2');
         self::assertNotSame($this->fresh(), $this->stored(), 'Until the run, the files keep the dates Jellyfin gave.');
-        self::assertTrue($this->owedFiles()->anyOwed()->getValue());
+        self::assertTrue($this->anyOwed());
 
-        $dated = $this->owedFiles()->repay();
+        $dated = $this->repaid();
 
-        self::assertSame(3, $dated->getValue(), 'Files 1 and 12000 take the date of Plex, and file 7000 has none.');
+        self::assertSame(3, $dated, 'Files 1 and 12000 take the date of Plex, and file 7000 has none.');
         self::assertSame([1 => $this->epoch('2025-01-01'), 12000 => $this->epoch('2025-02-01')], $this->stored());
         self::assertSame($this->fresh(), $this->stored());
-        self::assertFalse($this->owedFiles()->anyOwed()->getValue());
+        self::assertFalse($this->anyOwed());
         self::assertSame(['The File Added date of 3 files changed after 1 media server connection was turned on or off, or deleted, and the run took 0.0 s.'], $this->lines);
 
         $this->exec('UPDATE connections SET enabled = 1 WHERE id = 2');
-        self::assertSame(3, $this->owedFiles()->repay()->getValue());
+        self::assertSame(3, $this->repaid());
         self::assertSame($this->fresh(), $this->stored());
         self::assertSame([1 => $this->epoch('2023-01-01'), 7000 => $this->epoch('2023-02-01'), 12000 => $this->epoch('2023-03-01')], $this->stored());
     }
@@ -64,7 +64,7 @@ final class FileAddedDatesOwedTest extends LibraryMutationDatabaseTest
     {
         $this->exec("UPDATE connections SET deleted_at = 'now' WHERE id = 2");
         $batches = 0;
-        $this->owedFiles()->repay(static function () use (&$batches): bool {
+        $this->repaid(static function () use (&$batches): bool {
             $batches++;
 
             return false;
@@ -76,13 +76,13 @@ final class FileAddedDatesOwedTest extends LibraryMutationDatabaseTest
         self::assertSame($this->epoch('2023-03-01'), $this->stored()[12000], 'A file past the place keeps its date until the run reaches it.');
 
         $calls = 0;
-        $dated = $this->owedFiles()->repay(static function () use (&$calls): bool {
+        $dated = $this->repaid(static function () use (&$calls): bool {
             $calls++;
 
             return true;
         });
         self::assertSame(2, $calls, 'The run goes on with the second and third ranges.');
-        self::assertSame(2, $dated->getValue());
+        self::assertSame(2, $dated);
         self::assertSame([], $this->owed());
         self::assertSame($this->fresh(), $this->stored());
     }
@@ -90,12 +90,12 @@ final class FileAddedDatesOwedTest extends LibraryMutationDatabaseTest
     public function testAServerChangedAgainDuringTheRunStartsFromItsFirstFile(): void
     {
         $this->exec('UPDATE connections SET enabled = 0 WHERE id = 2');
-        $this->owedFiles()->repay(static fn(): bool => false);
+        $this->repaid(static fn(): bool => false);
         self::assertSame([2 => FileAddedDatesOwed::FILE_IDS_PER_BATCH], $this->owed());
 
         $this->exec('UPDATE connections SET enabled = 1 WHERE id = 2');
         self::assertSame([2 => 0], $this->owed());
-        $this->owedFiles()->repay();
+        $this->repaid();
 
         self::assertSame($this->fresh(), $this->stored());
         self::assertSame($this->epoch('2023-01-01'), $this->stored()[1], 'File 1, which the stopped run had passed, is dated by Jellyfin again.');
@@ -105,9 +105,30 @@ final class FileAddedDatesOwedTest extends LibraryMutationDatabaseTest
     {
         $before = $this->stored();
 
-        self::assertSame(0, $this->owedFiles()->repay()->getValue());
+        self::assertSame(0, $this->repaid());
         self::assertSame($before, $this->stored());
         self::assertSame([], $this->lines);
+    }
+
+    /**
+     * Runs the dating and returns how many file dates changed, after asserting it succeeded.
+     *
+     * @param (callable(int): bool)|null $onBatch
+     */
+    private function repaid(?callable $onBatch = null): int
+    {
+        $dated = $this->owedFiles()->repay($onBatch);
+        self::assertTrue($dated->isSuccess(), $dated->getMessage());
+
+        return $dated->getValue();
+    }
+
+    private function anyOwed(): bool
+    {
+        $owed = $this->owedFiles()->anyOwed();
+        self::assertTrue($owed->isSuccess(), $owed->getMessage());
+
+        return $owed->getValue();
     }
 
     private function owedFiles(): FileAddedDatesOwed
@@ -126,7 +147,12 @@ final class FileAddedDatesOwedTest extends LibraryMutationDatabaseTest
         return $this->pairs('SELECT media_file_id, added_at FROM media_file_server_added_dates ORDER BY media_file_id');
     }
 
-    /** Each file's date worked out from the rows of the media servers in use, written out apart from the app's own SQL. @return array<int, int> */
+    /**
+     * Each file's date worked out from the rows of the media servers in use, written out apart
+     * from the app's own SQL.
+     *
+     * @return array<int, int>
+     */
     private function fresh(): array
     {
         return $this->pairs("SELECT msf.media_file_id, MIN(CAST(strftime('%s', msf.remote_added_at) AS INTEGER)) FROM mediaserver_files msf
