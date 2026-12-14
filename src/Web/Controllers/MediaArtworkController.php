@@ -26,7 +26,8 @@ use App\Web\Services\ArtworkProxyUrlBuilder;
  * The browser sees a same-origin `/media/{id}/artwork?type=...` URL only, and the upstream
  * URLs, API keys and tokens stay on the server. See guardrail 4. `source=provider` asks the
  * metadata providers instead, which a page does only where every other source holds none, so
- * the page can credit the provider beside the image. `season` asks for that season's poster,
+ * the address names the provider's image and a browser keeps it apart from the sources' image
+ * of the same kind. `season` asks for that season's poster,
  * and `season` with `episode` for that episode's still, whatever the `type`.
  *
  * A plain address that no media manager or media server gives an image for is answered with the
