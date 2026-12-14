@@ -15,7 +15,9 @@ use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SystemMonotonicClock;
 use App\ImageCache\ArtworkFetchDiagnostics;
 use App\ImageCache\CoverImage;
 
@@ -57,6 +59,7 @@ class FolderCoverReader
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
         private readonly UnreachableRootGuard $rootGuard,
+        private readonly MonotonicClock $clock = new SystemMonotonicClock(),
     ) {}
 
     /**
@@ -113,7 +116,7 @@ class FolderCoverReader
             ->with('-nostdin', '-v', 'error')
             ->with('-i', WindowsLongPath::forToolArgument($path))
             ->with('-map', '0:v:0', '-an', '-c:v', 'copy', '-frames:v', '1', '-f', 'image2pipe', 'pipe:1');
-        $startedAt = microtime(true);
+        $startedAt = $this->clock->now();
         $run = $this->runner->run(
             $command,
             logDebug: false,
@@ -128,7 +131,7 @@ class FolderCoverReader
         if ($timedOut) {
             // The share answered the stat and then held the read, so it is marked as silent and the
             // next requests skip it until it answers again.
-            $this->rootGuard->recordSilentShare($path, microtime(true) - $startedAt);
+            $this->rootGuard->recordSilentShare($path, $this->clock->now() - $startedAt);
             $diagnostics?->recordUnanswered(self::unanswered($path));
         }
         if (!$ran && !$timedOut) {
