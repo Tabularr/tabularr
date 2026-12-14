@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Core\Files\DiskOps;
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -25,8 +27,11 @@ use App\Tasks\User\Convert\EditTracks;
  * through {@see TaskLifecycleService::runWithEditedOptions()}. Both read the dry run's files and
  * folders the same way, so the run takes exactly what the dialog's target line counted: each
  * file the library still holds that is on the disk, each folder that still exists, and each file
- * outside the library that is still on the disk. The rest no longer exist, and the dialog says
- * how many.
+ * outside the library that is still on the disk. The dialog says how many of the rest no longer
+ * exist, and how many are on a drive or network share that did not answer, which are not called
+ * gone because they may come back. The disk is asked through {@see UnreachableRootGuard}, so a
+ * share that does not answer costs the request the guard's patience once rather than a timeout
+ * for every path.
  *
  * Edit Tracks' job keeps its presets' recipes and not the presets, so the dialog chooses each
  * preset whose recipe is the one the dry run used, in the dry run's order, and says how many
@@ -41,6 +46,7 @@ final class EditDryRunOptions
         private readonly MediaFileRepository $mediaFileRepository,
         private readonly TaskPresetRepository $taskPresetRepository,
         private readonly ResultHandler $resultHandler,
+        private readonly UnreachableRootGuard $rootGuard,
     ) {}
 
     /**
@@ -75,13 +81,18 @@ final class EditDryRunOptions
         if ($targets->isFailure()) {
             return $targets;
         }
-        ['targets' => $present, 'gone_files' => $goneFiles, 'gone_folders' => $goneFolders] = $targets->getValue();
+        ['targets' => $present, 'gone_files' => $goneFiles, 'gone_folders' => $goneFolders, 'silent_files' => $silentFiles, 'silent_folders' => $silentFolders] = $targets->getValue();
 
         $notices = [];
         if ($job->targetPaths !== [] && $present === []) {
-            $notices[] = ['message' => self::nothingLeft(), 'type' => 'warning'];
-        } elseif ($goneFiles + $goneFolders > 0) {
-            $notices[] = ['message' => self::goneSentence($goneFiles, $goneFolders), 'type' => 'warning'];
+            $notices[] = ['message' => self::nothingLeft($silentFiles + $silentFolders > 0), 'type' => 'warning'];
+        } else {
+            if ($goneFiles + $goneFolders > 0) {
+                $notices[] = ['message' => self::goneSentence($goneFiles, $goneFolders), 'type' => 'warning'];
+            }
+            if ($silentFiles + $silentFolders > 0) {
+                $notices[] = ['message' => self::silentSentence($silentFiles, $silentFolders), 'type' => 'warning'];
+            }
         }
 
         $presetIds = [];
@@ -135,9 +146,11 @@ final class EditDryRunOptions
         if ($targets->isFailure()) {
             return $targets;
         }
-        $paths = array_map(static fn(array $target): string => $target['path'], $targets->getValue()['targets']);
+        $found = $targets->getValue();
+        $paths = array_map(static fn(array $target): string => $target['path'], $found['targets']);
         if ($job->targetPaths !== [] && $paths === []) {
-            return Result::invalidArgumentFailure(self::nothingLeft(), LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(self::nothingLeft($found['silent_files'] + $found['silent_folders'] > 0), LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
         }
 
         return $this->taskLifecycleService->runWithEditedOptions($job, $paths, $options, $presetIds, $firstScanAcknowledged);
@@ -160,8 +173,15 @@ final class EditDryRunOptions
         $job = $jobResult->getValue();
         $definition = $this->taskRegistry->get($job->taskKey);
         if ($definition === null || !self::isOffered($job, $definition->isTaskPickerEligible())) {
-            return Result::invalidArgumentFailure('Edit Options opens a dry run of a task that Run Task starts, unless the dry run is being stopped.', LogLevel::Notice)
-                ->withCategory(LogCategory::forClass(self::class));
+            // A second tab's launch meets a dry run the first tab's launch is stopping, so the
+            // refusal says which reason holds.
+            $refusal = match (true) {
+                !$job->isDryRun() => 'Task run #' . $job->id . ' is not a dry run, so it has no Edit Options.',
+                $definition === null || !$definition->isTaskPickerEligible() => 'Run Task does not start ' . ($definition?->getLabel() ?? 'this task') . ', so its dry run has no Edit Options.',
+                default => 'Dry run #' . $job->id . ' is being stopped, so its options can be edited once it has stopped.',
+            };
+
+            return Result::invalidArgumentFailure($refusal, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithArray([$job, $definition]);
@@ -169,14 +189,15 @@ final class EditDryRunOptions
 
     /**
      * The dry run's targets that still exist, in its order, each a file or a folder, with a
-     * library file's id, and how many files and folders no longer exist. A file the library holds
-     * is there while its row is live and the file is on the disk, so a file a scan found gone, or
-     * one deleted since that no scan has seen yet, counts as gone. A path the library holds no
-     * live file at is a folder while the folder exists, and a file outside the library while that
-     * file does. A gone path the library recorded as a file counts as a file, and any other as a
+     * library file's id, and how many files and folders no longer exist or did not answer. A file
+     * the library holds is there while its row is live and the file is on the disk, so a file a
+     * scan found gone, or one deleted since that no scan has seen yet, counts as gone. A path the
+     * library holds no live file at is a folder while the folder exists, and a file outside the
+     * library while that file does. A path whose drive or share gave no answer is neither there nor
+     * gone. A path the library holds or recorded as a file counts as a file, and any other as a
      * folder.
      *
-     * @return Result<array{targets: list<array{type: string, path: string, id?: int}>, gone_files: int, gone_folders: int}>
+     * @return Result<array{targets: list<array{type: string, path: string, id?: int}>, gone_files: int, gone_folders: int, silent_files: int, silent_folders: int}>
      */
     private function targetsOf(TaskJob $job): Result
     {
@@ -185,33 +206,58 @@ final class EditDryRunOptions
             return $ids;
         }
         $ids = $ids->getValue();
+        $questions = [];
+        foreach ($job->targetPaths as $path) {
+            $questions[] = [DiskOps::IS_FILE, $path];
+            $questions[] = [DiskOps::IS_DIR, $path];
+        }
+        $answers = $this->rootGuard->ask($questions);
         $targets = [];
         $gone = [];
-        foreach ($job->targetPaths as $path) {
-            if (isset($ids[$path])) {
-                if (is_file($path)) {
+        $silent = [];
+        foreach ($job->targetPaths as $index => $path) {
+            $isFile = $answers[2 * $index] ?? null;
+            $isDir = $answers[2 * $index + 1] ?? null;
+            if ($isFile === null && $isDir === null) {
+                $silent[] = $path;
+            } elseif (isset($ids[$path])) {
+                if ($isFile === true) {
                     $targets[] = ['type' => 'file', 'path' => $path, 'id' => $ids[$path]];
                 } else {
                     $gone[] = $path;
                 }
-            } elseif (is_dir($path)) {
+            } elseif ($isDir === true) {
                 $targets[] = ['type' => 'folder', 'path' => $path];
-            } elseif (is_file($path)) {
+            } elseif ($isFile === true) {
                 $targets[] = ['type' => 'file', 'path' => $path];
             } else {
                 $gone[] = $path;
             }
         }
         $goneFiles = 0;
-        if ($gone !== []) {
-            $recorded = $this->mediaFileRepository->findRecordedFilePaths($gone)->log($this->resultHandler, __METHOD__);
+        $silentFiles = count(array_filter($silent, static fn(string $path): bool => isset($ids[$path])));
+        $unknown = array_values(array_merge($gone, array_filter($silent, static fn(string $path): bool => !isset($ids[$path]))));
+        if ($unknown !== []) {
+            $recorded = $this->mediaFileRepository->findRecordedFilePaths($unknown)->log($this->resultHandler, __METHOD__);
             if ($recorded->isFailure()) {
                 return $recorded;
             }
-            $goneFiles = count($recorded->getValue());
+            $recorded = array_flip($recorded->getValue());
+            foreach ($gone as $path) {
+                $goneFiles += isset($recorded[$path]) ? 1 : 0;
+            }
+            foreach ($silent as $path) {
+                $silentFiles += !isset($ids[$path]) && isset($recorded[$path]) ? 1 : 0;
+            }
         }
 
-        return Result::successWithArray(['targets' => $targets, 'gone_files' => $goneFiles, 'gone_folders' => count($gone) - $goneFiles]);
+        return Result::successWithArray([
+            'targets' => $targets,
+            'gone_files' => $goneFiles,
+            'gone_folders' => count($gone) - $goneFiles,
+            'silent_files' => $silentFiles,
+            'silent_folders' => count($silent) - $silentFiles,
+        ]);
     }
 
     /**
@@ -300,8 +346,25 @@ final class EditDryRunOptions
         return implode(' and ', $parts) . ' of the dry run no longer ' . ($files + $folders === 1 ? 'exists' : 'exist') . ', so this run leaves ' . ($files + $folders === 1 ? 'it' : 'them') . ' out.';
     }
 
-    private static function nothingLeft(): string
+    /** Says how many of the dry run's files and folders are on a drive or share that did not answer. */
+    private static function silentSentence(int $files, int $folders): string
     {
-        return 'None of the files and folders of the dry run exists any more, so there is nothing to run on.';
+        $parts = array_filter([
+            $files > 0 ? CountFormatter::withNoun($files, 'file', 'files') : '',
+            $folders > 0 ? CountFormatter::withNoun($folders, 'folder', 'folders') : '',
+        ], static fn(string $part): bool => $part !== '');
+
+        return implode(' and ', $parts) . ' of the dry run ' . ($files + $folders === 1 ? 'is' : 'are') . ' on a drive or network share that did not answer, so this run leaves ' . ($files + $folders === 1 ? 'it' : 'them') . ' out.';
+    }
+
+    /**
+     * Says that none of the dry run's files and folders is left to run on, and when a drive or
+     * share that did not answer holds some of them, that this is why.
+     */
+    private static function nothingLeft(bool $someDidNotAnswer): string
+    {
+        return $someDidNotAnswer
+            ? 'None of the files and folders of the dry run could be reached, because their drive or network share did not answer, so there is nothing to run on.'
+            : 'None of the files and folders of the dry run exists any more, so there is nothing to run on.';
     }
 }

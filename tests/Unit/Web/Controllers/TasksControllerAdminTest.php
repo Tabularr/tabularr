@@ -129,7 +129,7 @@ final class TasksControllerAdminTest extends TestCase
             new \App\Web\Services\ExportedViewFiles($this->taskJobRepository, $this->taskRegistry, self::createStub(ResultHandler::class)),
             self::createStub(MediaFileRepository::class),
             new \App\Tasks\System\ViewExport\ViewCsvFileSweeper(self::createStub(\App\Core\Database\MainDatabase::class), new \App\Core\Database\SqliteRunnerFactory(), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class)),
-            new \App\Tasks\Execution\EditDryRunOptions($this->taskJobRepository, new TaskRegistry(), $this->taskLifecycleService, self::createStub(MediaFileRepository::class), self::createStub(TaskPresetRepository::class), self::createStub(ResultHandler::class)),
+            new \App\Tasks\Execution\EditDryRunOptions($this->taskJobRepository, new TaskRegistry(), $this->taskLifecycleService, self::createStub(MediaFileRepository::class), self::createStub(TaskPresetRepository::class), self::createStub(ResultHandler::class), new \App\Core\Files\UnreachableRootGuard(new \Tests\Support\Logging\SpyLogger(), new \Tests\Support\Clock\SettableMonotonicClock(), new \Tests\Support\Files\InProcessDiskQuestions(), new \App\Core\Files\MountTable(sys_get_temp_dir() . '/tabularr-no-such-mounts-file'))),
         );
     }
 

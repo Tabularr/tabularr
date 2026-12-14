@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution;
 
+use App\Core\Files\DiskOps;
+use App\Core\Files\MountTable;
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\SessionMembers;
@@ -33,6 +36,9 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Files\InProcessDiskQuestions;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Tasks\BuildsStoppedRunLogs;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -64,6 +70,9 @@ final class EditDryRunOptionsTest extends TestCase
     private array $presets = [];
 
     private int $cancels = 0;
+
+    /** The folder whose drive or share gives no answer, or empty while every path answers. */
+    private string $silentRoot = '';
 
     /** @return iterable<string, array{string}> */
     public static function origins(): iterable
@@ -165,6 +174,74 @@ final class EditDryRunOptionsTest extends TestCase
         $launch = $this->service($job)->launch(7, [], [], false);
         self::assertTrue($launch->isInvalidArgumentFailure());
         self::assertSame([], $this->launches, 'Nothing launched.');
+    }
+
+    /**
+     * A file or folder on a drive or share that gives no answer is not called gone, because it
+     * may come back, and the dialog says why the run leaves it out. The disk is asked through the
+     * guard that keeps a silent share from holding the request, so no path is opened here.
+     */
+    public function testAPathOnStorageThatDoesNotAnswerIsNotCalledGone(): void
+    {
+        $kept = $this->root . '/kept.mkv';
+        file_put_contents($kept, 'x');
+        $this->silentRoot = $this->root . '/share';
+        $silentFile = $this->silentRoot . '/Show - S01E01.mkv';
+        $silentFolder = $this->silentRoot . '/Season 02';
+        $gone = $this->root . '/gone.mkv';
+        $this->libraryFiles = [$kept => 3, $silentFile => 4];
+        $this->recordedFiles = [$gone];
+        $job = $this->job(['target_paths_json' => json_encode([$kept, $silentFile, $silentFolder, $gone])]);
+
+        $form = self::assertSucceeded($this->service($job)->form(7));
+        self::assertSame([['type' => 'file', 'path' => $kept, 'id' => 3]], $form['targets']);
+        self::assertSame([
+            ['message' => '1 file of the dry run no longer exists, so this run leaves it out.', 'type' => 'warning'],
+            ['message' => '1 file and 1 folder of the dry run are on a drive or network share that did not answer, so this run leaves them out.', 'type' => 'warning'],
+        ], $form['notices']);
+
+        self::assertSucceeded($this->service($job)->launch(7, [], [], false));
+        self::assertSame([$kept], $this->lastLaunch()['target_paths']);
+    }
+
+    /** A dry run whose every path is on storage that gives no answer says so, and its launch refuses. */
+    public function testNothingReachedRefusesTheLaunchAndSaysWhy(): void
+    {
+        $this->silentRoot = $this->root . '/share';
+        $job = $this->job(['target_paths_json' => json_encode([$this->silentRoot . '/a.mkv', $this->silentRoot . '/Season 01'])]);
+        $sentence = 'None of the files and folders of the dry run could be reached, because their drive or network share did not answer, so there is nothing to run on.';
+
+        $form = self::assertSucceeded($this->service($job)->form(7));
+        self::assertSame([], $form['targets']);
+        self::assertSame([['message' => $sentence, 'type' => 'warning']], $form['notices']);
+
+        $launch = $this->service($job)->launch(7, [], [], false);
+        self::assertTrue($launch->isInvalidArgumentFailure());
+        self::assertSame($sentence, $launch->getMessage());
+        self::assertSame([], $this->launches, 'Nothing launched.');
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, string}> */
+    public static function refusalSentences(): iterable
+    {
+        yield 'a real run' => [['options_json' => json_encode(['dry_run' => false])], 'Task run #7 is not a dry run, so it has no Edit Options.'];
+        yield 'a dry run being stopped' => [['status' => 'running', 'cancel_requested_at' => '2026-12-13 10:00:00'], 'Dry run #7 is being stopped, so its options can be edited once it has stopped.'];
+        yield 'a dry run of a task Run Task does not start' => [['task_key' => TaskKeys::of(CopyFiles::class)], 'Run Task does not start Copy Files, so its dry run has no Edit Options.'];
+    }
+
+    /**
+     * A refusal says which of its reasons holds, because a second tab whose launch meets a dry
+     * run the first tab's launch is stopping shows it to a person.
+     *
+     * @param array<string, mixed> $row
+     */
+    #[DataProvider('refusalSentences')]
+    public function testARefusalSaysWhyEditOptionsIsNotOffered(array $row, string $sentence): void
+    {
+        $job = $this->job($row);
+
+        self::assertSame($sentence, $this->service($job)->form(7)->getMessage());
+        self::assertSame($sentence, $this->service($job)->launch(7, [], [], false)->getMessage());
     }
 
     /** A whole-scope run names its scope, and its edited run covers the whole scope again. */
@@ -367,7 +444,32 @@ final class EditDryRunOptionsTest extends TestCase
             self::noProviderLaneStates(),
         );
 
-        return new EditDryRunOptions($jobs, $registry, $service, $files, $presets, self::createStub(ResultHandler::class));
+        return new EditDryRunOptions($jobs, $registry, $service, $files, $presets, self::createStub(ResultHandler::class), $this->guard());
+    }
+
+    /**
+     * The disk guard, which answers every path in this process except one under the silent root,
+     * which gets no answer, as a share that does not answer gets none.
+     */
+    private function guard(): UnreachableRootGuard
+    {
+        $silent = $this->silentRoot;
+        if ($silent === '') {
+            return new UnreachableRootGuard(new SpyLogger(), new SettableMonotonicClock(), new InProcessDiskQuestions(), new MountTable(sys_get_temp_dir() . '/tabularr-no-such-mounts-file'));
+        }
+        $guard = self::createStub(UnreachableRootGuard::class);
+        $guard->method('ask')->willReturnCallback(static function (array $questions) use ($silent): array {
+            $answers = [];
+            foreach ($questions as $index => $question) {
+                if (!str_starts_with((string) $question[1], $silent . '/')) {
+                    $answers[$index] = DiskOps::answer((string) $question[0], (string) $question[1], 0);
+                }
+            }
+
+            return $answers;
+        });
+
+        return $guard;
     }
 
     /** @return array<string, mixed> the options the last launch asked for */

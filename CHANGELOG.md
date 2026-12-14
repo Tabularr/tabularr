@@ -12,9 +12,11 @@ All notable changes to this project are documented here. The format follows
   wanted, Edit Options… opens Run Task on the same task, with the dry run's options, files, and
   folders and Dry Run on, on the page you are on, so you change an option and start a new dry run.
   The new dry run has its own row and its own Run for Real, and the first one stays as it was. A
-  file or folder gone since the dry run is left out, and Run Task says how many. Edit Tracks
-  chooses the presets the dry run used again, and a dry run a schedule, a trigger, or a script
-  started has Edit Options too.
+  file or folder gone since the dry run is left out, and Run Task says how many. A file on a drive
+  or network share that does not answer is left out too, and Run Task says so rather than call it
+  gone. Reset All there resets the form alone and keeps the options Run Task remembers from your
+  last run. Edit Tracks chooses the presets the dry run used again, and a dry run a schedule, a
+  trigger, or a script started has Edit Options too.
 - **Connections — A rule's tags reach Plex, Jellyfin, and Emby too.** Send to Connections in an Auto
   Tagging rule lists every Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection that is on,
   the same connections a tag's own Link a Connection Tag lists. A checked Plex, Jellyfin, or Emby

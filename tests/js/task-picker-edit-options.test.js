@@ -31,7 +31,7 @@ const MODAL_HTML = `
             <div id="task-picker-notices"></div>
             <div id="task-picker-preset-bar"></div>
             <div id="task-picker-saved-banner" hidden></div>
-            <button type="button" id="task-picker-reset-all" hidden>Reset All</button>
+            <button type="button" id="task-picker-reset-all" data-action="task-picker.reset-saved" hidden>Reset All</button>
             <div data-run-mode-host></div>
             <div id="task-picker-option-fields"></div>
             <span id="task-picker-summary"></span>
@@ -176,6 +176,17 @@ describe('Edit Options', () => {
         expect(field('crf').value).toBe('26');
         expect(/** @type {HTMLInputElement} */ (document.querySelector('[data-run-mode]')).checked).toBe(true);
         expect(document.getElementById('task-picker-saved-banner')?.textContent).toBe('Filled from dry run #7');
+    });
+
+    it('resets the form to the defaults with Reset All and keeps the options remembered from the last run', async () => {
+        const remembered = JSON.stringify({version: 3, options: {crf: 30}});
+        localStorage.setItem('media_ui_task_options_convert', remembered);
+        await openDryRunOptions('7');
+
+        document.getElementById('task-picker-reset-all')?.click();
+
+        expect(field('crf').value).toBe('20');
+        expect(localStorage.getItem('media_ui_task_options_convert')).toBe(remembered);
     });
 
     it('takes the dry run\'s files and folders as the target, not the table selection, and shows its lines', async () => {

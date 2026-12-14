@@ -1942,9 +1942,13 @@ function resetPickerSavedToDefaults() {
     if (!def) {
         return;
     }
-    try {
-        localStorage.removeItem(REMEMBERED_OPTIONS_KEY_PREFIX + String(def.key || ""));
-    } catch {
+    // Edit Options filled the form from a dry run and never from the remembered options, so its
+    // Reset All resets the form alone and leaves those for the next Run Task.
+    if (_edit === null) {
+        try {
+            localStorage.removeItem(REMEMBERED_OPTIONS_KEY_PREFIX + String(def.key || ""));
+        } catch {
+        }
     }
     resetPickerToDefaults();
 }
