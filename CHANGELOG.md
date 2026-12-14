@@ -107,6 +107,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Backup — Compress Update Backups compresses the backup from before an update, on the Tasks
+  page.** Once an update that changed the database has finished, Tabularr starts the new Compress
+  Update Backups task, which compresses the backup it made before the update and shows how far it
+  is, and nothing works unseen after the update page. While Compress Backups is off on the
+  Settings → Backups page, no run starts. You can start it from Run Task too, as after a run you
+  stopped, and the next run removes what a stopped run left and compresses the backup.
 - **UI — A time past an hour reads the same everywhere.** The Task Dashboard, a running task's
   card, and the runtime of a movie or an episode write the minutes after an hour with two digits,
   as "1h 05m", as the Task Monitor already did. A position in a file that Check Browser Stream

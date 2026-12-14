@@ -1691,6 +1691,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Clean Up After Media Manager Upgrades](../site/content/manual/system-tasks/clean-up-after-media-manager-upgrades.md) | `clean-up-after-media-manager-upgrades` | `82dce7a0` | `CleanUpAfterUpgradesSystemTask` |
 | [Clean Up Tabularr Data](../site/content/manual/system-tasks/clean-up-tabularr-data.md) | `clean-up-tabularr-data` | `aa11a5b7` | `FileCleanupSystemTask` |
 | [Clear Connection Data](../site/content/manual/system-tasks/clear-connection-data.md) | `clear-connection-data` | `c1ea4d0a` | `ConnectionDataClearSystemTask` |
+| [Compress Update Backups](../site/content/manual/system-tasks/compress-update-backups.md) | `compress-update-backups` | `54e25720` | `CompressUpdateBackupsSystemTask` |
 | [Deep Scan & Update](../site/content/manual/system-tasks/deep-scan-update.md) | `deep-scan-update` | `46b98506` | `LibraryScanSystemTask` |
 | [Delete Provider Details](../site/content/manual/system-tasks/delete-provider-details.md) | `delete-provider-details` | `5e7bdd12` | `DeleteProviderDetailsSystemTask` |
 | [Empty Trash](../site/content/manual/system-tasks/empty-trash.md) | `empty-trash` | `a7e6fd3d` | `TrashEmptySystemTask` |

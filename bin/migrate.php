@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Backup\PreUpdateBackupCompression;
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Database\Migration\MigrationLock;
 use App\Core\Database\Migration\MigrationState;
 use App\Core\Logging\BootError;
 use App\Core\Utils\ResultHandler;
+use App\Tasks\System\CompressUpdateBackupsLauncher;
 
 require_once __DIR__ . '/_cli_bootstrap.php';
 
@@ -33,6 +33,11 @@ require_once __DIR__ . '/_cli_bootstrap.php';
  * A migrated database gets its background runner from here. The web boot holds the runner
  * while a migration is pending, because the lease it reads is one of the tables a migration
  * may reshape, and a server that receives no request would otherwise start none.
+ *
+ * The backup the update made before its first step is compressed by the Compress Update Backups
+ * task, which this script queues before it starts the runner, because the runner's first pass
+ * starts every queued run. This script compresses nothing itself, so it ends once the runner has
+ * started, and no work runs after the update page that the Tasks page does not show.
  */
 
 $lock = MigrationLock::atDefaultPath();
@@ -84,16 +89,16 @@ try {
     // The runner belongs to the server that started this process, which the launcher named
     // in this process's environment. A refused database gets none, as at the web boot.
     if (!$bootstrap->databaseRefused()) {
-        /** @var BackgroundSupervisor $backgroundSupervisor */
-        $backgroundSupervisor = $container->get(BackgroundSupervisor::class);
         /** @var ResultHandler $resultHandler */
         $resultHandler = $container->get(ResultHandler::class);
+        // The backup taken before the first step was copied and checked then, and its compression
+        // is queued now, so the runner started below picks it up on its first pass.
+        /** @var CompressUpdateBackupsLauncher $compression */
+        $compression = $container->get(CompressUpdateBackupsLauncher::class);
+        $compression->queueAfterUpdate()->log($resultHandler, 'migrate');
+        /** @var BackgroundSupervisor $backgroundSupervisor */
+        $backgroundSupervisor = $container->get(BackgroundSupervisor::class);
         $backgroundSupervisor->ensureRunning(true)->log($resultHandler, 'migrate');
-        // The backup taken before the first step was copied and checked then, and is compressed
-        // now, while Tabularr already serves its pages.
-        /** @var PreUpdateBackupCompression $compression */
-        $compression = $container->get(PreUpdateBackupCompression::class);
-        $compression->compressWaiting()->log($resultHandler, 'migrate');
     }
     exit(0);
 } catch (Throwable $throwable) {
