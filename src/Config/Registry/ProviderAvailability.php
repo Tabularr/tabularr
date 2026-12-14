@@ -11,6 +11,7 @@ use App\Connections\Registry\ConnectionNeed;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
+use App\Connections\Registry\MissingApiKeyText;
 
 /**
  * The single answer to which external providers this install has.
@@ -89,11 +90,20 @@ final class ProviderAvailability
     /**
      * What a page says where the work lives while `$need` is not met, such as "Needs a media
      * manager or media server", or an empty string when it is met. The work does not run while it
-     * is not met, so it starts on its own once a connection is added.
+     * is not met, so it starts on its own once a connection is added. A connection that would meet
+     * the need but holds no API key is named instead, as in `The connection "Plex" has no API
+     * key`, because the need's sentence would tell a person who has the connection that they have
+     * none, and Run Task names it the same way.
      */
     public function unmetSentence(ConnectionNeed $need): string
     {
-        return $this->meets($need) ? '' : $need->sentence();
+        $unserved = $this->unservedTypes($need);
+        if ($unserved === []) {
+            return '';
+        }
+        $keyless = MissingApiKeyText::clause($this->keylessConnections($unserved));
+
+        return $keyless !== '' ? ucfirst($keyless) : $need->sentence();
     }
 
     /**
