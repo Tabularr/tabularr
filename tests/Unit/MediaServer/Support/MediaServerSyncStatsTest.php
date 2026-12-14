@@ -231,6 +231,26 @@ final class MediaServerSyncStatsTest extends TestCase
         self::assertNull($stats->failedFolders(), 'a failed page with no library');
     }
 
+    /**
+     * The titles whose tags a run read are a set apart from the merge scope, which an absorb and
+     * a lane's summary carry, because the tag sync records a read of them alone.
+     */
+    public function testTheTitlesWhoseTagsARunReadSurviveAnAbsorbAndASummary(): void
+    {
+        $a = new MediaServerSyncStats();
+        $a->recordTouchedTitle(1);
+        $a->recordTagsRead(1);
+        $a->recordTouchedTitle(2);
+        $b = new MediaServerSyncStats();
+        $b->recordTagsRead(3);
+        $b->recordTagsRead(0);
+        $a->absorb($b);
+
+        self::assertSame([1, 3], $a->getTagsReadTitleIds());
+        self::assertSame([1, 3], MediaServerSyncStats::fromSummary($a->toSummary())->getTagsReadTitleIds());
+        self::assertSame([1, 2], MediaServerSyncStats::fromSummary($a->toSummary())->getTouchedTitleIds());
+    }
+
     /** An unresolved identifier cannot enter the canonical merge scope. */
     public function testMergeScopeRejectsUnresolvedIdsAndDeduplicatesTitles(): void
     {

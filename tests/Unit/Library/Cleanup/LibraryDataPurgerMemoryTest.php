@@ -40,6 +40,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\MigrationStates;
+use Tests\Support\RuntimeAttachment;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -197,6 +198,8 @@ final class LibraryDataPurgerMemoryTest extends TestCase
         $mainDatabase = self::createStub(MainDatabase::class);
         $mainDatabase->method('getDb')->willReturn($db);
         (new SchemaMigrator(new SystemMonotonicClock(), $mainDatabase, self::createStub(LoggerInterface::class), $runtime, $cacheSchema, MigrationStates::temporary(), MigrationStates::temporaryLock()))->migrate();
+        // A purge deletes the title's tag history from the runtime database, which the stub does not attach.
+        RuntimeAttachment::ensure($db);
 
         return $db;
     }

@@ -61,6 +61,7 @@ final class SchemaNamingTest extends TestCase
         'tag'              => 'A tag, its rules, and its links to remote tags.',
         'task'             => 'A task, and what is kept past its runs.',
         'temp'             => 'A temp file Tabularr handed out.',
+        'title_tag'        => "A tag's state on one title: the removal it holds and the history of its changes.",
         'trigger'          => 'A webhook trigger.',
         'ui'               => 'A preset of the web UI.',
         'user'             => 'The sign-in account.',

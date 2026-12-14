@@ -223,7 +223,7 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
             </div>
             <?php if ($replaces !== null): ?>
                 <p class="ttag-link-hint"><?= ViewEscape::escape(sprintf(
-                    'The new link replaces the link to “%s”. Titles that link pulled lose the tag unless the new link pulls them too.',
+                    'The new link replaces the link to “%s”, and every title keeps the tag.',
                     $replaces->remoteName,
                 )) ?></p>
             <?php endif; ?>

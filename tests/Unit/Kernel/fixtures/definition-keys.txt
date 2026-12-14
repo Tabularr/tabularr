@@ -229,7 +229,10 @@ App\Library\Services\LiveFileRegistrar
 App\Library\Services\WorkFolderService
 App\Library\TitleTags\ChangedTitleTagQueue
 App\Library\TitleTags\Remote\RemoteTagGatewayRegistry
-App\Library\TitleTags\Remote\TitleTagPushDrainer
+App\Library\TitleTags\State\TitleTagChanges
+App\Library\TitleTags\State\TitleTagReads
+App\Library\TitleTags\State\TitleTagSender
+App\Library\TitleTags\State\TitleTagSends
 App\Library\TitleTags\Sync\RuleTagSendService
 App\Library\TitleTags\Sync\TagLinkService
 App\Library\TitleTags\Sync\TagNameResolver

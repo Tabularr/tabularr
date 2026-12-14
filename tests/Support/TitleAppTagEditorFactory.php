@@ -11,7 +11,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\Remote\RemoteTagGatewayRegistry;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSendStatus;
 use App\Library\TitleTags\Sync\TagSyncSettingsRepository;
 use App\Library\TitleTags\TitleTagMappingExclusionRepository;
 use App\MediaManager\MediaManagerDeepLinks;
@@ -33,7 +33,7 @@ final class TitleAppTagEditorFactory
             new TagSyncSettingsRepository($main, $logger, $factory),
             new RemoteTagGatewayRegistry(array_fill_keys(['sonarr', 'radarr', 'lidarr', 'plex'], $gateway)),
             new TitleTagMappingExclusionRepository($main, $logger, $factory),
-            new TitleTagOwedPushRepository($main, $logger, $factory),
+            new TitleTagSendStatus($main, $logger, $factory),
             new AppTagWarningPresenter(new AppTagWarningQuery($main, $logger, $factory)),
             $connections ?? StubConnectionRegistry::withTypes('sonarr', 'radarr', 'lidarr', 'plex'),
             new MediaManagerDeepLinks(array_fill_keys($links->types(), $links)),

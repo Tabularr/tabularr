@@ -186,7 +186,7 @@ final class TitleTagSetControllerTest extends TestCase
         self::assertStringContainsString('Added 1 tag and 1 rule, each off.', html_entity_decode(str_replace('&nbsp;', ' ', $added->getBody())));
         self::assertSame(0, $this->number('SELECT enabled FROM tag_definitions'));
         self::assertSame('Remux Release', $this->db->querySingle('SELECT t.label FROM tags t JOIN tag_definition_tags dt ON dt.tag_id = t.id'));
-        self::assertSame(0, $this->number('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->number('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     public function testATamperedTextIsReadAgainWhenItIsAdded(): void

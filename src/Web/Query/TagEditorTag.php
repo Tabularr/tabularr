@@ -6,21 +6,19 @@ namespace App\Web\Query;
 
 use App\Library\TitleTags\Models\TitleTag;
 
-/** One tag as the tag editor shows it: the tag, its links, and where its titles come from. */
+/** One tag as the tag editor shows it: the tag, its links with what each holds and owes, and its titles. */
 final readonly class TagEditorTag
 {
     public TitleTag $tag;
 
     /**
      * @param array<string, mixed> $row the `tags` row
-     * @param list<TagViewLink> $links each link, with the titles it assigned here
+     * @param list<TagViewLink> $links each link, with the titles its connection holds the tag on and the sends it owes
      */
     private function __construct(
         array $row,
         public array $links,
         public int $titleCount,
-        public int $manualTitleCount,
-        public int $ruleTitleCount,
     ) {
         $this->tag = TitleTag::fromRow($row);
     }
@@ -29,9 +27,9 @@ final readonly class TagEditorTag
      * @param array<string, mixed> $row
      * @param list<TagViewLink> $links
      */
-    public static function fromRow(array $row, array $links, int $titleCount, int $manualTitleCount, int $ruleTitleCount): self
+    public static function fromRow(array $row, array $links, int $titleCount): self
     {
-        return new self($row, $links, $titleCount, $manualTitleCount, $ruleTitleCount);
+        return new self($row, $links, $titleCount);
     }
 
     /** Whether a link of this tag pushes to its app, so unlinking it can also clear the app. */

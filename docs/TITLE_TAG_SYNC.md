@@ -14,24 +14,129 @@ covers:
 Title tag sync keeps Sonarr, Radarr, and Lidarr tags, Plex labels, and Jellyfin and Emby tags linked to tags in this library.
 Each connection has its own settings and remote catalog.
 
-## Tags and their owners
+## A tag's state
 
 A tag belongs to a title, `media_titles`, and never to a file, an entry, or a volume. A title
 is the durable level: a movie, a series, or an album, which keeps its tags through file
 replacement, rename, and rediscovery along the identity chain
 [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md) describes. A title tag applies to every file of the title.
 
+Each tag of a title is on or off, with its last change: whether it was added or removed, by whom,
+and when. Nobody owns a tag, so a person can remove any tag here, and a removal made in a
+connection is a removal like any other.
+
 | Table | Holds |
 |---|---|
 | `tags` | The catalog. `id` is what every other table references. `tag_key` is the stable public name in saved presets, URLs, and exports, a slug of the first label with a numeric suffix on a collision, minted once and never derived again, so a rename breaks no consumer. `label_normalized` keeps labels unique without case. |
-| `media_title_tags` | One row per title, tag, and owner. `source_kind` is `manual`, `rule`, or `integration`, and `source_key` names the rule or the link. |
+| `media_title_tags` | One row for each tag that is on for a title, with its last change: `source_kind` is `person`, `connection`, `rule`, or `tabularr`, `source_key` the user, connection, or rule ID, `via_connection_id` the connection whose section of Edit Title Tags a person used, and `changed_at`. |
+| `title_tag_removals` | One row for each tag that was on for a title and is off now, with its removal in the same columns. A tag with neither row was never on. |
+| `tag_mapping_titles` | One row for each link and title Tabularr confirmed or owes something: what the connection held at its last read (`confirmed`) and the send the link owes, with its state. |
+| `tag_connection_items` | Each item a connection answered for a title, with the time a read last answered its tags. |
+| `runtime.title_tag_changes` | The history: every change with its source, and the change a conflict set it against. It keeps a year, and always the latest change of each title and tag. |
 | `tag_definitions` | Rules and safety policies, told apart by `kind`. |
 | `tag_definition_tags` | The tags a rule assigns or a policy names. |
 | `tag_definition_titles` | A rule's per-title exclusions and its queued titles, told apart by `kind`. |
 
-A title carries a tag when any owner holds it. A manual assignment and a rule can hold the
-same tag, and when the rule stops matching only its own row goes, so the manual one stays.
-The detail panel names each owner, such as Manual, a rule's name, or `Sonarr: anime`.
+`TitleTagChanges` is the one class that changes a tag: it writes the state, the history, the rule
+exclusions a removal makes, and the sends each link then owes, in one transaction.
+`TitleTagReads` records what a connection holds, and `TitleTagSends` owns the sends. A guard test,
+`TitleTagStateWritersTest`, keeps every other class from writing those tables.
+
+The detail panel's tooltip of each tag names its last change, such as "Added by the Auto Tagging
+rule “4K”" or "Added by a change in Lab Plex" with its date, and the History section of Edit Title
+Tags lists the title's tag changes, newest first, each as what changed, where, and by whom, such
+as "The tag “4K” was removed by you in Tabularr." (`TitleTagChangeText`).
+
+### A read
+
+A read is any request that answers an item's tags: a library sync of Plex, Jellyfin, or Emby, the
+tag refresh of Sonarr, Radarr, or Lidarr, the answer an app gives a send, and a read-back. The
+reader writes what it read into the satellite columns, `mediaserver_titles.labels_json` and
+`mediamanager_titles.tags_json`, which only a read and an answer write, and then
+`TitleTagReads::record()` compares each link's tag on each title the read named with what the link
+last confirmed:
+
+| What the read says | What follows |
+|---|---|
+| The read failed, timed out, or did not cover the library | Nothing. The reader names no title of it. |
+| The item is missing from an answer that listed its library | Nothing for its tags. Its record stays. When the title has another item there, such as a movie in two Plex library sections, a tag only some of its items held is no removal, because the missing item may be the one that held it, and the title's state is sent to the items left. |
+| None of the title's items is one the connection answered before: the server made it again | Recorded as confirmed, no change, and the title's state is sent to the new item. |
+| The first read of the title's items after the update | Recorded as confirmed, no change, whether or not the update gave the pair a record, so a tag added in the connection since its last read before the update is sent off again. |
+| The first read of a new link, or of a title new to the connection | A tag the item holds is an addition made in that connection. Nothing held is no removal. A link made after the update takes this read from the satellite when it is made, also for an item still unread. |
+| A send of the link waits or was sent | Confirmed when every item holds what was sent. Otherwise no change, and a sent send that a fresh read does not find counts an attempt. |
+| The item holds a tag it did not hold at its last confirmed read | Added in that connection. |
+| The item lacks a tag it held at its last confirmed read | Removed in that connection. |
+
+A change read from a link that pulls, or that syncs both ways, sets the title's state. A link that
+only pushes records what the connection holds, and the comparison sends the state back. A pair
+hidden on the title is neither read nor sent, a held link reads nothing, and a connection that is
+turned off reads nothing, so a change made there while it was off is read as its change when it is
+on again. No server tells when a tag changed, so a change is timed by the read that found it.
+
+A sync of Plex, Jellyfin, or Emby reads an item again only when the item changed there, so after
+the update Sync Title Tags reads every item of those servers that no read answered since, before
+it records its reads: every linked tag at once, one library section at a time, Plex by its label
+catalog and one label query for each tag in the section, and Jellyfin and Emby by the items' IDs,
+200 a request, which answers every tag of an item (`RemoteTagGateway::readBackTags()`). Each
+section's titles are recorded as soon as every link of them is read, and the read stops between
+sections at a Stop or the run's time limit, so the next run reads the rest. On a copy of a library
+with 46,754 titles in 16 Plex sections and 487 Plex links that is 7,808 requests to Plex and 45
+seconds of Tabularr's own work. That is the first read of those items,
+which records what they hold and changes no title, so a change a person makes in the server
+afterwards is read as that server's change. A connection whose read fails is read at the next run.
+
+A read that asked the connection just now is fresh. A read of the satellite alone, which a new
+link, an import, a library scan, Show Here, and Sync Title Tags make, skips the items no fresh read
+answered since the update, because before it the satellite held Plex's sends as done, and it counts
+no attempt of a send.
+
+### The comparison and the send
+
+After every read and every change here, `TitleTagSends::owe()` compares each link that sends with
+what it confirmed: the connection holds the tag if and only if the tag is on for the title. Where
+they differ, the link owes the send that ends the difference: an addition while not every item of
+the title held the tag, a removal while any item did. The comparison reads what each link
+confirmed and never the satellite, because a sync writes the satellite before it records the read,
+and a change it found must not be sent over before it is recorded. A title whose items no read
+answered since the update is the exception: it is compared with the satellite, which still holds
+what the last read before the update said, because a sync of Plex, Jellyfin, or Emby reads an item
+again only when the item changed there, and the first read of it would record just that. A read of
+such an item stays no change, so a send the satellite held as done is never read as a removal.
+The update itself starts no sends, and the first comparison after it sends what differs.
+
+The holds stay: a held link sends nothing, a tag only an Auto Tagging rule gave is no reason to send
+while one of the app's own rules adds it, a copy held at another folder is refused, and a paused or
+unavailable connection waits. A send moves from `waiting` to `sent` when it goes out, and only a read
+or an answer confirms it:
+
+| Connection | Confirmed by |
+|---|---|
+| Plex | A read-back: the label catalog for the label's key, then one label query for each library section, `GET /library/sections/{s}/all?type={t}&label={key}`, which lists every item holding it. Plex answers a label edit with no state, and answers 200 to an edit with a wrong section type that changes nothing. |
+| Jellyfin, Emby | The gateway's read of each item after its write, which carries the item's tags. A read-back by the items' IDs, 200 a request, serves the first read after the update. |
+| Sonarr, Radarr, Lidarr | The editor's answer, which carries each item's tags. |
+
+A send the connection did not keep counts an attempt and goes again after a backoff, and after
+`TITLE_TAG_PUSH_MAX_ATTEMPTS` it is refused with one Events warning, and not sent again until the
+tag changes on the title. A read-back that fails leaves the send sent and not confirmed, and Sync
+Title Tags settles it after its reads: a Plex send is read back, and a send to another connection goes
+again, because its answer confirms. A send is never read as a removal.
+
+### Conflicts
+
+A conflict is a change read from a connection that is opposite to a change another side made after
+that connection's previous read of the pair: both changed one tag on one title between two syncs.
+The addition wins, because a kept tag is visible and one click removes it, while a lost tag is gone
+without a trace. A removal that loses changes nothing, and the comparison sends the tag back to its
+connection. The history names the change each conflict set against the other.
+
+### Rules
+
+An Auto Tagging rule makes changes, never owns a tag. A run turns a tag on where the rule matches,
+the tag is off, and the rule is not excluded on the title. `maintain` turns it off where the rule
+does not match and the tag's last change was this rule's, so a tag a person or a connection gave
+stays. A removal by a person here or in a connection excludes every rule that gives the tag on that
+title, so the next run does not put it back. Deleting a rule, or taking a tag off it, changes no
+title: its tags stay on and keep it as their last change.
 
 An Auto Tagging rule matches titles with the filter vocabulary, and decides a title from its files
 by `any_file`, `every_file`, or `no_file`. Its `file_extensions`, which `TitleTagFileScope` reads,
@@ -44,9 +149,8 @@ the choices as one sentence, "Tag a title when any file among its @video files m
 conditions, and leave the tag on when it stops." A save and a preview refuse a group
 the install does not have and a word that is no extension, and a rule that later names a group
 someone deleted leaves every title it looks at undecided, with the reason. Its mode is `add_only`, which never removes, or
-`maintain`, which also removes its own rows from titles the rule definitely does not match, and
-a title that holds only some of the rule's tags is let go of too, as it is after an edit gave the
-rule one more tag. A preview counts with the tags a run gives, so it lists what the run does. A
+`maintain`, which also turns its tags off on titles the rule definitely does not match where their
+last change was this rule's, as "Rules" above says. A preview counts with the tags a run gives, so it lists what the run does. A
 title whose data cannot decide the rule is left as it is, such as one with a file in the rule's
 scope that MediaInfo has not read yet when the rule asks about its tracks, and under `no_file`
 any title with an unread file in scope, because the unread file may be the one that matches. So is a
@@ -61,7 +165,7 @@ On switch all make, but a save adds no archived tag the rule did not already hol
 archived the rule neither adds nor removes it, and restoring the tag queues every enabled rule that
 gives it, so the next run applies the rule to every title. The Edit Auto Tagging Rule dialog names an archived output tag
 under its tag field. An exclusion keeps one rule off one
-title, so a chip a person removed does not come back on the next run. A rule whose conditions
+title, so a tag a person removed here or in a connection does not come back on the next run. A rule whose conditions
 cannot be read fails alone. The run names it, ends with errors, and keeps its queued titles for
 the first run after it is fixed. A safety policy is
 `protect_destructive`, `block_mutation`, or `require_dry_run`. `TitleTagPolicyService` answers
@@ -69,15 +173,15 @@ for it at a launch, for each file of a run, and at the moment of a write, and
 [TASK_ENGINE.md "Safety policies in a run"](TASK_ENGINE.md#safety-policies-in-a-run) says where
 each is asked. A title protects its live files and every other file in its folder.
 
-A user-confirmed purge deletes a title's `tag_definition_titles`, `media_title_tags`, and
-`tag_owed_pushes` rows before the title, because each references `media_titles` with no cascade.
-A tag never blocks a purge. A scan, a missing file, and an orphaned-file purge leave tag rows
+A user-confirmed purge deletes a title's `tag_definition_titles`, `media_title_tags`,
+`title_tag_removals`, `tag_mapping_titles`, `tag_connection_items`, and history rows before the
+title. A tag never blocks a purge. A scan, a missing file, and an orphaned-file purge leave tag rows
 alone.
 
 ## Identity and catalog
 
 A tag here is identified by `tags.id`. Its label can change without changing its group,
-assignments, or app links. Each app link identifies one connection and one remote tag. Sonarr,
+the titles it is on for, or its app links. Each app link identifies one connection and one remote tag. Sonarr,
 Radarr, and Lidarr use that connection's numeric tag ID. Plex, Jellyfin, and Emby use the tag's
 name without case. One remote tag can have one link on a connection, and several connections can
 link to the same tag here. Plex, Jellyfin, and Emby each tag a movie, a series, and a music
@@ -114,47 +218,25 @@ requires an API key in the app even if its server accepts requests without one.
 
 ### Lidarr and the albums of an artist
 
-Lidarr tags an artist while a Lidarr title here is an album, so a Lidarr link's pull reads the
-artist's tags on each of its albums. A link of Plex, Jellyfin, or Emby that pulls the same tag reads
-each album by itself. Once an album of the artist carries the tag from such a link, or from a person
-or an Auto Tagging rule here while such a link exists, `tag_mapping_split_artists` remembers the
-artist for the Lidarr link, and the Lidarr link's pull gives the tag to none of that artist's albums
-that such a link has. Each of those albums then carries the tag only where a media server or another
-owner holds it, so two albums of one artist keep different tags while Lidarr holds the tag on the
-artist. An owner here counts before any media server has taken the tag, because Lidarr's push can
-land first, as it does while a media server does not answer, and the tag would otherwise reach every
-album. An artist is not remembered while a media server's link waits to add the tag to an album that
-carries it only through Lidarr, because that album keeps the tag through Lidarr until the add reaches
-the server. The memory goes when Lidarr no longer carries the tag on the artist, when no media server
-link pulls the tag any more, and with the link.
-The media servers pull before Sonarr, Radarr, and Lidarr, so the Lidarr pull reads what they hold now.
+Lidarr tags an artist while a Lidarr title here is an album, so Lidarr's item of every album of an
+artist is the artist, and each album's record reads the artist's tags. A change of the artist's tag
+in Lidarr is a change on every album of the artist. A link of Plex, Jellyfin, or Emby reads and
+writes each album by itself, so two albums of one artist keep their own tags there and here.
 
-The memory is what tells two changes apart that leave the same state behind, the artist holding the
-tag in Lidarr and no album carrying it here: a person took the tag off the last album in a media
-server, and a person added the tag to the artist in Lidarr. Only the first is an artist whose albums
-carried the tag one by one.
-
-The memory also says whether the tag is the artist's own in Lidarr, which it is when the Lidarr
-link's pull had given it to the artist's albums before the artist was remembered. The albums of such
-an artist that no media server link of the tag has keep the tag from Lidarr, because nothing else
-holds them apart from the artist. The albums of an artist whose albums were tagged one by one get
-nothing from Lidarr, because Lidarr holds the tag only for the albums that carry it.
-
-Lidarr's push follows the albums. The artist gets the tag when one of its albums carries it from
-another owner, and loses it only when none of its albums carries it, because a removal takes the tag
-off the artist and so off every album, which `TitleTagMappingScopeSql::artistAlbumCarriesTag()`
-adds to the owed operation.
+Lidarr holds a tag on the artist while any album of the artist is on, so every album of the artist
+owes Lidarr the same send, and the answer for the artist confirms the record of every album at
+once, as Tabularr's own send, so the next read does not take the other albums as additions made in
+Lidarr. Because a change is read only against what Lidarr last confirmed, an album that a server
+tagged alone does not spread to the other albums of its artist.
 
 | What changes | What follows |
 |---|---|
-| A person adds a tag to an artist in Lidarr, and no album of the artist carries it from another owner | Every album of the artist gets it here, and a media server's pushing link sends it to each album there. The next sync finds the servers holding it, remembers the artist, and the albums keep the tag through the servers, so the albums' owners settle at the second sync. The albums no media server has keep it from Lidarr. |
-| A person gives a tag to one album, here or in a media server | Lidarr's push gives it to the artist, the artist is remembered, and no other album of the artist gets it, the albums no media server has included. |
-| A person removes the tag from the last album that carries it, in a media server | The album loses it here, no other album gets it, and Lidarr's push takes it off the artist, which the next pull then forgets. When the tag is the artist's own in Lidarr and an album no media server has keeps it, Lidarr keeps it on the artist. |
-| A person removes the tag from one album in a media server, while another album of the artist carries it | That album loses it here unless another owner holds it on that album, and Lidarr keeps it on the artist. |
-| A person removes the tag from the artist in Lidarr, while a media server holds it on an album | The pull forgets the artist, the albums keep the tag through the media servers, and Lidarr's push gives it back to the artist, as a removal in one app does while another holds the tag. |
-| A tag linked to Lidarr and to no media server that pulls it | Every album of the artist carries it, because Lidarr tags artists. |
-| A person turns off the connection of a media server that holds the albums apart | The albums keep the tags they have, and nothing is queued, because the memory stays until the connection is on again. Only an album of an artist whose tag is Lidarr's own gets the tag from Lidarr while that connection is the one that has it. |
-| A person unlinks the tag's last media server link that pulls it | The pull forgets the artist, every album of the artist gets the tag from Lidarr, as a tag linked only to Lidarr does, and Lidarr keeps it on the artist. |
+| A person adds a tag to an artist in Lidarr | Every album of the artist gets it here, and each media server that links the tag is sent it. |
+| A person gives a tag to one album, here or in a media server | Lidarr is sent it on the artist, and no other album of the artist gets it. |
+| A person removes the tag from the last album that has it, here or in a media server | Lidarr is sent the removal from the artist. |
+| A person removes the tag from one album, while another album of the artist has it | That album loses it, and Lidarr keeps it on the artist. |
+| A person removes the tag from the artist in Lidarr | Every album of the artist loses it here, and the media servers are sent the removal. |
+| Lidarr has a new album of an artist it tags | The album takes the artist's tag only when every other album of the artist has it, so a tag given album by album does not reach it. |
 
 ## Connection settings
 
@@ -169,15 +251,15 @@ than to all instances of its app type.
 
 | Mode | New remote tags | Existing links |
 |---|---|---|
-| Off | No new link is made and no review row is listed. | Their assignments continue to sync, and the card shows a sync of theirs that failed. A missing remote tag is not treated as deleted in this mode. |
-| Review | An eligible tag appears under To review for Import, Link to, or Skip. | Their assignments continue to sync. |
-| Automatic | An eligible tag is linked or creates a tag here. | Their assignments continue to sync. |
+| Off | No new link is made and no review row is listed. | They keep reading and sending, and the card shows a sync of theirs that failed. A missing remote tag is not treated as deleted in this mode. |
+| Review | An eligible tag appears under To review for Import, Link to, or Skip. | They keep reading and sending. |
+| Automatic | An eligible tag is linked or creates a tag here. | They keep reading and sending. |
 
 Changing Off to Review or Automatic opens a preview before the change takes effect. Pull
-links bring remote assignments here. Both ways links also send local assignment changes to
-the app. Both ways sets the direction of links the sync creates; it does not create remote
-tags for every tag here. A person can link a tag here to a new app tag in the tag editor.
-Its first push creates the remote tag, or finds one of that name, and the link then keeps the
+links bring the changes made in the app here and send nothing back. Both ways links also send
+each change made here to the app. Both ways sets the direction of links the sync creates; it
+does not create remote tags for every tag here. A person can link a tag here to a new app tag
+in the tag editor. Its first send creates the remote tag, or finds one of that name, and the link then keeps the
 tag's number. Sonarr, Radarr, and Lidarr receive a lowercase name with dashes, such as
 `keep-forever`.
 
@@ -214,37 +296,15 @@ A rule never sends a tag to Sonarr, Radarr, or Lidarr while one of the app's own
 adds it, whether or not that rule also removes it. A media server has no such rules, so nothing
 stops a send there. The two rules would undo each other on every sync. The save refuses such a
 send by name before anything is linked, and the dialog shows its box off and locked.
-`TitleTagMappingScopeSql::appRuleAddsTag()` holds the same test for every push: an assignment a
-rule owns is no reason to send while the app's rule adds the link's app tag, so a link made
-earlier stops sending that rule's tag. A manual assignment on the same link is still sent. The
+`TitleTagMappingScopeSql::appRuleAddsTag()` holds the same test for every send: a tag an Auto
+Tagging rule turned on last is no reason to send while the app's rule adds the link's app tag, so
+a link made earlier stops sending that rule's tag. A tag a person or a connection gave is still sent. The
 test reads `mediamanager_auto_tag_rules`, which each catalog refresh rewrites, so a send starts
 again once the app's rule is gone. The Auto Tagging pane marks a rule whose send is stopped.
 
-A link that sends pulls the tag it sent back as an `integration` owner, so a Maintain rule that
-lets go of a title would leave that echo holding the tag here and in the app.
-`TitleTagRuleRepository` deletes the echo with the rule's own row: an `integration` row of a
-sending link on the same tag and title, pulled after the rule gave the tag. Times are whole
-seconds, so within one second the row written first came first, by `rowid`. An app tag pulled
-before that is the app's own and stays, and so does the pull of a link the app's own
-rule stops, which never sent the tag. With no owner left, the removal is owed and sent.
-
-A rule run queues what the links of the rule's own tags owe for the titles it looked at, and no
-other link, because the run changed no other tag, and a link of another tag would read a tag a
-person gave the title in the app, which no pull has read yet, as one nobody wants there. For the
-same reason a Save of Edit Title Tags queues only the links of the manual tags it changed. A
-deleted rule, a save that takes a tag off a rule, and an exclusion queue the removal themselves,
-in the transaction that deletes the rows, because no later run names a rule that is gone, a tag
-the rule no longer gives, or an excluded title. Without that the next pull would find the tag
-still in the app and keep it as the app's own.
-
-A queued removal waits for the next Sync Title Tags run, and until then the app still holds the
-tag, so a pull in between, such as a library scan's pull of the titles it touched, would take the
-tag as the app's own. `TitleTagIntegrationService::syncInbound()` therefore takes no tag for a title
-whose removal of that link is queued and not yet refused, and drops an earlier `integration` row of
-that link and title. A removal the app refused, after `TitleTagOwedPushRepository::REFUSED_ATTEMPTS`
-attempts, no longer waits, so the tag the app keeps counts as its own again. A Save of Edit Title
-Tags deletes the queued pushes its own change supersedes before it pulls, so a tag a person gives
-the title again in the same save is pulled as before.
+A rule's change owes each link of its tag what it changed, as every change does, and nothing
+else. A send that a link of the rule's tag holds and confirms is the delivery of the state, not a
+change made in the app, so a `maintain` rule that lets go of a title turns the tag off there too.
 
 ## Decision path for one remote tag
 
@@ -257,7 +317,7 @@ The tag's remote name and title count are the filter inputs throughout.
 | The remote key is remembered as unlinked or skipped | Leave it out and show that reason in Skipped. |
 | A connection filter excludes the tag | Leave it out and name the filter in Skipped. |
 | The connection is on Review | List it under To review. A person can import it, link it to a chosen tag, or remember a skip. |
-| The connection is on Automatic | Resolve a tag here in the order below, then link and pull its assignments. |
+| The connection is on Automatic | Resolve a tag here in the order below, then link it and read the titles that carry it there as a new link's first read. |
 
 Resolution uses the remote name before any cleanup. Names of existing and former remote
 links compare without case. Dashes, underscores, and spaces in those names remain distinct.
@@ -341,18 +401,17 @@ one. The link then stays held by the general rule while its number is missing fr
 lists, so a new tag the app makes after losing every tag does not end the hold, and only a tag
 with the old number does. A link that
 waits for its first push is keyed by a name and is never held this way. The first empty answer
-holds nothing, and the pull takes it as unread too, so a title that had the tag only from the app
-keeps it through one refresh that caught the app half started. `HeldTagLink::firstEmptySql()`
-names that state. From the second empty answer the link is held and sends nothing, but it still
-pulls, so a real removal of every tag in the app reaches Tabularr, and a title that had the tag
-only from the app loses it here then. `HeldTagLink::pullsSql()` and `pullsRow()` say which links
-the pull reads.
+holds nothing, and the read takes it as unread too, so a title keeps its tags through one refresh
+that caught the app half started. `HeldTagLink::firstEmptySql()`
+names that state. From the second empty answer the link is held and sends nothing, but it is still
+read, so a real removal of every tag in the app reaches Tabularr as a removal made there.
+`HeldTagLink::pullsSql()` and `pullsRow()` say which links a read records.
 
-A held link sends nothing, and apart from a link to an app with no tags at all it pulls nothing.
-The pull skips it, the outbound pass and the push queue
-owe it nothing, the drain postpones rows already queued with the reason, and the remote clear
-of Unlink is refused. The pull asks the held test again inside its write lock, because a tag
-refresh can commit another name for the ID while the pull waits for that lock. The drain also
+A held link sends nothing, and apart from a link to an app with no tags at all it reads nothing.
+A read skips it, the comparison owes it nothing, the drain postpones the sends it owed already
+with the reason, and the remote clear of Unlink is refused. A read asks the held test again inside
+its write lock, because a tag refresh can commit another name for the ID while the read waits for
+that lock. The drain also
 reads the app's tag list again before it sends, so a name that changed since the last catalog
 read holds the link at once and is written to the catalog.
 
@@ -366,15 +425,16 @@ way, when the tag refresh's prune removes it, with the ID and the name the link 
 
 The tag's row on the Title Tags page marks the held link, and the tag editor says why under the
 link, how many titles wait for the tag to change in the app, and offers a way out. A link that is
-not held but whose queued changes did not reach the app says under it how many titles wait and
-what the last try said, which the drain stored with each row it postponed. When the ID names another tag now and the link sends, the warning
-also says how many titles here Keep New Name would add to the app's tag, which
-`TitleTagOutboundDiffer::addsOnceKept()` counts from the rows the outbound pass would owe.
+not held but whose sends did not reach the app says under it how many titles wait and
+what the last try said, which the sender stored with each send it put off. When the ID names
+another tag now and the link sends, the warning also says how many titles here Keep New Name
+would add to the app's tag, which `TitleTagSendStatus::addsOnceKept()` counts: the titles the tag
+is on for that the link reaches and did not confirm holding it.
 
 | Button | Result |
 |---|---|
-| Keep New Name | Store the app's new name on the link, so it sends and pulls again, and pull its titles at once. A name that changed again since the editor opened is refused. A link whose ID is gone has no new name, so the editor does not offer it and a request for it is refused. |
-| Link Another Tag | Open the link form for that connection. The new link replaces the held one, and the titles the held link pulled lose the tag unless the new link pulls them. |
+| Keep New Name | Store the app's new name on the link, so it sends and reads again, and read its titles at once as a new link's first read. A name that changed again since the editor opened is refused. A link whose ID is gone has no new name, so the editor does not offer it and a request for it is refused. |
+| Link Another Tag | Open the link form for that connection. The new link replaces the held one, and the titles keep their tags. |
 
 Unlink still works on a held link. Its confirmation names the app's new name, when there is
 one, and offers no clear in the app, because the tag that ID names now is not this one.
@@ -388,11 +448,14 @@ again under a new number.
 ## Skips, unlinking and remote deletion
 
 Skipping a Review row stores its remote key for that connection. Unlinking removes that
-link and the assignments it pulled, but keeps the tag here and its other links. The
+link and what it confirmed and owes, and keeps the tag here on every title that has it, with its
+other links, because a tag is one state with no owners. The
 remote key is remembered as unlinked, so a later sync does not recreate the link. Restore
 removes the saved skip and imports the app tag in the same request. A tag left out by a
 filter can also be imported explicitly. Unlink can clear the tag from remote titles when
-the link pushes to the app; a failed remote delivery keeps the link for retry.
+the link pushes to the app: it owes the removal on every title the app holds the tag on, sends it
+at once, and leaves the link alone in the comparison meanwhile, so the answer that confirms a
+removal does not owe the tag back. A removal that did not reach the app keeps the link for retry.
 
 The Imported list of a connection unlinks the links checked there after one confirmation, and
 `TitleTagPageController` then unlinks each of them in turn the way one link is unlinked, so it
@@ -410,7 +473,7 @@ again, and the former link then moves the tag to the new number in the same run.
 that is simply gone holds its link, as "Held links" above says. Another live link to the same
 tag here always keeps the tag. Otherwise the connection's Deleted in the app choice applies:
 
-| Choice | Result after the gone link and its pulled assignments are removed |
+| Choice | Result after the gone link and its records are removed, which leaves the titles their tags |
 |---|---|
 | Archive the tag | Archive the tag as deleted in this connection. A recreated remote tag under the same name restores it. |
 | Keep the tag | Keep the tag here. A former link can return a recreated remote tag to it. |
@@ -428,8 +491,8 @@ The settings dialog previews with its unsaved values. The preview stages a diffe
 for a new tag, Link Instead for a name collision, or Import for a filtered tag. It writes
 nothing. Import confirms a newly planned set of rows against the preview's fingerprint.
 If the rows changed, it writes nothing, including the settings, and returns an updated
-preview. A matching confirm saves the settings, applies the rows, pulls assignments for
-the new links, and queues a reconcile scoped to the connection for outbound work. The
+preview. A matching confirm saves the settings, applies the rows, reads the titles of the new
+links as their first read, and queues a reconcile scoped to the connection for the sends. The
 ordinary Automatic run plans and applies the same row types. To review is derived from
 current Review plans, so it has no separate saved queue. With All chosen, its Connection column names
 each row's connection, because two connections can offer a tag of one name, and with one connection
@@ -448,9 +511,8 @@ holds the title. Off connections, Pull links, and unlinked app tags remain edita
 or deleted connections and Tdarr have no section. A title no app reaches has
 This library alone.
 
-This library holds manual and rule tags. A tag owned only by links in the shown app sections
-appears in those sections. Other automatic owners keep a locked token in This library.
-Existing manual assignments remain editable there.
+This library holds every tag that is on for the title, each removable, as "This library" below
+says. Each app section shows the app's own tags as its last read found them.
 
 Each app section starts with the tags its stored satellite data gives the title. A linked
 token uses the tag's label, color, and icon here. Its tooltip names the app's tag when the
@@ -464,42 +526,42 @@ catalog holds the link's app tag yet, the tag here itself as a send, described u
 tags". A Plex label exists only once an item carries it, and Jellyfin and Emby list only the tags
 their items carry, so a tag newly linked to a media server has no catalog option until it reaches
 a title, and without the send its pick would wait for Sync Title Tags. Save writes those adds to
-the apps. A pick with no such link remains a manual assignment here and follows the ordinary
-link push.
+the apps. A pick with no such link stays in This library, and every link that sends the tag is
+owed it.
 
 ### Save and results
 
-Save resolves each requested app tag through its gateway, creates new tags as needed, and
-applies removals before additions within each connection. Direct writes run inside the
-request regardless of sync mode or link direction. They do not wait for an owed push.
+Save first makes the person's changes, in one transaction through `TitleTagChanges`: This library's
+tags, which the title is left with, and each linked tag an app section added, removed, or sent, as a
+change made through that connection. Every link then owes what changed. Save then resolves each
+requested app tag through its gateway, creates new tags as needed, and writes removals before
+additions within each connection, inside the request, whatever the sync mode or link direction.
 
-Sonarr, Radarr, and Lidarr report each returned item's tags in the editor response. The mirror
-stores that complete reported set before a pull of this title on every connection, so a tag a
-person gave the title in another app is owned here before the cleanup asks what each link owes. An accepted item missing from the response takes the requested change instead.
-Plex also mirrors the accepted requested change because its response carries no tag state.
-Jellyfin and Emby read the item back after the write, so the mirror stores the tags the server kept.
-The manual changes here, ownership cleanup, and link queue updates share one transaction.
-The request then drains queued link work and publishes the title's tag change. It drains up to
-the inline limit of 500 pushes once for each link this Save made, taking that link's pushes before
+Each app's answer is what it holds: Sonarr, Radarr, and Lidarr report each item's tags, Jellyfin and
+Emby read the item back after the write, and a Plex write is read back by a label query. The answer
+is written into the satellite and recorded as a read of the title on that connection, which confirms
+the send the person's change owed it. An item missing from an answer stays unconfirmed until the next
+read. The request then sends the other links' sends and publishes the title's tag change. It sends up
+to the inline limit of 500 sends once for each link this Save made, taking that link's sends before
 any other, so the note of each section, that Save adds the tag to this title and 500 others, holds
-for every new link however many older pushes wait.
+for every new link however many older sends wait.
 
-Lidarr tags artists, while a Lidarr title here is an album. Writes, refreshes, and the mirror
-address the album's artist, so every album of one artist shares its tags in Lidarr, and its albums
-here share them except where a media server tags them album by album, as "Lidarr and the albums of
-an artist" says. An album row with no artist ID has no item to tag. Plex, Jellyfin, and Emby tag the album itself, so a Save there
-changes this album alone.
+Lidarr tags artists, while a Lidarr title here is an album. Writes, refreshes, and answers address
+the album's artist, so every album of one artist shares its tags in Lidarr, and an answer is a read
+of every album of the artist. Its albums here keep their own tags, as "Lidarr and the albums of an
+artist" says. An album row with no artist ID has no item to tag. Plex, Jellyfin, and Emby tag the
+album itself, so a Save there changes this album alone.
 
 | Outcome | Editor behavior |
 |---|---|
-| Kept | The app accepts the chosen state. When all writes are kept, the dialog closes and the lane refreshes. |
-| Reverted | The app adds a removed tag back or strips an added tag. The dialog stays open on saved state with a result naming the app, tag, and stored rules. The reverted choice is not staged again. |
-| Failed | The result names the app and its error. Other writes still apply. The failed choice is staged again for another Save, including a created name when creation failed. A copy of a series that Sonarr or Radarr holds at another folder fails this way, naming that folder, and nothing is sent. |
-| Undone by a link | The app accepts the write, but a link owes the opposite change because of the owners here. The dialog stays open and explains that link. |
+| Kept | The app holds the chosen state. When all writes are kept, the dialog closes and the lane refreshes. |
+| Reverted | The app adds a removed tag back or strips an added tag. The dialog stays open on saved state with a result naming the app, tag, and stored rules. The send of the tag to that app is refused at once, because the person saw the app undo it, and the reverted choice is not staged again. |
+| Failed | The result names the app and its error. Other writes still apply. The failed choice is staged again for another Save, including a created name when creation failed. A Plex write that its read-back finds not kept fails this way. A copy of a series that Sonarr or Radarr holds at another folder fails this way, naming that folder, and nothing is sent. |
+| Undone by a link | The app holds the write, but its link owes the opposite, as a Lidarr artist does while another album of it has a tag a section removed. The dialog stays open and explains that link. |
 
-A failed direct write skips its ownership cleanup and is not queued for retry. Link
-convergence still uses owed pushes. An invalid app change payload or a connection without
-this title is refused before any write. The refusal reason appears in the footer.
+The person's change stays whether or not its direct write reached the app, so the link owes the send
+until a later one reaches it. An invalid app change payload or a connection without this title is
+refused before any write. The refusal reason appears in the footer.
 
 ### Warnings
 
@@ -521,23 +583,15 @@ its configured browser address and base path. Plex, Jellyfin, and Emby have the 
 settings link.
 The editor never creates, changes, or deletes an app's rules or settings.
 
-### Ownership cleanup
+### This library
 
-A removal on an enabled Outbound or Both Ways link that is not hidden deletes the linked
-tag's manual assignment and excludes each rule that owns it on this title. A rule exclusion
-removes all assignments that rule gives the title. Cleanup runs whether the app keeps or
-reverts the removal. A Pull link leaves manual and rule owners alone. A hidden link has no cleanup.
-The rule token's remove control in This library applies its exclusion immediately.
-
-Other app links keep their owners. A staged removal warns when another app's imported owner
-makes a pushing link add the tag back. It also warns when removing the last owner here makes
-another app's pushing link remove its tag or label. A Pull link's removal can cause that loss
-when its imported assignment is the last owner.
-
-An add kept on a pushing link gains a manual owner if nothing here owns the linked tag.
-An Outbound link therefore keeps the added tag. A Both ways link normally supplies its own
-owner through the pull. Queued work superseded by a direct write is removed before the
-service queues what the links now owe. A repeated write the app reverts is marked refused.
+This library lists every tag that is on for the title, each with a tooltip that names its last
+change, and each removable, because a tag is one state with no owners. A removal here is a person's
+removal: every link that sends is owed it, and it keeps every Auto Tagging rule that gives the tag
+off the title. A removal in an app's section is the same change made through that connection. A
+staged removal warns when another connection that holds the tag loses it too. Each app section marks
+a tag whose send waits, was sent and is not confirmed, or was refused, and the History section lists
+the title's tag changes, newest first, each with its source.
 
 ### Hides
 
@@ -545,14 +599,14 @@ A reverted removal offers Hide on This Title for each enabled link that is not a
 hidden, beside Open tag settings. An unlinked tag offers only Open tag settings, because it
 is not a tag here. Hide applies immediately and preserves other staged choices in the editor. It changes only that link on that title and sends no write to its app.
 
-The hide records `tag_mapping_exclusions`, deletes the link's imported assignment on the
-title and deletes its queued or refused push. Later pulls skip the pair and the outbound
-comparison owes no operation for it. Other owners remain. Hiding the last owner can make
-another app's pushing link remove its tag, which the hide action's warning names.
+The hide records `tag_mapping_exclusions` and forgets what the link confirmed and owes on the
+title. Later reads skip the pair and the comparison owes no send for it. The title's tags do not
+change.
 
 A hidden token is muted and offers Show here. It keeps its remove control while the app
 still holds it. A hidden tag absent from the app is a fixed muted token. Show here applies
-immediately, removes the exclusion, and pulls only that link and title from stored membership.
+immediately, removes the exclusion, and reads only that link and title from the satellite as a
+first read, so a tag the app holds there is an addition.
 Unsaved choices survive that editor refresh. A direct app add does not clear the hide.
 
 Unlinking or deleting a link, or deleting the title, removes its hides through foreign key
@@ -571,11 +625,11 @@ keeps that tag's option. Save posts the tag's ID under `send`:
 - When the tag has no link to the connection, Save writes the app tag of its name to the title
   and then links the tag Both Ways through `TagLinkService`, as a checked box of the rule dialog
   does, with the label as it is for a media server and the dashed name for Sonarr, Radarr, and
-  Lidarr. It queues what the new link owes on every title that has the tag, and the inline drain
-  sends up to `TITLE_TAG_PUSH_INLINE_LIMIT` of those pushes with the save, which leaves the rest
-  queued for the next Sync Title Tags run. Each new link gets a drain of its own, in which
-  `TitleTagOwedPushRepository::claimReady()` takes that link's pushes before the older pushes that
-  wait, so the count each section names holds whatever waits in the queue and however many links
+  Lidarr. The new link owes the tag on every title that has it, and the inline drain
+  sends up to `TITLE_TAG_PUSH_INLINE_LIMIT` of those sends with the save, which leaves the rest
+  waiting for the next Sync Title Tags run. Each new link gets a drain of its own, in which
+  `TitleTagSends::claimReady()` takes that link's sends before the older sends that
+  wait, so the count each section names holds whatever waits and however many links
   the Save makes, and every other drain keeps the order by link number. The section says so before Save, with the count: the
   connection's titles that have the tag, from `TitleAppTagEditorQuery::tagTitleCounts()`, and this
   title when it lacks the tag. When more of them than the section's `save_sends`, the inline
@@ -596,7 +650,7 @@ archived, is refused, because the editor offers such a name as the tag.
 
 Plex matches a label name without case. A write of a label Plex already has keeps that
 label's case. Plex sets the case of a new label itself, so a first write of `shared` can
-create `Shared`. The mirror holds the written name until the next catalog refresh.
+create `Shared`. The read-back holds the name Plex wrote until the next catalog refresh.
 
 Jellyfin and Emby also find a title by a tag without case, but each item keeps the spelling its
 update sent, so the gateway reads the server's tag catalog when it resolves a tag and writes a
@@ -608,7 +662,7 @@ Created Servarr tags enter `mediamanager_tags` before the next catalog refresh. 
 a label when an item first carries it. The modal does not insert its numeric label catalog
 row, which comes from Plex's later catalog refresh.
 
-### Reconcile and refused pushes
+### Reconcile and refused sends
 
 A connection that was never read, with no catalog rows and no recorded run, has nothing for the
 sync dialog's Name Preview to show, as on a new install before its first library scan. The
@@ -628,22 +682,23 @@ no plan, so a connection's sync settings name its tags before its sync is turned
 backstop maintains the warning data, and each attempted connection refresh records its time and
 error.
 
-A change here queues a push only where the app's stored tags disagree with what a pushing
-link owes, the comparison the reconcile makes after its refresh. A queued push of the
-opposite operation is replaced even when the app already agrees, so it cannot undo the
-change. A Save on a title therefore sends nothing for links whose app already matches.
+A change here owes a send only where what a link confirmed differs from the state, the
+comparison the reconcile also makes after its reads. A send owed for the opposite operation is
+replaced even when the app already agrees, so it cannot undo the change. A Save on a title
+therefore sends nothing for links whose app already matches.
 
-A queued push uses the same response and mirror as a direct write. When the app reverts it,
-the pair becomes refused and logs one Events warning. The same operation is not sent again
-on each reconcile. A changed intent replaces the refusal. The differ deletes a refusal once
-the app and link agree. Changing a rule in the app alone does not release a refused push.
+A send uses the same answer and read-back as a direct write. When the app does not keep it, it
+counts an attempt and goes again after a backoff, and once its attempts are spent it is refused
+with one Events warning and not sent again until the tag changes on the title. The comparison lets
+go of a refusal once the app and the state agree. Changing a rule in the app alone does not
+release a refused send.
 
-A push from a copy is refused before it is sent. The Sonarr or Radarr gateway leaves out a
+A send from a copy is refused before it is sent. The Sonarr or Radarr gateway leaves out a
 title whose item ID another title keeps when the app holds the item at another folder, and the
 pair becomes refused with one Events info line naming that folder. The copy's satellite keeps
 the series' tags, so it still shows them. The row stays until the intent changes, as above.
 
-A push is sent only to an ID that still names the title. Sonarr, Radarr, and Lidarr number
+A send goes only to an ID that still names the title. Sonarr, Radarr, and Lidarr number
 their items from one upward, so an app whose database was restored, or rebuilt and filled again,
 can hold another title under the ID a satellite row stores until the next Scan & Update reads
 the app again. Before the write, `ServarrRemoteTagGateway::withoutOtherTitles()` reads every
@@ -651,23 +706,26 @@ item it is about to tag through `ServarrItemClient::readItems()` and holds each 
 the provider ID the row stores: `tvdbId` for Sonarr, `tmdbId` for Radarr, and `foreignArtistId`
 for Lidarr. A row with no provider ID is held against the title's folder instead. An item that
 names another title, one the app no longer holds, and one whose read goes unanswered are left
-out of the write, and their rows stay owed with a line that names the connection and asks for
+out of the write, and their sends stay owed with a line that names the connection and asks for
 Scan & Update.
 
-The editor shows refused pushes under their app sections. A refused add offers Add Again,
-which stages a direct add. A copy's refused push shows its stored line and offers no Add Again. A Save that sticks lets the next reconcile clear the refusal.
-Lidarr's later rule application cannot be detected from its editor response. A queued add
-that Lidarr strips on an artist refresh can therefore be sent again after each refresh.
+The editor shows the sends that wait and the refused sends under their app sections. A refused add
+offers Add Again, which stages a direct add. A copy's refused send shows its stored line and offers
+no Add Again. A Save that sticks lets the next reconcile clear the refusal. Lidarr's later rule
+application cannot be detected from its editor response, so a Lidarr artist refresh that strips an
+add is read at the next tag refresh as a removal made in Lidarr.
 
 ## Schedules and scans
 
-The reconcile task runs Auto Tagging rules, drains queued outbound changes, refreshes each
-covered connection's catalog and syncs its new tags, pulls inbound differences, then
-compares and sends outbound differences. The comparison, `TitleTagOutboundDiffer`, asks each link
-only about the titles that hold its tag here or that the app holds it on, which it gathers in one
-pass over each connection's satellite rows, so it never walks every title and stays quick on a
-large library. It runs once at a time. A scoped run limits the
-connection steps, while the rule and initial owed push drains still cover their whole queues.
+The reconcile task, Sync Title Tags, runs Auto Tagging rules, sends what waits, refreshes each
+covered connection's catalog and syncs its new tags, records the tags each connection's satellite
+holds that no read recorded yet and settles the sends left sent and not confirmed, then compares
+every link with the state and sends what differs. The tag refresh of Sonarr, Radarr, and Lidarr
+reads every item's tags, so it is a read that records what each holds. The comparison,
+`TitleTagSends::oweAll()`, asks each link only about the titles its tag is on for and those it
+confirmed or owes something on, so it never walks every title and stays quick on a large library.
+It runs once at a time. A scoped run limits the connection steps, while the rule run and the first
+send cover every connection.
 Every enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection is covered. The daily Sync Title
 Tags schedule is the backstop across all covered connections. With no media manager or media server,
 as on an install of TMDB and TheTVDB alone, the run applies the Auto Tagging rules and skips every
@@ -681,13 +739,14 @@ continue.
 |---|---|
 | With the app | A force Servarr phase of [Scan & Update](../site/content/manual/system-tasks/scan-update.md) or [Deep Scan & Update](../site/content/manual/system-tasks/deep-scan-update.md) queues one reconcile for the covered Sonarr, Radarr, and Lidarr connections. A force media server phase, or the sync task of Plex, Jellyfin, or Emby, does the same for the covered connections of that server. Only connections on this schedule and with mode on are queued by the trigger. |
 | Own schedule | One `sync-title-tags` schedule row runs for the connection at its saved interval. Settings → System Schedules owns its interval and pause. |
-| Plain library scan | No full app tag sync is queued and no remote tag catalog is read. Existing inbound links can reconcile only the titles in the scan's changed-title ledger, and then every enabled rule runs over those titles alone. Their pushes wait for the next reconcile. An empty ledger does no tag work. |
+| Plain library scan | No full app tag sync is queued and no remote tag catalog is read. The titles in the scan's changed-title ledger are read from the satellite, and then every enabled rule runs over those titles alone. Their sends wait for the next reconcile. An empty ledger does no tag work. |
+| A media server's library sync | Each connection's sync records its read of the titles it wrote a satellite row against, which are the titles whose labels it read. A section whose read failed wrote none. |
 | Daily backstop | One reconcile covers every enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection. |
 
 An own schedule keeps its row, interval, and pause while the connection is disabled or
 deleted. The scheduler advances its due time without launching a task and Settings →
 Schedules names the reason. It resumes when the connection is enabled again. Changing a
-connection's app type removes its tag links, pulled assignments, queued pushes, skips,
+connection's app type removes its tag links, what they confirmed and owe, the items it answered, skips,
 former links, sync settings, and own schedule. The local tags remain.
 An Off Sonarr, Radarr, or Lidarr connection refreshes its catalog, roles, and rules when its
 own schedule fires, and an Off Plex, Jellyfin, or Emby connection refreshes its catalog, even

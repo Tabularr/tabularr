@@ -30,11 +30,11 @@ use App\Core\Models\Result;
  * and still finds a title whose date only a provider gives. An empty row holds no value, so no page
  * shows anything new.
  */
-final class V328SearchMatchDatesLeaveTheTitle implements MigrationStep
+final class V329SearchMatchDatesLeaveTheTitle implements MigrationStep
 {
     public function targetVersion(): int
     {
-        return 328;
+        return 329;
     }
 
     public function describe(): string

@@ -96,7 +96,7 @@ final class HandoverAfterAStoppedScanTest extends TestCase
         $artistId = RowCast::int($this->value("SELECT id FROM media_titles WHERE title_path = '" . $artist . "'"));
         self::assertGreaterThan(0, $artistId, 'The first scan makes the artist folder one title.');
         $this->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (1, 'keep', 'Keep', 'keep', '2026-12-01 09:00:00', '2026-12-01 09:00:00')");
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES ($artistId, 1, 'manual', '', '2026-12-01 09:00:00', '2026-12-01 09:00:00')");
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES ($artistId, 1, 'person', '', '2026-12-01 09:00:00')");
         $this->exec("INSERT INTO media_title_metadata_choices (media_title_id, first_source, provider_language, chosen_at) VALUES ($artistId, 'lidarr', 'ja', '2026-12-01 09:00:00')");
         $this->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service, provider_id, hidden_at) VALUES ($artistId, 'tmdb', NULL, '2026-12-01 09:00:00')");
 
@@ -115,7 +115,7 @@ final class HandoverAfterAStoppedScanTest extends TestCase
         $this->scan();
 
         foreach ($albums as $album) {
-            self::assertSame(['Keep:manual'], $this->column("SELECT t.label || ':' || mt.source_kind FROM media_title_tags mt JOIN tags t ON t.id = mt.tag_id WHERE mt.media_title_id = $album"));
+            self::assertSame(['Keep:tabularr'], $this->column("SELECT t.label || ':' || mt.source_kind FROM media_title_tags mt JOIN tags t ON t.id = mt.tag_id WHERE mt.media_title_id = $album"));
             self::assertSame(['lidarr:ja'], $this->column("SELECT first_source || ':' || provider_language FROM media_title_metadata_choices WHERE media_title_id = $album"));
             self::assertSame(['tmdb'], $this->column("SELECT service FROM metadataprovider_title_choices WHERE media_title_id = $album AND hidden_at IS NOT NULL"));
         }

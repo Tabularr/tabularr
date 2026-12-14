@@ -14,18 +14,18 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\UnicodeLower;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TitleTag;
-use App\Library\TitleTags\Remote\TitleTagPushDrainer;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
+use App\Library\TitleTags\State\TitleTagChangeOutcome;
+use App\Library\TitleTags\State\TitleTagChanges;
+use App\Library\TitleTags\State\TitleTagSender;
+use App\Library\TitleTags\State\TitleTagSends;
 
 /**
  * Validates and coordinates title-tag catalog and assignment mutations.
  *
- * All multi-statement operations run through the shared library
- * transaction so provenance is never partially moved or replaced.
- *
- * An assignment change enqueues its remote pushes inside that transaction and sends
- * them once it has committed. The send is best effort: what it cannot deliver stays
- * as owed pushes for Sync Title Tags.
+ * All multi-statement operations run through the shared library transaction. A change of a
+ * title's tags goes through {@see State\TitleTagChanges}, which owes each link the sends it makes
+ * in the same transaction, and the sends go once it has committed. The send is best effort: what
+ * it cannot deliver waits for Sync Title Tags.
  */
 final class TitleTagService
 {
@@ -38,8 +38,9 @@ final class TitleTagService
         private readonly TitleTagReferenceStore $referenceStore,
         private readonly TitleTagPinStore $pinStore,
         private readonly MediaWriteTransaction $mediaWriteTransaction,
-        private readonly TitleTagPushEnqueuer $pushEnqueuer,
-        private readonly TitleTagPushDrainer $pushDrainer,
+        private readonly TitleTagSender $sender,
+        private readonly TitleTagChanges $changes,
+        private readonly TitleTagSends $sends,
         private readonly ResultHandler $resultHandler,
     ) {}
 
@@ -275,6 +276,18 @@ final class TitleTagService
                 return $repinned;
             }
 
+            // The links of the merged tag let go of their sends, move to the surviving tag with
+            // what they confirmed, and are compared with it below.
+            $links = $this->titleTagRepository->linksOfTag($sourceTagId);
+            if ($links->isFailure()) {
+                return $links;
+            }
+            foreach ($links->getValue() as $link) {
+                $cleared = $this->sends->clearForMapping($link['id']);
+                if ($cleared->isFailure()) {
+                    return $cleared;
+                }
+            }
             $automation = $this->titleTagRepository->moveAutomationDependencies(
                 $sourceTagId,
                 $targetTagId,
@@ -285,13 +298,24 @@ final class TitleTagService
                 return $automation;
             }
 
+            $forgotten = $this->changes->forgetTag($sourceTagId);
+            if ($forgotten->isFailure()) {
+                return $forgotten;
+            }
             $deleted = $this->titleTagRepository->delete($sourceTagId);
             if ($deleted->isFailure()) {
                 return $deleted;
             }
+            $compared = $this->sends->oweTag($targetTagId);
+            if ($compared->isFailure()) {
+                return $compared;
+            }
+
+            /** @var TitleTagChangeOutcome $carried */
+            $carried = $moved->getValue();
 
             return Result::successWithInt(
-                $moved->getValue(),
+                $carried->added,
                 sprintf(
                     'Title tags merged; %s saved preset reference(s) updated.',
                     CountFormatter::format($rewritten->getValue()),
@@ -305,61 +329,49 @@ final class TitleTagService
     }
 
     /**
-     * Replaces manual assignments for one title. Non-manual owners remain.
-     *
-     * Only the links of the tags whose manual assignment changed are asked what they owe. A link
-     * of another tag would read a tag a person gave the title in the app, which no pull has read
-     * yet, as one nobody wants there, and take it off.
+     * Leaves a title with exactly the tags named, as a person's change. Every tag the title has
+     * counts, whoever turned it on, and the links owe what changed.
      *
      * @param list<int> $tagIds
-     * @return Result<int>
+     * @return Result<int> the tags turned on and off
      */
-    public function saveManualForTitle(int $mediaTitleId, array $tagIds, ?int $userId = null): Result
+    public function saveForTitle(int $mediaTitleId, array $tagIds, ?int $userId = null): Result
     {
         if ($mediaTitleId <= 0) {
             return Result::invalidArgumentFailure('Choose a media title.');
         }
-
-        // The enqueue shares the transaction with the assignment change, because a request
-        // that returned having changed a tag whose push was never queued would leave the remote
-        // application wrong until someone ran the reconcile by hand.
-        $outcome = $this->mediaWriteTransaction->run(function () use ($mediaTitleId, $tagIds, $userId): Result {
-            $before = $this->assignmentRepository->manualTagIds($mediaTitleId);
-            if ($before->isFailure()) {
-                return $before;
-            }
-            $applied = $this->assignmentRepository->applyManualOperation(
-                [$mediaTitleId],
-                $tagIds,
-                'replace',
-                $userId,
-            );
-            if ($applied->isFailure()) {
-                return $applied;
-            }
-            $after = $this->assignmentRepository->manualTagIds($mediaTitleId);
-            if ($after->isFailure()) {
-                return $after;
-            }
-            $changed = array_values(array_unique([
-                ...array_diff($before->getValue(), $after->getValue()),
-                ...array_diff($after->getValue(), $before->getValue()),
-            ]));
-            if ($changed === []) {
-                return $applied;
-            }
-            $queued = $this->pushEnqueuer->enqueueForTitles([$mediaTitleId], $changed);
-
-            return $queued->isFailure() ? $queued : $applied;
-        });
-        if (!$outcome instanceof Result) {
-            return Result::databaseFailure('The title tag assignment transaction could not be completed.');
+        $applied = $this->assignmentRepository->applyPersonOperation([$mediaTitleId], $tagIds, 'replace', $userId);
+        if ($applied->isFailure()) {
+            return $applied;
         }
-        if ($outcome->isSuccess()) {
-            $this->drainInline();
+        /** @var TitleTagChangeOutcome $outcome */
+        $outcome = $applied->getValue();
+        $this->drainInline();
+
+        return Result::successWithInt($outcome->changed(), 'Title tags saved.');
+    }
+
+    /**
+     * The tags that are on for a title whose last change was not a person's: a rule's, a
+     * connection's, or Tabularr's own. The API's tag set names a person's tags alone, so these
+     * stay through it.
+     *
+     * @return Result<list<int>>
+     */
+    public function tagsNotGivenByAPerson(int $mediaTitleId): Result
+    {
+        $effective = $this->assignmentRepository->listEffectiveForTitle($mediaTitleId);
+        if ($effective->isFailure()) {
+            return $effective;
+        }
+        $ids = [];
+        foreach ($effective->getValue() as $tag) {
+            if (!$tag->givenByAPerson()) {
+                $ids[] = $tag->tag->id;
+            }
         }
 
-        return $outcome;
+        return Result::successWithArray($ids, 'Tags no person gave the title last.', LogLevel::Debug);
     }
 
     public static function normalizeLabel(string $label): string
@@ -408,7 +420,7 @@ final class TitleTagService
      */
     private function drainInline(): void
     {
-        $this->pushDrainer->drain(SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT)
+        $this->sender->drain(SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT)
             ->log($this->resultHandler, __METHOD__);
     }
 }

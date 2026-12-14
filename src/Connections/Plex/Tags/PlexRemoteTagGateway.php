@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\UnicodeLower;
 use App\Library\TitleTags\Remote\RemoteTagApplyOutcome;
 use App\Library\TitleTags\Remote\RemoteTagConnection;
 use App\Library\TitleTags\Remote\RemoteTagGateway;
@@ -47,6 +48,131 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
     public function membershipComesFromLibrarySync(): bool
     {
         return true;
+    }
+
+    /** Plex answers a label edit with no state, and answers 200 to one it did nothing with, so a write is read back. */
+    #[Override]
+    public function confirmsWrites(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Reads back which items hold the label: the label catalog for the label's key, then one label
+     * query for each library section and type the items are in, which lists every item holding it.
+     * An item of a section that is listed holds the label and one that is not lacks it. A label
+     * the catalog does not hold is on no item. A section whose query fails is left out, so its
+     * items stay unread.
+     *
+     * @param list<RemoteTagItem> $items
+     * @return Result<array<array-key, bool>>
+     */
+    #[Override]
+    public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result
+    {
+        $read = $this->readBackTags($target, [$tag], $items);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $holds = $read->getValue()[$tag->key] ?? [];
+
+        return Result::successWithArray($holds, sprintf('%s item(s) read back.', CountFormatter::format(count($holds))), LogLevel::Debug);
+    }
+
+    /**
+     * Reads the label catalog once, then for each tag one label query for each library section and
+     * type the items are in. A tag of digits that numbers a label in the catalog is that label,
+     * which is how a link made before the catalog listed its label can be keyed, and any other tag
+     * is found by its name. A section whose query fails is left out of that tag's answer, and only
+     * when no query of any tag answered is the read a failure.
+     *
+     * @param list<RemoteTagIdentity> $tags
+     * @param list<RemoteTagItem> $items
+     * @return Result<array<string, array<array-key, bool>>>
+     */
+    #[Override]
+    public function readBackTags(RemoteTagConnection $target, array $tags, array $items): Result
+    {
+        if ($target->baseUrl === '' || $target->credential === '') {
+            return Result::commandFailure('No usable address or token for ' . LogText::name($target->name) . '.')
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $catalog = $this->plexApiClient->getLabelCatalog($target->baseUrl, $target->credential);
+        if ($catalog->isFailure()) {
+            return $catalog;
+        }
+        $byName = [];
+        $byNumber = [];
+        foreach ($catalog->getValue() as $label) {
+            $byName[UnicodeLower::lower($label['title'])] ??= $label['key'];
+            $byNumber[$label['key']] = $label['key'];
+        }
+
+        $out = [];
+        $answered = false;
+        $errors = [];
+        foreach ($tags as $tag) {
+            $labelKey = ctype_digit($tag->key) && isset($byNumber[$tag->key])
+                ? $byNumber[$tag->key]
+                : $byName[UnicodeLower::lower($tag->key)] ?? $byNumber[$tag->key] ?? null;
+            $read = $this->readOneLabel($target, $labelKey, $items);
+            $out[$tag->key] = $read['holds'];
+            $answered = $answered || $read['answered'];
+            array_push($errors, ...$read['errors']);
+        }
+        if (!$answered && $errors !== []) {
+            return Result::runtimeFailure(implode(' ', array_unique($errors)), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray($out, sprintf('%s label(s) read back.', CountFormatter::format(count($out))), LogLevel::Debug);
+    }
+
+    /**
+     * Which items hold one label, by one label query for each section and type the items are in.
+     *
+     * @param list<RemoteTagItem> $items
+     * @return array{holds: array<array-key, bool>, answered: bool, errors: list<string>}
+     */
+    private function readOneLabel(RemoteTagConnection $target, ?string $labelKey, array $items): array
+    {
+        $groups = [];
+        foreach ($items as $item) {
+            $type = self::sectionType($item->libraryType);
+            $section = trim((string) $item->libraryId);
+            $ratingKey = trim($item->remoteId);
+            if ($type === null || $section === '' || $ratingKey === '') {
+                continue;
+            }
+            $groups[$section . '|' . $type]['section'] = $section;
+            $groups[$section . '|' . $type]['type'] = $type;
+            $groups[$section . '|' . $type]['keys'][] = $ratingKey;
+        }
+
+        $holds = [];
+        $errors = [];
+        $answered = false;
+        foreach ($groups as $group) {
+            $keys = $group['keys'];
+            if ($labelKey === null) {
+                foreach ($keys as $key) {
+                    $holds[$key] = false;
+                }
+                $answered = true;
+                continue;
+            }
+            $listed = $this->plexApiClient->getSectionKeysWithLabel($target->baseUrl, $target->credential, Cast::toString($group['section']), Cast::toInt($group['type']), $labelKey);
+            if ($listed->isFailure()) {
+                $errors[] = $listed->getMessage();
+                continue;
+            }
+            $answered = true;
+            $holding = array_flip($listed->getValue());
+            foreach ($keys as $key) {
+                $holds[$key] = isset($holding[$key]);
+            }
+        }
+
+        return ['holds' => $holds, 'answered' => $answered, 'errors' => $errors];
     }
 
     /** @return Result<RemoteTagIdentity> */

@@ -1434,7 +1434,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
     {
         $calls = [];
         $sync = $this->createMock(\App\Library\TitleTags\TitleTagInboundSync::class);
-        $sync->method('syncInbound')->willReturnCallback(static function (array $ids) use (&$calls): Result {
+        $sync->method('readTags')->willReturnCallback(static function (?array $ids) use (&$calls): Result {
             $calls[] = ['inbound', $ids];
 
             return Result::successWithArray(['mappings' => 1, 'added' => 0, 'removed' => 0]);
@@ -1481,7 +1481,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
     public function testTheScanReconcilesTheInboundMappingsOfTheTitlesItChanged(): void
     {
         $sync = $this->createMock(\App\Library\TitleTags\TitleTagInboundSync::class);
-        $sync->expects(self::once())->method('syncInbound')
+        $sync->expects(self::once())->method('readTags')
             ->with([41, 42])
             ->willReturn(Result::successWithArray(['mappings' => 1, 'added' => 2, 'removed' => 0]));
 
@@ -1502,7 +1502,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
     public function testTheParallelArrangementReconcilesTheSameLedger(): void
     {
         $sync = $this->createMock(\App\Library\TitleTags\TitleTagInboundSync::class);
-        $sync->expects(self::once())->method('syncInbound')
+        $sync->expects(self::once())->method('readTags')
             ->with([7])
             ->willReturn(Result::successWithArray(['mappings' => 1, 'added' => 0, 'removed' => 0]));
 
@@ -1932,7 +1932,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
     public function testAnEmptyLedgerReconcilesNoMappingAtAll(): void
     {
         $sync = $this->createMock(\App\Library\TitleTags\TitleTagInboundSync::class);
-        $sync->expects(self::never())->method('syncInbound');
+        $sync->expects(self::never())->method('readTags');
 
         $this->runEnrichment(
             ScanGates::scan(),

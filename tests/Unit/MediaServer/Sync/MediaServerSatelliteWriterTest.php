@@ -191,6 +191,24 @@ final class MediaServerSatelliteWriterTest extends TestCase
     }
 
     /**
+     * A row written with its labels is a read of the title's tags, and a row written with a null
+     * list, which keeps the stored labels as a Plex section listing does, is not.
+     */
+    public function testOnlyATitleWrittenWithItsLabelsHasItsTagsRead(): void
+    {
+        $this->seedTitleChain(10, '/media/Named/One', '/media/Named/One/one.mkv');
+        $this->seedTitleChain(11, '/media/Named/Two', '/media/Named/Two/two.mkv');
+        $run = $this->syncRun(['/media/Named']);
+        $writer = $this->writer();
+
+        $writer->writeTitle($run, 10, ['remote_id' => 'listed', 'labels' => null]);
+        $writer->writeTitle($run, 11, ['remote_id' => 'read', 'labels' => []]);
+
+        self::assertSame([10, 11], $run->stats->getTouchedTitleIds());
+        self::assertSame([11], $run->stats->getTagsReadTitleIds());
+    }
+
+    /**
      * A plain pass updates the rows of a title in its scope and holds every other stored row
      * as it is, with nothing recorded for the merge. A title with no row is still inserted
      * and filled, because no earlier pass answered for it.

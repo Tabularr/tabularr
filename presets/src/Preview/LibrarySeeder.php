@@ -150,7 +150,7 @@ final class LibrarySeeder
             $this->insert('media_title_people', ['media_title_id' => $id, 'person_id' => $this->person(Cast::toString($person)), 'role_kind' => $role]);
         }
         foreach (Cast::toStringList($data['title_tags'] ?? []) as $label) {
-            $this->insert('media_title_tags', ['media_title_id' => $id, 'tag_id' => $this->titleTag($label), 'source_kind' => 'manual', 'source_key' => 'manual']);
+            $this->insert('media_title_tags', ['media_title_id' => $id, 'tag_id' => $this->titleTag($label), 'source_kind' => 'person', 'source_key' => '', 'changed_at' => $this->now]);
         }
         $this->items[$key] = $this->insert('media_items', ['media_title_id' => $id, 'kind' => 'title']);
 

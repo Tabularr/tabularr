@@ -50,9 +50,9 @@ final class TitleTagRepository
         $result = $this->runner->fetchAll(
             "SELECT t.*,
                     COUNT(DISTINCT mtt.media_title_id) AS effective_title_count,
-                    SUM(CASE WHEN mtt.source_kind = 'manual' THEN 1 ELSE 0 END) AS manual_assignment_count,
-                    SUM(CASE WHEN mtt.source_kind = 'rule' THEN 1 ELSE 0 END) AS rule_assignment_count,
-                    SUM(CASE WHEN mtt.source_kind = 'integration' THEN 1 ELSE 0 END) AS integration_assignment_count
+                    SUM(CASE WHEN mtt.source_kind = 'person' THEN 1 ELSE 0 END) AS person_title_count,
+                    SUM(CASE WHEN mtt.source_kind = 'rule' THEN 1 ELSE 0 END) AS rule_title_count,
+                    SUM(CASE WHEN mtt.source_kind = 'connection' THEN 1 ELSE 0 END) AS connection_title_count
                FROM tags t
                LEFT JOIN media_title_tags mtt ON mtt.tag_id = t.id
                {$where}
@@ -659,20 +659,9 @@ final class TitleTagRepository
         }
         $changed = $insert->getValue() + $delete->getValue();
 
-        // A mapping is one remote tag on one connection, so it moves to the surviving tag
-        // whole and keeps its id. Its pulled assignments already moved under their
-        // `mapping:N` key. Its queued pushes were owed against the source tag's titles, so
-        // they are dropped and the reconcile's difference pass queues what the target owes.
-        $owedPushes = $this->runner->execute(
-            'DELETE FROM tag_owed_pushes
-              WHERE mapping_id IN (SELECT id FROM tag_mappings WHERE tag_id = :source_id)',
-            [':source_id' => [$sourceTagId, SQLITE3_INTEGER]],
-            'delete merged mapping push rows',
-            LogCategory::forClass(self::class),
-        );
-        if ($owedPushes->isFailure()) {
-            return $owedPushes;
-        }
+        // A link is one remote tag on one connection, so it moves to the surviving tag whole and
+        // keeps its id and what it confirmed. The merge let go of its sends before this, and
+        // compares it with the surviving tag after.
         $mappings = $this->runner->execute(
             'UPDATE tag_mappings SET tag_id = :target_id, updated_at = :updated_at WHERE tag_id = :source_id',
             [
@@ -945,18 +934,7 @@ final class TitleTagRepository
         );
     }
 
-    /** @return Result<int> Assignments removed, from every source. */
-    public function deleteAssignments(int $tagId): Result
-    {
-        return $this->runner->execute(
-            'DELETE FROM media_title_tags WHERE tag_id = :tag_id',
-            [':tag_id' => [$tagId, SQLITE3_INTEGER]],
-            'deleteAssignments',
-            LogCategory::forClass(self::class),
-        );
-    }
-
-    /** @return Result<int> Titles that have the tag from any source. */
+    /** @return Result<int> The titles the tag is on for. */
     public function countTitles(int $tagId): Result
     {
         return $this->runner->fetchScalarInt(

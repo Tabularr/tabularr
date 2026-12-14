@@ -46,6 +46,35 @@ interface RemoteTagGateway extends ConnectionPort
     ): Result;
 
     /**
+     * Whether the answer to a write tells what each item holds now, as Sonarr's, Radarr's, and
+     * Lidarr's editor and Jellyfin's and Emby's read after the write do. A connection whose write
+     * answers no state, as Plex's does, is read back with {@see readBack()}.
+     */
+    public function confirmsWrites(): bool;
+
+    /**
+     * Which of the items hold the tag now, keyed by each item's remote id. An item the answer
+     * does not list is left out, because it is unread rather than untagged.
+     *
+     * @param list<RemoteTagItem> $items
+     * @return Result<array<array-key, bool>>
+     */
+    public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result;
+
+    /**
+     * Which of the items hold each of the tags now, keyed by each tag's key and then by each
+     * item's remote id, read in as few requests as the remote allows: Plex reads its label
+     * catalog once for all the tags, and Jellyfin and Emby read each item once for all the tags.
+     * An item an answer does not list is left out of that tag's answer, because it is unread
+     * rather than untagged.
+     *
+     * @param list<RemoteTagIdentity> $tags
+     * @param list<RemoteTagItem> $items
+     * @return Result<array<string, array<array-key, bool>>>
+     */
+    public function readBackTags(RemoteTagConnection $target, array $tags, array $items): Result;
+
+    /**
      * The remote's whole tag catalog, and every tag's membership when the remote answers it
      * in the same request.
      *

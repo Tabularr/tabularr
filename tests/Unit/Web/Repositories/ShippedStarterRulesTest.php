@@ -19,15 +19,13 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\TagSets\IncludedTagSets;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Library\TitleTags\TitleTagRepository;
 use App\Library\TitleTags\TitleTagRuleConditionValidator;
 use App\Library\TitleTags\TitleTagRuleRepository;
 use App\Library\TitleTags\TitleTagRuleService;
-use App\Library\TitleTags\TitleTagService;
 use App\MediaTable\Presets\UiPresetRepository;
 use App\Web\Query\FilterConditionBuilder;
 use App\Web\Query\MediaTableQueryBuilder;
@@ -42,8 +40,8 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\InMemoryTitleTagPinStore;
 use Tests\Support\ProvidesDefaultExtensionGroups;
-use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * Every starter Auto Tagging rule the app ships reads, saves off with its tag, and tags exactly
@@ -101,18 +99,9 @@ final class ShippedStarterRulesTest extends TestCase
 
         $tagRepository = new TitleTagRepository($main, $logger, $factory);
         $transaction = new MediaWriteTransaction($main, $logger, $factory);
-        $owedPushes = new TitleTagOwedPushRepository($main, $logger, $factory);
-        $enqueuer = new TitleTagPushEnqueuer($main, $logger, $factory, $owedPushes);
-        $tags = new TitleTagService(
-            $tagRepository,
-            new TitleTagAssignmentRepository($main, $logger, $factory),
-            new UiPresetRepository($main, $logger, new ResultHandler($logger), $factory),
-            new InMemoryTitleTagPinStore(),
-            $transaction,
-            $enqueuer,
-            RemoteTagPushFixture::drainer($main, $logger, $factory, $transaction),
-            new ResultHandler($logger),
-        );
+        $owedPushes = new TitleTagSends($main, $logger, $factory);
+        $stack = new TitleTagStackFactory($main, $logger, $factory, $transaction);
+        $tags = $stack->tagService($tagRepository, new TitleTagAssignmentRepository($main, $logger, $factory, $stack->changes), new UiPresetRepository($main, $logger, new ResultHandler($logger), $factory), new InMemoryTitleTagPinStore());
         $lookups = self::createStub(MediaManagerLookupRepository::class);
         $lookups->method('loadTagMapsByType')->willReturn(Result::successWithArray([]));
         $lookups->method('loadCustomFormatMapsByType')->willReturn(Result::successWithArray([]));
@@ -132,7 +121,7 @@ final class ShippedStarterRulesTest extends TestCase
             FixedLibraryRegistry::of([new Library('work', 'work', '', [new LibraryPath('/work', 'unknown', 1, null, false)], LibraryKind::WorkFolder)]),
         );
         $this->ruleRepository = new TitleTagRuleRepository($main, $logger, $factory, resultHandler: new ResultHandler($logger));
-        $this->rules = new TitleTagRuleService($this->ruleRepository, $tagRepository, $matcher, $transaction, $enqueuer, $this->extensionGroups());
+        $this->rules = new TitleTagRuleService($this->ruleRepository, $tagRepository, $matcher, $transaction, $stack->changes, $this->extensionGroups());
         $this->installer = new StarterRuleInstaller($this->starters, $tagRepository, $tags, $this->rules, $this->ruleRepository, new TitleTagRuleConditionValidator());
 
         $this->seedLibrary();

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V328SearchMatchDatesLeaveTheTitle;
+use App\Core\Database\Migration\Steps\V329SearchMatchDatesLeaveTheTitle;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Logging\LoggerInterface;
@@ -21,7 +21,7 @@ use Tests\Support\MigrationFailureConnection;
  * Title 1 holds a search match's date, title 2 a confirmed match's, title 3 no date beside a search
  * match, title 4 a date and a search match with none, and title 5 is owed a merge already.
  */
-final class V328SearchMatchDatesLeaveTheTitleTest extends TestCase
+final class V329SearchMatchDatesLeaveTheTitleTest extends TestCase
 {
     private MigrationFailureConnection $db;
     private SchemaDdlOperations $ddl;
@@ -54,8 +54,8 @@ final class V328SearchMatchDatesLeaveTheTitleTest extends TestCase
 
     public function testOwesAPlainMergeToEachTitleThatHoldsASearchMatchsDate(): void
     {
-        $step = new V328SearchMatchDatesLeaveTheTitle();
-        self::assertSame(328, $step->targetVersion());
+        $step = new V329SearchMatchDatesLeaveTheTitle();
+        self::assertSame(329, $step->targetVersion());
         foreach ([1, 2] as $run) {
             $result = $step->apply($this->db, $this->ddl, $this->logger)->log(new ResultHandler($this->logger));
             self::assertTrue($result->isSuccess(), "Run {$run}: " . $result->getMessage());
@@ -71,7 +71,7 @@ final class V328SearchMatchDatesLeaveTheTitleTest extends TestCase
         $this->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (6, '/m/6', 'now', 'now'), (7, '/m/7', 'now', 'now')");
         $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, year, release_date, created_at, updated_at)
             VALUES (6, 1, 'themoviedb', '6', 'search', 2011, '2011-03-01', 'now', 'now')");
-        $step = new V328SearchMatchDatesLeaveTheTitle();
+        $step = new V329SearchMatchDatesLeaveTheTitle();
         foreach ([1, 2] as $run) {
             $result = $step->apply($this->db, $this->ddl, $this->logger)->log(new ResultHandler($this->logger));
             self::assertTrue($result->isSuccess(), "Run {$run}: " . $result->getMessage());
@@ -84,7 +84,7 @@ final class V328SearchMatchDatesLeaveTheTitleTest extends TestCase
     {
         $this->db->failNext('exec', 'INSERT INTO media_title_owed_merges');
 
-        $result = (new V328SearchMatchDatesLeaveTheTitle())->apply($this->db, $this->ddl, $this->logger)->log(new ResultHandler($this->logger));
+        $result = (new V329SearchMatchDatesLeaveTheTitle())->apply($this->db, $this->ddl, $this->logger)->log(new ResultHandler($this->logger));
 
         self::assertTrue($result->isFailure());
         self::assertSame([[5, 3, 1]], $this->owed());

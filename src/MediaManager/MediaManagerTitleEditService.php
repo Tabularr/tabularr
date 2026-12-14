@@ -174,9 +174,10 @@ final readonly class MediaManagerTitleEditService
     }
 
     /**
-     * Writes the answered state onto the satellite rows, then mirrors and pulls the tags when
-     * they differ from the stored ones. Each step logs its own failure and never fails the Save,
-     * because the media manager already stored it and the next sync repairs the rows.
+     * Writes the answered state onto the satellite rows, then writes the tags the app answered and
+     * records them as a read of the title there when they differ from the stored ones. Each step logs
+     * its own failure and never fails the Save, because the media manager already stored it and the
+     * next sync repairs the rows.
      */
     private function updateLocal(MediaManagerTitleEditTarget $target, MediaManagerTitleState $state): void
     {
@@ -198,7 +199,9 @@ final readonly class MediaManagerTitleEditService
             return;
         }
 
-        $this->inboundSync->syncInbound([$target->mediaTitleId], null, [$target->connectionId])
+        // Edit Title shows the tags and does not change them, so a tag the answer added or took
+        // off is the app's own Auto Tagging rule at work: the answer is a read of the title there.
+        $this->inboundSync->readTags([$target->mediaTitleId], null, [$target->connectionId], true)
             ->log($this->resultHandler, __METHOD__);
     }
 
