@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Housekeeping;
 
 use App\Config\Config;
+use App\Core\Utils\DbClock;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Jobs\TaskJob;
@@ -23,7 +24,7 @@ final readonly class TaskResultRetention
     /** The UTC timestamp text a run must have ended before to be pruned after `$days` days. */
     public static function cutoff(int $days, int $now): string
     {
-        return gmdate('Y-m-d H:i:s', $now - $days * self::SECONDS_PER_DAY);
+        return DbClock::fromTimestamp($now - $days * self::SECONDS_PER_DAY);
     }
 
     /** Days after a run ends that its skipped and unchanged files are cleared, or 0 when pruning is off. */

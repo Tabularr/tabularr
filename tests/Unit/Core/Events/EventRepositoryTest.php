@@ -134,6 +134,31 @@ final class EventRepositoryTest extends TestCase
         );
     }
 
+    /**
+     * The search matches `%`, `_` and `\` as they are typed, so a search for a percent sign finds
+     * only the rows that hold one rather than every event.
+     */
+    public function testASearchMatchesLikeWildcardsLiterally(): void
+    {
+        $repo = $this->createRepo();
+        self::assertTrue($repo->insertBatch([
+            $this->entry(EventType::Warning, 'Scan stopped at 50% of the library.'),
+            $this->entry(EventType::Warning, 'The file show_s01e01.mkv could not be read.'),
+            $this->entry(EventType::Warning, 'The folder C:\\Media\\TV is missing.'),
+            $this->entry(EventType::Warning, 'Slow path.'),
+        ])->isSuccess());
+
+        $found = static fn(string $search): array => array_map(
+            static fn($row): string => $row->message,
+            $repo->page('info', null, $search, 50, 0)->getValue()['rows'],
+        );
+
+        self::assertSame(['Scan stopped at 50% of the library.'], $found('%'));
+        self::assertSame(['The file show_s01e01.mkv could not be read.'], $found('_'));
+        self::assertSame(['The folder C:\\Media\\TV is missing.'], $found('\\'));
+        self::assertSame([], $found('Slow_path'));
+    }
+
     /** A seek page answers the newest events below an id, with the page's filters. */
     public function testPageBeforeSeeksBelowAnIdNewestFirst(): void
     {

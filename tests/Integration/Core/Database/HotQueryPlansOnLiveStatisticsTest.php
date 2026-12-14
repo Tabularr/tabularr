@@ -34,6 +34,7 @@ use App\Web\Query\SharedTitleSets;
 use App\Web\Query\TitleTagHistoryQuery;
 use App\Web\Repositories\CompareProvidersRepository;
 use App\Web\Repositories\CompareSites;
+use App\Web\Services\TitleManagerLinks;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Database\LiveLibraryStatistics;
@@ -150,6 +151,21 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(MediaServerTitleRepository::class)->itemsOfTitle(7)->isSuccess());
 
         self::assertStringContainsString('USING INDEX idx_mediaserver_titles_media_title (media_title_id=?)', $this->naming($plans, 'mediaserver_titles'));
+    }
+
+    /**
+     * LITTLE-THINGS 9: a page of Title Matching reads the media manager row of each of its titles
+     * by the title's own key and the manager table's title index, never by reading every title or
+     * every manager row, so the link to Sonarr, Radarr, or Lidarr costs a page nothing it can feel.
+     */
+    public function testTheManagerLinksOfAPageSeekTheirTitles(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(TitleManagerLinks::class)->forTitles([7, 8, 9])->isSuccess());
+        $plan = $this->naming($plans, 'mediamanager_titles');
+
+        self::assertStringContainsString('SEARCH mt USING INTEGER PRIMARY KEY (rowid=?)', $plan);
+        self::assertStringContainsString('SEARCH s USING COVERING INDEX sqlite_autoindex_mediamanager_titles_1 (media_title_id=?)', $plan);
+        self::assertStringNotContainsString('SCAN mmt', $plan);
     }
 
     /**

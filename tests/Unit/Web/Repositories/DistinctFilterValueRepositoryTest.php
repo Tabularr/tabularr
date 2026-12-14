@@ -236,6 +236,29 @@ final class DistinctFilterValueRepositoryTest extends TestCase
         }
     }
 
+    /** A `%` or `_` typed in the search matches that character, not any text. */
+    public function testASearchMatchesLikeWildcardsAsTyped(): void
+    {
+        $db = $this->createInMemoryDb();
+        try {
+            $db->exec("INSERT INTO mediainfo_audio_tracks (media_file_id, format) VALUES (1, 'AAC'), (2, 'E_AC3'), (3, 'EXAC3'), (4, '50%')");
+            $found = function (string $search) use ($db): array {
+                $result = $this->makeRepo($db)->fetchDistinctFilterValues('audio', 'format', 10, $search);
+                self::assertTrue($result->isSuccess(), $result->getMessage());
+
+                $values = $result->getValue()['values'] ?? null;
+                self::assertIsArray($values);
+
+                return $values;
+            };
+
+            self::assertSame(['50%'], $found('%'));
+            self::assertSame(['E_AC3'], $found('E_A'));
+        } finally {
+            $db->close();
+        }
+    }
+
     /** Metadata Sources suggests the sources the titles store, the keys of their counts and never a count. */
     public function testMetadataSourcesSuggestTheStoredSources(): void
     {

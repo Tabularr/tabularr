@@ -63,12 +63,6 @@ final class TaskHistorySearch
         return array_values(array_unique($words));
     }
 
-    /** Percent, underscore and the declared LIKE escape character are literal input. */
-    public static function likePattern(string $word): string
-    {
-        return '%' . strtr($word, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
-    }
-
     /** @return list<string> Origins whose displayed label contains this word or phrase. */
     public static function origins(string $word): array
     {

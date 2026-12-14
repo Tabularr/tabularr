@@ -1160,6 +1160,10 @@ services:
         tags:
             - phpstan.rules.rule
     -
+        class: Tests\PHPStan\Rules\DatabaseTimestampMustUseDbClockRule
+        tags:
+            - phpstan.rules.rule
+    -
         class: Tests\PHPStan\Rules\DateDisplayMustUseFormatterRule
         tags:
             - phpstan.rules.rule

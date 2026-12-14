@@ -19,6 +19,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -116,7 +117,7 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
             return Result::invalidJsonFailure('Could not encode the track properties for storage.');
         }
 
-        $createdAt = gmdate('Y-m-d H:i:s');
+        $createdAt = DbClock::now();
 
         // A file with a per-file log keeps a job_files row, because the log is written to it
         // next and the job log's marker points at its id.
@@ -194,7 +195,7 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
 
         $taskJobId = $this->validateTaskJobId($this->resolveTaskJobIdFromEnv());
         $taskKey = $this->currentTaskKey();
-        $createdAt = gmdate('Y-m-d H:i:s');
+        $createdAt = DbClock::now();
 
         /** @var array<int, int|false> $ids */
         $ids = [];

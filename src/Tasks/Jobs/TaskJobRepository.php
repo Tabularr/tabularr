@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Jobs;
 
 use App\Config\SettingsRegistry;
+use App\Core\Database\LikePattern;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteBusyRetry;
@@ -834,16 +835,16 @@ class TaskJobRepository
         foreach (TaskHistorySearch::words($searchTerm) as $word) {
             $like = $allocator->next();
             $idLike = $allocator->next();
-            $params[$like] = [TaskHistorySearch::likePattern($word), SQLITE3_TEXT];
-            $params[$idLike] = [TaskHistorySearch::likePattern(ltrim($word, '#')), SQLITE3_TEXT];
-            $matches = ['CAST(id AS TEXT) LIKE ' . $idLike . " ESCAPE '!'"];
+            $params[$like] = [LikePattern::contains($word), SQLITE3_TEXT];
+            $params[$idLike] = [LikePattern::contains(ltrim($word, '#')), SQLITE3_TEXT];
+            $matches = ['CAST(id AS TEXT) LIKE ' . $idLike . " ESCAPE '\\'"];
             $text = "concat_ws(char(10), task_key, error_message, latest_log_line, target_paths_json, target_summary, failure_cause, deadline_reason, trigger_source, replace(status, '_', ' '), review_source)";
-            $matches[] = $text . ' LIKE ' . $like . " ESCAPE '!'";
+            $matches[] = $text . ' LIKE ' . $like . " ESCAPE '\\'";
             if (preg_match('/[0-9]/', $word) === 1) {
-                $matches[] = 'concat_ws(char(10), created_at, updated_at, started_at, finished_at, not_before) LIKE ' . $like . " ESCAPE '!'";
+                $matches[] = 'concat_ws(char(10), created_at, updated_at, started_at, finished_at, not_before) LIKE ' . $like . " ESCAPE '\\'";
             }
-            $matches[] = 'CAST(retry_of_job_id AS TEXT) LIKE ' . $idLike . " ESCAPE '!'";
-            $matches[] = '(schedule_id IS NOT NULL AND EXISTS (SELECT 1 FROM schedules hs WHERE hs.id = jobs.schedule_id AND hs.schedule_name LIKE ' . $like . " ESCAPE '!'))";
+            $matches[] = 'CAST(retry_of_job_id AS TEXT) LIKE ' . $idLike . " ESCAPE '\\'";
+            $matches[] = '(schedule_id IS NOT NULL AND EXISTS (SELECT 1 FROM schedules hs WHERE hs.id = jobs.schedule_id AND hs.schedule_name LIKE ' . $like . " ESCAPE '\\'))";
             if (stripos('Reviewed', $word) !== false) {
                 $matches[] = 'reviewed_at IS NOT NULL';
             }
@@ -870,7 +871,7 @@ class TaskJobRepository
             $matches[] = "(status IN ('" . implode("', '", self::ERROR_STATUSES) . "')"
                 . ' AND EXISTS (SELECT 1 FROM "runtime"."job_listed_files" l JOIN "runtime"."job_files" tfh ON tfh.id = l.job_file_id'
                 . ' WHERE l.job_id = jobs.id AND ' . TaskMonitorTab::Failed->predicate()
-                . ' AND (tfh.report_json LIKE ' . $like . " ESCAPE '!' OR tfh.raw_output LIKE " . $like . " ESCAPE '!')))";
+                . ' AND (tfh.report_json LIKE ' . $like . " ESCAPE '\\' OR tfh.raw_output LIKE " . $like . " ESCAPE '\\')))";
             $where[] = '(' . implode(' OR ', $matches) . ')';
         }
     }
