@@ -268,7 +268,7 @@ class MediaIdentityPurgeRepository
      *
      * @var list<string>
      */
-    public const array TITLE_ROWS = ['tag_definition_titles', 'media_title_tags', 'title_tag_removals', 'tag_mapping_titles', 'tag_connection_items', 'runtime.title_tag_changes', 'media_title_people', 'media_title_names', 'mediamanager_titles', 'mediamanager_title_absences', 'mediamanager_owed_paths', 'media_title_folder_choices', 'media_title_metadata_choices', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_volumes', 'metadataprovider_episode_orders', 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists', 'metadataprovider_titles', 'metadataprovider_title_choices', 'media_title_owed_merges', 'nfo_entries', 'nfo_volumes', 'nfo_titles', 'nfo_files', 'media_title_kept_apart', 'media_title_events'];
+    public const array TITLE_ROWS = ['tag_definition_titles', 'media_title_tags', 'title_tag_removals', 'tag_mapping_titles', 'tag_connection_items', 'runtime.title_tag_changes', 'media_title_people', 'media_title_names', 'mediamanager_titles', 'mediamanager_title_absences', 'mediamanager_owed_paths', 'media_title_folder_choices', 'media_title_metadata_choices', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_volumes', 'metadataprovider_episode_orders', 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists', 'metadataprovider_titles', 'metadataprovider_title_choices', 'media_title_owed_merges', 'nfo_entries', 'nfo_volumes', 'nfo_titles', 'nfo_files', 'media_title_split_choices', 'media_title_events'];
 
     private const string EMPTIED_BY_MOVES_SQL = "FROM media_titles mt
              WHERE mt.merged_into_id IS NULL
@@ -1161,7 +1161,7 @@ class MediaIdentityPurgeRepository
     {
         foreach ([
             "UPDATE media_titles SET merged_into_id = NULL WHERE merged_into_id IN ({$orphanedTitleSql})",
-            "DELETE FROM media_title_kept_apart WHERE other_media_title_id IN ({$orphanedTitleSql})",
+            "DELETE FROM media_title_split_choices WHERE other_media_title_id IN ({$orphanedTitleSql})",
             "UPDATE media_title_events SET other_title_id = NULL WHERE other_title_id IN ({$orphanedTitleSql})",
         ] as $sql) {
             /* sql-identifier: the caller's literal over a bound placeholder run */

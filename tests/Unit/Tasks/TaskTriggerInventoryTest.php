@@ -103,7 +103,6 @@ final class TaskTriggerInventoryTest extends TestCase
         'Install External Tools'                        => null,
         'Install Update'                                => null,
         'Join Video Parts'                              => Triggerable::NeedsAJudgment,
-        'Keep as One Title'                             => null,
         'Library Scan'                                  => Triggerable::Yes,
         'List Library File History'                     => Triggerable::Yes,
         'Lock Titles and Summaries in Media Servers'     => Triggerable::Yes,

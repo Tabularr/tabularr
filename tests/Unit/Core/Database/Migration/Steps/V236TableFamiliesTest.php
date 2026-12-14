@@ -38,6 +38,9 @@ CREATE TABLE tag_owed_pushes (
 );
 CREATE INDEX idx_tag_owed_pushes_ready ON tag_owed_pushes(available_at, mapping_id);
 SQL);
+        // The moved title pairs, which V236 renamed and V331 drops, so a fresh schema lacks them.
+        $this->exec('CREATE TABLE media_title_move_pairs (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, new_media_title_id INTEGER NOT NULL, found_at TEXT NOT NULL, kept_apart_at TEXT)');
+        $this->exec('CREATE INDEX idx_media_title_move_pairs_new_title ON media_title_move_pairs(new_media_title_id)');
         NamesBeforeTableFamilies::main($this->db);
         $this->exec('PRAGMA foreign_keys = OFF');
         foreach (array_keys(V236TableFamilies::TABLES) as $table) {
@@ -89,8 +92,8 @@ SQL);
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($fresh);
         (new CurrentSchema($main, new SchemaDdlOperations($main, $this->logger)))->create();
-        // A table a later step dropped, as the title tag state step dropped the queue of sends,
-        // is no part of a fresh build, so only the tables a fresh build holds are compared.
+        // A table a later step dropped, as the title tag state step dropped the queue of sends and
+        // V331 the moved title pairs, is no part of a fresh build, so only the tables a fresh build holds are compared.
         $built = [];
         $names = $fresh->query("SELECT name FROM sqlite_master WHERE type = 'table'");
         self::assertNotFalse($names);
@@ -99,7 +102,7 @@ SQL);
         }
         $named = [...array_values(V236TableFamilies::TABLES), ...array_keys(V236TableFamilies::COLUMNS)];
         $tables = array_values(array_intersect($named, $built));
-        self::assertSame(['tag_owed_pushes'], array_values(array_diff($named, $tables)), 'only the queue of sends is gone');
+        self::assertSame(['tag_owed_pushes', 'media_title_move_pairs'], array_values(array_diff($named, $tables)), 'only the queue of sends and the moved title pairs are gone');
 
         self::assertSame(TableFamilyStepCheck::definitions($fresh, 'main', $tables), TableFamilyStepCheck::definitions($this->db, 'main', $tables));
         $fresh->close();

@@ -3341,6 +3341,12 @@ SQL;
      * merged title holds no file row and keeps its own folder and rows, so Split Apart brings it
      * back as it was. See docs/MEDIA_IDENTITY.md "A title whose folder moved merges by itself".
      */
+    /**
+     * The type of `media_title_move_pairs.matched_while_away`, which V249 shipped naming. The
+     * fresh schema no longer has the table, because V331 drops it.
+     */
+    public const string MOVE_PAIR_MATCHED_WHILE_AWAY = 'INTEGER NOT NULL DEFAULT 0';
+
     public const string TITLE_MERGED_INTO = 'INTEGER REFERENCES media_titles(id) ON DELETE SET NULL';
 
     /**
@@ -3364,7 +3370,7 @@ SQL;
      * tag row, and a short JSON of the old and new parts for a choice row. A merge row's `value` is
      * written by the merge, with what Split Apart needs. See docs/MEDIA_IDENTITY.md "Title History".
      *
-     * `media_title_kept_apart` holds each pair of titles a person kept apart, by Keep Both before
+     * `media_title_split_choices` holds each pair of titles a person kept apart, by Keep Both before
      * V331 or by Split Apart, which Tabularr never merges.
      *
      * @return list<string>
@@ -3402,13 +3408,13 @@ SQL;
             'CREATE INDEX IF NOT EXISTS idx_media_title_events_title ON media_title_events(media_title_id, id)',
             'CREATE INDEX IF NOT EXISTS idx_media_title_events_other ON media_title_events(other_title_id) WHERE other_title_id IS NOT NULL',
             'CREATE INDEX IF NOT EXISTS idx_media_titles_merged_into ON media_titles(merged_into_id) WHERE merged_into_id IS NOT NULL',
-            'CREATE TABLE IF NOT EXISTS media_title_kept_apart (
+            'CREATE TABLE IF NOT EXISTS media_title_split_choices (
                 media_title_id       INTEGER NOT NULL REFERENCES media_titles(id) ON DELETE CASCADE,
                 other_media_title_id INTEGER NOT NULL REFERENCES media_titles(id) ON DELETE CASCADE,
                 kept_apart_at        TEXT    NOT NULL,
                 PRIMARY KEY (media_title_id, other_media_title_id)
             ) WITHOUT ROWID',
-            'CREATE INDEX IF NOT EXISTS idx_media_title_kept_apart_other ON media_title_kept_apart(other_media_title_id)',
+            'CREATE INDEX IF NOT EXISTS idx_media_title_split_choices_other ON media_title_split_choices(other_media_title_id)',
             // 1, a folder moved or renamed: the old folder.
             $trigger(
                 'folder',

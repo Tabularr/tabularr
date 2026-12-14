@@ -525,7 +525,7 @@ the titles, and each file's successors cost one seek of `idx_media_files_edge_li
 file on a copy of the live library. The media manager proof asks the network outside every write
 transaction, and only for a title the files did not settle.
 
-Each of the owner's cases comes out one scan at a time:
+Each case comes out one scan at a time:
 
 | Case | What happens |
 |---|---|
@@ -545,13 +545,13 @@ the merge gave the kept title that still holds what it gave is written back to w
 change made after the merge stays with the kept title, because the person made it on the title
 whose folder holds the files, and every live file stays there too. The media manager and media
 server rows stay with the kept title, because the next sync reads them there. A person's split
-writes the pair to `media_title_kept_apart`, so Tabularr never merges the two again, and Merge
+writes the pair to `media_title_split_choices`, so Tabularr never merges the two again, and Merge
 Again undoes it while the other title holds no live file. Tabularr splits a merge by itself when a
 live file appears in the merged title's own folder, because the evidence that merged it is gone,
 and keeps nothing apart then.
 
 V331 drops `media_title_move_pairs`, which held the pairs Metadata Matches offered before. The pairs
-a person kept apart with Keep Both are copied to `media_title_kept_apart`. A pair still waiting is
+a person kept apart with Keep Both are copied to `media_title_split_choices`. A pair still waiting is
 left to the first scan after the update, which merges it by the rule above when its title emptied
 within the window.
 

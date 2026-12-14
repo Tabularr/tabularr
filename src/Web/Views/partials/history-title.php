@@ -39,7 +39,7 @@ $failed = (bool) ($failed ?? false);
     <div class="history-file-head">
         <div class="history-file-crumb">
             <i class="<?= Icon::History->classes() ?>" aria-hidden="true"></i>
-            <span class="history-crumb-part history-crumb-part--current"><?= ViewEscape::escape($model['name']) ?></span>
+            <span class="history-crumb-part history-crumb-part--current"><?= ViewEscape::name($model['name']) ?></span>
         </div>
         <div class="history-file-head-meta">
             <span>Found <?= ViewEscape::escape($model['found']) ?> in <?= ViewEscape::shownPath($model['firstFolder']) ?></span>
@@ -71,7 +71,7 @@ $failed = (bool) ($failed ?? false);
                     <span class="history-event-side">
                         <?php if ($line['split'] > 0): ?>
                             <button type="button" class="btn btn--xs"
-                                    hx-post="/ui/title/<?= $titleId ?>/split-apart"
+                                    hx-post="/ui/title/<?= (int) $titleId ?>/split-apart"
                                     hx-vals="<?= ViewEscape::escape(Json::encodeValue(['merged_title_id' => $line['split']]) ?? '{}') ?>"
                                     hx-target="#history-modal-body" hx-swap="innerHTML"
                                     hx-confirm="The other title comes back as it was before the merge, with its tags, matches, and choices. The files stay with this title, because its folder holds them."
@@ -81,7 +81,7 @@ $failed = (bool) ($failed ?? false);
                         <?php endif; ?>
                         <?php if ($line['mergeAgain'] > 0): ?>
                             <button type="button" class="btn btn--xs"
-                                    hx-post="/ui/title/<?= $titleId ?>/merge-again"
+                                    hx-post="/ui/title/<?= (int) $titleId ?>/merge-again"
                                     hx-vals="<?= ViewEscape::escape(Json::encodeValue(['other_title_id' => $line['mergeAgain']]) ?? '{}') ?>"
                                     hx-target="#history-modal-body" hx-swap="innerHTML"
                                     hx-confirm="The other title is merged into this one again, with its tags, matches, and choices."

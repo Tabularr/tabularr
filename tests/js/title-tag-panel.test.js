@@ -150,7 +150,7 @@ describe("media detail title tags", () => {
         expect(menu.querySelector(".menu-heading")?.textContent).toBe("Severance19 files · 2 seasons");
         expect(rowLabels(menu)).toEqual([
             "Open", "Open in New Tab", "Select All 19 Files",
-            "Run Task", "Scan", "Edit", "History",
+            "Run Task", "Scan", "Edit", "History", "Title History",
             "Copy", "File", "Delete Title…",
         ]);
         expect(submenuLabels(menu, "Edit")).toEqual([

@@ -60,6 +60,7 @@ class TaskRegistry implements TaskLabels
         'a1cde7de' => 'Find Low Video Bitrate',
         '4b2a5646' => 'Find Missing English Subtitles',
         '8b06341c' => 'Find Multiple Audio Tracks',
+        '7c4ee5d0' => 'Keep as One Title',
     ];
 
     /**

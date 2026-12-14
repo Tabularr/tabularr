@@ -1466,7 +1466,7 @@ services:
                     - App\Library\Identity\MediaIdentityPurgeRepository
                     - App\Library\Identity\TitleMergeRepository
                     - App\Library\TitleHistory\TitleHistory
-                media_title_kept_apart:
+                media_title_split_choices:
                     - App\Library\Identity\MediaIdentityPurgeRepository
                     - App\Library\Identity\TitleMergeRepository
             columns:

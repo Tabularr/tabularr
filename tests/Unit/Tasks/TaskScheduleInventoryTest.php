@@ -105,7 +105,6 @@ final class TaskScheduleInventoryTest extends TestCase
         'Install External Tools'                       => Schedulable::OneOffAction,
         'Install Update'                               => Schedulable::OneOffAction,
         'Join Video Parts'                             => Schedulable::NeedsAJudgment,
-        'Keep as One Title'                            => Schedulable::NeedsItsDialog,
         'Library Scan'                                 => Schedulable::Yes,
         'List Library File History'                    => Schedulable::Yes,
         'Lock Titles and Summaries in Media Servers'    => Schedulable::Yes,

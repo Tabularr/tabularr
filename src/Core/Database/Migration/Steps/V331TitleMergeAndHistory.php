@@ -20,7 +20,7 @@ use App\Core\Utils\CountFormatter;
  * "A title whose folder moved merges by itself" and "Title History".
  *
  * The step adds `media_titles.merged_into_id`, creates `media_title_events` with its indexes and
- * its triggers, and creates `media_title_kept_apart`, into which it copies each pair of
+ * its triggers, and creates `media_title_split_choices`, into which it copies each pair of
  * `media_title_move_pairs` a person kept apart with Keep Both, because Tabularr never merges them.
  * It then drops `media_title_move_pairs` and its count of writes, because Metadata Matches no
  * longer offers pairs. A pair that waited for a decision is not merged here, because the step
@@ -97,7 +97,7 @@ final class V331TitleMergeAndHistory implements MigrationStep
             $keptApart = (int) $db->querySingle('SELECT COUNT(*) FROM media_title_move_pairs WHERE kept_apart_at IS NOT NULL');
             $dropped = (int) $db->querySingle('SELECT COUNT(*) FROM media_title_move_pairs WHERE kept_apart_at IS NULL');
             foreach ([
-                'INSERT OR IGNORE INTO media_title_kept_apart (media_title_id, other_media_title_id, kept_apart_at)
+                'INSERT OR IGNORE INTO media_title_split_choices (media_title_id, other_media_title_id, kept_apart_at)
                  SELECT media_title_id, new_media_title_id, kept_apart_at FROM media_title_move_pairs WHERE kept_apart_at IS NOT NULL',
                 'DROP TABLE media_title_move_pairs',
             ] as $sql) {

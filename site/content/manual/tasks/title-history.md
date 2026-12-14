@@ -27,7 +27,7 @@ A title that nothing has happened to since Tabularr found it says so.
 | The folder | That the folder was renamed or moved, with its old and new name, whether you, Sonarr, Radarr, or a task moved it |
 | A merge | That another title's files moved into this title's folder, so Tabularr made the two one title, as [below](#merges-and-split-apart) says |
 | A split | That a merge was undone, and which title it gave back |
-| A tag | Which tag was turned on or off, by you or by Tabularr for you, as a merge does. Tags that an app such as Sonarr sets are not listed, because the app sets them again on every read |
+| A tag | Which tag was turned on or off, by you or by Tabularr for you, as a merge does. Tags that Sonarr, Radarr, or a media server sets are not listed, because Tabularr reads them again on every sync |
 | A match | A match you confirmed or cleared, a provider you marked the title as not on, an episode order you set, or a title you hid from {page:Metadata Matches} |
 | A metadata choice | A first source, a provider language, or a certification country you chose in the title's metadata choices |
 | The folder name | That you kept the folder's name in {task:cdcdeb71}, or stopped keeping it |
@@ -37,7 +37,7 @@ A title that nothing has happened to since Tabularr found it says so.
 Changes to the title's files are not repeated here. *Show File Changes for This Title* lists them below, from the same *Events* list as the folder's [Folder History](file-history.md#events), with the files the title took over in a merge included.
 
 <!-- fold Why are some changes not listed? -->
-A title's name, year, and IDs come from Sonarr, Radarr, and the metadata providers, which Tabularr reads again whenever it scans, so a change to them says nothing about your title that the sources do not. Title History keeps what would otherwise be lost: where the folder was before, what merged, and what you chose.
+A title's name, year, and IDs come from Sonarr, Radarr, and the metadata providers, which Tabularr reads again whenever it scans, so a change to them says nothing about your title that the sources do not. *Title History* keeps what would otherwise be lost: where the folder was before, what merged, and what you chose.
 <!-- /fold -->
 
 ## Merges and Split Apart

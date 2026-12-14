@@ -181,7 +181,7 @@ final class TitleMergeTest extends TestCase
     {
         [$old, $oldFiles] = $this->series($this->old, [1], live: false);
         [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
-        $this->db()->exec("INSERT INTO media_title_kept_apart (media_title_id, other_media_title_id, kept_apart_at) VALUES ($new, $old, '" . self::NOW . "')");
+        $this->db()->exec("INSERT INTO media_title_split_choices (media_title_id, other_media_title_id, kept_apart_at) VALUES ($new, $old, '" . self::NOW . "')");
 
         self::assertSame([], self::assertSucceeded($this->merges()->settle($oldFiles, [], self::NOW)));
         self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
@@ -296,7 +296,7 @@ final class TitleMergeTest extends TestCase
         self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM metadataprovider_title_choices WHERE media_title_id = $new"), 'The match the merge gave is taken back.');
         self::assertSame(['thetvdb'], $this->column("SELECT first_source FROM media_title_metadata_choices WHERE media_title_id = $new"), 'A choice changed after the merge stays.');
         self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM media_title_tags WHERE media_title_id = $old AND tag_id = 1"), 'The merged title kept its own.');
-        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM media_title_kept_apart WHERE media_title_id = $old AND other_media_title_id = $new"));
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM media_title_split_choices WHERE media_title_id = $old AND other_media_title_id = $new"));
         self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM media_title_events WHERE media_title_id = $new AND action = 4 AND actor = 1"));
 
         self::assertSame([], self::assertSucceeded($this->merges()->settle([], [], self::NOW)), 'A pair a person split is never merged again.');
@@ -313,7 +313,7 @@ final class TitleMergeTest extends TestCase
         self::assertSucceeded($this->merges()->settle([], [], self::NOW));
 
         self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
-        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM media_title_kept_apart'), 'Tabularr\'s own split keeps nothing apart.');
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM media_title_split_choices'), 'Tabularr\'s own split keeps nothing apart.');
         self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM media_title_events WHERE action = 4 AND actor = 0"));
     }
 

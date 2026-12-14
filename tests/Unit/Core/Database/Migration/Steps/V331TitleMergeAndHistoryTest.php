@@ -35,7 +35,7 @@ final class V331TitleMergeAndHistoryTest extends LibraryMutationDatabaseTest
         self::assertSame(331, $step->targetVersion());
         foreach ([1, 2] as $run) {
             self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess(), 'Run ' . $run);
-            self::assertSame(['3:4:2026-12-01 00:00:00'], $this->column("SELECT media_title_id || ':' || other_media_title_id || ':' || kept_apart_at FROM media_title_kept_apart"), 'Run ' . $run);
+            self::assertSame(['3:4:2026-12-01 00:00:00'], $this->column("SELECT media_title_id || ':' || other_media_title_id || ':' || kept_apart_at FROM media_title_split_choices"), 'Run ' . $run);
         }
         self::assertSame(0, RowCast::int($this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE name = 'media_title_move_pairs'")));
         self::assertSame(0, RowCast::int($this->db->querySingle("SELECT COUNT(*) FROM app_table_changes WHERE name = 'media_title_move_pairs'")));
@@ -53,7 +53,7 @@ final class V331TitleMergeAndHistoryTest extends LibraryMutationDatabaseTest
             $this->exec('DROP TRIGGER ' . $trigger);
         }
         $this->exec('DROP TABLE media_title_events');
-        $this->exec('DROP TABLE media_title_kept_apart');
+        $this->exec('DROP TABLE media_title_split_choices');
         $this->exec('DROP INDEX idx_media_titles_merged_into');
         $this->exec('ALTER TABLE media_titles DROP COLUMN merged_into_id');
         $this->exec('CREATE TABLE media_title_move_pairs (

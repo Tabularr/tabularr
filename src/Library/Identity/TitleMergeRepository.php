@@ -275,7 +275,7 @@ class TitleMergeRepository
     public function keptApart(int $titleId, int $otherTitleId): Result
     {
         $read = $this->runner->fetchScalarInt(
-            'SELECT EXISTS (SELECT 1 FROM media_title_kept_apart WHERE (media_title_id = :a AND other_media_title_id = :b)
+            'SELECT EXISTS (SELECT 1 FROM media_title_split_choices WHERE (media_title_id = :a AND other_media_title_id = :b)
                                                                OR (media_title_id = :b AND other_media_title_id = :a))',
             [':a' => [$titleId, SQLITE3_INTEGER], ':b' => [$otherTitleId, SQLITE3_INTEGER]],
             'keptApart',
@@ -293,7 +293,7 @@ class TitleMergeRepository
     public function keepApart(int $titleId, int $otherTitleId, string $now): Result
     {
         return $this->runner->execute(
-            'INSERT OR IGNORE INTO media_title_kept_apart (media_title_id, other_media_title_id, kept_apart_at) VALUES (:a, :b, :now)',
+            'INSERT OR IGNORE INTO media_title_split_choices (media_title_id, other_media_title_id, kept_apart_at) VALUES (:a, :b, :now)',
             [':a' => [$titleId, SQLITE3_INTEGER], ':b' => [$otherTitleId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]],
             'keepTitlesApart',
             LogCategory::forClass(self::class),
@@ -308,7 +308,7 @@ class TitleMergeRepository
     public function forgetKeptApart(int $titleId, int $otherTitleId): Result
     {
         return $this->runner->execute(
-            'DELETE FROM media_title_kept_apart WHERE (media_title_id = :a AND other_media_title_id = :b) OR (media_title_id = :b AND other_media_title_id = :a)',
+            'DELETE FROM media_title_split_choices WHERE (media_title_id = :a AND other_media_title_id = :b) OR (media_title_id = :b AND other_media_title_id = :a)',
             [':a' => [$titleId, SQLITE3_INTEGER], ':b' => [$otherTitleId, SQLITE3_INTEGER]],
             'forgetKeptApart',
             LogCategory::forClass(self::class),

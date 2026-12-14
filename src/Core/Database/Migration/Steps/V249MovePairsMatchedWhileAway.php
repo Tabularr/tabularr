@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Database\Migration\Steps;
 
 use App\Core\Database\Migration\MigrationStep;
+use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
@@ -23,9 +24,6 @@ use App\Core\Models\Result;
  */
 final class V249MovePairsMatchedWhileAway implements MigrationStep
 {
-    /** The type of `matched_while_away`, copied from CurrentSchema when the step shipped. */
-    private const string MATCHED_WHILE_AWAY = 'INTEGER NOT NULL DEFAULT 0';
-
     public function targetVersion(): int
     {
         return 249;
@@ -39,7 +37,7 @@ final class V249MovePairsMatchedWhileAway implements MigrationStep
     /** @return Result<null> */
     public function apply(SqliteConnection $db, SchemaDdlOperations $ddl, LoggerInterface $logger): Result
     {
-        if (!$ddl->addColumnIfMissing('media_title_move_pairs', 'matched_while_away', self::MATCHED_WHILE_AWAY)) {
+        if (!$ddl->addColumnIfMissing('media_title_move_pairs', 'matched_while_away', CurrentSchema::MOVE_PAIR_MATCHED_WHILE_AWAY)) {
             return Result::databaseFailure('Could not add media_title_move_pairs.matched_while_away: ' . $db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
         }
 
