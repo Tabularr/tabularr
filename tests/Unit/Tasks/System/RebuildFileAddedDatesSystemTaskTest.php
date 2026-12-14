@@ -69,7 +69,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
         self::assertSame([], $this->owed());
         self::assertSame('running', $this->events[0][0]);
         self::assertSame('Giving the files of the media servers turned on or off their File Added date again.', $this->events[0][2]);
-        self::assertSame(['running', 99, 'The File Added date of 3 files changed so far.'], $this->events[array_key_last($this->events)]);
+        self::assertSame(['running', 99, 'The File Added date of 3 files changed so far.'], $this->lastEvent());
     }
 
     /** A run stopped halfway leaves its place, and the next run goes on from there and finishes. */
@@ -80,7 +80,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
 
         self::assertTrue($stopped->isNoOp(), $stopped->getMessage());
         self::assertSame([2 => SettingsRegistry::FILE_ADDED_DATES_IDS_PER_BATCH], $this->owed(), 'The place is the end of the first range.');
-        self::assertSame(['canceled', 100, 'Rebuild File Added Dates was stopped after the File Added date of 1 file changed, and the next run goes on from there.'], $this->events[array_key_last($this->events)]);
+        self::assertSame(['canceled', 100, 'Rebuild File Added Dates was stopped after the File Added date of 1 file changed, and the next run goes on from there.'], $this->lastEvent());
         self::assertNotSame($this->fresh(), $this->stored(), 'The files past the place keep their date until a run reaches them.');
 
         $finished = $this->runTask(self::reporter(static fn(): bool => false));
@@ -94,11 +94,11 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
     public function testAServerChangedAgainAfterAStoppedRunIsDatedFromItsFirstFile(): void
     {
         $this->exec('UPDATE connections SET enabled = 0 WHERE id = 2');
-        $this->runTask(self::reporter(static fn(): bool => true));
+        self::assertTrue($this->runTask(self::reporter(static fn(): bool => true))->isNoOp());
         $this->exec('UPDATE connections SET enabled = 1 WHERE id = 2');
         self::assertSame([2 => 0], $this->owed());
 
-        $this->runTask(self::reporter(static fn(): bool => false));
+        self::assertTrue($this->runTask(self::reporter(static fn(): bool => false))->isSuccess());
 
         self::assertSame($this->fresh(), $this->stored());
         self::assertSame($this->epoch('2023-01-01'), $this->stored()[1]);
@@ -111,6 +111,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
         $result = $this->runTask(self::reporter(static fn(): bool => false));
 
         self::assertSame('No file was waiting for its File Added date, so none changed.', self::closingLine($result));
+        self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertFalse($outcome->notable());
@@ -144,6 +145,14 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame($before, $this->stored());
         self::assertSame([2 => 0], $this->owed());
+    }
+
+    /** @return array{string, int, string} */
+    private function lastEvent(): array
+    {
+        self::assertNotSame([], $this->events);
+
+        return $this->events[count($this->events) - 1];
     }
 
     /** @param \Closure(): bool $cancel */
