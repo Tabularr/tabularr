@@ -52,7 +52,7 @@ final class ConnectionUseOwedDutyTest extends TestCase
             'target_paths'   => [],
             'trigger_source' => 'auto',
             'options'        => [RebuildTitleMetadataSystemTask::OWED_ONLY => true],
-            'target_summary' => 'The titles and files of each connection turned on or off, after a run that stopped or an update.',
+            'target_summary' => 'The titles and files of each connection that was turned on or off, which a stopped run or an update left waiting.',
         ]], $this->launched);
 
         $clock->advance(30);
