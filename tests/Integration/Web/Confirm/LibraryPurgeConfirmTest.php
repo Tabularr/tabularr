@@ -32,6 +32,15 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
         'nfo_people.person_id' => 'a foreign key clears the link to a person the purge deletes, and no scan writes one',
     ];
 
+    /** A purge that removes titles writes these to the Title History of what it keeps, and the reader loses nothing by it. */
+    private const array TITLES_GONE_UNLISTED = [
+        'media_titles.merged_into_id' => 'a title merged into a purged title stays, as a title of its own',
+        'media_title_events.other_title_id' => 'a Title History row that named a purged title names none',
+        'media_title_events.actor' => 'the Title History rows the purge writes say Tabularr made them',
+        'media_title_events.job_id' => 'the Title History rows the purge writes say Tabularr made them',
+        'media_title_events.part_of' => 'the Title History rows the purge writes say Tabularr made them',
+    ];
+
     /** A title the purge keeps that its files dated, which a trigger dates again from the files it keeps. */
     private const string DATED_AGAIN = 'a title dated by its files is dated again by the files it keeps, and the files come back with their date';
 
@@ -50,7 +59,7 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
 
         $writes = $this->writesOf(fn(): Result => $scope === 'path' ? $purger->purgeByPath($this->libraryPath) : $purger->purgeByLibrary(1));
 
-        self::assertConfirmListsTheWrites(ScannedData::cases(), $writes, self::PURGE_UNLISTED);
+        self::assertConfirmListsTheWrites(ScannedData::cases(), $writes, [...self::PURGE_UNLISTED, ...self::TITLES_GONE_UNLISTED]);
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'));
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_title_tags'), 'A tag a person added goes with its title.');
         self::assertFileExists($this->libraryPath . '/Example/episode.mkv');
@@ -80,7 +89,7 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
 
         $writes = $this->writesOf(fn(): Result => $this->service(LibraryDataPurger::class)->purgeOrphanedFiles());
 
-        self::assertConfirmListsTheWrites(ScannedData::ofTitles(), $writes, self::PURGE_UNLISTED);
+        self::assertConfirmListsTheWrites(ScannedData::ofTitles(), $writes, [...self::PURGE_UNLISTED, ...self::TITLES_GONE_UNLISTED]);
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'));
     }
 
@@ -92,7 +101,7 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
         // The title holds a manual tag, so it goes only when checked.
         $writes = $this->writesOf(fn(): Result => $this->service(LibraryDataPurger::class)->purgeTitlesEmptiedByMoves([1]));
 
-        self::assertConfirmListsTheWrites(ScannedData::ofTitles(), $writes, self::PURGE_UNLISTED);
+        self::assertConfirmListsTheWrites(ScannedData::ofTitles(), $writes, [...self::PURGE_UNLISTED, ...self::TITLES_GONE_UNLISTED]);
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'));
     }
 
