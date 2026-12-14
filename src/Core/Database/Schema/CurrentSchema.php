@@ -1555,7 +1555,7 @@ final class CurrentSchema
         // The albums of one Lidarr artist. See V325ArtistsTaggedAlbumByAlbum.
         $this->db->exec(self::MEDIAMANAGER_TITLES_ARTIST_INDEX);
         // Each tag's off state, what each link confirmed and owes, and the items each connection
-        // answered for. See V327TitleTagStates.
+        // answered for. See docs/TITLE_TAG_SYNC.md "A tag's state".
         foreach (self::titleTagStateStatements() as $sql) {
             /* sql-identifier: titleTagStateStatements() returns only literal DDL */
             $this->db->exec($sql);
@@ -3117,7 +3117,7 @@ SQL;
      * such as a merge of two tags. `source_key` is the user's id, the connection's id, or the rule's
      * id, and empty when there is none. `via_connection_id` names the connection whose section of
      * Edit Title Tags a person made the change in. A tag with no row here is off, and
-     * `title_tag_removals` holds its last removal when it was ever on. See V327TitleTagStates and
+     * `title_tag_removals` holds its last removal when it was ever on. See
      * docs/TITLE_TAG_SYNC.md "A tag's state".
      */
     public const string MEDIA_TITLE_TAGS_DDL = "CREATE TABLE IF NOT EXISTS media_title_tags (
