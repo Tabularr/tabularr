@@ -43,6 +43,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Rebuild File Added Dates.** When a Plex, Jellyfin, or Emby server is turned on or off,
+  deleted, marked missing, or brought back, this system task gives each of its files the File Added
+  date of the media servers still turned on. Tabularr starts it by itself, beside Rebuild Title
+  Metadata for the server's titles, and a run that stops goes on from where it stopped. You can also
+  start it from Run Task.
+
 - **Connections — Edit Title Tags shows what changed each tag, and the title's History.** Each
   tag's tooltip says what changed it last and when, such as "Added by a change in Plex, Dec 12,
   2026", and the History section of Edit Title Tags lists the title's tag changes, newest first,
@@ -271,7 +277,7 @@ All notable changes to this project are documented here. The format follows
   which the file panel, the File Added column and its filter, and the API show, still counted the
   date of a Plex, Jellyfin, or Emby server that was turned off or deleted, while the file's title
   already left such a server out. It now counts only the media servers that are turned on. Turning
-  a media server off or on, or deleting it, dates its files again in Rebuild Title Metadata, which
+  a media server off or on, or deleting it, dates its files again in Rebuild File Added Dates, which
   the save starts in the background, and until that run reaches a file the file shows the date it
   had. The update dates again the files of a media server that is already off.
 - **Settings — Turning a connection on or off no longer makes the save wait on a large library.**
