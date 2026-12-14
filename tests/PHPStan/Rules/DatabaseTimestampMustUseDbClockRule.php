@@ -17,8 +17,9 @@ use PHPStan\Rules\RuleErrorBuilder;
  * {@see DbClock}, which owns that format, so every timestamp the app writes to a datetime
  * column comes from `DbClock::now()` or `DbClock::fromTimestamp()`. The format counts whether
  * it is spelled as a literal or read from a constant such as `DbClock::FORMAT`, because the
- * rule reads the argument's value rather than its spelling. See CODING_STANDARDS "Database
- * timestamps go through DbClock".
+ * rule reads the argument's value rather than its spelling. The rule holds the application's own code, the `App\` namespace, so a
+ * test may stamp a fixture row as it likes and the preset and feedback sites keep their own
+ * databases' conventions. See CODING_STANDARDS "SQL & Database Handling".
  *
  * @implements Rule<FuncCall>
  */
@@ -37,7 +38,7 @@ final class DatabaseTimestampMustUseDbClockRule implements Rule
             return [];
         }
         $format = $node->getArgs()[0] ?? null;
-        if ($format === null || $scope->getClassReflection()?->getName() === DbClock::class) {
+        if ($format === null || !str_starts_with($scope->getNamespace() ?? '', 'App\\') || $scope->getClassReflection()?->getName() === DbClock::class) {
             return [];
         }
         $values = array_map(static fn($string): string => $string->getValue(), $scope->getType($format->value)->getConstantStrings());

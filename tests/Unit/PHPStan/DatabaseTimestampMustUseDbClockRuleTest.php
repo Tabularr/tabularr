@@ -9,8 +9,9 @@ use PHPStan\Testing\RuleTestCase;
 use Tests\PHPStan\Rules\DatabaseTimestampMustUseDbClockRule;
 
 /**
- * A database timestamp written with gmdate() fails the build however its format is spelled,
- * and other gmdate() formats, DbClock itself, and DbClock's own methods pass.
+ * A database timestamp written with gmdate() in the application's code fails the build however
+ * its format is spelled, and other gmdate() formats, DbClock itself, DbClock's own methods, and
+ * code outside App\ pass.
  *
  * @extends RuleTestCase<DatabaseTimestampMustUseDbClockRule>
  */
@@ -37,6 +38,11 @@ final class DatabaseTimestampMustUseDbClockRuleTest extends RuleTestCase
                 [self::MESSAGE, 22],
             ],
         );
+    }
+
+    public function testCodeOutsideTheApplicationIsLeftAlone(): void
+    {
+        $this->analyse([__DIR__ . '/../../PHPStan/data/database-timestamp-outside-app.php'], []);
     }
 
     public function testDbClockItselfMayCallGmdate(): void

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\PHPStan\Data\DatabaseTimestamp;
+namespace App\Fixture\DatabaseTimestamp;
 
 use App\Core\Utils\DbClock;
 
