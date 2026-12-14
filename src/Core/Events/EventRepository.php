@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Events;
 
 use App\Config\SettingsRegistry;
+use App\Core\Database\LikePattern;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
@@ -497,8 +498,8 @@ class EventRepository
         // from a file manager, or words that run across a name, still find the row.
         $search = trim(LogText::withoutIsolates($search));
         if ($search !== '') {
-            $where[] = "REPLACE(REPLACE(message, char(8296), ''), char(8297), '') LIKE :search";
-            $bindings[':search'] = ['%' . $search . '%', SQLITE3_TEXT];
+            $where[] = "REPLACE(REPLACE(message, char(8296), ''), char(8297), '') LIKE :search ESCAPE '\\'";
+            $bindings[':search'] = [LikePattern::contains($search), SQLITE3_TEXT];
         }
 
         return [$where, $bindings];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Query;
 
+use App\Core\Database\LikePattern;
 use App\Core\Database\SharedStrings;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
@@ -639,10 +640,9 @@ final class FilterValueConditions
         $bindings = [];
         $parts = [];
         foreach ($values as $v) {
-            // Escape the LIKE wildcards %, _ and the backslash, which is LIKE semantics and
-            // is kept, and bind the whole pattern rather than hand-quoting it into the SQL
-            // string.
-            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $v);
+            // The value matches as it is written, and the whole pattern is bound rather than
+            // quoted into the SQL string.
+            $escaped = LikePattern::escape($v);
             $name = $alloc->next();
             $bindings[$name] = [$pre . $escaped . $post, SQLITE3_TEXT];
             $parts[] = "{$col} LIKE {$name} ESCAPE '\\'";
@@ -828,7 +828,7 @@ final class FilterValueConditions
 
                 // The `%"token"%` pattern finds a list that stores the value as it is. A list that
                 // holds the text some other way is read element by element.
-                $escapedToken = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $jsonToken);
+                $escapedToken = LikePattern::escape($jsonToken);
                 $token = $alloc->next();
                 $text = $alloc->next();
                 $element = $alloc->next();
@@ -875,7 +875,7 @@ final class FilterValueConditions
                 if ($needle === '' || !is_string($jsonToken)) {
                     continue;
                 }
-                $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], substr($jsonToken, 1, -1));
+                $escaped = LikePattern::escape(substr($jsonToken, 1, -1));
                 $placeholder = $alloc->next();
                 $bindings[$placeholder] = [$prefix . $escaped . $suffix, SQLITE3_TEXT];
                 $not = $negate ? 'NOT ' : '';
@@ -944,7 +944,7 @@ final class FilterValueConditions
             }
             $token = $alloc->next();
             $element = $alloc->next();
-            $bindings[$token] = ['%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $jsonToken) . ':%', SQLITE3_TEXT];
+            $bindings[$token] = ['%' . LikePattern::escape($jsonToken) . ':%', SQLITE3_TEXT];
             $bindings[$element] = [$key, SQLITE3_TEXT];
             $parts[] = "({$col} LIKE {$token} ESCAPE '\\' AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid({$col}) THEN {$col} ELSE '{}' END) _jk WHERE _jk.key = {$element}))";
         }

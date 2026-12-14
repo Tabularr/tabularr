@@ -6,6 +6,7 @@ namespace App\Web\Query;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
+use App\Core\Database\LikePattern;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -880,6 +881,6 @@ final class TagViewQuery
         if ($q === '') {
             return null;
         }
-        return '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
+        return LikePattern::contains($q);
     }
 }

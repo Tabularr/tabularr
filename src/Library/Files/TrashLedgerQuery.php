@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\Files;
 
+use App\Core\Database\LikePattern;
+
 /**
  * The SQL that reads both trash ledgers as one list, and the filters Settings, Trash applies to
  * it. The page reads it through `TrashLedgerRepository`, and Delete and its count read it
@@ -73,7 +75,7 @@ SQL;
             // ESCAPE, because a name legitimately containing % or _ would otherwise widen
             // the search into a wildcard the user did not type.
             $where[] = "(l.filename LIKE :search ESCAPE '\\' OR l.file_path LIKE :search ESCAPE '\\')";
-            $bindings[':search'] = ['%' . self::escapeLike($search) . '%', SQLITE3_TEXT];
+            $bindings[':search'] = [LikePattern::contains($search), SQLITE3_TEXT];
         }
 
         $stateCondition = $state->condition();
@@ -115,14 +117,5 @@ SQL;
         return "(CASE WHEN {$alias}.kind = 'copy' THEN {$alias}.carried_task_key ELSE COALESCE(NULLIF("
             . TrashRecordSql::changeTaskKey($alias . '.media_file_id', $alias . '.deleted_reason')
             . ", ''), {$alias}.carried_task_key, '') END)";
-    }
-
-    /**
-     * Neutralize LIKE's own wildcards in user input, paired with the `ESCAPE '\'` clause
-     * above. The backslash itself goes first, or it would escape the escapes.
-     */
-    private static function escapeLike(string $value): string
-    {
-        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
     }
 }

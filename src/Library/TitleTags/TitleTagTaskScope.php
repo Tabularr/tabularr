@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
+use App\Core\Database\LikePattern;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqliteRetryPolicy;
@@ -70,7 +71,7 @@ final class TitleTagTaskScope
             $prefix = ':prefix_' . $index;
             $pathPredicates[] = "(mf.file_path = {$exact} COLLATE NOCASE OR mf.file_path LIKE {$prefix} ESCAPE '\\' COLLATE NOCASE)";
             $bindings[$exact] = [$path, SQLITE3_TEXT];
-            $bindings[$prefix] = [self::escapeLike(rtrim($path, '/\\')) . '/%', SQLITE3_TEXT];
+            $bindings[$prefix] = [LikePattern::escape(str_replace('\\', '/', rtrim($path, '/\\'))) . '/%', SQLITE3_TEXT];
         }
         if ($pathPredicates === [] && !$wholeLibrary) {
             return Result::successWithArray(['paths' => [], 'excluded' => 0], 'No task target paths.', LogLevel::Debug);
@@ -148,10 +149,5 @@ final class TitleTagTaskScope
             }
         }
         return array_values($keys);
-    }
-
-    private static function escapeLike(string $value): string
-    {
-        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], str_replace('\\', '/', $value));
     }
 }

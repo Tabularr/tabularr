@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Query;
 
 use App\Connections\Registry\ConnectionInUseSql;
+use App\Core\Database\LikePattern;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\TitleNormalizer;
@@ -129,7 +130,7 @@ final class MediaTableSearchCandidates
         $titleName = $alloc->next();
         $titles = [new SqlFragment(
             "SELECT id FROM media_titles WHERE title_normalized LIKE {$titleName} ESCAPE '\\'",
-            [$titleName => ['%' . MediaTableSearchCondition::escapeLike($folded) . '%', SQLITE3_TEXT]],
+            [$titleName => [LikePattern::contains($folded), SQLITE3_TEXT]],
         )];
         $other = self::otherNameTitles($folded, $alloc);
         if ($other !== null) {
