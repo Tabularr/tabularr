@@ -34,8 +34,8 @@ All notable changes to this project are documented here. The format follows
   is off here and that it still holds. On a large library this is a few dozen tags.
 - **Connections — Unlinking a connection tag and deleting a rule leave the titles their tags.**
   Before the update, unlinking took off the tags the link had brought in, and deleting an Auto
-  Tagging rule took off the tags it had given. Now the titles keep them. Use Unlink and clear, or
-  remove the tag from the titles, when you want them gone.
+  Tagging rule took off the tags it had given. Now the titles keep them, so remove the tag from
+  the titles when you want it gone.
 
 ### Added
 
