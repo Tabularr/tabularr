@@ -160,7 +160,7 @@ class OrderFollowUps
      * and 15 minutes after the change, and that read stops the follow-up where the server moved no
      * file since the read before it. Until then the first owed read is held a little past
      * the last of these reads, so Finish Media Server Reads leaves the series to the run. A run that
-     * stops first, because another Set Episode Order waits, it was cancelled, or its time ran out,
+     * stops first, because another Set Episode Order waits, it was canceled, or its time ran out,
      * moves the first owed read back to a minute after each series' change, so Finish Media Server
      * Reads reads the series then, as the run's line says. A series already read by Finish Media
      * Server Reads is left to it.

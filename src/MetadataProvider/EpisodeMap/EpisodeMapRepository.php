@@ -241,11 +241,12 @@ class EpisodeMapRepository
     {
         $bindings = [':media_title_id' => [$titleId, SQLITE3_INTEGER]];
         // CROSS JOIN keeps each read inside the title.
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $named = $this->runner->fetchAll(
             'SELECT mme.media_entry_id, mme.connection_id, mme.remote_file_id
                FROM media_entries me
               CROSS JOIN mediamanager_entries mme ON mme.media_entry_id = me.id
-              WHERE me.media_title_id = :media_title_id AND mme.remote_file_id IS NOT NULL
+              WHERE me.media_title_id = :media_title_id AND mme.remote_file_id IS NOT NULL AND ' . ConnectionInUseSql::predicate('mme.connection_id') . '
               ORDER BY mme.media_entry_id',
             $bindings,
             'episode map records Sonarr names',
@@ -257,13 +258,14 @@ class EpisodeMapRepository
         if ($named->getValue() === []) {
             return Result::successWithArray([], 'No record is named.', LogLevel::Debug);
         }
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $records = $this->runner->fetchAll(
             'SELECT DISTINCT mei.media_entry_id, mmf.connection_id, mmf.remote_file_id
                FROM media_entries me
               CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
                JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                JOIN mediamanager_files mmf ON mmf.media_file_id = mf.id
-              WHERE me.media_title_id = :media_title_id AND mmf.remote_file_id IS NOT NULL
+              WHERE me.media_title_id = :media_title_id AND mmf.remote_file_id IS NOT NULL AND ' . ConnectionInUseSql::predicate('mmf.connection_id') . '
               ORDER BY mei.media_entry_id',
             $bindings,
             'episode map records of the files',
@@ -382,11 +384,12 @@ class EpisodeMapRepository
                 return $read;
             }
             array_push($rows, ...$read->getValue());
+            /* sql-identifier: the bound list is a placeholder list of this method, and ConnectionInUseSql gives static SQL over a literal alias */
             $named = $this->runner->fetchAll(
                 'SELECT mme.connection_id, mme.remote_file_id, mme.volume_number, mme.entry_number, mme.title
                    FROM media_entries me
                   CROSS JOIN mediamanager_entries mme ON mme.media_entry_id = me.id
-                  WHERE ' . $titles->sql . ' AND mme.remote_file_id IS NOT NULL',
+                  WHERE ' . $titles->sql . ' AND mme.remote_file_id IS NOT NULL AND ' . ConnectionInUseSql::predicate('mme.connection_id'),
                 $titles->bindings,
                 'the episodes whose Sonarr rows name a file record, to rename',
                 LogCategory::forClass(self::class),
@@ -656,7 +659,7 @@ class EpisodeMapRepository
     {
         /* sql-identifier: listsFile() and the winning row subquery are literals built from constants */
         $rows = $this->runner->fetchColumnList(
-            'SELECT me.media_title_id
+            'SELECT /* bulk-read-allow: one ID per series of one provider connection, about 10,000 on a large library */ me.media_title_id
                FROM metadataprovider_titles p
               CROSS JOIN media_entries me ON me.media_title_id = p.media_title_id
                JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service
@@ -668,7 +671,7 @@ class EpisodeMapRepository
              HAVING MAX(m.converted_at) IS NULL
               ORDER BY me.media_title_id',
             [':service' => [$service, SQLITE3_TEXT], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
-            'series whose episode ids were never converted',
+            'series whose episode IDs were never converted',
             LogCategory::forClass(self::class),
         );
 

@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
 use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderSoonReads;
@@ -315,7 +316,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
     }
 
     /**
-     * A run asked to stop, because another Set Episode Order waits, it was cancelled, or its time ran
+     * A run asked to stop, because another Set Episode Order waits, it was canceled, or its time ran
      * out, leaves the series to Finish Media Server Reads, and moves the first owed read back from the
      * hold to a minute after the change, so the read comes when the run's line says it does.
      */
@@ -323,7 +324,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
     {
         $this->setLagging(due: false);
         $clock = $this->soonClock();
-        $setAt = DbClock::parse((string) $this->db->querySingle('SELECT set_at FROM runtime.mediaserver_order_follow_ups')) ?? 0;
+        $setAt = DbClock::parse(RowCast::string($this->db->querySingle('SELECT set_at FROM runtime.mediaserver_order_follow_ups'))) ?? 0;
 
         $done = $this->service()->readSoon($this->connection(), [1], static function (): void {}, static fn(): bool => true, $clock['now'], $clock['wait']);
 
@@ -332,7 +333,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         self::assertSame(0, (int) $this->db->querySingle('SELECT reads FROM runtime.mediaserver_order_follow_ups'), 'No read was made.');
         self::assertSame(
             DbClock::fromTimestamp($setAt + 60),
-            (string) $this->db->querySingle('SELECT next_read_at FROM runtime.mediaserver_order_follow_ups'),
+            RowCast::string($this->db->querySingle('SELECT next_read_at FROM runtime.mediaserver_order_follow_ups')),
             'Finish Media Server Reads reads the series a minute after its change, not 90 seconds after it.',
         );
     }
