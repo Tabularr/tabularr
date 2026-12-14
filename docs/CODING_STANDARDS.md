@@ -2836,7 +2836,6 @@ not added, and the task takes the listed one.
 | Import | Brings files from outside the library into it |
 | Install | Downloads and installs a program |
 | Join | Joins the parts of one film or episode into one file |
-| Keep | Holds two folders as one title |
 | List | Lists the files the library holds or held, from its history, without judging them |
 | Lock | Holds a value on a media server against its refresh |
 | Look for | Asks a service and a media server to read a title again, so a choice they now offer shows |
