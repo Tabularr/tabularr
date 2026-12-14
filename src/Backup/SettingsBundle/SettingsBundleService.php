@@ -1843,7 +1843,7 @@ class SettingsBundleService
         /** @var TaskPreset $preset */
         foreach ($presets->getValue() as $preset) {
             if ($preset->taskKey === $taskKey && !$preset->isBuiltIn()
-                && $preset->description === V324TaskDefaultsMatchTheirNames::PRESET_DESCRIPTION
+                && $preset->description === V324TaskDefaultsMatchTheirNames::presetDescription($taskKey)
                 && JsonEquality::same($preset->options, $old)) {
                 return Result::successWithArray([$preset->id], 'The row takes the preset of the old defaults.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
             }
@@ -1853,7 +1853,7 @@ class SettingsBundleService
             return $name;
         }
         $created = $this->taskPresetRepository
-            ->createPreset($name->getValue(), $taskKey, V324TaskDefaultsMatchTheirNames::PRESET_DESCRIPTION, $old)
+            ->createPreset($name->getValue(), $taskKey, V324TaskDefaultsMatchTheirNames::presetDescription($taskKey), $old)
             ->log($this->resultHandler, __METHOD__);
         if ($created->isFailure()) {
             return $created;

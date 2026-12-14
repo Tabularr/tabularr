@@ -139,7 +139,15 @@ final class V324TaskDefaultsMatchTheirNamesTest extends LibraryMutationDatabaseT
             array_map(fn(array $row): array => [$this->taskOf(RowCast::int($row['id'] ?? null)), $row['preset_name'] ?? null, $row['options_json'] ?? null], $made),
             'One preset per task, named after its options with the first free name, holds the old defaults.',
         );
-        self::assertSame(V324TaskDefaultsMatchTheirNames::PRESET_DESCRIPTION, $made[0]['description']);
+        self::assertSame(
+            [
+                'Copy Flagged to Trash is on, as it was by default in earlier versions of Tabularr. The schedules and triggers of this task that had no preset use this preset, so they keep doing what they did.',
+                'Subtitle Cleaning and Advertisements are on, as they were by default in earlier versions of Tabularr. The schedules and triggers of this task that had no preset use this preset, so they keep doing what they did.',
+            ],
+            array_column($made, 'description'),
+            'The description names the options the preset turns on, whatever free name the preset took.',
+        );
+        self::assertSame($made[0]['description'], V324TaskDefaultsMatchTheirNames::presetDescription($check));
         self::assertSame(
             [['1', '4'], ['2', '1'], ['4', '3']],
             array_map(static fn(array $row): array => [RowCast::string($row['schedule_id'] ?? null), RowCast::string($row['preset_id'] ?? null)], $this->rows('SELECT schedule_id, preset_id FROM schedule_task_presets ORDER BY schedule_id')),

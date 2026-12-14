@@ -71,8 +71,8 @@ final class V324TaskDefaultsMatchTheirNames implements MigrationStep
         'd40f1014' => 'Replace Accented Letters',
     ];
 
-    /** What the preset says, after its name. */
-    public const string PRESET_DESCRIPTION = 'These options are on, as they were by default before. The schedules and triggers of this task that had no preset use this one, so they keep doing what they did.';
+    /** What a preset the step makes says after the options it turns on, which its name names. */
+    private const string PRESET_DESCRIPTION_END = 'by default in earlier versions of Tabularr. The schedules and triggers of this task that had no preset use this preset, so they keep doing what they did.';
 
     /** What names presets: its table, the table of its presets, that table's key, and its rows a person made. */
     private const array PRESET_HOLDERS = [
@@ -100,6 +100,17 @@ final class V324TaskDefaultsMatchTheirNames implements MigrationStep
     public static function options(string $taskKey, array $options): array
     {
         return $options + (self::OLD_DEFAULTS[$taskKey] ?? []);
+    }
+
+    /**
+     * The description of the preset the step gives a task's schedules and triggers: the options it
+     * turns on, by the name the preset starts from, and why it is there.
+     */
+    public static function presetDescription(string $taskKey): string
+    {
+        $several = count(self::OLD_DEFAULTS[$taskKey] ?? []) > 1;
+
+        return (self::PRESET_NAMES[$taskKey] ?? '') . ($several ? ' are on, as they were ' : ' is on, as it was ') . self::PRESET_DESCRIPTION_END;
     }
 
     public function targetVersion(): int
@@ -182,7 +193,7 @@ final class V324TaskDefaultsMatchTheirNames implements MigrationStep
                 VALUES (:name, :task, :description, :options, lower(hex(randomblob(16))))', [
                 ':name'        => [$name, SQLITE3_TEXT],
                 ':task'        => [$task, SQLITE3_TEXT],
-                ':description' => [self::PRESET_DESCRIPTION, SQLITE3_TEXT],
+                ':description' => [self::presetDescription($task), SQLITE3_TEXT],
                 ':options'     => [Json::encodeStored(self::OLD_DEFAULTS[$task]) ?? '{}', SQLITE3_TEXT],
             ]);
             if ($made->isFailure()) {
