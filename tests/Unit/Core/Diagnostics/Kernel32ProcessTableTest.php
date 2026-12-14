@@ -20,6 +20,29 @@ final class Kernel32ProcessTableTest extends TestCase
         self::assertNull((new Kernel32ProcessTable(HostPlatform::Linux))->phpProcesses(1, 'php.exe'));
     }
 
+    public function testAnotherPlatformReadsNoPrivateMemoryOfItsOwn(): void
+    {
+        self::assertNull((new Kernel32ProcessTable(HostPlatform::Linux))->ownPrivateBytes());
+    }
+
+    /**
+     * This process's private memory holds at least its PHP heap, and grows by what it allocates
+     * outside PHP's reach as well as inside it, here a string of 32 MB.
+     */
+    #[RequiresOperatingSystemFamily('Windows')]
+    public function testReadsThisProcesssOwnPrivateMemory(): void
+    {
+        $table = new Kernel32ProcessTable(HostPlatform::Windows);
+        $before = $table->ownPrivateBytes();
+        self::assertNotNull($before, 'FFI could not reach kernel32.');
+        self::assertGreaterThanOrEqual(memory_get_usage(true), $before);
+
+        $held = str_repeat('x', 32 * 1048576);
+        $after = (int) $table->ownPrivateBytes();
+        self::assertGreaterThan($before + 24 * 1048576, $after);
+        self::assertSame(32 * 1048576, strlen($held));
+    }
+
     /** This test's own process is a PHP interpreter, so it is listed with its memory and its command line. */
     #[RequiresOperatingSystemFamily('Windows')]
     public function testListsThisProcessWithItsMemoryAndCommandLine(): void
