@@ -61,8 +61,8 @@ last confirmed:
 | The read failed, timed out, or did not cover the library | Nothing. The reader names no title of it. |
 | The item is missing from an answer that listed its library | Nothing for its tags. Its record stays. When the title has another item there, such as a movie in two Plex library sections, a tag only some of its items held is no removal, because the missing item may be the one that held it, and the title's state is sent to the items left. |
 | None of the title's items is one the connection answered before: the server made it again | Recorded as confirmed, no change, and the title's state is sent to the new item. |
-| The first read of the title's items after the update, for a link the update gave a record | Recorded as confirmed, no change. |
-| The first read of a new link, or of a title new to the connection | A tag the item holds is an addition made in that connection. Nothing held is no removal. |
+| The first read of the title's items after the update | Recorded as confirmed, no change, whether or not the update gave the pair a record, so a tag added in the connection since its last read before the update is sent off again. |
+| The first read of a new link, or of a title new to the connection | A tag the item holds is an addition made in that connection. Nothing held is no removal. A link made after the update takes this read from the satellite when it is made, also for an item still unread. |
 | A send of the link waits or was sent | Confirmed when every item holds what was sent. Otherwise no change, and a sent send that a fresh read does not find counts an attempt. |
 | The item holds a tag it did not hold at its last confirmed read | Added in that connection. |
 | The item lacks a tag it held at its last confirmed read | Removed in that connection. |
@@ -75,8 +75,13 @@ on again. No server tells when a tag changed, so a change is timed by the read t
 
 A sync of Plex, Jellyfin, or Emby reads an item again only when the item changed there, so after
 the update Sync Title Tags reads every item of those servers that no read answered since, before
-it records its reads: each linked tag, as a send's read-back reads it, Plex by one label query for
-each library section and Jellyfin and Emby by the items' IDs. That is the first read of those items,
+it records its reads: every linked tag at once, one library section at a time, Plex by its label
+catalog and one label query for each tag in the section, and Jellyfin and Emby by the items' IDs,
+200 a request, which answers every tag of an item (`RemoteTagGateway::readBackTags()`). Each
+section's titles are recorded as soon as every link of them is read, and the read stops between
+sections at a Stop or the run's time limit, so the next run reads the rest. On a copy of a library
+with 46,754 titles in 16 Plex sections and 487 Plex links that is 7,808 requests to Plex and 45
+seconds of Tabularr's own work. That is the first read of those items,
 which records what they hold and changes no title, so a change a person makes in the server
 afterwards is read as that server's change. A connection whose read fails is read at the next run.
 

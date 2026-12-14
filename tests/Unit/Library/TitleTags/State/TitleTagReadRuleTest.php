@@ -96,6 +96,45 @@ final class TitleTagReadRuleTest extends TitleTagStateDatabaseTest
     }
 
     /**
+     * The first read of an item after the update changes no title, also for a tag the item holds
+     * that the update gave no record because no read before the update saw it there, such as a
+     * label added in Plex after its last sync before the update. The owner's decision 611 1 A: the
+     * first sync sends the state here to the connection, so the label is owed a removal.
+     */
+    public function testTheFirstReadAfterTheUpdateTakesNoTagAnItemGotSinceItsLastReadBeforeIt(): void
+    {
+        $this->title(30);
+        $this->holds(self::PLEX, 30, [1]);
+        $this->exec("INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at) VALUES (" . self::PLEX . ", 30, '" . self::PLEX . "030', NULL)");
+
+        $this->read(self::PLEX, [30]);
+
+        self::assertSame([], $this->on(30), 'the first read after the update changes no title');
+        self::assertSame(1, $this->confirmed(self::PLEX, 30, 1));
+        self::assertSame(['remove', 'waiting'], $this->owed(self::PLEX, 30, 1), 'the state here is sent');
+    }
+
+    /**
+     * A link made after the update reads as a new link when it is made, from the satellite, also
+     * for an item no read answered since the update: a tag the item holds is an addition made in
+     * that connection, and the item stays unread for its first read.
+     */
+    public function testALinkMadeAfterTheUpdateTakesTheTagOfAnItemStillUnread(): void
+    {
+        $this->title(31);
+        $this->holds(self::PLEX, 31, [1]);
+        $this->exec("INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at) VALUES (" . self::PLEX . ", 31, '" . self::PLEX . "031', NULL)");
+        $link = $this->rows('SELECT id FROM tag_mappings WHERE connection_id = ' . self::PLEX . ' AND tag_id = 1')[0]['id'];
+
+        self::assertSucceeded($this->reads->record(self::PLEX, [31], false, [(int) $link]));
+
+        self::assertSame([1], $this->on(31), 'the new link brings the tag the item holds');
+        self::assertSame([['tags_read_at' => null]], $this->rows('SELECT tags_read_at FROM tag_connection_items WHERE media_title_id = 31'));
+        $this->read(self::PLEX, [31]);
+        self::assertSame([1], $this->on(31));
+    }
+
+    /**
      * A media server's sync reads an item again only when it changed there, so most items stay
      * unread long after the update. A change made here still reaches them: until an item is read,
      * the comparison takes what its last read before the update stored, which the first read

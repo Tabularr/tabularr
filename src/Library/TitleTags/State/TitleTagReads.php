@@ -36,7 +36,7 @@ use App\MediaServer\MediaServerService;
  * |---|---|
  * | Every item holds what a waiting or sent send of the link asked for | The send is confirmed, no change. |
  * | The title has no item the connection answered before | A tag the item holds is an addition made in that connection. Nothing held is no removal. |
- * | The first read of the title's items after the update, of a link the update gave a record | Recorded as confirmed, no change. A link made after the update reads as a new link. |
+ * | The first read of the title's items after the update | Recorded as confirmed, no change, whether or not the update gave the pair a record. A link made after the update reads as a new link when it is made, from the satellite, also for an item still unread. |
  * | None of the items answered before is in the read: the server made the item again | Recorded as confirmed, no change, and the comparison sends the title's state to it. |
  * | A send of the link waits or was sent, and the items do not hold what it asked for | No change, and a sent send that a fresh read does not find counts an attempt. |
  * | The item holds a tag it did not hold at the last confirmed read | Added in that connection. |
@@ -333,8 +333,9 @@ final class TitleTagReads implements TitleTagInboundSync
         if ($titles->isFailure()) {
             return $titles;
         }
-        if (!$fresh) {
-            // The satellite alone says nothing new about an item no read answered since the update.
+        if (!$fresh && $mappingIds === null) {
+            // The satellite alone says nothing new about an item no read answered since the update,
+            // except to a link made since, whose first read it is.
             $skipped = $this->runner->execute("DELETE FROM temp.read_titles WHERE kind = 'unread'", [], 'skip unread items', $category);
             if ($skipped->isFailure()) {
                 return $skipped;
@@ -389,13 +390,18 @@ final class TitleTagReads implements TitleTagInboundSync
                                                WHERE sibling_on.media_title_id = sibling.media_title_id AND sibling_on.tag_id = read_pairs.tag_id))"
             : '1';
         $sentAction = $fresh ? "WHEN send_state = 'sent' THEN 'unconfirmed'" : '';
-        /* sql-identifier: the sibling test and the sent branch are literals chosen above */
+        // A fresh read of an item no read answered since the update is its first read after the
+        // update, which records what the item holds and changes no title, whether or not the update
+        // gave the pair a record. A read of named links from the satellite is their first read as
+        // new links, which takes a tag the item holds as an addition.
+        $firstRead = $fresh ? '1' : '0';
+        /* sql-identifier: the sibling test, the sent branch, and the first-read flag are literals chosen above */
         $judged = $this->runner->execute(
             "UPDATE temp.read_pairs SET action = CASE
                  WHEN send_state IN ('waiting', 'sent')
                       AND ((send_operation = 'add' AND all_hold = 1) OR (send_operation = 'remove' AND held_now = 0)) THEN 'applied'
                  WHEN kind = 'remade' THEN 'record'
-                 WHEN kind = 'unread' AND record_id IS NOT NULL THEN 'record'
+                 WHEN kind = 'unread' AND (record_id IS NOT NULL OR {$firstRead}) THEN 'record'
                  WHEN kind IN ('new', 'unread') THEN CASE WHEN held_now = 1 AND {$everySibling} THEN 'added' ELSE 'record' END
                  {$sentAction}
                  WHEN send_state IN ('waiting', 'sent') THEN 'record'
