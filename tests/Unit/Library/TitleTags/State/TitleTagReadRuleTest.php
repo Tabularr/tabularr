@@ -95,6 +95,38 @@ final class TitleTagReadRuleTest extends TitleTagStateDatabaseTest
         self::assertSame(['add', 'waiting'], $this->owed(self::PLEX, 20, 1), 'after its first read the connection is compared');
     }
 
+    /**
+     * A media server's sync reads an item again only when it changed there, so most items stay
+     * unread long after the update. A change made here still reaches them: until an item is read,
+     * the comparison takes what its last read before the update stored, which the first read
+     * would record, and a read of it stays no change.
+     */
+    public function testAChangeHereReachesAServerWhoseItemsNoReadAnsweredSinceTheUpdate(): void
+    {
+        $this->title(20);
+        $this->tag(2);
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (20, 1, 'connection', '1', '2026-01-01')");
+        foreach ([self::PLEX, self::JELLYFIN, self::EMBY] as $connection) {
+            $this->holds($connection, 20, [1]);
+            $this->exec("INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at)
+                VALUES ({$connection}, 20, '{$connection}020', NULL)");
+            $this->exec("INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed)
+                SELECT id, 20, NULL FROM tag_mappings WHERE connection_id = {$connection} AND tag_id = 1");
+        }
+
+        $this->removeHere(20, 1);
+        $this->addHere(20, 2);
+
+        foreach ([self::PLEX, self::JELLYFIN, self::EMBY] as $connection) {
+            self::assertSame(['remove', 'waiting'], $this->owed($connection, 20, 1), 'the removal here reaches a server no read answered');
+            self::assertSame(['add', 'waiting'], $this->owed($connection, 20, 2), 'so does an addition');
+        }
+
+        // The servers still hold tag 1 when the first read comes: it records that and changes nothing.
+        $this->read(self::PLEX, [20]);
+        self::assertSame([2], $this->on(20));
+    }
+
     public function testATagTheItemOfATitleNewToTheConnectionHoldsIsAnAdditionAndNothingHeldIsNoRemoval(): void
     {
         $this->tag(2);

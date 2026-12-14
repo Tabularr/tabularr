@@ -84,8 +84,12 @@ what it confirmed: the connection holds the tag if and only if the tag is on for
 they differ, the link owes the send that ends the difference: an addition while not every item of
 the title held the tag, a removal while any item did. The comparison reads what each link
 confirmed and never the satellite, because a sync writes the satellite before it records the read,
-and a change it found must not be sent over before it is recorded. A pair no read answered since
-the update owes nothing new, so the update itself starts no sends.
+and a change it found must not be sent over before it is recorded. A title whose items no read
+answered since the update is the exception: it is compared with the satellite, which still holds
+what the last read before the update said, because a sync of Plex, Jellyfin, or Emby reads an item
+again only when the item changed there, and the first read of it would record just that. A read of
+such an item stays no change, so a send the satellite held as done is never read as a removal.
+The update itself starts no sends, and the first comparison after it sends what differs.
 
 The holds stay: a held link sends nothing, a tag only an Auto Tagging rule gave is no reason to send
 while one of the app's own rules adds it, a copy held at another folder is refused, and a paused or

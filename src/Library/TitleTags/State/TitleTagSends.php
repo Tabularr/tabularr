@@ -182,7 +182,8 @@ final class TitleTagSends
 
     /**
      * The whole comparison of every link that sends, or of the links of the connections named:
-     * each title whose tag is on, each title a connection holds the tag on, and each send owed.
+     * each title whose tag is on, each title a connection holds the tag on or held it on before
+     * the update, and each send owed.
      *
      * @param list<int>|null $connectionIds
      * @return Result<int> sends written or cleared
@@ -202,7 +203,7 @@ final class TitleTagSends
               WHERE t.tag_id IN (SELECT m.tag_id FROM tag_mappings m WHERE m.enabled = 1' . $scope . ')
              UNION
              SELECT r.media_title_id, m.tag_id FROM tag_mapping_titles r JOIN tag_mappings m ON m.id = r.mapping_id
-              WHERE (r.confirmed IN (1, 2) OR r.send_state IS NOT NULL)' . $scope,
+              WHERE (r.confirmed IS NULL OR r.confirmed IN (1, 2) OR r.send_state IS NOT NULL)' . $scope,
             $bindings,
             'load every pair to compare',
             LogCategory::forClass(self::class),
@@ -709,9 +710,10 @@ final class TitleTagSends
     /**
      * Compares the pairs of one connection's links with what each link confirmed. A title whose
      * items hold the tag on some and not all counts as holding it, as a read counts it, so a tag
-     * one library of a server dropped is neither sent back nor read as a removal. A pair whose
-     * title has no item the connection answered since the update owes nothing new, and neither
-     * does a hidden pair or a title the connection does not have.
+     * one library of a server dropped is neither sent back nor read as a removal. A title whose
+     * items no read answered since the update is compared with what the satellite stored, which
+     * is what its last read before the update said. A hidden pair and a title the connection
+     * does not have owe nothing.
      *
      * @param list<int> $mappingIds
      * @return Result<int>
@@ -753,30 +755,63 @@ final class TitleTagSends
             ? '0'
             : "EXISTS (SELECT 1 FROM media_title_tags given WHERE given.media_title_id = i.media_title_id AND given.tag_id = m.tag_id
                                                           AND given.source_kind = 'rule') AND " . TitleTagMappingScopeSql::appRuleAddsTag();
-        /* sql-identifier: the pair source, the on test, and the rule hold are literals chosen above, and TitleTagMappingScopeSql builds the reach from a literal column */
+        // A title whose items no read answered since the update is compared with what its last
+        // read before the update stored, because a media server's sync reads an item again only
+        // when it changed there, and the first read of it would record just that.
+        $unread = $this->runner->fetchColumnList(
+            "SELECT DISTINCT p.media_title_id FROM ({$pairs}) p
+              WHERE NOT EXISTS (SELECT 1 FROM tag_connection_items k
+                                 WHERE k.connection_id = :connection_id AND k.media_title_id = p.media_title_id AND k.tags_read_at IS NOT NULL)",
+            $bindings + [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'titles unread since the update',
+            $category,
+        );
+        if ($unread->isFailure()) {
+            return $unread;
+        }
+        $stored = TitleTagLinkMatch::build($this->runner, $connectionId, $mediaServer, $mappingIds, array_map(RowCast::int(...), $unread->getValue()));
+        if ($stored->isFailure()) {
+            return $stored;
+        }
+        $confirmed = "CASE
+                WHEN EXISTS (SELECT 1 FROM tag_connection_items k
+                              WHERE k.connection_id = :connection_id AND k.media_title_id = i.media_title_id AND k.tags_read_at IS NOT NULL)
+                    THEN COALESCE(r.confirmed, 0)
+                WHEN NOT EXISTS (SELECT 1 FROM temp.link_item_held h WHERE h.mapping_id = m.id AND h.media_title_id = i.media_title_id) THEN 0
+                WHEN EXISTS (SELECT 1 FROM temp.link_items li WHERE li.media_title_id = i.media_title_id
+                                AND NOT EXISTS (SELECT 1 FROM temp.link_item_held h WHERE h.mapping_id = m.id
+                                                   AND h.media_title_id = li.media_title_id AND h.remote_item_id = li.remote_item_id)) THEN 2
+                ELSE 1
+            END";
+        /* sql-identifier: the pair source, the on test, the rule hold, and what was confirmed are literals chosen above, and TitleTagMappingScopeSql builds the reach from a literal column */
         $result = $this->runner->execute(
             "INSERT OR REPLACE INTO temp.owe_result (mapping_id, media_title_id, operation, held)
-             SELECT m.id, i.media_title_id,
+             SELECT mapping_id, media_title_id,
                     CASE
-                        WHEN {$ruleHold} THEN NULL
-                        WHEN {$on} AND COALESCE(r.confirmed, 0) = 0 THEN 'add'
-                        WHEN NOT {$on} AND COALESCE(r.confirmed, 0) IN (1, 2) THEN 'remove'
+                        WHEN rule_held THEN NULL
+                        WHEN tag_on AND held = 0 THEN 'add'
+                        WHEN NOT tag_on AND held IN (1, 2) THEN 'remove'
                     END,
-                    COALESCE(r.confirmed, 0)
-               FROM ({$pairs}) i
-               JOIN tag_mappings m ON m.id = i.mapping_id
-               LEFT JOIN tag_mapping_titles r ON r.mapping_id = m.id AND r.media_title_id = i.media_title_id
-              WHERE " . TitleTagMappingScopeSql::reachesTitle('i.media_title_id') . "
-                AND NOT EXISTS (SELECT 1 FROM tag_mapping_exclusions hidden
-                                 WHERE hidden.mapping_id = m.id AND hidden.media_title_id = i.media_title_id)
-                AND EXISTS (SELECT 1 FROM tag_connection_items k
-                             WHERE k.connection_id = :connection_id AND k.media_title_id = i.media_title_id AND k.tags_read_at IS NOT NULL)",
-            $bindings,
+                    held
+               FROM (SELECT m.id AS mapping_id, i.media_title_id, {$ruleHold} AS rule_held, {$on} AS tag_on, {$confirmed} AS held
+                       FROM ({$pairs}) i
+                       JOIN tag_mappings m ON m.id = i.mapping_id
+                       LEFT JOIN tag_mapping_titles r ON r.mapping_id = m.id AND r.media_title_id = i.media_title_id
+                      WHERE " . TitleTagMappingScopeSql::reachesTitle('i.media_title_id') . "
+                        AND NOT EXISTS (SELECT 1 FROM tag_mapping_exclusions hidden
+                                         WHERE hidden.mapping_id = m.id AND hidden.media_title_id = i.media_title_id)
+                        AND EXISTS (SELECT 1 FROM tag_connection_items k
+                                     WHERE k.connection_id = :connection_id AND k.media_title_id = i.media_title_id))",
+            $bindings + [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
             'compare states with what each link confirmed',
             $category,
         );
         if ($result->isFailure()) {
             return $result;
+        }
+        $dropped = TitleTagLinkMatch::drop($this->runner);
+        if ($dropped->isFailure()) {
+            return $dropped;
         }
 
         $now = DbClock::now();

@@ -11,6 +11,7 @@ use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 use App\Library\TitleTags\State\TitleTagSends;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\RecordingSqliteConnection;
@@ -72,6 +73,9 @@ final class TitleTagSendsComparisonTest extends TestCase
         foreach (Cast::toList((new \ReflectionClassConstant(TitleTagSends::class, 'OWE_SETUP'))->getValue()) as $table) {
             $this->exec(Cast::toString($table));
         }
+        foreach (Cast::toList((new \ReflectionClassConstant(\App\Library\TitleTags\State\TitleTagLinkMatch::class, 'TABLES'))->getValue()) as $table) {
+            $this->exec(Cast::toString($table));
+        }
         $walks = [];
         foreach (array_unique($this->db->prepared) as $sql) {
             if (!preg_match('/^\s*(SELECT|INSERT|WITH|UPDATE)\b/i', $sql)) {
@@ -114,7 +118,7 @@ final class TitleTagSendsComparisonTest extends TestCase
      * them and who turned each on, each connection's items and whether it read them, what each
      * link confirmed, the links hidden on a title, and an app rule.
      *
-     * @return array{titles: int, links: list<array{id: int, connection: int, key: string, tag: int, direction: string}>, on: array<string, string>, items: list<array{int, int, string, bool}>, confirmed: array<string, int|null>, hidden: array<string, true>, appRules: list<array{int, string}>}
+     * @return array{titles: int, links: list<array{id: int, connection: int, key: string, tag: int, direction: string}>, on: array<string, string>, items: list<array{int, int, string, bool, list<string>}>, confirmed: array<string, int|null>, hidden: array<string, true>, appRules: list<array{int, string}>}
      */
     private function inventLibrary(): array
     {
@@ -149,7 +153,9 @@ final class TitleTagSendsComparisonTest extends TestCase
                 for ($item = 1; $item <= $count; $item++) {
                     // A Plex row of a library type no item of which takes labels is never reached.
                     $kind = $type === 'plex' && mt_rand(0, 5) === 0 ? 'photo' : 'series';
-                    $items[] = [$title, $connection, $kind, mt_rand(0, 3) !== 0];
+                    // What the satellite stored of the item's tags, which an unread item is compared with.
+                    $stored = array_values(array_filter($type === 'plex' ? ['Sci-Fi', 'Kids', 'Drama'] : ['200', '201', '202', '203'], static fn(): bool => mt_rand(0, 2) === 0));
+                    $items[] = [$title, $connection, $kind, mt_rand(0, 3) !== 0, $stored];
                 }
             }
             foreach ($links as $link) {
@@ -166,7 +172,7 @@ final class TitleTagSendsComparisonTest extends TestCase
         return ['titles' => $titles, 'links' => $links, 'on' => $on, 'items' => $items, 'confirmed' => $confirmed, 'hidden' => $hidden, 'appRules' => $appRules];
     }
 
-    /** @param array{titles: int, links: list<array{id: int, connection: int, key: string, tag: int, direction: string}>, on: array<string, string>, items: list<array{int, int, string, bool}>, confirmed: array<string, int|null>, hidden: array<string, true>, appRules: list<array{int, string}>} $library */
+    /** @param array{titles: int, links: list<array{id: int, connection: int, key: string, tag: int, direction: string}>, on: array<string, string>, items: list<array{int, int, string, bool, list<string>}>, confirmed: array<string, int|null>, hidden: array<string, true>, appRules: list<array{int, string}>} $library */
     private function writeLibrary(array $library): void
     {
         $now = self::NOW;
@@ -187,13 +193,15 @@ final class TitleTagSendsComparisonTest extends TestCase
             [$title, $tag] = array_map(intval(...), explode(':', $pair));
             $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES ({$title}, {$tag}, '{$kind}', '1', '{$now}')");
         }
-        foreach ($library['items'] as $index => [$title, $connection, $kind, $read]) {
+        foreach ($library['items'] as $index => [$title, $connection, $kind, $read, $stored]) {
             if (self::CONNECTIONS[$connection] === 'plex') {
+                $labels = Json::encodeValue($stored);
                 $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, library_type, labels_json, created_at, updated_at)
-                    VALUES ({$title}, {$connection}, 'plex', 'p{$index}', '{$kind}', '[]', '{$now}', '{$now}')");
+                    VALUES ({$title}, {$connection}, 'plex', 'p{$index}', '{$kind}', '{$labels}', '{$now}', '{$now}')");
             } else {
+                $tags = Json::encodeValue(array_map(intval(...), $stored));
                 $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, tags_json, created_at, updated_at)
-                    VALUES ({$title}, {$connection}, 'sonarr', 's{$index}', '[]', '{$now}', '{$now}')");
+                    VALUES ({$title}, {$connection}, 'sonarr', 's{$index}', '{$tags}', '{$now}', '{$now}')");
             }
             $readAt = $read ? "'{$now}'" : 'NULL';
             $this->exec("INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at) VALUES ({$connection}, {$title}, 'i{$index}', {$readAt})");
@@ -223,11 +231,12 @@ final class TitleTagSendsComparisonTest extends TestCase
 
     /**
      * What each link that sends owes, asked of every title one by one. A link reaches a title
-     * its connection has an item of that takes tags, a hidden pair and a title the connection has
-     * not read since the update owe nothing, and a tag only an Auto Tagging rule turned on is no
-     * reason to send to an app whose own rule adds it.
+     * its connection has an item of that takes tags, a hidden pair owes nothing, a title the
+     * connection has not read since the update is compared with what the satellite stored of its
+     * items, and a tag only an Auto Tagging rule turned on is no reason to send to an app whose
+     * own rule adds it.
      *
-     * @param array{titles: int, links: list<array{id: int, connection: int, key: string, tag: int, direction: string}>, on: array<string, string>, items: list<array{int, int, string, bool}>, confirmed: array<string, int|null>, hidden: array<string, true>, appRules: list<array{int, string}>} $library
+     * @param array{titles: int, links: list<array{id: int, connection: int, key: string, tag: int, direction: string}>, on: array<string, string>, items: list<array{int, int, string, bool, list<string>}>, confirmed: array<string, int|null>, hidden: array<string, true>, appRules: list<array{int, string}>} $library
      * @return list<string>
      */
     private function model(array $library): array
@@ -241,17 +250,36 @@ final class TitleTagSendsComparisonTest extends TestCase
             for ($title = 1; $title <= $library['titles']; $title++) {
                 $reached = false;
                 $read = false;
-                foreach ($library['items'] as [$itemTitle, $connection, $kind, $itemRead]) {
+                $items = 0;
+                $holding = 0;
+                foreach ($library['items'] as [$itemTitle, $connection, $kind, $itemRead, $stored]) {
                     if ($itemTitle === $title && $connection === $link['connection']) {
                         $reached = $reached || !$plex || $kind !== 'photo';
                         $read = $read || $itemRead;
+                        if (!$plex || $kind !== 'photo') {
+                            $items++;
+                            $holding += in_array($link['key'], $stored, true) ? 1 : 0;
+                        }
                     }
                 }
-                if (!$reached || !$read || isset($library['hidden'][$link['id'] . ':' . $title])) {
+                if (!$reached || isset($library['hidden'][$link['id'] . ':' . $title])) {
                     continue;
                 }
                 $source = $library['on'][$title . ':' . $link['tag']] ?? null;
-                $confirmed = $library['confirmed'][$link['id'] . ':' . $title] ?? null;
+                // A title and tag are compared when the tag is on, or a record of a link of the tag
+                // says its connection holds it or held it before the update.
+                $named = false;
+                foreach ($library['links'] as $other) {
+                    $key = $other['id'] . ':' . $title;
+                    $named = $named || ($other['tag'] === $link['tag'] && array_key_exists($key, $library['confirmed'])
+                        && in_array($library['confirmed'][$key], [null, 1, 2], true));
+                }
+                if ($source === null && !$named) {
+                    continue;
+                }
+                $confirmed = $read
+                    ? $library['confirmed'][$link['id'] . ':' . $title] ?? null
+                    : ($holding === 0 ? 0 : ($holding === $items ? 1 : 2));
                 $ruleHold = !$plex && $source === 'rule' && in_array([$link['connection'], $link['key']], $library['appRules'], true);
                 if ($ruleHold) {
                     continue;
