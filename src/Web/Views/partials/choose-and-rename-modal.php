@@ -103,7 +103,8 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/choose-and-rename" hx-includ
         <?php
         // One row for every state: the dismiss first, Choose Again and Join into One File before the commit when two files share an episode, and the commit last.
         $commit = $sharing !== [] ? ($dialog->mode === ChooseAndRenameDialog::SONARR ? 'Keep as Parts' : '') : $button;
-        $commitVals = ViewEscape::jsonAttribute($sharing !== [] ? ['two' => ChooseAndRenameDialog::PARTS] : []);
+        // htmx reads hx-vals as an object, so the commit sends one only with the answer Keep as Parts.
+        $commitVals = $sharing !== [] ? ' hx-vals="' . ViewEscape::jsonAttribute(['two' => ChooseAndRenameDialog::PARTS]) . '"' : '';
         ?>
         <div class="modal-footer">
             <button type="button" class="btn btn--ghost" data-action="modal.remove"><?= $commit === '' && $sharing === [] ? 'Close' : 'Cancel' ?></button>
@@ -114,7 +115,7 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/choose-and-rename" hx-includ
                 <?php endif; ?>
             <?php endif; ?>
             <?php if ($commit !== ''): ?>
-                <button type="button" class="btn btn--primary btn--holds-press" data-row-action="choose-and-rename" <?= $start ?> hx-vals="<?= $commitVals ?>"<?= $sharing !== [] ? ' data-tooltip="' . ViewEscape::escape($dialog->partsTip()) . '"' : '' ?>><?= ViewEscape::escape($commit) ?></button>
+                <button type="button" class="btn btn--primary btn--holds-press" data-row-action="choose-and-rename" <?= $start ?><?= $commitVals ?><?= $sharing !== [] ? ' data-tooltip="' . ViewEscape::escape($dialog->partsTip()) . '"' : '' ?>><?= ViewEscape::escape($commit) ?></button>
             <?php endif; ?>
         </div>
     </div>

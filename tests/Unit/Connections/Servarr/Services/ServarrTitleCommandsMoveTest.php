@@ -78,6 +78,23 @@ final class ServarrTitleCommandsMoveTest extends TestCase
     }
 
     /**
+     * A file Sonarr keeps on an episode that another file moves to would be replaced by it, which
+     * Sonarr does on import, so nothing moves unless that file moves away in the same step.
+     */
+    public function testAFileOnAnEpisodeAnotherMovesToIsNeverReplaced(): void
+    {
+        $commands = $this->createMock(ServarrCommandProcessor::class);
+        $commands->expects(self::never())->method('manualImportAndWait');
+
+        $moved = $this->commands($commands)->moveToEpisodes($this->title(), [
+            self::FOLDER . '/Season 01/Show - S01E01 - Murmurations.mkv' => [1229],
+        ]);
+
+        self::assertTrue($moved->isFailure());
+        self::assertStringContainsString('S01E02 - Pilot', $moved->getMessage());
+    }
+
+    /**
      * @param array<string, list<int>> $moves
      * @return list<list<array<string, mixed>>> The files of each command sent.
      */
@@ -105,6 +122,7 @@ final class ServarrTitleCommandsMoveTest extends TestCase
                 'path' => '/tv' . substr(self::FOLDER, 6) . '/Season 01/Show - ' . $name . '.mkv',
                 'relativePath' => 'Season 01/Show - ' . $name . '.mkv',
                 'episodeFileId' => $fileId,
+                'episodes' => [['id' => 1228 + ($fileId - 2030)]],
                 'quality' => ['quality' => ['id' => 3]],
                 'languages' => [['id' => 1]],
             ];

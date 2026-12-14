@@ -128,7 +128,10 @@ readonly class ChooseAndRename
         $parts = [];
         $inGroups = [];
         foreach ($sharing as $files) {
-            usort($files, static fn(ChooseAndRenameFile $a, ChooseAndRenameFile $b): int => strnatcasecmp($a->fileName, $b->fileName));
+            // Part 1 is the file Sonarr has on the episode already, so Sonarr is never asked to put a
+            // file on an episode another file keeps, which would replace that file. Otherwise it is
+            // the first by its file name.
+            usort($files, static fn(ChooseAndRenameFile $a, ChooseAndRenameFile $b): int => [$a->now !== $a->chosen, strnatcasecmp($a->fileName, $b->fileName)] <=> [$b->now !== $b->chosen, 0]);
             $parts[] = array_map(static fn(ChooseAndRenameFile $file): int => $file->id, $files);
             foreach ($files as $file) {
                 $inGroups[$file->id] = true;
@@ -144,10 +147,17 @@ readonly class ChooseAndRename
             }
         }
         $fileIds = array_values(array_unique([...array_keys($moves), ...array_keys($inGroups)]));
+        // The episode each file goes to in Tabularr: a moved file's and every part's.
+        $chosenOf = [];
+        foreach ($dialog->files as $file) {
+            if (isset($moves[$file->id]) || isset($inGroups[$file->id])) {
+                $chosenOf[$file->id] = $file->chosen;
+            }
+        }
         $numbers = [];
         foreach ($dialog->episodes as $episode) {
-            foreach ($moves as $fileId => $episodeIds) {
-                if ($episodeIds === [(int) $episode['key']]) {
+            foreach ($chosenOf as $fileId => $key) {
+                if ($key === $episode['key']) {
                     $numbers[$fileId] = [$episode['season'] ?? 0, $episode['number'] ?? 0];
                 }
             }

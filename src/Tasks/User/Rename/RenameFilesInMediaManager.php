@@ -202,6 +202,8 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
         $this->moved = false;
         $this->movedPaths = [];
         $choices = $this->chosen();
+        // Files chosen as the parts of one episode change episodes in Tabularr even where none moves in Sonarr.
+        $this->moved = $choices->parts !== [];
         if ($choices->moves === []) {
             return null;
         }
@@ -277,9 +279,9 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     }
 
     /**
-     * Puts each file Sonarr moved on the episode Sonarr has it on now in the library, as a rename to
-     * an episode order does, because a file's item keeps its episode through a scan, and a name
-     * Sonarr kept still holds the old number.
+     * Puts each file Sonarr moved, and each file chosen as a part of an episode, on its episode in
+     * the library, as a rename to an episode order does, because a file's item keeps its episode
+     * through a scan, and a name Sonarr kept still holds the old number.
      */
     private function placeMovedFiles(BatchContext $batch): void
     {
@@ -290,7 +292,8 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
         foreach ($batch->getTaskRunFiles() as $file) {
             $fileId = $file->getMediaFileId() ?? 0;
             $number = $numbers[$fileId] ?? null;
-            if ($number !== null && isset($this->movedPaths[$file->getRealPath()]) && $number[1] > 0) {
+            $inParts = array_any($this->chosen()->parts, static fn(array $group): bool => in_array($fileId, $group, true));
+            if ($number !== null && (isset($this->movedPaths[$file->getRealPath()]) || $inParts) && $number[1] > 0) {
                 $this->items->place($fileId, $number[0], [$number[1]])->log($this->resultHandler, __METHOD__);
             }
         }

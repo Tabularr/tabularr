@@ -100,6 +100,20 @@ final readonly class ServarrTitleCommands implements MediaManagerTitleRescan, Me
         if ($listed->isFailure()) {
             return $listed;
         }
+        // A file Sonarr keeps on an episode another file moves to would be replaced by that file, so
+        // every file on such an episode must move away in the same step, as in a swap.
+        $moving = [];
+        foreach ($moves as $path => $episodeIds) {
+            $file = self::listed($listed->getValue(), (string) $path);
+            $moving[Cast::toInt($file['episodeFileId'] ?? 0)] = true;
+        }
+        foreach ($listed->getValue() as $file) {
+            $fileId = Cast::toInt($file['episodeFileId'] ?? 0);
+            $on = array_map(static fn(mixed $episode): int => is_array($episode) ? Cast::toInt($episode['id'] ?? 0) : 0, is_array($file['episodes'] ?? null) ? $file['episodes'] : []);
+            if ($fileId > 0 && !isset($moving[$fileId]) && array_intersect($on, array_keys($taken)) !== []) {
+                return Result::invalidArgumentFailure(LogText::name($title->context->getConnectionName()) . ' keeps ' . LogText::path(Cast::toString($file['relativePath'] ?? '')) . ' on an episode another file would move to, so no file was moved.', LogLevel::Warning);
+            }
+        }
         $files = [];
         foreach ($moves as $path => $episodeIds) {
             $file = self::listed($listed->getValue(), (string) $path);
