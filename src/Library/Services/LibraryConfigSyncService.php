@@ -306,6 +306,15 @@ class LibraryConfigSyncService implements LibraryProjection
      */
     private function runSync(array $signature, string $direction, bool $guarded = false, ?array $libraries = null): Result
     {
+        // config.json changed since the last sync, or a person asked for one, so every cache built
+        // from the file is read again, as a save in the app has it read again. A hand edit synced
+        // by bin/run.php then reaches the web workers and the runner on their next request or pass
+        // rather than at their next restart. The bump comes before the libraries are read, so a
+        // long-lived worker that cached the file before the edit syncs what the file holds now.
+        foreach ([CacheNamespace::CONFIG_GLOBAL, CacheNamespace::CONFIG_CONNECTIONS, CacheNamespace::CONFIG_LIBRARIES] as $namespace) {
+            $this->versionedCache->bump($namespace)->log($this->resultHandler, __METHOD__);
+        }
+
         // Work folders are config.json entries too, and an entry left out here is soft-deleted.
         $libraries ??= $this->libraryRegistry->getLibrariesAndWorkFolders();
 
@@ -321,6 +330,11 @@ class LibraryConfigSyncService implements LibraryProjection
         if ($connectionSyncResult->isFailure()) {
             return $connectionSyncResult;
         }
+        // The map from library path to connection joins the table just written, so it is read
+        // again only now, as after a save of the connections. Each open page that says what a
+        // piece of work needs reads it again too.
+        $this->versionedCache->bump(CacheNamespace::LIBRARY_PATHS)->log($this->resultHandler, __METHOD__);
+        $this->publisher->publishEvent(MercureTopics::tasks(), new ConnectionsChangedEvent())->log($this->resultHandler, __METHOD__);
         $this->reportLostReferences($libraries, $connections->getValue());
 
         // This runs before any library is written. The reconciliation reads config.json and
@@ -936,10 +950,6 @@ class LibraryConfigSyncService implements LibraryProjection
      */
     private function removeHeld(HeldRemoval $held): Result
     {
-        // A worker may have cached the file before a hand edit this reading has seen.
-        foreach ([CacheNamespace::CONFIG_CONNECTIONS, CacheNamespace::CONFIG_LIBRARIES] as $namespace) {
-            $this->versionedCache->bump($namespace)->log($this->resultHandler, __METHOD__);
-        }
         $synced = $this->runSync($held->signature, 'file_to_db', libraries: $held->configured);
         if ($synced->isSuccess()) {
             $this->recordLibraryChanges(self::byId($held->stored), $held->configured);

@@ -6,6 +6,7 @@ namespace Tests\Integration\Web\Setup;
 
 use App\Auth\UserRepository;
 use App\Config\AppSettingsRepository;
+use App\Config\Config;
 use App\Config\Deployment\ListenScope;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryPath;
@@ -61,7 +62,8 @@ final class SetupChecklistTest extends SettingsControllerFixture
         self::assertLine($lines['New Subtitles'], SetupMark::Done, 'On', 'The New Subtitles page lists each subtitle that arrives, so that you can check that it is in sync with its video before you watch');
         self::assertLine($lines['Title Matching'], SetupMark::Done, 'On', 'Tabularr finds the TVDB and TMDB record of each movie and series that no app names an ID for, and asks you on the Metadata Matches page about each one it is not sure of');
         self::assertSame(SetupStep::Features, $lines['Title Matching']->step);
-        self::assertLine($lines['Media Server Matching'], SetupMark::Done, 'On', rtrim(Feature::WrongEpisodes->lead(), '.'));
+        // A fresh install has no media server, so the line says what the feature needs, as the Features step does.
+        self::assertLine($lines['Media Server Matching'], SetupMark::Done, 'Needs a media server', '');
         self::assertSame('/settings/metadata#title-matching', $lines['Media Server Matching']->destinationUrl());
         self::assertLine($lines['Online Presets'], SetupMark::Done, 'On', rtrim(Feature::OnlinePresets->lead(), '.'));
         self::assertSame('/settings/media-table#presets', $lines['Online Presets']->destinationUrl());
@@ -70,6 +72,33 @@ final class SetupChecklistTest extends SettingsControllerFixture
         self::assertSame(AppDestination::Tasks, $lines['First Scan']->destination);
         self::assertSame('Tasks', $lines['First Scan']->destinationLabel());
         self::assertSame('/settings/general#safety', $lines['Changes to Files']->destinationUrl());
+    }
+
+    /**
+     * While no media server is usable, the Media Server Matching line and its short state on the
+     * rail say what the feature needs, in the sentence the Features step shows, which names a
+     * server that has no API key. The switches stay on, and once a server is usable the line says
+     * what it says with one.
+     */
+    public function testMediaServerMatchingSaysWhatItNeedsUntilAServerIsUsable(): void
+    {
+        $plex = ['id' => 'plex', 'name' => 'Lab Plex', 'type' => 'plex', 'enabled' => true, 'address' => 'plex.invalid', 'port' => 32400, 'ssl' => false, 'base_url' => ''];
+        $brief = fn(): string => SetupChecklist::stepStates(array_values($this->lines()), [SetupStep::Features])[SetupStep::Features->value]['state'];
+
+        $this->changeConfig(static fn(array $document): array => [...$document, 'connections' => []]);
+        self::assertLine($this->lines()['Media Server Matching'], SetupMark::Done, 'Needs a media server', '');
+        self::assertSame('New Subtitles on, Title Matching on, Media Server Matching needs a media server, Online Presets on', $brief());
+
+        $this->changeConfig(static fn(array $document): array => [...$document, 'connections' => [$plex + ['api_key' => '']]]);
+        self::assertLine($this->lines()['Media Server Matching'], SetupMark::Done, 'The connection "Lab Plex" has no API key', '');
+        self::assertStringContainsString('Media Server Matching: the connection "Lab Plex" has no API key,', $brief());
+
+        $this->changeConfig(static fn(array $document): array => [...$document, 'connections' => [$plex + ['api_key' => 'key']]]);
+        self::assertLine($this->lines()['Media Server Matching'], SetupMark::Done, 'On', rtrim(Feature::WrongEpisodes->lead(), '.'));
+        self::assertSame('New Subtitles on, Title Matching on, Media Server Matching on, Online Presets on', $brief());
+        foreach (Feature::WrongEpisodes->switches() as $switch) {
+            self::assertTrue($this->service(Config::class)->settingBool($switch->key), $switch->label . ' stays as saved.');
+        }
     }
 
     /** A trigger is an app's to call, so only an app that calls one makes none worth a look, and none leaves the step to do. */

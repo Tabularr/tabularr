@@ -245,6 +245,66 @@ final class LibraryConfigSyncServiceTest extends TestCase
         self::assertSame('file_to_db', $this->asArray($result->getValue())['direction']);
     }
 
+    // what a sync tells the other workers
+
+    /**
+     * A sync of an edited config.json, such as the one bin/run.php runs after a connection was
+     * added by hand, has every web worker and the runner read the file again, as a save in the app
+     * does. The file's caches are bumped before the libraries are read, so a long-lived worker that
+     * cached them before the edit syncs what the file holds now. The path map, which joins the
+     * connections table, is bumped once that table is written, and every open page that says what a
+     * piece of work needs is told.
+     */
+    public function testASyncOfAnEditedConfigJsonHasEveryWorkerReadItAgain(): void
+    {
+        $steps = [];
+        $this->versionedCache = self::createStub(VersionedCache::class);
+        $this->versionedCache->method('bump')->willReturnCallback(static function (string $namespace) use (&$steps): Result {
+            $steps[] = 'bump ' . $namespace;
+
+            return Result::success('', LogLevel::Debug);
+        });
+        $this->libraryRegistry = self::createStub(LibraryRegistry::class);
+        $this->libraryRegistry->method('getLibrariesAndWorkFolders')->willReturnCallback(static function () use (&$steps): array {
+            $steps[] = 'read libraries';
+
+            return [];
+        });
+        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
+        $this->publisher = new \Tests\Support\Realtime\RecordingMercurePublisher();
+
+        $result = $this->service()->syncFromConfigIfNeeded();
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([
+            'bump ' . CacheNamespace::CONFIG_GLOBAL,
+            'bump ' . CacheNamespace::CONFIG_CONNECTIONS,
+            'bump ' . CacheNamespace::CONFIG_LIBRARIES,
+            'read libraries',
+            'bump ' . CacheNamespace::LIBRARY_PATHS,
+        ], $steps);
+        self::assertSame([[\App\Realtime\Mercure\MercureTopics::tasks(), \App\Realtime\Mercure\MercureEvents::CONNECTIONS_CHANGED]], array_map(static fn(array $sent): array => [$sent['topic'], $sent['event']['event_type'] ?? ''], $this->publisher->events));
+    }
+
+    /** A config.json that no one edited since the last sync tells no worker anything. */
+    public function testASyncThatFindsNothingNewTellsNoWorker(): void
+    {
+        $this->stubStoredSignature($this->configPath);
+        $bumps = [];
+        $this->versionedCache = self::createStub(VersionedCache::class);
+        $this->versionedCache->method('bump')->willReturnCallback(static function (string $namespace) use (&$bumps): Result {
+            $bumps[] = $namespace;
+
+            return Result::success('', LogLevel::Debug);
+        });
+        $this->publisher = new \Tests\Support\Realtime\RecordingMercurePublisher();
+
+        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isNoOp());
+        self::assertSame([], $bumps);
+        self::assertSame([], $this->publisher->events);
+    }
+
     // the cross-worker sync claim
 
     /**

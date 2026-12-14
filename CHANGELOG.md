@@ -215,6 +215,18 @@ All notable changes to this project are documented here. The format follows
   to a Plex label can be keyed by the label's number when it was made before Plex listed the label,
   such as from an imported settings file. Tabularr sent that number to Plex as the label's text, so
   each title got a new label named after the number. It now sends and reads the label by its name.
+- **Connections — A connection added to config.json by hand is used without a restart.** Once
+  `bin/run.php` has read the edited file, the schedules that come due use the new connection, or
+  stop using one you turned off, and the Connections page of Settings and System Schedules show the
+  change, as they do after a save on the Connections page. An open System Schedules page shows it
+  without a reload.
+
+- **UI — Setup says what Media Server Matching needs while no media server is connected.** The
+  list of steps beside each step and the Summary say "Media Server Matching needs a media server",
+  or name a media server that has no API key, as the Features step does, instead of calling the
+  feature on. Your switches stay as you saved them. A library whose every folder is gone now adds
+  one row to the Events page each time its scan comes due, not two.
+
 - **UI — An install with only TMDB and TheTVDB reads as finished.** Work that needs a media
   manager or a media server now says so once, where it lives, and does nothing until one is added.
   On System Schedules, Get Recent Changes from Managers and Servers says "Needs a media manager or
