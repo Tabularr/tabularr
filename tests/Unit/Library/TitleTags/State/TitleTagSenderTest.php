@@ -238,6 +238,23 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         self::assertSame([['send_state' => 'waiting', 'attempts' => 1]], $this->rows('SELECT send_state, attempts FROM tag_mapping_titles WHERE id = 1'));
     }
 
+    /**
+     * A connection that is turned off sends nothing, and its sends wait untouched, with no attempt
+     * spent, so they go at the first drain after it is turned on again rather than being refused
+     * after a few syncs while it is off.
+     */
+    public function testASendToAConnectionTurnedOffWaitsUntouchedAndGoesWhenItIsOn(): void
+    {
+        $this->exec('UPDATE connections SET enabled = 0 WHERE id = 1');
+
+        self::assertSame(['sent' => 0, 'failed' => 0, 'held' => 0], self::assertSucceeded($this->sender->drainAll()));
+        self::assertSame([['send_state' => 'waiting', 'attempts' => 0, 'last_error' => null]], $this->rows('SELECT send_state, attempts, last_error FROM tag_mapping_titles WHERE id = 1'));
+        self::assertSame([], $this->gateway->applied);
+
+        $this->exec('UPDATE connections SET enabled = 1 WHERE id = 1');
+        self::assertSame(1, self::assertSucceeded($this->sender->drainAll())['sent']);
+    }
+
     /** A connection that is not set up sends nothing and spends an attempt. */
     public function testALinkOfAConnectionThatIsNotSetUpSendsNothing(): void
     {

@@ -320,13 +320,16 @@ final class TitleTagSends
     public function claimReady(int $limit, array $firstMappingIds = []): Result
     {
         $first = SqlFragment::inList('mapping_id', $firstMappingIds, new SqlPlaceholderAllocator());
-        /* sql-identifier: a placeholder list from SqlFragment::inList, every value bound */
+        // A connection that is off sends nothing, so its sends wait untouched, with no attempt
+        // spent, and go at the first drain after it is on again.
+        /* sql-identifier: a placeholder list from SqlFragment::inList, every value bound, and ConnectionInUseSql's literal test */
         $fetched = $this->runner->fetchAll(
             "SELECT id, mapping_id, media_title_id, send_operation
                FROM tag_mapping_titles
               WHERE send_state = 'waiting' AND "
                 . DueTime::condition('COALESCE(available_at, :now)', ':now', SettingsRegistry::TITLE_TAG_PUSH_MAX_ATTEMPTS * SettingsRegistry::TITLE_TAG_PUSH_RETRY_SECONDS)->sql
                 . ' AND attempts < :max_attempts
+                AND mapping_id IN (SELECT m.id FROM tag_mappings m WHERE ' . ConnectionInUseSql::predicate('m.connection_id') . ')
               ORDER BY CASE WHEN ' . $first->sql . ' THEN 0 ELSE 1 END, mapping_id, send_operation, id
               LIMIT :limit',
             [
