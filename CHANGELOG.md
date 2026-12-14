@@ -174,6 +174,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Setup — An install with only TMDB and TheTVDB reads as finished.** Work that needs a media
+  manager or a media server now says so once, where it lives, and does nothing until one is added.
+  On System Schedules, Get Recent Changes from Managers and Servers says "Needs a media manager or
+  media server" and runs nothing, and Sync Title Tags applies your Auto Tagging rules without a
+  line about tag mappings. The Media Server Matching card of Metadata Matches says "Needs a media
+  server" and has no button, the notification event Media Server Shows the Wrong Episode cannot be
+  checked, and the Title Tags header counts the tags alone. Setup names TMDB and TVDB where it
+  spoke of your apps, opens the Libraries step with Add Library, shows the server-only rows with
+  what they need, and the First Scan step counts the files in the folders as the Libraries step
+  did. A new install with no library no longer adds a warning to the Events page for each
+  scheduled scan.
+
 - **UI — A refusal in Edit Subtitles names every container its task takes.** Edit Subtitles said
   Edit Tracks changes MKV and MP4 files only, and that an embedded track's video must be MKV or MP4,
   while Edit Tracks also changes M4V files and the other track tasks also rewrite M4V and MOV files.

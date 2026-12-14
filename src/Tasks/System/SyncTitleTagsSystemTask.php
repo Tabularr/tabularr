@@ -323,7 +323,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
 
         return Result::successWithObject(
             new SystemTaskOutcome(
-                message: self::closingSentence([], $dryRun, $ruleCount, $titleCount, 0, 0, $ruleFailures),
+                message: !$dryRun && $titleCount === 0 && $ruleFailures === [] ? self::nothingSynced(null) : self::closingSentence([], $dryRun, $ruleCount, $titleCount, 0, 0, $ruleFailures),
                 notable: $ruleCount + count($ruleFailures) > 0,
                 withErrors: $ruleFailures !== [],
             ),

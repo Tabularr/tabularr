@@ -1541,6 +1541,12 @@ none. A system task that Run Task does not offer shows no labels and has none.
   `connection_refusal` says which services would, the tile shows that reason with a link to
   Settings → Connections, and every launch door refuses the task. An enabled connection that only
   lacks its API key is named instead, and `connection_fix` says to enter the key.
+  `TaskConnectionPreflight::needOf()` turns the declaration into a `ConnectionNeed`, and
+  `ProviderAvailability::meets()` answers it, so a schedule of the task reads the same answer: the
+  scheduler passes the schedule over with no log line while it is not met, and its row says what
+  it needs, such as "Needs a media manager or media server". A system task declares it too, as
+  Get Recent Changes from Managers and Servers does. CODING_STANDARDS "Work that needs a
+  connection" has the rule for features, notification events, and Setup.
 - Tools every install ships, ffmpeg, MKVToolNix, and MediaInfo, get no label.
 
 ## Task identity

@@ -565,7 +565,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertStringNotContainsString('tag mapping', $executed->getMessage());
         $summary = $executed->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $summary);
-        self::assertSame('Title tag sync completed.', $summary->terminalMessage());
+        self::assertSame('Completed: no connection syncs tags, because no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection is turned on.', $summary->terminalMessage());
     }
 
     public function testARunScopedToADisabledConnectionSaysWhyNothingSynced(): void

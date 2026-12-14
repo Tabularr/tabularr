@@ -65,6 +65,10 @@ the `webhooks` section.
 | `update.available` | `UpdateService::check()` | The feed's release is newer than the running one and than the last one recorded |
 | `test` | `NotificationController::test()` | Send Test |
 
+- An event only a connection can raise names it in `NotificationEventType::connectionNeed()`, as
+  `episode.mismatch` names a media server. While `ProviderAvailability::meets()` says no usable
+  connection serves it, the target dialog shows the event with its need, such as "Needs a media
+  server", and its box cannot be checked, while a target that already receives it keeps it.
 - A canceled job raises nothing. A raise in `markFinished()` happens only on the write that changed
   the row, so a lost second write raises nothing either.
 - The task raise carries a fallback sentence, and `TaskRunEventRecorder` rewords it with the Events

@@ -160,6 +160,8 @@ A path mapping is two names for one folder: the name an app uses and the name th
 
 <!-- /fold -->
 
+With no media manager or media server connected, no app has folders to suggest, so the step opens with the *Add Library* button, and each library you add this way gets its titles, posters, and details from TMDB and TVDB.
+
 For a folder no app knows, choose the *Add Library* button under the list. Its dialog asks for the library's name, the kind of media in it, such as *Series*, *Movies*, *Music*, or *Other*, and its folder, and then lists the library, checked, under *Added by You* with the number of files the folder holds. *Default View* is the view the {page:MediaTable} opens the library in, and choosing the kind of media chooses it for you. The view changes nothing else, because what a folder holds is its path's own *Media Type*, so a library can later take paths of another kind too. Saving the step creates each library that is still checked. A library added this way is linked to no app, so link it to Sonarr, Radarr, Lidarr, or a media server later with its path's *Edit* button on {page:Settings.Libraries}, where *Add Path* also gives a library more folders. [Add a library](../your-library/add-a-library.md) walks through that page.
 
 ![The Add Library dialog of Setup](shot:setup-add-library "Add Library, in Setup's Libraries step. Click any screenshot to enlarge it."){.narrow}
@@ -189,7 +191,7 @@ The Automation step sets the schedules:
 
 - *Library Scan* looks for new and changed files every day at 2:00.
 - *Watch Library Folders* scans a folder as soon as something in it changes. A network share does not report a change that another computer makes, so keep *Library Scan* and the next schedule on for a library there.
-- *Get Recent Changes from Managers and Servers* asks your apps what is new between scans.
+- *Get Recent Changes from Managers and Servers* asks your apps what is new between scans. With no media manager or media server, its row says *Needs a media manager or media server* in place of its interval, and it starts by itself once you connect one.
 - *Back Up Database* copies the database to the backups folder and keeps the newest four copies.
 - *Check for Updates* asks the release feed once a day whether a new release is out.
 
@@ -206,7 +208,7 @@ The Features step lists the parts of Tabularr that some people want and others d
 
 - *List New Subtitles* lists each subtitle that arrives, so that you can play it with its video and check that it is in sync before you watch. Its other settings choose which subtitles are listed, the languages and the subtitles that name no language, and *Check New Subtitles Against the Audio* chooses when Tabularr checks a new subtitle against the audio of its video. The step warns that a check reads the whole video file once. They are the settings of the *New Subtitles* section of {page:Settings.Scanning}.
 - *Title Matching* searches TVDB and TMDB by the folder name and year of each movie and series that no app names an ID for, and asks you on {page:ReviewMatches} about each one it is not sure of. Turn *Match Titles by Name* off when you do not want to answer those questions. A title still gets its details from TVDB and TMDB whenever something names its ID, such as Sonarr, Radarr, a media server, its folder name, or its NFO file, and only a title that nothing names goes without them. The switch is also in the *Title Matching* section of {page:Settings.Metadata}.
-- *Media Server Matching* has two switches, *Shows Another Episode* and *Not Matched*. They list each file that a media server shows as the wrong episode, or matched to no episode, on {page:ReviewMatches} and on the series' *Order* tab, and notifications name such a file too. Turn one off when you do not want to hear about that kind of file. Both switches are also in the *Title Matching* section of {page:Settings.Metadata}.
+- *Media Server Matching* has two switches, *Shows Another Episode* and *Not Matched*. They list each file that a media server shows as the wrong episode, or matched to no episode, on {page:ReviewMatches} and on the series' *Order* tab, and notifications name such a file too. Turn one off when you do not want to hear about that kind of file. Both switches are also in the *Title Matching* section of {page:Settings.Metadata}. With no media server connected, the step says *Needs a media server* in place of the two switches and keeps them as they are, so the feature works once you connect one.
 - *Online Presets* lets the *Templates…* button of the preset builders offer the presets that people share on presets.tabularr.com. It is on until you turn it off, and it is the one setting that lets Tabularr ask that website for anything by itself. Its description says exactly what Tabularr asks the site, and the switch is also on {page:Settings.MediaTable}.
 
 The step comes right before the first scan, because the first scan is the first work these features do, so a feature you turn off here never starts.
@@ -219,7 +221,7 @@ TVDB and TMDB give each movie and series a number of their own, its ID. Sonarr k
 
 ## Run the first scan
 
-The First Scan step says how much the scan will cover before it starts: how many libraries have never been scanned, and roughly how many files they hold. That count comes from Plex, Jellyfin, and Emby, which already know their totals, and the step names each server it asked. A folder no media server holds shows as not counted. There is no time estimate, because that depends on your disks and nothing has been read yet.
+The First Scan step says how much the scan will cover before it starts: how many libraries have never been scanned, and roughly how many files they hold. That count comes from Plex, Jellyfin, and Emby, which already know their totals, and the step names each server it asked. A folder no media server holds shows as not counted. With no media server, the step counts the files in the folders, as the *Libraries* step did. There is no time estimate, because that depends on your disks and nothing has been read yet.
 
 <!-- fold Why does the count come from a media server? -->
 
@@ -227,7 +229,7 @@ Counting the files on disk means opening every folder, and over a network share 
 
 <!-- /fold -->
 
-*Start Scan* starts a *Library Scan* of the new libraries, and you can keep using Tabularr while it runs. Files show up in the {page:MediaTable} folder by folder. Their tracks and languages fill in next, while your apps send posters, and the titles and years arrive by the end. *Later* starts nothing, and the new libraries wait until you press *Start First Scan*. Until then no scheduled scan reads them and a change in them starts no scan, so you can change their settings first, such as turning on NFO files. The {page:MediaTable} and the *Libraries* page in *Settings* show a notice with the *Start First Scan* button for when you are ready.
+*Start Scan* starts a *Library Scan* of the new libraries, and you can keep using Tabularr while it runs. Files show up in the {page:MediaTable} folder by folder. Their tracks and languages fill in next, while your apps, or TMDB and TVDB when no app is connected, send posters, and the titles and years arrive by the end. *Later* starts nothing, and the new libraries wait until you press *Start First Scan*. Until then no scheduled scan reads them and a change in them starts no scan, so you can change their settings first, such as turning on NFO files. The {page:MediaTable} and the *Libraries* page in *Settings* show a notice with the *Start First Scan* button for when you are ready.
 
 The first scan reads every file. Later scans read only the files that are new or changed.
 
