@@ -440,7 +440,7 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/settings/events/section-history.php' => [
             ['id=events-table', 'innerHTML'],
         ],
-        'partials/settings/file-naming/section-layouts.php' => [
+        'partials/settings/file-naming/section-naming-formats.php' => [
             ['id=version-tag-preview-body', 'innerHTML'],
         ],
         'partials/settings/file-naming/section-version-tag.php' => [

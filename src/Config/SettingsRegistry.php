@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Config;
 
+use App\Config\Model\NamingFormat;
+
 /**
  * The catalog of every configurable default in the app. It holds two kinds of entry.
  *
@@ -692,13 +694,25 @@ final class SettingsRegistry
         // Write NFO Files refuses to start. Read through App\Core\Files\NfoWriteGate, which every such
         // change asks. See docs/NFO_FILES.md "The write switch".
         'library.allow_nfo_writing' => ['type' => 'bool', 'category' => 'library', 'default' => '1', 'store' => self::STORE_DB],
-        // The episode and movie naming layouts, read from Sonarr and Radarr and editable on
-        // Settings, File Naming. Empty means no layout. Each has its own source, so editing
-        // one by hand does not stop the other refreshing.
+        // The Naming Formats on Settings, File Naming, each the twin of a Sonarr or Radarr setting
+        // and named by App\Config\Model\NamingFormat, which holds each default. Each has its own
+        // source, `automatic` while Tabularr copies it from Sonarr or Radarr and `manual` once a
+        // person typed it, so typing one does not stop the others refreshing. An empty Standard
+        // format means no layout for the version tag and Long Name Handling.
         'library.sonarr_episode_filename_layout' => ['type' => 'string', 'category' => 'library', 'default' => '', 'store' => self::STORE_DB],
         'library.radarr_movie_filename_layout' => ['type' => 'string', 'category' => 'library', 'default' => '', 'store' => self::STORE_DB],
         'library.sonarr_layout_source' => ['type' => 'string', 'category' => 'library', 'default' => 'automatic', 'store' => self::STORE_DB],
         'library.radarr_layout_source' => ['type' => 'string', 'category' => 'library', 'default' => 'automatic', 'store' => self::STORE_DB],
+        'library.sonarr_daily_episode_format' => ['type' => 'string', 'category' => 'library', 'default' => NamingFormat::TRASH_DAILY, 'store' => self::STORE_DB],
+        'library.sonarr_daily_episode_format_source' => ['type' => 'string', 'category' => 'library', 'default' => 'automatic', 'store' => self::STORE_DB],
+        'library.sonarr_anime_episode_format' => ['type' => 'string', 'category' => 'library', 'default' => NamingFormat::TRASH_ANIME, 'store' => self::STORE_DB],
+        'library.sonarr_anime_episode_format_source' => ['type' => 'string', 'category' => 'library', 'default' => 'automatic', 'store' => self::STORE_DB],
+        'library.sonarr_series_folder_format' => ['type' => 'string', 'category' => 'library', 'default' => NamingFormat::TRASH_SERIES_FOLDER, 'store' => self::STORE_DB],
+        'library.sonarr_series_folder_format_source' => ['type' => 'string', 'category' => 'library', 'default' => 'automatic', 'store' => self::STORE_DB],
+        'library.sonarr_season_folder_format' => ['type' => 'string', 'category' => 'library', 'default' => NamingFormat::TRASH_SEASON_FOLDER, 'store' => self::STORE_DB],
+        'library.sonarr_season_folder_format_source' => ['type' => 'string', 'category' => 'library', 'default' => 'automatic', 'store' => self::STORE_DB],
+        'library.radarr_movie_folder_format' => ['type' => 'string', 'category' => 'library', 'default' => NamingFormat::TRASH_MOVIE_FOLDER, 'store' => self::STORE_DB],
+        'library.radarr_movie_folder_format_source' => ['type' => 'string', 'category' => 'library', 'default' => 'automatic', 'store' => self::STORE_DB],
         // What a task does with a file name it produces past the name limit, or past the Windows
         // path limit under fit_windows_paths. Automatic fits Windows paths on a Windows host and
         // file names on every other host. Read through App\Core\Files\LongNamePolicy.

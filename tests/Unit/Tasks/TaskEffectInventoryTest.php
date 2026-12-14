@@ -90,6 +90,7 @@ final class TaskEffectInventoryTest extends TestCase
         'RenameFiles'                     => 'renames',
         'RenameSubtitles'                 => 'renames',
         'RenameTemporaryEpisodeNames'     => 'renames',
+        'RenameTitleFoldersFromTemplate'  => 'renames',
         'RenameToEpisodeOrder'            => 'renames',
         'RepairDurationMismatch'          => 'modifies',
         'RepairUnreadableContainers'      => 'modifies',

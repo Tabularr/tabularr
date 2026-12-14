@@ -168,7 +168,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
             ['label' => 'People with no credit (main database)', 'did' => 'people no credit named', 'run' => fn(): Result => $this->unlinkedPeopleSweeper->run()],
             ['label' => 'NFO files not read any more (main database)', 'did' => 'NFO files not read any more', 'run' => fn(): Result => $this->nfoRowSweeper->run()],
             ['label' => 'Unused shared strings (main database)', 'did' => 'unused overviews and encoder settings', 'run' => fn(): Result => $this->sharedStringSweeper->run()],
-            ['label' => 'Filename layouts', 'run' => fn(): Result => $this->pullFilenameLayouts($notRead)],
+            ['label' => 'Naming Formats', 'run' => fn(): Result => $this->pullFilenameLayouts($notRead)],
             // This step has no `did`. Its count is index rows recorded rather than rows
             // removed, and a refresh that changed nothing is not news the closing sentence
             // should carry.
@@ -204,7 +204,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
                 $reporter->emit('running', $percent, $step['label'] . ' failed: ' . self::summarize($result), null, 'error');
                 continue;
             }
-            if ($step['label'] === 'Filename layouts' && !$notRead->isEmpty()) {
+            if ($step['label'] === 'Naming Formats' && !$notRead->isEmpty()) {
                 $stages->failed('The filename layouts of ' . ListWords::joined($notRead->names()) . ' were not refreshed, because ' . (count($notRead->names()) === 1 ? 'it' : 'they') . ' could not be read.');
                 $reporter->emit('running', $percent, $notRead->sentences(self::LAYOUT_ONE, self::LAYOUT_MANY), null, 'warning');
                 continue;
@@ -245,8 +245,8 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
     }
 
     /**
-     * Refreshes the Automatic layout of each media manager type from its first usable
-     * connection. A connection the connection monitor holds unavailable is left out, and one
+     * Refreshes the Automatic naming formats of each media manager type from its first usable
+     * connection, and counts the media managers it refreshed them from. A connection the connection monitor holds unavailable is left out, and one
      * that does not answer is added to `$notRead`, so neither fails the step, which fails only
      * for a fault of its own, such as a layout it could not save.
      *
@@ -288,7 +288,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
 
         return Result::successWithInt(
             $pulled,
-            'Refreshed ' . CountFormatter::withNoun($pulled, 'Automatic layout', 'Automatic layouts') . '.',
+            'Refreshed the Automatic formats from ' . CountFormatter::withNoun($pulled, 'media manager', 'media managers') . '.',
             $pulled > 0 ? LogLevel::Info : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

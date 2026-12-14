@@ -20,7 +20,7 @@ use App\Web\Presenters\ViewEscape;
  * with Reset and Save, four sections listed in `$shellSections` and a rail built from
  * that list. Each section is a partial under `partials/settings/file-naming/`, and the
  * keys they render are declared on `SettingsPage::FileNaming`. Version Tag ends in a short
- * sample and Filename Layouts in the full preview, so each change shows beside its field.
+ * sample and Naming Formats in the full preview, so each change shows beside its field.
  * Every field that changes them carries `js-version-tag-field`, which both listen to.
  *
  * Expected variables injected by the controller:
@@ -28,8 +28,8 @@ use App\Web\Presenters\ViewEscape;
  * @var array<string, string> $values Stored values, keyed by setting.
  * @var array<string, array{type: string, category: string, default: string, min?: int, max?: int}> $defaults
  * @var array{previewHtml: string, sampleHtml: string, warningHtml: string, hasServarrConnection: bool} $versionTag
- * @var string $sonarrConnectionName The Sonarr connection a layout is pulled from, or ''.
- * @var string $radarrConnectionName The Radarr connection a layout is pulled from, or ''.
+ * @var string $sonarrConnectionName The Sonarr connection the formats are pulled from, or ''.
+ * @var string $radarrConnectionName The Radarr connection the formats are pulled from, or ''.
  * @var bool $showAdvancedSettings Stored state of the Show Advanced switch.
  * @var AutomaticValue $longNamesAutomatic What Automatic resolves Long Name Handling to here.
  */
@@ -67,7 +67,7 @@ $showAdvancedSettings = (bool) ($showAdvancedSettings ?? false);
 $shellSections = [
     'long-names'     => ['title' => 'Long Name Handling', 'icon' => 'fa-ruler-horizontal', 'description' => 'What a task does with a name too long for the file system.'],
     'version-tag'    => ['title' => 'Version Tag', 'icon' => Icon::VersionTag->glyph(), 'description' => 'The version tag a task writes into the name of a file it changes.'],
-    'layouts'        => ['title' => 'Filename Layouts', 'icon' => Icon::FileNamingPage->glyph(), 'description' => 'The Sonarr and Radarr naming formats that place the tag and show where the title is, and a preview.'],
+    'naming-formats' => ['title' => 'Naming Formats', 'icon' => Icon::FileNamingPage->glyph(), 'description' => 'The Sonarr and Radarr formats that Rename from Template and Rename Title Folders from Template name files and folders with. The Standard formats also say where the version tag goes and help Long Name Handling find the title in a name.'],
     'custom-formats' => ['title' => 'Custom Formats', 'icon' => 'fa-rectangle-list', 'description' => 'Custom formats that keep the stamped tag through a Sonarr or Radarr rename, where their naming format holds ' . OptionName::html('Custom Formats') . '.', 'tag' => 'Advanced', 'advanced' => true],
 ];
 require __DIR__ . '/../../partials/settings/_shell.php';
@@ -108,7 +108,7 @@ $pageDefaultsJson = ViewEscape::jsonAttribute($baseline['defaults']);
             <div id="version-tag-warning" class="version-tag-warning"><?= Cast::toString($versionTag['warningHtml']) ?></div>
             <?php include __DIR__ . '/../../partials/settings/file-naming/section-long-names.php'; ?>
             <?php include __DIR__ . '/../../partials/settings/file-naming/section-version-tag.php'; ?>
-            <?php include __DIR__ . '/../../partials/settings/file-naming/section-layouts.php'; ?>
+            <?php include __DIR__ . '/../../partials/settings/file-naming/section-naming-formats.php'; ?>
             <?php include __DIR__ . '/../../partials/settings/file-naming/section-custom-formats.php'; ?>
         </div>
 

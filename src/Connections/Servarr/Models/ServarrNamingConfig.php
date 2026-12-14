@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Models;
 
+use App\Config\Model\MediaKind;
+use App\Config\Model\NamingFormat;
+
 /**
  * The naming formats returned by `GET /api/v3/config/naming`.
  *
- * Stamping uses Standard only. Daily and Anime are kept so a pull can warn when they place
- * Custom Formats differently.
+ * Stamping uses Standard only, and a pull warns when Daily and Anime place Custom Formats
+ * differently. `$folderFormats` holds the folder formats by their field in the answer, such as
+ * `seriesFolderFormat`, which the File Naming page's Naming Formats copy with the file formats.
  */
 final readonly class ServarrNamingConfig
 {
+    /** @param array<string, string> $folderFormats */
     public function __construct(
         public string $type,
         public string $connectionName,
@@ -19,7 +24,30 @@ final readonly class ServarrNamingConfig
         public string $dailyEpisodeFormat,
         public string $animeEpisodeFormat,
         public string $standardMovieFormat,
+        public array $folderFormats = [],
     ) {}
+
+    /**
+     * Every format of this media manager the Naming Formats hold, by its field in the answer, as
+     * `standardEpisodeFormat`. A folder format the answer left out reads empty.
+     *
+     * @return array<string, string>
+     */
+    public function formats(): array
+    {
+        $formats = [];
+        foreach (NamingFormat::ofKind($this->type === 'radarr' ? MediaKind::Movie : MediaKind::Series) as $format) {
+            $formats[$format->apiField()] = match ($format) {
+                NamingFormat::StandardEpisode => $this->standardEpisodeFormat,
+                NamingFormat::DailyEpisode    => $this->dailyEpisodeFormat,
+                NamingFormat::AnimeEpisode    => $this->animeEpisodeFormat,
+                NamingFormat::StandardMovie   => $this->standardMovieFormat,
+                default                       => $this->folderFormats[$format->apiField()] ?? '',
+            };
+        }
+
+        return $formats;
+    }
 
     public function standardLayout(): string
     {

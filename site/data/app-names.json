@@ -163,7 +163,7 @@
         "file_naming.preview": {
             "label": "Preview",
             "page": "Settings.FileNaming",
-            "description": "These four sample names are written as the Version Tag section and these layouts write them. A name with no quality and no brackets gets a tag only when Placement is Before Release Group or End of Filename."
+            "description": "These four sample names are written as the Version Tag section and the Standard formats write them. A name with no quality and no brackets gets a tag only when Placement is Before Release Group or End of Filename."
         },
         "general.date_format": {
             "label": "Time Display",
@@ -471,24 +471,74 @@
             "description": ""
         },
         "library.radarr_layout_source": {
-            "label": "Radarr Movie Layout",
+            "label": "Standard Movie Format",
             "page": "Settings.FileNaming",
-            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Radarr's Standard Movie Format setting from when a Radarr connection is saved and each time Prune History and Logs runs."
+            "description": "Names a movie file. The version tag goes where this format holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name."
         },
         "library.radarr_movie_filename_layout": {
-            "label": "Radarr Movie Layout",
+            "label": "Standard Movie Format",
             "page": "Settings.FileNaming",
-            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Radarr's Standard Movie Format setting from when a Radarr connection is saved and each time Prune History and Logs runs."
+            "description": "Names a movie file. The version tag goes where this format holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name."
+        },
+        "library.radarr_movie_folder_format": {
+            "label": "Movie Folder Format",
+            "page": "Settings.FileNaming",
+            "description": "Names the folder of a movie that Radarr does not manage."
+        },
+        "library.radarr_movie_folder_format_source": {
+            "label": "Movie Folder Format",
+            "page": "Settings.FileNaming",
+            "description": "Names the folder of a movie that Radarr does not manage."
+        },
+        "library.sonarr_anime_episode_format": {
+            "label": "Anime Episode Format",
+            "page": "Settings.FileNaming",
+            "description": "Names an episode file of an anime series. Tabularr does not know which series are anime, so Rename from Template names every episode with the Standard Episode Format."
+        },
+        "library.sonarr_anime_episode_format_source": {
+            "label": "Anime Episode Format",
+            "page": "Settings.FileNaming",
+            "description": "Names an episode file of an anime series. Tabularr does not know which series are anime, so Rename from Template names every episode with the Standard Episode Format."
+        },
+        "library.sonarr_daily_episode_format": {
+            "label": "Daily Episode Format",
+            "page": "Settings.FileNaming",
+            "description": "Names an episode file of a daily series. Tabularr does not know which series are daily, so Rename from Template names every episode with the Standard Episode Format."
+        },
+        "library.sonarr_daily_episode_format_source": {
+            "label": "Daily Episode Format",
+            "page": "Settings.FileNaming",
+            "description": "Names an episode file of a daily series. Tabularr does not know which series are daily, so Rename from Template names every episode with the Standard Episode Format."
         },
         "library.sonarr_episode_filename_layout": {
-            "label": "Sonarr Episode Layout",
+            "label": "Standard Episode Format",
             "page": "Settings.FileNaming",
-            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Sonarr's Standard Episode Format setting from when a Sonarr connection is saved and each time Prune History and Logs runs."
+            "description": "Names an episode file. The version tag goes where this format holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name."
         },
         "library.sonarr_layout_source": {
-            "label": "Sonarr Episode Layout",
+            "label": "Standard Episode Format",
             "page": "Settings.FileNaming",
-            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Sonarr's Standard Episode Format setting from when a Sonarr connection is saved and each time Prune History and Logs runs."
+            "description": "Names an episode file. The version tag goes where this format holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name."
+        },
+        "library.sonarr_season_folder_format": {
+            "label": "Season Folder Format",
+            "page": "Settings.FileNaming",
+            "description": "Names a numbered season folder inside a series folder."
+        },
+        "library.sonarr_season_folder_format_source": {
+            "label": "Season Folder Format",
+            "page": "Settings.FileNaming",
+            "description": "Names a numbered season folder inside a series folder."
+        },
+        "library.sonarr_series_folder_format": {
+            "label": "Series Folder Format",
+            "page": "Settings.FileNaming",
+            "description": "Names the folder of a series that Sonarr does not manage."
+        },
+        "library.sonarr_series_folder_format_source": {
+            "label": "Series Folder Format",
+            "page": "Settings.FileNaming",
+            "description": "Names the folder of a series that Sonarr does not manage."
         },
         "library.watch_debounce_seconds": {
             "label": "Watch Debounce",
@@ -1488,7 +1538,7 @@
         "version_tag.sample": {
             "label": "Sample",
             "page": "Settings.FileNaming",
-            "description": "This is an episode's file name as these settings and the Sonarr layout write it. The Filename Layouts section below shows every sample."
+            "description": "This is an episode's file name as these settings and the Standard Episode Format write it. The Naming Formats section below shows every sample."
         }
     },
     "tasks": {
@@ -2107,6 +2157,11 @@
             "description": "Every subtitle that waits on the New Subtitles page and matches its filters is marked as checked. The page starts this task when Mark as Checked takes more subtitles than it marks at once.",
             "icon": "fa-check-double"
         },
+        "dc7f9e6d": {
+            "label": "Rename Title Folders from Template",
+            "description": "Series and movie folders that Sonarr or Radarr does not manage are renamed with the folder formats in the Naming Formats on the File Naming settings page.",
+            "icon": "fa-folder-open"
+        },
         "dca621c0": {
             "label": "Fix Subtitle Files",
             "description": "Subtitle timing, line breaks, SDH placement, and pacing are fixed.",
@@ -2179,7 +2234,7 @@
         },
         "edf12298": {
             "label": "Rename from Template",
-            "description": "Each filename is rebuilt from a metadata template.",
+            "description": "Each filename is rebuilt from a template: the Naming Formats on the File Naming settings page, a Template Preset, or a template you type.",
             "icon": "fa-pen"
         },
         "ee3206ea": {

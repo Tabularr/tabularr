@@ -6,6 +6,8 @@ namespace App\Connections\Servarr\Services;
 
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
+use App\Config\Model\MediaKind;
+use App\Config\Model\NamingFormat;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\Connection;
 use App\Connections\Servarr\Clients\ServarrNamingConfigClient;
@@ -18,8 +20,9 @@ use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerFilenameLayoutSource;
 
 /**
- * Pulls Standard episode and movie naming formats from the first usable Sonarr/Radarr
- * connection into the layout settings.
+ * Pulls the naming formats of the first usable Sonarr or Radarr connection into the Naming
+ * Formats settings, one {@see NamingFormat} each: the episode or movie formats and the folder
+ * formats.
  *
  * Usable, not merely enabled. Asking
  * {@see \App\Connections\Registry\ConnectionRegistry::getEnabledConnections()} and taking entry
@@ -48,9 +51,10 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
     }
 
     /**
-     * Read the Standard format from the first usable connection. Does not persist.
+     * Read every naming format of the first usable connection, with its Standard format as the
+     * layout. Does not persist.
      *
-     * @return Result<array{layout: string, connectionName: string, warning: string}>
+     * @return Result<array{layout: string, connectionName: string, warning: string, formats: array<string, string>}>
      */
     public function fetch(string $type): Result
     {
@@ -83,44 +87,17 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
                 'layout'         => $naming->standardLayout(),
                 'connectionName' => $naming->connectionName,
                 'warning'        => $naming->episodeFormatDisagreement() ?? '',
+                'formats'        => $naming->formats(),
             ],
             'Fetched ' . $type . ' layout from ' . LogText::name($naming->connectionName) . '.',
             LogLevel::Verbose,
         )->withCategory(LogCategory::forClass(self::class));
     }
 
-    /**
-     * Fetch and persist the Standard format. Used by Automatic maintenance, not by the
-     * Libraries Pull button, which fills the form and waits for Save.
-     *
-     * @return Result<array{layout: string, connectionName: string, warning: string}>
-     */
-    public function pull(string $type): Result
-    {
-        $fetched = $this->fetch($type);
-        if ($fetched->isFailure()) {
-            return $fetched;
-        }
-
-        /** @var array{layout: string, connectionName: string, warning: string} $payload */
-        $payload = $fetched->getValue();
-        $layoutKey = strtolower($type) === 'radarr'
-            ? 'library.radarr_movie_filename_layout'
-            : 'library.sonarr_episode_filename_layout';
-
-        $saved = $this->appSettingsRepository->upsertRaw($layoutKey, $payload['layout'])
-            ->log($this->resultHandler, __METHOD__);
-        if ($saved->isFailure()) {
-            return $saved;
-        }
-
-        return $fetched;
-    }
-
     public function automaticConnection(string $type): ?Connection
     {
         $type = strtolower($type);
-        if (!in_array($type, $this->types(), true) || $this->config->settingString(self::sourceKey($type)) !== 'automatic') {
+        if (!in_array($type, $this->types(), true) || self::automaticFormats($type, $this->config) === []) {
             return null;
         }
 
@@ -128,28 +105,51 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
     }
 
     /**
-     * Maintenance and connection save. Overwrites only when that layout's source is still
-     * Automatic.
+     * Maintenance and connection save. Overwrites each format of the type whose source is still
+     * Automatic, and leaves a format a person typed alone.
      *
-     * @return Result<array{layout: string, connectionName: string, warning: string}|null>
+     * @return Result<array{layout: string, connectionName: string, warning: string, formats: array<string, string>}|null>
      */
     public function pullIfAutomatic(string $type): Result
     {
         $type = strtolower($type);
-        if ($this->config->settingString(self::sourceKey($type)) !== 'automatic') {
-            return Result::noOp($type . ' layout source is Manual; skipped.')->withCategory(LogCategory::forClass(self::class));
+        $automatic = self::automaticFormats($type, $this->config);
+        if ($automatic === []) {
+            return Result::noOp('Every ' . $type . ' naming format is Manual; skipped.')->withCategory(LogCategory::forClass(self::class));
         }
 
         if (!$this->providerAvailability->hasConnectionType($type)) {
             return Result::noOp('No usable ' . $type . ' connection; skipped.')->withCategory(LogCategory::forClass(self::class));
         }
 
-        return $this->pull($type);
+        $fetched = $this->fetch($type);
+        if ($fetched->isFailure()) {
+            return $fetched;
+        }
+
+        /** @var array{layout: string, connectionName: string, warning: string, formats: array<string, string>} $payload */
+        $payload = $fetched->getValue();
+        foreach ($automatic as $format) {
+            $saved = $this->appSettingsRepository->upsertRaw($format->key(), $payload['formats'][$format->apiField()] ?? '')
+                ->log($this->resultHandler, __METHOD__);
+            if ($saved->isFailure()) {
+                return $saved;
+            }
+        }
+
+        return $fetched;
     }
 
-    /** The setting that says whether the type's layout follows the connection or a person. */
-    private static function sourceKey(string $type): string
+    /**
+     * The formats of the type whose source setting says they follow the media manager.
+     *
+     * @return list<NamingFormat>
+     */
+    private static function automaticFormats(string $type, Config $config): array
     {
-        return $type === 'radarr' ? 'library.radarr_layout_source' : 'library.sonarr_layout_source';
+        return array_values(array_filter(
+            NamingFormat::ofKind($type === 'radarr' ? MediaKind::Movie : MediaKind::Series),
+            static fn(NamingFormat $format): bool => $config->settingString($format->sourceKey()) === 'automatic',
+        ));
     }
 }

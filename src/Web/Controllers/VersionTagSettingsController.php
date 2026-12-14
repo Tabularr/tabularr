@@ -67,8 +67,8 @@ final class VersionTagSettingsController
     /**
      * POST /settings/task-config/pull-filename-layout
      *
-     * It returns JSON and does not persist. The client fills the form, checks Automatic,
-     * and Save writes it.
+     * It returns JSON with every naming format of the media manager and does not persist. The
+     * client fills each format, checks its Automatic, and Save writes them.
      */
     public function pullLayout(Request $request): Response
     {
@@ -93,6 +93,7 @@ final class VersionTagSettingsController
             'layout'         => $payload['layout'],
             'connectionName' => $payload['connectionName'],
             'warning'        => $payload['warning'],
+            'formats'        => $payload['formats'],
         ]);
     }
 

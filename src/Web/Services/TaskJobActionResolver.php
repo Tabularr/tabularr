@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\MetadataLocks\FieldLockRepository;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
@@ -15,6 +16,7 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Logging\TaskLogRepository;
 use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Metadata\LockMetadataInPlex;
+use App\Tasks\User\Rename\RenameFromTemplate;
 use App\Tasks\User\Rename\RenameMoveList;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Web\Models\TaskJobActions;
@@ -60,6 +62,7 @@ final class TaskJobActionResolver
         $liveLogs = [];
         $finishedRenames = [];
         $renameDetails = [];
+        $titleFolderRuns = [];
         $finishedLocks = [];
         $withDeferred = [];
         // Which body a job's monitor opens with is answered from the task's declaration
@@ -82,6 +85,10 @@ final class TaskJobActionResolver
                 if ($this->renamedFiles($job)) {
                     $finishedRenames[] = $job->id;
                     $renameDetails[$job->id] = $this->undoDetail($job);
+                    if ($this->taskRegistry->get($job->taskKey)?->getClassName() === RenameFromTemplate::class
+                        && Cast::toBool($job->options[RenameFromTemplate::OPTION_RENAME_TITLE_FOLDERS] ?? false)) {
+                        $titleFolderRuns[$job->id] = true;
+                    }
                 }
                 if ($this->lockedMetadata($job)) {
                     $finishedLocks[] = $job->id;
@@ -121,6 +128,19 @@ final class TaskJobActionResolver
                 if ($movesResult->isSuccess() && !isset($renameMoves[$jobId]) && !isset($withFileHistory[$jobId])) {
                     $prunedRenames[$jobId] = true;
                 }
+            }
+        }
+
+        // A Rename from Template run that also renamed title folders keeps those folders' new
+        // names through its Undo, which gives the files their names back inside them, so the
+        // confirmation says so, counted from the folders the run moved.
+        $folderRuns = array_values(array_filter($finishedRenames, fn(int $jobId): bool => isset($titleFolderRuns[$jobId])));
+        if ($folderRuns !== []) {
+            $foldersResult = $this->taskResultRepository
+                ->groupListLengths($folderRuns, RenameMoveList::GROUP_KEY, RenameMoveList::FOLDERS_KEY)
+                ->log($this->resultHandler, __METHOD__);
+            foreach ($foldersResult->isSuccess() ? $foldersResult->getValue() : [] as $jobId => $folders) {
+                $renameDetails[$jobId] = trim(($renameDetails[$jobId] ?? '') . ' ' . self::foldersKeepTheirNames($folders));
             }
         }
 
@@ -168,6 +188,14 @@ final class TaskJobActionResolver
         $history = Cast::toBool($ofOrder ? $job->options[RenameToEpisodeOrder::SAVE_WATCH_HISTORY] ?? true : $job->plan['put_watch_history_back'] ?? false);
 
         return 'Files return to their previous season folders.' . ($history ? ' Watch history is put back by file.' : '');
+    }
+
+    /** The sentence that says the title folders a run renamed keep their new names after its Undo. */
+    private static function foldersKeepTheirNames(int $folders): string
+    {
+        return $folders === 1
+            ? 'The title folder the run renamed keeps its new name.'
+            : 'The ' . CountFormatter::format($folders) . ' title folders the run renamed keep their new names.';
     }
 
     /**
