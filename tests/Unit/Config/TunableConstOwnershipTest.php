@@ -94,7 +94,7 @@ final class TunableConstOwnershipTest extends TestCase
         'Core/Database/Migration/Steps/V324EnglishDefaultsKeepEnm.php::DEFAULT_LISTS'
             => 'STAY: the defaults saved runs held before schema step 324 and the ones the step writes in their place, facts about databases written before it that stay as they were when the step shipped, so they are not values anyone tunes.',
         'Core/Database/Migration/Steps/V325TaskDefaultsMatchTheirNames.php::OLD_DEFAULTS'
-            => 'STAY: the defaults saved runs of seven tasks held before schema step 325, a fact about databases written before it that the step reads, not a value anyone tunes.',
+            => 'STAY: the defaults saved runs of seven tasks held before schema step V325, a fact about databases written before it that the step reads, not a value anyone tunes.',
         'Backup/SettingsBundle/SettingsBundleService.php::TASK_DEFAULTS_VERSION'
             => 'STAY: the settings file format written after seven tasks turned their extra work off, a fact about files written before it that the import reads, not a value anyone tunes.',
         'Tasks/Execution/TaskPresetTransfer.php::OLD_DEFAULTS_VERSION'

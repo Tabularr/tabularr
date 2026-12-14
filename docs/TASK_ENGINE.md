@@ -1152,7 +1152,7 @@ on the Task Presets settings page and in the preset editor exports it, and Impor
 import refuses another format, a newer version, or a task key this install lacks. A version 1 string
 is read under the option keys schema step 238 renamed. A string older than version 3 comes from
 before seven tasks turned their extra work off by default, so each such option it leaves out arrives
-on, through `V325TaskDefaultsMatchTheirNames::options()`, as schema step 325 holds it in a stored preset. It lists and
+on, through `V325TaskDefaultsMatchTheirNames::options()`, as schema step V325 holds it in a stored preset. It lists and
 drops the options `TaskPresetOptionsValidator` refuses, and passes the rest through
 `LaunchOptionSanitizer`. A library, a connection, or a rename preset travels by name under
 `references`, through `TaskOptionReferences`. An import that finds none of what an option names is

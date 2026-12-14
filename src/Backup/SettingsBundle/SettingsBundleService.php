@@ -225,7 +225,7 @@ class SettingsBundleService
      * The first format written after seven tasks turned their extra work off by default. An older
      * file comes from an install whose presets, schedules, and triggers of those tasks did that
      * work wherever they left the option out, so its presets arrive with each such option on and
-     * a schedule or trigger of such a task with no preset arrives with one, as schema step 325
+     * a schedule or trigger of such a task with no preset arrives with one, as schema step V325
      * gave the stored ones.
      */
     private const int TASK_DEFAULTS_VERSION = 19;
@@ -1795,7 +1795,7 @@ class SettingsBundleService
     /**
      * The task preset rows of a file older than {@see TASK_DEFAULTS_VERSION}, with each option a
      * task's default turned off at that version held on where the row leaves it out, as schema
-     * step 325 holds it in a stored preset. A row of another task, and options that are not a
+     * step V325 holds it in a stored preset. A row of another task, and options that are not a
      * map, stay as they are.
      *
      * @param array<mixed> $rows
@@ -1824,7 +1824,7 @@ class SettingsBundleService
     /**
      * The presets a schedule or trigger of a file older than {@see TASK_DEFAULTS_VERSION} runs
      * with. One of a task whose default turned off at that version that names no preset takes
-     * the preset schema step 325 gives such a schedule or trigger, the one here when there is
+     * the preset schema step V325 gives such a schedule or trigger, the one here when there is
      * one, so a second import shares it. Every other row keeps the presets it names.
      *
      * @param list<int> $presetIds

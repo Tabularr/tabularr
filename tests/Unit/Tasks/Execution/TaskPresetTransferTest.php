@@ -193,7 +193,7 @@ final class TaskPresetTransferTest extends TestCase
 
     /**
      * A preset written before seven tasks turned their extra work off by default ran with that
-     * work on where it left the option out, so it arrives with the option on, as schema step 325
+     * work on where it left the option out, so it arrives with the option on, as schema step V325
      * gave the stored presets. A current preset that leaves it out takes today's default.
      */
     public function testAnOlderPresetKeepsTheExtraWorkItLeftToTheOldDefault(): void

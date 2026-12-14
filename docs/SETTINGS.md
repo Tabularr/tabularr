@@ -532,7 +532,7 @@ installation's start date, or counts from the day of the import.
 
 A file older than format 19 comes from before seven tasks turned their extra work off by default,
 and its presets, schedules, and triggers of those tasks did that work wherever they left the option
-out. The import reads them as schema step 325 rewrote the stored rows: each such option a task
+out. The import reads them as schema step V325 rewrote the stored rows: each such option a task
 preset leaves out arrives on, through `V325TaskDefaultsMatchTheirNames::options()`, and a schedule
 or trigger of such a task with no preset arrives with the preset the step gives one, holding the old
 defaults under the step's name and description. One already here with that description and those

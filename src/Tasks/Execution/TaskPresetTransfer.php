@@ -42,7 +42,7 @@ final class TaskPresetTransfer
 
     /**
      * The format from before seven tasks turned their extra work off by default. Its options are
-     * read as schema step 325 rewrote the stored ones, so a preset that left such an option out
+     * read as schema step V325 rewrote the stored ones, so a preset that left such an option out
      * keeps the work it did.
      */
     private const int OLD_DEFAULTS_VERSION = 2;
