@@ -100,10 +100,17 @@ final class FilterColumns
      *
      * A field in `media_title_details` reads that table alone. Joined from `media_titles`,
      * SQLite drives from the wider table and seeks every title's side row: 66 ms against
-     * 9.5 ms for `rating_metacritic IS NOT NULL` on the reference library.
+     * 9.5 ms for `rating_metacritic IS NOT NULL` on the reference library. The release date is
+     * the exception, because the date a person sees is a provider's where the title has none of
+     * its own, which {@see MediaColumnReferenceCatalog::fieldValueSql()} reads beside `_smt`, so a
+     * title with no side row is found by it too.
      */
     public static function titleSemiJoinSource(string $field): string
     {
+        if ($field === 'release_date') {
+            return 'media_titles _smt LEFT JOIN ' . TitleDetailFields::TABLE . ' ' . TitleDetailFields::sideAlias('_smt')
+                . ' ON ' . TitleDetailFields::sideAlias('_smt') . '.media_title_id = _smt.id JOIN media_items _smi ON _smi.media_title_id = _smt.id';
+        }
         if (TitleDetailFields::holds('title', $field)) {
             $side = TitleDetailFields::sideAlias('_smt');
 

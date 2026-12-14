@@ -19,14 +19,15 @@ use App\Web\Query\MediaTableSearchCondition;
 use App\Web\Query\SearchQueryParser;
 use App\Web\Query\TitleColumnValues;
 use App\Web\Repositories\DistinctFilterValueRepository;
+use App\Web\Repositories\TitleDetailsRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Web\SearchDatabaseTest;
 
 /**
- * Pins the year a person sees and the IDs a search finds a title by, over the migrated schema:
- * the title's own year and IDs, else its winning provider row's, as a match TMDB or TheTVDB found
- * by searching the title's name holds them before a person confirms it.
+ * Pins the year and the release date a person sees and the IDs a search finds a title by, over the
+ * migrated schema: the title's own year, date, and IDs, else its winning provider row's, as a match
+ * TMDB or TheTVDB found by searching the title's name holds them before a person confirms it.
  */
 final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
 {
@@ -52,11 +53,28 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
         $this->provider(3, self::TVDB, ['year' => 2011, 'tvdb_id' => 433]);
         // No source knows a year.
         $this->title(4, 'No Year');
+        $this->insert('media_title_details', ['media_title_id' => 4]);
+
+        // The dates: title 1 has its own, and the others take the date beside the year they show.
+        $this->insert('media_title_details', ['media_title_id' => 1, 'release_date' => '1999-05-01']);
+        $this->db->exec("UPDATE metadataprovider_titles SET release_date = year || '-03-01' WHERE year IS NOT NULL");
+        // A year of its own and no date: TheTVDB's other year gives no date, TMDB's same year does.
+        $this->title(5, 'Own Year No Date', ['release_year' => 2010]);
+        $this->insert('media_title_details', ['media_title_id' => 5]);
+        $this->provider(5, self::TVDB, ['year' => 2012, 'release_date' => '2012-01-01', 'tvdb_id' => 455]);
+        $this->provider(5, self::TMDB, ['year' => 2010, 'release_date' => '2010-02-02', 'tmdb_id' => 355]);
+        // A year of its own that no provider shares gives no date.
+        $this->title(6, 'Own Year Other Dates', ['release_year' => 2000]);
+        $this->provider(6, self::TVDB, ['year' => 2001, 'release_date' => '2001-01-01', 'tvdb_id' => 466]);
+        // The first provider with a year holds no date, so the date is empty rather than the next provider's.
+        $this->title(7, 'Year Without Date');
+        $this->provider(7, self::TVDB, ['year' => 2015, 'tvdb_id' => 477]);
+        $this->provider(7, self::TMDB, ['year' => 2016, 'release_date' => '2016-07-07', 'tmdb_id' => 377]);
     }
 
     public function testTheYearIsTheTitlesOwnElseItsFirstProvidersThatHoldsOne(): void
     {
-        self::assertSame([1 => 1999, 2 => 2022, 3 => 2011, 4 => null], $this->years());
+        self::assertSame([1 => 1999, 2 => 2022, 3 => 2011, 4 => null, 5 => 2010, 6 => 2000, 7 => 2015], $this->years());
     }
 
     /** A connection that is off gives the title nothing, so the next provider's year answers. */
@@ -64,7 +82,7 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
     {
         $this->db->exec('UPDATE connections SET enabled = 0 WHERE id = ' . self::TVDB);
 
-        self::assertSame([1 => 1999, 2 => 2023, 3 => null, 4 => null], $this->years());
+        self::assertSame([1 => 1999, 2 => 2023, 3 => null, 4 => null, 5 => 2010, 6 => 2000, 7 => 2016], $this->years());
     }
 
     /** The Year column, its filters, sorts and comparisons read the field through the catalog. */
@@ -73,7 +91,7 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
         $sql = MediaColumnReferenceCatalog::fieldValueSql('title', 'release_year', 'mt."release_year"');
         $rows = $this->query('SELECT mt.id, ' . $sql . ' AS y FROM media_titles mt ORDER BY mt.id');
 
-        self::assertSame([1999, 2022, 2011, null], array_column($rows, 'y'));
+        self::assertSame([1999, 2022, 2011, null, 2010, 2000, 2015], array_column($rows, 'y'));
         self::assertSame('(SELECT 1)', MediaColumnReferenceCatalog::fieldValueSql('title', 'release_year', '(SELECT 1)'), 'An expression that is no column of a table reads as it is.');
     }
 
@@ -106,7 +124,7 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
         yield 'a provider\'s year' => ['eq', '2022', [2]];
         yield 'the title\'s own year' => ['eq', '1999', [1]];
         yield 'a year the title\'s own replaces' => ['eq', '2005', []];
-        yield 'a range' => ['gte', '2000', [2, 3]];
+        yield 'a range' => ['gte', '2000', [2, 3, 5, 6, 7]];
     }
 
     /**
@@ -122,7 +140,7 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
         $values = $result->getValue()['values'] ?? null;
         self::assertIsArray($values);
 
-        self::assertSame(['1999', '2011', '2022'], array_values(array_map(Cast::toString(...), $values)));
+        self::assertSame(['1999', '2000', '2010', '2011', '2015', '2022'], array_values(array_map(Cast::toString(...), $values)));
         self::assertStringContainsString(
             '"media_titles".id',
             MediaColumnReferenceCatalog::fieldValueSql('title', 'release_year', '"media_titles"."release_year"'),
@@ -137,7 +155,7 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
         self::assertIsString($sql);
         $rows = $this->query($sql . ' ORDER BY 1');
 
-        self::assertSame([1999, 2022, 2011, null], array_map(static fn(array $row): mixed => $row['v'], $rows));
+        self::assertSame([1999, 2022, 2011, null, 2010, 2000, 2015], array_map(static fn(array $row): mixed => $row['v'], $rows));
     }
 
     /**
@@ -201,6 +219,124 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
 
         self::assertCount(1, $hits);
         self::assertSame(2022, $hits[0]->releaseYear);
+    }
+
+    public function testTheDateIsTheTitlesOwnElseTheDateBesideTheYearItShows(): void
+    {
+        self::assertSame([1 => '1999-05-01', 2 => '2022-03-01', 3 => '2011-03-01', 4 => null, 5 => '2010-02-02', 6 => null, 7 => null], $this->dates());
+    }
+
+    /** A connection that is off gives no date, so the date beside the next provider's year answers. */
+    public function testAConnectionThatIsOffGivesNoDate(): void
+    {
+        $this->db->exec('UPDATE connections SET enabled = 0 WHERE id = ' . self::TVDB);
+
+        self::assertSame([1 => '1999-05-01', 2 => '2023-03-01', 3 => null, 4 => null, 5 => '2010-02-02', 6 => null, 7 => '2016-07-07'], $this->dates());
+    }
+
+    /**
+     * The Release Date column, its filters, sorts, comparisons, and styles read the field through
+     * the catalog, beside the title alias or the table named in quotes.
+     */
+    public function testTheReleaseDateColumnReadsTheDateAPersonSees(): void
+    {
+        $sql = MediaColumnReferenceCatalog::fieldValueSql('title', 'release_date', 'mtd."release_date"');
+        $rows = $this->query('SELECT mt.id, ' . $sql . ' AS d FROM media_titles mt LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id ORDER BY mt.id');
+        self::assertSame(['1999-05-01', '2022-03-01', '2011-03-01', null, '2010-02-02', null, null], array_column($rows, 'd'));
+
+        $quoted = MediaColumnReferenceCatalog::fieldValueSql('title', 'release_date', '"media_title_details"."release_date"');
+        $rows = $this->query('SELECT media_title_id, ' . $quoted . ' AS d FROM media_title_details ORDER BY media_title_id');
+        self::assertSame(['1999-05-01', null, '2010-02-02'], array_column($rows, 'd'), 'Titles 1, 4, and 5 have a details row.');
+
+        self::assertSame('x.release_date', MediaColumnReferenceCatalog::fieldValueSql('title', 'release_date', 'x.release_date'), 'A column of no side alias reads as it is.');
+        self::assertSame('mme.release_date', MediaColumnReferenceCatalog::fieldValueSql('entry', 'release_date', 'mme.release_date'), 'An episode\'s date is its own.');
+    }
+
+    /**
+     * A Release Date filter finds the date a person sees, a title with no details row included,
+     * because the filter's search over titles joins the title beside its details.
+     *
+     * @param list<string> $values
+     * @param list<int> $expected
+     */
+    #[DataProvider('dateFilters')]
+    public function testADateFilterFindsTheDateAPersonSees(string $operator, array $values, array $expected): void
+    {
+        $state = MediaQueryState::forFilterRules([['source' => 'title', 'field' => 'release_date', 'operator' => $operator, 'values' => $values, 'enabled' => true]]);
+        $state->perPage = 100;
+        $state->mode = 'virtual';
+        $state->view = 'flat';
+        $state->sort = 'title.release_date';
+        $state->dir = 'asc';
+        $query = (new MediaTableQueryBuilder())->buildAllIdsQuery($state);
+
+        $found = array_map(Cast::toInt(...), array_column($this->rows(new SqlFragment($query->sql, $query->bindings)), 'id'));
+        sort($found);
+
+        self::assertSame($expected, $found);
+    }
+
+    /** @return iterable<string, array{string, list<string>, list<int>}> */
+    public static function dateFilters(): iterable
+    {
+        yield 'a provider\'s date' => ['eq', ['2022-03-01'], [2]];
+        yield 'a provider\'s date for a title with no details row' => ['eq', ['2011-03-01'], [3]];
+        yield 'a date the year a person sees replaces' => ['eq', ['2023-03-01'], []];
+        yield 'the date beside the title\'s own year' => ['eq', ['2010-02-02'], [5]];
+        yield 'the title\'s own date' => ['eq', ['1999-05-01'], [1]];
+        yield 'empty' => ['is_null', [], [4, 6, 7]];
+        yield 'not empty' => ['is_not_null', [], [1, 2, 3, 5]];
+    }
+
+    /** The media table sorts by the date a person sees. */
+    public function testTheMediaTableSortsByTheDateAPersonSees(): void
+    {
+        $state = MediaQueryState::forFilterRules([['source' => 'title', 'field' => 'release_date', 'operator' => 'is_not_null', 'values' => [], 'enabled' => true]]);
+        $state->perPage = 100;
+        $state->mode = 'virtual';
+        $state->view = 'flat';
+        $state->sort = 'title.release_date';
+        $state->dir = 'desc';
+        $query = (new MediaTableQueryBuilder())->buildOrderedIdsQuery($state);
+
+        self::assertSame([2, 3, 5, 1], array_map(Cast::toInt(...), array_column($this->rows(new SqlFragment($query->sql, $query->bindings)), 'id')));
+    }
+
+    /** The Posters, Tree, and Folder views read a title's Release Date from the table's own projection. */
+    public function testThePostersViewReadsTheDateAPersonSees(): void
+    {
+        $sql = TitleColumnValues::sql('title.release_date', '(' . TitleColumnValues::countedFilesSql() . ')');
+        self::assertIsString($sql);
+        $rows = $this->query($sql . ' ORDER BY 1');
+
+        self::assertSame(['1999-05-01', '2022-03-01', '2011-03-01', null, '2010-02-02', null, null], array_map(static fn(array $row): mixed => $row['v'], $rows));
+    }
+
+    /** The title page and the detail panel's title section show the year and the date a person sees. */
+    public function testTheTitlePageShowsTheDateAPersonSees(): void
+    {
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $repository = new TitleDetailsRepository($main, new SpyLogger(), new SqliteRunnerFactory());
+        $shown = [];
+        foreach ([1, 2, 3, 6] as $titleId) {
+            $summary = $repository->fetchSummary($titleId);
+            self::assertTrue($summary->isSuccess(), $summary->getMessage());
+            $shown[$titleId] = [$summary->getValue()->releaseYear, $summary->getValue()->releaseDate];
+        }
+
+        self::assertSame([1 => ['1999', '1999-05-01'], 2 => ['2022', '2022-03-01'], 3 => ['2011', '2011-03-01'], 6 => ['2000', '']], $shown);
+    }
+
+    /** @return array<int, string|null> */
+    private function dates(): array
+    {
+        $dates = [];
+        foreach ($this->query('SELECT mt.id, ' . ShownTitleIdentity::titleDateSql() . ' AS d FROM media_titles mt LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id ORDER BY mt.id') as $row) {
+            $dates[Cast::toInt($row['id'])] = $row['d'] === null ? null : Cast::toString($row['d']);
+        }
+
+        return $dates;
     }
 
     /** @return array<int, int|null> */

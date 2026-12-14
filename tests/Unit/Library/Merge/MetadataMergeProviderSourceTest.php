@@ -67,18 +67,39 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
         self::assertSame('English', $this->canonical()['original_language']);
     }
 
-    public function testASearchMatchGivesNoTitleYearOrIdButStillItsOtherFields(): void
+    public function testASearchMatchGivesNoTitleYearDateOrIdButStillItsOtherFields(): void
     {
         $this->exec('DELETE FROM mediamanager_titles');
         $this->providerRow('search', 'Searched Title', 2026, 'Tagalog', 999);
+        $this->exec("UPDATE metadataprovider_titles SET release_date = '2026-04-10'");
 
         $this->merge()->log(new ResultHandler($this->logger));
 
         $row = $this->canonical();
         self::assertNull($row['title']);
         self::assertNull($row['release_year']);
+        self::assertNull($row['release_date']);
         self::assertNull($row['tmdb_id']);
         self::assertSame('Tagalog', $row['original_language']);
+    }
+
+    /**
+     * A date a search match gave the title before is taken off at the title's next merge, which the
+     * update owes every such title, while a confirmed match's date stays.
+     */
+    public function testTheNextMergeTakesOffADateASearchMatchGaveBefore(): void
+    {
+        $this->exec('DELETE FROM mediamanager_titles');
+        $this->providerRow('search', 'Searched Title', 2026, 'Tagalog', 999);
+        $this->exec("UPDATE metadataprovider_titles SET release_date = '2026-04-10'");
+        $this->exec("INSERT INTO media_title_details (media_title_id, release_date) VALUES (1, '2026-04-10')");
+
+        $this->merge()->log(new ResultHandler($this->logger));
+        self::assertNull($this->canonical()['release_date']);
+
+        $this->exec("UPDATE metadataprovider_titles SET match_kind = 'user'");
+        $this->merge()->log(new ResultHandler($this->logger));
+        self::assertSame('2026-04-10', $this->canonical()['release_date'], 'A match a person confirmed gives its date.');
     }
 
     public function testAMatchOnAnNfoFilesIdGivesItsNameButNoId(): void
@@ -367,6 +388,6 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
     /** @return array<string, mixed> */
     private function canonical(): array
     {
-        return $this->rows('SELECT mt.title, mt.release_year, mt.tmdb_id, mtd.original_language FROM media_titles mt LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id WHERE mt.id = 1')[0];
+        return $this->rows('SELECT mt.title, mt.release_year, mt.tmdb_id, mtd.release_date, mtd.original_language FROM media_titles mt LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id WHERE mt.id = 1')[0];
     }
 }
