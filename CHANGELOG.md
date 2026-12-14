@@ -221,6 +221,9 @@ All notable changes to this project are documented here. The format follows
   to a Plex label can be keyed by the label's number when it was made before Plex listed the label,
   such as from an imported settings file. Tabularr sent that number to Plex as the label's text, so
   each title got a new label named after the number. It now sends and reads the label by its name.
+  Sync Title Tags also no longer takes the label for a new one when a label named after the
+  number is left in Plex. On Automatic it made the label a second tag, and every title Tabularr
+  then sent the first tag to got the second tag too, recorded as a change made in Plex.
 - **UI — An install with only TMDB and TheTVDB reads as finished.** Work that needs a media
   manager or a media server now says so once, where it lives, and does nothing until one is added.
   On System Schedules, Get Recent Changes from Managers and Servers says "Needs a media manager or
