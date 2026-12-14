@@ -64,6 +64,10 @@ final class MediaManagerPartEndings
         foreach ($groups as $group) {
             $group = array_values($group);
             $first = $group[0] ?? null;
+            // Part 1 whose name Sonarr keeps still gets its ending, which the app writes.
+            if ($first !== null && !isset($plan[$first])) {
+                $plan[$first] = MediaManagerFileRename::byApp(0, $first, self::folder($first) . '/' . self::withoutEnding(self::stem($first)) . self::endingOf(1) . self::extension($first));
+            }
             $newFirst = $first === null ? null : $plan[$first] ?? null;
             foreach (array_slice($group, 1) as $index => $path) {
                 $base = $newFirst === null ? self::folder($first ?? $path) . '/' . self::withoutEnding(self::stem($first ?? $path)) : self::folder($newFirst->newPath) . '/' . self::withoutEnding(self::stem($newFirst->newPath));

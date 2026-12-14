@@ -669,6 +669,25 @@ final class RenameFilesInMediaManagerTest extends TestCase
     }
 
     /**
+     * Part 1 of a group a person chose may already have the name Sonarr gives its episode, so Sonarr
+     * suggests no new one. It still gets " - part1", so the two parts stack and Sonarr's rescan
+     * leaves part 2 to Tabularr, as measured on a lab Sonarr.
+     */
+    public function testPartOneWhoseNameSonarrKeepsStillGetsItsEnding(): void
+    {
+        $first = $this->episode('Show - S01E07 - Downward Spiral.mkv', 507);
+        $second = $this->episode('Show - S01E06 - Diabolic.mkv', 506);
+        $this->plan([]);
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+        $this->syncsTitles();
+
+        $this->runBatch([$first, $second], [RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES => (new ChosenEpisodes([], [[507, 506]]))->toText()]);
+
+        self::assertFileExists($this->titlePath . '/Season 01/Show - S01E07 - Downward Spiral - part1.mkv');
+        self::assertFileExists($this->titlePath . '/Season 01/Show - S01E07 - Downward Spiral - part2.mkv');
+    }
+
+    /**
      * A suggested name past 255 bytes follows the Long Name Handling setting by default. The app
      * writes the shortened name, because Sonarr renames only to its own suggestion, and the
      * title is rescanned after.
