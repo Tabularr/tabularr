@@ -474,11 +474,11 @@ first and creates them again from `CurrentSchema::currentAddedDateStatements()`.
 only the media servers in use, as a title's date does. It replaces the triggers on
 `mediaserver_files` that `CurrentSchema::FILE_ADDED_DATE_TRIGGERS` names, so a sync of a server
 that is off writes no file date, and adds `connections_file_added_in_use`, which records a media
-server that is turned off, turned on, or deleted in `media_file_server_added_dates_owed` with
+server that is turned off, turned on, or deleted in `connection_owed_file_dates` with
 `after_file_id` 0. The trigger dates no file itself, because a server can hold half a million file
 rows, which took 3 to 5 seconds to date again, too long for the write lock of a settings save.
 `Library\Statistics\FileAddedDatesOwed` dates the files of each recorded connection again, 5,000
-file ids at a time, each range in its own transaction that moves `after_file_id` on, and deletes the
+file IDs at a time, each range in its own transaction that moves `after_file_id` on, and deletes the
 row after the last range. A connection changed again during the run is set back to 0. Rebuild Title
 Metadata runs it before it merges, the save that changed the connection queues that run, and
 `FileAddedDatesOwedDuty` starts it when no save did, as after this step, which records every media

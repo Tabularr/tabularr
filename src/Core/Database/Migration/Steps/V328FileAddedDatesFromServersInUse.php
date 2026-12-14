@@ -19,7 +19,7 @@ use App\Core\Models\Result;
  *
  * The step replaces the triggers that keep `media_file_server_added_dates` with the ones
  * {@see CurrentSchema::currentAddedDateStatements()} makes, which read only a connection in use,
- * makes `media_file_server_added_dates_owed`, and records there every media server connection
+ * makes `connection_owed_file_dates`, and records there every media server connection
  * that is off or deleted and holds file rows. The step dates no file itself, because a server
  * can hold half a million file rows: Rebuild Title Metadata dates the files of each recorded
  * connection again in small batches, which the background runner starts within a minute of the
@@ -70,7 +70,7 @@ final class V328FileAddedDatesFromServersInUse implements MigrationStep
         $statements = [
             ...$statements,
             ...CurrentSchema::currentAddedDateStatements(),
-            'INSERT INTO media_file_server_added_dates_owed (connection_id, after_file_id)
+            'INSERT INTO connection_owed_file_dates (connection_id, after_file_id)
              SELECT c.id, 0 FROM connections c
               WHERE NOT ' . ConnectionInUseSql::row('c') . '
                 AND EXISTS (SELECT 1 FROM mediaserver_files WHERE connection_id = c.id)

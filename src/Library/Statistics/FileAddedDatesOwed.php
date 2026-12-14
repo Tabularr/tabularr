@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Statistics;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\SqliteConnection;
@@ -24,8 +25,8 @@ use App\Core\Utils\RowCast;
  * so a file's File Added date counts only the media servers in use.
  *
  * The trigger `connections_file_added_in_use` records such a connection in
- * `media_file_server_added_dates_owed` in the transaction of the change, with the place 0, and
- * {@see repay()} dates its files again from that place, {@see FILE_IDS_PER_BATCH} file ids at a
+ * `connection_owed_file_dates` in the transaction of the change, with the place 0, and
+ * {@see repay()} dates its files again from that place, {@see SettingsRegistry::FILE_ADDED_DATES_IDS_PER_BATCH} file IDs at a
  * time, each range in a transaction of its own that moves the place on. A batch takes tens of
  * milliseconds, so a scan or a sync never waits long for the write lock, and a stopped run goes
  * on from the place it reached. A connection changed again while the run passes its files is
@@ -38,8 +39,13 @@ use App\Core\Utils\RowCast;
  */
 class FileAddedDatesOwed
 {
-    /** How many file ids one batch covers. A range holds at most that many files. */
-    public const int FILE_IDS_PER_BATCH = 5000;
+    /**
+     * The files of one batch: those in the range of file IDs `:from` to `:to` that the connection
+     * `:connection` holds a row of. The unary plus keeps the read on the index of
+     * `mediaserver_files` on the file, because the index on the connection would read every row
+     * the connection holds for each batch.
+     */
+    public const string FILES_IN_RANGE = 'media_file_id IN (SELECT media_file_id FROM mediaserver_files WHERE media_file_id BETWEEN :from AND :to AND +connection_id = :connection)';
 
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $runner;
@@ -63,7 +69,7 @@ class FileAddedDatesOwed
      */
     public function anyOwed(): Result
     {
-        return $this->runner->exists('SELECT 1 FROM media_file_server_added_dates_owed', [], 'any file date owed', LogCategory::forClass(self::class));
+        return $this->runner->exists('SELECT 1 FROM connection_owed_file_dates', [], 'any file date owed', LogCategory::forClass(self::class));
     }
 
     /**
@@ -77,7 +83,7 @@ class FileAddedDatesOwed
     public function repay(?callable $onBatch = null): Result
     {
         $started = $this->clock->now();
-        $lastFile = $this->runner->fetchScalarInt('SELECT IFNULL(MAX(id), 0) FROM media_files', [], 'the last file id', LogCategory::forClass(self::class));
+        $lastFile = $this->runner->fetchScalarInt('SELECT IFNULL(MAX(id), 0) FROM media_files', [], 'the last file ID', LogCategory::forClass(self::class));
         if ($lastFile->isFailure()) {
             return $lastFile;
         }
@@ -124,7 +130,7 @@ class FileAddedDatesOwed
     private function batch(int $lastFile): ?array
     {
         $owed = $this->runner->fetchOne(
-            'SELECT connection_id, after_file_id FROM media_file_server_added_dates_owed ORDER BY connection_id',
+            'SELECT connection_id, after_file_id FROM connection_owed_file_dates ORDER BY connection_id',
             [],
             'the next connection that owes file dates',
             LogCategory::forClass(self::class),
@@ -138,8 +144,8 @@ class FileAddedDatesOwed
         }
         $connection = RowCast::int($row['connection_id'] ?? null);
         $from = RowCast::int($row['after_file_id'] ?? null) + 1;
-        $to = $from + self::FILE_IDS_PER_BATCH - 1;
-        $files = 'media_file_id IN (SELECT media_file_id FROM mediaserver_files WHERE media_file_id BETWEEN :from AND :to AND connection_id = :connection)';
+        $to = $from + SettingsRegistry::FILE_ADDED_DATES_IDS_PER_BATCH - 1;
+        $files = self::FILES_IN_RANGE;
         $range = [
             ':from'       => [$from, SQLITE3_INTEGER],
             ':to'         => [$to, SQLITE3_INTEGER],
@@ -169,8 +175,8 @@ class FileAddedDatesOwed
         }
         $moved = $this->runner->execute(
             $to >= $lastFile
-                ? 'DELETE FROM media_file_server_added_dates_owed WHERE connection_id = :connection'
-                : 'UPDATE media_file_server_added_dates_owed SET after_file_id = :to WHERE connection_id = :connection',
+                ? 'DELETE FROM connection_owed_file_dates WHERE connection_id = :connection'
+                : 'UPDATE connection_owed_file_dates SET after_file_id = :to WHERE connection_id = :connection',
             [':connection' => [$connection, SQLITE3_INTEGER], ...($to >= $lastFile ? [] : [':to' => [$to, SQLITE3_INTEGER]])],
             'move the place of the file dates on',
             LogCategory::forClass(self::class),

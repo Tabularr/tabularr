@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\Statistics;
 
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\Library\Statistics\FileAddedDatesOwed;
@@ -71,7 +72,7 @@ final class FileAddedDatesOwedTest extends LibraryMutationDatabaseTest
         });
 
         self::assertSame(1, $batches);
-        self::assertSame([2 => FileAddedDatesOwed::FILE_IDS_PER_BATCH], $this->owed(), 'The place is the last file id of the first range.');
+        self::assertSame([2 => SettingsRegistry::FILE_ADDED_DATES_IDS_PER_BATCH], $this->owed(), 'The place is the last file id of the first range.');
         self::assertSame($this->epoch('2025-01-01'), $this->stored()[1]);
         self::assertSame($this->epoch('2023-03-01'), $this->stored()[12000], 'A file past the place keeps its date until the run reaches it.');
 
@@ -91,7 +92,7 @@ final class FileAddedDatesOwedTest extends LibraryMutationDatabaseTest
     {
         $this->exec('UPDATE connections SET enabled = 0 WHERE id = 2');
         $this->repaid(static fn(): bool => false);
-        self::assertSame([2 => FileAddedDatesOwed::FILE_IDS_PER_BATCH], $this->owed());
+        self::assertSame([2 => SettingsRegistry::FILE_ADDED_DATES_IDS_PER_BATCH], $this->owed());
 
         $this->exec('UPDATE connections SET enabled = 1 WHERE id = 2');
         self::assertSame([2 => 0], $this->owed());
@@ -163,7 +164,7 @@ final class FileAddedDatesOwedTest extends LibraryMutationDatabaseTest
     /** @return array<int, int> */
     private function owed(): array
     {
-        return $this->pairs('SELECT connection_id, after_file_id FROM media_file_server_added_dates_owed ORDER BY connection_id');
+        return $this->pairs('SELECT connection_id, after_file_id FROM connection_owed_file_dates ORDER BY connection_id');
     }
 
     /** @return array<int, int> */

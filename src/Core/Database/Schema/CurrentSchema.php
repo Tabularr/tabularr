@@ -2875,7 +2875,7 @@ SQL;
      * because a title holds few rows. Its files are dated again in a background run instead,
      * because a media server can hold half a million file rows, which took 3 to 5 seconds to date
      * again: the trigger `connections_file_added_in_use` records the connection in
-     * `media_file_server_added_dates_owed` with the place the run has reached, and
+     * `connection_owed_file_dates` with the place the run has reached, and
      * {@see \App\Library\Statistics\FileAddedDatesOwed} dates its files a range at a time from
      * that place. A connection changed again while the run passes its files starts again from the
      * first file.
@@ -2916,7 +2916,7 @@ SQL;
                 FOREIGN KEY (media_file_id) REFERENCES media_files(id)
             )',
             'CREATE INDEX IF NOT EXISTS idx_media_file_server_added_dates_added_at ON media_file_server_added_dates(added_at)',
-            'CREATE TABLE IF NOT EXISTS media_file_server_added_dates_owed (
+            'CREATE TABLE IF NOT EXISTS connection_owed_file_dates (
                 connection_id INTEGER PRIMARY KEY,
                 after_file_id INTEGER NOT NULL DEFAULT 0
             )',
@@ -2947,7 +2947,7 @@ SQL;
     AFTER UPDATE OF enabled, deleted_at ON connections
     WHEN " . ConnectionInUseSql::row('OLD') . ' IS NOT ' . ConnectionInUseSql::row('NEW') . "
     BEGIN
-        INSERT INTO media_file_server_added_dates_owed (connection_id, after_file_id)
+        INSERT INTO connection_owed_file_dates (connection_id, after_file_id)
         SELECT NEW.id, 0 WHERE EXISTS (SELECT 1 FROM mediaserver_files WHERE connection_id = NEW.id)
         ON CONFLICT(connection_id) DO UPDATE SET after_file_id = 0;
     END",

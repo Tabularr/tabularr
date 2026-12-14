@@ -74,7 +74,7 @@ final class V328FileAddedDatesFromServersInUseTest extends TestCase
         self::assertSame([2 => 0], $this->owed(), 'Sonarr holds no file row, so it owes nothing.');
 
         // The run reached file 1, and the server is turned on again, so it starts from the first file.
-        $this->exec('UPDATE media_file_server_added_dates_owed SET after_file_id = 1');
+        $this->exec('UPDATE connection_owed_file_dates SET after_file_id = 1');
         $this->exec("UPDATE connections SET name = 'Renamed' WHERE id = 2");
         self::assertSame([2 => 1], $this->owed(), 'A save that keeps the server on or off owes nothing new.');
         $this->exec('UPDATE connections SET enabled = 1 WHERE id = 2');
@@ -126,7 +126,7 @@ final class V328FileAddedDatesFromServersInUseTest extends TestCase
         $result = (new V328FileAddedDatesFromServersInUse())->apply($this->db, $this->ddl, $this->logger)->log(new ResultHandler($this->logger));
 
         self::assertTrue($result->isFailure());
-        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('media_file_server_added_dates_owed', 'connections_file_added_in_use')"));
+        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('connection_owed_file_dates', 'connections_file_added_in_use')"));
         self::assertSame(1, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE name = 'mediaserver_files_added_inserted'"), 'The trigger from before stays.');
     }
 
@@ -136,8 +136,8 @@ final class V328FileAddedDatesFromServersInUseTest extends TestCase
         return [
             'begin'   => ['BEGIN IMMEDIATE'],
             'drop'    => ['DROP TRIGGER IF EXISTS mediaserver_files_added_deleted'],
-            'table'   => ['CREATE TABLE IF NOT EXISTS media_file_server_added_dates_owed'],
-            'record'  => ['INSERT INTO media_file_server_added_dates_owed (connection_id, after_file_id)'],
+            'table'   => ['CREATE TABLE IF NOT EXISTS connection_owed_file_dates'],
+            'record'  => ['INSERT INTO connection_owed_file_dates (connection_id, after_file_id)'],
             'commit'  => ['COMMIT'],
         ];
     }
@@ -148,7 +148,7 @@ final class V328FileAddedDatesFromServersInUseTest extends TestCase
         foreach (CurrentSchema::FILE_ADDED_DATE_TRIGGERS as $trigger) {
             $this->exec("DROP TRIGGER {$trigger}");
         }
-        $this->exec('DROP TABLE media_file_server_added_dates_owed');
+        $this->exec('DROP TABLE connection_owed_file_dates');
         foreach (CurrentSchema::addedDateStatements() as $sql) {
             if (str_contains($sql, 'ON mediaserver_files')) {
                 $this->exec($sql);
@@ -175,7 +175,7 @@ final class V328FileAddedDatesFromServersInUseTest extends TestCase
     /** @return array<int, int> */
     private function owed(): array
     {
-        return $this->pairs('SELECT connection_id, after_file_id FROM media_file_server_added_dates_owed ORDER BY connection_id');
+        return $this->pairs('SELECT connection_id, after_file_id FROM connection_owed_file_dates ORDER BY connection_id');
     }
 
     /** @return array<int, int> */
