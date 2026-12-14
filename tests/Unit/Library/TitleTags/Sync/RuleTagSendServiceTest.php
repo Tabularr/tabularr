@@ -57,8 +57,9 @@ final class RuleTagSendServiceTest extends TestCase
             $fixture->integration,
             $fixture->tagRepository,
             new TagSkipRepository($main, $logger, $factory),
-            new TitleTagSends($main, $logger, $factory),
+            $fixture->stack->sends,
             $transaction,
+            $fixture->stack->reads,
         );
         $this->service = new RuleTagSendService($main, $logger, $factory, $links, $fixture->settings);
 

@@ -53,8 +53,9 @@ final class TagLinkServiceTest extends TestCase
             $fixture->integration,
             $fixture->tagRepository,
             new TagSkipRepository($main, $logger, $factory),
-            new TitleTagSends($main, $logger, $factory),
+            $fixture->stack->sends,
             $transaction,
+            $fixture->stack->reads,
         );
 
         $now = self::NOW;
@@ -154,19 +155,18 @@ final class TagLinkServiceTest extends TestCase
         $linked = $this->service->link(1, 2, 'keep-forever', 'bidirectional');
         self::assertTrue($linked->isSuccess(), $linked->getMessage());
         $mappingId = $linked->getValue()['mapping_id'];
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, attempts, available_at, created_at, updated_at)
-            VALUES ({$mappingId}, 10, 'add', 0, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->owe($mappingId, 10, self::NOW);
 
         $same = $this->service->setDirection($mappingId, 'bidirectional');
         self::assertTrue($same->isSuccess(), $same->getMessage());
         self::assertSame(0, $same->getValue());
-        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
 
         $changed = $this->service->setDirection($mappingId, 'inbound');
 
         self::assertTrue($changed->isSuccess(), $changed->getMessage());
         self::assertSame('inbound', $this->db->querySingle('SELECT direction FROM tag_mappings'));
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         self::assertSame([['11', '1']], $this->rows('SELECT media_title_id, tag_id FROM media_title_tags'));
         self::assertSame('This link no longer exists.', $this->service->setDirection(999, 'inbound')->getMessage());
     }
@@ -198,10 +198,11 @@ final class TagLinkServiceTest extends TestCase
     }
 
     /**
-     * Keep takes the name the app shows now and pulls the tag that holds the id. A name that
-     * changed again since the editor showed it is refused, and so is a link that is not held.
+     * Keep takes the name the app shows now and reads the link as a new one, whose first read
+     * removes nothing. A name that changed again since the editor showed it is refused, and so is
+     * a link that is not held.
      */
-    public function testKeepTakesTheAppsNewNameAndPullsAgain(): void
+    public function testKeepTakesTheAppsNewNameAndReadsTheLinkAsANewOne(): void
     {
         $linked = $this->service->link(1, 1, 'anime', 'bidirectional');
         self::assertTrue($linked->isSuccess(), $linked->getMessage());
@@ -214,16 +215,16 @@ final class TagLinkServiceTest extends TestCase
         $again = $this->service->keepName($mappingId, 'decoy');
 
         self::assertSame(
-            [true, 'Sonarr A now names tag 7 “decoy”. Open the tag again to see it.', true, ['removed' => 1], false],
+            [true, 'Sonarr A now names tag 7 “decoy”. Open the tag again to see it.', true, ['removed' => 0], false],
             [$stale->isFailure(), $stale->getMessage(), $kept->isSuccess(), array_intersect_key($kept->getValue(), ['removed' => 0]), $again->isSuccess()],
         );
         self::assertSame([['7', 'decoy']], $this->rows('SELECT remote_key, remote_name FROM tag_mappings'));
-        self::assertSame([], $this->rows('SELECT media_title_id FROM media_title_tags'));
+        self::assertSame([['10']], $this->rows('SELECT media_title_id FROM media_title_tags'), 'A new link\'s first read removes nothing.');
     }
 
     /**
-     * Linking another connection tag in place of a held link removes the held one with what it pulled,
-     * and queues nothing for the tag that took its id.
+     * Linking another connection tag in place of a held link removes the held one, leaves its
+     * titles their tag, as unlinking does, and owes nothing to the tag that took its id.
      */
     public function testLinkingAnotherAppTagReplacesTheHeldLink(): void
     {
@@ -240,8 +241,12 @@ final class TagLinkServiceTest extends TestCase
         self::assertSame('This link changed. Open the tag again.', $foreign->getMessage());
         self::assertTrue($replaced->isSuccess(), $replaced->getMessage());
         self::assertSame([['9', 'anime']], $this->rows('SELECT remote_key, remote_name FROM tag_mappings'));
-        self::assertSame([], $this->rows('SELECT media_title_id FROM media_title_tags'));
-        self::assertSame([], $this->rows('SELECT id FROM tag_owed_pushes'));
+        self::assertSame([['10']], $this->rows('SELECT media_title_id FROM media_title_tags'));
+        self::assertSame(
+            [['9', '10', 'add']],
+            $this->rows('SELECT m.remote_key, r.media_title_id, r.send_operation FROM tag_mapping_titles r JOIN tag_mappings m ON m.id = r.mapping_id WHERE r.send_state IS NOT NULL'),
+            'The new link owes the tag the title has here, and nothing goes to tag 7.',
+        );
     }
 
     /** A deleted catalog tag cannot be pulled and its surviving link can stop pushing. */
@@ -251,8 +256,7 @@ final class TagLinkServiceTest extends TestCase
         self::assertTrue($linked->isSuccess(), $linked->getMessage());
         $mappingId = $linked->getValue()['mapping_id'];
         $this->exec('DELETE FROM mediamanager_tags WHERE connection_id = 1');
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, available_at, created_at, updated_at)
-            VALUES ({$mappingId}, 10, 'add', '2026-01-01', '2026-01-01', '2026-01-01')");
+        $this->owe($mappingId, 10, '2026-01-01');
 
         $pull = $this->service->link(1, 1, 'anime', 'inbound');
         self::assertTrue($pull->isFailure());
@@ -261,7 +265,7 @@ final class TagLinkServiceTest extends TestCase
         self::assertTrue($changed->isSuccess(), $changed->getMessage());
         self::assertSame(1, $changed->getValue());
         self::assertSame([['7', 'inbound']], $this->rows('SELECT remote_key, direction FROM tag_mappings'));
-        self::assertSame([], $this->rows('SELECT id FROM tag_owed_pushes'));
+        self::assertSame([], $this->rows('SELECT id FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         self::assertSame([['10', '1']], $this->rows('SELECT media_title_id, tag_id FROM media_title_tags'));
     }
 
@@ -332,5 +336,13 @@ final class TagLinkServiceTest extends TestCase
         $query->finalize();
 
         return $rows;
+    }
+
+    /** An add the link owes the title, waiting to be sent. */
+    private function owe(int $mappingId, int $titleId, string $at): void
+    {
+        $this->exec("INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, send_operation, send_state, attempts, available_at)
+            VALUES ({$mappingId}, {$titleId}, 0, 'add', 'waiting', 0, '{$at}')
+            ON CONFLICT (mapping_id, media_title_id) DO UPDATE SET send_operation = 'add', send_state = 'waiting'");
     }
 }

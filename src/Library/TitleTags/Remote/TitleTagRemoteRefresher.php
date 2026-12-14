@@ -190,7 +190,7 @@ final class TitleTagRemoteRefresher
             // A complete snapshot read every item's tags, so it is a read of the whole connection,
             // recorded in the same transaction as the column it wrote.
             if ($snapshot->complete) {
-                $read = $this->reads->record($target->connectionId, null, true);
+                $read = $this->reads->recordInTransaction($target->connectionId, null, true);
                 if ($read->isFailure()) {
                     return $read;
                 }

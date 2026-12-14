@@ -244,11 +244,14 @@ final class TitleTagReads implements TitleTagInboundSync
     }
 
     /**
+     * {@see record()} inside the caller's transaction, for a reader that writes the satellite and
+     * records the read in one transaction, as the tag refresh of an app does.
+     *
      * @param list<int>|null $mediaTitleIds
      * @param list<int>|null $mappingIds
      * @return Result<TitleTagReadOutcome>
      */
-    private function recordInTransaction(int $connectionId, ?array $mediaTitleIds, bool $fresh, ?array $mappingIds): Result
+    public function recordInTransaction(int $connectionId, ?array $mediaTitleIds, bool $fresh, ?array $mappingIds = null): Result
     {
         $category = LogCategory::forClass(self::class);
         /* sql-identifier: ConnectionInUseSql builds the test from a literal column */

@@ -121,6 +121,7 @@ final class TagSyncRunnerTest extends TestCase
             new MediaServerTagRepository($mainDatabase, $factory, $logger),
             $transaction,
             new \Tests\Support\StubMediaServerPause(),
+            $this->sync->stack->reads,
         ));
     }
 
@@ -189,6 +190,7 @@ final class TagSyncRunnerTest extends TestCase
                 new MediaServerTagRepository($main, $factory, $logger),
                 $transaction,
                 new \Tests\Support\StubMediaServerPause(),
+                $this->sync->stack->reads,
             ));
             $ran = $runner->run(null, true);
             self::assertTrue($ran->isSuccess(), $ran->getMessage());

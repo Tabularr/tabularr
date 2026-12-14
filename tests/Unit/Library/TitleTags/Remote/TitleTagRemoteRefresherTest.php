@@ -28,6 +28,7 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaServer\Repositories\MediaServerTagRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\TitleTagStack;
 use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\StubConnectionRegistry;
@@ -84,6 +85,7 @@ final class TitleTagRemoteRefresherTest extends TestCase
     protected function setUp(): void
     {
         $this->db = new SqliteConnection(':memory:');
+        (new \App\Core\Database\SqliteConnectionFactory())->configure($this->db, self::createStub(LoggerInterface::class));
         self::assertTrue($this->db->exec('PRAGMA foreign_keys = ON'));
         $mainDatabase = self::createStub(MainDatabase::class);
         $mainDatabase->method('getDb')->willReturn($this->db);
@@ -628,6 +630,7 @@ SQL));
             new MediaServerTagRepository($this->mainDatabase, $this->factory, $this->logger),
             new MediaWriteTransaction($this->mainDatabase, $this->logger, $this->factory),
             new \Tests\Support\StubMediaServerPause($paused),
+            TitleTagStack::over($this->mainDatabase, $this->logger, $this->factory)->reads,
         );
     }
 
