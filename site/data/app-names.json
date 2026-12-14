@@ -1992,6 +1992,11 @@
             "description": "MediaInfo is read for live files that have none or changed since their last read. No file discovery runs.",
             "icon": "fa-circle-info"
         },
+        "a37d48ec": {
+            "label": "Rebuild File Added Dates",
+            "description": "The files of each media server that was turned on or off, or deleted, take their File Added date again from the media servers in use. Tabularr starts it by itself after such a change, and it asks no media server anything.",
+            "icon": "fa-calendar"
+        },
         "a41edb3f": {
             "label": "Install Update",
             "description": "The newest release installer is downloaded, verified against the hash from the release feed, and run on Windows. Tabularr restarts on the new version.",
@@ -3309,6 +3314,7 @@
         "Accept",
         "Add Again",
         "Add Another Connection",
+        "Add Another Folder",
         "Add Anyway",
         "Add App",
         "Add Connection",
@@ -3633,6 +3639,7 @@
         "Remove Held Libraries",
         "Remove Key",
         "Remove Libraries",
+        "Remove This Folder",
         "Remove Tracks",
         "Remove Work Folder",
         "Remove filter",
@@ -3876,6 +3883,7 @@
         "Recent paths": "fa-clock-rotate-left",
         "Refresh current view": "fa-rotate-right",
         "Reload": "fa-arrow-rotate-right",
+        "Remove This Folder": "fa-xmark",
         "Remove filter": "fa-xmark",
         "Remove mapping": "fa-xmark",
         "Retry deferred files": "fa-rotate-right",

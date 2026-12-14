@@ -129,7 +129,7 @@ final class MetadataProviderDetailLinks
         if ($spec === null) {
             return null;
         }
-        $like = $search ? " AND LOWER(_dv.{$spec['value']}) LIKE '%' || LOWER(:q) || '%'" : '';
+        $like = $search ? " AND LOWER(_dv.{$spec['value']}) LIKE '%' || LOWER(:q) || '%' ESCAPE '\\'" : '';
         // A lookup row stays when the last title that named it drops it, so a name is offered only
         // while a link still names its row.
         $scope = $spec['scoped']

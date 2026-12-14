@@ -26,6 +26,7 @@ use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\LibraryAccessLink;
 use App\Web\Presenters\LockUndoButton;
 use App\Web\Presenters\Progress;
+use App\Web\Presenters\QueuedRunWaits;
 use App\Web\Presenters\RenameUndoButton;
 use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\ScriptTaskBadge;
@@ -87,6 +88,8 @@ $activeJobs = is_array($activeJobs ?? null) ? $activeJobs : [];
 $endedJobs = is_array($endedJobs ?? null) ? $endedJobs : [];
 $activeNow = ActiveNowCards::of(array_values($activeJobs), array_values($endedJobs), is_int($now ?? null) ? $now : time(), ($activeNowOn ?? true) !== false);
 $scanIntake = ($scanIntake ?? null) instanceof RunningScanIntake ? $scanIntake : new RunningScanIntake();
+/** @var QueuedRunWaits $queuedWaits What holds back each queued run, which its card names. */
+$queuedWaits = ($queuedWaits ?? null) instanceof QueuedRunWaits ? $queuedWaits : QueuedRunWaits::none();
 /** @var array<int, string> $activeTaskKeys The task of each active run, by job id, so a joining scan's card names the running scan's task. */
 $activeTaskKeys = [];
 foreach ($activeJobs as $activeJob) {
@@ -263,7 +266,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                     $jobLabel === 'Queued' => $joinsLine !== '' ? $joinsLine : 'Waiting…',
                     default => $elapsedSeconds !== null ? $rowPresenter->duration($job->startedAt, null) . ' elapsed' : '',
                 };
-                $logText = $rowPresenter->cleanLog($job->latestLogLine);
+                $logText = $rowPresenter->cleanLog($queuedWaits->lineFor($job, $job->latestLogLine ?? ''));
                 $intakeLine = $scanIntake->lineForRunningJob($job->id);
                 $sourcesLine = $scanSources[$job->id] ?? '';
                 $pathPreview = array_slice($job->targetPaths, 0, 3);

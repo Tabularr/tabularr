@@ -20,6 +20,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Files\MediaWriteTransaction;
@@ -298,7 +299,7 @@ class MusicTagIdentityRefiner
             return 0;
         }
 
-        $now = gmdate('Y-m-d H:i:s');
+        $now = DbClock::now();
         $count = 0;
         $outcome = $this->mediaWriteTransaction->run(function () use ($titleId, $songs, $positions, $candidateFileIds, $now, &$count): Result {
             $count = 0;

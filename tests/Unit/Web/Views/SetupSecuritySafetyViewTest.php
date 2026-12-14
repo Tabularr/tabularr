@@ -114,6 +114,10 @@ final class SetupSecuritySafetyViewTest extends TestCase
         $section = $this->element($xpath, '//section[@data-setup-when="network_access=anywhere"]');
         self::assertTrue($section->hasAttribute('hidden'));
         self::assertStringContainsString('HTTPS, Cloudflare Tunnel, or a VPN such as Tailscale', $section->textContent);
+        // The risk is a device outside the network, not this page, because the desktop window
+        // always talks to Tabularr over plain HTTP on this computer, which is safe.
+        self::assertStringContainsString('Tabularr answers over plain HTTP, so a password typed on a device outside your network', $section->textContent);
+        self::assertStringNotContainsString('This page', $section->textContent);
         self::assertStringContainsString('asks you to confirm once', $section->textContent);
         self::assertSame(1, $this->hits($xpath, '//form[@data-setup-plain-http]'));
         self::assertSame(0, $this->hits($xpath, '//input[@name="accept_plain_http"]'));

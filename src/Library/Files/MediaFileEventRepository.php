@@ -14,6 +14,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
@@ -118,7 +119,7 @@ class MediaFileEventRepository
         $stmt->bindValue(':task_key', $taskKey, $taskKey === null ? SQLITE3_NULL : SQLITE3_TEXT);
         $stmt->bindValue(':kind', $kind, SQLITE3_TEXT);
         $stmt->bindValue(':details_json', $detailsJson, $detailsJson === null ? SQLITE3_NULL : SQLITE3_TEXT);
-        $stmt->bindValue(':created_at', gmdate('Y-m-d H:i:s'), SQLITE3_TEXT);
+        $stmt->bindValue(':created_at', DbClock::now(), SQLITE3_TEXT);
 
         if ($this->sqliteStatementRunner->executeWrite($stmt, 'MediaFileEventRepository record') === false) {
             return Result::databaseFailure('record execute failed: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));

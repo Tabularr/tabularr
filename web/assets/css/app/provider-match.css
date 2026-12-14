@@ -1071,10 +1071,13 @@
 }
 
 /* The files' runtime, languages and episodes, then the ids, separated by a space rather than a
-   dot, because a dot joins the parts it stands between while a space sets them apart. */
+   dot, because a dot joins the parts it stands between while a space sets them apart. Every
+   part sits on one baseline, because an ID with its copy button is taller than plain text and
+   would otherwise sit lower than the facts beside it. */
 .pm-row-facts {
     display: flex;
     flex-wrap: wrap;
+    align-items: baseline;
     gap: 0 var(--space-6);
     margin: 0;
     color: var(--text);
@@ -1088,6 +1091,33 @@
     font-size: var(--text-caption);
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* The title's page in its media manager, the manager's color in a dot and its name, plain on
+   the card so it reads as a link rather than another button. */
+a.pm-manager-link,
+a.pm-manager-link:visited {
+    --pm-manager: var(--accent);
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+a.pm-manager-link::before {
+    content: "";
+    flex: none;
+    align-self: center;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--pm-manager);
+}
+
+a.pm-manager-link:hover {
+    color: var(--accent-text-emphasis);
 }
 
 /* A link to a title's page on a provider's or IMDb's site. */

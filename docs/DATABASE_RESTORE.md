@@ -125,8 +125,10 @@ waits for the user's answer, as CONNECTIONS.md
 
 A restore whose settings turn a connection on or off closes through `ConnectionServingSave::afterSave()`,
 as a save on the Connections page does, so it records that connection, whose titles the run owes a
-merge, and starts Rebuild Title Metadata with Merge Only Waiting Titles. A restore without settings calls
-`ConnectionServingSave::mergeTitlesWaiting()`, so the merges the restored database already owes run too.
+merge, and starts Rebuild File Added Dates for the files of a media server so changed and then Rebuild
+Title Metadata with Merge Only Waiting Titles. A restore without settings calls
+`ConnectionServingSave::queueConnectionUseRuns()`, so the file dates and the merges the restored
+database already owes run too.
 
 ### `runtime.db` is not in a backup
 

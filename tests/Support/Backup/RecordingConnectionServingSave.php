@@ -12,8 +12,8 @@ use App\Library\Libraries\ServedConnection;
  * a test can place the bracket around the saves it records in the same list.
  *
  * `beforeSave()` answers a fixed snapshot, and `afterSave()` keeps what it was handed, so a
- * test can see the snapshot taken before the save reach the call after it. `mergeTitlesWaiting()`
- * writes `merge waiting`.
+ * test can see the snapshot taken before the save reach the call after it. `queueConnectionUseRuns()`
+ * writes `waiting runs`.
  */
 final class RecordingConnectionServingSave implements ConnectionServingSave
 {
@@ -49,8 +49,8 @@ final class RecordingConnectionServingSave implements ConnectionServingSave
         return [];
     }
 
-    public function mergeTitlesWaiting(): void
+    public function queueConnectionUseRuns(): void
     {
-        $this->events[] = 'merge waiting';
+        $this->events[] = 'waiting runs';
     }
 }

@@ -2752,6 +2752,11 @@ final class SettingsRegistry
     public const int SYSTEM_REBUILD_TITLE_METADATA_RUN_TIME_LIMIT_SECONDS = 1800;
     /** Rebuild Title Metadata merges every title unless a run asks for only the titles waiting for a merge. */
     public const bool SYSTEM_REBUILD_TITLE_METADATA_OWED_ONLY = false;
+    /**
+     * Rebuild File Added Dates took 9 to 16 seconds for a media server of 366,651 files on a library
+     * of 700,000, so the limit only ends a run that something holds up, and the next run goes on.
+     */
+    public const int SYSTEM_REBUILD_FILE_ADDED_DATES_RUN_TIME_LIMIT_SECONDS = 1800;
     public const int SYSTEM_DATABASE_OPTIMIZE_RUN_TIME_LIMIT_SECONDS = 900;
     public const int SYSTEM_BACK_UP_DATABASE_RUN_TIME_LIMIT_SECONDS = 1800;
     /**

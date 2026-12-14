@@ -7,7 +7,6 @@ namespace Tests\Unit\Web\Services;
 use App\Core\Models\Result;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
-use App\Library\Statistics\FileAddedDatesOwed;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\RebuildTitleMetadataSystemTask;
@@ -41,7 +40,7 @@ final class RebuildTitleMetadataTaskLauncherTest extends TestCase
             ])
             ->willReturn(Result::successWithArray(['job_id' => 7, 'status' => 'queued']));
 
-        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(false), self::createStub(ShownEpisodeRepository::class), self::fileDates(false)))->launch()->isSuccess());
+        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(false), self::createStub(ShownEpisodeRepository::class)))->launch()->isSuccess());
     }
 
     /**
@@ -52,7 +51,7 @@ final class RebuildTitleMetadataTaskLauncherTest extends TestCase
     {
         $handler = $this->createMock(TaskHandler::class);
         $handler->expects(self::once())
-            ->method('launch')
+            ->method('launchNow')
             ->with([
                 'task_key'       => TaskKeys::of(RebuildTitleMetadataSystemTask::class),
                 'target_paths'   => [],
@@ -61,27 +60,8 @@ final class RebuildTitleMetadataTaskLauncherTest extends TestCase
             ])
             ->willReturn(Result::successWithArray(['job_id' => 8, 'status' => 'queued']));
 
-        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(true), self::createStub(ShownEpisodeRepository::class), self::fileDates(false)))->launchForTitlesWaiting()->isSuccess());
-        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(false), self::createStub(ShownEpisodeRepository::class), self::fileDates(false)))->launchForTitlesWaiting()->isNoOp());
-    }
-
-    /**
-     * A media server turned on or off owes its files their File Added date, which the run dates
-     * again first, so a save that left only those waiting still asks for the run.
-     */
-    public function testFilesWaitingForTheirDateAskForTheRunToo(): void
-    {
-        $handler = $this->createMock(TaskHandler::class);
-        $handler->expects(self::once())->method('launch')
-            ->with(self::callback(static fn(array $launch): bool => ($launch['options'] ?? null) === [RebuildTitleMetadataSystemTask::OWED_ONLY => true]))
-            ->willReturn(Result::successWithArray(['job_id' => 10, 'status' => 'queued']));
-
-        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(false), self::createStub(ShownEpisodeRepository::class), self::fileDates(true)))->launchForTitlesWaiting()->isSuccess());
-    }
-
-    private static function fileDates(bool $any): FileAddedDatesOwed
-    {
-        return self::createConfiguredStub(FileAddedDatesOwed::class, ['anyOwed' => Result::successWithBool($any)]);
+        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(true), self::createStub(ShownEpisodeRepository::class)))->launchForTitlesWaiting()->isSuccess());
+        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(false), self::createStub(ShownEpisodeRepository::class)))->launchForTitlesWaiting()->isNoOp());
     }
 
     /**
@@ -92,7 +72,7 @@ final class RebuildTitleMetadataTaskLauncherTest extends TestCase
     public function testAChangeOfJudgingSpecialsMergesTheSeriesWithSpecialsOnAServer(): void
     {
         $handler = $this->createMock(TaskHandler::class);
-        $handler->expects(self::once())->method('launch')
+        $handler->expects(self::once())->method('launchNow')
             ->with(self::callback(static fn(array $launch): bool => ($launch['options'] ?? null) === [RebuildTitleMetadataSystemTask::OWED_ONLY => true]))
             ->willReturn(Result::successWithArray(['job_id' => 9, 'status' => 'queued']));
         $owedTitles = [];
@@ -104,9 +84,9 @@ final class RebuildTitleMetadataTaskLauncherTest extends TestCase
         });
         $owed->method('anyOwed')->willReturn(Result::successWithBool(true));
 
-        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), $owed, self::specials([4, 9]), self::fileDates(false)))->launchForSpecialsJudgedAgain()->isSuccess());
+        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), $owed, self::specials([4, 9])))->launchForSpecialsJudgedAgain()->isSuccess());
         self::assertSame([[[4, 9], false]], $owedTitles);
-        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(true), self::specials([]), self::fileDates(false)))->launchForSpecialsJudgedAgain()->isNoOp());
+        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(true), self::specials([])))->launchForSpecialsJudgedAgain()->isNoOp());
     }
 
     /** @param list<int> $series */
@@ -133,7 +113,7 @@ final class RebuildTitleMetadataTaskLauncherTest extends TestCase
         $refusal = Result::commandFailure('The queue is closed.');
         $handler->method('launch')->willReturn($refusal);
 
-        self::assertSame($refusal, (new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(false), self::createStub(ShownEpisodeRepository::class), self::fileDates(false)))->launch());
+        self::assertSame($refusal, (new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(false), self::createStub(ShownEpisodeRepository::class)))->launch());
     }
 
     /** The fold is the queue's, and it applies only to a task that never runs twice at once. */

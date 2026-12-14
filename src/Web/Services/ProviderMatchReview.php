@@ -99,6 +99,7 @@ class ProviderMatchReview
         private readonly MetadataProviderGoneMatches $goneMatches,
         private readonly SharedCounts $kept,
         private readonly ProviderTextServers $providerText,
+        private readonly TitleManagerLinks $managerLinks,
     ) {}
 
     /**
@@ -1160,7 +1161,12 @@ class ProviderMatchReview
             }
         }
         $goneIds = $this->goneMatches->goneIds($held);
-        $posters = $this->artworkUrls->posters(array_values(array_map(static fn(array $row): int => $row['mediaTitleId'], $listed)));
+        $titleIds = array_values(array_map(static fn(array $row): int => $row['mediaTitleId'], $listed));
+        $posters = $this->artworkUrls->posters($titleIds);
+        // A failed read of the manager links leaves the rows without them, which is no reason to
+        // fail the page.
+        $managerLinks = $this->managerLinks->forTitles($titleIds)->log($this->resultHandler, __METHOD__);
+        $managerLinks = $managerLinks->isSuccess() ? $managerLinks->getValue() : [];
         $rows = [];
         foreach ($listed as $index => $row) {
             $service = $serviceOf[$row['connectionId']] ?? null;
@@ -1189,6 +1195,7 @@ class ProviderMatchReview
                 records: $matched || $compared ? array_map(static fn(string $type): ?ProviderRecordFacts => $records->getValue()[$titleId][$type] ?? null, $compared) : [],
                 goneIds: $goneIds[$titleId] ?? [],
                 sources: $sources->getValue()[$titleId] ?? [],
+                managerLink: $managerLinks[$titleId] ?? null,
             );
         }
 
