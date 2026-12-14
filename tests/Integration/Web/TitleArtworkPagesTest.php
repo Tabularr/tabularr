@@ -24,9 +24,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Every page that shows a title's image, rendered on an install whose only artwork source is TMDB,
- * as the owner's Windows install was: no Sonarr, no Radarr, and no media server. Every image
- * address a page gives answers an image, which the fake TMDB image host serves, and every page
- * gives at least one, so a page that loses its images fails too.
+ * with no Sonarr, no Radarr, and no media server, where every poster of the Metadata Matches lists
+ * once broke. Every image address a page gives answers an image, which the fake TMDB image host
+ * serves, and every page gives at least one, so a page that loses its images fails too.
  *
  * The Episode Matching, Compare Providers, Moved, Set by You and chosen order lists need state a
  * scan of these files does not make, so their presenters are held to the same in their own tests.

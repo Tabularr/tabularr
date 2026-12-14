@@ -40,8 +40,8 @@ use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Logging\SpyLogger;
 
 /**
- * An install whose only artwork source is TMDB, as the owner's Windows install was, over a test's
- * database of the current schema: the artwork authority, the artwork route, and a fake TMDB image
+ * An install whose only artwork source is TMDB, with no media manager or media server, over a
+ * test's database of the current schema: the artwork authority, the artwork route, and a fake TMDB image
  * host that answers every image. A test of a page or a presenter gives the titles it shows a TMDB
  * poster and holds every image address the page gives to an answer of the route.
  *

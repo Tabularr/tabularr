@@ -760,7 +760,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
     /**
      * On an install whose only artwork source is TMDB, every poster Title Matching, Set by You and
-     * the orders a person chose show answers an image, which was the owner's broken Matches list.
+     * the orders a person chose show answers an image, where every poster of those lists was broken.
      */
     public function testEveryPosterOfTheMatchesListsAnswersAnImageOnAProvidersOnlyInstall(): void
     {
