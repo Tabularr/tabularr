@@ -1016,7 +1016,7 @@ final class SettingsBundleServiceTest extends TestCase
     /**
      * A settings file written before seven tasks turned their extra work off by default ran that
      * work wherever it left the option out. Its presets arrive with the option on, and a schedule
-     * or trigger of such a task with no preset arrives with the preset schema step V325 gives one,
+     * or trigger of such a task with no preset arrives with the preset schema step V326 gives one,
      * which a second import finds and shares. A current file arrives as it is written.
      */
     public function testAnOlderBundleKeepsTheExtraWorkOfTheTasksWhoseDefaultsTurnedOff(): void

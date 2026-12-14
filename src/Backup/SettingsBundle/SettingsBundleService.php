@@ -27,7 +27,7 @@ use App\Core\Database\Migration\Steps\V274TvdbTaskName;
 use App\Core\Database\Migration\Steps\V302ShortenLongPaths;
 use App\Core\Database\Migration\Steps\V303RenameFilesTaskName;
 use App\Core\Database\Migration\Steps\V310EpisodeOrderGroupRules;
-use App\Core\Database\Migration\Steps\V325TaskDefaultsMatchTheirNames;
+use App\Core\Database\Migration\Steps\V326TaskDefaultsMatchTheirNames;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -225,7 +225,7 @@ class SettingsBundleService
      * The first format written after seven tasks turned their extra work off by default. An older
      * file comes from an install whose presets, schedules, and triggers of those tasks did that
      * work wherever they left the option out, so its presets arrive with each such option on and
-     * a schedule or trigger of such a task with no preset arrives with one, as schema step V325
+     * a schedule or trigger of such a task with no preset arrives with one, as schema step V326
      * gave the stored ones.
      */
     private const int TASK_DEFAULTS_VERSION = 19;
@@ -1795,7 +1795,7 @@ class SettingsBundleService
     /**
      * The task preset rows of a file older than {@see TASK_DEFAULTS_VERSION}, with each option a
      * task's default turned off at that version held on where the row leaves it out, as schema
-     * step V325 holds it in a stored preset. A row of another task, and options that are not a
+     * step V326 holds it in a stored preset. A row of another task, and options that are not a
      * map, stay as they are.
      *
      * @param array<mixed> $rows
@@ -1808,13 +1808,13 @@ class SettingsBundleService
                 return $row;
             }
             $task = trim(Cast::toString($row['task_key'] ?? ''));
-            if (!isset(V325TaskDefaultsMatchTheirNames::OLD_DEFAULTS[$task])) {
+            if (!isset(V326TaskDefaultsMatchTheirNames::OLD_DEFAULTS[$task])) {
                 return $row;
             }
             $field = !isset($row['options']) && isset($row['config']) ? 'config' : 'options';
             $options = $row[$field] ?? [];
             if (is_array($options) && ($options === [] || !array_is_list($options))) {
-                $row[$field] = V325TaskDefaultsMatchTheirNames::options($task, Cast::toStringKeyedArray($options));
+                $row[$field] = V326TaskDefaultsMatchTheirNames::options($task, Cast::toStringKeyedArray($options));
             }
 
             return $row;
@@ -1824,7 +1824,7 @@ class SettingsBundleService
     /**
      * The presets a schedule or trigger of a file older than {@see TASK_DEFAULTS_VERSION} runs
      * with. One of a task whose default turned off at that version that names no preset takes
-     * the preset schema step V325 gives such a schedule or trigger, the one here when there is
+     * the preset schema step V326 gives such a schedule or trigger, the one here when there is
      * one, so a second import shares it. Every other row keeps the presets it names.
      *
      * @param list<int> $presetIds
@@ -1832,7 +1832,7 @@ class SettingsBundleService
      */
     private function withOldDefaultsPreset(string $taskKey, array $presetIds): Result
     {
-        $old = V325TaskDefaultsMatchTheirNames::OLD_DEFAULTS[$taskKey] ?? null;
+        $old = V326TaskDefaultsMatchTheirNames::OLD_DEFAULTS[$taskKey] ?? null;
         if ($presetIds !== [] || $old === null) {
             return Result::successWithArray($presetIds, 'The row keeps its presets.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
@@ -1843,17 +1843,17 @@ class SettingsBundleService
         /** @var TaskPreset $preset */
         foreach ($presets->getValue() as $preset) {
             if ($preset->taskKey === $taskKey && !$preset->isBuiltIn()
-                && $preset->description === V325TaskDefaultsMatchTheirNames::presetDescription($taskKey)
+                && $preset->description === V326TaskDefaultsMatchTheirNames::presetDescription($taskKey)
                 && JsonEquality::same($preset->options, $old)) {
                 return Result::successWithArray([$preset->id], 'The row takes the preset of the old defaults.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
             }
         }
-        $name = $this->taskPresetRepository->freeName(V325TaskDefaultsMatchTheirNames::PRESET_NAMES[$taskKey] ?? '', $taskKey)->log($this->resultHandler, __METHOD__);
+        $name = $this->taskPresetRepository->freeName(V326TaskDefaultsMatchTheirNames::PRESET_NAMES[$taskKey] ?? '', $taskKey)->log($this->resultHandler, __METHOD__);
         if ($name->isFailure()) {
             return $name;
         }
         $created = $this->taskPresetRepository
-            ->createPreset($name->getValue(), $taskKey, V325TaskDefaultsMatchTheirNames::presetDescription($taskKey), $old)
+            ->createPreset($name->getValue(), $taskKey, V326TaskDefaultsMatchTheirNames::presetDescription($taskKey), $old)
             ->log($this->resultHandler, __METHOD__);
         if ($created->isFailure()) {
             return $created;

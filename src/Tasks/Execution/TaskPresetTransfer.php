@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution;
 
 use App\Core\Database\Migration\Steps\V238TaskOptionKeys;
-use App\Core\Database\Migration\Steps\V325TaskDefaultsMatchTheirNames;
+use App\Core\Database\Migration\Steps\V326TaskDefaultsMatchTheirNames;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -42,7 +42,7 @@ final class TaskPresetTransfer
 
     /**
      * The format from before seven tasks turned their extra work off by default. Its options are
-     * read as schema step V325 rewrote the stored ones, so a preset that left such an option out
+     * read as schema step V326 rewrote the stored ones, so a preset that left such an option out
      * keeps the work it did.
      */
     private const int OLD_DEFAULTS_VERSION = 2;
@@ -136,7 +136,7 @@ final class TaskPresetTransfer
             $options = V238TaskOptionKeys::options($taskKey, $options);
         }
         if ($version <= self::OLD_DEFAULTS_VERSION) {
-            $options = V325TaskDefaultsMatchTheirNames::options($taskKey, Cast::toStringKeyedArray($options));
+            $options = V326TaskDefaultsMatchTheirNames::options($taskKey, Cast::toStringKeyedArray($options));
         }
 
         $index = $this->references->index()->log($this->resultHandler, __METHOD__);
