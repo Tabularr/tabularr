@@ -100,11 +100,13 @@ final class TitleTagRemoteRefresher
 
     /**
      * Reads one connection whether or not a link names it, and updates its catalog, its
-     * title counts and, for Sonarr, Radarr and Lidarr, every title's tag column.
+     * title counts and, for Sonarr, Radarr and Lidarr, every title's tag column. A complete read
+     * is recorded as a read of every title, unless `$recordRead` is false, as in a dry run, which
+     * changes no title and owes no send.
      *
      * @return Result<array{tags: int, rows: int}> catalog size and satellite rows changed
      */
-    public function refreshConnection(int $connectionId): Result
+    public function refreshConnection(int $connectionId, bool $recordRead = true): Result
     {
         $fetched = $this->runner->fetchAll(
             'SELECT type, name FROM connections WHERE id = :id AND deleted_at IS NULL',
@@ -146,7 +148,7 @@ final class TitleTagRemoteRefresher
         /** @var RemoteTagSnapshot $value */
         $value = $snapshot->getValue();
 
-        $applied = $this->apply($target, $value);
+        $applied = $this->apply($target, $value, $recordRead);
         if ($applied->isFailure()) {
             return $applied;
         }
@@ -165,10 +167,10 @@ final class TitleTagRemoteRefresher
      *
      * @return Result<int> satellite rows changed
      */
-    private function apply(RemoteTagConnection $target, RemoteTagSnapshot $snapshot): Result
+    private function apply(RemoteTagConnection $target, RemoteTagSnapshot $snapshot, bool $recordRead): Result
     {
         $mediaManager = ConnectionRole::forType($target->type) === ConnectionRole::MediaManager;
-        $outcome = $this->mediaWriteTransaction->run(function () use ($mediaManager, $target, $snapshot): Result {
+        $outcome = $this->mediaWriteTransaction->run(function () use ($mediaManager, $target, $snapshot, $recordRead): Result {
             $catalog = $this->writeCatalog($mediaManager, $target, $snapshot);
             if ($catalog->isFailure()) {
                 return $catalog;
@@ -189,7 +191,7 @@ final class TitleTagRemoteRefresher
 
             // A complete snapshot read every item's tags, so it is a read of the whole connection,
             // recorded in the same transaction as the column it wrote.
-            if ($snapshot->complete) {
+            if ($snapshot->complete && $recordRead) {
                 $read = $this->reads->recordInTransaction($target->connectionId, null, true);
                 if ($read->isFailure()) {
                     return $read;

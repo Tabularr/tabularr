@@ -108,7 +108,7 @@ final class TagSyncRunner
 
             return new TagSyncConnectionOutcome($id, $connection->name, null, 0, $outage->failure !== '' ? $outage->failure : $connection->name . ' is unavailable.', notRead: true);
         }
-        $refreshed = $this->refresher->refreshConnection($id)->log($this->resultHandler, __METHOD__);
+        $refreshed = $this->refresher->refreshConnection($id, !$dryRun)->log($this->resultHandler, __METHOD__);
         if ($refreshed->isFailure()) {
             $failure = ConnectionFailure::of($refreshed);
             if ($registered !== null && $notRead !== null && $failure !== null) {

@@ -58,6 +58,15 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
     public bool $failEnsure = false;
 
     /**
+     * The tags each item holds, by remote item id, for a double that answers every write with
+     * the item's tags after it, as a Servarr editor does. Null answers only what
+     * {@see $reportTagsByTitle} names.
+     *
+     * @var array<string, list<string>>|null
+     */
+    public ?array $holdsByItem = null;
+
+    /**
      * Whether the answer to a write tells what each item holds. A gateway that answers no state,
      * as Plex's does, is read back from {@see $readBackHolds}.
      */
@@ -207,6 +216,12 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
                 continue;
             }
             $accepted[] = $item->mediaTitleId;
+            if ($this->holdsByItem !== null && !isset($this->reportTagsByTitle[$item->mediaTitleId])) {
+                $held = array_values(array_diff($this->holdsByItem[$item->remoteId] ?? [], [$tag->key]));
+                $this->holdsByItem[$item->remoteId] = $operation === RemoteTagOperation::Add ? [...$held, $tag->key] : $held;
+                $reported[] = new RemoteTagItemState($item->mediaTitleId, $item->remoteId, $this->holdsByItem[$item->remoteId]);
+                continue;
+            }
             if (isset($this->reportTagsByTitle[$item->mediaTitleId])) {
                 $state = new RemoteTagItemState($item->mediaTitleId, $item->remoteId, $this->reportTagsByTitle[$item->mediaTitleId]);
                 $reported[] = $state;

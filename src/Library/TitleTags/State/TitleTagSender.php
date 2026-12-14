@@ -61,6 +61,9 @@ use App\MediaServer\MediaServerPause;
  */
 final class TitleTagSender
 {
+    /** How many sends one pair makes in one drain: a send and the one that corrects it. */
+    private const int SENDS_PER_DRAIN = 2;
+
     private readonly SqliteStatementRunner $runner;
 
     public function __construct(
@@ -86,8 +89,10 @@ final class TitleTagSender
     }
 
     /**
-     * Sends every waiting send, one batch of `$batchSize` at a time. A batch that claims exactly
-     * the sends the previous one claimed made no progress and ends the loop.
+     * Sends every waiting send, one batch of `$batchSize` at a time. A pair sends at most twice in
+     * one drain, a send and the one that corrects it, and a third waits for the next drain, so two
+     * titles that one item answers for, or a connection that undoes a send at once, never keep a
+     * drain going.
      *
      * @param (callable(int, int): void)|null $onBatch
      * @return Result<array{sent: int, failed: int, held: int}>
@@ -97,7 +102,7 @@ final class TitleTagSender
         $sent = 0;
         $failed = 0;
         $held = 0;
-        $previousIds = null;
+        $claimed = [];
         while (true) {
             $ready = $this->sends->claimReady($batchSize);
             if ($ready->isFailure()) {
@@ -107,11 +112,20 @@ final class TitleTagSender
             if ($rows === []) {
                 break;
             }
-            $ids = array_map(static fn(array $row): int => $row['id'], $rows);
-            if ($ids === $previousIds) {
-                break;
+            $again = array_values(array_filter($rows, static fn(array $row): bool => ($claimed[$row['id']] ?? 0) >= self::SENDS_PER_DRAIN));
+            if ($again !== []) {
+                $waited = $this->sends->postpone(array_column($again, 'id'), 'The send was made twice in this sync, so it waits for the next one.');
+                if ($waited->isFailure()) {
+                    return $waited;
+                }
+                $rows = array_values(array_filter($rows, static fn(array $row): bool => ($claimed[$row['id']] ?? 0) < self::SENDS_PER_DRAIN));
+                if ($rows === []) {
+                    continue;
+                }
             }
-            $previousIds = $ids;
+            foreach ($rows as $row) {
+                $claimed[$row['id']] = ($claimed[$row['id']] ?? 0) + 1;
+            }
             $batch = $this->send($rows);
             if ($batch->isFailure()) {
                 return $batch;
