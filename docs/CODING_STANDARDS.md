@@ -91,6 +91,7 @@ These rules hold for every change.
 - [The page stays where the person left it](#the-page-stays-where-the-person-left-it)
 - [Displaying dates & times — `DateFormatter` is the single authority](#displaying-dates--times--dateformatter-is-the-single-authority)
 - [Displaying spans of time — `DurationFormatter` is the single authority](#displaying-spans-of-time--durationformatter-is-the-single-authority)
+- [Episode codes — `EpisodeCode` is the single authority](#episode-codes--episodecode-is-the-single-authority)
 - [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
 - [Video resolutions — `VideoResolution` is the single authority](#video-resolutions--videoresolution-is-the-single-authority)
 - [Connections in use — `ConnectionInUseSql` is the single authority](#connections-in-use--connectioninusesql-is-the-single-authority)
@@ -1192,6 +1193,23 @@ person compares, and "1h 4m" next to "1h 12m" misreads at a glance.
   class that writes one. Enforced: `DurationTextMustUseFormatterRule`, and in JavaScript
   `tests/js/duration-ownership.test.js`.
 - `DateFormatter` keeps the ages of instants, such as "5 minutes ago" and the compact "5h".
+
+---
+
+## Episode codes — `EpisodeCode` is the single authority
+
+`App\Core\Utils\EpisodeCode` writes the code a person reads for an episode, "S01E02", a run of
+episodes, "S01E01-E02", a season, "S01", a special, "S00E05", and an absolute number, "#12", and
+the media table's Episode column writes each of its styles through `styled()`. A double episode
+reads one way everywhere, from its first episode to its last. `app/episode-ordinal` writes the
+standard code in the browser, and both test suites read `tests/Fixtures/episode-codes.json`.
+
+- A code another program reads is that program's format and a named method of `EpisodeCode`
+  with the program it serves, such as `plexmatch()` for a `.plexmatch` line, so a change to
+  how Tabularr shows a code never changes what that program reads.
+- No `sprintf` pattern such as `S%02dE%02d` and no padded number after a literal `S` or `E` in
+  `src/` outside `EpisodeCode`. Reading a code out of a name is `EpisodeParser`'s job, and its
+  own lines are exempt. Enforced: `EpisodeCodeMustUseAuthorityRule`.
 
 ---
 
@@ -3255,7 +3273,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (75 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (76 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3333,6 +3351,7 @@ other in both directions, plus the count above.
 | `RequestInputMustUseRequestJsonRule` | JSON read from a request is decoded only by `RequestJson`, under the limits of a request body, wherever the value is handed |
 | `TaskKeyMustNotBeSpelledRule` | No issued task key in a string in `src/` or `bin/` outside its `#[Task]`, system `TaskDefinition`, or media server descriptor, apart from the migration steps and the schema |
 | `ScanWorkStaysInsideItsPathsRule` | Scan code hands a media server, a media manager, a metadata provider, or the change feed only the scan's `ScanFence` or the `ScanPaths` it selected, never plain paths, and only scan code builds a fence over selected paths |
+| `EpisodeCodeMustUseAuthorityRule` | No episode code built by hand in `src/` outside `EpisodeCode`, apart from `EpisodeParser`'s own lines |
 | `DurationTextMustUseFormatterRule` | No clock pattern or unit after time arithmetic in `src/` outside `DurationFormatter`, apart from the file formats on its list |
 | `CountNounMustUseFormatterRule` | No ternary in `src/` chooses a noun's singular or plural by a count of 1 outside `CountFormatter` |
 | `ConnectionInUseMustUseAuthorityRule` | No SQL in `App\` spells whether a connection is in use or can be asked outside `ConnectionInUseSql`, apart from the migration steps |

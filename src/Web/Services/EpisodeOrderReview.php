@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\TitlePage;
 use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
@@ -2089,13 +2090,13 @@ class EpisodeOrderReview
     /** A file's own number, as S02E01. */
     private static function numberOf(FileEpisode $file): string
     {
-        return sprintf('S%02dE%02d', $file->seasonNumber ?? 0, $file->number);
+        return EpisodeCode::episode($file->seasonNumber ?? 0, $file->number);
     }
 
     /** @param array{season: int, number: int, absolute: int|null, id: string, name: string, date: string|null} $member */
     private static function place(EpisodeOrderMembers $members, array $member): string
     {
-        return $members->absolute && $member['absolute'] !== null ? '#' . $member['absolute'] : sprintf('S%02dE%02d', $member['season'], $member['number']);
+        return $members->absolute && $member['absolute'] !== null ? EpisodeCode::absolute($member['absolute']) : EpisodeCode::episode($member['season'], $member['number']);
     }
 
     /** The provider type of an id scheme, or ''. */

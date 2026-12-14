@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MetadataProvider\Calibration;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\TitleNormalizer;
 use App\Library\Scanner\FolderIdParser;
 use App\Library\Scanner\TitleMetadataParser;
@@ -109,7 +110,7 @@ enum NameStyle: string
             if ($seasons !== []) {
                 $first = min($seasons);
                 $last = max($seasons);
-                $parts[] = $first === $last ? sprintf('S%02d', $first) : sprintf('S%02d-S%02d', $first, $last);
+                $parts[] = EpisodeCode::releaseSeasons($first, $last);
             }
 
             return implode('.', [...$parts, '1080p', 'WEB-DL', 'x264-GROUP']);

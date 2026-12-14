@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaServer\MetadataLocks;
 
+use App\Core\Utils\EpisodeCode;
+
 /** One item of a media server as its own page shows it now. */
 final readonly class LockItem
 {
@@ -61,7 +63,7 @@ final readonly class LockItem
     /** An episode's number, such as "S02E01". */
     public function code(): string
     {
-        return sprintf('S%02dE%02d', $this->season, $this->number);
+        return EpisodeCode::episode($this->season, $this->number);
     }
 
     /** What the item is and shows, so that a later run knows it again. */

@@ -10,6 +10,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\VisibleText;
 use App\Library\TitleTags\Models\TitleTag;
@@ -523,14 +524,7 @@ final class MediaRowPresenter
                         if ($volume === 0 && $entry === 0) {
                             return '-';
                         }
-                        return match ($style) {
-                            'dotted' => sprintf('S%02d.E%02d', $volume, $entry),
-                            'dash' => sprintf('S%02d - E%02d', $volume, $entry),
-                            'x_padded' => sprintf('%02d x %02d', $volume, $entry),
-                            'x_plain' => sprintf('%d x %d', $volume, $entry),
-                            'numeric' => sprintf('%d.%02d', $volume, $entry),
-                            default => sprintf('S%02dE%02d', $volume, $entry),
-                        };
+                        return EpisodeCode::styled($volume, $entry, $style);
                     })($item, $style)
                     : Cast::toString($item),
                 // resolution values are structured as "label:width:height" (e.g. "1080p:1920:1080")

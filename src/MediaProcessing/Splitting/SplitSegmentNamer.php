@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Splitting;
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Rename\FilenameTemplateEngine;
 
@@ -103,8 +104,7 @@ final class SplitSegmentNamer
         foreach (array_values($episodes) as $index => $episode) {
             $title = $this->titleFor($storedTitles[$index] ?? '', $titles[$index] ?? '');
             $segments[] = [
-                'season'       => sprintf('S%02d', $season),
-                'number'       => 'E' . str_pad((string) $episode, $width, '0', STR_PAD_LEFT),
+                ...EpisodeCode::fileNameParts($season, $episode, $width),
                 'title'        => $title === '' ? $title : $title . $trailing,
                 'prefix'       => $prefix,
                 'middle'       => $parsed['middle'],

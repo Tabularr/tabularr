@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaServer\ProviderSetup;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\EpisodeCode;
 
 /** One row of the Recent Requests list, with the title the app has for what was asked. */
 final readonly class ProviderRequestRow
@@ -98,7 +99,7 @@ final readonly class ProviderRequestRow
     public function item(): string
     {
         $numbers = match (true) {
-            $this->season !== null && $this->episode !== null => sprintf('S%02dE%02d', $this->season, $this->episode),
+            $this->season !== null && $this->episode !== null => EpisodeCode::episode($this->season, $this->episode),
             $this->season !== null                            => 'Season ' . $this->season,
             default                                           => '',
         };

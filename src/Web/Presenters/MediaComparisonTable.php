@@ -10,6 +10,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\EpisodeCode;
 use App\Web\Repositories\MediaComparisonFile;
 use App\Web\Repositories\MediaComparisonTrack;
 
@@ -315,9 +316,7 @@ final readonly class MediaComparisonTable
         if ($kind === MediaKind::Music) {
             return (string) $first;
         }
-        $code = sprintf('E%02d', $first) . ($last !== $first ? sprintf('-E%02d', $last) : '');
-
-        return $withVolume && $file->volume !== null ? sprintf('S%02d', $file->volume) . $code : $code;
+        return EpisodeCode::range($withVolume ? $file->volume : null, $first, $last);
     }
 
     private static function title(MediaComparisonFile $file): string

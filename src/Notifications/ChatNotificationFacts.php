@@ -11,6 +11,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\RunSentence;
 use App\Core\Utils\TitleYear;
@@ -419,11 +420,8 @@ final class ChatNotificationFacts
         if ($codes === []) {
             return $name;
         }
-        $code = sprintf('S%02dE%02d', $codes[0][0], $codes[0][1]);
         $last = $codes[count($codes) - 1];
-        if (count($codes) > 1 && $last[0] === $codes[0][0]) {
-            $code .= sprintf('-E%02d', $last[1]);
-        }
+        $code = $last[0] === $codes[0][0] ? EpisodeCode::range($codes[0][0], $codes[0][1], $last[1]) : EpisodeCode::episode($codes[0][0], $codes[0][1]);
 
         return $name . ' ' . $code;
     }

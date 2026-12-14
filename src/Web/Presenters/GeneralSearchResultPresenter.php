@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\TitleYear;
 use App\Web\Config\GeneralSearchTypeCatalog;
 use App\Web\Models\GeneralSearchResult;
@@ -124,13 +125,10 @@ final class GeneralSearchResultPresenter
             return '';
         }
         if ($episode === null) {
-            return sprintf('S%02d', $season);
-        }
-        if ($season === null) {
-            return sprintf('E%02d', $episode);
+            return EpisodeCode::season((int) $season);
         }
 
-        return sprintf('S%02dE%02d', $season, $episode);
+        return $season === null ? EpisodeCode::episodeOnly($episode) : EpisodeCode::episode($season, $episode);
     }
 
     private static function trackOrdinal(?int $number): string

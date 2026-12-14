@@ -1650,3 +1650,10 @@ services:
         class: Tests\PHPStan\Rules\DurationTextMustUseFormatterRule
         tags:
             - phpstan.rules.rule
+
+    -
+        # No episode code built by hand in src/ outside EpisodeCode, apart from EpisodeParser's
+        # own lines about what it read. See CODING_STANDARDS.md "Episode codes".
+        class: Tests\PHPStan\Rules\EpisodeCodeMustUseAuthorityRule
+        tags:
+            - phpstan.rules.rule
