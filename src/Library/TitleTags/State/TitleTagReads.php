@@ -41,6 +41,7 @@ use App\MediaServer\MediaServerService;
  * | A send of the link waits or was sent, and the items do not hold what it asked for | No change, and a sent send that a fresh read does not find counts an attempt. |
  * | The item holds a tag it did not hold at the last confirmed read | Added in that connection. |
  * | The item lacks a tag it held at the last confirmed read | Removed in that connection. |
+ * | An item the connection answered before is missing, and the items left lack a tag only some items held | No change, because the missing item may be the one that held it, and the comparison sends the title's state to the items left. |
  *
  * A change from a link that only pushes changes nothing here: the comparison sends the state back.
  * A hidden pair is neither read nor recorded, a held link reads nothing, and a connection that is
@@ -64,7 +65,7 @@ final class TitleTagReads implements TitleTagInboundSync
         'CREATE TEMP TABLE read_titles (media_title_id INTEGER PRIMARY KEY, kind TEXT NOT NULL)',
         'CREATE TEMP TABLE read_pairs (
             mapping_id INTEGER NOT NULL, media_title_id INTEGER NOT NULL, tag_id INTEGER NOT NULL, direction TEXT NOT NULL,
-            kind TEXT NOT NULL, held_now INTEGER NOT NULL, all_hold INTEGER NOT NULL, held_kept INTEGER NOT NULL,
+            kind TEXT NOT NULL, held_now INTEGER NOT NULL, all_hold INTEGER NOT NULL, held_kept INTEGER NOT NULL, item_lost INTEGER NOT NULL,
             record_id INTEGER, confirmed INTEGER, confirmed_at TEXT, send_operation TEXT, send_state TEXT, attempts INTEGER,
             action TEXT, PRIMARY KEY (mapping_id, media_title_id)) WITHOUT ROWID',
     ];
@@ -341,7 +342,7 @@ final class TitleTagReads implements TitleTagInboundSync
         }
 
         $pairs = $this->runner->execute(
-            "INSERT INTO temp.read_pairs (mapping_id, media_title_id, tag_id, direction, kind, held_now, all_hold, held_kept,
+            "INSERT INTO temp.read_pairs (mapping_id, media_title_id, tag_id, direction, kind, held_now, all_hold, held_kept, item_lost,
                                           record_id, confirmed, confirmed_at, send_operation, send_state, attempts)
              SELECT l.mapping_id, rt.media_title_id, l.tag_id, l.direction, rt.kind,
                     EXISTS (SELECT 1 FROM temp.link_item_held h WHERE h.mapping_id = l.mapping_id AND h.media_title_id = rt.media_title_id),
@@ -352,6 +353,10 @@ final class TitleTagReads implements TitleTagInboundSync
                     EXISTS (SELECT 1 FROM temp.link_item_held h JOIN tag_connection_items k
                                ON k.connection_id = :connection_id AND k.media_title_id = h.media_title_id AND k.remote_item_id = h.remote_item_id
                             WHERE h.mapping_id = l.mapping_id AND h.media_title_id = rt.media_title_id),
+                    EXISTS (SELECT 1 FROM tag_connection_items k
+                             WHERE k.connection_id = :connection_id AND k.media_title_id = rt.media_title_id AND k.tags_read_at IS NOT NULL
+                               AND NOT EXISTS (SELECT 1 FROM temp.link_items i
+                                                WHERE i.media_title_id = k.media_title_id AND i.remote_item_id = k.remote_item_id)),
                     r.id, r.confirmed, r.confirmed_at, r.send_operation, r.send_state, r.attempts
                FROM (SELECT mapping_id, media_title_id FROM temp.link_item_held
                      UNION
@@ -395,7 +400,7 @@ final class TitleTagReads implements TitleTagInboundSync
                  {$sentAction}
                  WHEN send_state IN ('waiting', 'sent') THEN 'record'
                  WHEN held_kept = 1 AND COALESCE(confirmed, 0) = 0 THEN 'added'
-                 WHEN held_kept = 0 AND COALESCE(confirmed, 0) IN (1, 2) THEN 'removed'
+                 WHEN held_kept = 0 AND (confirmed = 1 OR (confirmed = 2 AND item_lost = 0)) THEN 'removed'
                  ELSE 'record'
              END",
             $lidarr ? $connectionBinding : [],

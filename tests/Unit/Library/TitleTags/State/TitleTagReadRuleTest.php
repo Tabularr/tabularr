@@ -44,6 +44,25 @@ final class TitleTagReadRuleTest extends TitleTagStateDatabaseTest
         self::assertCount(1, $this->rows('SELECT 1 FROM tag_connection_items WHERE connection_id = ' . self::PLEX . ' AND media_title_id = 10'));
     }
 
+    /**
+     * A movie in two Plex library sections, whose label only the item of one section holds. That
+     * item leaves its section's answer, so the read still answers the other item, which never held
+     * the label: the item that left takes no tag with it.
+     */
+    public function testAnItemMissingFromItsSectionTakesNoTagWhenTheTitleHasAnotherItem(): void
+    {
+        $this->holds(self::PLEX, 10, [], '5010', section: '2');
+        $this->read(self::PLEX, [10]);
+        self::assertSame(2, $this->confirmed(self::PLEX, 10, 1), 'one of the two items holds the label');
+
+        $this->exec("DELETE FROM mediaserver_titles WHERE connection_id = " . self::PLEX . " AND remote_id = '1010'");
+        $this->read(self::PLEX, [10]);
+
+        self::assertSame([1], $this->on(10), 'the item that left its section removed nothing');
+        self::assertSame([null, null], $this->owed(self::JELLYFIN, 10, 1));
+        self::assertSame(['add', 'waiting'], $this->owed(self::PLEX, 10, 1), 'the item that stayed is sent the title state');
+    }
+
     public function testAnItemMadeAgainIsRecordedWithNoChangeAndIsSentTheTitlesState(): void
     {
         // Plex gave the movie a new rating key and dropped its label.

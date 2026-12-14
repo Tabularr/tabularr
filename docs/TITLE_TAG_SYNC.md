@@ -58,7 +58,7 @@ last confirmed:
 | What the read says | What follows |
 |---|---|
 | The read failed, timed out, or did not cover the library | Nothing. The reader names no title of it. |
-| The item is missing from an answer that listed its library | Nothing for its tags. Its record stays. |
+| The item is missing from an answer that listed its library | Nothing for its tags. Its record stays. When the title has another item there, such as a movie in two Plex library sections, a tag only some of its items held is no removal, because the missing item may be the one that held it, and the title's state is sent to the items left. |
 | None of the title's items is one the connection answered before: the server made it again | Recorded as confirmed, no change, and the title's state is sent to the new item. |
 | The first read of the title's items after the update, for a link the update gave a record | Recorded as confirmed, no change. |
 | The first read of a new link, or of a title new to the connection | A tag the item holds is an addition made in that connection. Nothing held is no removal. |
