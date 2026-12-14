@@ -340,7 +340,10 @@ levels conflict with each other. A schedule never queues one behind another that
 its folders at its level or higher, or behind a library's first scan: `ScanScheduleSkips`
 skips the occurrence before the launch, see [SCHEDULING.md "Scan skips"](SCHEDULING.md#scan-skips).
 A person's launch still queues. A job queued
-for a conflict shows "Waiting for a conflicting task to finish." The atomic queue claim in
+for a conflict stores "Waiting for a conflicting task to finish.", and the Tasks page and the
+Monitor window show instead the run that holds it back, such as "Waiting for Rebuild File Added
+Dates #6000 to finish.", which `QueuedRunWaits` works out from the active runs each time the page
+is drawn, so the line follows the queue as runs end. The atomic queue claim in
 `QueuedJobGate` repeats the conflict check, so concurrent drains cannot start both jobs.
 Queued jobs do not block one another.
 
@@ -382,7 +385,12 @@ delayed launch collapses only into a job that is itself delayed and may still wa
 and pushes that job's start out to cover both. A person's or a schedule's launch with no wait
 collapses into no job whose `not_before` is still ahead, such as the run an update queues for
 after `SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS`, because joining it would hold their run
-until that time, so it queues a job of its own. A launch that declares a
+until that time, so it queues a job of its own. `TaskHandler::launchNow()` goes further for a
+launch that a person's save, restore, or settings import makes, such as the File Added dating and
+the merge of the titles a connection turned on or off left waiting: it brings each such waiting
+run of the task forward to now and starts it, and the launch joins it, because the person waits
+for no delay Tabularr chose for itself, and `ConnectionUseOwedDuty` queues those two runs for
+after the startup wait when it starts them in the first minutes. A launch that declares a
 [writer handover](FILE_USE.md#writer-handover) collapses only into a job on the same files and
 renews that job's declaration, and queues its own when the job has just started. A retry or a Run for real that collapses names the run it repeats on the
 existing job, in `retry_of_job_id` or `real_run_of_job_id`, unless that job already names one.
