@@ -79,6 +79,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A time past an hour reads the same everywhere.** The Task Dashboard, a running task's
+  card, and the runtime of a movie or an episode write the minutes after an hour with two digits,
+  as "1h 05m", as the Task Monitor already did. A position in a file that Check Browser Stream
+  Skips, Check Keyframe Gaps, or the subtitle preview names reads as a player shows it, "0:21"
+  rather than "0:00:21", and the runtime in a chat notification reads "1h 35m" rather than
+  "95 min".
+
 - **Tasks — A task does only what its name says unless you turn more on.** The option that does
   more sits in the Advanced section of the task's options and is off: Copy Flagged to Trash of
   Check Actual Subtitle Language, Clean Subtitles After Conversion of Convert Embedded ASS to SRT and
@@ -164,6 +171,11 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **UI — A refusal in Edit Subtitles names every container its task takes.** Edit Subtitles said
+  Edit Tracks changes MKV and MP4 files only, and that an embedded track's video must be MKV or MP4,
+  while Edit Tracks also changes M4V files and the other track tasks also rewrite M4V and MOV files.
+  Each refusal now names the containers its task takes.
 
 - **Library — A library scan removes the files an upload left when Tabularr stopped during it.**
   An upload writes each file into the hidden `.tmp` folder of the destination first, and when the
