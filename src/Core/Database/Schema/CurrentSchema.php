@@ -1552,9 +1552,14 @@ final class CurrentSchema
         }
         // The answer a person gave for a file Sonarr manages, set aside. See V322SetAsideEpisodeAnswers.
         $this->ddl->addColumnIfMissing('metadataprovider_entry_matches', 'set_aside_answer_json', self::SET_ASIDE_ANSWER);
-        // The artists whose albums a media server tags one by one, and the albums of one artist. See V325ArtistsTaggedAlbumByAlbum.
-        $this->db->exec(self::SPLIT_ARTISTS_DDL);
+        // The albums of one Lidarr artist. See V325ArtistsTaggedAlbumByAlbum.
         $this->db->exec(self::MEDIAMANAGER_TITLES_ARTIST_INDEX);
+        // Each tag's off state, what each link confirmed and owes, and the items each connection
+        // answered for. See V327TitleTagStates.
+        foreach (self::titleTagStateStatements() as $sql) {
+            /* sql-identifier: titleTagStateStatements() returns only literal DDL */
+            $this->db->exec($sql);
+        }
     }
 
     /**
@@ -1764,22 +1769,7 @@ BEGIN
 END;
 SQL);
 
-        $this->db->exec(
-            'CREATE TABLE IF NOT EXISTS media_title_tags (
-                media_title_id INTEGER NOT NULL,
-                tag_id INTEGER NOT NULL,
-                source_kind TEXT NOT NULL,
-                source_key TEXT NOT NULL,
-                assigned_by_user_id INTEGER,
-                reason TEXT,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL,
-                PRIMARY KEY (media_title_id, tag_id, source_kind, source_key),
-                FOREIGN KEY (media_title_id) REFERENCES media_titles(id),
-                FOREIGN KEY (tag_id) REFERENCES tags(id),
-                FOREIGN KEY (assigned_by_user_id) REFERENCES users(id)
-            )',
-        );
+        $this->db->exec(self::MEDIA_TITLE_TAGS_DDL);
 
         $this->db->exec(<<<'SQL'
 CREATE TABLE IF NOT EXISTS tag_definitions (
@@ -1880,24 +1870,6 @@ CREATE TABLE IF NOT EXISTS tag_former_links (
     FOREIGN KEY (connection_id) REFERENCES connections(id),
     FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
 );
-SQL);
-        $this->db->exec(<<<'SQL'
-CREATE TABLE IF NOT EXISTS tag_owed_pushes (
-    id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    mapping_id     INTEGER NOT NULL,
-    media_title_id INTEGER NOT NULL,
-    operation      TEXT NOT NULL CHECK (operation IN ('add', 'remove')),
-    attempts       INTEGER NOT NULL DEFAULT 0,
-    last_error     TEXT,
-    available_at   TEXT NOT NULL,
-    created_at     TEXT NOT NULL,
-    updated_at     TEXT NOT NULL,
-    FOREIGN KEY (mapping_id) REFERENCES tag_mappings(id),
-    FOREIGN KEY (media_title_id) REFERENCES media_titles(id),
-    UNIQUE (mapping_id, media_title_id)
-);
-CREATE INDEX IF NOT EXISTS idx_tag_owed_pushes_ready
-    ON tag_owed_pushes(available_at, mapping_id);
 SQL);
         // A row keeps one link from asserting its tag on one title, and changes nothing in the
         // app. It goes with its link and with its title.
@@ -3137,6 +3109,103 @@ SQL;
      * Sonarr no longer does.
      */
     public const string SET_ASIDE_ANSWER = 'TEXT';
+
+    /**
+     * One row for each tag that is on for a title, with its last change: who turned it on, and
+     * when. `source_kind` is `person` for a person here, `connection` for a change read from a
+     * connection, `rule` for an Auto Tagging rule, and `tabularr` for a change Tabularr made itself,
+     * such as a merge of two tags. `source_key` is the user's id, the connection's id, or the rule's
+     * id, and empty when there is none. `via_connection_id` names the connection whose section of
+     * Edit Title Tags a person made the change in. A tag with no row here is off, and
+     * `title_tag_removals` holds its last removal when it was ever on. See V327TitleTagStates and
+     * docs/TITLE_TAG_SYNC.md "A tag's state".
+     */
+    public const string MEDIA_TITLE_TAGS_DDL = "CREATE TABLE IF NOT EXISTS media_title_tags (
+                media_title_id INTEGER NOT NULL,
+                tag_id INTEGER NOT NULL,
+                source_kind TEXT NOT NULL CHECK (source_kind IN ('person', 'connection', 'rule', 'tabularr')),
+                source_key TEXT NOT NULL DEFAULT '',
+                via_connection_id INTEGER,
+                changed_at TEXT NOT NULL,
+                PRIMARY KEY (media_title_id, tag_id),
+                FOREIGN KEY (media_title_id) REFERENCES media_titles(id),
+                FOREIGN KEY (tag_id) REFERENCES tags(id)
+            )";
+
+    /** The indexes of `media_title_tags`, which the step that rebuilds the table makes again. */
+    public const array MEDIA_TITLE_TAGS_INDEXES = [
+        'CREATE INDEX IF NOT EXISTS idx_media_title_tags_tag_title ON media_title_tags(tag_id, media_title_id)',
+        'CREATE INDEX IF NOT EXISTS idx_media_title_tags_source ON media_title_tags(source_kind, source_key)',
+    ];
+
+    /**
+     * The tables of a tag's off state, of what each link confirmed and owes, and of the items each
+     * connection answered for, with their indexes.
+     *
+     * `title_tag_removals` holds one row for each tag that was on for a title and is off now, with
+     * the removal's source as `media_title_tags` holds an addition's.
+     *
+     * `tag_mapping_titles` holds one row for each link and title that Tabularr confirmed or owes
+     * something. `confirmed` is 1 when the connection's last read held the link's tag on the
+     * title, 0 when it did not, and NULL until the first read after the update. A pair with no
+     * row reads as 0 once the title's items were read. `send_operation` and `send_state` are the
+     * send the link owes: `waiting` to be sent, `sent` and not confirmed yet, `refused` after the
+     * connection undid it on every attempt, and `copy` for a title the app holds at another folder,
+     * which sends nothing. Only a read or an answer confirms a send.
+     *
+     * `tag_connection_items` holds each item a connection answered for a title: a movie, series,
+     * or album of a media server, one per library section, a series or movie of Sonarr or Radarr,
+     * and the artist of a Lidarr album. `tags_read_at` is when a read last answered the item's
+     * tags, and NULL until the first read after the update. An item id the table does not hold is
+     * an item the server made again.
+     *
+     * @return list<string>
+     */
+    public static function titleTagStateStatements(): array
+    {
+        return [
+            "CREATE TABLE IF NOT EXISTS title_tag_removals (
+                media_title_id INTEGER NOT NULL,
+                tag_id INTEGER NOT NULL,
+                source_kind TEXT NOT NULL CHECK (source_kind IN ('person', 'connection', 'rule', 'tabularr')),
+                source_key TEXT NOT NULL DEFAULT '',
+                via_connection_id INTEGER,
+                changed_at TEXT NOT NULL,
+                PRIMARY KEY (media_title_id, tag_id),
+                FOREIGN KEY (media_title_id) REFERENCES media_titles(id) ON DELETE CASCADE,
+                FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
+            )",
+            'CREATE INDEX IF NOT EXISTS idx_title_tag_removals_tag ON title_tag_removals(tag_id, media_title_id)',
+            "CREATE TABLE IF NOT EXISTS tag_mapping_titles (
+                id INTEGER PRIMARY KEY,
+                mapping_id INTEGER NOT NULL,
+                media_title_id INTEGER NOT NULL,
+                confirmed INTEGER CHECK (confirmed IN (0, 1)),
+                confirmed_at TEXT,
+                send_operation TEXT CHECK (send_operation IN ('add', 'remove')),
+                send_state TEXT CHECK (send_state IN ('waiting', 'sent', 'refused', 'copy')),
+                attempts INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+                available_at TEXT,
+                sent_at TEXT,
+                UNIQUE (mapping_id, media_title_id),
+                FOREIGN KEY (mapping_id) REFERENCES tag_mappings(id) ON DELETE CASCADE,
+                FOREIGN KEY (media_title_id) REFERENCES media_titles(id) ON DELETE CASCADE
+            )",
+            'CREATE INDEX IF NOT EXISTS idx_tag_mapping_titles_title ON tag_mapping_titles(media_title_id)',
+            'CREATE INDEX IF NOT EXISTS idx_tag_mapping_titles_send ON tag_mapping_titles(send_state, available_at, mapping_id)
+                WHERE send_state IS NOT NULL',
+            'CREATE TABLE IF NOT EXISTS tag_connection_items (
+                connection_id INTEGER NOT NULL,
+                media_title_id INTEGER NOT NULL,
+                remote_item_id TEXT NOT NULL,
+                tags_read_at TEXT,
+                PRIMARY KEY (connection_id, media_title_id, remote_item_id),
+                FOREIGN KEY (media_title_id) REFERENCES media_titles(id) ON DELETE CASCADE
+            ) WITHOUT ROWID',
+            'CREATE INDEX IF NOT EXISTS idx_tag_connection_items_title ON tag_connection_items(media_title_id)',
+        ];
+    }
 
     /**
      * One row for each Lidarr link and artist whose albums carry the tag one by one: an album of the

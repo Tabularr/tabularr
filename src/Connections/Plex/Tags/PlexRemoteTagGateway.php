@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\UnicodeLower;
 use App\Library\TitleTags\Remote\RemoteTagApplyOutcome;
 use App\Library\TitleTags\Remote\RemoteTagConnection;
 use App\Library\TitleTags\Remote\RemoteTagGateway;
@@ -47,6 +48,83 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
     public function membershipComesFromLibrarySync(): bool
     {
         return true;
+    }
+
+    /** Plex answers a label edit with no state, and answers 200 to one it did nothing with, so a write is read back. */
+    #[Override]
+    public function confirmsWrites(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Reads back which items hold the label: the label catalog for the label's key, then one label
+     * query for each library section and type the items are in, which lists every item holding it.
+     * An item of a section that is listed holds the label and one that is not lacks it. A label
+     * the catalog does not hold is on no item. A section whose query fails is left out, so its
+     * items stay unread.
+     *
+     * @param list<RemoteTagItem> $items
+     * @return Result<array<string, bool>>
+     */
+    #[Override]
+    public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result
+    {
+        if ($target->baseUrl === '' || $target->credential === '') {
+            return Result::commandFailure('No usable address or token for ' . LogText::name($target->name) . '.')
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $catalog = $this->plexApiClient->getLabelCatalog($target->baseUrl, $target->credential);
+        if ($catalog->isFailure()) {
+            return $catalog;
+        }
+        $labelKey = null;
+        foreach ($catalog->getValue() as $label) {
+            if (UnicodeLower::lower($label['title']) === UnicodeLower::lower($tag->key)) {
+                $labelKey = $label['key'];
+                break;
+            }
+        }
+
+        $groups = [];
+        foreach ($items as $item) {
+            $type = self::sectionType($item->libraryType);
+            $section = trim((string) $item->libraryId);
+            $ratingKey = trim($item->remoteId);
+            if ($type === null || $section === '' || $ratingKey === '') {
+                continue;
+            }
+            $groups[$section . '|' . $type]['section'] = $section;
+            $groups[$section . '|' . $type]['type'] = $type;
+            $groups[$section . '|' . $type]['keys'][] = $ratingKey;
+        }
+
+        $holds = [];
+        $errors = [];
+        foreach ($groups as $group) {
+            /** @var list<string> $keys */
+            $keys = $group['keys'];
+            if ($labelKey === null) {
+                foreach ($keys as $key) {
+                    $holds[$key] = false;
+                }
+                continue;
+            }
+            $listed = $this->plexApiClient->getSectionKeysWithLabel($target->baseUrl, $target->credential, Cast::toString($group['section']), Cast::toInt($group['type']), $labelKey);
+            if ($listed->isFailure()) {
+                $errors[] = $listed->getMessage();
+                continue;
+            }
+            $holding = array_flip($listed->getValue());
+            foreach ($keys as $key) {
+                $holds[$key] = isset($holding[$key]);
+            }
+        }
+        if ($holds === [] && $errors !== []) {
+            return Result::runtimeFailure(implode(' ', $errors), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray($holds, sprintf('%s item(s) read back.', CountFormatter::format(count($holds))), LogLevel::Debug);
     }
 
     /** @return Result<RemoteTagIdentity> */

@@ -53,6 +53,24 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
     }
 
     #[Override]
+    public function confirmsWrites(): bool
+    {
+        return true;
+    }
+
+    /**
+     * The write reads each item back, and the answer carries its tags, which confirms it. No read-back is needed.
+     *
+     * @param list<RemoteTagItem> $items
+     * @return Result<array<string, bool>>
+     */
+    #[Override]
+    public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result
+    {
+        return Result::invalidArgumentFailure('The answer to the write confirms it, so nothing is read back.', LogLevel::Debug);
+    }
+
+    #[Override]
     public function membershipComesFromLibrarySync(): bool
     {
         return true;
