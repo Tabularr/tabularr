@@ -8,13 +8,16 @@ use App\Core\Database\Migration\Steps\V324EnglishDefaultsKeepEnm;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
 use App\Tasks\User\Subtitles\CleanEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\ConvertAssToSrt;
 use App\Tasks\User\Subtitles\ConvertVttToSrt;
+use App\Tasks\User\Subtitles\CoverBurnedInSubtitles;
 use App\Tasks\User\Subtitles\EmbedSubtitles;
 use App\Tasks\User\Subtitles\ExtractSubtitles;
+use App\Tasks\User\Subtitles\FixEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use App\Tasks\User\Subtitles\RemoveNonEnglishSubtitles;
 use App\Tasks\User\Subtitles\TrimSubtitlesToVideoDuration;
@@ -117,6 +120,8 @@ final class V324EnglishDefaultsKeepEnmTest extends LibraryMutationDatabaseTest
             CleanSubtitleFiles::class           => ['cleaning_languages' => SubtitleCleaningOptions::DEFAULT_LANGUAGES],
             EmbedSubtitles::class               => ['cleaning_languages' => SubtitleCleaningOptions::DEFAULT_LANGUAGES],
             FixSubtitleFiles::class             => ['cleaning_languages' => SubtitleCleaningOptions::DEFAULT_LANGUAGES],
+            FixEmbeddedSubtitles::class         => ['cleaning_languages' => SubtitleCleaningOptions::DEFAULT_LANGUAGES],
+            CoverBurnedInSubtitles::class       => ['cleaning_languages' => SubtitleCleaningOptions::DEFAULT_LANGUAGES],
         ];
         $named = [];
         foreach ($defaults as $class => $options) {
@@ -130,6 +135,31 @@ final class V324EnglishDefaultsKeepEnmTest extends LibraryMutationDatabaseTest
         self::assertSame(array_keys(V324EnglishDefaultsKeepEnm::DEFAULT_LISTS), array_keys($named));
         self::assertSame(['languages_to_keep' => ['en', 'enm', 'mul'], 'x' => 1], V324EnglishDefaultsKeepEnm::options(self::KEEP_TASK, ['languages_to_keep' => ['en', 'mul'], 'x' => 1]));
         self::assertSame(['languages_to_keep' => 'en,mul'], V324EnglishDefaultsKeepEnm::options(self::KEEP_TASK, ['languages_to_keep' => 'en,mul']), 'A list the panel never stores stays as it is.');
+    }
+
+    /**
+     * Every task whose default of an option is one of the new lists is a task the step names with
+     * that option, so no saved run of a task that shares a default, such as Fix Embedded Subtitles
+     * with Fix Subtitle Files, keeps an old list that leaves `enm` out where a new run lists it.
+     */
+    public function testEveryTaskThatDefaultsToANewListIsNamed(): void
+    {
+        $newLists = [];
+        foreach (V324EnglishDefaultsKeepEnm::DEFAULT_LISTS as $options) {
+            foreach ($options as $lists) {
+                $newLists[] = $lists['new'];
+            }
+        }
+        $missing = [];
+        foreach ((new TaskRegistry())->all() as $definition) {
+            foreach ($definition->getDefaultOptions() as $option => $default) {
+                if (in_array($default, $newLists, true) && (V324EnglishDefaultsKeepEnm::DEFAULT_LISTS[$definition->getKey()][$option]['new'] ?? null) !== $default) {
+                    $missing[] = $definition->getKey() . ' ' . $option;
+                }
+            }
+        }
+
+        self::assertSame([], $missing);
     }
 
     private function applyTwice(): void

@@ -1,6 +1,6 @@
 ---
 title: Remove Audio in Other Languages
-description: Remove Audio in Other Languages takes every audio track outside the languages you keep out of MKV, MP4, M4V, and MOV files, English by default, and never leaves a file without audio.
+description: Remove Audio in Other Languages takes every audio track outside the languages you keep out of MKV, MP4, M4V, and MOV files, which are English, Middle English, and multiple languages by default, and never leaves a file without audio.
 order: 6
 covers:
   - task:3bb18fdb

@@ -1,6 +1,6 @@
 ---
 title: Remove Subtitles in Other Languages
-description: Remove Subtitles in Other Languages takes every subtitle track outside the languages you keep out of MKV, MP4, M4V, and MOV files, English and untagged by default, and keeps each file's container.
+description: Remove Subtitles in Other Languages takes every subtitle track outside the languages you keep out of MKV, MP4, M4V, and MOV files, which are English, Middle English, multiple languages, and untagged by default, and keeps each file's container.
 order: 15
 covers:
   - task:5cf91dee
