@@ -16,8 +16,10 @@ use PHPStan\Rules\RuleErrorBuilder;
  * Flags SQL in `App\` that spells whether a connection is in use, or whether Tabularr can ask it,
  * outside `ConnectionInUseSql`, which owns both conditions.
  *
- * A string that holds both `enabled = 1` and `deleted_at IS NULL` spells "in use", and a string
- * that compares `api_key` with an empty string spells "can be asked". Each copy written by hand
+ * A string that holds both `enabled = 1` and `deleted_at IS NULL` spells "in use", as does one
+ * that holds `enabled = 0` and `deleted_at IS NOT NULL`, its negation, and a string that compares
+ * `api_key` with an empty string spells "can be asked". A bound parameter such as `:enabled` is
+ * a value, not the column. Each copy written by hand
  * once drifted from the others, some asking for the key and some not, so every read builds the
  * condition through `ConnectionInUseSql::predicate()`, `row()` or `canBeAskedRow()`. The migration
  * steps keep the SQL they shipped with, so their namespace is exempt.
@@ -35,9 +37,13 @@ final class ConnectionInUseMustUseAuthorityRule implements Rule
     /** @var list<string> namespaces whose SQL is frozen at the version that wrote it */
     public const array EXEMPT_NAMESPACES = ['App\Core\Database\Migration'];
 
-    private const string ENABLED = '/\benabled\s*=\s*1\b/i';
+    private const string ENABLED = '/(?<![:\w])enabled\s*(?:=\s*1|<>\s*0|!=\s*0)\b/i';
 
     private const string NOT_DELETED = '/\bdeleted_at\s+IS\s+NULL\b/i';
+
+    private const string NOT_ENABLED = '/(?<![:\w])enabled\s*(?:=\s*0|<>\s*1|!=\s*1)\b/i';
+
+    private const string DELETED = '/\bdeleted_at\s+IS\s+NOT\s+NULL\b/i';
 
     private const string HAS_KEY = "/\\bapi_key\\s*(?:<>|!=)\\s*''/i";
 
@@ -59,7 +65,8 @@ final class ConnectionInUseMustUseAuthorityRule implements Rule
             )->identifier('connection.canBeAskedSpelled')->build()];
         }
 
-        if (preg_match(self::ENABLED, $text) === 1 && preg_match(self::NOT_DELETED, $text) === 1) {
+        if ((preg_match(self::ENABLED, $text) === 1 && preg_match(self::NOT_DELETED, $text) === 1)
+            || (preg_match(self::NOT_ENABLED, $text) === 1 && preg_match(self::DELETED, $text) === 1)) {
             return [RuleErrorBuilder::message(
                 'Whether a connection is in use is spelled by hand. Use ConnectionInUseSql::predicate() or ConnectionInUseSql::row(), which own the condition.',
             )->identifier('connection.inUseSpelled')->build()];

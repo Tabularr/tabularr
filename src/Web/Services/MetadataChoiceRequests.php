@@ -7,6 +7,7 @@ namespace App\Web\Services;
 use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRole;
+use App\Core\Utils\DurationFormatter;
 use App\Library\MetadataChoices\MetadataChoiceSet;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -86,7 +87,7 @@ final readonly class MetadataChoiceRequests
         return match (true) {
             $minutes < 1 => 'less than a minute',
             $minutes === 1 => 'about a minute',
-            default => 'about ' . $minutes . ' minutes',
+            default => 'about ' . DurationFormatter::words($minutes * 60),
         };
     }
 

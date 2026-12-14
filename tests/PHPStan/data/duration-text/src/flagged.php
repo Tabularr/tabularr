@@ -26,4 +26,27 @@ final class HandWrittenSpans
     {
         return (int) round($seconds / 60) . ' min';
     }
+
+    public function units(int $hours, int $minutes): string
+    {
+        return sprintf('%dh %02dm', $hours, $minutes);
+    }
+
+    public function computedFirst(int $seconds): string
+    {
+        $hours = intdiv($seconds, 3600);
+        $minutes = intdiv($seconds % 3600, 60);
+
+        return $hours . 'h ' . $minutes . 'm';
+    }
+
+    public function words(float $elapsed): string
+    {
+        return round($elapsed / 60, 2) . ' mins';
+    }
+
+    public function sentence(float $duration): string
+    {
+        return 'a duration of ' . (int) ($duration / 60) . ' min.';
+    }
 }

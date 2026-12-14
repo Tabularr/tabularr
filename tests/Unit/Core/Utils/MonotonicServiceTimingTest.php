@@ -32,7 +32,7 @@ final class MonotonicServiceTimingTest extends TestCase
             $start = $clock->now();
             $clock->advance(2.5);
             WallClockSteps::$seconds = -2_000.0;
-            self::assertSame('2.5 secs', $format->invoke($reporter, $start));
+            self::assertSame('2s', $format->invoke($reporter, $start));
         } finally {
             WallClockSteps::$seconds = null;
         }

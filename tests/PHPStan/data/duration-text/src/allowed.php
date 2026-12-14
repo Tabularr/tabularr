@@ -37,5 +37,15 @@ namespace App\Web\Presenters\Fixture {
         {
             return (int) round($share * 100) . '%';
         }
+
+        public function plural(string $label): string
+        {
+            return $label . 's';
+        }
+
+        public function sqliteModifier(int $seconds): string
+        {
+            return '-' . $seconds . ' seconds';
+        }
     }
 }

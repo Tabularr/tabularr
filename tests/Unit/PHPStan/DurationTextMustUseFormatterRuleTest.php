@@ -28,6 +28,11 @@ final class DurationTextMustUseFormatterRuleTest extends RuleTestCase
             [self::unit('m'), 17],
             [self::unit('m left'), 22],
             [self::unit('min'), 27],
+            [self::CLOCK, 32],
+            [self::unit('h'), 40],
+            [self::unit('m'), 40],
+            [self::unit('mins'), 45],
+            [self::unit('min.'), 50],
         ]);
     }
 

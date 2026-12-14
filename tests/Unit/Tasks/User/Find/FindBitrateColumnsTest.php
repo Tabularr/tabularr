@@ -37,8 +37,8 @@ final class FindBitrateColumnsTest extends TestCase
     public static function columns(): iterable
     {
         $episodeColumns = [
-            'info: The file has a bitrate of 129 kb/s, a size of 1.00 MB, and a duration of 1 min.',
-            'verbose: Average:  565 kb/s       Average:  5.50 MB        Average:  30 mins        ',
+            'info: The file has a bitrate of 129 kb/s, a size of 1.00 MB, and a duration of 1 minute.',
+            'verbose: Average:  565 kb/s       Average:  5.50 MB        Average:  31m            ',
         ];
         yield 'episode bitrate and average' => [FindAbnormalEpisodeBitrate::class, $episodeColumns];
         yield 'episode size and average' => [FindAbnormalEpisodeSize::class, $episodeColumns];

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Utils;
 
+use App\Core\ScriptTaskApi;
+
 /**
  * The text of a span of time a person reads, in one named style for each kind of span, beside
  * {@see DateFormatter}, which writes the instants. JavaScript writes the same text through
@@ -12,6 +14,7 @@ namespace App\Core\Utils;
  * - {@see elapsed()} is how long a run or a stage took, as "45s", "3m 7s", or "1h 05m".
  * - {@see remaining()} is the rough time a run has left, as "~3m left".
  * - {@see runtime()} is the length of a movie or an episode, as "57m", "2h", or "1h 02m".
+ * - {@see exact()} is a file's length to the second, as the file's details show it, "1h 02m 3s".
  * - {@see position()} is a place in a media file as a player shows it, as "22:31" or "1:02:03".
  * - {@see styled()} is a media table column's own style for a span, such as the Duration column's
  *   HH:MM:SS, "01:02:03", or its minutes, "62.05 min".
@@ -21,7 +24,8 @@ namespace App\Core\Utils;
  * - {@see words()} is a duration in a sentence or a log line, as "1 minute 10 seconds", the one
  *   form every duration a scan shows or logs takes, so a person never reads "70 s" in one line
  *   and "2 min" in the next. {@see measuredWords()} and {@see waitingWords()} are its forms for a
- *   measured time and a wait.
+ *   measured time and a wait, and {@see offsetWords()} its form for how far a subtitle's lines
+ *   are off or moved.
  *
  * `PlaybackClock`, which script tasks call, writes its positions through this class.
  *
@@ -31,6 +35,7 @@ namespace App\Core\Utils;
  * format's own and is written where the format is, which `DurationTextMustUseFormatterRule`
  * names.
  */
+#[ScriptTaskApi('The one way the app words a span of time.')]
 final class DurationFormatter
 {
     /** How long something took, from whole seconds: "0s", "45s", "3m 7s", "1h 05m". */
@@ -45,6 +50,20 @@ final class DurationFormatter
         }
 
         return intdiv($seconds, 3600) . 'h ' . self::twoDigits(intdiv($seconds, 60) % 60) . 'm';
+    }
+
+    /** A file's exact length to the second, "45s", "31m 2s", or "1h 02m 3s", or an empty string for an unknown length or one under half a second. */
+    public static function exact(?float $seconds): string
+    {
+        $total = (int) round((float) $seconds);
+        if ($total <= 0) {
+            return '';
+        }
+        if ($total < 3600) {
+            return self::elapsed($total);
+        }
+
+        return intdiv($total, 3600) . 'h ' . self::twoDigits(intdiv($total, 60) % 60) . 'm ' . ($total % 60) . 's';
     }
 
     /** {@see elapsed()} from milliseconds, where a span under a second reads "<1s" rather than "0s". */
@@ -241,6 +260,24 @@ final class DurationFormatter
         $whole = max(0, (int) $seconds);
 
         return self::words($whole < 60 ? $whole : $whole - $whole % 60);
+    }
+
+    /**
+     * {@see words()} for how far a subtitle's lines are off or moved, whichever way: to a tenth of a
+     * second under a minute, as "1.4 seconds", because a sync that moves the lines by 1.4 seconds
+     * would otherwise read as 1, and in whole words from a minute on.
+     */
+    public static function offsetWords(int $ms): string
+    {
+        $tenths = (int) round(abs($ms) / 100);
+        if ($tenths >= 600) {
+            return self::words((int) round($tenths / 10));
+        }
+        if ($tenths === 10) {
+            return '1 second';
+        }
+
+        return ($tenths % 10 === 0 ? (string) intdiv($tenths, 10) : number_format($tenths / 10, 1)) . ' seconds';
     }
 
     private static function twoDigits(int $value): string

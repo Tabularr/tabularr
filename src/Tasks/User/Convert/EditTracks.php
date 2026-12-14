@@ -78,7 +78,7 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
     keepsNoCopy        : true,
     fileHistoryRestores: true,
     stagesOutput       : true,
-    description        : 'Audio, subtitle, and video tracks in MKV and MP4 files are reordered, removed, retagged, and given new flags.',
+    description        : 'Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags.',
     icon               : 'fa-sliders',
     category           : 'edit',
     changeVerb         : 'edited',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Facts;
 
 use App\Core\Models\ReaderMessage;
+use App\Core\Utils\ListWords;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
 use App\MediaProcessing\Subtitles\Analysis\Language\TextLanguageDetector;
 use App\MediaProcessing\Subtitles\Cleaning\CleanPreview;
@@ -12,6 +13,7 @@ use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 
 /**
  * Works out the {@see SubtitleContentFacts} of one subtitle's bytes, which is the one place the
@@ -42,9 +44,6 @@ use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
  */
 final readonly class SubtitleContentFactsReader
 {
-    /** The formats the cleaner works on, by the extension the clean preview takes. */
-    private const array CLEANED_AS = ['srt' => 'srt', 'ass' => 'ass', 'ssa' => 'ass'];
-
     private string $rulesKey;
 
     public function __construct(
@@ -120,11 +119,15 @@ final readonly class SubtitleContentFactsReader
      */
     private function cleanCount(string $text, string $extension): array
     {
-        $cleanedAs = self::CLEANED_AS[$extension] ?? null;
-        if ($cleanedAs === null) {
-            return [null, 'The cleaner works on SRT and ASS subtitles, so it was not run on this WebVTT subtitle.', [], [], []];
+        // The count follows the catalog, which Clean in Edit Subtitles and Clean Subtitle Files ask
+        // too, so a row never promises a clean that no Clean action runs on its subtitle.
+        $format = SubtitleFormat::fromExtension($extension);
+        if (!$format->canClean()) {
+            $cleaned = array_map(static fn(string $cleanable): string => SubtitleFormat::fromExtension($cleanable)->label(), SubtitleFormat::cleanableExtensions());
+
+            return [null, 'The cleaner works on ' . ListWords::joined($cleaned) . ' subtitles, so it was not run on this ' . $format->label() . ' subtitle.', [], [], []];
         }
-        $name = 'subtitle.' . $cleanedAs;
+        $name = 'subtitle.' . $extension;
         $ads = $this->cleanPreview->fromText($text, $name, SubtitleCleaningOptions::fromValues([...SubFixerTaskOptionsMapper::CLEANING_DEFAULTS, SubFixerTaskOptionsMapper::CLEANING_LANGUAGES_OPTION => []]));
         $all = $ads->isFailure() ? $ads : $this->cleanPreview->fromText($text, $name, new SubtitleCleaningOptions(languages: []));
         if ($ads->isFailure() || $all->isFailure()) {

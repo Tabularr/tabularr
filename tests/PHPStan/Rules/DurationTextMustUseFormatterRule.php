@@ -19,8 +19,14 @@ use PHPStan\Rules\RuleErrorBuilder;
  * Two forms are reported:
  *
  * - a string literal that holds a clock's `sprintf` pattern, such as `%d:%02d` or `%02d:%02d:%02d`,
- * - a concatenation that puts a unit, `h`, `m`, `s`, `min` or `hr`, or a time left such as
- *   `m left`, after arithmetic on 60 or 3600, or after `intdiv()`, `floor()` or `round()`.
+ *   or a unit's, such as `%dh %02dm`,
+ * - a concatenation that puts a unit, `h`, `m`, `s`, `min`, `hr`, or a word such as `mins` or
+ *   `seconds`, or a time left such as `m left`, after arithmetic on 60 or 3600, after `intdiv()`,
+ *   `floor()` or `round()`, or after a variable named for a unit of time, such as `$hours`, which
+ *   is how a span computed a line earlier reaches its text.
+ *
+ * A concatenation that starts with `-` or `+` is a modifier of SQLite's date functions, such as
+ * `'-' . $seconds . ' seconds'`, which SQLite reads, so it is not reported.
  *
  * A time a file format dictates, such as a subtitle cue's `00:01:02,345` or a chapter's
  * `00:01:02.000000000`, is that format's own, and its class is on {@see FILE_FORMATS} with the
@@ -50,9 +56,12 @@ final class DurationTextMustUseFormatterRule implements Rule
         'App\Scheduling\Models\ScheduleCadence' => 'A time of the day, 14:30, which is no span.',
     ];
 
-    private const string CLOCK_PATTERN = '/%0?\d*d:%02d/';
+    private const string CLOCK_PATTERN = '/%0?\d*d:%02d|%0?\d*d[hms]\b/';
 
-    private const string UNIT = '/^\s*(?:h|m|s|min|hr|[hms] left)\s*$/';
+    private const string UNIT = '/^\s*(?:h|m|s|min|mins|minutes?|hr|hrs|hours?|secs?|seconds?|[hms] left)\s*[.,;:)]?\s*$/';
+
+    /** The names of a variable that holds a count of one unit of time. */
+    private const string TIME_NAME = '/^(?:h|m|s|hours?|hrs?|minutes?|mins?|seconds?|secs?)$/i';
 
     public function getNodeType(): string
     {
@@ -71,7 +80,8 @@ final class DurationTextMustUseFormatterRule implements Rule
                 : [];
         }
 
-        if (!$node->right instanceof String_ || preg_match(self::UNIT, $node->right->value) !== 1 || !self::isTimeArithmetic($node->left)) {
+        if (!$node->right instanceof String_ || preg_match(self::UNIT, $node->right->value) !== 1 || self::isSqliteModifier($node)
+            || !(self::isTimeArithmetic($node->left) || self::isTimeNamed($node->left))) {
             return [];
         }
 
@@ -79,6 +89,30 @@ final class DurationTextMustUseFormatterRule implements Rule
             'A span is written by hand with the unit "%s". Use DurationFormatter, which writes each kind of span in its named style.',
             trim($node->right->value),
         ))];
+    }
+
+    /** Whether the part just before the unit is a variable named for a unit of time, such as `$minutes`. */
+    private static function isTimeNamed(Node\Expr $expr): bool
+    {
+        while ($expr instanceof BinaryOp\Concat) {
+            $expr = $expr->right;
+        }
+        if ($expr instanceof Node\Expr\Cast) {
+            $expr = $expr->expr;
+        }
+
+        return $expr instanceof Node\Expr\Variable && is_string($expr->name) && preg_match(self::TIME_NAME, $expr->name) === 1;
+    }
+
+    /** Whether the concatenation starts with `-` or `+`, as a modifier of SQLite's date functions does. */
+    private static function isSqliteModifier(BinaryOp\Concat $node): bool
+    {
+        $first = $node;
+        while ($first instanceof BinaryOp\Concat) {
+            $first = $first->left;
+        }
+
+        return $first instanceof String_ && in_array($first->value, ['-', '+'], true);
     }
 
     private static function isTimeArithmetic(Node\Expr $expr): bool

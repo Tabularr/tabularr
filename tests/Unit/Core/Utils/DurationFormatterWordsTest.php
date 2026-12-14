@@ -37,4 +37,23 @@ final class DurationFormatterWordsTest extends TestCase
         self::assertSame('1 minute', DurationFormatter::waitingWords(75.0));
         self::assertSame('3 minutes', DurationFormatter::waitingWords(239.0));
     }
+
+    /**
+     * How far a subtitle's lines are off or moved reads to a tenth of a second under a minute and in
+     * words after, whichever way it moved. The New Subtitles comparison and Sync to Audio both say
+     * it, and they read the same offset alike.
+     */
+    public function testAnOffsetReadsToATenthOfASecondUnderAMinute(): void
+    {
+        self::assertSame('0 seconds', DurationFormatter::offsetWords(0));
+        self::assertSame('0.1 seconds', DurationFormatter::offsetWords(140));
+        self::assertSame('1 second', DurationFormatter::offsetWords(950));
+        self::assertSame('1 second', DurationFormatter::offsetWords(-1000));
+        self::assertSame('1.5 seconds', DurationFormatter::offsetWords(1460));
+        self::assertSame('12 seconds', DurationFormatter::offsetWords(-12_000));
+        self::assertSame('59.9 seconds', DurationFormatter::offsetWords(59_940));
+        self::assertSame('1 minute', DurationFormatter::offsetWords(59_960));
+        self::assertSame('1 minute 1 second', DurationFormatter::offsetWords(61_400));
+        self::assertSame('1 hour 1 minute 1 second', DurationFormatter::offsetWords(3_661_000));
+    }
 }

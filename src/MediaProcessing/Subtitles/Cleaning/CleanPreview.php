@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Cleaning;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Subtitles\Cues\CueList;
@@ -193,7 +194,8 @@ final readonly class CleanPreview
     private static function trimmedReason(SubtitleCleanerLineData $data): string
     {
         $count = static fn(string $text): int => count(array_filter(explode("
-", str_replace("", '', $text)), static fn(string $row): bool => trim($row) !== ''));
+", str_replace("
+", '', $text)), static fn(string $row): bool => trim($row) !== ''));
         $removed = max(1, $count($data->getRemovedRows()));
         $kept = max(1, $count($data->getKeptText() ?? ''));
 
@@ -208,7 +210,7 @@ final readonly class CleanPreview
 
         return match (true) {
             $count === 1 => (str_starts_with($noun, 'ad') ? 'an ' : 'a ') . $noun,
-            default => ($words[$count] ?? (string) $count) . ' ' . $noun . 's',
+            default => ($words[$count] ?? (string) $count) . ' ' . CountFormatter::noun($count, $noun, $noun . 's'),
         };
     }
 }

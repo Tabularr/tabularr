@@ -15,9 +15,11 @@ use PHPStan\Rules\RuleErrorBuilder;
  * Flags a noun chosen by a count outside `CountFormatter`, which owns "1 file" and "3 files".
  *
  * A choice is a ternary whose condition compares a value with the integer 1, by `===`, `!==`,
- * `==`, `!=`, `>` or `<=`, on either side, and whose two branches are one noun's singular and
- * plural. The branches' literal text is compared after their common start and end are cut, so
- * `'file'` and `'files'`, `'' ` and `'s'`, `'1 entry'` and `$n . ' entries'`, and
+ * `==`, `!=`, `>` or `<=`, or with the integer 2, by `>=` or `<`, on either side, and whose two
+ * branches are one noun's singular and plural. The branches' literal text is compared after their
+ * common start and end are cut, with a computed part, such as a variable, standing as one unknown
+ * piece, so `'file'` and `'files'`, `'' ` and `'s'`, `'1 entry'` and `$n . ' entries'`,
+ * `'Copied 1 row.'` and `'Copied ' . $n . ' rows.'`, `$noun` and `$noun . 's'`, and
  * `'The subtitle file '` and `'The subtitle files '` are each a choice. A choice between two
  * values the code does not spell, such as `$count === 1 ? $one : $many`, is a private copy of
  * the formatter's own rule and is flagged too. Verbs and pronouns that follow a count, such as
@@ -84,15 +86,23 @@ final class CountNounMustUseFormatterRule implements Rule
         if (!$condition instanceof BinaryOp) {
             return null;
         }
+        $twoOnRight = $condition->right instanceof Node\Scalar\Int_ && $condition->right->value === 2;
+        $twoOnLeft = $condition->left instanceof Node\Scalar\Int_ && $condition->left->value === 2;
+        // `$n >= 2` and `$n < 2` are `$n > 1` and `$n <= 1` written another way, on either side.
+        $twoOrder = match (true) {
+            $twoOnRight && $condition instanceof BinaryOp\GreaterOrEqual, $twoOnLeft && $condition instanceof BinaryOp\SmallerOrEqual => 'many-first',
+            $twoOnRight && $condition instanceof BinaryOp\Smaller, $twoOnLeft && $condition instanceof BinaryOp\Greater => 'one-first',
+            default => null,
+        };
+        if ($twoOrder !== null) {
+            return self::isFlagCall($twoOnRight ? $condition->left : $condition->right) ? null : $twoOrder;
+        }
         $oneOnRight = $condition->right instanceof Node\Scalar\Int_ && $condition->right->value === 1;
         $oneOnLeft = $condition->left instanceof Node\Scalar\Int_ && $condition->left->value === 1;
         if (!$oneOnRight && !$oneOnLeft) {
             return null;
         }
-        // A call such as preg_match() or RowCast::int() that answers 1 is a flag, not a count.
-        $compared = $oneOnRight ? $condition->left : $condition->right;
-        if ($compared instanceof Node\Expr\StaticCall
-            || ($compared instanceof Node\Expr\FuncCall && !($compared->name instanceof Node\Name && in_array(strtolower(ltrim($compared->name->toString(), '\\')), ['count', 'intdiv', 'round'], true)))) {
+        if (self::isFlagCall($oneOnRight ? $condition->left : $condition->right)) {
             return null;
         }
 
@@ -103,6 +113,13 @@ final class CountNounMustUseFormatterRule implements Rule
             $condition instanceof BinaryOp\SmallerOrEqual => $oneOnRight ? 'one-first' : 'many-first',
             default => null,
         };
+    }
+
+    /** Whether the compared value is a call such as preg_match() or RowCast::int() that answers 1 as a flag, not a count. */
+    private static function isFlagCall(Node\Expr $compared): bool
+    {
+        return $compared instanceof Node\Expr\StaticCall
+            || ($compared instanceof Node\Expr\FuncCall && !($compared->name instanceof Node\Name && in_array(strtolower(ltrim($compared->name->toString(), '\\')), ['count', 'intdiv', 'round'], true)));
     }
 
     /**
@@ -121,11 +138,18 @@ final class CountNounMustUseFormatterRule implements Rule
         return is_string($name) && preg_match('/^(?:one|many|singular|plural|nouns?)$|Singular$|Plural$/i', $name) === 1;
     }
 
-    /** The branch's literal text with a NUL for each part the code computes, or null for a branch with no literal. */
+    /**
+     * The branch's literal text with a NUL for each part the code computes, or null for a branch with
+     * no literal. A variable or a property alone is one computed part, so `$noun` against
+     * `$noun . 's'` compares as a noun and its plural.
+     */
     private static function text(Node\Expr $node): ?string
     {
         if ($node instanceof Node\Scalar\String_) {
             return $node->value;
+        }
+        if ($node instanceof Node\Expr\Variable || $node instanceof Node\Expr\PropertyFetch) {
+            return "\0";
         }
         if ($node instanceof BinaryOp\Concat) {
             $left = self::text($node->left) ?? "\0";
@@ -140,8 +164,9 @@ final class CountNounMustUseFormatterRule implements Rule
 
     private static function isPluralOf(string $singular, string $plural): bool
     {
-        // A literal 1 in the singular stands where the plural computes its count.
-        $singular = preg_replace('/^1(?= )/', "\0", $singular) ?? $singular;
+        // A literal 1 in the singular stands where the plural computes its count, at the start or
+        // after a space, as in "Copied 1 row".
+        $singular = preg_replace('/(?<=^|[ (])1(?= )/', "\0", $singular) ?? $singular;
         $prefix = 0;
         $limit = min(strlen($singular), strlen($plural));
         while ($prefix < $limit && $singular[$prefix] === $plural[$prefix]) {

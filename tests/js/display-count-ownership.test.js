@@ -24,11 +24,15 @@ function literalText(node) {
     }
     if (node.type === 'TemplateLiteral') {
         const text = node.quasis.map((quasi) => quasi.value.cooked).join('\0');
-        return text.replaceAll('\0', '') === '' ? null : text;
+        return text.replaceAll('\0', '') === '' && node.quasis.length === 1 ? null : text;
     }
     if (node.type === 'BinaryExpression' && node.operator === '+') {
         const text = (literalText(node.left) ?? '\0') + (literalText(node.right) ?? '\0');
         return text.replaceAll('\0', '') === '' ? null : text;
+    }
+    // A name alone is one computed part, so `noun` against `noun + "s"` compares as a noun and its plural.
+    if (node.type === 'Identifier' || (node.type === 'MemberExpression' && !node.computed)) {
+        return '\0';
     }
     return null;
 }
@@ -45,7 +49,8 @@ const IRREGULAR = {child: 'children', person: 'people', index: 'indexes', match:
  * @returns {string|null}
  */
 function pluralPair(singular, plural) {
-    const one = singular.replace(/^1(?= )/, '\0');
+    // A literal 1 stands where the plural computes its count, at the start or after a space.
+    const one = singular.replace(/(?<=^|[ (])1(?= )/g, '\0');
     let prefix = 0;
     while (prefix < Math.min(one.length, plural.length) && one[prefix] === plural[prefix]) {
         prefix++;
@@ -79,6 +84,15 @@ function pluralPair(singular, plural) {
 function branchOrder(test) {
     if (test.type !== 'BinaryExpression') {
         return null;
+    }
+    // `n >= 2` and `n < 2` are `n > 1` and `n <= 1` written another way, on either side.
+    const twoOnRight = test.right.type === 'Literal' && test.right.value === 2;
+    const twoOnLeft = test.left.type === 'Literal' && test.left.value === 2;
+    if ((twoOnRight && test.operator === '>=') || (twoOnLeft && test.operator === '<=')) {
+        return 'many-first';
+    }
+    if ((twoOnRight && test.operator === '<') || (twoOnLeft && test.operator === '>')) {
+        return 'one-first';
     }
     const oneOnRight = test.right.type === 'Literal' && test.right.value === 1;
     const oneOnLeft = test.left.type === 'Literal' && test.left.value === 1;
@@ -175,6 +189,11 @@ describe('display count ownership', () => {
         expect(countChoices('n === 1 ? "The subtitle file " : "The subtitle files "')).toEqual(['file|files']);
         expect(countChoices('n === 1 ? one : many')).toEqual(['one|many']);
         expect(countChoices('n === 1 ? path : label')).toEqual([]);
+        expect(countChoices('n === 1 ? "Copied 1 row as text." : `Copied ${n} rows as text.`')).toEqual(['row|rows']);
+        expect(countChoices('n === 1 ? noun : noun + "s"')).toEqual(['|s']);
+        expect(countChoices('n === 1 ? noun : `${noun}s`')).toEqual(['|s']);
+        expect(countChoices('n >= 2 ? "files" : "file"')).toEqual(['file|files']);
+        expect(countChoices('2 > n ? "file" : "files"')).toEqual(['file|files']);
     });
 
     it('keeps counts in count-formatter', () => {

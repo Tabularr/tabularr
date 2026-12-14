@@ -84,7 +84,9 @@ All notable changes to this project are documented here. The format follows
   as "1h 05m", as the Task Monitor already did. A position in a file that Check Browser Stream
   Skips, Check Keyframe Gaps, or the subtitle preview names reads as a player shows it, "0:21"
   rather than "0:00:21", and the runtime in a chat notification reads "1h 35m" rather than
-  "95 min".
+  "95 min". The length of a file in its details reads "1h 02m 3s", the time a task run took at
+  the end of its log reads "2m 5s" rather than "2.08 mins", and how far Sync to Audio moves the
+  lines reads as New Subtitles says it, "1 minute" rather than "60 seconds".
 
 - **Tasks — A task does only what its name says unless you turn more on.** The option that does
   more sits in the Advanced section of the task's options and is off: Copy Flagged to Trash of
@@ -176,6 +178,14 @@ All notable changes to this project are documented here. The format follows
   Edit Tracks changes MKV and MP4 files only, and that an embedded track's video must be MKV or MP4,
   while Edit Tracks also changes M4V files and the other track tasks also rewrite M4V and MOV files.
   Each refusal now names the containers its task takes.
+
+- **Tasks — Edit Tracks' description names M4V files.** The Run Task list said Edit Tracks changes
+  MKV and MP4 files, while it also changes M4V files.
+
+- **Subtitles — A New Subtitles row promises a clean only where Clean runs.** An SSA subtitle's row
+  said how many advertisements Clean in Edit Subtitles removes, while Clean takes SRT and ASS
+  subtitles only, so it now says the cleaner was not run on the SSA subtitle, and a row that names
+  a format the cleaner does not take names the subtitle's own format rather than WebVTT.
 
 - **Library — A library scan removes the files an upload left when Tabularr stopped during it.**
   An upload writes each file into the hidden `.tmp` folder of the destination first, and when the

@@ -100,6 +100,17 @@ final class DurationFormatterTest extends TestCase
         self::assertSame('1h 02m', DurationFormatter::runtime(3720.0));
     }
 
+    /** A file's exact length, to the second, as the file's details show it: the minutes after an hour have two digits. */
+    public function testExactKeepsTheSeconds(): void
+    {
+        self::assertSame('', DurationFormatter::exact(null));
+        self::assertSame('', DurationFormatter::exact(0.4));
+        self::assertSame('45s', DurationFormatter::exact(45.0));
+        self::assertSame('31m 2s', DurationFormatter::exact(1862.0));
+        self::assertSame('1h 02m 3s', DurationFormatter::exact(3723.0));
+        self::assertSame('2h 00m 0s', DurationFormatter::exact(7200.0));
+    }
+
     public function testColumnClockPadsTheHours(): void
     {
         self::assertSame('00:00:00', DurationFormatter::columnClock(-1));

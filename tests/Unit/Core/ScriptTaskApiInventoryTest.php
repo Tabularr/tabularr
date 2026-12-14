@@ -51,6 +51,7 @@ final class ScriptTaskApiInventoryTest extends TestCase
         \App\Core\Utils\Cast::class,
         \App\Core\Utils\CountFormatter::class,
         \App\Core\Utils\DisplayUtils::class,
+        \App\Core\Utils\DurationFormatter::class,
         \App\Core\Utils\LanguageMatcher::class,
         \App\Core\Utils\LanguageUtils::class,
         \App\Core\Utils\PathNormalizer::class,

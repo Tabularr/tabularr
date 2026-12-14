@@ -48,10 +48,10 @@ final class SpeechCheckWords
         return match ($check->kind()) {
             SpeechCheckKind::Waiting => 'Tabularr is reading the audio of the video.',
             SpeechCheckKind::InSync => 'The lines start with the speech in ' . $audio . '.',
-            SpeechCheckKind::Late => 'The lines start ' . self::long(abs($check->offsetMs())) . ' after the speech in ' . $audio . '.',
-            SpeechCheckKind::Early => 'The lines start ' . self::long(abs($check->offsetMs())) . ' before the speech in ' . $audio . '.',
+            SpeechCheckKind::Late => 'The lines start ' . DurationFormatter::offsetWords(abs($check->offsetMs())) . ' after the speech in ' . $audio . '.',
+            SpeechCheckKind::Early => 'The lines start ' . DurationFormatter::offsetWords(abs($check->offsetMs())) . ' before the speech in ' . $audio . '.',
             SpeechCheckKind::Speed => 'The subtitle was timed for a copy of this video at ' . (($check->speed()?->rates() ?? ['another'])[0]) . ' frames a second.',
-            SpeechCheckKind::Drift => 'The lines drift up to ' . self::long($check->driftMs()) . ' off the speech by the end of the video.',
+            SpeechCheckKind::Drift => 'The lines drift up to ' . DurationFormatter::offsetWords($check->driftMs()) . ' off the speech by the end of the video.',
             SpeechCheckKind::Cut => 'The subtitle has ' . CountFormatter::withNoun(count($check->removedLines), 'line', 'lines') . ' of a scene the video lacks.',
             SpeechCheckKind::Parts => 'The video was cut differently, so the lines need moving in ' . count($check->parts) . ' parts, each by its own amount.',
             SpeechCheckKind::Unclear => ($check->refusal === SpeechRefusal::PartsCross ? 'Tabularr found no sync it can trust, because ' : 'Tabularr found no place in the audio to move the lines to, because ')
@@ -115,10 +115,10 @@ final class SpeechCheckWords
         $takenOut ??= count($check->removedLines);
 
         return match ($check->kind()) {
-            SpeechCheckKind::Late, SpeechCheckKind::Early => 'Moves every line ' . self::long(abs($check->offsetMs())) . ($check->offsetMs() < 0 ? ' earlier.' : ' later.'),
+            SpeechCheckKind::Late, SpeechCheckKind::Early => 'Moves every line ' . DurationFormatter::offsetWords(abs($check->offsetMs())) . ($check->offsetMs() < 0 ? ' earlier.' : ' later.'),
             SpeechCheckKind::Speed => 'Changes the speed of every line from ' . implode(' to ', $check->speed()?->rates() ?? ['', '']) . ' frames a second'
-                . ($part !== null && abs($part->offsetMs) >= SpeechCheck::IN_SYNC_MS ? ' and moves it ' . self::long(abs($part->offsetMs)) . ($part->offsetMs < 0 ? ' earlier.' : ' later.') : '.'),
-            SpeechCheckKind::Drift => 'Stretches the lines, so the last one moves ' . self::long($check->driftMs()) . '.',
+                . ($part !== null && abs($part->offsetMs) >= SpeechCheck::IN_SYNC_MS ? ' and moves it ' . DurationFormatter::offsetWords(abs($part->offsetMs)) . ($part->offsetMs < 0 ? ' earlier.' : ' later.') : '.'),
+            SpeechCheckKind::Drift => 'Stretches the lines, so the last one moves ' . DurationFormatter::offsetWords($check->driftMs()) . '.',
             SpeechCheckKind::Cut => $takenOut === 0
                 ? 'Keeps the ' . CountFormatter::withNoun($placed, 'line', 'lines') . ' of a scene the video lacks, each after the line before it.'
                 : 'Takes out ' . CountFormatter::withNoun($takenOut, 'line', 'lines') . ' of a scene the video lacks.'
@@ -143,7 +143,7 @@ final class SpeechCheckWords
             $latest = max($latest, $part->offsetMs);
             $earliest = min($earliest, $part->offsetMs);
         }
-        $words = static fn(int $ms): string => abs($ms) < SpeechCheck::IN_SYNC_MS ? 'not moved' : self::long(abs($ms)) . ($ms < 0 ? ' earlier' : ' later');
+        $words = static fn(int $ms): string => abs($ms) < SpeechCheck::IN_SYNC_MS ? 'not moved' : DurationFormatter::offsetWords(abs($ms)) . ($ms < 0 ? ' earlier' : ' later');
 
         return 'Moves ' . CountFormatter::withNoun($moved, 'line', 'lines') . ' in ' . count($check->parts) . ' parts, from '
             . $words($latest) . ' to ' . $words($earliest) . '.'
@@ -200,28 +200,9 @@ final class SpeechCheckWords
         return $check->audioLanguage === '' ? 'the audio' : 'the ' . $check->audioLanguage . ' audio';
     }
 
-    /** A length as a sentence says it, such as "2.3 seconds" or "3 minutes 3 seconds". */
-    public static function long(int $ms): string
-    {
-        if ($ms < 60_000) {
-            $seconds = self::trimmed($ms / 1000);
-
-            return $seconds . ($seconds === '1' ? ' second' : ' seconds');
-        }
-        $minutes = intdiv((int) round($ms / 1000), 60);
-        $seconds = (int) round($ms / 1000) % 60;
-
-        return CountFormatter::withNoun($minutes, 'minute', 'minutes') . ($seconds === 0 ? '' : ' ' . CountFormatter::withNoun($seconds, 'second', 'seconds'));
-    }
-
     /** A share as a whole percent, such as "42%". */
     public static function percent(float $share): string
     {
         return (int) round($share * 100) . '%';
-    }
-
-    private static function trimmed(float $seconds): string
-    {
-        return rtrim(rtrim(sprintf('%.1f', $seconds), '0'), '.');
     }
 }

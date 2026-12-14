@@ -42,4 +42,24 @@ final class HandCountedNouns
     {
         return 1 === $n ? 'match' : 'matches';
     }
+
+    public function sentence(int $n): string
+    {
+        return $n === 1 ? 'Copied 1 row as text.' : 'Copied ' . $n . ' rows as text.';
+    }
+
+    public function variableNoun(int $n, string $noun): string
+    {
+        return $n === 1 ? $noun : $noun . 's';
+    }
+
+    public function atLeastTwo(int $n): string
+    {
+        return $n >= 2 ? 'files' : 'file';
+    }
+
+    public function underTwo(int $n): string
+    {
+        return 2 > $n ? 'file' : 'files';
+    }
 }

@@ -30,6 +30,10 @@ final class CountNounMustUseFormatterRuleTest extends RuleTestCase
             [self::literal('Country', 'Countries'), 33],
             [self::CALLER, 38],
             [self::literal('match', 'matches'), 43],
+            [self::literal('Copied 1 row as text.', 'Copied  rows as text.'), 48],
+            [self::literal('', 's'), 53],
+            [self::literal('file', 'files'), 58],
+            [self::literal('file', 'files'), 63],
         ]);
     }
 

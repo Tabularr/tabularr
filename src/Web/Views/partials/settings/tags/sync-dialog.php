@@ -73,7 +73,7 @@ $intervalName = static function (int $minutes): string {
         $minutes % 10080 === 0 => CountFormatter::withNoun((int) ($minutes / 10080), 'week', 'weeks'),
         $minutes % 1440 === 0 => CountFormatter::withNoun((int) ($minutes / 1440), 'day', 'days'),
         $minutes % 60 === 0 => CountFormatter::withNoun((int) ($minutes / 60), 'hour', 'hours'),
-        default => $minutes . ' minutes',
+        default => CountFormatter::withNoun($minutes, 'minute', 'minutes'),
     };
 };
 

@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Timing;
 
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 
 /**
  * A timing change of a subtitle as a list of parts, each a list of its lines whose times are
@@ -509,7 +510,7 @@ final readonly class SubtitleSyncChange
         $offsets = array_map(static fn(SubtitleSyncPart $part): int => $part->offsetMs, $this->parts);
         $earliest = min($offsets);
         $latest = max($offsets);
-        $words = [count($this->parts) === 1 ? 'In 1 part' : 'In ' . count($this->parts) . ' parts'];
+        $words = ['In ' . CountFormatter::withNoun(count($this->parts), 'part', 'parts')];
         $words[] = $earliest === $latest
             ? self::offsetInWords($earliest)
             : 'from ' . self::offsetInWords($earliest) . ' to ' . self::offsetInWords($latest);

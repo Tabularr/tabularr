@@ -44,6 +44,7 @@ use App\Core\Database\SqliteFreeSpace;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 
@@ -954,7 +955,7 @@ class SchemaMigrator
         $this->state->markNotBackedUp($currentVersion, self::SCHEMA_VERSION, self::BACKUP_STEP_LABEL, $taken->getMessage())->log($this->resultHandler, __METHOD__);
         $this->refusal = 'Tabularr backs up the database before an update changes it, and the backup could not be made. '
             . $taken->getMessage() . ' Nothing was changed. Tabularr waits at the migration gate and tries the backup again '
-            . 'about every ' . intdiv(SettingsRegistry::MIGRATION_FAILED_RETRY_HOLD_SECONDS, 60) . ' minutes.';
+            . 'about every ' . DurationFormatter::words(SettingsRegistry::MIGRATION_FAILED_RETRY_HOLD_SECONDS) . '.';
 
         return null;
     }

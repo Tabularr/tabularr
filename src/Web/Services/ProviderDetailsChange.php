@@ -100,7 +100,7 @@ readonly class ProviderDetailsChange
 
         return sprintf(
             'Saving deletes %s of %s that %s keeps. A task deletes them while you go on working, and choosing Detailed again fills them in again in the background.',
-            $rows === 1 ? 'the 1 row' : 'the ' . CountFormatter::format($rows) . ' rows',
+            'the ' . CountFormatter::withNoun($rows, 'row', 'rows'),
             ListWords::joined($nouns),
             $connection->name,
         );

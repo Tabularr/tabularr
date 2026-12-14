@@ -5,9 +5,19 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaProcessing\Formats;
 
 use App\MediaProcessing\Formats\VideoContainers;
+use App\Tasks\Contracts\Task;
 use App\Tasks\SubtitleApply\SubtitleApplyGates;
+use App\Tasks\User\Audio\RemoveAudioTracks;
+use App\Tasks\User\Audio\RemoveNonEnglishAudio;
+use App\Tasks\User\Convert\EditTracks;
+use App\Tasks\User\Convert\RemoveImageTracks;
+use App\Tasks\User\Subtitles\AddBlankForcedSubtitleTracks;
+use App\Tasks\User\Subtitles\RemoveNonEnglishSubtitles;
+use App\Tasks\User\Subtitles\RemoveSubtitleTracks;
 use App\Web\Services\SubtitleManager\SubtitleActionRules;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 
 /**
  * The lists of {@see VideoContainers} and the text a person reads about them agree, so a refusal
@@ -30,6 +40,37 @@ final class VideoContainersTest extends TestCase
         self::assertStringContainsString(VideoContainers::named(VideoContainers::EDIT_TRACKS), SubtitleApplyGates::TRACK_EDIT_CONTAINER);
         self::assertStringContainsString(str_replace(', and ', ', or ', VideoContainers::named(VideoContainers::REWRITE_TRACKS)), SubtitleActionRules::CONTAINER_NOT_REWRITABLE);
         self::assertStringContainsString(str_replace(' and ', ' or ', VideoContainers::named(VideoContainers::EMBED_INTO)), SubtitleActionRules::EMBED_CONTAINER);
+    }
+
+    /**
+     * Each task that names the containers it takes in its description names its list, so the Run Task
+     * picker never tells a person a container the task refuses, or leaves out one it takes.
+     *
+     * @return iterable<string, array{class-string, list<string>}>
+     */
+    public static function describedTasks(): iterable
+    {
+        yield 'Edit Tracks' => [EditTracks::class, VideoContainers::EDIT_TRACKS];
+        yield 'Remove Audio Tracks' => [RemoveAudioTracks::class, VideoContainers::REWRITE_TRACKS];
+        yield 'Remove Audio in Other Languages' => [RemoveNonEnglishAudio::class, VideoContainers::REWRITE_TRACKS];
+        yield 'Remove Image Tracks' => [RemoveImageTracks::class, VideoContainers::REWRITE_TRACKS];
+        yield 'Remove Subtitles in Other Languages' => [RemoveNonEnglishSubtitles::class, VideoContainers::REWRITE_TRACKS];
+        yield 'Remove Subtitle Tracks' => [RemoveSubtitleTracks::class, VideoContainers::REWRITE_TRACKS];
+        yield 'Add Blank Forced Subtitle Tracks' => [AddBlankForcedSubtitleTracks::class, VideoContainers::BLANK_FORCED_INTO];
+    }
+
+    /**
+     * @param class-string $task
+     * @param list<string> $containers
+     */
+    #[DataProvider('describedTasks')]
+    public function testEachTaskDescriptionNamesItsList(string $task, array $containers): void
+    {
+        $attributes = (new ReflectionClass($task))->getAttributes(Task::class);
+        self::assertCount(1, $attributes);
+        $description = $attributes[0]->newInstance()->description;
+
+        self::assertStringContainsString(VideoContainers::named($containers) . ' files', $description);
     }
 
     /** Each list holds only what a feature checked on the tools does, and never two of one container. */

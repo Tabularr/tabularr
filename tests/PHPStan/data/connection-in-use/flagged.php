@@ -26,4 +26,14 @@ final class HandSpelledConnectionConditions
     {
         return "WHERE {$alias}.api_key != ''";
     }
+
+    public function notInUse(): string
+    {
+        return 'CASE WHEN :enabled = 1 AND (enabled = 0 OR deleted_at IS NOT NULL) THEN CURRENT_TIMESTAMP END';
+    }
+
+    public function inUseNotZero(): string
+    {
+        return 'WHERE c.enabled <> 0 AND c.deleted_at IS NULL';
+    }
 }

@@ -30,7 +30,6 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Checks\SubtitleRewrite;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
-use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Timing\DialogueCues;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
@@ -470,7 +469,7 @@ class SubtitleManagerRequestRunner
         if ($offsetMs === null || $speed === null) {
             return $service . '\'s sync changed the subtitle\'s timing. Compare shows how.';
         }
-        $moved = abs($offsetMs) < SubtitleSyncShift::UNNOTICED_MS ? '' : 'moved it ' . SubtitleComparison::seconds($offsetMs) . ($offsetMs > 0 ? ' later' : ' earlier');
+        $moved = abs($offsetMs) < SubtitleSyncShift::UNNOTICED_MS ? '' : 'moved it ' . DurationFormatter::offsetWords($offsetMs) . ($offsetMs > 0 ? ' later' : ' earlier');
         $sped = $speed === SubtitleSpeed::None ? '' : 'changed its speed from ' . $speed->label() . ' frames a second';
 
         return match (true) {

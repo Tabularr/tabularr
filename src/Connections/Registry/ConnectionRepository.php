@@ -649,10 +649,11 @@ final class ConnectionRepository
                 }
             }
             $updateResult = $this->sqliteStatementRunner->execute(
+                /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
                 'UPDATE connections SET name = :name, type = :type, enabled = :enabled, address = :address,
                      port = :port, ssl = :ssl, base_url = :base_url, api_key = :api_key, web_url = :web_url,
                      properties_json = CASE WHEN json_valid(properties_json) THEN json_remove(properties_json, :missing_path) ELSE properties_json END,
-                     episodes_unread_since = CASE WHEN :enabled = 1 AND (enabled = 0 OR deleted_at IS NOT NULL) THEN CURRENT_TIMESTAMP ELSE episodes_unread_since END,
+                     episodes_unread_since = CASE WHEN :enabled = 1 AND NOT ' . ConnectionInUseSql::row('connections') . ' THEN CURRENT_TIMESTAMP ELSE episodes_unread_since END,
                      deleted_at = NULL, updated_at = CURRENT_TIMESTAMP
                  WHERE id = :id',
                 [

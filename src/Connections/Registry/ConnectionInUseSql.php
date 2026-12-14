@@ -199,7 +199,7 @@ final class ConnectionInUseSql
     {
         return '(SELECT _cpr.id AS connection_id, _cpr.type AS type, ' . self::providerTypeRank('_cpr.type', '_cpl.v') . ' AS type_rank'
             . " FROM connections _cpr CROSS JOIN (SELECT IFNULL((SELECT _cps.setting_value FROM app_settings _cps WHERE _cps.setting_key = '"
-            . self::PRECEDENCE_KEY . "'), '') AS v) _cpl WHERE _cpr.enabled = 1 AND _cpr.deleted_at IS NULL)";
+            . self::PRECEDENCE_KEY . "'), '') AS v) _cpl WHERE " . self::row('_cpr') . ')';
     }
 
     /**

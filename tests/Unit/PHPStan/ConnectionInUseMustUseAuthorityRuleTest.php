@@ -29,6 +29,8 @@ final class ConnectionInUseMustUseAuthorityRuleTest extends RuleTestCase
             [self::IN_USE, 17],
             [self::CAN_BE_ASKED, 22],
             [self::CAN_BE_ASKED, 27],
+            [self::IN_USE, 32],
+            [self::IN_USE, 37],
         ]);
     }
 

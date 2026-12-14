@@ -7,6 +7,7 @@ namespace App\Web\Presenters;
 use App\Core\Utils\BitrateFormatter;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Library\Rename\ArrMediaInfoFormatter;
 use App\MediaInfo\Models\MediaInfoAudio;
@@ -83,7 +84,7 @@ final readonly class MediaDetailFilePanels
         $containerRows = self::rows([
             ['label' => 'Format', 'value' => self::containerFormat($general?->format, $general?->formatVersion)],
             ['label' => 'Tracks', 'value' => self::trackCounts($general?->videoCount, $general?->audioCount, $general?->textCount)],
-            ['label' => 'Duration', 'value' => self::exactDuration($general?->duration)],
+            ['label' => 'Duration', 'value' => DurationFormatter::exact($general?->duration)],
             ['label' => 'Title', 'value' => trim((string) $general?->title)],
             ['label' => 'Muxed with', 'value' => self::application($general?->encodedApplication)],
             ['label' => 'Muxing library', 'value' => trim((string) $general?->encodedLibrary)],
@@ -286,19 +287,6 @@ final readonly class MediaDetailFilePanels
         return BitrateFormatter::format($bitsPerSecond);
     }
 
-    /** `1h 2m 3s`, `31m 2s` or `45s`. */
-    private static function exactDuration(?float $seconds): string
-    {
-        $total = (int) round((float) $seconds);
-        if ($total <= 0) {
-            return '';
-        }
-        $hours = intdiv($total, 3600);
-        $minutes = intdiv($total % 3600, 60);
-        $secs = $total % 60;
-
-        return trim(($hours > 0 ? $hours . 'h ' : '') . ($hours > 0 || $minutes > 0 ? $minutes . 'm ' : '') . $secs . 's');
-    }
 
     private static function containerFormat(?string $format, ?string $version): string
     {

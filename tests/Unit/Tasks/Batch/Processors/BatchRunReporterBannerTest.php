@@ -181,19 +181,18 @@ final class BatchRunReporterBannerTest extends TestCase
     // Elapsed time
 
     /**
- * The elapsed figure is a real duration in the unit that fits it. It is the only
- * number in the summary that is not a count, and reading "0.02 secs" on a run that
- * took an hour would hide the very thing it exists to show.
+ * The elapsed figure is how long the run took, in the style DurationFormatter gives every
+ * elapsed time. It is the only number in the summary that is not a count, and reading
+ * "1s" on a run that took an hour would hide the very thing it exists to show.
  *
  * @return iterable<string, array{float, string}>
  */
     public static function elapsedUnits(): iterable
     {
-        // Values chosen so the rounded figure has decimals: an exact 2.0 cannot tell
-        // round() from floor() or ceil().
-        yield 'under a minute' => [1.5, '/\(1\.\d+ secs\)$/'];
-        yield 'minutes' => [125.0, '/\(2\.08 mins\)$/'];
-        yield 'hours' => [7500.0, '/\(2\.08 hours\)$/'];
+        yield 'under a second' => [0.4, '/\(<1s\)$/'];
+        yield 'under a minute' => [1.5, '/\(1s\)$/'];
+        yield 'minutes' => [125.0, '/\(2m 5s\)$/'];
+        yield 'hours' => [7500.0, '/\(2h 05m\)$/'];
     }
 
     #[DataProvider('elapsedUnits')]
@@ -217,7 +216,7 @@ final class BatchRunReporterBannerTest extends TestCase
         $reporter->displayScriptEnd((hrtime(true) / 1_000_000_000) - 63.0);
 
         self::assertMatchesRegularExpression(
-            '/\(1\.05 mins\)$/',
+            '/\(1m 3s\)$/',
             trim($this->capture->flushJobLogBuffer() ?? ''),
         );
     }
