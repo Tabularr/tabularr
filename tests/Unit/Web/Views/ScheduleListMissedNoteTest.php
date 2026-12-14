@@ -359,6 +359,7 @@ final class ScheduleListMissedNoteTest extends TestCase
      * @param array<int, string> $skipNotes
      * @param array<int, string> $offNotes
      * @param array<string, string> $taskLabels
+     * @param array<int, string> $needNotes
      */
     private function render(
         Schedule $schedule,
