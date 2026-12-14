@@ -1313,13 +1313,21 @@ notification event `NotificationEventType::connectionNeed()`.
 
 While the need is not met, the work is unavailable, not broken. The page that offers it shows
 `ProviderAvailability::unmetSentence()`, such as "Needs a media manager or media server", once,
-where the work lives, and offers no control that would do nothing. The work does not run, and a
+where the work lives, and offers no control that would do nothing or fail, such as a schedule's
+Run Now. A connection that would meet the need but holds no API key is named in its place, as Run
+Task names it, because the need's sentence would tell a person who has the connection that they
+have none. A page that says it follows `connections-changed`, which every save of the connections
+announces, so it changes in every open tab. The work does not run, and a
 schedule of it is passed over with no log line, so it starts on its own once a connection is
 added. With only metadata providers connected, Setup names them where it would speak of a
 person's apps.
 
-- No string in `App\` or in a view template says by hand what connection a piece of work needs.
-  Enforced: `ConnectionNeedMustUseAuthorityRule`.
+- No string in `App\` or in a view template says by hand what connection a piece of work needs,
+  whether written whole, joined from pieces whose values PHPStan knows, or made by `sprintf()`.
+  Enforced: `ConnectionNeedMustUseAuthorityRule`, which cannot read a piece known only at run
+  time, such as `'Needs a ' . $role`. No script says it either, which
+  `ConnectionNeedsAreReadFromOneAnswerTest` checks, because the rule reads only PHP. A website
+  page may quote the sentence, because it describes what the app shows.
 - `ConnectionNeedsAreReadFromOneAnswerTest` checks that each surface that offers such work reads
   `ProviderAvailability` for it.
 

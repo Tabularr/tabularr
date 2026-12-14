@@ -140,7 +140,7 @@ For each due schedule, `fireDue()` asks in order, and the first that answers dec
 
 | Check | Result |
 |---|---|
-| The schedule's task needs a connection that no usable connection serves, which `UnschedulableTaskSchedules::connectionReason()` reads from `ProviderAvailability` | The occurrence is skipped with no log line, `next_due_at` advances, the schedule stays on, and its row says what it needs, such as "Needs a media manager or media server" |
+| The schedule's task needs a connection that no usable connection serves, which `UnschedulableTaskSchedules::connectionReason()` reads from `ProviderAvailability` | The occurrence is skipped with no log line, `next_due_at` advances, the schedule stays on, and its row says what it needs, such as "Needs a media manager or media server", or names a connection that lacks its API key. The row's menu offers no Run Now, because a run would only be refused for the same need, and the list reads itself again on `connections-changed`, which every save of the connections announces, so the row shows its next run once a connection is added in any tab |
 | The first preset, or the schedule's own options over it, sets an option its task's `ScheduleOptionGuard` refuses | The occurrence is skipped, `next_due_at` advances, and the row names the option |
 | `ScanScheduleSkips` gives a reason | The occurrence is skipped, and `next_due_at` advances |
 | `TitleTagSyncScheduleSkips` gives a reason | The occurrence is skipped, and `next_due_at` advances |

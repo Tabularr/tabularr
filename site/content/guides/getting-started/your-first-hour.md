@@ -221,7 +221,7 @@ TVDB and TMDB give each movie and series a number of their own, its ID. Sonarr k
 
 ## Run the first scan
 
-The First Scan step says how much the scan will cover before it starts: how many libraries have never been scanned, and roughly how many files they hold. That count comes from Plex, Jellyfin, and Emby, which already know their totals, and the step names each server it asked. A folder no media server holds shows as not counted. With no media server, the step counts the files in the folders, as the *Libraries* step did. There is no time estimate, because that depends on your disks and nothing has been read yet.
+The First Scan step says how much the scan will cover before it starts: how many libraries have never been scanned, and roughly how many files they hold. That count comes from Plex, Jellyfin, and Emby, which already know their totals, and the step names each server it asked. A folder no media server holds shows as not counted. With no media server, the step counts the files in the folders, as the *Libraries* step did, and takes no longer than that step takes for one folder, so on a slow network share it says how many folders it did not reach. There is no time estimate, because that depends on your disks and nothing has been read yet.
 
 <!-- fold Why does the count come from a media server? -->
 
