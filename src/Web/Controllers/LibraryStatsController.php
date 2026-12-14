@@ -19,6 +19,9 @@ use App\Library\Libraries\LibraryRepository;
 use App\Library\Models\ArtworkKind;
 use App\Library\Statistics\LibraryStatisticsCalculator;
 use App\Library\Statistics\LibraryStatisticsService;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\RequiredProviders;
+use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\Tasks\System\UpdateLibraryStatisticsTaskLauncher;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -49,6 +52,7 @@ final class LibraryStatsController
         private readonly Config                      $config,
         private readonly ProviderAvailability        $providerAvailability,
         private readonly TitleArtworkUrls            $titleArtworkUrls,
+        private readonly MetadataProviderTitlesRegistry $providerTitles,
     ) {}
 
     /**
@@ -188,9 +192,27 @@ final class LibraryStatsController
             // The Sources section keeps an aggregate row for a payload with no per-*arr
             // coverage, and this stops that row naming a provider the install does not have.
             'enabled_provider_services' => $this->providerAvailability->sourceKeys(),
+            'provider_required_kinds'   => $this->providerRequiredKinds(),
         ]);
 
         return Response::html($html);
+    }
+
+    /**
+     * The `media_titles.kind` values each metadata provider type is required for, read from the
+     * Movie Matching and Series Matching settings on every render, so a saved change to either
+     * shows in the Sources section without counting the library again.
+     *
+     * @return array<string, list<string>>
+     */
+    private function providerRequiredKinds(): array
+    {
+        $kinds = [];
+        foreach (RequiredProviders::fromConfig($this->config)->kindsByType($this->providerTitles, MetadataProviderColumnGroups::types()) as $type => $required) {
+            $kinds[$type] = array_map(static fn(MediaKind $kind): string => $kind->titleKind(), $required);
+        }
+
+        return $kinds;
     }
 
     /**

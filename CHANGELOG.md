@@ -77,6 +77,14 @@ All notable changes to this project are documented here. The format follows
   the albums keep the tags they have here, and the sync says that a read failed and reads the
   library again next time.
 
+- **UI — Explore Library's Sources section shows TMDB and TVDB.** Each metadata provider that is
+  turned on gets a row after the media servers, with the share of the movies and series it
+  matched, and clicking its count shows the ones it has not matched in the table. A row counts
+  only the kinds the Movie Matching and Series Matching settings require that provider for, so
+  with the defaults a Movies library shows TMDB and a Series library TVDB, the same titles the
+  Metadata Matches page asks about, and a saved change to either setting shows there at once. A
+  library with only TMDB and TVDB connected listed MediaInfo alone there.
+
 ### Changed
 
 - **UI — A time past an hour reads the same everywhere.** The Task Dashboard, a running task's

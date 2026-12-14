@@ -184,19 +184,22 @@ final class LibraryStatsFilterLinks
      * row shows the titles the tooltip counted, at file grain, because the media table is
      * file-grained.
      *
-     * `$kind` narrows the row to one canonical `media_titles.kind`, which is what a Servarr
-     * row needs. Sonarr owns series and nothing else, so its coverage is counted over
-     * series alone and the link says so too. A media server holds the whole library and
-     * passes null.
+     * `$kind` narrows the row to the canonical `media_titles.kind` values given, which is what
+     * a Servarr row and a metadata provider row need. Sonarr owns series and nothing else, so
+     * its coverage is counted over series alone and the link says so too, and TMDB covers the
+     * movies and the series of a scope that holds albums as well. A media server holds the
+     * whole library and passes null.
      *
-     * @param string $source presence source, such as `mediamanager_title`, `plex_title` or `jellyfin_title`
+     * @param string $source presence source, such as `mediamanager_title`, `plex_title` or `themoviedb_title`
+     * @param string|list<string>|null $kind
      * @return list<array{source: string, field: string, operator: string, values: list<string>, connector?: string}>
      */
-    public static function coverageRules(string $source, bool $linked, ?string $kind = null): array
+    public static function coverageRules(string $source, bool $linked, string|array|null $kind = null): array
     {
+        $kinds = array_values(array_filter(is_array($kind) ? $kind : [$kind ?? ''], static fn(string $value): bool => $value !== ''));
         $rules = [];
-        if ($kind !== null && $kind !== '') {
-            $rules[] = ['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => [$kind]];
+        if ($kinds !== []) {
+            $rules[] = ['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => $kinds];
         }
         $rules[] = [
             'source'   => $source,

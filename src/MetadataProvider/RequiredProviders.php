@@ -57,6 +57,26 @@ final readonly class RequiredProviders
         return array_values(array_filter([MediaKind::Movie, MediaKind::Series], fn(MediaKind $kind): bool => $this->requires($kind, $scheme)));
     }
 
+    /**
+     * The kinds each provider type must be matched for, keyed by `connections.type`, read through
+     * the id scheme its title service stands on, so a type with no title service is needed for no
+     * kind. Metadata Matches asks about these kinds and Explore Library's Sources section counts
+     * them, so the two always agree on what a provider is needed for.
+     *
+     * @param list<string> $types
+     * @return array<string, list<MediaKind>>
+     */
+    public function kindsByType(MetadataProviderTitlesRegistry $registry, array $types): array
+    {
+        $kinds = [];
+        foreach ($types as $type) {
+            $scheme = $registry->forType($type)?->idScheme();
+            $kinds[$type] = $scheme === null ? [] : $this->kindsRequiring($scheme);
+        }
+
+        return $kinds;
+    }
+
     /** @return list<ExternalIdScheme> */
     private static function schemesOf(string $value, string $key): array
     {

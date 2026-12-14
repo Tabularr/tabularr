@@ -42,11 +42,10 @@ class LibraryStatisticsCache
     /**
      * The shape of a stored payload. A payload of another version is a miss for both reads, so a
      * change to what a payload holds is bumped here and every library's statistics are computed
-     * again. It is 11 since the backdrop's candidates are every title a source holds artwork for,
-     * which the web tier narrows through \App\Web\Services\TitleArtworkUrls, because a payload of
-     * 10 left out each title only a metadata provider holds a wide image for.
+     * again. It is 12 since a payload counts how many titles each metadata provider matched, which
+     * the Sources section of Explore Library shows, because a payload of 11 holds no such count.
      */
-    private const int PAYLOAD_VERSION = 11;
+    private const int PAYLOAD_VERSION = 12;
 
     /**
      * Set on a stored payload by {@see markAllStale()}. {@see load()} treats it as a miss
