@@ -26,6 +26,9 @@ final class ConnectionNeedMustUseAuthorityRuleTest extends RuleTestCase
             [self::SPELLED, 11],
             [self::SPELLED, 16],
             [self::SPELLED, 21],
+            [self::SPELLED, 26],
+            [self::SPELLED, 32],
+            [self::SPELLED, 37],
         ]);
     }
 

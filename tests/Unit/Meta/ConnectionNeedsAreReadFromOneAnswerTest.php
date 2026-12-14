@@ -13,6 +13,9 @@ use App\Tasks\System\RecentChangesSyncSystemTask;
 use App\Web\Config\Feature;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use Tests\PHPStan\Rules\ConnectionNeedMustUseAuthorityRule;
 use Tests\Support\StubConnectionRegistry;
 
 /**
@@ -70,6 +73,29 @@ final class ConnectionNeedsAreReadFromOneAnswerTest extends TestCase
             self::assertStringContainsString($answer, $source, $file);
             self::assertDoesNotMatchRegularExpression('/ProviderAvailability|ConnectionRegistry|ConnectionRole::/', $source, $file . ' reads the connections itself.');
         }
+    }
+
+    /**
+     * A script never words a need either, because `ConnectionNeedMustUseAuthorityRule` reads only
+     * PHP, and a page that wrote "Needs a media server" in its script would decide by itself when
+     * to say it. A script shows the sentence the page gave it.
+     */
+    public function testNoScriptWordsANeed(): void
+    {
+        $found = [];
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(self::ROOT . '/web/assets/js', RecursiveDirectoryIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'js') {
+                continue;
+            }
+            foreach (file($file->getPathname()) ?: [] as $number => $line) {
+                if (preg_match(ConnectionNeedMustUseAuthorityRule::NEED, $line) === 1) {
+                    $found[] = str_replace('\\', '/', substr($file->getPathname(), strlen(self::ROOT) + 1)) . ':' . ($number + 1);
+                }
+            }
+        }
+
+        self::assertSame([], $found, 'A script words what a piece of work needs. Show the sentence the page gives it, from ProviderAvailability::unmetSentence().');
     }
 
     public function testEachPlaceDeclaresWhatItNeeds(): void
