@@ -704,7 +704,7 @@ final class TitleTagSends
             }
         }
 
-        return Result::successWithInt($written, sprintf('%s send(s) owed or let go of.', CountFormatter::format($written)), LogLevel::Debug);
+        return Result::successWithInt($written, sprintf('The comparison with each connection added or dropped %s that wait to be sent.', CountFormatter::withNoun($written, 'tag change', 'tag changes')), LogLevel::Debug);
     }
 
     /**

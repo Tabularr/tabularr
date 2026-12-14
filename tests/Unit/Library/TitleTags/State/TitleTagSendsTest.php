@@ -207,6 +207,15 @@ final class TitleTagSendsTest extends TitleTagStorageTest
     }
 
     /** A refused write answers a database failure. */
+    /** The comparison's line in the run log says what it changed in words a person reads. */
+    public function testTheComparisonSaysHowManyChangesThatWaitItAddedOrDropped(): void
+    {
+        $owed = $this->sends->oweAll();
+
+        self::assertTrue($owed->isSuccess(), $owed->getMessage());
+        self::assertMatchesRegularExpression('/^The comparison with each connection added or dropped [0-9,]+ tag changes? that wait to be sent\.$/', $owed->getMessage());
+    }
+
     public function testARefusedWriteReturnsADatabaseFailure(): void
     {
         $this->refuseWrite('tag_mapping_titles', 'UPDATE');
