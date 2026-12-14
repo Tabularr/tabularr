@@ -89,6 +89,26 @@ final class TitleTagReadRuleTest extends TitleTagStateDatabaseTest
         self::assertSame([2], $this->on(31), 'nothing held by a new item removes nothing');
     }
 
+    /**
+     * The first line of the table: an answer whose items hold what a send asked for confirms the
+     * send, even for an item no read answered before, as Unlink and Clear sends to items the
+     * update left unread.
+     */
+    public function testASendToAnItemNoReadAnsweredBeforeIsConfirmedByItsAnswer(): void
+    {
+        $this->tag(3, [self::SONARR]);
+        $this->holds(self::SONARR, 40, [3]);
+        self::assertSucceeded($this->sends->oweRemovals(403, [40]));
+        self::assertSame(['remove', 'waiting'], $this->owed(self::SONARR, 40, 3));
+
+        $this->holds(self::SONARR, 40, []);
+        $this->read(self::SONARR, [40]);
+
+        self::assertSame([null, null], $this->owed(self::SONARR, 40, 3), 'the answer confirmed the removal');
+        self::assertSame(0, $this->confirmed(self::SONARR, 40, 3));
+        self::assertSame([], $this->on(40), 'a confirmed send is no change of the connection');
+    }
+
     public function testASendThatWaitsIsConfirmedWhenTheItemHoldsItAndIsNoChangeOtherwise(): void
     {
         $this->removeHere(10, 1);

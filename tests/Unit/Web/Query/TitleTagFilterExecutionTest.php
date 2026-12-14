@@ -55,7 +55,6 @@ final class TitleTagFilterExecutionTest extends TestCase
                 (media_title_id, tag_id, source_kind, source_key, changed_at)
              VALUES
                 (1, 10, 'person', '', '{$now}'),
-                (1, 10, 'rule', 'rule-1', '{$now}'),
                 (1, 20, 'person', '', '{$now}'),
                 (2, 10, 'person', '', '{$now}')",
         ));

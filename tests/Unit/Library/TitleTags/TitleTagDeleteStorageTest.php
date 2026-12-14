@@ -6,15 +6,14 @@ namespace Tests\Unit\Library\TitleTags;
 
 use App\Core\Models\ResultSubtype;
 use App\Core\Utils\ResultHandler;
-use App\Library\TitleTags\Remote\TitleTagPushDrainer;
 use App\Library\TitleTags\Sync\TagSkipRepository;
 use App\Library\TitleTags\TitleTagDeleteService;
 use App\Library\TitleTags\TitleTagRuleRepository;
 use App\MediaTable\Presets\UiPresetRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\RecordingRemoteTagGateway;
-use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\TitleTagStack;
 use Tests\Support\TitleTagStorageTest;
 
 /** Pins queued-tag deletion and rollback at each write boundary. */
@@ -28,8 +27,8 @@ final class TitleTagDeleteStorageTest extends TitleTagStorageTest
             VALUES ('tag_workspace', 'Tag workspace', '{\"tag_key\":\"tag-1\"}')");
     }
 
-    /** Deleting an attached tag clears its pending pushes before its links. */
-    public function testDeletingAnAttachedTagClearsItsPendingPushesBeforeItsLinks(): void
+    /** Deleting an attached tag forgets its owed sends before its links. */
+    public function testDeletingAnAttachedTagForgetsItsOwedSendsBeforeItsLinks(): void
     {
         $result = $this->fixture->deleter()->delete(1);
 
@@ -61,7 +60,7 @@ final class TitleTagDeleteStorageTest extends TitleTagStorageTest
         yield 'remember unlink' => ['linked', 'tag_remote_skips', 'INSERT'];
         yield 'former link' => ['linked', 'tag_former_links', 'INSERT'];
         yield 'linked assignments' => ['linked', 'media_title_tags', 'DELETE'];
-        yield 'pushes' => ['linked', 'tag_owed_pushes', 'DELETE'];
+        yield 'link records' => ['linked', 'tag_mapping_titles', 'DELETE'];
         yield 'mapping' => ['linked', 'tag_mappings', 'DELETE'];
         yield 'single tag rule' => ['linked', 'tag_definitions', 'DELETE'];
         yield 'shared rule' => ['sharedRule', 'tag_definition_tags', 'DELETE'];
@@ -78,7 +77,7 @@ final class TitleTagDeleteStorageTest extends TitleTagStorageTest
             $this->exec('INSERT INTO tag_definition_tags (definition_id, tag_id) VALUES (1, 2)');
         }
         if ($case === 'manual') {
-            $this->exec("UPDATE media_title_tags SET source_kind = 'manual', source_key = 'manual'");
+            $this->exec("UPDATE media_title_tags SET source_kind = 'person', source_key = ''");
         }
         $before = $this->snapshot();
         $this->refuseWrite($table, $operation);
@@ -93,16 +92,10 @@ final class TitleTagDeleteStorageTest extends TitleTagStorageTest
     public function testASuccessfulRemoteClearSendsRemovalsBeforeDeletingTheTag(): void
     {
         $gateway = new RecordingRemoteTagGateway();
-        $drainer = RemoteTagPushFixture::drainer(
-            $this->main,
-            $this->logger,
-            $this->factory,
-            $this->transaction,
-            $this->owedPushes,
-            $gateway,
-            StubConnectionRegistry::withTypes('sonarr'),
-        );
-        $service = $this->deleter($drainer);
+        // Sonarr answers each series with no tags left, which confirms the removals.
+        $gateway->reportTagsByTitle = [10 => [], 11 => [], 12 => []];
+        $stack = new TitleTagStack($this->main, $this->logger, $this->factory, $this->transaction, $gateway, StubConnectionRegistry::withTypes('sonarr'));
+        $service = $this->deleter($stack);
 
         self::assertSame(1, self::assertSucceeded($service->delete(1, [1])));
         self::assertSame([
@@ -118,15 +111,15 @@ final class TitleTagDeleteStorageTest extends TitleTagStorageTest
     /** A refused remote-clear enqueue returns its database failure. */
     public function testARefusedRemoteClearReturnsADatabaseFailure(): void
     {
-        $this->refuseWrite('tag_owed_pushes', 'INSERT');
+        $this->refuseWrite('tag_mapping_titles', 'INSERT');
 
         $result = $this->fixture->deleter()->delete(1, [1]);
 
         self::assertSame([true, ResultSubtype::DatabaseFailure], [$result->isFailure(), $result->getSubtype()]);
     }
 
-    /** Builds deletion with the caller's fake remote drainer. */
-    private function deleter(TitleTagPushDrainer $drainer): TitleTagDeleteService
+    /** Builds deletion whose remote clear sends through the caller's stack. */
+    private function deleter(TitleTagStack $stack): TitleTagDeleteService
     {
         return new TitleTagDeleteService(
             $this->fixture->tagRepository,
@@ -134,8 +127,8 @@ final class TitleTagDeleteStorageTest extends TitleTagStorageTest
             new UiPresetRepository($this->main, $this->logger, new ResultHandler($this->logger), $this->factory),
             $this->fixture->integration,
             new TagSkipRepository($this->main, $this->logger, $this->factory),
-            $this->owedPushes,
-            $drainer,
+            $stack->remoteClear,
+            $stack->changes,
             $this->transaction,
         );
     }
@@ -144,7 +137,7 @@ final class TitleTagDeleteStorageTest extends TitleTagStorageTest
     private function snapshot(): array
     {
         $out = [];
-        foreach (['tags', 'tag_mappings', 'media_title_tags', 'tag_owed_pushes', 'tag_former_links',
+        foreach (['tags', 'tag_mappings', 'media_title_tags', 'title_tag_removals', 'tag_mapping_titles', 'runtime.title_tag_changes', 'tag_former_links',
             'tag_remote_skips', 'tag_definitions', 'tag_definition_tags', 'ui_presets'] as $table) {
             $out[$table] = $this->rows('SELECT * FROM ' . $table . ' ORDER BY rowid');
         }

@@ -62,11 +62,13 @@ final class TagEditorQueryTest extends TestCase
             (22, 'inbound', 3, '5', 'anime', 1, 1, '{$now}', '{$now}'),
             (23, 'inbound', 4, 'anime', 'Anime', 1, 1, '{$now}', '{$now}')");
         $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES
-            (10, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 21), ''), '{$now}'),
-            (11, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 21), ''), '{$now}'),
-            (11, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 20), ''), '{$now}'),
+            (10, 1, 'connection', '1', '{$now}'),
+            (11, 1, 'connection', '1', '{$now}'),
             (12, 1, 'person', '', '{$now}'),
             (13, 1, 'rule', '1', '{$now}')");
+        // Sonarr A was last read holding the tag on titles 10 and 11, Sonarr B on title 11.
+        $this->exec("INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, confirmed_at) VALUES
+            (21, 10, 1, '{$now}'), (21, 11, 1, '{$now}'), (20, 11, 1, '{$now}'), (22, 12, 0, '{$now}')");
     }
 
     protected function tearDown(): void
@@ -74,7 +76,7 @@ final class TagEditorQueryTest extends TestCase
         $this->db->close();
     }
 
-    public function testATagCarriesEachLinkWithTheTitlesItPulledAndItsSources(): void
+    public function testATagCarriesEachLinkWithTheTitlesItHolds(): void
     {
         $loaded = $this->query->tag(1);
 
@@ -83,8 +85,6 @@ final class TagEditorQueryTest extends TestCase
         self::assertInstanceOf(TagEditorTag::class, $editor);
         self::assertSame('Anime', $editor->tag->label);
         self::assertSame(4, $editor->titleCount);
-        self::assertSame(1, $editor->manualTitleCount);
-        self::assertSame(1, $editor->ruleTitleCount);
         self::assertSame(
             [['Plex', 'Anime', 0], ['Sonarr A', 'anime', 2], ['Sonarr B', 'anime', 1]],
             array_map(static fn(TagViewLink $link): array => [$link->connectionName, $link->remoteName, $link->titleCount], $editor->links),
@@ -124,7 +124,7 @@ final class TagEditorQueryTest extends TestCase
             $this->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
                 VALUES ({$id}, '{$label}', '{$label}', '/m/{$id}', 'series', '{$now}', '{$now}')");
             $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
-                VALUES ({$id}, 1, 'person', '', '{$now}'), ({$id}, 1, 'rule', '1', '{$now}')");
+                VALUES ({$id}, 1, 'person', '', '{$now}')");
         }
         $this->exec("INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (100, 101, '{$now}', '{$now}')");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, deleted_at, created_at) VALUES

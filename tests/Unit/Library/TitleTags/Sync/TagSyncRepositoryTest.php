@@ -122,8 +122,7 @@ final class TagSyncRepositoryTest extends TestCase
             VALUES (20, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 10), ''), '{$now}')");
         self::assertFalse($this->used(1, [10, 11]), 'what the gone links pulled does not count');
 
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
-            VALUES (20, 1, 'person', '', '{$now}')");
+        $this->exec("UPDATE media_title_tags SET source_kind = 'person', source_key = '' WHERE media_title_id = 20 AND tag_id = 1");
         self::assertTrue($this->used(1, [10, 11]));
 
         self::assertFalse($this->used(2, []));
