@@ -219,6 +219,7 @@ class MediaTitleOwedMergeRepository
         $owed = 0;
         foreach ($records->getValue() as $record) {
             $titles = $this->runner->fetchColumnList(
+                /* sql-identifier: connectionTitlesSql() is the constant's literal SQL around one placeholder */
                 self::connectionTitlesSql(),
                 [':connection_id' => [RowCast::int($record['connection_id'] ?? null), SQLITE3_INTEGER]],
                 'the titles of a connection turned on or off',

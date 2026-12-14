@@ -116,7 +116,7 @@ final class V330FileAddedDatesFromServersInUseTest extends TestCase
         }
         self::assertSame(
             preg_replace('/\s+/', ' ', CurrentSchema::CONNECTION_OWED_TITLE_MERGES_DDL),
-            preg_replace('/\s+/', ' ', 'CREATE TABLE IF NOT EXISTS ' . substr((string) $this->db->querySingle("SELECT sql FROM sqlite_master WHERE name = 'connection_owed_title_merges'"), strlen('CREATE TABLE '))),
+            preg_replace('/\s+/', ' ', 'CREATE TABLE IF NOT EXISTS ' . substr(RowCast::string($this->db->querySingle("SELECT sql FROM sqlite_master WHERE name = 'connection_owed_title_merges'")), strlen('CREATE TABLE '))),
             'The table where a save records a connection whose titles owe a merge is the one a fresh database has.',
         );
     }
