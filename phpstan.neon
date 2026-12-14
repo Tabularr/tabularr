@@ -1657,3 +1657,11 @@ services:
         class: Tests\PHPStan\Rules\EpisodeCodeMustUseAuthorityRule
         tags:
             - phpstan.rules.rule
+
+    -
+        # No hand-written list in src/ of the file types a feature takes outside VideoContainers and
+        # SubtitleFormat, apart from task defaults and the classes the rule names with their reasons.
+        # See CODING_STANDARDS.md "File types a feature takes".
+        class: Tests\PHPStan\Rules\FileFormatListMustUseCatalogRule
+        tags:
+            - phpstan.rules.rule

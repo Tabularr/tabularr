@@ -14,6 +14,7 @@ use App\Core\Process\CommandRunner;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\TempPathProvider;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\UnreadSource;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
@@ -26,7 +27,7 @@ use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
 class BlankForcedSubtitleInserter
 {
     /** MOV output from ffmpeg does not retain the forced subtitle disposition. */
-    public const array SUPPORTED_EXTENSIONS = ['mkv', 'mp4', 'm4v'];
+    public const array SUPPORTED_EXTENSIONS = VideoContainers::BLANK_FORCED_INTO;
 
     public function __construct(
         private readonly TempPathProvider $tempPaths,

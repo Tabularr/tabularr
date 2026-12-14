@@ -91,6 +91,7 @@ These rules hold for every change.
 - [The page stays where the person left it](#the-page-stays-where-the-person-left-it)
 - [Displaying dates & times — `DateFormatter` is the single authority](#displaying-dates--times--dateformatter-is-the-single-authority)
 - [Displaying spans of time — `DurationFormatter` is the single authority](#displaying-spans-of-time--durationformatter-is-the-single-authority)
+- [File types a feature takes — `VideoContainers` and `SubtitleFormat`](#file-types-a-feature-takes--videocontainers-and-subtitleformat)
 - [Episode codes — `EpisodeCode` is the single authority](#episode-codes--episodecode-is-the-single-authority)
 - [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
 - [Video resolutions — `VideoResolution` is the single authority](#video-resolutions--videoresolution-is-the-single-authority)
@@ -1193,6 +1194,30 @@ person compares, and "1h 4m" next to "1h 12m" misreads at a glance.
   class that writes one. Enforced: `DurationTextMustUseFormatterRule`, and in JavaScript
   `tests/js/duration-ownership.test.js`.
 - `DateFormatter` keeps the ages of instants, such as "5 minutes ago" and the compact "5h".
+
+---
+
+## File types a feature takes — `VideoContainers` and `SubtitleFormat`
+
+`App\MediaProcessing\Formats\VideoContainers` names the video containers each feature takes, one
+list per feature: Edit Tracks, a rewrite of the tracks, Embed Subtitles, a blank forced track,
+Extract Subtitles, and the preview. The capability methods of
+`App\MediaProcessing\Subtitles\Inventory\SubtitleFormat`, such as `canRetime()`, `canClean()`,
+`canEmbed()`, and `convertsTo()`, name the subtitle formats each feature reads. Every gate, every
+page's offer, and every refusal reads them, so a page offers a feature for exactly the files its
+task takes, and the browser reads the preview's lists from the page, which
+`PreviewableMedia::forBrowser()` writes.
+
+- A list says what Tabularr's own tool path does with the type, checked on real files with the
+  tools a feature runs. A type a tool handles that no feature offers yet is named on its list's
+  docblock, because offering it widens what a task does, which the owner decides.
+- A task's default, a value under `include_extensions` or `exclude_extensions` or a `DEFAULT_`
+  constant, is an option a person changes. It names a catalog list when it is one, and it never
+  widens what a task does by default.
+- No hand-written list in `src/` of containers with `mkv`, or of subtitle formats of two
+  families, outside the catalogs. A list of one family, such as the MP4 family that says which
+  muxer writes a file, answers another question. Enforced: `FileFormatListMustUseCatalogRule`,
+  whose `OTHER_QUESTIONS` names each class that keeps a list for another question.
 
 ---
 
@@ -3273,7 +3298,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (76 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (77 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3351,6 +3376,7 @@ other in both directions, plus the count above.
 | `RequestInputMustUseRequestJsonRule` | JSON read from a request is decoded only by `RequestJson`, under the limits of a request body, wherever the value is handed |
 | `TaskKeyMustNotBeSpelledRule` | No issued task key in a string in `src/` or `bin/` outside its `#[Task]`, system `TaskDefinition`, or media server descriptor, apart from the migration steps and the schema |
 | `ScanWorkStaysInsideItsPathsRule` | Scan code hands a media server, a media manager, a metadata provider, or the change feed only the scan's `ScanFence` or the `ScanPaths` it selected, never plain paths, and only scan code builds a fence over selected paths |
+| `FileFormatListMustUseCatalogRule` | No hand-written list in `src/` of the file types a feature takes outside `VideoContainers` and `SubtitleFormat`, apart from task defaults and the classes on its list |
 | `EpisodeCodeMustUseAuthorityRule` | No episode code built by hand in `src/` outside `EpisodeCode`, apart from `EpisodeParser`'s own lines |
 | `DurationTextMustUseFormatterRule` | No clock pattern or unit after time arithmetic in `src/` outside `DurationFormatter`, apart from the file formats on its list |
 | `CountNounMustUseFormatterRule` | No ternary in `src/` chooses a noun's singular or plural by a count of 1 outside `CountFormatter` |

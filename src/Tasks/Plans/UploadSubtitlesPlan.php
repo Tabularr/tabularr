@@ -9,6 +9,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 
 /** Validates the received subtitle entries the upload task installs. */
 final readonly class UploadSubtitlesPlan implements PlanInterface
@@ -101,13 +102,13 @@ final readonly class UploadSubtitlesPlan implements PlanInterface
         $stem = pathinfo($videoPath, PATHINFO_FILENAME);
         $extension = strtolower(pathinfo($targetName, PATHINFO_EXTENSION));
         if (UploadPlan::fileNameProblem($targetName, checkLength: false) !== '' || !str_starts_with($targetName, $stem . '.')
-            || !in_array($extension, ['srt', 'ass', 'ssa', 'vtt'], true)) {
+            || !in_array($extension, SubtitleFormat::textFileExtensions(), true)) {
             return self::refuse('A received subtitle has no valid destination name.');
         }
         if (!in_array($onConflict, ['skip', 'replace', 'keep_both'], true)) {
             return self::refuse('A received subtitle has no valid conflict choice.');
         }
-        if ($convertToSrt && ($extension !== 'srt' || !in_array(strtolower(pathinfo($sourceName, PATHINFO_EXTENSION)), ['ass', 'ssa', 'vtt'], true))) {
+        if ($convertToSrt && ($extension !== 'srt' || !SubtitleFormat::fromExtension(pathinfo($sourceName, PATHINFO_EXTENSION))->convertsToSrtOnUpload())) {
             return self::refuse('Only ASS, SSA, and VTT can convert to SRT during upload.');
         }
         if (!$convertToSrt && $extension !== strtolower(pathinfo($sourceName, PATHINFO_EXTENSION))) {

@@ -17,6 +17,7 @@ use App\Library\FileUse\FileUseCause;
 use App\MediaInfo\DetailedMediaInfoNeed;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
@@ -82,7 +83,7 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
     category           : 'edit',
     changeVerb         : 'edited',
     defaults           : [
-        'include_extensions'            => ['mkv', 'mp4', 'm4v'],
+        'include_extensions'            => VideoContainers::EDIT_TRACKS,
         'skip_processed'          => false,
     ],
     // `ask_connections_to_rescan` is a master option, declared in

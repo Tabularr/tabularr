@@ -11,6 +11,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Cues\CueListAdapter;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\LegacyEncoding;
 use App\MediaProcessing\Subtitles\Parsing\SubtitleParser;
 use App\MediaProcessing\Subtitles\SubtitleCleanerLineData;
@@ -43,7 +44,7 @@ final readonly class CleanPreview
         array $lineOverrides = [],
     ): Result {
         $options ??= new SubtitleCleaningOptions();
-        if (!in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), ['srt', 'ass'], true)) {
+        if (!SubtitleFormat::fromExtension(pathinfo($name, PATHINFO_EXTENSION))->canClean()) {
             return Result::invalidFileExtensionFailure('The subtitle must be an SRT or ASS file.');
         }
         if (strlen($text) <= 4) {
