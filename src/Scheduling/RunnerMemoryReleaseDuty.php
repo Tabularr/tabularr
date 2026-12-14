@@ -58,7 +58,7 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty
     /** Whether the idle release already ran since the runner was last busy. */
     private bool $releasedSinceBusy = false;
 
-    /** The newest job id the last look saw, so a job that came and went between looks counts. */
+    /** The newest job ID the last look saw, so a job that came and went between looks counts. */
     private ?int $seenJobId = null;
 
     /** The request time already answered, so an old request does not release again. */
@@ -142,7 +142,7 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty
     /**
      * Whether a job runs or waits, a job came and went since the last look, or a duty has work
      * in hand. A look comes every ten seconds and most scheduled system tasks end in under one,
-     * so the active count alone misses them, and the newest job id catches them. A count the
+     * so the active count alone misses them, and the newest job ID catches them. A count the
      * database did not answer counts as busy, because a release at the wrong moment costs more
      * than one late.
      */

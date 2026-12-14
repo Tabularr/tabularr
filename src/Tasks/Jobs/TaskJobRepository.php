@@ -973,7 +973,7 @@ class TaskJobRepository
     }
 
     /**
-     * The id of the newest job, or 0 when there is none, one seek of the primary key, so a
+     * The ID of the newest job, or 0 when there is none, one seek of the primary key, so a
      * caller looking every few seconds can tell that a job came and went between two looks.
      *
      * @return Result<int>
