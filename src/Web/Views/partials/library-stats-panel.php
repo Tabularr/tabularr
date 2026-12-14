@@ -289,10 +289,13 @@ foreach ($mediaServerCoverage as $serviceKey => $serviceCoverage) {
 }
 // A metadata provider joins while a connection of it is in use and the library holds a title
 // of a kind it covers, so a music library gets no provider row. Its share is of the movies and
-// the series it covers, and its link lists those it has not matched.
+// the series it covers, and its link lists those it has not matched. A provider Tabularr cannot
+// ask, such as one with no API key, gets no row either, because the media table says it is not
+// connected and its link would list no title.
 $providerRows = [];
 foreach ($metadataProviderCoverage as $providerType => $providerCoverage) {
-    if (!is_array($providerCoverage) || Cast::toInt($providerCoverage['total'] ?? 0) <= 0) {
+    if (!is_array($providerCoverage) || Cast::toInt($providerCoverage['total'] ?? 0) <= 0
+        || !in_array((string) $providerType, $enabledProviderServices, true)) {
         continue;
     }
     $providerKinds = Cast::toNonEmptyStringList($providerCoverage['kinds'] ?? []);
