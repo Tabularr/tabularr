@@ -293,7 +293,7 @@ final class LibraryStatisticsPayloadTest extends TestCase
         self::assertIsString($json);
         $payload = json_decode($json, true);
         self::assertIsArray($payload);
-        self::assertSame(10, $payload['_payload_version'] ?? null);
+        self::assertSame(11, $payload['_payload_version'] ?? null);
 
         $titleStats = $this->arrayAt($payload, 'title_stats');
         foreach (['kinds', 'statuses', 'certifications', 'original_languages', 'release_years', 'studios', 'genres'] as $key) {
