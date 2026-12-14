@@ -40,8 +40,11 @@ final readonly class SubtitleCleaningOptions
     /** Ads open the file, so a line starting this early begins one point suspicious. */
     public const float DEFAULT_OPENING_GRACE_SECONDS = 2.0;
 
-    /** English and untagged subtitles are cleaned by default. */
-    public const array DEFAULT_LANGUAGES = ['en', 'und'];
+    /**
+     * English and untagged subtitles are cleaned by default, and so are those tagged `enm`, Middle
+     * English, which some release writers tag English subtitles with and which `en` does not cover.
+     */
+    public const array DEFAULT_LANGUAGES = ['en', 'enm', 'und'];
 
     /** Every {@see CueTextCorrection} runs by default, which keeps the text the parser once produced. */
     public const bool DEFAULT_CORRECTION = true;

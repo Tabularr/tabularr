@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
-use App\Core\Database\Migration\Steps\V324TaskDefaultsMatchTheirNames;
+use App\Core\Database\Migration\Steps\V325TaskDefaultsMatchTheirNames;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Utils\RowCast;
 use App\Tasks\Contracts\Task;
@@ -18,11 +18,11 @@ use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
- * V324 keeps the extra work of every saved run of the seven tasks whose defaults turned off: a
+ * V325 keeps the extra work of every saved run of the seven tasks whose defaults turned off: a
  * preset or a stored run that leaves an option out takes the old default, a schedule or trigger
  * with no preset gets one, and a chosen value and another task stay.
  */
-final class V324TaskDefaultsMatchTheirNamesTest extends LibraryMutationDatabaseTest
+final class V325TaskDefaultsMatchTheirNamesTest extends LibraryMutationDatabaseTest
 {
     /** Check Actual Subtitle Language. */
     private const string CHECK = '1a61c5be';
@@ -100,14 +100,14 @@ final class V324TaskDefaultsMatchTheirNamesTest extends LibraryMutationDatabaseT
     {
         self::assertSame(
             ['languages' => ['en'], 'backup_to_trash' => true],
-            V324TaskDefaultsMatchTheirNames::options(self::CHECK, ['languages' => ['en']]),
+            V325TaskDefaultsMatchTheirNames::options(self::CHECK, ['languages' => ['en']]),
         );
         self::assertSame(
             ['clean_first' => false, 'remove_advertisements' => true],
-            V324TaskDefaultsMatchTheirNames::options(self::FIX, ['clean_first' => false]),
+            V325TaskDefaultsMatchTheirNames::options(self::FIX, ['clean_first' => false]),
             'A value the file holds stays.',
         );
-        self::assertSame(['keep_forced' => true], V324TaskDefaultsMatchTheirNames::options(self::OTHER, ['keep_forced' => true]));
+        self::assertSame(['keep_forced' => true], V325TaskDefaultsMatchTheirNames::options(self::OTHER, ['keep_forced' => true]));
     }
 
     public function testAScheduleOrTriggerWithNoPresetGetsOneThatHoldsTheOldDefaults(): void
@@ -147,7 +147,7 @@ final class V324TaskDefaultsMatchTheirNamesTest extends LibraryMutationDatabaseT
             array_column($made, 'description'),
             'The description names the options the preset turns on, whatever free name the preset took.',
         );
-        self::assertSame($made[0]['description'], V324TaskDefaultsMatchTheirNames::presetDescription($check));
+        self::assertSame($made[0]['description'], V325TaskDefaultsMatchTheirNames::presetDescription($check));
         self::assertSame(
             [['1', '4'], ['2', '1'], ['4', '3']],
             array_map(static fn(array $row): array => [RowCast::string($row['schedule_id'] ?? null), RowCast::string($row['preset_id'] ?? null)], $this->rows('SELECT schedule_id, preset_id FROM schedule_task_presets ORDER BY schedule_id')),
@@ -180,8 +180,8 @@ final class V324TaskDefaultsMatchTheirNamesTest extends LibraryMutationDatabaseT
                 self::assertFalse($task->defaults[$option], $task->label . ' leaves ' . $option . ' off by default now, so the step keeps it on for what was saved.');
             }
         }
-        self::assertSame($expected, V324TaskDefaultsMatchTheirNames::OLD_DEFAULTS);
-        self::assertSame(array_keys($expected), array_keys(V324TaskDefaultsMatchTheirNames::PRESET_NAMES));
+        self::assertSame($expected, V325TaskDefaultsMatchTheirNames::OLD_DEFAULTS);
+        self::assertSame(array_keys($expected), array_keys(V325TaskDefaultsMatchTheirNames::PRESET_NAMES));
     }
 
     private function taskOf(int $presetId): string
@@ -191,8 +191,8 @@ final class V324TaskDefaultsMatchTheirNamesTest extends LibraryMutationDatabaseT
 
     private function applyTwice(): void
     {
-        $step = new V324TaskDefaultsMatchTheirNames();
-        self::assertSame([324, true], [$step->targetVersion(), $step->describe() !== '']);
+        $step = new V325TaskDefaultsMatchTheirNames();
+        self::assertSame([325, true], [$step->targetVersion(), $step->describe() !== '']);
         foreach ([1, 2] as $_) {
             self::assertSucceeded($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger));
         }

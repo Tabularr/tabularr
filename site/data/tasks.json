@@ -3444,6 +3444,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Cleaning"
@@ -4086,6 +4087,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Cleaning",
@@ -5685,9 +5687,10 @@
                     "key": "languages_to_keep",
                     "label": "Audio Languages to Keep",
                     "type": "tag-input",
-                    "description": "Every audio track tagged with another language is removed. en covers every English track, en-US covers only US English, and a blank list means the default of en and mul.",
+                    "description": "Every audio track tagged with another language is removed. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own. A blank list means the default of en, enm, and mul.",
                     "default": [
                         "en",
+                        "enm",
                         "mul"
                     ]
                 },
@@ -6848,6 +6851,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Fix Cleaning",
@@ -8274,6 +8278,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ]
                 },
@@ -8833,9 +8838,10 @@
                     "key": "languages",
                     "label": "Track Languages to Convert",
                     "type": "tag-input",
-                    "description": "Only subtitle tracks in these languages are converted. en covers every English track, and en-US only US English.",
+                    "description": "Only subtitle tracks in these languages are converted. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own.",
                     "default": [
-                        "en"
+                        "en",
+                        "enm"
                     ],
                     "heading": "Tracks"
                 },
@@ -8882,6 +8888,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Cleaning",
@@ -9466,7 +9473,7 @@
                     "key": "languages_to_keep",
                     "label": "Audio Languages to Keep",
                     "type": "tag-input",
-                    "description": "Every other tagged language is removed. en covers every English track, and original is the title's original language.",
+                    "description": "Every other tagged language is removed. en covers every English track, and original is the title's original language. Some releases tag English tracks enm, Middle English, which en does not cover, so list enm on its own to keep them.",
                     "default": [],
                     "heading": "Languages"
                 },
@@ -9918,9 +9925,10 @@
                     "key": "languages",
                     "label": "Track Languages to Convert",
                     "type": "tag-input",
-                    "description": "Only subtitle tracks in these languages are converted. en covers every English track, and en-US only US English.",
+                    "description": "Only subtitle tracks in these languages are converted. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own.",
                     "default": [
-                        "en"
+                        "en",
+                        "enm"
                     ],
                     "heading": "Tracks"
                 },
@@ -9974,6 +9982,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Cleaning",
@@ -10312,9 +10321,10 @@
                     "key": "languages_to_keep",
                     "label": "Subtitle Languages to Keep",
                     "type": "tag-input",
-                    "description": "Every subtitle track tagged with another language is removed. en covers every English track, and en-US only US English.",
+                    "description": "Every subtitle track tagged with another language is removed. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own.",
                     "default": [
                         "en",
+                        "enm",
                         "mul"
                     ]
                 },
@@ -15222,9 +15232,10 @@
                     "key": "languages",
                     "label": "Track Languages to Trim",
                     "type": "tag-input",
-                    "description": "Only subtitle tracks in these languages are trimmed. en covers every English track, and en-US only US English.",
+                    "description": "Only subtitle tracks in these languages are trimmed. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own.",
                     "default": [
-                        "en"
+                        "en",
+                        "enm"
                     ],
                     "heading": "Tracks"
                 },
@@ -16676,6 +16687,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Tracks"
@@ -17356,6 +17368,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Cleaning",
@@ -18555,7 +18568,8 @@
                     "type": "tag-input",
                     "description": "Only tracks in these languages are extracted. Leave blank to extract all languages.",
                     "default": [
-                        "en"
+                        "en",
+                        "enm"
                     ],
                     "heading": "Tracks"
                 },
@@ -18653,6 +18667,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Cleaning"

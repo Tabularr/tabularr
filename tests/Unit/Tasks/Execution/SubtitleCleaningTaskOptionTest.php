@@ -87,7 +87,7 @@ final class SubtitleCleaningTaskOptionTest extends TestCase
 
     public function testTheLanguagesDefaultToEnglishAndUntaggedAndCanBeCleared(): void
     {
-        self::assertSame(['en', 'und'], SubtitleCleaningTaskOption::optionsFrom(self::runOptions([]))->languages);
+        self::assertSame(['en', 'enm', 'und'], SubtitleCleaningTaskOption::optionsFrom(self::runOptions([]))->languages);
         self::assertSame(['en', 'eng', 'und'], SubtitleCleaningTaskOption::optionsFrom(self::runOptions(['cleaning_languages' => ['en', 'eng', 'und']]))->languages);
         self::assertSame([], SubtitleCleaningTaskOption::optionsFrom(self::runOptions(['cleaning_languages' => []]))->languages);
     }

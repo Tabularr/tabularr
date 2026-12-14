@@ -567,12 +567,15 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
         };
     }
 
-    /** The name of the language a tag names, such as English for eng, or the tag itself when it names none Tabularr knows. */
+    /**
+     * The name of the language a tag names, such as English for eng and Middle English for enm, or
+     * the tag itself when it names none Tabularr knows.
+     */
     private function tagName(string $tag): string
     {
         $iso2 = $this->languageUtils->normalizeToIso2($tag);
 
-        return ($iso2 !== null ? $this->languageUtils->getNameFromIso2($iso2) : null) ?? $tag;
+        return ($iso2 !== null ? $this->languageUtils->getNameFromIso2($iso2) : null) ?? $this->languageUtils->unmappedLanguageName($tag) ?? $tag;
     }
 
     /**

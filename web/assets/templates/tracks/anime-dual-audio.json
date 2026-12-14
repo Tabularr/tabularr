@@ -32,7 +32,8 @@
             "by": "language",
             "values": [
               "ja",
-              "en"
+              "en",
+              "enm"
             ]
           }
         ]
@@ -57,7 +58,8 @@
           {
             "by": "language",
             "values": [
-              "en"
+              "en",
+              "enm"
             ]
           },
           {

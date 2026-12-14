@@ -92,6 +92,17 @@ final class SubtitleApplyGatesTest extends TestCase
         self::assertNull($this->clean(self::external('/tv/Show/Show - S01E04.srt'), ['cleaning_languages' => ['und']]));
     }
 
+    public function testAMiddleEnglishSubtitleIsCleanedByDefaultAndNamedWhenAListLeavesItOut(): void
+    {
+        $middleEnglish = self::external('/tv/Show/Show - S01E04.enm.srt');
+
+        self::assertNull($this->clean($middleEnglish));
+        self::assertSame(
+            'This subtitle is Middle English and its language is outside Subtitle Languages to Clean.',
+            $this->clean($middleEnglish, ['cleaning_languages' => ['en', 'und']]),
+        );
+    }
+
     public function testAFileTheTasksExtensionsExcludeIsRefusedWithTheList(): void
     {
         self::assertSame('Clean Subtitle Files works on SRT and ASS files.', $this->clean(self::external('/tv/Show/Show - S01E04.en.vtt', SubtitleFormat::WebVtt)));

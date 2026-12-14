@@ -42,7 +42,7 @@ use App\Web\ValueCatalogs\LanguageCatalog;
 final readonly class TrackTemplateCopyUpgrade
 {
     /** The version of {@see RetiredTrackTemplateForms} an install upgrades its copies to. */
-    public const int VERSION = 1;
+    public const int VERSION = 2;
 
     /** The version an install has upgraded its copies to, 0 before the first. */
     public const string SETTING_KEY = 'track_presets.template_copies_version';
@@ -163,7 +163,14 @@ final readonly class TrackTemplateCopyUpgrade
                         continue;
                     }
 
-                    return $this->write($preset, TrackTemplateLanguage::in($template, $code, $name));
+                    // A copy in another language can equal the present form already, as `en` and
+                    // `enm` both take that language, and it is then left as it is.
+                    $present = TrackTemplateLanguage::in($template, $code, $name);
+                    if (trim($present['description']) === $description && $this->comparable(Cast::toStringKeyedArray($present['config'])) === $stored) {
+                        return null;
+                    }
+
+                    return $this->write($preset, $present);
                 }
             }
         }

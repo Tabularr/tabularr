@@ -62,6 +62,27 @@ final class SubFixerRunnerTest extends TestCase
         return $result->getValue();
     }
 
+    /**
+     * Fix Subtitle Files fixes a staged copy whose name holds a unique segment where the language
+     * was, so the English OCR repairs follow the name of the subtitle the copy stands for: a German
+     * sidecar keeps its l', and a Middle English one, which some releases tag English subtitles
+     * with, takes them, whatever the text reads as.
+     */
+    public function testAStagedCopyTakesTheLanguageOfTheSubtitleItStandsFor(): void
+    {
+        $text = "1\n00:00:01,000 --> 00:00:04,000\nl'm going home now.\n\n2\n00:00:05,000 --> 00:00:08,000\nWhere is the station?\n";
+        $copy = $this->tempDir . '/Movie (2020).a1b2c3d4.srt';
+        file_put_contents($copy, $text);
+
+        $german = $this->runner->fixFile($copy, new SubFixerOptions(), null, $this->tempDir . '/Movie (2020).de.srt');
+        $middleEnglish = $this->runner->fixFile($copy, new SubFixerOptions(), null, $this->tempDir . '/Movie (2020).enm.srt');
+
+        self::assertTrue($german->isSuccess(), $german->getMessage());
+        self::assertTrue($middleEnglish->isSuccess(), $middleEnglish->getMessage());
+        self::assertStringContainsString("l'm going home", $german->getValue()->srtText);
+        self::assertStringContainsString("I'm going home", $middleEnglish->getValue()->srtText);
+    }
+
     /** The preview's front door fixes the same bytes the task's does, without the file. */
     public function testFixTextMatchesFixFileOnEveryFixture(): void
     {

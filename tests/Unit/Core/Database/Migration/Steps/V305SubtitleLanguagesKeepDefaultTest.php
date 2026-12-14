@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\Migration\Steps\V305SubtitleLanguagesKeepDefault;
+use App\Core\Database\Migration\Steps\V324EnglishDefaultsKeepEnm;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Tasks\User\Subtitles\RemoveNonEnglishSubtitles;
 use Tests\Support\LibraryMutationDatabaseTest;
@@ -85,10 +86,14 @@ final class V305SubtitleLanguagesKeepDefaultTest extends LibraryMutationDatabase
         self::assertSame($handEdited, $this->rows('SELECT options_json FROM jobs')[0]['options_json']);
     }
 
-    /** The step's new list is the task's own default, so the step moves a stored list to what a new run takes. */
+    /**
+     * The step's new list is the one schema step 324 reads as its old default, and 324 writes the
+     * task's own default, so a stored list moves to what a new run takes.
+     */
     public function testTheStepsNewDefaultIsTheTasks(): void
     {
-        self::assertSame(RemoveNonEnglishSubtitles::DEFAULT_LANGUAGES_TO_KEEP, V305SubtitleLanguagesKeepDefault::NEW_DEFAULT);
+        self::assertSame(V305SubtitleLanguagesKeepDefault::NEW_DEFAULT, V324EnglishDefaultsKeepEnm::DEFAULT_LISTS[self::TASK]['languages_to_keep']['old'], 'Schema step 324 moves the list this step wrote.');
+        self::assertSame(RemoveNonEnglishSubtitles::DEFAULT_LANGUAGES_TO_KEEP, V324EnglishDefaultsKeepEnm::DEFAULT_LISTS[self::TASK]['languages_to_keep']['new']);
         self::assertNotContains('und', RemoveNonEnglishSubtitles::DEFAULT_LANGUAGES_TO_KEEP, 'Remove Undetermined Subtitles decides und before the list is read.');
         self::assertSame(['languages_to_keep' => ['en', 'mul'], 'x' => 1], V305SubtitleLanguagesKeepDefault::options(self::TASK, ['languages_to_keep' => ['en', 'und', 'mul'], 'x' => 1]));
         self::assertSame(['languages_to_keep' => ['en', 'und', 'mul']], V305SubtitleLanguagesKeepDefault::options(self::OTHER_TASK, ['languages_to_keep' => ['en', 'und', 'mul']]));

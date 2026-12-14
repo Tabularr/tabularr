@@ -373,7 +373,8 @@ services:
                 - App\Core\Database\Migration\Steps\V315TemplateCopiesTakeTheThirdFixes
                 - App\Core\Database\Migration\Steps\V318MediaTracksCopiesShowFormats
                 - App\Core\Database\Migration\Steps\V321RatingColumnsSayTheyAreRatings
-                - App\Core\Database\Migration\Steps\V324TaskDefaultsMatchTheirNames
+                - App\Core\Database\Migration\Steps\V324EnglishDefaultsKeepEnm
+                - App\Core\Database\Migration\Steps\V325TaskDefaultsMatchTheirNames
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See

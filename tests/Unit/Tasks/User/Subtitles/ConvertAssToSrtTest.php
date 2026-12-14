@@ -304,10 +304,10 @@ final class ConvertAssToSrtTest extends TestCase
 
         $result = $this->task()->processItem(new TaskRunFile('/library/Movie.mkv'));
 
-        self::assertSame('No English ASS subtitle', $this->unchangedSummary($result));
+        self::assertSame('No English or Middle English ASS subtitle', $this->unchangedSummary($result));
         self::assertIsArray($capturedFilters);
         self::assertSame(['ass'], $capturedFilters['ext']);
-        self::assertSame(['en'], $capturedFilters['language']);
+        self::assertSame(['en', 'enm'], $capturedFilters['language']);
     }
 
     /** Happy path converts ass -> srt and returns a changed outcome. */
@@ -436,7 +436,7 @@ final class ConvertAssToSrtTest extends TestCase
 
         $result = $this->task()->processItem(new TaskRunFile('/library/Movie.mkv'));
 
-        self::assertSame('No English ASS subtitle', $this->unchangedSummary($result));
+        self::assertSame('No English or Middle English ASS subtitle', $this->unchangedSummary($result));
     }
 
     public function testCustomLanguagesOptionReachesTheFilter(): void
@@ -461,8 +461,8 @@ final class ConvertAssToSrtTest extends TestCase
 
     /**
      * The prefilter, run on a real table, finds every file the per-file check would convert.
-     * The default `en` reaches `eng`, `en-US` and `en-GB` tracks, and not Middle English,
-     * French or an untagged track.
+     * The default `en` and `enm` reach `eng`, `en-US`, `en-GB`, and Middle English `enm` tracks,
+     * and not French or an untagged track.
      */
     public function testTheSearchQueryFindsEveryEnglishTagOnARealTable(): void
     {
@@ -495,7 +495,7 @@ final class ConvertAssToSrtTest extends TestCase
         }
         $db->close();
 
-        self::assertSame(['/m/0.mkv', '/m/1.mkv', '/m/2.mkv', '/m/3.mkv'], $paths);
+        self::assertSame(['/m/0.mkv', '/m/1.mkv', '/m/2.mkv', '/m/3.mkv', '/m/4.mkv'], $paths);
     }
 
     /**
@@ -586,7 +586,7 @@ final class ConvertAssToSrtTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertNotNull($outcome->report);
         self::assertTrue($outcome->changed);
-        self::assertStringContainsString('Tabularr picked subtitle 2 (English, ASS), because the run works on English tracks in ASS and it is at position 2, which Required Track Positions names.', $outcome->report->toLogLine());
+        self::assertStringContainsString('Tabularr picked subtitle 2 (English, ASS), because the run works on English or Middle English tracks in ASS and it is at position 2, which Required Track Positions names.', $outcome->report->toLogLine());
         self::assertStringContainsString('Tabularr did not pick subtitle 4 (English, ASS), because it is not at position 2, which Required Track Positions names.', $outcome->report->toLogLine());
     }
 

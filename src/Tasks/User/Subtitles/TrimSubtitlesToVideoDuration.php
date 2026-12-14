@@ -63,7 +63,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
             'type'        => 'tag-input',
             'suggest'     => ValueCatalog::SubtitleLanguage,
             'label'       => 'Track Languages to Trim',
-            'description' => 'Only subtitle tracks in these languages are trimmed. en covers every English track, and en-US only US English.',
+            'description' => 'Only subtitle tracks in these languages are trimmed. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own.',
         ],
         [
             'key'         => 'subtitle_formats',
@@ -91,7 +91,7 @@ class TrimSubtitlesToVideoDuration extends AbstractBatchProcessor
     public const array DEFAULT_TARGET_EXTS = ['mkv'];
 
     /** @var list<string> */
-    public const array DEFAULT_LANGUAGES = ['en'];
+    public const array DEFAULT_LANGUAGES = ['en', 'enm'];
 
     /** @var list<string> */
     public const array DEFAULT_SUBTITLE_FORMATS = ['srt', 'ass'];

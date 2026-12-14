@@ -97,7 +97,7 @@ class SubtitlesWorkflow
         string                  $convertFrom,
         string                  $convertTo,
         ?array                  $extToClean = null,
-        array                   $langToClean = ['en'],
+        array                   $langToClean = ['en', 'enm'],
         ?SubtitleCleaningOptions $options = null,
         bool                    $clean = true,
         bool                    $convertStyledAss = false,
@@ -336,7 +336,7 @@ class SubtitlesWorkflow
         TaskRunFile               $taskRunFile,
         SubtitleTrackCollection $tracks,
         ?array                  $extToClean = null,
-        array                   $langToClean = ['en'],
+        array                   $langToClean = ['en', 'enm'],
         ?SubtitleCleaningOptions $options = null,
         ?PlannedTracks          $planned = null,
         bool                    $finalize = true,
@@ -617,7 +617,7 @@ class SubtitlesWorkflow
         SubtitleTrackCollection $tracks,
         float                   $videoDuration,
         ?array                  $extToTrim = null,
-        ?array                  $langToTrim = ['en'],
+        ?array                  $langToTrim = ['en', 'enm'],
         bool                    $finalize = true,
     ): Result {
         $extToTrim ??= SubtitleFormat::trimmableExtensions();

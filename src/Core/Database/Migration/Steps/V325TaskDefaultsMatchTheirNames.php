@@ -16,7 +16,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 
 /**
- * v323 to v324: seven tasks do only what their names say by default, so each saved run of them
+ * v324 to v325: seven tasks do only what their names say by default, so each saved run of them
  * keeps the extra work it did before.
  *
  * Check Actual Subtitle Language copies no flagged track to the trash, Convert Embedded ASS to
@@ -36,7 +36,7 @@ use App\Core\Utils\Json;
  * One transaction covers it all, so a failure changes nothing, and a second run finds every
  * option held and every schedule and trigger with a preset, and changes nothing.
  */
-final class V324TaskDefaultsMatchTheirNames implements MigrationStep
+final class V325TaskDefaultsMatchTheirNames implements MigrationStep
 {
     /**
      * Each task's key, with the options that were on by default before this version.
@@ -115,7 +115,7 @@ final class V324TaskDefaultsMatchTheirNames implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 324;
+        return 325;
     }
 
     public function describe(): string

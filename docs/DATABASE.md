@@ -428,6 +428,15 @@ V306 does the same for Audio Languages to Keep of Remove Audio in Other Language
 `en`, `und`, and `mul` too, because Remove Undetermined Audio decides a track tagged `und`, or with no
 tag, before the list is read.
 
+V324 adds `enm`, the code of Middle English, beside `en` to every stored list that is exactly an
+English default, because some release writers tag English tracks `enm` and Tabularr never reads it
+as `en`. Audio and Subtitle Languages to Keep of the two tasks that remove other languages go from
+`en` and `mul` to `en`, `enm`, and `mul`, Subtitle Languages to Clean goes from `en` and `und` to
+`en`, `enm`, and `und`, and the track languages of the two conversions to SRT, Extract Subtitles,
+and Trim Subtitles to Video Duration go from `en` to `en` and `enm`. It changes presets, schedules,
+waiting runs, and the presets waiting runs kept, as V305 does. A list a person chose stays, and so
+does a list that already holds `enm`.
+
 V308 indexes the IDs that `metadataprovider_titles` names, so Metadata Matches finds a title by a
 TMDB, TVDB, or IMDb ID through an index rather than by reading every provider record.
 
@@ -435,7 +444,7 @@ V309 adds `episode_order_read_at` to `mediaserver_titles`, when Tabularr last re
 is in from its media server. A sync and Set in Plex write it apart from the row's values, so a read
 that finds the same order journals no change.
 
-V324 keeps the extra work of every saved run of the seven tasks whose options that do more than
+V325 keeps the extra work of every saved run of the seven tasks whose options that do more than
 the task's name says turned off by default, as CODING_STANDARDS "Task names" asks. A run reads an
 option it does not hold from the task's default, so a preset of such a task, every stored run, and
 the preset each run kept take each such option on when they leave it out, and a value they hold
@@ -444,7 +453,7 @@ again after the restart, and Retry and Run for Real launch a new run from the op
 finished, which ran with the old default. A trigger holds no options and saving a schedule clears
 its own, so a schedule or trigger of such a task with no preset gets one preset of its task, named
 after the options it holds on, as V200 gave one. A settings file or preset JSON written before the
-step is read the same way on import, through `V324TaskDefaultsMatchTheirNames::options()`.
+step is read the same way on import, through `V325TaskDefaultsMatchTheirNames::options()`.
 
 ### Change journal
 

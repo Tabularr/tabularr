@@ -19,6 +19,13 @@ All notable changes to this project are documented here. The format follows
   a preset JSON exported before the update is imported the same way, while one exported after it
   cannot be imported by an earlier version. A script that starts one of these tasks through the API
   without naming the option gets the new default.
+- **Processing — Saved language lists at an English default gain `enm`.** The update adds `enm`
+  beside `en` to every preset, schedule, and waiting run whose language list was exactly the old
+  default of a task that keeps or works on English tracks, Subtitle Languages to Clean of every task
+  that cleans subtitles included, and every other list stays as it was. A subtitle file named
+  `.enm.srt` and an embedded subtitle tagged `enm` now count as Middle English rather than as
+  undetermined, so a Subtitle Languages to Clean list of your own that holds `und` but not `enm` no
+  longer cleans them: add `enm` to such a list to keep cleaning them.
 
 ### Added
 
@@ -109,9 +116,26 @@ All notable changes to this project are documented here. The format follows
   database pages rather than up to 64 MB, and pages open as fast as before. The web server also no
   longer keeps the comments of Tabularr's code in memory. A Library Cache Size you typed stays as
   it is.
+- **Processing — Tasks that keep or work on English tracks also keep `enm`, which some releases tag
+  English tracks with.** `enm` is the code of Middle English, and Tabularr never reads it as English,
+  so a track keeps its `enm` tag and is named Middle English wherever Tabularr names a language, as
+  Middle English enm in a task's list of languages. Remove Subtitles in Other Languages and Remove
+  Audio in Other Languages keep `en`, `enm`, and `mul` by default, Subtitle Languages to Clean is
+  `en`, `enm`, and `und`, and Convert Embedded ASS to SRT, Convert Embedded VTT to SRT, Extract
+  Subtitles, and Trim Embedded Subtitles to Video Duration work on `en` and `enm`. Fix Subtitle
+  Files and Fix Embedded Subtitles give an `enm` subtitle the English repairs. The Edit Tracks
+  templates that keep or order English list `enm` beside `en`, Edit Tracks reads `enm` as a language
+  of its own, and a preset that is an unchanged copy of one of those templates takes its new form. A
+  subtitle that a cleaning task leaves because its language is outside Subtitle Languages to Clean
+  is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
 
+- **Processing — Fix Subtitle Files reads a subtitle's language from its own file name.** It gave a
+  subtitle file named for another language, such as `.de.srt`, the repairs of English letters that a
+  scan misread, such as `l'm` to `I'm`, when its text read as English, and a file named `.en.srt` or
+  `.enm.srt` got them only when its text read as English, because the fixer read the name of the
+  working copy, which names no language. Fix Embedded Subtitles already read each track's language.
 - **Library — A scan or Get Latest says when Plex, Jellyfin, or Emby did not answer part of its
   read.** The run kept what that part held and read the library again next time, but its result
   said only how many titles it refreshed, and the Task Monitor showed it as a clean run. The result

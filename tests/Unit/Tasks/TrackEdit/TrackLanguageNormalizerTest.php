@@ -60,6 +60,8 @@ final class TrackLanguageNormalizerTest extends TestCase
         yield 'undetermined' => ['und', null];
         yield 'no linguistic content' => ['zxx', null];
         yield 'multiple languages' => ['mul', null];
+        yield 'Middle English stays its own' => ['ENM', 'enm'];
+        yield 'Middle English by name' => ['Middle English', 'enm'];
         yield 'reserved tag' => ['qaa', null];
         yield 'two languages' => ['English;Norwegian', null];
         yield 'blank' => ['', null];

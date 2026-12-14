@@ -20,12 +20,14 @@ final class LanguageCatalogTest extends TestCase
 
     public function testEntriesAreBaseCodesThenSpecialCodesThenRegionalTags(): void
     {
-        $values = self::values($this->catalog->entries());
+        $entries = $this->catalog->entries();
+        $values = self::values($entries);
         $base = count((new LanguageUtils())->getIso2ToNameMap());
 
         self::assertSame('af', $values[0]);
-        self::assertSame(['und', 'mul', 'zxx'], array_slice($values, $base, 3));
-        self::assertSame('en-US', $values[$base + 3]);
+        self::assertSame(['enm', 'und', 'mul', 'zxx'], array_slice($values, $base, 4));
+        self::assertSame('Middle English', $entries[$base]->label, 'enm is named Middle English, so its chip never reads as a bare code');
+        self::assertSame('en-US', $values[$base + 4]);
         self::assertContains('zh-Hant', $values, 'a regional name override is offered too');
         self::assertSame(count($values), count(array_unique(array_map(strtolower(...), $values))), 'no value is offered twice');
         foreach (array_slice($values, 0, $base) as $value) {
