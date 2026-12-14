@@ -2606,7 +2606,8 @@ a title's name and its poster come from the same provider where both answer.
   `/media/{id}/artwork?season=N` and `&episode=M`.
 - `MetadataProviderArtwork` fetches the image at the size the page needs from the provider's
   image host, with no key. TMDB serves a poster at `w500`, a backdrop and a still at `w1280`, and
-  a photo at `w185`. TheTVDB serves each image at its one size from `artworks.thetvdb.com`.
+  a photo at `w185`, and an original, which Write Artwork Files saves, at `original`. TheTVDB
+  serves each image at its one size from `artworks.thetvdb.com`.
   An answer is kept only when its bytes are a JPEG, PNG, or WebP image, and it is served with
   the type its bytes have, whatever type the host wrote.
 - `MetadataProviderArtwork::publicAddress()` gives the address of a stored image on that host,
@@ -2614,9 +2615,26 @@ a title's name and its poster come from the same provider where both answer.
   provider to give Plex an episode's still. It holds no key, and a stored path that is not a plain
   image path gives none.
 - The artwork cache keeps a provider's image under a key of its own, `provider_` for a title, a
-  season, or an episode and `provider-person:` for a person, so nothing else reads it. Exporting
-  artwork and a chat message's poster never use one, since each puts a copy where the app
-  cannot expire it.
+  season, or an episode and `provider-person:` for a person, so nothing else reads it. A chat
+  message's poster never uses one, because a message has no room for the provider's credit.
+- Write Artwork Files asks the providers itself, after every media manager and media server, in
+  the order the pages use, and fetches each image at its original size. With Automatic it takes a
+  title's poster, background, and banner, and a season's poster, from the first source that has
+  it. Its Artwork Source option names each provider type, and a named provider is the only source
+  asked. Run Task offers only the sources that are connected, and a schedule or a preset that names
+  another runs and reports that the source has no image.
+- An album, which no provider holds, takes its own folder's cover art as its poster when no media
+  manager or media server gives one, which `TitleArtworkFacts::from()` answers as `Folder`, and the
+  page gives the address with `source=folder`. The cover is an image named `cover` or `folder`, a
+  JPEG or a PNG, in the album folder itself, and otherwise the cover embedded in the album's first
+  music file, by path, whose MediaInfo records one. `ArtworkSourceRepository::folderCoversOf()`
+  finds it in the library's rows, so a page opens no folder and no file. The artwork route reads it
+  once, the image file as it is and an embedded cover through ffmpeg, which copies the picture out
+  without converting it, and keeps it under `folder_` in the artwork cache, named by the file and its
+  edge hash, size, and modified time, so a changed cover is read again. A movie and a series never
+  read their folder's images, and nothing is written into the album folder. Write Artwork Files
+  writes an album's embedded cover as its cover file, but never copies a cover image the folder
+  already holds.
 - The library band's shelf and backdrop take a title whose only artwork is a provider's. The
   statistics keep the titles, and the band asks `TitleArtworkUrls` for their images when it shows
   them, keeping for the backdrop the titles that have a wide image.
