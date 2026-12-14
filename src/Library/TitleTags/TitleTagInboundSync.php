@@ -25,16 +25,4 @@ interface TitleTagInboundSync
      * @return Result<array{mappings: int, added: int, removed: int}>
      */
     public function readTags(?array $mediaTitleIds = null, ?array $mappingIds = null, ?array $connectionIds = null, bool $fresh = false): Result;
-
-    /**
-     * Records a person's edit of a title's tags in an app's own editor, which Edit Title of a
-     * Sonarr, Radarr, or Lidarr title is: each linked tag the person added or removed there is a
-     * person's change made through that connection, and the app's answer is then a read of the
-     * title there, which agrees with it.
-     *
-     * @param list<string> $before the app's tag keys on the item before the edit
-     * @param list<string> $after the app's tag keys the answer holds
-     * @return Result<array{mappings: int, added: int, removed: int}>
-     */
-    public function recordEditThere(int $connectionId, int $mediaTitleId, array $before, array $after, ?int $userId = null): Result;
 }

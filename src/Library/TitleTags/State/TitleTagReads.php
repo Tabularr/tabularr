@@ -138,44 +138,6 @@ final class TitleTagReads implements TitleTagInboundSync
     }
 
     /**
-     * @param list<string> $before
-     * @param list<string> $after
-     * @return Result<array{mappings: int, added: int, removed: int}>
-     */
-    public function recordEditThere(int $connectionId, int $mediaTitleId, array $before, array $after, ?int $userId = null): Result
-    {
-        $added = array_values(array_diff($after, $before));
-        $removed = array_values(array_diff($before, $after));
-        $links = $this->runner->fetchAll(
-            "SELECT tag_id, remote_key FROM tag_mappings
-              WHERE connection_id = :connection_id AND enabled = 1 AND direction IN ('inbound', 'bidirectional')",
-            [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
-            'links of the edited connection',
-            LogCategory::forClass(self::class),
-        );
-        if ($links->isFailure()) {
-            return $links;
-        }
-        $source = TitleTagSource::person($userId, $connectionId);
-        $changes = [];
-        foreach ($links->getValue() as $link) {
-            $key = RowCast::string($link['remote_key'] ?? null);
-            $tagId = RowCast::int($link['tag_id'] ?? null);
-            if (in_array($key, $added, true)) {
-                $changes[] = TitleTagChange::add($mediaTitleId, $tagId, $source);
-            } elseif (in_array($key, $removed, true)) {
-                $changes[] = TitleTagChange::remove($mediaTitleId, $tagId, $source);
-            }
-        }
-        $applied = $this->changes->apply($changes);
-        if ($applied->isFailure()) {
-            return $applied;
-        }
-
-        return $this->readTags([$mediaTitleId], null, [$connectionId], true);
-    }
-
-    /**
      * Records one connection's read of the titles named, or of every title it has.
      *
      * @param list<int>|null $mediaTitleIds
