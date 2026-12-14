@@ -67,7 +67,7 @@ final class V327TitleAddedDatesFromFiles implements MigrationStep
         $statements = [
             ...$statements,
             ...CurrentSchema::currentAddedDateStatements(),
-            'UPDATE media_titles SET added_at = ' . CurrentSchema::titleAddedDateSql() . ' WHERE added_at IS NULL',
+            'UPDATE media_titles SET added_at = ' . CurrentSchema::titleAddedDateSql() . ' WHERE added_at IS NOT ' . CurrentSchema::titleAddedDateSql(),
         ];
         foreach ($statements as $sql) {
             /* sql-identifier: the trigger names, currentAddedDateStatements() and titleAddedDateSql() are literal SQL */

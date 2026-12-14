@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Database\Schema;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainConnection;
 use App\Core\Database\SharedStrings;
 use App\Core\Database\SqliteConnection;
@@ -2819,8 +2820,9 @@ SQL;
 
     /**
      * The date a title joined the library, as SQL that reads the title row aliased
-     * `media_titles`: the earliest `remote_added_at` across its media manager and media server
-     * rows, and when none dates it, the oldest `file_mtime` of its files. A file counts while it
+     * `media_titles`: the earliest `remote_added_at` across the rows its media managers and
+     * media servers in use hold, and when none dates it, the oldest `file_mtime` of its files.
+     * A connection that is off gives the date nothing, as it gives every other read nothing. A file counts while it
      * is live and after a newer version replaced it (see {@see ADDED_DATE_SUCCEEDED_REASONS}),
      * and a date before 1990 never counts. `COALESCE` reads the files only for a title no source
      * dates.
@@ -2832,8 +2834,10 @@ SQL;
         return "COALESCE(
             (SELECT MIN(CAST(strftime('%s', added) AS INTEGER)) FROM (
                 SELECT remote_added_at AS added FROM mediamanager_titles WHERE media_title_id = media_titles.id AND remote_added_at >= {$since}
+                  AND " . ConnectionInUseSql::predicate('connection_id') . "
                 UNION ALL
                 SELECT remote_added_at FROM mediaserver_titles WHERE media_title_id = media_titles.id AND remote_added_at >= {$since}
+                  AND " . ConnectionInUseSql::predicate('connection_id') . "
             )),
             (SELECT MIN(mf.file_mtime) FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
               WHERE mi.media_title_id = media_titles.id AND " . self::countsTowardTitleDateSql('mf') . '))';
@@ -2934,6 +2938,16 @@ SQL;
         " . $titleRecompute($titleOf('OLD')) . "
     END",
         ];
+        // A connection turned off or on, or deleted, dates again every title it holds a row of.
+        $statements[] = "CREATE TRIGGER IF NOT EXISTS connections_title_added_in_use
+    AFTER UPDATE OF enabled, deleted_at ON connections
+    WHEN " . ConnectionInUseSql::row('OLD') . ' IS NOT ' . ConnectionInUseSql::row('NEW') . "
+    BEGIN
+        UPDATE media_titles SET added_at = {$date}
+         WHERE id IN (SELECT media_title_id FROM mediamanager_titles WHERE connection_id = NEW.id
+                      UNION SELECT media_title_id FROM mediaserver_titles WHERE connection_id = NEW.id)
+           AND added_at IS NOT {$date};
+    END";
         foreach (['mediamanager_titles', 'mediaserver_titles'] as $table) {
             $statements[] = "CREATE TRIGGER IF NOT EXISTS {$table}_added_inserted
     AFTER INSERT ON {$table}
@@ -3039,6 +3053,7 @@ SQL;
 
     /** The names of the triggers {@see currentAddedDateStatements()} creates that keep a title's date. */
     public const array TITLE_ADDED_DATE_TRIGGERS = [
+        'connections_title_added_in_use',
         'media_files_title_added_inserted', 'media_files_title_added_updated', 'media_files_title_added_deleted',
         'mediamanager_titles_added_inserted', 'mediamanager_titles_added_updated', 'mediamanager_titles_added_deleted',
         'mediaserver_titles_added_inserted', 'mediaserver_titles_added_updated', 'mediaserver_titles_added_deleted',

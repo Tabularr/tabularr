@@ -131,8 +131,9 @@ final class V150AddedDatesTest extends TestCase
         while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
             $names[] = RowCast::string($row['name'] ?? null);
         }
-        // Nine keep the dates from the sources, and three keep a title's date from its files.
-        self::assertCount(12, $names);
+        // Nine keep the dates from the sources, three keep a title's date from its files, and one
+        // dates a connection's titles again when it is turned off or on.
+        self::assertCount(13, $names);
         foreach ($names as $name) {
             $this->exec("DROP TRIGGER {$name}");
         }

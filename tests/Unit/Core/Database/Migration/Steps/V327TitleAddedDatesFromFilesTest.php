@@ -63,7 +63,7 @@ final class V327TitleAddedDatesFromFilesTest extends TestCase
         ];
         self::assertSame($succeeded, CurrentSchema::ADDED_DATE_SUCCEEDED_REASONS);
 
-        $names = $this->column("SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE '%titles_added_%' OR name LIKE 'media_files_title_added_%') ORDER BY name");
+        $names = $this->column("SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE '%titles_added_%' OR name LIKE '%_title_added_%') ORDER BY name");
         $expected = CurrentSchema::TITLE_ADDED_DATE_TRIGGERS;
         sort($expected);
         self::assertSame($expected, $names);
@@ -184,6 +184,47 @@ final class V327TitleAddedDatesFromFilesTest extends TestCase
         self::assertSame(1000 + self::ADDED_SINCE, $this->titleDates()[1]);
     }
 
+    public function testAConnectionThatIsOffDatesNothingUntilItIsOnAgain(): void
+    {
+        $this->insertFile(1, 1, self::JAN_2020);
+        $this->insertFile(2, 3, self::JUN_2021);
+        $this->exec("INSERT INTO mediamanager_titles (id, media_title_id, connection_id, service, remote_added_at, created_at, updated_at) VALUES
+            (1, 1, 2, 'sonarr', '2024-05-01 00:00:00', 'now', 'now')");
+        $this->exec("INSERT INTO mediaserver_titles (id, media_title_id, connection_id, service, remote_id, remote_added_at, created_at, updated_at) VALUES
+            (1, 1, 1, 'plex', 't1', '2024-08-01 00:00:00', 'now', 'now'), (2, 2, 1, 'plex', 't2', '2025-02-01 00:00:00', 'now', 'now')");
+        self::assertSame([1 => $this->epoch('2024-05-01 00:00:00'), 2 => $this->epoch('2025-02-01 00:00:00'), 3 => null], $this->titleDates());
+
+        // Sonarr turned off leaves Plex's date, and Plex turned off too leaves the files' date.
+        $this->exec('UPDATE connections SET enabled = 0 WHERE id = 2');
+        self::assertSame([1 => $this->epoch('2024-08-01 00:00:00'), 2 => $this->epoch('2025-02-01 00:00:00'), 3 => null], $this->titleDates());
+        $this->exec("UPDATE connections SET deleted_at = 'now' WHERE id = 1");
+        self::assertSame([1 => self::JAN_2020, 2 => self::JUN_2021, 3 => null], $this->titleDates());
+
+        // A row a connection that is off writes dates nothing either.
+        $this->exec("UPDATE mediamanager_titles SET remote_added_at = '2023-01-01 00:00:00' WHERE id = 1");
+        self::assertSame(self::JAN_2020, $this->titleDates()[1]);
+
+        // Turned on again, each gives its date back.
+        $this->exec('UPDATE connections SET deleted_at = NULL WHERE id = 1');
+        $this->exec('UPDATE connections SET enabled = 1 WHERE id = 2');
+        self::assertSame([1 => $this->epoch('2023-01-01 00:00:00'), 2 => $this->epoch('2025-02-01 00:00:00'), 3 => null], $this->titleDates());
+    }
+
+    public function testTheStepDatesATitleThatAConnectionThatIsOffDated(): void
+    {
+        $this->asBefore();
+        $this->insertFile(1, 1, self::JAN_2020);
+        $this->exec("INSERT INTO mediamanager_titles (id, media_title_id, connection_id, service, remote_added_at, created_at, updated_at) VALUES
+            (1, 1, 2, 'sonarr', '2024-05-01 00:00:00', 'now', 'now')");
+        $this->exec('UPDATE media_titles SET added_at = ' . $this->epoch('2024-05-01 00:00:00') . ' WHERE id = 1');
+        $this->exec('UPDATE connections SET enabled = 0 WHERE id = 2');
+
+        $result = (new V327TitleAddedDatesFromFiles())->apply($this->db, $this->ddl, $this->logger)->log(new ResultHandler($this->logger));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(self::JAN_2020, $this->titleDates()[1]);
+    }
+
     private const int ADDED_SINCE = CurrentSchema::ADDED_DATE_FILE_SINCE;
 
     #[DataProvider('failures')]
@@ -209,7 +250,7 @@ final class V327TitleAddedDatesFromFilesTest extends TestCase
             'begin'   => ['BEGIN IMMEDIATE'],
             'drop'    => ['DROP TRIGGER IF EXISTS mediaserver_titles_added_inserted'],
             'trigger' => ['CREATE TRIGGER IF NOT EXISTS media_files_title_added_updated'],
-            'fill'    => ['WHERE added_at IS NULL'],
+            'fill'    => ['UPDATE media_titles SET added_at'],
             'commit'  => ['COMMIT'],
         ];
     }

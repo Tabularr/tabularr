@@ -485,7 +485,10 @@ and so does a person's photo, which is fetched only through a connection in use.
 out a credit of a provider or a Plex that is off, and show a provider's cast stored beside the cast of a
 Plex that is off, see [CAST_PHOTOS.md "Stored credits"](CAST_PHOTOS.md#stored-credits). The Subtitle
 Provider and Subtitle Score columns read what a subtitle manager such as Bazarr recorded only while its
-connection is in use, so a Bazarr that is off leaves them empty as well.
+connection is in use, so a Bazarr that is off leaves them empty as well. A title's stored added
+date leaves out the dates of a connection that is off too, and a trigger works it out again for each
+title the connection holds a row of when the connection is turned off, turned on, or deleted, which
+[DATABASE.md](DATABASE.md) describes under `V327TitleAddedDatesFromFiles`.
 
 A read of a connection's own rows passes `everyConnection` to a winning row builder, as the Sources tab
 and the Overview in the Media Table do, so they show what a connection that is off holds and say that
