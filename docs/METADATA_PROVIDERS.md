@@ -1962,7 +1962,7 @@ decides what each file is called and changes nothing, and the task renames in it
 | A series is renamed whole or not at all, unless it is renamed in part | Two numberings in one series show two episodes for one number |
 | In part, a file left in place keeps every other from its number, until none changes | Two files of one number play as two versions of one episode |
 | Files that hold the same episodes today may share a number | They are versions of one episode |
-| Files a person chose for one episode in Choose Episodes and Rename share its number as its parts, named ` - part1` and ` - part2`, the later parts from the first part's new name with its part ending, and every other pair of one number stops the series | Plex stacks names that differ only by the part index, and a pair nobody chose may be two versions or a wrong match |
+| Files a person chose for one episode in Reorder Files share its number as its parts, named ` - part1` and ` - part2`, the later parts from the first part's new name with its part ending, and every other pair of one number stops the series | Plex stacks names that differ only by the part index, and a pair nobody chose may be two versions or a wrong match |
 | A file of several episodes is renamed where they follow each other in the order | A name can say `E15-E16` and nothing else |
 | A special the order does not hold keeps its name and stops nothing | An order's specials are seldom complete |
 | An absolute order is season 1 | A media server plays it so |

@@ -36,7 +36,7 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderMembers;
  * are. See docs/METADATA_PROVIDERS.md "Renaming to an order".
  *
  * Two files that would take one number stop the series, unless a person chose them as the parts of
- * that episode in Choose Episodes and Rename. Those are named as its parts: the first keeps a part
+ * that episode in Reorder Files. Those are named as its parts: the first keeps a part
  * ending it has, such as ` pt1`, or takes ` - part1`, and every later part is named from the first
  * one's new name with the same ending and its own index, so Plex stacks them.
  */

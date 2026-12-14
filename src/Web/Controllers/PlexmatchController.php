@@ -24,15 +24,15 @@ use App\Web\Http\Response;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
-use App\Web\Presenters\ChooseAndRenameDialog;
 use App\Web\Presenters\EpisodeOrderPanelAction;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\RenameInSonarrPreview;
+use App\Web\Presenters\ReorderFilesDialog;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
-use App\Web\Services\ChooseAndRename;
 use App\Web\Services\NfoScheduleOffer;
 use App\Web\Services\RenameInSonarr;
+use App\Web\Services\ReorderFiles;
 use App\Web\Services\TaskLiveNotices;
 use App\Web\Templating\ViewRenderer;
 
@@ -54,7 +54,7 @@ final class PlexmatchController
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
         private readonly RenameInSonarr $renameInSonarr,
-        private readonly ChooseAndRename $chooseAndRename,
+        private readonly ReorderFiles $reorderFiles,
     ) {}
 
     /** GET /partials/title/{id}/plexmatch, nothing where the app wrote no file. */
@@ -128,7 +128,7 @@ final class PlexmatchController
             return Response::html(InlineStatus::error(ReaderMessage::of($preview), small: true), 500);
         }
 
-        return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', ['titleId' => $titleId, 'preview' => $preview->getValue(), 'sonarrUrl' => $this->chooseAndRename->managerUrl($titleId)]));
+        return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', ['titleId' => $titleId, 'preview' => $preview->getValue(), 'sonarrUrl' => $this->reorderFiles->managerUrl($titleId)]));
     }
 
     /**
@@ -166,12 +166,13 @@ final class PlexmatchController
     }
 
     /**
-     * GET or POST /partials/title/{id}/choose-and-rename, Choose Episodes and Rename, which an
-     * Episode Matching card opens. A POST draws it again with the choices its lists send as
-     * `choice[<file>]`, and `again_all` with `again[]` puts those files back on the episodes they are
-     * on now, which Choose Again under the question of two files for one episode sends.
+     * GET or POST /partials/title/{id}/reorder-files, Reorder Files, which an Episode Matching card
+     * opens. A POST draws it again with the choices its lists send as `choice[<file>]`, `auto` sets
+     * every list by the file names, which Auto Match by Title sends, and `again_all` with `again[]`
+     * puts those files back on the episodes they are on now, which Choose Again under the question
+     * of two files for one episode sends.
      */
-    public function chooseAndRename(Request $request): Response
+    public function reorderFiles(Request $request): Response
     {
         $titleId = $request->getRouteId();
         if ($titleId === null) {
@@ -182,7 +183,7 @@ final class PlexmatchController
             foreach (Cast::toUniquePositiveIntListFromScalarOrArray($request->getInputParam('again')) as $fileId) {
                 unset($chosen[$fileId]);
             }
-            $read = $this->chooseAndRename->dialog($titleId, $chosen, askSonarr: false)->log($this->resultHandler, __METHOD__);
+            $read = $this->reorderFiles->dialog($titleId, $chosen, askSonarr: false)->log($this->resultHandler, __METHOD__);
             if ($read->isSuccess()) {
                 $chosen = [];
                 foreach ($read->getValue()->files as $file) {
@@ -191,25 +192,25 @@ final class PlexmatchController
             }
         }
         // A redraw keeps what Sonarr answered about renaming when the dialog opened, so it asks Sonarr once.
-        $dialog = $this->chooseAndRename->dialog($titleId, $chosen, askSonarr: $request->getMethod() === 'GET')->log($this->resultHandler, __METHOD__);
+        $dialog = $this->reorderFiles->dialog($titleId, $chosen, askSonarr: $request->getMethod() === 'GET', auto: $request->getStringInput('auto') !== '')->log($this->resultHandler, __METHOD__);
         if ($dialog->isFailure()) {
             return Response::html(InlineStatus::error(ReaderMessage::of($dialog), small: true), 500);
         }
         $value = $dialog->getValue();
         $renames = $request->getStringInput('renames');
         if ($request->getMethod() !== 'GET' && $renames !== '') {
-            $value = new ChooseAndRenameDialog($value->mode, $value->files, $value->episodes, $renames === 'yes', $value->orderLabel, $value->empty);
+            $value = new ReorderFilesDialog($value->mode, $value->files, $value->episodes, $renames === 'yes', $value->orderLabel, $value->empty);
         }
 
-        return Response::html($this->viewRenderer->render('partials/choose-and-rename-modal.php', ['titleId' => $titleId, 'dialog' => $value]));
+        return Response::html($this->viewRenderer->render('partials/reorder-files-modal.php', ['titleId' => $titleId, 'dialog' => $value]));
     }
 
     /**
-     * POST /ui/title/{id}/choose-and-rename, the button of Choose Episodes and Rename: starts the
+     * POST /ui/title/{id}/reorder-files, the button of Reorder Files: starts the
      * moves and renames of the files chosen for other episodes, with `two`, the answer to two files
      * chosen for one episode, and draws the dialog again saying what is queued.
      */
-    public function startChooseAndRename(Request $request): Response
+    public function startReorderFiles(Request $request): Response
     {
         $titleId = $request->getRouteId();
         if ($titleId === null) {
@@ -221,16 +222,16 @@ final class PlexmatchController
             'no' => false,
             default => null,
         };
-        $started = $this->chooseAndRename->start($titleId, $chosen, $request->getStringInput('two'), $renames)->log($this->resultHandler, __METHOD__);
-        $dialog = $this->chooseAndRename->dialog($titleId, $chosen, askSonarr: false)->log($this->resultHandler, __METHOD__);
+        $started = $this->reorderFiles->start($titleId, $chosen, $request->getStringInput('two'), $renames)->log($this->resultHandler, __METHOD__);
+        $dialog = $this->reorderFiles->dialog($titleId, $chosen, askSonarr: false)->log($this->resultHandler, __METHOD__);
         if ($dialog->isFailure()) {
             return Response::html(InlineStatus::error(ReaderMessage::of($dialog), small: true), 500);
         }
         if ($started->isFailure()) {
-            $this->logger->notice('Choose Episodes and Rename queued nothing title=' . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice('Reorder Files queued nothing title=' . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));
         }
 
-        return Response::html($this->viewRenderer->render('partials/choose-and-rename-modal.php', [
+        return Response::html($this->viewRenderer->render('partials/reorder-files-modal.php', [
             'titleId' => $titleId,
             'dialog'  => $dialog->getValue(),
             'queued'  => $started->isSuccess() ? $started->getValue() : null,

@@ -256,6 +256,179 @@
     border-top: 1px solid var(--border-muted);
 }
 
+/* Reorder Files: each file is a tile of its own with a gap between tiles, so a person sees where
+   one file ends and the next begins. The tile holds the episode the file is on now under Current,
+   the mark of what it does, and its list under Set To, in columns that line up down the whole list,
+   and the file name under all three. The headings sit in a row of their own, so the mark lines up
+   with the first line of the episode on the left, also where that line wraps. */
+.eo-reorder__list {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding: 2px;
+}
+
+.eo-reorder__file {
+    --eo-reorder-line-offset: 0.25rem;
+
+    display: grid;
+    grid-template-columns: minmax(14rem, 1fr) 2.5rem minmax(18rem, 420px);
+    grid-template-areas:
+        "head-now . head-to"
+        "now mark to"
+        "name name name"
+        "status status status";
+    align-items: start;
+    column-gap: var(--space-6);
+    padding: 18px var(--space-10) 20px;
+    border: 1px solid var(--border);
+    border-inline-start-width: 4px;
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+}
+
+.eo-reorder__file--moves {
+    border-inline-start-color: var(--accent);
+}
+
+.eo-reorder__file--needs {
+    border-color: var(--warning-border);
+}
+
+.eo-reorder__now,
+.eo-reorder__to {
+    display: contents;
+}
+
+.eo-reorder__head {
+    margin: 0 0 var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.eo-reorder__now > .eo-reorder__head {
+    grid-area: head-now;
+}
+
+.eo-reorder__to > .eo-reorder__head {
+    grid-area: head-to;
+}
+
+/* The episode the file is on now is big and bold, because each comparison starts there. Its first
+   line stands in the middle of the list's height, and so does the mark beside it. */
+.eo-reorder__episode,
+.eo-reorder__unsure {
+    grid-area: now;
+    margin: 0;
+    padding-top: var(--eo-reorder-line-offset);
+    font-size: var(--text-base);
+    line-height: 1.35;
+}
+
+.eo-reorder__episode {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.eo-reorder__unsure {
+    color: var(--text-muted);
+}
+
+.eo-reorder__code {
+    margin-inline-end: var(--space-2);
+    font-family: var(--font-mono);
+}
+
+.eo-reorder__mark {
+    grid-area: mark;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: calc(var(--text-base) * 1.35);
+    margin-top: var(--eo-reorder-line-offset);
+    color: var(--text-muted);
+    font-size: var(--text-base);
+}
+
+.eo-reorder__mark--moves {
+    color: var(--accent);
+}
+
+.eo-reorder__mark--needs {
+    color: var(--warning-icon);
+}
+
+.eo-reorder__to > .eo-choice,
+.eo-reorder__stays {
+    grid-area: to;
+    width: 100%;
+    min-width: 0;
+}
+
+.eo-reorder__stays {
+    margin: 0;
+    padding-top: var(--eo-reorder-line-offset);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+/* The file name runs under the columns, with the episode title it gives in bold. */
+.eo-reorder__name {
+    grid-area: name;
+    margin: var(--space-7) 0 0;
+    padding-top: var(--space-6);
+    border-top: 1px dashed var(--border);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+}
+
+.eo-reorder__named {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.eo-reorder__file > .inline-status {
+    grid-area: status;
+    margin-top: var(--space-4);
+}
+
+/* In a narrow dialog the list stands under the episode, and the mark stays beside the episode. */
+@container (width < 640px) {
+    .eo-reorder__file {
+        grid-template-columns: 1.75rem minmax(0, 1fr);
+        grid-template-areas:
+            ". head-now"
+            "mark now"
+            ". head-to"
+            ". to"
+            "name name"
+            "status status";
+        padding-inline: var(--space-7);
+    }
+
+    .eo-reorder__to > .eo-reorder__head {
+        margin-top: var(--space-6);
+    }
+}
+
+/* Auto Match by Title stands beside the sentence above the list. */
+.eo-reorder__intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-8);
+}
+
+.eo-reorder__intro > .eo-rename__empty {
+    flex: 1 1 24rem;
+}
+
 /* The sentence under the list, and the one that stands in its place when the list is empty.
    The one under the list wraps at the list's width rather than widening the dialog. */
 .eo-rename__does,
@@ -274,7 +447,7 @@
     color: var(--text);
 }
 
-/* Choose Episodes and Rename's sentence above its list keeps a gap from the list. */
-.eo-rename__empty + .eo-rename__list {
-    margin-top: var(--space-4);
+/* Reorder Files's sentence above its list keeps a gap from the list. */
+.eo-reorder__intro + .eo-rename__list {
+    margin-top: var(--space-6);
 }

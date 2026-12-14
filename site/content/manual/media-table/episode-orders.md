@@ -32,9 +32,9 @@ covers:
   - src/Web/Views/partials/choose-episodes-modal.php
   - src/Web/Views/partials/episode-compare-body.php
   - src/Web/Views/partials/rename-in-sonarr-modal.php
-  - src/Web/Views/partials/choose-and-rename-modal.php
-  - src/Web/Services/ChooseAndRename.php
-  - src/Web/Presenters/ChooseAndRenameDialog.php
+  - src/Web/Views/partials/reorder-files-modal.php
+  - src/Web/Services/ReorderFiles.php
+  - src/Web/Presenters/ReorderFilesDialog.php
   - src/Web/Services/RenameInSonarr.php
   - src/Web/Presenters/RenameInSonarrPreview.php
   - web/assets/js/app/episode-compare.js
@@ -46,7 +46,7 @@ covers:
   - setting:episode_guard.another_episode
   - setting:episode_guard.not_matched
 help:
-  - dialog:choose-and-rename
+  - dialog:reorder-files
   - dialog:choose-episodes
   - dialog:compare-episodes
   - dialog:rename-in-sonarr
@@ -191,7 +191,7 @@ The warning counts every file Sonarr manages whose file name gives another episo
 Which of the two dialogs to use depends on what the files hold:
 
 - When the files are on the right episodes in Sonarr and only their file names give old titles, the names are out of date, and *Rename in Sonarr…* gives each file the file name of the episode Sonarr has it on.
-- When the files hold the episodes their old file names give, and Sonarr has them on other episodes, renaming would give each file a wrong title. This happens after TVDB changes the order of a season after Sonarr imported its files: the old names, shuffled, are the right titles. Use [Choose Episodes and Rename](#choose-episodes-and-rename) on the card, or Sonarr's own way: Manage Episodes on the series in Sonarr, where you choose each file's episode, and then Preview Rename.
+- When the files hold the episodes their old file names give, and Sonarr has them on other episodes, renaming would give each file a wrong title. This happens after TVDB changes the order of a season after Sonarr imported its files: the old names, shuffled, are the right titles. Use [Reorder Files](#reorder-files) on the card, whose *Auto Match by Title* sets each file to the episode its old file name gives, or Sonarr's own way: Manage Episodes on the series in Sonarr, where you choose each file's episode, and then Preview Rename.
 
 <!-- fold Why Manage Episodes and then Preview Rename? -->
 Sonarr's Manage Episodes moves a file to another episode and keeps its file name, and Preview Rename then gives it the file name of its new episode. Sonarr's Manual Import keeps the file names of files that are already in the series' folder too, even with the import mode Move and Rename Episodes checked, so it needs Preview Rename after it as well. A rename you start in Sonarr leaves out a part ending, such as ` - part1` in the file name of one part of an episode split in two. Renames that Tabularr has Sonarr do, such as *Rename in Sonarr…* and {task:cff71ed8}, keep it.
@@ -199,18 +199,26 @@ Sonarr's Manage Episodes moves a file to another episode and keeps its file name
 
 When the rename ends, Tabularr forgets what it kept of each media server's read of the series, because that read names the files by their old file names. A sync of a media server that finds a file of a series where the kept read does not have it, as after Sonarr renamed the file on its own, forgets that read too. The [dialog of the files a media server shows wrong](#files-a-media-server-shows-wrong) then reads the server again, with the new file names.
 
-### Choose Episodes and Rename
+### Reorder Files
 
-*Choose Episodes and Rename…* opens a dialog in which you choose the episode each file of the series holds, and one button then puts every file on the episode you chose and renames it. It changes no episode order. For a series Sonarr manages, the button stands beside *Rename in Sonarr…*, under the warning of the files named for other episodes. For a series no media manager manages, it stands beside *Compare Episodes* at the top of the card, whichever order the card is open on.
+*Reorder Files…* opens a dialog in which you set each file of the series to the episode it really is, and one button then puts every file on its episode and renames it. It changes no episode order. The button stands beside a line that counts the files named for other episodes, and only while that line shows: for a series Sonarr manages, beside *Rename in Sonarr…* under the warning [of the files named for other episodes than Sonarr's](#files-named-for-other-episodes-than-sonarrs), and for a series no media manager manages, beside a notice such as "12 files are named for other episodes than the ones Tabularr has them on." That notice counts the files whose file names give another episode title than the episode Tabularr has them on, in the order Tabularr numbers the series by, compared the way the Sonarr warning compares them. A file whose episode Tabularr is not sure of is not counted.
 
-The dialog lists each file with a list of the episodes to choose from. Choosing an episode draws the dialog again, and the button counts the files that move. A file that holds two episodes stays where it is, and the dialog says so under its file name.
+Each file is a tile of its own. *Current* shows the episode the file is on now, and *Set To* is a list of the episodes, with the file name under both and the episode title it gives in bold. The dialog never chooses for you: every list opens on the episode the file is on now. The mark between the two columns says what each file does:
 
-| Series | Where each file starts | What the button does |
-|---|---|---|
-| Managed by Sonarr | On the episode whose title its file name gives, where exactly one episode of Sonarr's has that title and the file's own episode does not, and otherwise on the episode Sonarr has it on now | "Move and Rename 2 Files", for example, starts {task:cff71ed8} on those files. Sonarr moves every file to the episode you chose in one step, the way its Manage Episodes does, so no file is lost, and then renames them by its own naming settings. Tabularr then puts each file on its new episode and reads the series from Sonarr again. While Rename Episodes is unchecked in Sonarr's Media Management settings, the dialog says that the files keep their file names, the button says "Move 2 Files in Sonarr", and Sonarr renames nothing |
-| Managed by no media manager | On the episode Tabularr matched it to in the order Tabularr numbers the series by, or on none where Tabularr is not sure of it | "Rename 2 Files", for example, keeps your choices where [Choose Episodes](#choose-the-episodes) keeps them, and starts {task:3b3ffe32} on the series, which renames each file to the season and episode number of the episode you chose. Its subtitles and other sidecars follow it |
+| Mark | Meaning |
+|---|---|
+| An arrow | The file is set to another episode, and the button moves it there |
+| An equals sign | The file stays on the episode it is on |
+| A warning sign | The file needs you: its file name gives another episode title than the episode it is on, or its list is blank |
 
-When you choose one episode for two files, the dialog never renames them without asking, because Sonarr's own import keeps one of the two and drops the other with no warning, and two files of one number would play as two versions of one episode. In place of the button, the dialog names the episode and both files, and offers three answers for every series:
+Set each file in its list, or choose *Auto Match by Title*, which sets each file to the episode whose title its file name gives. Where no one episode has that title, as when the file name gives no title or a title that no episode has, *Auto Match by Title* leaves the list blank and marks the file, so you choose its episode yourself. While any list is blank the button stays off, and the line under the list says how many files have no episode set. A file of two episodes stays where it is, and the dialog says so in place of its list. A change draws the dialog again, and the button counts the files that move, such as "Reorder 12 Files".
+
+| Series | What the button does |
+|---|---|
+| Managed by Sonarr | Starts {task:cff71ed8} on the files that move. Sonarr moves every file to the episode you set in one step, the way its Manage Episodes does, so no file is lost, and then renames them by its own naming settings. Tabularr then puts each file on its new episode and reads the series from Sonarr again. While Rename Episodes is unchecked in Sonarr's Media Management settings, the dialog says that the files keep their file names, and Sonarr renames nothing |
+| Managed by no media manager | Keeps your choices where [Choose Episodes](#choose-the-episodes) keeps them, and starts {task:3b3ffe32} on the series, which renames each file to the season and episode number of the episode you set in the order Tabularr numbers the series by. Its subtitles and other sidecars follow it |
+
+When you set two files to one episode, both tiles say so, and the dialog never renames them without asking, because Sonarr's own import keeps one of the two and drops the other with no warning, and two files of one number would play as two versions of one episode. In place of the button, the dialog names the episode and both files, and offers three answers for every series:
 
 - *Keep as Parts* names the two files as the parts of the episode, ending in ` - part1` and ` - part2`, and Plex shows both as one episode, as Tabularr does. Part 1 is the file that is on the episode already, or else the first by its file name, and part 2 takes part 1's file name with its own part ending, so the two stack. A part ending that part 1 already has, such as ` pt1`, stays, and part 2 then ends in ` pt2`. For a series Sonarr manages, Sonarr manages part 1. For a series no media manager manages, {task:3b3ffe32} names the parts, with the episode number in the file names, and the subtitles of each part follow it.
 - *Join into One File* names them as parts the same way, and then queues {task:5819ec84}, which joins them into one file once the rename has ended. When the tools {task:5819ec84} needs, such as mkvmerge, are missing, it is not queued: the dialog says that the parts stay two files, names each missing tool, and says where to set its location. The rename still names the files as parts, and you can run {task:5819ec84} on the first part once the tools are there.
@@ -251,7 +259,7 @@ A series with a file whose file name has no episode number shows the file under 
 |---|---|
 | *Compare Episodes* | Opens the [list of the series' files](#compare-the-episodes) with no order chosen, whichever order the card is open on, so you choose the order to compare in it |
 | *Rename in Sonarr…* | Beside the warning of the files named for other episodes than the ones Sonarr has them under, opens the names Sonarr would give those files |
-| *Choose Episodes and Rename…* | Beside *Rename in Sonarr…*, or beside *Compare Episodes* for a series no media manager manages, opens [the dialog](#choose-episodes-and-rename) in which you choose each file's episode and then move and rename the files in one step |
+| *Reorder Files…* | Beside the warning or the notice of the files named for other episodes, opens [the dialog](#reorder-files) in which you set each file to the episode it really is, or let *Auto Match by Title* set them by their file names, and then move and rename the files in one step |
 | *Set in Tabularr* | In an order's Tabularr panel, of TMDB or of TVDB, makes Tabularr number the series by that order, the same as choosing it as the *Episode Order* in [Metadata Choices](metadata-choices.md). It takes back an order chosen for the series' other provider, makes the order's provider the series' first source, and fetches the series' episodes from that provider again in the order, so the episode titles and numbers in Tabularr follow once the fetch has finished. It changes nothing in a media server. A message in the panel says what changed, and *Undo* beside it puts back the order and the first source the series had before |
 | *Set in Plex…*, *Set in Jellyfin…*, *Set in Emby…* | In the panel of an order the server does not show the series in yet, opens [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers) on the server with that order chosen, which shows what every episode becomes before it changes the series there |
 | *TMDB* and *TVDB* | Open the series' page on that site |

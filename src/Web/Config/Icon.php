@@ -1205,6 +1205,15 @@ enum Icon: string
     /** The Files on Disk panel of an Episode Matching card, and a file with no episode number on it, which a rename gives the order's numbers. */
     case EpisodeFilesOnDisk = 'episode-files-on-disk';
 
+    /** A file of Reorder Files set to another episode than the one it is on, between its two columns. */
+    case ReorderMoves = 'reorder-moves';
+
+    /** A file of Reorder Files set to the episode it is on, between its two columns. */
+    case ReorderStays = 'reorder-stays';
+
+    /** Auto Match by Title in Reorder Files, which sets each file to the episode its file name gives. */
+    case ReorderAutoMatch = 'reorder-auto-match';
+
     /** Confirm a candidate as the title's match on a metadata provider. */
     case MatchConfirm = 'match-confirm';
 
@@ -1804,6 +1813,9 @@ enum Icon: string
             self::EpisodeOrder => 'fa-list-ol',
             self::EpisodePlexmatchFiles => 'fa-file-code',
             self::EpisodeFilesOnDisk => 'fa-i-cursor',
+            self::ReorderMoves      => 'fa-arrow-right',
+            self::ReorderStays      => 'fa-equals',
+            self::ReorderAutoMatch  => 'fa-wand-magic-sparkles',
             self::MetadataFieldOrder => 'fa-arrow-down-1-9',
             self::MetadataProviderSettings => 'fa-language',
             self::SearchMatch       => 'fa-magnifying-glass-arrow-right',

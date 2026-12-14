@@ -97,7 +97,7 @@ use App\Tasks\Execution\TaskRunOptions;
             'key'         => self::OPTION_CHOSEN_EPISODES,
             'type'        => 'text',
             'label'       => 'Chosen Episodes',
-            'description' => 'Sonarr moves each file to the episode chosen for it before the files are renamed, and files chosen as the parts of one episode get part endings. Choose Episodes and Rename fills it in, and empty means an ordinary run.',
+            'description' => 'Sonarr moves each file to the episode chosen for it before the files are renamed, and files chosen as the parts of one episode get part endings. Reorder Files fills it in, and empty means an ordinary run.',
             'showInTaskPicker' => false,
             TaskPresetOptionsValidator::OF_ONE_RUN => true,
         ],
@@ -114,13 +114,13 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
 {
     public const string OPTION_RENAME_SHORTENED = 'rename_shortened';
 
-    /** The episodes and parts Choose Episodes and Rename chose, see {@see ChosenEpisodes}. */
+    /** The episodes and parts Reorder Files chose, see {@see ChosenEpisodes}. */
     public const string OPTION_CHOSEN_EPISODES = 'chosen_episodes';
 
-    #[SkipReason(when: 'Choose Episodes and Rename only: Sonarr did not move the files to the episodes chosen for them, so no file of the series is renamed. Its answer follows the reason.', blocked: true)]
+    #[SkipReason(when: 'Reorder Files only: Sonarr did not move the files to the episodes chosen for them, so no file of the series is renamed. Its answer follows the reason.', blocked: true)]
     private const string NOT_MOVED = 'Sonarr did not move the files to the episodes chosen for them';
 
-    #[SkipReason(when: 'Choose Episodes and Rename only: Sonarr moved the file to the episode chosen for it and gives it no new name, because the name already is the one Sonarr gives that episode or Rename Episodes is unchecked in Sonarr\'s Media Management settings.')]
+    #[SkipReason(when: 'Reorder Files only: Sonarr moved the file to the episode chosen for it and gives it no new name, because the name already is the one Sonarr gives that episode or Rename Episodes is unchecked in Sonarr\'s Media Management settings.')]
     private const string MOVED_KEPT_NAME = 'Sonarr moved the file to the episode chosen for it and kept its name';
 
     /** Whether the batch that runs moved files of its title in Sonarr, so Tabularr reads the title again after it. */
@@ -193,7 +193,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     }
 
     /**
-     * Moves the files to the episodes a person chose in Choose Episodes and Rename, all in one Manual
+     * Moves the files to the episodes a person chose in Reorder Files, all in one Manual
      * Import, before the names are read, so each file gets the name of the episode chosen for it.
      */
     #[\Override]

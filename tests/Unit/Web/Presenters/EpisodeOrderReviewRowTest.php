@@ -536,7 +536,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * Choose Episodes and Rename lists the episodes of the order Tabularr numbers the series by, which
+     * Reorder Files lists the episodes of the order Tabularr numbers the series by, which
      * Rename Files to Episode Order renames by. Each provider's line marks the order it is set to, so
      * that is the line Tabularr's icon stands on, TVDB's here, and never simply the first marked line.
      */
@@ -562,6 +562,21 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
         self::assertSame($tvdb, $row->numberingLine());
         self::assertNull((new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Fits, [1 => 9], [$tmdb, $tvdb], '', '', '', true))->numberingLine());
+    }
+
+    /**
+     * For a series no media manager manages, the card's notice counts the files named for other
+     * episodes than the ones Tabularr has them on, worded like the Sonarr warning, and says nothing
+     * while there are none.
+     */
+    public function testTheNoticeCountsTheFilesNamedForOtherEpisodesThanTabularrHasThemOn(): void
+    {
+        $row = new EpisodeOrderReviewRow(1, 'Happy Endings', 2011, '/tv/Happy Endings', 'ended', EpisodeOrderGroup::Fits, [1 => 13], [], '', '', '', true);
+
+        self::assertSame('', $row->namedInTabularrNotice());
+        self::assertSame('1 file is named for another episode than the one Tabularr has it on.', $row->withNamedInTabularr(1)->namedInTabularrNotice());
+        self::assertSame('12 files are named for other episodes than the ones Tabularr has them on.', $row->withNamedInTabularr(12)->namedInTabularrNotice());
+        self::assertSame('', $row->withNamedInTabularr(12)->namedOtherwiseWarning(), 'the Sonarr warning stays for the files Sonarr manages');
     }
 
     private static function server(string $type, int $another, int $unmatched): EpisodeServerShows

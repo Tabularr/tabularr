@@ -580,7 +580,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
     }
 
     /**
-     * Choose Episodes and Rename hands the run the episodes a person chose. Sonarr moves every file in
+     * Reorder Files hands the run the episodes a person chose. Sonarr moves every file in
      * one Manual Import before the names are read, so each file gets the name of its new episode, and
      * Tabularr reads the series from Sonarr again after.
      */

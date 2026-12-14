@@ -43,17 +43,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- **Library — Choose Episodes and Rename puts each file of a series on the episode you choose and
-  renames it in one step.** After TVDB changes the order of a season, the old file names, shuffled,
-  are often the right titles, and renaming the files as Sonarr has them would give each a wrong
-  title. The new dialog, which opens from a series' card under Episode Matching, beside Rename in
-  Sonarr, starts each file on the episode whose title its file name gives. For a series Sonarr
-  manages, Sonarr moves every file to the episode you chose in one step, the way its Manage Episodes
-  does, so no file is lost, and then renames them by its own naming settings, or keeps their file
-  names while Rename Episodes is unchecked in Sonarr. For a series no media manager manages,
-  Tabularr renames the files to the episodes you chose, and their subtitles follow. Two files chosen
-  for one episode are never renamed without asking, whether Sonarr manages the series or not: you
-  keep them as the episode's parts, named ` - part1` and ` - part2` so Plex shows them as one
+- **Library — Reorder Files puts each file of a series on the episode it really is and renames
+  it in one step.** After TVDB changes the order of a season, the old file names, shuffled, are
+  often the right titles, and renaming the files as Sonarr has them would give each a wrong title.
+  A series' card under Episode Matching says how many files are named for other episodes, beside
+  Rename in Sonarr for a series Sonarr manages and in a notice of its own for a series no media
+  manager manages, and Reorder Files stands beside it. The dialog shows each file as a tile, with the
+  episode it is on now beside the list of the episode it is set to, opens with every file on the
+  episode it is on now, and marks each file whose name gives the title of another episode. Auto
+  Match by Title sets each file to the episode whose title its file name gives, and leaves a file
+  blank where no one episode has that title, and the button stays off while a file is blank. For a
+  series Sonarr manages, Sonarr moves every file to the episode you set in one step, the way its
+  Manage Episodes does, so no file is lost, and then renames them by its own naming settings, or
+  keeps their file names while Rename Episodes is unchecked in Sonarr. For a series no media manager
+  manages, Tabularr renames the files to the episodes you set, and their subtitles follow. Two files
+  set to one episode are never renamed without asking, whether Sonarr manages the series or not:
+  you keep them as the episode's parts, named ` - part1` and ` - part2` so Plex shows them as one
   episode, join them into one file, or choose again. When the tools a join needs are missing, the
   dialog says that the parts stay two files and which tools to set. The Rename in Sonarr dialog gains Open in Sonarr, and a file named
   as one part of an episode, such as ` - part1`, keeps its part ending through Rename Files in Media

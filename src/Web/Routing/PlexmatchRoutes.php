@@ -23,9 +23,9 @@ final class PlexmatchRoutes
         $router->post('/ui/title/{id}/episode-panels/{action}', fn(Request $request): Response => $controller->queuePanelAction($request));
         $router->get('/partials/title/{id}/rename-in-sonarr', fn(Request $request): Response => $controller->renameInSonarr($request));
         $router->post('/ui/title/{id}/rename-in-sonarr', fn(Request $request): Response => $controller->startRenameInSonarr($request));
-        $router->get('/partials/title/{id}/choose-and-rename', fn(Request $request): Response => $controller->chooseAndRename($request));
-        $router->post('/partials/title/{id}/choose-and-rename', fn(Request $request): Response => $controller->chooseAndRename($request));
-        $router->post('/ui/title/{id}/choose-and-rename', fn(Request $request): Response => $controller->startChooseAndRename($request));
+        $router->get('/partials/title/{id}/reorder-files', fn(Request $request): Response => $controller->reorderFiles($request));
+        $router->post('/partials/title/{id}/reorder-files', fn(Request $request): Response => $controller->reorderFiles($request));
+        $router->post('/ui/title/{id}/reorder-files', fn(Request $request): Response => $controller->startReorderFiles($request));
         $router->get('/partials/tasks/live-notices', fn(Request $request): Response => $controller->liveNotices($request));
         $router->post('/ui/tasks/live-notices/nfo-schedule', fn(Request $request): Response => $controller->addNfoSchedule($request));
     }

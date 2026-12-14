@@ -5,17 +5,20 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 /**
- * One file Choose Episodes and Rename lists, with the episode it is on now and the one chosen for it.
+ * One file Reorder Files lists, with the episode it is on now and the one it is set to.
  * An episode is named by its key: Sonarr's id of the episode for a file Sonarr manages, and the
  * provider's id in the order Tabularr numbers the series by for any other file.
  */
-final readonly class ChooseAndRenameFile
+final readonly class ReorderFilesFile
 {
+    /** What a file Sonarr has on no episode is said to be on, in place of its episodes. */
+    public const string ON_NO_EPISODE = 'no episode';
+
     /**
      * @param int $id The file's library id for a file Sonarr manages, and the media entry of its episode for any other file.
      * @param string $now The key of the episode the file is on now, '' where Tabularr is not sure of it.
-     * @param string $chosen The key of the episode chosen for it, '' for none yet.
-     * @param string $fixed What the file holds where it cannot be moved here, as a file of two episodes, such as "S01E01-E02", '' for a file that can.
+     * @param string $chosen The key of the episode it is set to, '' for none, which is a blank list.
+     * @param string $fixed The episodes the file is on where it cannot be moved here, as a file of two episodes, such as "S01E01-E02", '' for a file that can.
      */
     public function __construct(
         public int $id,
@@ -25,7 +28,7 @@ final readonly class ChooseAndRenameFile
         public string $fixed = '',
     ) {}
 
-    /** Whether the file is chosen for another episode than the one it is on now. */
+    /** Whether the file is set to another episode than the one it is on now. */
     public function moves(): bool
     {
         return $this->fixed === '' && $this->chosen !== '' && $this->chosen !== $this->now;

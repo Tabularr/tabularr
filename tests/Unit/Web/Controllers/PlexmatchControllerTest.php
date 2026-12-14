@@ -286,7 +286,7 @@ final class PlexmatchControllerTest extends TestCase
             new ResultHandler($logger),
             $logger,
             $this->renameInSonarr($handler, $logger),
-            self::createStub(\App\Web\Services\ChooseAndRename::class),
+            self::createStub(\App\Web\Services\ReorderFiles::class),
         );
     }
 

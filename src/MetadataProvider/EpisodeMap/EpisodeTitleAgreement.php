@@ -117,6 +117,32 @@ final class EpisodeTitleAgreement
     }
 
     /**
+     * The key of the episode whose title the file's title gives, among the titles of the episodes it
+     * can be, by their keys, or '' where no one episode's title is the one it gives, which Auto Match
+     * by Title leaves for a person. The episode the file is on now wins where its title agrees, then
+     * the one episode whose whole title the file gives, and then the one episode whose title agrees
+     * at all, so a title cut short or with a part ending still finds its episode.
+     *
+     * @param array<array-key, string> $titles The title of each episode, by its key.
+     */
+    public static function episodeNamed(string $fileTitle, array $titles, string $now = ''): string
+    {
+        if (self::fileFold($fileTitle) === '') {
+            return '';
+        }
+        if ($now !== '' && isset($titles[$now]) && self::agrees($fileTitle, [$titles[$now]])) {
+            return $now;
+        }
+        $whole = array_keys(array_filter($titles, static fn(string $title): bool => self::shownAgrees($fileTitle, [$title])));
+        if (count($whole) === 1) {
+            return (string) $whole[0];
+        }
+        $agreeing = array_keys(array_filter($titles, static fn(string $title): bool => self::agrees($fileTitle, [$title])));
+
+        return count($agreeing) === 1 ? (string) $agreeing[0] : '';
+    }
+
+    /**
      * Whether a title only stands in for one not known yet: "TBA", "TBD", "TBC", or one of them spelled
      * out, "Untitled" alone, or the word for an episode with its number, as "Episode 5", "Season 2,
      * Episode 8", "Folge 12", or "S01E05". A number alone, as "1984", is a title.

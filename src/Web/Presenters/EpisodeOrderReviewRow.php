@@ -81,6 +81,9 @@ final readonly class EpisodeOrderReviewRow
      * @param list<int> $toChoose The media entries of the series' files that Sonarr does not manage and whose
      *                            match waits for a person, which the card's Choose Episodes button opens
      *                            Choose Episodes on, none where no such file waits.
+     * @param int $namedInTabularr The files of a series no media manager manages whose file names give other
+     *                             episode titles than the episodes Tabularr has them on, so the card's
+     *                             notice counts them and Reorder Files stands beside it.
      */
     public function __construct(
         public int $titleId,
@@ -122,7 +125,14 @@ final readonly class EpisodeOrderReviewRow
         public ?int $renameFiles = null,
         public int $tvdbByNumberAlone = 0,
         public array $toChoose = [],
+        public int $namedInTabularr = 0,
     ) {}
+
+    /** The row with this count of files named for other episodes than the ones Tabularr has them on. */
+    public function withNamedInTabularr(int $count): self
+    {
+        return clone($this, ['namedInTabularr' => $count]);
+    }
 
     /**
      * The series' files whose names hold no episode number, each with its path inside the series'
@@ -155,6 +165,26 @@ final readonly class EpisodeOrderReviewRow
             1 => '1 file is named for another episode than the one ' . $manager . ' has it under.',
             default => CountFormatter::format($this->namedOtherwise) . ' files are named for other episodes than the ones ' . $manager . ' has them under.',
         };
+    }
+
+    /**
+     * The notice of the files of a series no media manager manages that are named for other episodes
+     * than the ones Tabularr has them on, worded like the Sonarr warning, or '' when there are none.
+     * Reorder Files stands beside it.
+     */
+    public function namedInTabularrNotice(): string
+    {
+        return match ($this->namedInTabularr) {
+            0 => '',
+            1 => '1 file is named for another episode than the one Tabularr has it on.',
+            default => CountFormatter::format($this->namedInTabularr) . ' files are named for other episodes than the ones Tabularr has them on.',
+        };
+    }
+
+    /** Why a file can be named for another episode than the one Tabularr has it on, the notice's tooltip. */
+    public function namedInTabularrReason(): string
+    {
+        return 'A file name gives the title of another episode than the one Tabularr has the file on when TVDB or TMDB reordered or renamed the episodes after the file was named. Reorder Files sets each file to its right episode and renames it.';
     }
 
     /** Why a file is named for another episode than the one Sonarr has it under, and what fixes it, the warning's tooltip. */

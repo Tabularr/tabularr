@@ -2565,9 +2565,6 @@
         "bundle-import": {
             "label": "Import Settings"
         },
-        "choose-and-rename": {
-            "label": "Choose Episodes and Rename"
-        },
         "choose-episodes": {
             "label": "Choose Episodes"
         },
@@ -2690,6 +2687,9 @@
         },
         "rename-in-sonarr": {
             "label": "Rename in Sonarr"
+        },
+        "reorder-files": {
+            "label": "Reorder Files"
         },
         "restore-report": {
             "label": "Restore Complete"
@@ -3129,6 +3129,9 @@
         "remove-column": "fa-eye-slash",
         "remove-item": "fa-xmark",
         "renamed-file": "fa-i-cursor",
+        "reorder-auto-match": "fa-wand-magic-sparkles",
+        "reorder-moves": "fa-arrow-right",
+        "reorder-stays": "fa-equals",
         "reread-mediainfo": "fa-file-lines",
         "rescan": "fa-arrows-rotate",
         "reset": "fa-rotate-left",
@@ -3341,6 +3344,7 @@
         "Archive",
         "Ask Bazarr to Sync",
         "Ask the Website",
+        "Auto Match by Title",
         "Back",
         "Back to Monitor",
         "Back to New Subtitles",
@@ -3368,7 +3372,6 @@
         "Choose Again",
         "Choose Backup Folder",
         "Choose Episodes",
-        "Choose Episodes and Rename",
         "Choose Folder",
         "Choose Library List Folder",
         "Choose Library Path",
@@ -3638,6 +3641,7 @@
         "Remove the Stored Token",
         "Rename Files to Episode Order",
         "Rename in Sonarr",
+        "Reorder Files",
         "Replace Address",
         "Rescan",
         "Rescore",

@@ -5472,7 +5472,7 @@
                     "key": "chosen_parts",
                     "label": "Chosen Parts",
                     "type": "text",
-                    "description": "Files a person chose for one episode are named as its parts, part1 and part2, rather than stopping the series. Choose Episodes and Rename fills it in, and empty means an ordinary run.",
+                    "description": "Files a person chose for one episode are named as its parts, part1 and part2, rather than stopping the series. Reorder Files fills it in, and empty means an ordinary run.",
                     "default": "",
                     "in_picker": false
                 }
@@ -16571,7 +16571,7 @@
                     "key": "chosen_episodes",
                     "label": "Chosen Episodes",
                     "type": "text",
-                    "description": "Sonarr moves each file to the episode chosen for it before the files are renamed, and files chosen as the parts of one episode get part endings. Choose Episodes and Rename fills it in, and empty means an ordinary run.",
+                    "description": "Sonarr moves each file to the episode chosen for it before the files are renamed, and files chosen as the parts of one episode get part endings. Reorder Files fills it in, and empty means an ordinary run.",
                     "default": "",
                     "in_picker": false
                 }
@@ -16618,11 +16618,11 @@
             "own_skips": [
                 {
                     "reason": "Sonarr did not move the files to the episodes chosen for them",
-                    "when": "Choose Episodes and Rename only: Sonarr did not move the files to the episodes chosen for them, so no file of the series is renamed. Its answer follows the reason."
+                    "when": "Reorder Files only: Sonarr did not move the files to the episodes chosen for them, so no file of the series is renamed. Its answer follows the reason."
                 },
                 {
                     "reason": "Sonarr moved the file to the episode chosen for it and kept its name",
-                    "when": "Choose Episodes and Rename only: Sonarr moved the file to the episode chosen for it and gives it no new name, because the name already is the one Sonarr gives that episode or Rename Episodes is unchecked in Sonarr's Media Management settings."
+                    "when": "Reorder Files only: Sonarr moved the file to the episode chosen for it and gives it no new name, because the name already is the one Sonarr gives that episode or Rename Episodes is unchecked in Sonarr's Media Management settings."
                 },
                 {
                     "reason": "Shorten Long Paths for Windows gave the file its name, which is kept",

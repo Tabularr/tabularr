@@ -8,7 +8,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 
 /**
- * What Choose Episodes and Rename hands Rename Files in Media Manager for the files of a series Sonarr
+ * What Reorder Files hands Rename Files in Media Manager for the files of a series Sonarr
  * manages: the Sonarr episodes each file moves to before the rename, by the file's library id, and the
  * groups of files a person chose as the parts of one episode, part 1 first. Part 1 of a group moves to
  * the episode, and every later part is named from part 1's new name with its own ending and is left to

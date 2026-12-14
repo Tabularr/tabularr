@@ -154,12 +154,6 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                 <button type="button" class="btn btn--sm" data-row-action="choose" hx-get="/partials/title/<?= (int) $row->titleId ?>/choose-episodes?<?= ViewEscape::escape(http_build_query(['entries' => implode(',', $row->toChoose)], '', '&', PHP_QUERY_RFC3986)) ?>"
                         hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Opens the files Sonarr does not manage whose episode Tabularr is not sure of">Choose Episodes…</button>
             <?php endif; ?>
-            <?php $renamesInTabularr = $row->managedBy === '' && $row->namedOtherwise === 0 && $row->lines !== [] && $row->onDisk !== []; ?>
-            <?php if ($renamesInTabularr): ?>
-                <?php // A series no media manager manages is renamed by Tabularr, so the dialog stands beside Compare Episodes whichever order the card is open on.?>
-                <button type="button" class="btn btn--sm" data-row-action="choose-and-rename" hx-get="/partials/title/<?= (int) $row->titleId ?>/choose-and-rename"
-                        hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Renames each file to the episode you choose">Choose Episodes and Rename…</button>
-            <?php endif; ?>
             <?php if ($row->canFetchOrders): ?>
                 <button type="button" class="btn btn--sm btn--holds-press" data-row-action="fetch-orders" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/fetch"
                         hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?> data-tooltip="Asks TMDB and TVDB for every other episode order of this series and counts your files in each"><?= $spinner ?> Fetch Other Orders</button>
@@ -173,10 +167,6 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <?php endif; ?>
         </div>
     </header>
-    <?php if ($renamesInTabularr): ?>
-        <?php // What the dialog queued stands on a line of its own under the title, because beside the buttons a sentence leaves the title no room.?>
-        <div class="pm-reach__status" data-choose-and-rename-status></div>
-    <?php endif; ?>
     <?php if ((string) $reason !== '' || $wrongOnServers !== []): ?>
         <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-card-reason' => true]) ?>
             <span><?= $reason->namedHtml() ?><?php foreach ($wrongOnServers as $serverWrong): ?><?= (string) $reason !== '' || $serverWrong !== $wrongOnServers[0] ? ' ' : '' ?><span data-card-wrong><?= $wrongButton($serverWrong['text'], $serverWrong['connection'], $serverWrong['type'], $serverWrong['applying'] ?? false) ?></span>.<?php endforeach; ?></span>
@@ -204,10 +194,20 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <button type="button" class="btn btn--sm" data-row-action="rename-in-manager" hx-get="/partials/title/<?= (int) $row->titleId ?>/rename-in-sonarr"
                     hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the file names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>
             <?php // When the old names are right, as after TVDB reordered a season, the files move to the episodes their names give instead, which this dialog does in one step.?>
-            <button type="button" class="btn btn--sm" data-row-action="choose-and-rename" hx-get="/partials/title/<?= (int) $row->titleId ?>/choose-and-rename"
-                    hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Moves each file in Sonarr to the episode you choose and renames it">Choose Episodes and Rename…</button>
+            <button type="button" class="btn btn--sm" data-row-action="reorder-files" hx-get="/partials/title/<?= (int) $row->titleId ?>/reorder-files"
+                    hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Moves each file in Sonarr to the episode you set it to and renames it">Reorder Files…</button>
             <span class="pm-reach__status" data-reach-status></span>
-            <span class="pm-reach__status" data-choose-and-rename-status></span>
+            <span class="pm-reach__status" data-reorder-files-status></span>
+        </div>
+    <?php endif; ?>
+    <?php $namedInTabularr = $row->namedInTabularrNotice(); ?>
+    <?php if ($namedInTabularr !== ''): ?>
+        <?php // A series no media manager manages is renamed by Tabularr, so Reorder Files stands beside the notice of the files named for other episodes, and only while it shows.?>
+        <div class="pm-named-otherwise" data-named-in-tabularr>
+            <?= InlineStatus::html($namedInTabularr, StatusTone::Warning, small: true, attributes: ['data-tooltip' => $row->namedInTabularrReason()]) ?>
+            <button type="button" class="btn btn--sm" data-row-action="reorder-files" hx-get="/partials/title/<?= (int) $row->titleId ?>/reorder-files"
+                    hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Renames each file to the episode you set it to">Reorder Files…</button>
+            <span class="pm-reach__status" data-reorder-files-status></span>
         </div>
     <?php endif; ?>
     <?php

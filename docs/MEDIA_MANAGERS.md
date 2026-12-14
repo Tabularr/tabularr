@@ -612,7 +612,7 @@ it through `MediaManagerPartEndings`: a suggested name gets the file's own endin
 writes it, as an adjusted name, then rescans the title, and a part Sonarr does not manage is named
 from the new name of the part beside it. A rename a person starts in Sonarr drops the ending.
 
-Choose Episodes and Rename hands Rename Files in Media Manager its `chosen_episodes` option, see
+Reorder Files hands Rename Files in Media Manager its `chosen_episodes` option, see
 `ChosenEpisodes`. Before the names are read, `MediaManagerFileRenamer::moveToEpisodes()` has Sonarr
 move the files in one `ManualImport` command with the import mode `auto`, which is what Sonarr's
 Manage Episodes sends for a file whose episodes changed. Measured on a lab Sonarr 4, it keeps every

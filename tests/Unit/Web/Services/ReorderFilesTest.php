@@ -18,21 +18,22 @@ use App\Tasks\User\Manage\JoinVideoParts;
 use App\Tasks\User\Rename\ChosenEpisodes;
 use App\Tasks\User\Rename\RenameFilesInMediaManager;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
-use App\Web\Presenters\ChooseAndRenameDialog;
-use App\Web\Services\ChooseAndRename;
+use App\Web\Presenters\ReorderFilesDialog;
 use App\Web\Services\EpisodeOrderReview;
+use App\Web\Services\ReorderFiles;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 
 /**
- * Choose Episodes and Rename for a series Sonarr manages and for one no media manager manages. Each
- * file of a Sonarr series starts on the episode whose title its name gives, two files chosen for one
+ * Reorder Files for a series Sonarr manages and for one no media manager manages. Each
+ * file starts on the episode it is on now, Auto Match by Title sets it to the episode its name gives
+ * or leaves it blank, nothing starts while a list is blank, two files chosen for one
  * episode are never moved or renamed without the person's answer, because Sonarr's own import keeps
  * one of the two and drops the other with no warning, and part 1 of a pair is the file on the episode
  * already, so no file is put on an episode another file keeps. Both kinds of series offer the same
  * three answers, and a join is queued after the rename.
  */
-final class ChooseAndRenameTest extends TestCase
+final class ReorderFilesTest extends TestCase
 {
     /** @var list<array<string, mixed>> */
     private array $launched = [];
@@ -43,12 +44,75 @@ final class ChooseAndRenameTest extends TestCase
     /** Why the join is refused, '' where it is queued. */
     private string $refused = '';
 
-    public function testEachFileStartsOnTheEpisodeItsNameGives(): void
+    /**
+     * The dialog never chooses for the person when it opens: every file of both kinds of series starts
+     * on the episode it is on now, so no file moves until the person sets it or presses Auto Match by
+     * Title.
+     */
+    public function testBothKindsOpenOnTheEpisodeEachFileIsOnNow(): void
     {
-        $dialog = $this->service()->dialog(18, askSonarr: false)->getValue();
+        $sonarr = $this->service()->dialog(18, askSonarr: false)->getValue();
+        $tabularr = $this->tabularrService()->dialog(30)->getValue();
 
-        self::assertSame(['1229', '1228', '1230'], array_map(static fn($file): string => $file->chosen, $dialog->files));
-        self::assertSame('Move and Rename 2 Files', $dialog->buttonLabel());
+        self::assertSame(['1228', '1229', '1230', '1231'], array_map(static fn($file): string => $file->chosen, $sonarr->files));
+        self::assertSame(['e3', 'e5'], array_map(static fn($file): string => $file->chosen, $tabularr->files));
+        self::assertSame([], $sonarr->moving());
+        self::assertSame([], $tabularr->moving());
+    }
+
+    /**
+     * A file whose name gives the title of another episode than the one it is on is marked as it opens,
+     * by the comparison the card's warning makes, and a file whose name agrees with its episode, or
+     * gives no title, is not. The marks stand for the files the card's notice counts.
+     */
+    public function testAFileNamedForAnotherEpisodeIsMarked(): void
+    {
+        $sonarr = $this->service()->dialog(18, askSonarr: false)->getValue();
+        $tabularr = $this->tabularrService()->dialog(30)->getValue();
+
+        self::assertSame([true, true, false, true], array_map($sonarr->needsPerson(...), $sonarr->files));
+        self::assertSame([1, 2, 4], array_map(static fn($file): int => $file->id, $sonarr->namedOtherwise()));
+        self::assertSame([false, true], array_map($tabularr->needsPerson(...), $tabularr->files));
+        self::assertSame([52], array_map(static fn($file): int => $file->id, $tabularr->namedOtherwise()));
+        self::assertSame('3 files are named for other episodes than the ones they are on. Set each to the episode it really is, or use Auto Match by Title.', $sonarr->nothingMoves());
+        $set = $this->service()->dialog(18, [4 => '1230'], askSonarr: false)->getValue();
+        self::assertFalse($set->needsPerson($set->files[3]), 'a file set to another episode shows its arrow');
+    }
+
+    /**
+     * Auto Match by Title sets each file to the episode whose title its name gives, for both kinds of
+     * series, and leaves a file whose name gives no one episode's title blank, which marks it as the
+     * row that needs the person.
+     */
+    public function testAutoMatchByTitleSetsTheMatchesAndLeavesTheRestBlank(): void
+    {
+        $sonarr = $this->service()->dialog(18, askSonarr: false, auto: true)->getValue();
+        $tabularr = $this->tabularrService()->dialog(30, auto: true)->getValue();
+
+        self::assertSame(['1229', '1228', '1230', ''], array_map(static fn($file): string => $file->chosen, $sonarr->files));
+        self::assertSame([false, false, false, true], array_map($sonarr->needsPerson(...), $sonarr->files));
+        self::assertSame(['e3', ''], array_map(static fn($file): string => $file->chosen, $tabularr->files));
+        self::assertSame([false, true], array_map($tabularr->needsPerson(...), $tabularr->files));
+    }
+
+    /**
+     * The button stays off while any list is blank, says why, and a press that reaches the server
+     * all the same starts nothing.
+     */
+    public function testTheButtonStaysOffWhileAListIsBlank(): void
+    {
+        $dialog = $this->service()->dialog(18, [1 => '1229', 2 => '1228', 4 => ''], askSonarr: false)->getValue();
+
+        self::assertSame('Reorder 2 Files', $dialog->buttonLabel());
+        self::assertFalse($dialog->ready());
+        self::assertSame('1 file is set to no episode. Set it to an episode to reorder the files.', $dialog->waiting());
+        $started = $this->service()->start(18, [1 => '1229', 2 => '1228', 4 => ''], '', true);
+        self::assertTrue($started->isFailure());
+        self::assertSame([], $this->launched, 'nothing is moved or renamed while a list is blank');
+
+        $set = $this->service()->dialog(18, [1 => '1229', 2 => '1228', 4 => '1231'], askSonarr: false)->getValue();
+        self::assertTrue($set->ready());
+        self::assertSame('', $set->waiting());
     }
 
     public function testTwoFilesForOneEpisodeAlwaysAsk(): void
@@ -63,7 +127,7 @@ final class ChooseAndRenameTest extends TestCase
 
     public function testKeepAsPartsMakesTheFileOnTheEpisodePartOne(): void
     {
-        $started = $this->service()->start(18, [1 => '1228', 2 => '1228', 3 => '1230'], ChooseAndRenameDialog::PARTS, true);
+        $started = $this->service()->start(18, [1 => '1228', 2 => '1228', 3 => '1230'], ReorderFilesDialog::PARTS, true);
 
         self::assertTrue($started->isSuccess(), $started->getMessage());
         $options = $this->launched[0]['options'] ?? [];
@@ -78,7 +142,7 @@ final class ChooseAndRenameTest extends TestCase
 
     public function testKeepAsPartsWithoutAMediaManagerHandsTheRenameTheParts(): void
     {
-        $started = $this->tabularrService()->start(30, [52 => 'e3'], ChooseAndRenameDialog::PARTS);
+        $started = $this->tabularrService()->start(30, [52 => 'e3'], ReorderFilesDialog::PARTS);
 
         self::assertTrue($started->isSuccess(), $started->getMessage());
         self::assertSame([RenameToEpisodeOrder::class], $this->launchedTasks());
@@ -104,7 +168,7 @@ final class ChooseAndRenameTest extends TestCase
 
     public function testJoinIntoOneFileQueuesJoinVideoPartsAfterTheRenameOnPartOne(): void
     {
-        $started = $this->tabularrService()->start(30, [52 => 'e3'], ChooseAndRenameDialog::JOIN);
+        $started = $this->tabularrService()->start(30, [52 => 'e3'], ReorderFilesDialog::JOIN);
 
         self::assertTrue($started->isSuccess(), $started->getMessage());
         self::assertSame([RenameToEpisodeOrder::class, JoinVideoParts::class], $this->launchedTasks(), 'the join is queued after the rename, which it waits for');
@@ -116,7 +180,7 @@ final class ChooseAndRenameTest extends TestCase
     {
         $this->refused = 'Join Video Parts cannot run: mkvmerge is not installed, or not on this machine\'s PATH.';
 
-        $started = $this->tabularrService()->start(30, [52 => 'e3'], ChooseAndRenameDialog::JOIN);
+        $started = $this->tabularrService()->start(30, [52 => 'e3'], ReorderFilesDialog::JOIN);
 
         self::assertTrue($started->isSuccess(), 'the rename is queued all the same');
         self::assertSame([RenameToEpisodeOrder::class], $this->launchedTasks());
@@ -141,7 +205,7 @@ final class ChooseAndRenameTest extends TestCase
      * A series no media manager manages, whose E05 file is chosen for E03 beside the E03 file, by the
      * order Tabularr numbers it by.
      */
-    private function tabularrService(): ChooseAndRename
+    private function tabularrService(): ReorderFiles
     {
         $map = self::createStub(EpisodeMapRepository::class);
         $map->method('sonarrPlacement')->willReturn(Result::successWithArray(['episodes' => [], 'files' => []]));
@@ -152,7 +216,7 @@ final class ChooseAndRenameTest extends TestCase
                 ['entryId' => 51, 'fileName' => 'Show - S01E03 - Pilot.mkv', 'now' => 'e3'],
                 ['entryId' => 52, 'fileName' => 'Show - S01E05 - Pilot Continued.mkv', 'now' => 'e5'],
             ],
-            'episodes' => [['key' => 'e3', 'label' => 'S01E03 Pilot'], ['key' => 'e5', 'label' => 'S01E05 Five']],
+            'episodes' => [['key' => 'e3', 'label' => 'S01E03 Pilot', 'title' => 'Pilot'], ['key' => 'e5', 'label' => 'S01E05 Five', 'title' => 'Five']],
         ]));
         $orders->method('answer')->willReturnCallback(function (int $titleId, int $entryId, string $service, array $choice): Result {
             /** @var list<string> $choice */
@@ -177,7 +241,7 @@ final class ChooseAndRenameTest extends TestCase
             return Result::successWithArray(['job_id' => count($this->launched)]);
         });
 
-        return new ChooseAndRename(
+        return new ReorderFiles(
             $map,
             $orders,
             $renames,
@@ -190,7 +254,7 @@ final class ChooseAndRenameTest extends TestCase
         );
     }
 
-    private function service(): ChooseAndRename
+    private function service(): ReorderFiles
     {
         $map = self::createStub(EpisodeMapRepository::class);
         $map->method('sonarrPlacement')->willReturn(Result::successWithArray([
@@ -198,11 +262,13 @@ final class ChooseAndRenameTest extends TestCase
                 ['id' => 1228, 'season' => 1, 'number' => 1, 'title' => 'Pilot'],
                 ['id' => 1229, 'season' => 1, 'number' => 2, 'title' => 'Murmurations'],
                 ['id' => 1230, 'season' => 1, 'number' => 3, 'title' => 'The Dead Don\'t Stay Dead'],
+                ['id' => 1231, 'season' => 1, 'number' => 4, 'title' => 'Landfall'],
             ],
             'files' => [
                 ['fileId' => 1, 'path' => '/tv/Show/Season 01/Show - S01E01 - Murmurations.mkv', 'fileName' => 'Show - S01E01 - Murmurations.mkv', 'episodeIds' => [1228]],
                 ['fileId' => 2, 'path' => '/tv/Show/Season 01/Show - S01E02 - Pilot.mkv', 'fileName' => 'Show - S01E02 - Pilot.mkv', 'episodeIds' => [1229]],
                 ['fileId' => 3, 'path' => '/tv/Show/Season 01/Show - S01E03 - The Dead Dont Stay Dead.mkv', 'fileName' => 'Show - S01E03 - The Dead Dont Stay Dead.mkv', 'episodeIds' => [1230]],
+                ['fileId' => 4, 'path' => '/tv/Show/Season 01/Show - S01E04 - The Long Night.mkv', 'fileName' => 'Show - S01E04 - The Long Night.mkv', 'episodeIds' => [1231]],
             ],
         ]));
         $handler = self::createStub(TaskHandler::class);
@@ -213,7 +279,7 @@ final class ChooseAndRenameTest extends TestCase
             return Result::successWithArray(['job_id' => 1]);
         });
 
-        return new ChooseAndRename(
+        return new ReorderFiles(
             $map,
             self::createStub(EpisodeOrderReview::class),
             self::createStub(EpisodeRenameRepository::class),

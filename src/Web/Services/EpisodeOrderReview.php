@@ -453,6 +453,11 @@ class EpisodeOrderReview
                     $toChoose->isSuccess() ? $toChoose->getValue()[$titleId] ?? [] : [],
                     $posters[$titleId] ?? '',
                 );
+                $built = $rows[array_key_last($rows)];
+                $named = $this->namedInTabularr($built);
+                if ($named > 0) {
+                    $rows[array_key_last($rows)] = $built->withNamedInTabularr($named);
+                }
             }
         }
 
@@ -918,12 +923,12 @@ class EpisodeOrderReview
     }
 
     /**
-     * What Choose Episodes and Rename lists for a series no media manager manages: the order Tabularr
+     * What Reorder Files lists for a series no media manager manages: the order Tabularr
      * numbers the series by, each file of it with the episode Tabularr matched it to there, '' where
-     * Tabularr is not sure, and every episode of the order to choose from, by the provider's id. A
-     * series Tabularr numbers by no order holds no file.
+     * Tabularr is not sure, and every episode of the order to choose from, by the provider's id, with
+     * its title. A series Tabularr numbers by no order holds no file.
      *
-     * @return Result<array{service: string, value: string, label: string, files: list<array{entryId: int, fileName: string, now: string}>, episodes: list<array{key: string, label: string}>}>
+     * @return Result<array{service: string, value: string, label: string, files: list<array{entryId: int, fileName: string, now: string}>, episodes: list<array{key: string, label: string, title: string}>}>
      */
     public function reorderChoices(int $titleId): Result
     {
@@ -931,9 +936,18 @@ class EpisodeOrderReview
         if ($row->isFailure()) {
             return $row;
         }
-        $found = $row->getValue();
-        // The order Rename Files to Episode Order renames by, which may be TVDB's while TMDB's line is set too.
-        $line = $found?->numberingLine();
+
+        return $this->choicesIn($titleId, $row->getValue()?->numberingLine());
+    }
+
+    /**
+     * {@see reorderChoices()} in the order of this line, the one Tabularr numbers the series by, or
+     * none for no line.
+     *
+     * @return Result<array{service: string, value: string, label: string, files: list<array{entryId: int, fileName: string, now: string}>, episodes: list<array{key: string, label: string, title: string}>}>
+     */
+    private function choicesIn(int $titleId, ?EpisodeOrderLine $line): Result
+    {
         if ($line === null) {
             return Result::successWithArray(['service' => '', 'value' => '', 'label' => '', 'files' => [], 'episodes' => []], 'Tabularr numbers the series by no order.', LogLevel::Debug);
         }
@@ -946,7 +960,7 @@ class EpisodeOrderReview
         $episodes = [];
         foreach ($members->getValue()->members as $member) {
             if ($member['id'] !== '') {
-                $episodes[$member['id']] ??= ['key' => $member['id'], 'label' => self::label($members->getValue(), $member)];
+                $episodes[$member['id']] ??= ['key' => $member['id'], 'label' => self::label($members->getValue(), $member), 'title' => $member['name']];
             }
         }
         $listed = [];
@@ -962,6 +976,28 @@ class EpisodeOrderReview
         return Result::successWithArray([
             'service' => $line->service, 'value' => $line->value, 'label' => trim($line->provider . ' ' . $line->label), 'files' => $listed, 'episodes' => array_values($episodes),
         ], 'The episodes to choose from read.', LogLevel::Debug);
+    }
+
+    /**
+     * How many files of a series no media manager manages are named for other episodes than the ones
+     * Tabularr has them on, in the order Tabularr numbers the series by, which the card's notice says,
+     * by the comparison the Sonarr warning makes, {@see FileNamedOtherwise::namesOther()}. A file whose
+     * episode Tabularr is not sure of is none of them. It only adds the notice to a card, so a failed
+     * read is logged and counts none.
+     */
+    private function namedInTabularr(EpisodeOrderReviewRow $row): int
+    {
+        $line = $row->numberingLine();
+        if ($row->managedBy !== '' || $line === null || $row->onDisk === []) {
+            return 0;
+        }
+        $choices = $this->choicesIn($row->titleId, $line)->log($this->resultHandler, __METHOD__);
+        if ($choices->isFailure()) {
+            return 0;
+        }
+        $titles = array_column($choices->getValue()['episodes'], 'title', 'key');
+
+        return count(array_filter($choices->getValue()['files'], static fn(array $file): bool => $file['now'] !== '' && FileNamedOtherwise::namesOther($file['fileName'], [(string) ($titles[$file['now']] ?? '')])));
     }
 
     /**

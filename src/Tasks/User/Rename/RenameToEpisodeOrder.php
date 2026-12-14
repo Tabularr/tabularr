@@ -139,7 +139,7 @@ use App\Tasks\User\Manage\MovedAlong;
             'key'         => self::CHOSEN_PARTS,
             'type'        => 'text',
             'label'       => 'Chosen Parts',
-            'description' => 'Files a person chose for one episode are named as its parts, part1 and part2, rather than stopping the series. Choose Episodes and Rename fills it in, and empty means an ordinary run.',
+            'description' => 'Files a person chose for one episode are named as its parts, part1 and part2, rather than stopping the series. Reorder Files fills it in, and empty means an ordinary run.',
             'showInTaskPicker' => false,
             TaskPresetOptionsValidator::OF_ONE_RUN => true,
         ],
@@ -165,7 +165,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     public const bool IN_PART_DEFAULT = false;
     public const string SAVE_WATCH_HISTORY = 'save_watch_history';
 
-    /** The groups of files Choose Episodes and Rename chose as the parts of one episode, see {@see ChosenEpisodes}. */
+    /** The groups of files Reorder Files chose as the parts of one episode, see {@see ChosenEpisodes}. */
     public const string CHOSEN_PARTS = 'chosen_parts';
 
     #[SkipReason(when: 'The file is no episode of a series in the library, as a movie, an extra, or a file no library scan has found.')]

@@ -290,7 +290,7 @@ class EpisodeMapRepository
 
     /**
      * The series' episodes as Sonarr lists them and the live files Sonarr manages, with the episodes
-     * Sonarr has each file on, which Choose Episodes and Rename lists. Each episode is Sonarr's own,
+     * Sonarr has each file on, which Reorder Files lists. Each episode is Sonarr's own,
      * with its id in Sonarr, also one with no file. It reads the database alone and asks Sonarr
      * nothing.
      *

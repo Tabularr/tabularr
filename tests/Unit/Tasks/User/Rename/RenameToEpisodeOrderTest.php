@@ -450,7 +450,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
     }
 
     /**
-     * Two files a person chose for one episode in Choose Episodes and Rename are named as its parts,
+     * Two files a person chose for one episode in Reorder Files are named as its parts,
      * part 2 from part 1, with its subtitle, beside a swap of two other files, and every file is
      * kept. The library has both on the episode as its parts 1 and 2, so Join Video Parts finds them.
      */

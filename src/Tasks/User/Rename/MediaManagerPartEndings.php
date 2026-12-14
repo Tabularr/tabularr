@@ -16,7 +16,7 @@ use App\MediaManager\Models\MediaManagerFileRename;
  * because Sonarr renames only to its own suggestion. A part Sonarr does not manage, which its
  * rename preview leaves out, is named from the new name of the part beside it, with its own ending.
  *
- * A group of files a person chose for one episode as its parts, in Choose Episodes and Rename, gets
+ * A group of files a person chose for one episode as its parts, in Reorder Files, gets
  * part endings in its order: the first keeps a part ending it has, such as ` pt1`, or takes ` - part1`,
  * and every file after the first is named from the first one's new name with the same ending and
  * its own index, whatever Sonarr suggests for it, see {@see MediaPartParser::endingOfPart()}.
