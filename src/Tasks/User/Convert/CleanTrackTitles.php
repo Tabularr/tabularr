@@ -66,7 +66,7 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
             'key'         => 'keywords',
             'type'        => 'tag-input',
             'label'       => 'Title Keywords to Strip',
-            'description' => 'Each of these is removed from the container title and every track title wherever it appears, using a case-insensitive substring match rather than whole words. What is left is trimmed of surrounding spaces, dashes, and slashes. The list starts empty, so a run cleans nothing until you add a keyword.',
+            'description' => 'Each of these is removed from every title the run cleans wherever it appears, using a case-insensitive substring match rather than whole words. What is left is trimmed of surrounding spaces, dashes, and slashes. The list starts empty, so a run cleans nothing until you add a keyword.',
         ],
         ['key' => 'clean_container_title', 'type' => 'checkbox', 'label' => 'Clean Container Title',
             'description' => 'The keywords are also removed from the title of the file itself, which a player may show in place of the file name.',

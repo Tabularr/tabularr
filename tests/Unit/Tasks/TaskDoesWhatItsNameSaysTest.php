@@ -58,6 +58,42 @@ final class TaskDoesWhatItsNameSaysTest extends TestCase
         self::assertTrue($field['folded'] ?? false, $task->label . ' shows ' . $option . ' in the Advanced section.');
     }
 
+    /** @return iterable<string, array{class-string, list<string>}> */
+    public static function extraWorkWords(): iterable
+    {
+        yield 'Check Actual Subtitle Language' => [CheckSubtitleLanguages::class, ['trash']];
+        yield 'Convert Embedded ASS to SRT' => [ConvertAssToSrt::class, ['clean']];
+        yield 'Convert Embedded VTT to SRT' => [ConvertVttToSrt::class, ['clean']];
+        yield 'Fix Subtitle Files' => [FixSubtitleFiles::class, ['clean', 'advertisement', ' ads']];
+        yield 'Fix Embedded Subtitles' => [FixEmbeddedSubtitles::class, ['clean', 'advertisement', ' ads']];
+        yield 'Remove Words from Track Titles' => [CleanTrackTitles::class, ['container title', 'title of the file']];
+        yield 'Replace Special Characters in Filenames' => [StripSpecialCharacters::class, ['accent']];
+    }
+
+    /**
+     * Neither the task's description nor an option in view outside the Advanced section promises
+     * the work a person turns on there, because a run that starts from the defaults does not do it.
+     *
+     * @param class-string $class
+     * @param list<string> $words
+     */
+    #[DataProvider('extraWorkWords')]
+    public function testNoTextInViewPromisesTheWorkThatIsOff(string $class, array $words): void
+    {
+        $task = self::task($class);
+        $texts = ['the task description' => $task->description];
+        foreach (self::fields($task) as $field) {
+            if (($field['folded'] ?? false) !== true) {
+                $texts[Cast::toString($field['label'] ?? '')] = Cast::toString($field['description'] ?? '');
+            }
+        }
+        foreach ($texts as $where => $text) {
+            foreach ($words as $word) {
+                self::assertStringNotContainsStringIgnoringCase($word, $text, $task->label . ': ' . $where . ' names work that is off by default.');
+            }
+        }
+    }
+
     /** A field that only works with an option in the Advanced section sits there with it. */
     public function testTheCleaningFieldsOfAConversionOrAFixSitWithTheirSwitch(): void
     {

@@ -3737,7 +3737,7 @@
                     "key": "keywords",
                     "label": "Title Keywords to Strip",
                     "type": "tag-input",
-                    "description": "Each of these is removed from the container title and every track title wherever it appears, using a case-insensitive substring match rather than whole words. What is left is trimmed of surrounding spaces, dashes, and slashes. The list starts empty, so a run cleans nothing until you add a keyword.",
+                    "description": "Each of these is removed from every title the run cleans wherever it appears, using a case-insensitive substring match rather than whole words. What is left is trimmed of surrounding spaces, dashes, and slashes. The list starts empty, so a run cleans nothing until you add a keyword.",
                     "default": []
                 },
                 {

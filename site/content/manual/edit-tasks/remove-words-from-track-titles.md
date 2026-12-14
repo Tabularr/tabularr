@@ -12,7 +12,7 @@ help:
 
 ## When to use it
 
-Reach for it when a player's subtitle or audio menu shows names like "English [GRP]" or "GROUP - English", or the file's own title shows a release group where the film's name belongs. It removes the keywords you list from every title and leaves the rest of the name. The list starts empty, so add the tags your library carries before the first run. An MKV is edited where it stands, so even a large file changes in a moment.
+Reach for it when a player's subtitle or audio menu shows names like "English [GRP]" or "GROUP - English", or the file's own title shows a release group where the film's name belongs. It removes the keywords you list from the titles of the tracks, and from the file's own title when *Clean Container Title* is on, and leaves the rest of each title. The list starts empty, so add the tags your library carries before the first run. An MKV is edited where it stands, so even a large file changes in a moment.
 
 ## What it does
 
