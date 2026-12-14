@@ -878,8 +878,13 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
         return label;
     }
 
-    /** Loads the server-rendered preset bar and binds only this editor's controls. */
-    async function loadPresets(selectedPresetId = null) {
+    /**
+     * Loads the server-rendered preset bar and binds only this editor's controls. Edit Tracks'
+     * bar opens with `selectedPresetIds` chosen in their order, as Edit Options opens a dry run's.
+     * @param {string|number|null} [selectedPresetId]
+     * @param {string[]} [selectedPresetIds]
+     */
+    async function loadPresets(selectedPresetId = null, selectedPresetIds = []) {
         if (!bar || disposed) {
             return;
         }
@@ -891,6 +896,9 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
         let url = "/partials/task-picker-preset-bar?task_key=" + encodeURIComponent(taskKey);
         if (selectedPresetId !== null && String(selectedPresetId) !== "") {
             url += "&selected_preset_id=" + encodeURIComponent(String(selectedPresetId));
+        }
+        if (selectedPresetIds.length > 0) {
+            url += "&selected_preset_ids=" + encodeURIComponent(selectedPresetIds.join(","));
         }
         const settle = (event) => {
             if (!isOwnHtmxRequest(bar, event)) {

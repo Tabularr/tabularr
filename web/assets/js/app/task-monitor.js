@@ -25,6 +25,7 @@ import {addMercureTopicsFromUrl, isMercureLive, onMercureEvent, onMercureOpen, r
 import {openMenu} from "app/menu-controller";
 import {morphChildren, morphElement} from "app/dom-morph";
 import {setValueTitle} from "app/value-title";
+import {openDryRunOptions} from "app/task-picker";
 
 const log = createLogger("task-monitor", "Task monitor lifecycle, refreshes and live events");
 
@@ -1926,6 +1927,9 @@ registerActions({
     ),
     "task-monitor.open-task": (element) => openTaskMonitorFor(String(element.dataset.jobId || "")),
     "task-monitor.ran-for-real": (element, event) => handleRunForRealResponse(event),
+    // Edit Options opens Run Task in the monitor's place once the dry run's options are read, and
+    // closing Run Task without a launch brings this monitor back.
+    "task-monitor.edit-options": (element) => void openDryRunOptions(String(element.dataset.jobId || ""), () => closeTaskMonitorModal("edit-options")),
     "task-monitor.undo-renamed": (element, event) => handleUndoRenameResponse(
         /** @type {{detail?: {successful?: boolean, xhr?: {responseText: string}}}} */ (event),
     ),

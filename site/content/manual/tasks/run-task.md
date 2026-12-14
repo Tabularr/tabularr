@@ -42,6 +42,7 @@ Where you open *Run Task* decides what the task runs on.
 | The selection panel | The files and folders selected |
 | The *Media Table*'s toolbar | The folders you choose after the task |
 | The {page:Tasks} | The folders you choose after the task |
+| *Edit Options…* in a dry run's task monitor | The dry run's files and folders, with its task and options already chosen |
 
 While a filter or a search narrows the *Media Table*, a folder you select or right-click only covers the files in it that the table shows, the ones the selection band counts, and the task runs on those files alone. The dialog counts those files, so a folder with one matching file is counted as one file. A folder with none of them starts nothing. Without a filter, a folder covers every file in it, and the dialog counts the folder.
 
