@@ -26,8 +26,16 @@ use App\Web\Services\ArtworkProxyUrlBuilder;
  * The browser sees a same-origin `/media/{id}/artwork?type=...` URL only, and the upstream
  * URLs, API keys and tokens stay on the server. See guardrail 4. `source=provider` asks the
  * metadata providers instead, which a page does only where every other source holds none, so
- * the page can credit the provider beside the image. `season` asks for that season's poster,
+ * the address names the provider's image and a browser keeps it apart from the sources' image
+ * of the same kind. `season` asks for that season's poster,
  * and `season` with `episode` for that episode's still, whatever the `type`.
+ *
+ * A plain address that no media manager or media server gives an image for is answered with the
+ * metadata provider's image, so an address {@see \App\Web\Services\TitleArtworkUrls} gave
+ * never shows a broken image while any source holds one, as when Sonarr holds a series without a
+ * poster or a source does not answer. The provider's image is read from the provider's own cache
+ * key and never stored under the title's plain key, because exporting artwork and a chat
+ * message's poster read that key and never use a provider's image.
  *
  * A picture the cache holds is served at once, and one a source has to be asked for is fetched by
  * one request at a time across every worker, see {@see PosterFetchLane}, for a card and for the
@@ -57,12 +65,16 @@ final class MediaArtworkController
             return new Response('Invalid artwork request.', 400, ['Content-Type' => 'text/plain; charset=UTF-8']);
         }
         $ask = new ArtworkAsk($this->lane, false);
-        $image = match (true) {
-            $episode !== null && $season !== null => $this->artwork->episodeImage($mediaTitleId, $season, $episode, $fromProvider, $ask),
-            $season !== null                      => $this->artwork->seasonImage($mediaTitleId, $season, $fromProvider, $ask),
-            $fromProvider                         => $this->artwork->providerImage($mediaTitleId, $kind, $ask),
+        $read = fn(bool $provider): ?CoverImage => match (true) {
+            $episode !== null && $season !== null => $this->artwork->episodeImage($mediaTitleId, $season, $episode, $provider, $ask),
+            $season !== null                      => $this->artwork->seasonImage($mediaTitleId, $season, $provider, $ask),
+            $provider                             => $this->artwork->providerImage($mediaTitleId, $kind, $ask),
             default                               => $this->artwork->image($mediaTitleId, $kind, $ask),
         };
+        $image = $read($fromProvider);
+        if ($image === null && !$fromProvider && !$ask->wasRefused()) {
+            $image = $read(true);
+        }
         if ($ask->wasRefused()) {
             return new Response('Another poster is being fetched.', 503, [
                 'Content-Type'  => 'text/plain; charset=UTF-8',

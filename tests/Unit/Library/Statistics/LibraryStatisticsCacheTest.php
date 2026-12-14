@@ -60,7 +60,7 @@ final class LibraryStatisticsCacheTest extends TestCase
     /** A blob computed just now is within any sane TTL and is returned intact. */
     public function testLoadReturnsFreshBlobWithinTtl(): void
     {
-        $this->seedStats(1, '{"_payload_version":10,"title_count":5,"computed_at":"' . $this->at('-10 seconds') . '"}');
+        $this->seedStats(1, '{"_payload_version":11,"title_count":5,"computed_at":"' . $this->at('-10 seconds') . '"}');
 
         $data = $this->cache->load(1, 3600);
 
@@ -71,7 +71,7 @@ final class LibraryStatisticsCacheTest extends TestCase
     /** A blob older than the TTL is stale and load() reports a miss (null). */
     public function testLoadReturnsNullWhenOlderThanTtl(): void
     {
-        $this->seedStats(1, '{"_payload_version":10,"title_count":5,"computed_at":"' . $this->at('-200 seconds') . '"}');
+        $this->seedStats(1, '{"_payload_version":11,"title_count":5,"computed_at":"' . $this->at('-200 seconds') . '"}');
 
         self::assertNull($this->cache->load(1, 120));
     }
@@ -82,7 +82,7 @@ final class LibraryStatisticsCacheTest extends TestCase
      */
     public function testLoadClampsTtlToMinimumFloor(): void
     {
-        $this->seedStats(1, '{"_payload_version":10,"title_count":5,"computed_at":"' . $this->at('-45 seconds') . '"}');
+        $this->seedStats(1, '{"_payload_version":11,"title_count":5,"computed_at":"' . $this->at('-45 seconds') . '"}');
 
         self::assertIsArray($this->cache->load(1, 30));
     }
@@ -110,8 +110,8 @@ final class LibraryStatisticsCacheTest extends TestCase
     public function testMarkAllStaleMakesEveryFreshPayloadAMissAndKeepsItsNumbers(): void
     {
         $this->exec("INSERT INTO libraries (id, name) VALUES (2, 'Other')");
-        $this->seedStats(1, '{"_payload_version":10,"title_count":5,"computed_at":"' . $this->at('-1 seconds') . '"}');
-        $this->seedStats(2, '{"_payload_version":10,"title_count":8,"computed_at":"' . $this->at('-1 seconds') . '"}');
+        $this->seedStats(1, '{"_payload_version":11,"title_count":5,"computed_at":"' . $this->at('-1 seconds') . '"}');
+        $this->seedStats(2, '{"_payload_version":11,"title_count":8,"computed_at":"' . $this->at('-1 seconds') . '"}');
 
         self::assertSucceeded($this->cache->markAllStale());
 
@@ -127,7 +127,7 @@ final class LibraryStatisticsCacheTest extends TestCase
     {
         $this->exec("INSERT INTO libraries (id, name) VALUES (2, 'Other'), (3, 'Third')");
         foreach ([1 => 5, 2 => 8, 3 => 13] as $id => $titles) {
-            $this->seedStats($id, '{"_payload_version":10,"title_count":' . $titles . ',"computed_at":"' . $this->at('-1 seconds') . '"}');
+            $this->seedStats($id, '{"_payload_version":11,"title_count":' . $titles . ',"computed_at":"' . $this->at('-1 seconds') . '"}');
         }
 
         self::assertSucceeded($this->cache->markStale([1, 3]));
@@ -142,7 +142,7 @@ final class LibraryStatisticsCacheTest extends TestCase
     /** The next computation's save writes a payload without the mark, so it is fresh again. */
     public function testASaveAfterTheMarkIsFreshAgain(): void
     {
-        $this->seedStats(1, '{"_payload_version":10,"title_count":5,"computed_at":"' . $this->at('-1 seconds') . '"}');
+        $this->seedStats(1, '{"_payload_version":11,"title_count":5,"computed_at":"' . $this->at('-1 seconds') . '"}');
         self::assertSucceeded($this->cache->markAllStale());
 
         self::assertSucceeded($this->cache->save(1, ['title_count' => 6, 'computed_at' => $this->at('-1 seconds'), '_marked_stale' => 1]));
@@ -160,7 +160,7 @@ final class LibraryStatisticsCacheTest extends TestCase
     public function testLoadIgnoresDeletedLibrary(): void
     {
         $this->exec("INSERT INTO libraries (id, name, deleted_at) VALUES (2, 'Gone', CURRENT_TIMESTAMP)");
-        $this->seedStats(2, '{"_payload_version":10,"title_count":5,"computed_at":"' . $this->at('-1 seconds') . '"}');
+        $this->seedStats(2, '{"_payload_version":11,"title_count":5,"computed_at":"' . $this->at('-1 seconds') . '"}');
 
         self::assertNull($this->cache->load(2, 3600));
     }
@@ -182,7 +182,7 @@ final class LibraryStatisticsCacheTest extends TestCase
     /** A blob without a computed_at timestamp cannot be aged, so it is a miss. */
     public function testLoadReturnsNullWhenComputedAtMissing(): void
     {
-        $this->seedStats(1, '{"_payload_version":10,"title_count":5}');
+        $this->seedStats(1, '{"_payload_version":11,"title_count":5}');
 
         self::assertNull($this->cache->load(1, 3600));
     }
@@ -192,7 +192,7 @@ final class LibraryStatisticsCacheTest extends TestCase
     /** loadRaw returns a blob no matter how old, so the panel renders instantly. */
     public function testLoadRawReturnsStaleBlobRegardlessOfAge(): void
     {
-        $this->seedStats(1, '{"_payload_version":10,"title_count":9,"computed_at":"2000-01-01 00:00:00"}');
+        $this->seedStats(1, '{"_payload_version":11,"title_count":9,"computed_at":"2000-01-01 00:00:00"}');
 
         $data = $this->cache->loadRaw(1);
 
@@ -200,10 +200,24 @@ final class LibraryStatisticsCacheTest extends TestCase
         self::assertSame(9, $data['title_count']);
     }
 
+    /**
+     * A payload saved before the backdrop's candidates were chosen by the artwork authority holds a
+     * backdrop list that left out every title only a metadata provider has a wide image for, so an
+     * install with only TMDB and TheTVDB kept an empty backdrop until its statistics were computed
+     * again. Neither read serves it, so the band asks for new statistics at once.
+     */
+    public function testAPayloadFromBeforeTheBackdropCandidatesChangedIsNotServed(): void
+    {
+        $this->seedStats(1, '{"_payload_version":10,"title_count":9,"backdrop_titles":[],"computed_at":"' . $this->at('-1 seconds') . '"}');
+
+        self::assertNull($this->cache->loadRaw(1));
+        self::assertNull($this->cache->load(1, 3600));
+    }
+
     /** loadRaw still requires a computed_at. A blob without one is treated as absent. */
     public function testLoadRawReturnsNullWhenComputedAtMissing(): void
     {
-        $this->seedStats(1, '{"_payload_version":10,"title_count":9}');
+        $this->seedStats(1, '{"_payload_version":11,"title_count":9}');
 
         self::assertNull($this->cache->loadRaw(1));
     }

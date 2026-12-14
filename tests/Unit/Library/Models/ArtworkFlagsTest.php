@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Models;
 
 use App\Library\Models\ArtworkFlags;
+use App\Library\Models\ArtworkKind;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -91,80 +92,55 @@ final class ArtworkFlagsTest extends TestCase
         );
     }
 
-    public function testArtworkSuppressionRequiresEveryPresentSourceToConfirmAbsence(): void
+    /**
+     * A media manager's row may hold a kind unless its flags prove the kind absent, and it never
+     * proves a poster absent, because Sonarr, Radarr and Lidarr keep one on disk for their own UI
+     * whatever their payload itemizes.
+     */
+    public function testAMediaManagerMayHoldAKindItsFlagsDoNotProveAbsentAndAlwaysAPoster(): void
     {
-        self::assertTrue(ArtworkFlags::suppressArtworkUrl('banner', true, 0, [['present' => true, 'flags' => 0]]));
-        self::assertFalse(ArtworkFlags::suppressArtworkUrl('banner', true, null, [['present' => true, 'flags' => 0]]));
-        self::assertFalse(ArtworkFlags::suppressArtworkUrl('banner', true, ArtworkFlags::BANNER, [['present' => false, 'flags' => null]]));
-        self::assertTrue(ArtworkFlags::suppressArtworkUrl('banner', false, null, [['present' => true, 'flags' => 0]]));
+        self::assertFalse(ArtworkFlags::mediaManagerMayHold(ArtworkKind::Banner, 0, false));
+        self::assertTrue(ArtworkFlags::mediaManagerMayHold(ArtworkKind::Banner, null, false));
+        self::assertTrue(ArtworkFlags::mediaManagerMayHold(ArtworkKind::Banner, ArtworkFlags::BANNER, false));
+        self::assertTrue(ArtworkFlags::mediaManagerMayHold(ArtworkKind::Poster, 0, false));
+        self::assertTrue(ArtworkFlags::mediaManagerMayHold(ArtworkKind::Poster, null, false));
+    }
+
+    /** An album's fanart is its artist's, so a media manager reads the artist's bit for it. */
+    public function testAnAlbumsFanartReadsTheArtistsBit(): void
+    {
+        self::assertTrue(ArtworkFlags::mediaManagerMayHold(ArtworkKind::Fanart, ArtworkFlags::ARTIST_FANART, true));
+        self::assertFalse(ArtworkFlags::mediaManagerMayHold(ArtworkKind::Fanart, ArtworkFlags::FANART, true));
+        self::assertTrue(ArtworkFlags::mediaManagerMayHold(ArtworkKind::Fanart, ArtworkFlags::FANART, false));
+        self::assertFalse(ArtworkFlags::mediaManagerMayHold(ArtworkKind::Fanart, ArtworkFlags::POSTER, false));
+    }
+
+    /** A media server's flags are its own inventory, so they prove a poster absent too. */
+    public function testAMediaServersFlagsProveEveryKindAbsent(): void
+    {
+        self::assertFalse(ArtworkFlags::mediaServerMayHold(ArtworkKind::Poster, 0));
+        self::assertTrue(ArtworkFlags::mediaServerMayHold(ArtworkKind::Poster, ArtworkFlags::POSTER));
+        self::assertTrue(ArtworkFlags::mediaServerMayHold(ArtworkKind::Fanart, null));
+        self::assertFalse(ArtworkFlags::mediaServerMayHold(ArtworkKind::Banner, ArtworkFlags::POSTER | ArtworkFlags::FANART));
     }
 
     /**
-     * A Servarr mask can never suppress a poster (it keeps one on disk for its own UI
-     * regardless of what its payload itemises), but a Plex mask still can. So a
-     * Plex-only title with no thumb is still suppressed.
+     * A kind the flag vocabulary does not describe has no bit to test, so nothing proves it
+     * absent and the source is asked for it.
      */
-    public function testAServarrMaskNeverSuppressesAPosterWhilePlexStillCan(): void
+    #[DataProvider('undescribedKinds')]
+    public function testAKindNoFlagDescribesMayAlwaysBeHeld(ArtworkKind $kind): void
     {
-        self::assertFalse(ArtworkFlags::suppressArtworkUrl('poster', true, 0, [['present' => true, 'flags' => 0]]));
-        self::assertFalse(ArtworkFlags::suppressArtworkUrl('poster', true, 0, [['present' => false, 'flags' => null]]));
-        self::assertTrue(ArtworkFlags::suppressArtworkUrl('poster', false, null, [['present' => true, 'flags' => 0]]));
+        self::assertTrue(ArtworkFlags::mediaManagerMayHold($kind, 0, false));
+        self::assertTrue(ArtworkFlags::mediaServerMayHold($kind, 0));
     }
 
-    public function testFanartSuppressionAcceptsEitherTitleOrArtistFanartBit(): void
-    {
-        self::assertFalse(ArtworkFlags::suppressArtworkUrl(
-            'fanart',
-            true,
-            ArtworkFlags::ARTIST_FANART,
-            [['present' => false, 'flags' => null]],
-        ));
-        self::assertTrue(ArtworkFlags::suppressArtworkUrl('fanart', true, ArtworkFlags::POSTER, [['present' => false, 'flags' => null]]));
-    }
-
-    public function testJellyfinAndEmbyCanKeepAnArtworkUrlAvailable(): void
-    {
-        self::assertFalse(ArtworkFlags::suppressArtworkUrl(
-            'poster',
-            false,
-            null,
-            [['present' => false, 'flags' => null], ['present' => true, 'flags' => ArtworkFlags::POSTER]],
-        ));
-        self::assertFalse(ArtworkFlags::suppressArtworkUrl(
-            'fanart',
-            false,
-            null,
-            [['present' => false, 'flags' => null], ['present' => true, 'flags' => null]],
-        ));
-        self::assertTrue(ArtworkFlags::suppressArtworkUrl(
-            'banner',
-            false,
-            null,
-            [['present' => false, 'flags' => null], ['present' => true, 'flags' => 0]],
-        ));
-    }
-
-    // suppressArtworkUrl's default arm
-
-    /**
-     * An artwork type the flag vocabulary does not know has no bit to test, so nothing
-     * can prove it absent. And the historical fetch-on-demand behavior is what a caller
-     * gets. Removing the default arm would make the match throw on a type that reaches
-     * it, taking the whole row render with it.
-     */
-    #[DataProvider('unknownArtworkTypes')]
-    public function testAnUnknownArtworkTypeIsNeverSuppressed(string $type): void
-    {
-        self::assertFalse(ArtworkFlags::suppressArtworkUrl($type, true, 0, [['present' => true, 'flags' => 0]]));
-    }
-
-    /** @return array<string, array{string}> */
-    public static function unknownArtworkTypes(): array
+    /** @return array<string, array{ArtworkKind}> */
+    public static function undescribedKinds(): array
     {
         return [
-            'a type from a newer build' => ['clearlogo'],
-            'the empty type'            => [''],
-            'a case variant of a known type' => ['Poster'],
+            'a clear logo' => [ArtworkKind::ClearLogo],
+            'square art'   => [ArtworkKind::SquareArt],
         ];
     }
 }

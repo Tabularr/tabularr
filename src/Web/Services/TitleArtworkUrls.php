@@ -4,121 +4,179 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Library\Artwork\ArtworkFrom;
 use App\Library\Artwork\ArtworkSourceRepository;
+use App\Library\Artwork\CachedTitleArtwork;
 use App\Library\Artwork\ProviderArtworkSources;
-use App\Library\Models\ArtworkFlags;
+use App\Library\Artwork\TitleArtworkFacts;
+use App\Library\Artwork\TitleArtworkFactsReader;
+use App\Library\Models\ArtworkKind;
 
 /**
- * The one choice of a title's, a season's and an episode's artwork URLs for every page that
- * shows them. See docs/METADATA_PROVIDERS.md "Provider artwork and credits".
+ * The one authority for the address of every image of a title a page shows: a title's poster,
+ * banner and fanart, a season's poster, and an episode's still. See docs/METADATA_PROVIDERS.md
+ * "Provider artwork and credits".
  *
- * A kind that a media manager or media server may hold gets the artwork proxy's URL, which walks
- * `metadata.source_precedence`. A kind every such source proves absent goes to the title's
- * metadata providers, in the order {@see ProviderArtworkSources} gives, and gets their URL only
- * when an enabled provider holds it. So a provider's image never shows in place of Plex's,
- * Sonarr's or Radarr's.
+ * A caller names the titles and the kinds, and this reads every source fact itself, through
+ * {@see TitleArtworkFactsReader}, which reads a list of titles in a fixed number of queries. The
+ * rule of which source gives each kind is {@see TitleArtworkFacts::from()}. A kind a media manager
+ * or media server may hold gets the artwork route's plain address, which walks
+ * `metadata.source_precedence`, unless the cache records that every one of them answered none and
+ * a metadata provider holds it. A kind they all lack gets the provider's address where a usable
+ * provider holds it, and no address otherwise, which the page draws as the empty frame. So a
+ * provider's image never shows in place of Plex's, Sonarr's or Radarr's, and the route answers a
+ * plain address none of them holds with the provider's image.
+ *
+ * {@see ArtworkProxyUrlBuilder} writes the addresses, and only this class and the artwork route
+ * may use it, which `TitleArtworkAddressMustUseAuthorityRule` enforces.
  */
-final class TitleArtworkUrls
+class TitleArtworkUrls
 {
-    /** The kinds a metadata provider answers a path for, by the column that holds it. */
-    private const array PROVIDER_PATH_COLUMNS = ['poster' => 'poster_path', 'fanart' => 'backdrop_path', 'banner' => 'banner_path'];
-
     public function __construct(
         private readonly ArtworkProxyUrlBuilder $urls,
+        private readonly TitleArtworkFactsReader $facts,
         private readonly ArtworkSourceRepository $sources,
         private readonly ProviderArtworkSources $providers,
+        private readonly CachedTitleArtwork $cache,
     ) {}
 
     /**
-     * Each requested kind's URL, '' for a kind no source holds.
+     * The images of each title, one entry for each id asked, with no address for an id that names
+     * no title.
      *
-     * @param list<string> $types The kinds, each one of poster|banner|fanart.
-     * @param list<array{present: bool, flags: int|null}> $mediaServers One entry per media server.
+     * @param list<int> $mediaTitleIds
+     * @param list<ArtworkKind> $kinds
+     * @return array<int, TitleArtwork>
      */
-    public function forTitle(?int $mediaTitleId, array $types, bool $servarrPresent, ?int $servarrFlags, array $mediaServers): TitleArtwork
+    public function forTitles(array $mediaTitleIds, array $kinds): array
     {
-        $urls = [];
-        $missing = [];
-        foreach ($types as $type) {
-            if ($mediaTitleId === null || $mediaTitleId < 1) {
-                $urls[$type] = '';
-                continue;
-            }
-            $suppressed = ArtworkFlags::suppressArtworkUrl($type, $servarrPresent, $servarrFlags, $mediaServers);
-            $urls[$type] = $suppressed ? '' : $this->urls->build($mediaTitleId, $type);
-            if ($suppressed && isset(self::PROVIDER_PATH_COLUMNS[$type])) {
-                $missing[] = $type;
-            }
+        $facts = $this->facts->forTitles($mediaTitleIds);
+        $artwork = [];
+        foreach ($mediaTitleIds as $id) {
+            $artwork[$id] = $this->choose($id, $facts[$id] ?? null, $kinds);
         }
-        if ($missing === [] || $mediaTitleId === null) {
-            return new TitleArtwork($urls);
-        }
-        $provided = $this->fromProviders($mediaTitleId, $missing);
 
-        return new TitleArtwork(array_merge($urls, array_filter($provided->urls, static fn(string $url): bool => $url !== '')));
+        return $artwork;
     }
 
     /**
-     * Each kind's URL from the title's metadata providers, '' for a kind none holds. A caller asks
-     * only for the kinds every other source lacks.
+     * The images of one title.
      *
-     * @param list<string> $types The kinds, each one of poster|banner|fanart.
+     * @param list<ArtworkKind> $kinds
      */
-    public function fromProviders(int $mediaTitleId, array $types): TitleArtwork
+    public function forTitle(?int $mediaTitleId, array $kinds): TitleArtwork
     {
-        $urls = [];
-        $rows = $mediaTitleId < 1 ? [] : $this->providers->title($mediaTitleId);
-        foreach ($types as $type) {
-            $urls[$type] = '';
-            if (!isset(self::PROVIDER_PATH_COLUMNS[$type])) {
-                continue;
-            }
-            foreach ($rows as $row) {
-                if ($row[self::PROVIDER_PATH_COLUMNS[$type]] !== '') {
-                    $urls[$type] = $this->urls->buildProvider($mediaTitleId, $type);
-                    break;
-                }
-            }
-        }
+        $id = $mediaTitleId ?? 0;
 
-        return new TitleArtwork($urls);
+        return $this->forTitles([$id], $kinds)[$id];
     }
 
     /**
-     * A season's `poster` URL: the media servers' where one holds the season, else the first
-     * metadata provider's when one holds a poster for it, else ''.
+     * The poster address of each title, '' for a title no source holds a poster of.
+     *
+     * @param list<int> $mediaTitleIds
+     * @return array<int, string>
+     */
+    public function posters(array $mediaTitleIds): array
+    {
+        return array_map(static fn(TitleArtwork $artwork): string => $artwork->url(ArtworkKind::Poster->value), $this->forTitles($mediaTitleIds, [ArtworkKind::Poster]));
+    }
+
+    /**
+     * The poster of each card of the Posters view, whose address names the picture the cache holds,
+     * so a browser keeps a copy until the picture changes. `held` is false for a poster whose source
+     * is still to be asked, whose address names no picture and reaches the app.
+     *
+     * @param list<int> $mediaTitleIds
+     * @return array<int, array{url: string, held: bool}>
+     */
+    public function cardPosters(array $mediaTitleIds): array
+    {
+        $facts = $this->facts->forTitles($mediaTitleIds);
+        $cards = [];
+        foreach ($mediaTitleIds as $id) {
+            $titleFacts = $facts[$id] ?? null;
+            $artwork = $this->choose($id, $titleFacts, [ArtworkKind::Poster]);
+            $url = $artwork->url(ArtworkKind::Poster->value);
+            $fromProvider = $artwork->from(ArtworkKind::Poster->value) === ArtworkFrom::Provider;
+            $version = $url === '' || $titleFacts === null
+                ? null
+                : $this->cache->version($id, ArtworkKind::Poster, $fromProvider, $fromProvider ? $titleFacts->providerOrigin(ArtworkKind::Poster) : $titleFacts->origin());
+            $cards[$id] = ['url' => $version === null || $version === '' ? $url : $url . '&v=' . $version, 'held' => $version !== null];
+        }
+
+        return $cards;
+    }
+
+    /**
+     * A season's `poster`: the media servers' where one holds the season, else the first metadata
+     * provider's when one holds a poster for it, else none.
      */
     public function forSeason(int $mediaTitleId, int $seasonNumber): TitleArtwork
     {
         $volumeId = $mediaTitleId < 1 || $seasonNumber < 0 ? null : $this->sources->resolveVolumeId($mediaTitleId, $seasonNumber);
-        if ($volumeId === null) {
-            return new TitleArtwork(['poster' => '']);
-        }
-        if ($this->sources->mediaServerHoldsVolume($volumeId)) {
-            return new TitleArtwork(['poster' => $this->urls->buildSeason($mediaTitleId, $seasonNumber)]);
-        }
-        return new TitleArtwork(['poster' => self::anyPath($this->providers->season($mediaTitleId, $seasonNumber))
-            ? $this->urls->buildSeason($mediaTitleId, $seasonNumber, true)
-            : '']);
+        $from = match (true) {
+            $volumeId === null                              => ArtworkFrom::Nothing,
+            $this->sources->mediaServerHoldsVolume($volumeId) => ArtworkFrom::Sources,
+            self::anyPath($this->providers->season($mediaTitleId, $seasonNumber)) => ArtworkFrom::Provider,
+            default                                         => ArtworkFrom::Nothing,
+        };
+
+        return new TitleArtwork(
+            ['poster' => $from === ArtworkFrom::Nothing ? '' : $this->urls->buildSeason($mediaTitleId, $seasonNumber, $from === ArtworkFrom::Provider)],
+            ['poster' => $from],
+        );
     }
 
     /**
-     * An episode's `still` URL, chosen as {@see forSeason()} chooses a season's poster.
+     * An episode's `still`, chosen as {@see forSeason()} chooses a season's poster.
      */
     public function forEpisode(int $mediaTitleId, int $seasonNumber, int $episodeNumber): TitleArtwork
     {
         $entryId = $mediaTitleId < 1 || $seasonNumber < 0 || $episodeNumber < 1
             ? null
             : $this->sources->resolveEntryId($mediaTitleId, $seasonNumber, $episodeNumber);
-        if ($entryId === null) {
-            return new TitleArtwork(['still' => '']);
+        $from = match (true) {
+            $entryId === null                                => ArtworkFrom::Nothing,
+            $this->sources->mediaServerHoldsEntry($entryId)  => ArtworkFrom::Sources,
+            self::anyPath($this->providers->episode($mediaTitleId, $seasonNumber, $episodeNumber)) => ArtworkFrom::Provider,
+            default                                          => ArtworkFrom::Nothing,
+        };
+
+        return new TitleArtwork(
+            ['still' => $from === ArtworkFrom::Nothing ? '' : $this->urls->buildEpisode($mediaTitleId, $seasonNumber, $episodeNumber, $from === ArtworkFrom::Provider)],
+            ['still' => $from],
+        );
+    }
+
+    /**
+     * Each kind's address and source for one title. A kind the media managers and media servers may
+     * hold, but which the cache records they answered none of, comes from a provider that holds it,
+     * because the route would serve that provider's image anyway, and the address then names the
+     * picture it shows.
+     *
+     * @param list<ArtworkKind> $kinds
+     */
+    private function choose(int $id, ?TitleArtworkFacts $facts, array $kinds): TitleArtwork
+    {
+        $urls = [];
+        $from = [];
+        $origin = null;
+        foreach ($kinds as $kind) {
+            $source = $facts === null || $id < 1 ? ArtworkFrom::Nothing : $facts->from($kind);
+            if ($source === ArtworkFrom::Sources && $facts !== null && $facts->providerHolds($kind)
+                && $this->cache->sourcesHoldNone($id, $kind, $origin ??= $facts->origin())) {
+                $source = ArtworkFrom::Provider;
+            }
+            $urls[$kind->value] = match ($source) {
+                ArtworkFrom::Sources  => $this->urls->build($id, $kind->value),
+                ArtworkFrom::Provider => $this->urls->buildProvider($id, $kind->value),
+                ArtworkFrom::Nothing  => '',
+            };
+            $from[$kind->value] = $source;
         }
-        if ($this->sources->mediaServerHoldsEntry($entryId)) {
-            return new TitleArtwork(['still' => $this->urls->buildEpisode($mediaTitleId, $seasonNumber, $episodeNumber)]);
-        }
-        return new TitleArtwork(['still' => self::anyPath($this->providers->episode($mediaTitleId, $seasonNumber, $episodeNumber))
-            ? $this->urls->buildEpisode($mediaTitleId, $seasonNumber, $episodeNumber, true)
-            : '']);
+
+        return new TitleArtwork($urls, $from);
     }
 
     /** @param list<array{type: string, path: string}> $rows */

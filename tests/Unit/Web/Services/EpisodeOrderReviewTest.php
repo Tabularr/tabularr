@@ -64,7 +64,6 @@ use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Repositories\EpisodeOrderReviewRepository;
-use App\Web\Services\ArtworkProxyUrlBuilder;
 use App\Web\Services\EpisodeOrderPick;
 use App\Web\Services\EpisodeOrderReview;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -83,6 +82,11 @@ use Tests\Support\StubConnectionRegistry;
 final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 {
     use \Tests\Support\Database\SharedCountsOnTheDatabase;
+    use \Tests\Support\Artwork\ProvidersOnlyArtwork;
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
+
+    /** The artwork authority the review asks, which the test of the posters replaces. */
+    private ?\App\Web\Services\TitleArtworkUrls $artwork = null;
 
     private const string NOW = '2026-11-24 12:00:00';
 
@@ -115,6 +119,20 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             $this->exec($sql);
         }
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (2, 'plex-2', 'Plex', 'plex'), (3, 'tmdb-3', 'TMDB', 'themoviedb'), (4, 'tvdb-4', 'TVDB', 'thetvdb')");
+    }
+
+    /** On an install whose only artwork source is TMDB, every poster of an Episode Matching card answers an image. */
+    public function testEveryPosterOfTheCardsAnswersAnImageOnAProvidersOnlyInstall(): void
+    {
+        $this->series(1, fits: 0);
+        $this->series(2, fits: 1);
+        self::holdProviderImages($this->db, [1, 2]);
+        $this->artwork = $this->providersOnlyArtwork($this->main, $this->createTemporaryDirectory('order-posters'));
+
+        $cards = [...$this->review()->page(EpisodeOrderGroup::Needs, -1, 0)->getValue(), ...$this->review()->page(EpisodeOrderGroup::Fits, -1, 0)->getValue()];
+
+        self::assertCount(2, $cards);
+        $this->assertEveryAddressAnswersAnImage(array_map(static fn(EpisodeOrderReviewRow $row): string => $row->poster, $cards));
     }
 
     public function testEachSeriesIsInTheFirstGroupWhoseRuleItMeets(): void
@@ -2156,7 +2174,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             $providers,
             new OrderChangeRepository($this->main, $this->logger, $this->factory),
             $availability,
-            new ArtworkProxyUrlBuilder(),
+            $this->artwork ?? \Tests\Support\Web\TitleArtworkUrlsFactory::over($this->main, self::createStub(\App\Connections\Registry\ConnectionRegistry::class)),
             $handler,
             new \App\Web\Services\WrongEpisodeReview(
                 new \App\Library\EpisodeGuard\ShownEpisodeRepository($this->main, $this->logger, $this->factory, $providers),

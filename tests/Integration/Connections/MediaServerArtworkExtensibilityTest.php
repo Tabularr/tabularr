@@ -22,6 +22,7 @@ use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\Models\ArtworkFlags;
+use App\Library\Models\ArtworkKind;
 use App\Library\Services\LibraryConfigSyncService;
 use App\Library\Statistics\LibraryStatisticsCalculator;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
@@ -34,6 +35,7 @@ use App\Web\Models\GeneralSearchResult;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Repositories\GeneralSearchRepository;
+use App\Web\Services\TitleArtworkUrls;
 use DI\Container;
 use DI\ContainerBuilder;
 use PHPUnit\Framework\TestCase;
@@ -140,7 +142,7 @@ final class MediaServerArtworkExtensibilityTest extends TestCase
         });
     }
 
-    /** Statistics count the type's linked titles, and a title it alone holds has recent artwork. */
+    /** Statistics count the type's linked titles, and a title it alone holds joins the shelf with its poster. */
     public function testStatisticsCoverTheType(): void
     {
         $this->withFakeServer(function (): void {
@@ -157,13 +159,15 @@ final class MediaServerArtworkExtensibilityTest extends TestCase
             self::assertIsArray($recentTitles);
             /** @var array<int, array<string, mixed>> $recent */
             $recent = array_column($recentTitles, null, 'id');
-            self::assertTrue($recent[1]['has_poster'] ?? null, 'The fake holds the poster.');
-            self::assertFalse($recent[1]['has_banner'] ?? null, 'The fake reports no banner, and no other source is linked.');
+            self::assertArrayHasKey(1, $recent, 'A title the fake alone holds joins the shelf.');
+            $artwork = $this->service(TitleArtworkUrls::class)->forTitle(1, [ArtworkKind::Poster, ArtworkKind::Banner]);
+            self::assertSame('/media/1/artwork?type=poster', $artwork->url('poster'), 'The fake holds the poster.');
+            self::assertSame('', $artwork->url('banner'), 'The fake reports no banner, and no other source is linked.');
         });
     }
 
-    /** Search reports the type as an artwork source of each hit. */
-    public function testSearchReportsTheTypesPresence(): void
+    /** The artwork authority counts the type as a source of the posters a search's hits show. */
+    public function testSearchHitsTakeTheTypesPoster(): void
     {
         $this->withFakeServer(function (): void {
             $this->linkFakeServer(1, 'fs-alpha', ArtworkFlags::POSTER);
@@ -175,7 +179,10 @@ final class MediaServerArtworkExtensibilityTest extends TestCase
                 $result->getValue()['items'],
                 static fn(GeneralSearchResult $hit): bool => $hit->mediaTitleId === 1,
             ));
-            self::assertSame(['present' => true, 'flags' => ArtworkFlags::POSTER], $hits[0]->mediaServerArtwork['fakeserver'] ?? null);
+            self::assertNotSame([], $hits);
+            self::assertSame([1 => '/media/1/artwork?type=poster'], $this->service(TitleArtworkUrls::class)->posters([1]));
+            $this->db->exec("UPDATE mediaserver_titles SET artwork_flags = 0 WHERE service = 'fakeserver'");
+            self::assertSame([1 => ''], $this->service(TitleArtworkUrls::class)->posters([1]), 'The fake proves the poster absent and nothing else holds one.');
         });
     }
 

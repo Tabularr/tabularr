@@ -12,6 +12,7 @@ use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\CoverImage;
 use App\Library\Artwork\CachedTitleArtwork;
 use App\Library\Artwork\RefreshedTitlePictures;
+use App\Library\Models\ArtworkKind;
 use App\Library\ValueObjects\ScanGates;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Artwork\ArtworkTest;
@@ -60,7 +61,7 @@ final class RefreshedTitlePicturesTest extends ArtworkTest
         $this->pictures->askAgain(ScanGates::fromString($preset), $paths);
         clearstatcache();
 
-        self::assertSame($expected, array_values(array_filter([1, 2, 3, 4], fn(int $id): bool => $this->artwork->posterVersion($id, false) === '')));
+        self::assertSame($expected, array_values(array_filter([1, 2, 3, 4], fn(int $id): bool => $this->artwork->version($id, ArtworkKind::Poster, false, $this->resolver->origin($id)) === '')));
     }
 
     /** A run over more titles than a person looks at leaves each to its own time. */
@@ -75,6 +76,6 @@ final class RefreshedTitlePicturesTest extends ArtworkTest
         $this->pictures->askAgain(ScanGates::fromString('force-populate-servarr'), ['/m']);
         clearstatcache();
 
-        self::assertNotSame('', $this->artwork->posterVersion(1, false));
+        self::assertNotSame('', $this->artwork->version(1, ArtworkKind::Poster, false, $this->resolver->origin(1)));
     }
 }
