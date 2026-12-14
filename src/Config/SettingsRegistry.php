@@ -2751,6 +2751,11 @@ final class SettingsRegistry
     public const int SYSTEM_DATABASE_OPTIMIZE_RUN_TIME_LIMIT_SECONDS = 900;
     public const int SYSTEM_BACK_UP_DATABASE_RUN_TIME_LIMIT_SECONDS = 1800;
     /**
+     * Compress Update Backups has no time limit, because a stop partway throws away the copy's
+     * work so far, and a run lasts as long as its copies take to read once.
+     */
+    public const int SYSTEM_COMPRESS_UPDATE_BACKUPS_RUN_TIME_LIMIT_SECONDS = 0;
+    /**
      * Time limit for Export Support Database, which is a backup plus a quick pass removing
      * private details, so it gets the backup's limit with some room.
      */
@@ -5796,6 +5801,18 @@ final class SettingsRegistry
      * after startup is not held.
      */
     public const int SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS = 3600;
+
+    /**
+     * How long a task that Tabularr queues by itself as it starts waits before it runs, in seconds.
+     *
+     * The person who started Tabularr, or who waited on the update page, opens its pages next, so
+     * work that reads the whole disk, as compressing a backup of several gigabytes does, waits
+     * until the pages have loaded and the person has looked around, the way Windows starts its
+     * secondary programs a while after sign-in. Five minutes is long enough for that and short
+     * enough that the work is done the same hour. The wait is kept on the run's row, so a restart
+     * keeps it, and a person who starts the task from Run Task is never held by it.
+     */
+    public const int TASK_AFTER_STARTUP_DELAY_SECONDS = 300;
 
     /**
      * The same wait in whole minutes, the number Settings → Tasks prints. A view echoes it as a

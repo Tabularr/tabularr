@@ -273,11 +273,11 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
         $compressed = $this->compression($backups)->compressWaiting();
 
         self::assertTrue($compressed->isSuccess(), $compressed->getMessage());
-        self::assertSame(1, $compressed->getValue());
+        self::assertSame(1, $compressed->getValue()->compressed);
         self::assertFileDoesNotExist($plainCopies[0]);
         $files = glob($backups . '/pre_update_*_from_v' . MigrationV81Fixture::VERSION . '_*.db' . GzipFile::SUFFIX) ?: [];
         self::assertCount(1, $files, 'One compressed backup in the backup folder: ' . implode(', ', glob($backups . '/*') ?: []));
-        self::assertSame(0, $this->compression($backups)->compressWaiting()->getValue(), 'A compressed backup is compressed once.');
+        self::assertSame(0, $this->compression($backups)->compressWaiting()->getValue()->compressed, 'A compressed backup is compressed once.');
         $plain = $this->tempDir . '/inflated.db';
         self::assertTrue(GzipFile::decompress($files[0], $plain));
         $copy = new SqliteConnection($plain);
@@ -306,12 +306,12 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
         $whileWaiting = $this->compression($backups)->compressWaiting();
 
         self::assertTrue($whileWaiting->isSuccess(), 'The compression of the waiting copies did not run.');
-        self::assertSame(0, $whileWaiting->getValue(), 'The waiting copy was compressed before it was delivered.');
+        self::assertSame(0, $whileWaiting->getValue()->compressed, 'The waiting copy was compressed before it was delivered.');
         self::assertFileExists($waiting);
         self::assertFileDoesNotExist($waiting . GzipFile::SUFFIX);
 
         self::assertTrue(rename($waiting, $plainCopies[0]));
-        self::assertSame(1, $this->compression($backups)->compressWaiting()->getValue(), 'The delivered copy is compressed.');
+        self::assertSame(1, $this->compression($backups)->compressWaiting()->getValue()->compressed, 'The delivered copy is compressed.');
         self::assertFileExists($plainCopies[0] . GzipFile::SUFFIX);
     }
 
@@ -462,8 +462,6 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
     {
         return new PreUpdateBackupCompression(
             $this->config($backups),
-            $this->library,
-            $this->waitingCopy($backups),
             BackupRunLock::in($this->tempDir . '/runtime'),
             self::createStub(LoggerInterface::class),
         );

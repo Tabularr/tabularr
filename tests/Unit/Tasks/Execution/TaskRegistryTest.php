@@ -363,6 +363,7 @@ final class TaskRegistryTest extends TestCase
             // Queued at the first start after an upgrade. Out of pickerSystemKeys(): the app starts it when a copy needs it.
             TaskKeys::of(\App\Tasks\System\FindTrashFoldersSystemTask::class),
             TaskKeys::of(BackUpDatabaseSystemTask::class),
+            TaskKeys::of(\App\Tasks\System\CompressUpdateBackupsSystemTask::class),
             // The backup's shareable counterpart. The same copy with every credential
             // removed. Out of pickerSystemKeys() for the reason the backup is: it is launched
             // from the button on Settings to Database that explains what it strips and where
@@ -532,6 +533,9 @@ final class TaskRegistryTest extends TestCase
             TaskKeys::of(SyncTitleTagsSystemTask::class),
             TaskKeys::of(RereadMediaInfoSystemTask::class),
             TaskKeys::of(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class),
+            // An update queues it, and this modal is how a person compresses a backup whose run
+            // they stopped, before the next update does.
+            TaskKeys::of(\App\Tasks\System\CompressUpdateBackupsSystemTask::class),
             // It only reads the media servers, and its options are all there is to choose.
             TaskKeys::of(\App\Tasks\System\WatchHistorySaveSystemTask::class),
             // Its only launch surface: a person runs it once after an update, and a scan fetches
@@ -805,7 +809,7 @@ final class TaskRegistryTest extends TestCase
 
             $defaults = $definition->getDefaultOptions();
             self::assertArrayHasKey('run_time_limit_seconds', $defaults, $key . ' offers a run time limit with no default.');
-            $unlimited = in_array($key, [TaskKeys::of(\App\Tasks\System\ConnectionDataClearSystemTask::class), TaskKeys::of(\App\Tasks\System\DeleteProviderDetailsSystemTask::class), TaskKeys::scan('scan'), TaskKeys::scan('scan-and-update'), TaskKeys::scan('deep-scan-and-update'), TaskKeys::scan('force-populate-servarr'), TaskKeys::scan('force-read-nfo'), TaskKeys::scan('force-absolute-numbers'), TaskKeys::scan('force-populate-plex'), TaskKeys::scan('force-populate-jellyfin'), TaskKeys::scan('force-populate-emby'), TaskKeys::scan('force-populate-thetvdb'), TaskKeys::scan('force-populate-themoviedb'), TaskKeys::scan('refresh-metadata-providers'), TaskKeys::of(MediaInfoSyncSystemTask::class), TaskKeys::of(RereadMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ChangeMediaLocationSystemTask::class), TaskKeys::of(FileRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\MarkNewSubtitlesCheckedSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class), TaskKeys::of(\App\Tasks\System\AskSubtitleManagerSystemTask::class), TaskKeys::of(\App\Tasks\System\BackupCopyRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\TrashEmptySystemTask::class), TaskKeys::of(\App\Tasks\System\FindTrashFoldersSystemTask::class), TaskKeys::of(\App\Tasks\System\MatcherCalibrationSystemTask::class), TaskKeys::of(\App\Tasks\System\PurgeScannedDataSystemTask::class)], true);
+            $unlimited = in_array($key, [TaskKeys::of(\App\Tasks\System\ConnectionDataClearSystemTask::class), TaskKeys::of(\App\Tasks\System\DeleteProviderDetailsSystemTask::class), TaskKeys::scan('scan'), TaskKeys::scan('scan-and-update'), TaskKeys::scan('deep-scan-and-update'), TaskKeys::scan('force-populate-servarr'), TaskKeys::scan('force-read-nfo'), TaskKeys::scan('force-absolute-numbers'), TaskKeys::scan('force-populate-plex'), TaskKeys::scan('force-populate-jellyfin'), TaskKeys::scan('force-populate-emby'), TaskKeys::scan('force-populate-thetvdb'), TaskKeys::scan('force-populate-themoviedb'), TaskKeys::scan('refresh-metadata-providers'), TaskKeys::of(MediaInfoSyncSystemTask::class), TaskKeys::of(RereadMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ChangeMediaLocationSystemTask::class), TaskKeys::of(FileRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\MarkNewSubtitlesCheckedSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class), TaskKeys::of(\App\Tasks\System\AskSubtitleManagerSystemTask::class), TaskKeys::of(\App\Tasks\System\BackupCopyRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\TrashEmptySystemTask::class), TaskKeys::of(\App\Tasks\System\FindTrashFoldersSystemTask::class), TaskKeys::of(\App\Tasks\System\CompressUpdateBackupsSystemTask::class), TaskKeys::of(\App\Tasks\System\MatcherCalibrationSystemTask::class), TaskKeys::of(\App\Tasks\System\PurgeScannedDataSystemTask::class)], true);
             self::assertSame($unlimited, Cast::toInt($defaults['run_time_limit_seconds']) === 0, $key);
             self::assertGreaterThanOrEqual(0, Cast::toInt($defaults['run_time_limit_seconds']));
         }

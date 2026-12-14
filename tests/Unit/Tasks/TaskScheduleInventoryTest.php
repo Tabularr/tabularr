@@ -45,6 +45,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Clean Up After Media Manager Upgrades'        => Schedulable::StartedByTabularr,
         'Clean Up Tabularr Data'                       => Schedulable::Yes,
         'Clear Connection Data'                        => Schedulable::StartedByTabularr,
+        'Compress Update Backups'                      => Schedulable::StartedByTabularr,
         'Convert Embedded ASS to SRT'                  => Schedulable::Yes,
         'Convert Embedded VTT to SRT'                  => Schedulable::Yes,
         'Convert Subtitle Files'                       => Schedulable::Yes,
