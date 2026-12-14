@@ -37,6 +37,7 @@ const MODAL_HTML = `
             <span id="task-picker-summary"></span>
             <button id="task-picker-back-btn" hidden>Back</button>
             <span id="task-picker-launch-status"></span>
+            <button id="task-picker-launch-btn"></button>
             <button id="task-picker-launch-monitor-btn"></button>
         </div>
         <button class="help-button" data-help-topic="dialog:run-task"></button>
@@ -183,6 +184,20 @@ describe('Edit Options', () => {
         expect(document.querySelector('[data-target-chip]')?.textContent).toContain('2 files in 1 folder selected');
         expect(document.getElementById('task-picker-notices')?.textContent?.replace(/\s+/g, ' ')).toContain('of the dry run no longer exists, so this run leaves it out.');
         expect(document.getElementById('task-picker-change-folders')?.hidden).toBe(true);
+    });
+
+    it('disables Run while none of the dry run\'s files and folders is left, and enables it for the next opening', async () => {
+        answer = edit({targets: [], notices: [{message: 'None of the files and folders of the dry run exists any more, so there is nothing to run on.', type: 'warning'}]});
+        await openDryRunOptions('7');
+
+        expect(/** @type {HTMLButtonElement} */ (document.getElementById('task-picker-launch-btn')).disabled).toBe(true);
+        expect(/** @type {HTMLButtonElement} */ (document.getElementById('task-picker-launch-monitor-btn')).disabled).toBe(true);
+
+        closeTaskPicker();
+        answer = edit();
+        await openDryRunOptions('7');
+
+        expect(/** @type {HTMLButtonElement} */ (document.getElementById('task-picker-launch-monitor-btn')).disabled).toBe(false);
     });
 
     it('names the whole scope of a run that covered one', async () => {

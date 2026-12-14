@@ -1628,6 +1628,7 @@ function showTaskPickerConfigure(def, {keepOptions = false} = {}) {
     renderTargetPreview(def);
     void refreshNarrowedCount();
     renderChangeFoldersAffordance();
+    disableLaunchButtons(nothingLeftToEdit(def));
     _changingTarget = false;
     renderNotices(def);
     if (keepOptions) {
@@ -1657,6 +1658,28 @@ function showTaskPickerConfigure(def, {keepOptions = false} = {}) {
 
     // The preset bar, loaded through an HTMX partial.
     void pickerEditor(def)?.loadPresets();
+}
+
+/**
+ * Whether Edit Options opened on a dry run none of whose files and folders exists any more, so
+ * there is nothing to run on, which the dialog's line above the options says.
+ * @param {Record<string, unknown>} def
+ */
+function nothingLeftToEdit(def) {
+    return _edit !== null && _edit.targets.length === 0 && _edit.scope === "" && !takesNoTargets(def);
+}
+
+/**
+ * Disables or enables the dialog's two Run buttons.
+ * @param {boolean} disabled
+ */
+function disableLaunchButtons(disabled) {
+    for (const id of ["task-picker-launch-btn", "task-picker-launch-monitor-btn"]) {
+        const button = document.getElementById(id);
+        if (button instanceof HTMLButtonElement) {
+            button.disabled = disabled;
+        }
+    }
 }
 
 // The markers beside a field whose value is away from the default.
