@@ -845,12 +845,16 @@ final class LibraryStatisticsCalculatorTest extends TestCase
         self::assertArrayNotHasKey('has_poster', $title);
     }
 
-    /** A title no source dates has no place on a shelf ordered by date. */
+    /**
+     * A title nothing dates has no place on a shelf ordered by date: its source gives a
+     * placeholder and its file's modified time is a placeholder too.
+     */
     public function testComputeStatsShelfLeavesAnUndatedTitleOut(): void
     {
         $lib = $this->seedLibrary('Movies');
         $dated = $this->seedFile($lib, $this->tempDir . '/dated/movie.mkv');
         $undated = $this->seedFile($lib, $this->tempDir . '/undated/movie.mkv');
+        $this->db->exec('UPDATE media_files SET file_mtime = 0 WHERE id = ' . $undated['file']);
         $this->seedPlexTitle($dated['title'], ratingKey: 603);
         $this->seedPlexTitle($undated['title'], ratingKey: 604, addedAt: '0001-01-01 00:00:00');
 
@@ -909,9 +913,11 @@ final class LibraryStatisticsCalculatorTest extends TestCase
         $lib = $this->seedLibrary('Movies');
         $april = $this->seedFile($lib, $this->tempDir . '/A/april.mkv', size: 300);
         $may = $this->seedFile($lib, $this->tempDir . '/B/may.mkv', size: 500);
-        // Monday 2024-04-29 and Thursday 2024-05-02 share a week.
+        // Monday 2024-04-29 and Thursday 2024-05-02 share a week. The files' modified times
+        // are placeholders, so the titles stay undated and only the files fill the months.
         $this->seedServerFile($april['file'], '2024-04-29 08:00:00');
         $this->seedServerFile($may['file'], '2024-05-02 08:00:00');
+        $this->db->exec('UPDATE media_files SET file_mtime = 0');
 
         $stats = $this->calculator->computeStats($lib);
 

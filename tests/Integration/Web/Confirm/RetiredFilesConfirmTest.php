@@ -234,6 +234,7 @@ final class RetiredFilesConfirmTest extends ControllerDatabaseTest
             'library_file_generations.generation' => 'a cache version',
             'app_table_changes.changes' => 'a cache version',
             'cache_episode_order_groups' => 'a cache, which marks each series the write can move as owed a new grouping',
+            'media_titles.added_at' => 'a title dated by its files is dated again by the files it keeps, and the files come back with their date',
         ]);
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'), 'Titles stay.');
         self::assertFileExists($paths[0]);

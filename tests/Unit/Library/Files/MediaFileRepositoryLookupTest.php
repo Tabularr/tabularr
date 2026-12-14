@@ -20,6 +20,7 @@ use App\Core\Models\ResultStatus;
 use App\Core\Models\ResultSubtype;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
+use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRemovalRepository;
 use App\Library\Files\MediaFileRepository;
@@ -1171,6 +1172,33 @@ final class MediaFileRepositoryLookupTest extends TestCase
         self::assertSame($newPath, $result['file_path']);
         self::assertSame(1, $this->countWhere($db, "id = {$oldId} AND deleted_at IS NOT NULL"));
         self::assertSame(1, $this->countWhere($db, "id = {$newId} AND deleted_at IS NULL"));
+    }
+
+    /**
+     * The file a scan marked missing during the install was replaced, so its row says so, and a
+     * title dated by its files keeps the original's date rather than the day of the rewrite.
+     */
+    public function testReplaceProcessedFileRelabelsTheOriginalAScanMarkedMissing(): void
+    {
+        $db = $this->freshDb();
+        $dir = $this->tempDir . '/RaceDate';
+        mkdir($dir, 0777, true);
+        $itemId = $this->seedChain($db, $dir);
+        $originalPath = PathNormalizer::normalize($dir . '/Episode.mkv');
+        $newPath = PathNormalizer::normalize($dir . '/Episode [CMv1].mkv');
+        $arrived = 1_600_000_000;
+        $oldId = $this->insertFile($db, $itemId, $originalPath, size: 100, mtime: $arrived);
+        $titleDate = "SELECT mt.added_at FROM media_titles mt JOIN media_items mi ON mi.media_title_id = mt.id WHERE mi.id = {$itemId}";
+        self::assertSame($arrived, $db->querySingle($titleDate));
+        $db->exec("UPDATE media_files SET deleted_at = 'earlier', deleted_reason = 'missing' WHERE id = {$oldId}");
+        self::assertNull($db->querySingle($titleDate));
+        file_put_contents($newPath, 'installed');
+
+        $result = $this->lifecycleRepo()->replaceProcessedFile($originalPath, $newPath, DeleteReason::PROCESSED, $this->now, null, $oldId);
+
+        self::assertIsArray($result);
+        self::assertSame(1, $this->countWhere($db, "id = {$oldId} AND deleted_at = 'earlier' AND deleted_reason = 'processed'"));
+        self::assertSame($arrived, $db->querySingle($titleDate));
     }
 
     public function testReplaceProcessedFileReusesALiveRowTheScanAlreadyRegisteredAtTheNewPath(): void

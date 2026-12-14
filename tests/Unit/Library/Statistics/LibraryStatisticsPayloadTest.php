@@ -406,12 +406,13 @@ final class LibraryStatisticsPayloadTest extends TestCase
         self::assertSame(['Alpha Two', 'Music One', 'Beta One', 'Alpha One'], $recentTitleNames);
 
         // Growth sums week by week across libraries. Library 2's second file is 400 days
-        // old, so it is in a week but outside the 30 days, and Music Two has no source to
-        // date it, so it is undated rather than in a week.
-        self::assertSame(['titles' => 4, 'files' => 12, 'bytes' => 1111 + 2000 + $musicFilesTotal], $stats['growth_weeks']);
-        self::assertSame(1, $stats['undated_title_count']);
+        // old, so it is in a week but outside the 30 days, and Music Two, which no source
+        // dates, takes the date of its files from a day ago, so it is in a week and counts
+        // among the titles added in 30 days, while the shelf still leaves it out.
+        self::assertSame(['titles' => 5, 'files' => 12, 'bytes' => 1111 + 2000 + $musicFilesTotal], $stats['growth_weeks']);
+        self::assertSame(0, $stats['undated_title_count']);
         self::assertSame(4 + 1 + 6, $stats['recently_added_30d']);
-        self::assertSame(2 + 1 + 1, $stats['recently_added_title_count_30d']);
+        self::assertSame(2 + 1 + 2, $stats['recently_added_title_count_30d']);
         self::assertCount(4, $this->arrayAt($stats, 'backdrop_titles'));
     }
 

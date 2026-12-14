@@ -199,6 +199,36 @@ class MediaFileLifecycleRepository
     }
 
     /**
+     * Gives a row a scan marked missing the reason of the replacement that took its place.
+     *
+     * A scan that runs while a task installs its output finds the original gone from its folder
+     * and marks it missing before the task records the replacement. The file did not leave the
+     * library, so the row says why it went, and a title dated by its files keeps the date of this
+     * row rather than taking the date of the rewrite. A row deleted for any other reason keeps it.
+     *
+     * @return Result<int> The rows written, 0 or 1.
+     */
+    private function relabelMissingAsReplaced(int $mediaFileId, string $reason): Result
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE media_files SET deleted_reason = :reason
+              WHERE id = :id AND deleted_at IS NOT NULL AND deleted_reason = :missing',
+        );
+        if ($stmt === false) {
+            return Result::databaseFailure('relabelMissingAsReplaced prepare failed: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+        $stmt->bindValue(':reason', $reason, SQLITE3_TEXT);
+        $stmt->bindValue(':id', $mediaFileId, SQLITE3_INTEGER);
+        $stmt->bindValue(':missing', DeleteReason::MISSING, SQLITE3_TEXT);
+        $write = $this->sqliteStatementRunner->executePreparedWrite($stmt, 'relabelMissingAsReplaced', LogCategory::forClass(self::class));
+        if ($write->isFailure()) {
+            return $write;
+        }
+
+        return Result::successWithInt($this->db->changes());
+    }
+
+    /**
      * Records a copy found in the trash as the trash copy of a soft-deleted row, so Restore
      * puts it back. A live row is left alone.
      *
@@ -747,11 +777,17 @@ class MediaFileLifecycleRepository
                 $mediaItemId = null;
                 $this->logger->debug('The source file has no title, so its replacement has none: ' . LogText::path($originalPath), LogCategory::forClass(self::class));
             }
-            // An already-deleted row is untouched, because of the `deleted_at IS NULL` guard,
-            // and $trashedPath is still recorded, which the scan's missing-mark never knew.
+            // An already-deleted row keeps its deletion time, because of the `deleted_at IS NULL`
+            // guard, and $trashedPath is still recorded, which the scan's missing-mark never knew.
             $deleted = $this->softDeleteFile($oldId, $now, $reason, $trashedPath);
             if ($deleted->isFailure()) {
                 return $deleted;
+            }
+            if ($deleted->getValue() === 0) {
+                $relabeled = $this->relabelMissingAsReplaced($oldId, $reason);
+                if ($relabeled->isFailure()) {
+                    return $relabeled;
+                }
             }
             $libraryId = $this->resolveLibraryIdByPath($newPath) ?? (RowCast::int($original['library_id'] ?? 0) ?: null);
 

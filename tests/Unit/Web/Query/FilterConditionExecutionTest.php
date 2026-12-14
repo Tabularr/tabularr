@@ -163,6 +163,9 @@ final class FilterConditionExecutionTest extends TestCase
                 (6, 12, 1, '/Movies/Blade Runner/deleted.mkv', 'deleted.mkv', 'mkv', 500, 1750000000, '2026-06-01 00:00:00', '2026-06-02 00:00:00')",
         );
 
+        // T3 stands for a title nothing dates, which a trigger dated by file 4 as it arrived.
+        $this->exec('UPDATE media_titles SET added_at = NULL WHERE id = 3');
+
         // mediainfo_general_tracks on 1/2/4 only. File 3 and the orphan are "not analyzed".
         $this->exec(
             "INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, format, audio_count, duration, extra_json) VALUES
