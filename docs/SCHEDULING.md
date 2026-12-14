@@ -274,7 +274,8 @@ behind it and read again what it read.
 
 - A scan schedule with no library at all, as on a new install, passes at debug and leaves no
   row on the Events page, because nothing is wrong. A schedule whose libraries have lost every
-  path warns, because a person has something to fix.
+  path warns once each time it comes due, with the schedule's name, because a person has
+  something to fix. The refusal the scheduler logs after it is at debug, so the fault is one row.
 - A scheduled scan leaves out every library path whose first scan has not started, and starts
   no run when no path is left. That is `FirstScanHold`'s rule and not this class's, because the
   launch applies it to the folders the schedule resolved, as LIBRARY_SCAN_CONTRACT.md "Before a
