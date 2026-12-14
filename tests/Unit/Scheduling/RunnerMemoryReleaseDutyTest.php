@@ -23,7 +23,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * The background runner gives its own cached memory back once it has been idle for the idle
- * window, once for each idle stretch, and whenever a person presses Release Cached Memory.
+ * window, once for each idle stretch, and whenever a person presses Release Cached Memory, and
+ * restarts when it is idle, has worked, and holds noticeably more heap than when it started.
  */
 final class RunnerMemoryReleaseDutyTest extends TestCase
 {
@@ -32,12 +33,23 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
     private const int IDLE_MINUTES = 30;
 
     private SettableMonotonicClock $clock;
-    private int $releases = 0;
+    /** The releases after the first look, whose own release, which sets the starting figure, counts as none. */
+    private int $releases = -1;
     private int $activeJobs = 0;
     private int $newestJobId = 0;
     private bool $backlog = false;
     private bool $enabled = true;
     private string $requestPath;
+
+    /** The PHP heap the duty reads, which starts at a fresh runner's and grows when a test says. */
+    private int $heap = 60 * 1048576;
+
+    /** A stand-in `/proc` whose `self/smaps` the duty reads, or null for a host without one. */
+    private ?string $procRoot = null;
+
+    /** The anonymous memory the stand-in smaps holds, and how much of it a release lets go of. */
+    private int $anonymousBytes = 0;
+    private int $cachedBytes = 0;
 
     protected function setUp(): void
     {
@@ -152,6 +164,171 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
         self::assertSame(0, $this->releases);
     }
 
+    /**
+     * An idle release restarts the runner when it holds the margin more heap than at its first
+     * look, once it has worked, and asks for it once: the runner recycles at the end of the pass.
+     */
+    public function testAnIdleRunnerThatGrewByTheMarginRestartsAtTheIdleRelease(): void
+    {
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->newestJobId++;
+        $this->passAfter($duty, 10);
+        $this->heap += RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES;
+
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 - 20);
+        self::assertNull($duty->recycleReason(), 'Inside the idle window the runner does not restart.');
+
+        $this->passAfter($duty, 30);
+        self::assertSame(1, $this->releases);
+        self::assertNotNull($duty->recycleReason());
+        self::assertStringContainsString('restarts to give its memory back', (string) $duty->recycleReason());
+    }
+
+    /** A runner that holds less than the margin more than when it started only lets go of its cache. */
+    public function testARunnerThatGrewLessThanTheMarginDoesNotRestart(): void
+    {
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->newestJobId++;
+        $this->passAfter($duty, 10);
+        $this->heap += RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES - 2 * 1048576;
+
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 + 10);
+        self::assertSame(1, $this->releases);
+        self::assertNull($duty->recycleReason());
+    }
+
+    /**
+     * A runner that has not been busy since it started, as a successor that starts while the app
+     * is idle, never restarts, however its heap reads, so it does not restart again before it
+     * has worked.
+     */
+    public function testARunnerThatHasNotWorkedSinceItStartedDoesNotRestart(): void
+    {
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->heap += 2 * RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES;
+
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 + 10);
+        self::assertSame(1, $this->releases);
+        self::assertNull($duty->recycleReason());
+    }
+
+    public function testTheRestartFollowsTheAutoReleaseSetting(): void
+    {
+        $this->enabled = false;
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->newestJobId++;
+        $this->passAfter($duty, 10);
+        $this->heap += 2 * RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES;
+
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 + 60);
+        self::assertNull($duty->recycleReason());
+    }
+
+    /**
+     * Release Cached Memory restarts a runner that is idle at that look by the same rules, with
+     * no wait for the idle window, and only lets go of the cache of a runner that has work.
+     */
+    public function testAPersonsRequestRestartsAnIdleRunnerButNotABusyOne(): void
+    {
+        $request = new RunnerReleaseRequest($this->requestPath);
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->activeJobs = 1;
+        $this->passAfter($duty, 10);
+        $this->heap += RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES;
+
+        $request->ask();
+        touch($this->requestPath, time() + 5);
+        $this->passAfter($duty, 10);
+        self::assertSame(1, $this->releases);
+        self::assertNull($duty->recycleReason(), 'A runner with a job running only lets go of its cache.');
+
+        $this->activeJobs = 0;
+        touch($this->requestPath, time() + 10);
+        $this->passAfter($duty, 10);
+        self::assertSame(2, $this->releases);
+        self::assertNotNull($duty->recycleReason(), 'An idle runner restarts at once when a person asks.');
+    }
+
+    /**
+     * Where the runner can read its own mappings, it measures its anonymous memory, which holds
+     * SQLite's pages and the allocator's free space beside PHP's heap, and not the heap. Here the
+     * heap stays flat while the anonymous memory grows by the margin, and the runner restarts.
+     */
+    public function testTheRunnerMeasuresItsAnonymousMemoryWhereItCanReadItsMappings(): void
+    {
+        $this->procRoot = $this->createTemporaryDirectory('runner-proc');
+        mkdir($this->procRoot . '/self');
+        $this->writeAnonymousMemory(80 * 1048576);
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->newestJobId++;
+        $this->passAfter($duty, 10);
+
+        $this->writeAnonymousMemory(80 * 1048576 + RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES);
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 + 10);
+        self::assertNotNull($duty->recycleReason(), 'The anonymous memory grew by the margin, though the heap did not.');
+    }
+
+    /** A runner whose anonymous memory grew by less than the margin does not restart, however its heap grew. */
+    public function testAnonymousMemoryBelowTheMarginKeepsTheRunnerThoughItsHeapGrew(): void
+    {
+        $this->procRoot = $this->createTemporaryDirectory('runner-proc');
+        mkdir($this->procRoot . '/self');
+        $this->writeAnonymousMemory(80 * 1048576);
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->newestJobId++;
+        $this->passAfter($duty, 10);
+
+        $this->heap += 2 * RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES;
+        $this->writeAnonymousMemory(80 * 1048576 + RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES - 4 * 1048576);
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 + 10);
+        self::assertNull($duty->recycleReason());
+    }
+
+    /**
+     * The starting figure is read after a release, as the later ones are. A runner whose first
+     * passes filled its cache, which every release lets go of, restarts when it grew by the margin
+     * beside that cache, and would not if its start were read with the cache in it.
+     */
+    public function testTheStartingFigureIsReadAfterAReleaseAsTheLaterOnesAre(): void
+    {
+        $this->procRoot = $this->createTemporaryDirectory('runner-proc');
+        mkdir($this->procRoot . '/self');
+        $this->writeAnonymousMemory(100 * 1048576);
+        $this->cachedBytes = 10 * 1048576;
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->newestJobId++;
+        $this->passAfter($duty, 10);
+
+        $this->writeAnonymousMemory(100 * 1048576 + RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES);
+        $this->cachedBytes = 10 * 1048576;
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 + 10);
+        self::assertNotNull($duty->recycleReason());
+    }
+
+    /** Writes a stand-in smaps with one anonymous mapping of the given size and one program mapping. */
+    private function writeAnonymousMemory(int $bytes): void
+    {
+        $this->anonymousBytes = $bytes;
+        $kb = intdiv($bytes, 1024);
+        file_put_contents((string) $this->procRoot . '/self/smaps', implode("\n", [
+            '55d0c0000000-55d0c8000000 r-xp 00000000 08:01 1234                       /opt/tabularr/runtime/frankenphp/frankenphp',
+            'Size:             131072 kB',
+            'Pss:               36000 kB',
+            '7f0000000000-7f0010000000 rw-p 00000000 00:00 0 ',
+            'Size:             ' . $kb . ' kB',
+            'Pss:              ' . $kb . ' kB',
+            '',
+        ]));
+    }
+
     private function passAfter(RunnerMemoryReleaseDuty $duty, int $seconds): void
     {
         $this->clock->advance($seconds);
@@ -175,6 +352,10 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
         $releaser = self::createStub(SqliteMemoryReleaser::class);
         $releaser->method('releaseCachedMemory')->willReturnCallback(function (): bool {
             $this->releases++;
+            if ($this->cachedBytes > 0) {
+                $this->writeAnonymousMemory($this->anonymousBytes - $this->cachedBytes);
+                $this->cachedBytes = 0;
+            }
 
             return true;
         });
@@ -198,6 +379,8 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
             new ByteFormatter(),
             new ResultHandler(FileTransferFactory::silentLogger()),
             FileTransferFactory::silentLogger(),
+            new ProcessMemoryReader($this->procRoot ?? ''),
+            fn(): int => $this->heap,
         );
     }
 
