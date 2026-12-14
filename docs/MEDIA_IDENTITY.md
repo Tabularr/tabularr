@@ -587,7 +587,11 @@ own runner inside its transaction, which names Tabularr on the choices that Shor
 for Windows keeps, on the episode matches Rename Episodes carries to a file's new episodes, on
 the answers a provider fetch takes back when a series' record changes, and on the match of an
 episode a purge removes. A provider choice row that holds no choice, as hiding a title and
-showing it again leaves one, writes no row when it is added or deleted. `TitleChangeWritersRule` lists the classes that may write each
+showing it again leaves one, writes no row when it is added or deleted. SQLite refuses to drop or
+rename a column that a trigger names, so a schema step that drops or renames a column of a table
+the Title History reads drops the `title_history_` triggers first and creates them again from
+`CurrentSchema::titleHistoryStatements()`, and a test that builds an older shape takes them off
+with `Tests\Support\BeforeTitleHistory`. `TitleChangeWritersRule` lists the classes that may write each
 recorded table or column, so a new writer decides its cause where it is added. A row is about 146
 bytes with its index, and a trigger costs about 1 µs for each folder it records, measured by
 changing all 69,613 folders of a copy of the live library at once. A sync's tag writes pay
