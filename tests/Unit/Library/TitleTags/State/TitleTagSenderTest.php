@@ -7,7 +7,9 @@ namespace Tests\Unit\Library\TitleTags\State;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Core\Utils\RowCast;
+use App\Library\TitleTags\State\TitleTagChange;
 use App\Library\TitleTags\State\TitleTagSender;
+use App\Library\TitleTags\State\TitleTagSource;
 use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\StubMediaServerPause;
@@ -466,6 +468,80 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         self::assertNotFalse($last);
         self::assertSame(['add', 'Kids'], [$last['operation'], $last['tag']]);
         self::assertSame([['labels_json' => '["Kids"]']], $this->rows("SELECT labels_json FROM mediaserver_titles WHERE remote_id = 'rk-100'"));
+    }
+
+    /**
+     * The 613 case: a Plex link keyed by the number of its label Kids, where an earlier send left a
+     * label named by that number, in automatic mode. A person adds Kids to a title here, and one
+     * Sync Title Tags syncs the catalog, sends the label, reads it back, and reads Plex. The read
+     * finds no change made in Plex, so no tag is turned on and the history holds only the person's
+     * addition. Before the fix the catalog sync took Kids for a new label and made it a second tag,
+     * which every send of the first then turned on as a change made in Plex.
+     */
+    public function testAPersonsChangeSentAndReadBackInOneSyncIsNoChangeMadeInTheConnection(): void
+    {
+        $this->plexKeyedByLabelNumber();
+        $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
+        self::assertSucceeded($this->fixture->settings->save(2, ['mode' => 'automatic', 'direction' => 'both']));
+
+        self::assertSucceeded($this->stack->changes->apply([TitleTagChange::add(11, 3, TitleTagSource::person())]));
+        self::assertSucceeded($this->fixture->engine->apply(2));
+        self::assertSucceeded($sender->drainAll());
+        $read = self::assertSucceeded($this->stack->reads->readTags(null, null, [2]));
+
+        self::assertSame(['mappings' => 1, 'added' => 0, 'removed' => 0], $read);
+        self::assertSame([['remote_key' => '77', 'tag_id' => 3]], $this->rows('SELECT remote_key, tag_id FROM tag_mappings WHERE connection_id = 2'), 'the catalog sync made no second link of Kids');
+        self::assertSame([['labels_json' => '["Kids"]']], $this->rows("SELECT labels_json FROM mediaserver_titles WHERE remote_id = 'rk-11'"), 'Plex holds what was sent');
+        self::assertSame(
+            [['media_title_id' => 10, 'source_kind' => 'person'], ['media_title_id' => 11, 'source_kind' => 'person']],
+            $this->rows('SELECT media_title_id, source_kind FROM runtime.title_tag_changes WHERE tag_id >= 3 ORDER BY media_title_id'),
+        );
+    }
+
+    /** After the send, a label a person adds in Plex itself is still that server's change. */
+    public function testALabelAddedInThePlexAfterTheSendIsStillAnAdditionMadeThere(): void
+    {
+        $this->plexKeyedByLabelNumber();
+        $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
+        self::assertSucceeded($this->fixture->settings->save(2, ['mode' => 'automatic', 'direction' => 'both']));
+        self::assertSucceeded($this->stack->changes->apply([TitleTagChange::add(11, 3, TitleTagSource::person())]));
+        self::assertSucceeded($this->fixture->engine->apply(2));
+        self::assertSucceeded($sender->drainAll());
+        self::assertSucceeded($this->stack->reads->readTags(null, null, [2]));
+
+        $this->exec("UPDATE mediaserver_titles SET labels_json = '[\"Kids\"]' WHERE remote_id = 'rk-12'");
+        $read = self::assertSucceeded($this->stack->reads->readTags([12], null, [2], true));
+
+        self::assertSame(['mappings' => 1, 'added' => 1, 'removed' => 0], $read);
+        self::assertSame(
+            [['media_title_id' => 12, 'source_kind' => 'connection', 'source_key' => '2']],
+            $this->rows("SELECT media_title_id, source_kind, source_key FROM runtime.title_tag_changes WHERE tag_id = 3 AND media_title_id = 12"),
+        );
+    }
+
+    /**
+     * A Plex connection with the tag Kids, number 3, linked Both Ways as link 3 by the number 77 of
+     * its label Kids. The catalog also lists label 90 named 77, which an earlier send made. Titles
+     * 10, 11, and 12 each have one Plex item read before: title 10 holds the label named 77 and
+     * has Kids here by a person's change, and titles 11 and 12 hold no label.
+     */
+    private function plexKeyedByLabelNumber(): void
+    {
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (2, 'plex', 'Plex', 'plex')");
+        $this->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (3, 'kids', 'Kids', 'kids', '2026-01-01', '2026-01-01')");
+        $this->exec("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at) VALUES (3, 'bidirectional', 2, '77', 'Kids', 3, '2026-01-01', '2026-01-01')");
+        $this->exec("INSERT INTO mediaserver_labels (connection_id, service, remote_tag_id, name, title_count) VALUES (2, 'plex', '77', 'Kids', 0), (2, 'plex', '90', '77', 1)");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, library_type, labels_json, created_at, updated_at) VALUES
+            (10, 2, 'plex', 'rk-10', 'series', '[\"77\"]', '2026-01-01', '2026-01-01'),
+            (11, 2, 'plex', 'rk-11', 'series', '[]', '2026-01-01', '2026-01-01'),
+            (12, 2, 'plex', 'rk-12', 'series', '[]', '2026-01-01', '2026-01-01')");
+        $this->exec("INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at) VALUES
+            (2, 10, 'rk-10', '2026-01-01'), (2, 11, 'rk-11', '2026-01-01'), (2, 12, 'rk-12', '2026-01-01')");
+        self::assertSucceeded($this->stack->changes->apply([TitleTagChange::add(10, 3, TitleTagSource::person())]));
+        $this->exec("UPDATE tag_mapping_titles SET confirmed = 1, confirmed_at = '2026-01-01', send_operation = NULL, send_state = NULL WHERE mapping_id = 3 AND media_title_id = 10");
+        $this->gateway->holdsByItem = null;
+        $this->gateway->confirms = false;
+        $this->gateway->readBackHolds = ['rk-11' => true];
     }
 
     /**
