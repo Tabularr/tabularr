@@ -18,12 +18,9 @@ use App\MediaServer\MediaServerService;
  * Sonarr mapping never pushes a Radarr-only movie into Sonarr, and a mapping on one Sonarr
  * instance never reads another instance's tag of the same id.
  *
- * The same predicate decides what the push enqueues and what the reconcile compares,
- * so the two cannot disagree about a mapping's reach.
- *
- * {@see remoteHoldsTag()} and {@see remoteLacksTag()} live here for the same reason.
- * The difference pass and the mapping delete's remote clear both ask what the remote
- * already holds, and a second spelling of that question would let them disagree.
+ * The same predicate decides what the comparison reaches and what a clear reaches, so the two
+ * cannot disagree about a link's reach. {@see remoteHoldsTag()} and {@see remoteLacksTag()} ask
+ * what a connection's satellite rows hold.
  */
 final class TitleTagMappingScopeSql
 {
@@ -82,29 +79,6 @@ final class TitleTagMappingScopeSql
     }
 
     /**
-     * Matches when the title carries the mapping's tag from an owner other than the mapping.
-     *
-     * An assignment with `source_kind = 'integration'` and `source_key = 'mapping:N'` is what
-     * mapping N pulled in. Pushing it back to the connection it came from is the echo loop, so
-     * it never counts as local intent for its own mapping. It does count for a different
-     * mapping on the same tag.
-     *
-     * An Auto Tagging rule's assignment is no reason to send while one of the app's own auto
-     * tagging rules adds the mapping's app tag, because the two rules would undo each other.
-     * {@see appRuleAddsTag()} reads the rules the last catalog refresh stored.
-     */
-    public static function carriesTagFromAnotherOwner(string $titleExpression): string
-    {
-        return "EXISTS (
-                    SELECT 1 FROM media_title_tags owned
-                     WHERE owned.media_title_id = {$titleExpression}
-                       AND owned.tag_id = m.tag_id
-                       AND NOT (owned.source_kind = 'integration'
-                                AND owned.source_key = 'mapping:' || m.id)
-                       AND NOT (owned.source_kind = 'rule' AND " . self::appRuleAddsTag() . '))';
-    }
-
-    /**
      * Matches when one of the mapping's app's own auto tagging rules adds the mapping's app tag,
      * whether or not that rule also removes it. Only Sonarr, Radarr, and Lidarr have such rules,
      * and their rules name tags by the numeric id a link keys on.
@@ -115,73 +89,6 @@ final class TitleTagMappingScopeSql
                     SELECT 1 FROM mediamanager_auto_tag_rules app_rule, json_each(app_rule.tag_ids_json) added
                      WHERE app_rule.connection_id = m.connection_id
                        AND CAST(added.value AS TEXT) = m.remote_key)';
-    }
-
-    /** Matches when the title carries the mapping's tag, whoever put it there. */
-    public static function carriesTagFromAnyOwner(string $titleExpression): string
-    {
-        return "EXISTS (
-                    SELECT 1 FROM media_title_tags any_owner
-                     WHERE any_owner.media_title_id = {$titleExpression}
-                       AND any_owner.tag_id = m.tag_id)";
-    }
-
-    /**
-     * Matches when another album of the title's Lidarr artist carries the mapping's tag, whoever
-     * put it there. Lidarr tags the artist, so the artist keeps a tag while one of its albums
-     * carries it. A title of another connection type has no artist on the mapping's connection,
-     * so nothing matches for it.
-     */
-    public static function artistAlbumCarriesTag(string $titleExpression): string
-    {
-        return "EXISTS (
-                    SELECT 1 FROM mediamanager_titles own_album
-                     CROSS JOIN mediamanager_titles other_album
-                        ON other_album.connection_id = own_album.connection_id
-                       AND other_album.artist_remote_id = own_album.artist_remote_id
-                       AND other_album.media_title_id <> own_album.media_title_id
-                     CROSS JOIN media_title_tags other_owner
-                        ON other_owner.media_title_id = other_album.media_title_id AND other_owner.tag_id = m.tag_id
-                     WHERE own_album.media_title_id = {$titleExpression}
-                       AND own_album.connection_id = m.connection_id
-                       AND own_album.artist_remote_id IS NOT NULL)";
-    }
-
-    /**
-     * The push a mapping owes for one title: `add`, `remove`, or nothing.
-     *
-     * An add needs local intent the mapping did not itself import. A remove needs the opposite
-     * of intent, and the mapping's own imported row is not that, because a bidirectional
-     * mapping treating its own row as no local reason would delete from the remote everything
-     * it had just pulled in. A remove is owed only when no owner asserts the tag, and for a
-     * Lidarr album only when no other album of its artist carries the tag either, because the
-     * remove would take the tag off the artist and so off the album that carries it.
-     *
-     * Hidden pairs and the in-between case yield NULL, which the caller drops.
-     */
-    public static function owedOperation(string $titleExpression): string
-    {
-        return "CASE
-                    WHEN EXISTS (SELECT 1 FROM tag_mapping_exclusions hidden
-                                  WHERE hidden.mapping_id = m.id AND hidden.media_title_id = {$titleExpression}) THEN NULL
-                    WHEN " . self::carriesTagFromAnotherOwner($titleExpression) . " THEN 'add'
-                    WHEN NOT " . self::carriesTagFromAnyOwner($titleExpression) . '
-                         AND NOT ' . self::artistAlbumCarriesTag($titleExpression) . " THEN 'remove'
-                    ELSE NULL
-                END";
-    }
-
-    /**
-     * Matches when the push the mapping owes the title would change what the remote holds.
-     *
-     * An add needs a reached row that lacks the tag, and a remove needs one that holds it.
-     * `$holds` and `$lacks` come from {@see remoteHoldsTag()} and {@see remoteLacksTag()}.
-     */
-    public static function owedChangesRemote(string $titleExpression, SqlFragment $holds, SqlFragment $lacks): string
-    {
-        $owed = self::owedOperation($titleExpression);
-
-        return "(({$owed} = 'add' AND {$lacks->sql}) OR ({$owed} = 'remove' AND {$holds->sql}))";
     }
 
     /**

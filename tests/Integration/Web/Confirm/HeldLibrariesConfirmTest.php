@@ -24,7 +24,7 @@ final class HeldLibrariesConfirmTest extends HeldLibrariesTestCase
         $this->db->exec('PRAGMA foreign_keys = ON');
         $this->db->exec("UPDATE library_paths SET first_scanned_at = '2026-01-01 00:00:00'");
         $this->insert('tags', ['id' => 1, 'tag_key' => 'mine', 'label' => 'Mine', 'label_normalized' => 'mine', 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
-        $this->insert('media_title_tags', ['media_title_id' => 1, 'tag_id' => 1, 'source_kind' => 'manual', 'source_key' => 'user', 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
+        $this->insert('media_title_tags', ['media_title_id' => 1, 'tag_id' => 1, 'source_kind' => 'person', 'source_key' => '', 'changed_at' => '2026-01-01 00:00:00']);
         $this->insert('media_file_events', ['media_file_id' => 1, 'kind' => 'modified']);
         $this->holdTheRemoval();
 

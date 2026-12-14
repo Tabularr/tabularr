@@ -12,19 +12,16 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\TitleNames\TitleNameRepository;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
 use App\Library\TitleTags\Remote\TitleTagSatelliteMirror;
-use App\Library\TitleTags\TitleTagIntegrationService;
 use App\MediaManager\MediaManagerTitleEditors;
 use App\MediaManager\MediaManagerTitleEditService;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
-use Tests\Support\RecordingRemoteTagGateway;
-use Tests\Support\RemoteTagPushFixture;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * Builds {@see MediaManagerTitleEditService} over a database with the real repositories, the
- * real tag mirror and the real inbound pull, so a test supplies only the editors.
+ * real tag mirror and the real tag reads, so a test supplies only the editors.
  */
 final class TitleEditServiceFactory
 {
@@ -39,14 +36,7 @@ final class TitleEditServiceFactory
             new MediaManagerSatelliteRepository($main, $logger, $factory, $cache, new MediaIdentityRepository($main, $logger, $factory), $resultHandler),
             $editors,
             new TitleTagSatelliteMirror($main, $logger, $factory),
-            new TitleTagIntegrationService(
-                $main,
-                $logger,
-                $factory,
-                $transaction,
-                new TitleTagOwedPushRepository($main, $logger, $factory),
-                RemoteTagPushFixture::registry(new RecordingRemoteTagGateway()),
-            ),
+            (new TitleTagStackFactory($main, $logger, $factory, $transaction))->reads,
             $transaction,
             $resultHandler,
         );

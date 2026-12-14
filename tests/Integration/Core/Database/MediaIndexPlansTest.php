@@ -14,7 +14,7 @@ use App\Library\Identity\MediaTitleMovePairRepository;
 use App\Library\Identity\PeopleRepository;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\TitleNames\TitleNameRepository;
-use App\Library\TitleTags\TitleTagConnectionPurge;
+use App\Library\TitleTags\TitleTagRuleRepository;
 use App\MediaInfo\History\MediaInfoSnapshotRepository;
 use App\MediaManager\Repositories\MediaManagerConnectionPurge;
 use App\MediaProcessing\Subtitles\Checks\SubtitleCheckRepository;
@@ -83,7 +83,7 @@ final class MediaIndexPlansTest extends TestCase
             'the other names a provider connection holds' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MetadataProviderDetailRepository::class)->countForConnection(2)->isSuccess()), 'idx_media_title_names_connection'],
             'the other names of a title from one connection' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleNameRepository::class)->namesFor(7, 2)->isSuccess()), 'idx_media_title_names_title'],
             'the Credit Count filter of people' => [static fn(self $test): string => $test->planOfRule('calc_people', 'credit_count', 'gt', ['5']), 'idx_media_title_people_server_credit'],
-            'the tags a tag sync connection pulled' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleTagConnectionPurge::class)->purgeConnection(2)->isSuccess()), 'idx_media_title_tags_source'],
+            'the titles a rule turned its tag on for' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleTagRuleRepository::class)->assignedTitleIds(2)->isSuccess()), 'idx_media_title_tags_source'],
             'the season of a title by its number' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MediaIdentityRepository::class)->findMediaVolume(7, 2)->isSuccess()), 'idx_media_volumes_title'],
         ];
     }

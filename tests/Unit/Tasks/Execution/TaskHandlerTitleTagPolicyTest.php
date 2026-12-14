@@ -96,8 +96,8 @@ final class TaskHandlerTitleTagPolicyTest extends TestCase
              VALUES (10, 1, '{$now}', '{$now}');
              INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
              VALUES (100, 10, '" . self::PROTECTED . "', 'Movie.mkv', 'mkv', 1, 1, '{$now}');
-             INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES (1, 1, 'manual', 'manual', '{$now}', '{$now}');",
+             INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (1, 1, 'person', '', '{$now}');",
         ));
         $saved = $this->policies->save(null, 'Keep it', 'block_mutation', true, [1]);
         self::assertTrue($saved->isSuccess(), $saved->getMessage());

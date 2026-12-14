@@ -79,6 +79,24 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
     }
 
     #[Override]
+    public function confirmsWrites(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Sonarr, Radarr, and Lidarr answer an edit with each item’s tags, which confirms it. No read-back is needed.
+     *
+     * @param list<RemoteTagItem> $items
+     * @return Result<array<array-key, bool>>
+     */
+    #[Override]
+    public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result
+    {
+        return Result::invalidArgumentFailure('The answer to the write confirms it, so nothing is read back.', LogLevel::Debug);
+    }
+
+    #[Override]
     public function membershipComesFromLibrarySync(): bool
     {
         return false;

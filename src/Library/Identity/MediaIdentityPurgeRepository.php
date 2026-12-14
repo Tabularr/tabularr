@@ -268,7 +268,7 @@ class MediaIdentityPurgeRepository
      *
      * @var list<string>
      */
-    public const array TITLE_ROWS = ['tag_definition_titles', 'media_title_tags', 'tag_owed_pushes', 'media_title_people', 'media_title_names', 'mediamanager_titles', 'mediamanager_title_absences', 'mediamanager_owed_paths', 'media_title_folder_choices', 'media_title_metadata_choices', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_volumes', 'metadataprovider_episode_orders', 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists', 'metadataprovider_titles', 'metadataprovider_title_choices', 'media_title_owed_merges', 'nfo_entries', 'nfo_volumes', 'nfo_titles', 'nfo_files'];
+    public const array TITLE_ROWS = ['tag_definition_titles', 'media_title_tags', 'title_tag_removals', 'tag_mapping_titles', 'tag_connection_items', 'runtime.title_tag_changes', 'media_title_people', 'media_title_names', 'mediamanager_titles', 'mediamanager_title_absences', 'mediamanager_owed_paths', 'media_title_folder_choices', 'media_title_metadata_choices', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_volumes', 'metadataprovider_episode_orders', 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists', 'metadataprovider_titles', 'metadataprovider_title_choices', 'media_title_owed_merges', 'nfo_entries', 'nfo_volumes', 'nfo_titles', 'nfo_files'];
 
     private const string EMPTIED_BY_MOVES_SQL = "FROM media_titles mt
              WHERE EXISTS (SELECT 1 FROM media_files mf
@@ -500,7 +500,7 @@ class MediaIdentityPurgeRepository
      * answers and the test that finds it. They are what Keep as One Title carries.
      */
     private const array PERSONS_WORK = [
-        'tags'             => "EXISTS (SELECT 1 FROM media_title_tags w WHERE w.media_title_id = mt.id AND w.source_kind = 'manual')",
+        'tags'             => "EXISTS (SELECT 1 FROM media_title_tags w WHERE w.media_title_id = mt.id AND w.source_kind = 'person')",
         'hidden_links'     => 'EXISTS (SELECT 1 FROM tag_mapping_exclusions w WHERE w.media_title_id = mt.id)',
         'rule_exclusions'  => "EXISTS (SELECT 1 FROM tag_definition_titles w WHERE w.media_title_id = mt.id AND w.kind = 'exclusion')",
         'folder_name'      => 'EXISTS (SELECT 1 FROM media_title_folder_choices w WHERE w.media_title_id = mt.id)',
@@ -1095,8 +1095,8 @@ class MediaIdentityPurgeRepository
                 // recording a probe that found no match would answer the re-created title's
                 // owed read before any read of it, which is the gap that table exists to close.
                 //
-                // tag_owed_pushes references media_titles with no ON DELETE clause, so without
-                // it a title with a queued remote tag push blocks its own purge.
+                // A title's tag states, link records, connection items, and tag history go with
+                // it, the history from the attached runtime.db in the same transaction.
                 self::TITLE_ROWS,
                 'media_title_id',
                 $orphanedTitleSql,

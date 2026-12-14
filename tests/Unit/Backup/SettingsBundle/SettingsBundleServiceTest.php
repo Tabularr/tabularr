@@ -33,7 +33,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\TitleTagIntegrationService;
 use App\MediaTable\Presets\AdditionalFiles;
 use App\MediaTable\Presets\MediaControlRegistry;
@@ -172,7 +172,7 @@ final class SettingsBundleServiceTest extends TestCase
                 $logger,
                 $runnerFactory,
                 $titleTagTransaction,
-                new TitleTagOwedPushRepository($mainDatabase, $logger, $runnerFactory),
+                new TitleTagSends($mainDatabase, $logger, $runnerFactory),
                 RemoteTagPushFixture::registry(),
             ), $config),
             new SettingsStoreReader(

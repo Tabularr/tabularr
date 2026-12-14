@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\TitleTags;
 
 use App\Core\Models\ResultSubtype;
+use App\Library\TitleTags\State\TitleTagChangeOutcome;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\TitleTagStorageTest;
 
-/** Pins manual ownership, attribution, counts, and storage failures. */
+/**
+ * Pins a person's operations on the tags of many titles, who each change names, the counts, and
+ * storage failures. The fixture gives title 10 tag 1 from connection 1.
+ */
 final class TitleTagAssignmentRepositoryTest extends TitleTagStorageTest
 {
     private TitleTagAssignmentRepository $assignments;
@@ -17,61 +21,62 @@ final class TitleTagAssignmentRepositoryTest extends TitleTagStorageTest
     protected function setUp(): void
     {
         parent::setUp();
-        $this->assignments = new TitleTagAssignmentRepository($this->main, $this->logger, $this->factory);
+        $this->assignments = new TitleTagAssignmentRepository($this->main, $this->logger, $this->factory, $this->stack->changes);
     }
 
-    /** Removal reports deleted rows and preserves every other owner and title. */
-    public function testRemovalDoesNotReinsertTheSelectedTag(): void
+    /** A removal turns the tag off for the title named and leaves every other title and tag. */
+    public function testRemovalTurnsOffOnlyTheTagAndTitleNamed(): void
     {
-        self::assertSame(4, self::assertSucceeded($this->assignments->applyManualOperation([10, 11], [1, 2], 'add')));
-        self::assertSame(1, self::assertSucceeded($this->assignments->applyManualOperation([10], [1], 'remove')));
+        self::assertSame(3, $this->outcome($this->assignments->applyPersonOperation([10, 11], [1, 2], 'add'))->added, 'Title 10 already had tag 1.');
+        self::assertSame(1, $this->outcome($this->assignments->applyPersonOperation([10], [1], 'remove'))->removed);
         self::assertSame([
-            ['media_title_id' => 10, 'tag_id' => 1, 'source_kind' => 'integration'],
-            ['media_title_id' => 10, 'tag_id' => 2, 'source_kind' => 'manual'],
-            ['media_title_id' => 11, 'tag_id' => 1, 'source_kind' => 'manual'],
-            ['media_title_id' => 11, 'tag_id' => 2, 'source_kind' => 'manual'],
-        ], $this->rows('SELECT media_title_id, tag_id, source_kind FROM media_title_tags ORDER BY media_title_id, tag_id, source_kind'));
+            ['media_title_id' => 10, 'tag_id' => 2, 'source_kind' => 'person'],
+            ['media_title_id' => 11, 'tag_id' => 1, 'source_kind' => 'person'],
+            ['media_title_id' => 11, 'tag_id' => 2, 'source_kind' => 'person'],
+        ], $this->rows('SELECT media_title_id, tag_id, source_kind FROM media_title_tags ORDER BY media_title_id, tag_id'));
+        self::assertSame([['media_title_id' => 10, 'tag_id' => 1, 'source_kind' => 'person']], $this->rows('SELECT media_title_id, tag_id, source_kind FROM title_tag_removals'));
     }
 
-    /** Clear ignores supplied tags and removes only manual owners. */
-    public function testClearWithSelectedTagsDoesNotAddThemBack(): void
+    /** Clear ignores the tags supplied and turns every tag of the title off, whoever turned it on. */
+    public function testClearTurnsEveryTagOffAndAddsNoneBack(): void
     {
-        self::assertSame(2, self::assertSucceeded($this->assignments->applyManualOperation([10], [1, 2], 'add')));
-        self::assertSame(2, self::assertSucceeded($this->assignments->applyManualOperation([10], [2], 'clear')));
-        self::assertSame([['tag_id' => 1, 'source_kind' => 'integration']], $this->rows('SELECT tag_id, source_kind FROM media_title_tags'));
+        self::assertSame(1, $this->outcome($this->assignments->applyPersonOperation([10], [1, 2], 'add'))->added);
+        self::assertSame(2, $this->outcome($this->assignments->applyPersonOperation([10], [2], 'clear'))->removed);
+        self::assertSame([], $this->rows('SELECT tag_id FROM media_title_tags'));
     }
 
-    /** A supplied user remains the assignment's owner. */
-    public function testAssignmentKeepsTheUserId(): void
+    /** A person signed in is named as the one who made the change, in the state and its history. */
+    public function testTheChangeNamesTheUser(): void
     {
         $this->exec("INSERT INTO users (id, username, password_hash) VALUES (7, 'owner', 'fixture')");
-        self::assertSame(1, self::assertSucceeded($this->assignments->applyManualOperation([11], [2], 'add', 7)));
-        self::assertSame([['assigned_by_user_id' => 7]], $this->rows("SELECT assigned_by_user_id FROM media_title_tags WHERE source_kind = 'manual'"));
+        self::assertSame(1, $this->outcome($this->assignments->applyPersonOperation([11], [2], 'add', 7))->added);
+        self::assertSame([['source_key' => '7']], $this->rows("SELECT source_key FROM media_title_tags WHERE source_kind = 'person'"));
+        self::assertSame([['source_key' => '7']], $this->rows("SELECT source_key FROM runtime.title_tag_changes WHERE source_kind = 'person'"));
     }
 
-    /** Counts include each tag and each title chunk without requiring files. */
-    public function testChunkedReplacementAndClearReportEveryChangedRow(): void
+    /** Counts include each tag and each title, across the chunks of a large selection. */
+    public function testChunkedReplacementAndClearReportEveryChange(): void
     {
         $this->exec("WITH RECURSIVE ids(id) AS (SELECT 100 UNION ALL SELECT id + 1 FROM ids WHERE id < 600)
             INSERT INTO media_titles (id, title_path, kind, created_at, updated_at)
             SELECT id, '/retained/' || id, 'movie', '2026-01-01', '2026-01-01' FROM ids");
         $ids = range(100, 600);
-        self::assertSame(1002, self::assertSucceeded($this->assignments->applyManualOperation($ids, [1, 2], 'add')));
-        self::assertSame(1503, self::assertSucceeded($this->assignments->applyManualOperation($ids, [2], 'replace')));
-        self::assertSame(501, self::assertSucceeded($this->assignments->applyManualOperation($ids, [], 'clear')));
-        self::assertSame([], $this->rows("SELECT * FROM media_title_tags WHERE source_kind = 'manual'"));
+        self::assertSame(1002, $this->outcome($this->assignments->applyPersonOperation($ids, [1, 2], 'add'))->added);
+        self::assertSame(501, $this->outcome($this->assignments->applyPersonOperation($ids, [2], 'replace'))->removed);
+        self::assertSame(501, $this->outcome($this->assignments->applyPersonOperation($ids, [], 'clear'))->removed);
+        self::assertSame([], $this->rows('SELECT * FROM media_title_tags WHERE media_title_id >= 100'));
     }
 
-    /** A merge counts inserted and removed provenance rows. */
-    public function testMoveCountsBothSidesAndPreservesAttribution(): void
+    /** A merge carries every title of the tag to the kept tag as Tabularr's own change. */
+    public function testMoveCarriesEveryTitleAsTabularrsChange(): void
     {
-        self::assertSame(2, self::assertSucceeded($this->assignments->applyManualOperation([10, 11], [1], 'add')));
-        self::assertSame(6, self::assertSucceeded($this->assignments->moveAssignments(1, 2)));
+        self::assertSame(2, $this->outcome($this->assignments->applyPersonOperation([11, 12], [1], 'add'))->added);
+        self::assertSame(3, $this->outcome($this->assignments->moveAssignments(1, 2))->added);
         self::assertSame([
-            ['media_title_id' => 10, 'tag_id' => 2, 'source_kind' => 'integration', 'source_key' => 'mapping:1'],
-            ['media_title_id' => 10, 'tag_id' => 2, 'source_kind' => 'manual', 'source_key' => 'manual'],
-            ['media_title_id' => 11, 'tag_id' => 2, 'source_kind' => 'manual', 'source_key' => 'manual'],
-        ], $this->rows('SELECT media_title_id, tag_id, source_kind, source_key FROM media_title_tags ORDER BY media_title_id, source_kind'));
+            ['media_title_id' => 10, 'source_kind' => 'tabularr'],
+            ['media_title_id' => 11, 'source_kind' => 'tabularr'],
+            ['media_title_id' => 12, 'source_kind' => 'tabularr'],
+        ], $this->rows('SELECT media_title_id, source_kind FROM media_title_tags WHERE tag_id = 2 ORDER BY media_title_id'));
     }
 
     /** @return iterable<string, array{string}> */
@@ -82,22 +87,32 @@ final class TitleTagAssignmentRepositoryTest extends TitleTagStorageTest
         yield 'clear' => ['clear'];
     }
 
-    /** A refused deletion returns failure and keeps the previous assignment. */
+    /** A refused write returns a database failure and keeps the tag on. */
     #[DataProvider('deletionOperations')]
-    public function testARefusedDeletionKeepsThePreviousAssignment(string $operation): void
+    public function testARefusedRemovalKeepsTheTagOn(string $operation): void
     {
-        self::assertSame(1, self::assertSucceeded($this->assignments->applyManualOperation([11], [2], 'add')));
+        self::assertSame(1, $this->outcome($this->assignments->applyPersonOperation([11], [2], 'add'))->added);
         $this->refuseWrite('media_title_tags', 'DELETE');
-        $result = $this->assignments->applyManualOperation([11], [2], $operation);
+        $result = $this->assignments->applyPersonOperation([11], $operation === 'replace' ? [1] : [2], $operation);
         self::assertSame([true, ResultSubtype::DatabaseFailure], [$result->isFailure(), $result->getSubtype()]);
         self::assertSame([['tag_id' => 2]], $this->rows('SELECT tag_id FROM media_title_tags WHERE media_title_id = 11'));
     }
 
-    /** A failed source deletion refuses the merge after its insert. */
-    public function testARefusedMoveDeletionReturnsFailure(): void
+    /** A refused write of the kept tag refuses the merge and changes nothing. */
+    public function testARefusedMoveReturnsFailure(): void
     {
-        $this->refuseWrite('media_title_tags', 'DELETE');
+        $this->refuseWrite('media_title_tags', 'INSERT');
         $result = $this->assignments->moveAssignments(1, 2);
         self::assertSame([true, ResultSubtype::DatabaseFailure], [$result->isFailure(), $result->getSubtype()]);
+        self::assertSame([['tag_id' => 1]], $this->rows('SELECT tag_id FROM media_title_tags WHERE media_title_id = 10'));
+    }
+
+    /** @param \App\Core\Models\Result<TitleTagChangeOutcome> $result */
+    private function outcome(\App\Core\Models\Result $result): TitleTagChangeOutcome
+    {
+        $outcome = self::assertSucceeded($result);
+        self::assertInstanceOf(TitleTagChangeOutcome::class, $outcome);
+
+        return $outcome;
     }
 }

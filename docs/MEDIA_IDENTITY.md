@@ -525,7 +525,7 @@ still places files on. The task runs `MovedTitleFold`, in one transaction:
 1. Each file version of the new title moves onto the old title's item for the same episode,
    track, part, or extra, found or created by the scan's rules. `media_files.media_item_id` is
    the only column written, so each item's history runs from its old version to its new one.
-2. The old title takes the new title's manual tags, with the pushes they owe, its hidden links,
+2. The old title takes the tags a person or Tabularr turned on for the new title, which each link that sends then owes, its hidden links,
    the rule tags a person removed from it, its kept folder name where it holds none, each part of its
    metadata choices that the old title did not choose, each part of its provider choices that the
    old title holds none of, and a person's episode matches where it holds none, with the choices set aside
@@ -567,7 +567,7 @@ for its files, so the artist's matches do not stay on a title nothing shows.
 | What a new title takes | Where it holds none of its own |
 |---|---|
 | The media manager rows, a Sonarr, Radarr, or Lidarr match, copied | For each connection |
-| The hidings from Metadata Matches and the episode orders of the provider choices, the metadata choices, the manual tags with the pushes they owe, the hidden tag links, and the tag rules taken off | For each part, as a fold carries them |
+| The hidings from Metadata Matches and the episode orders of the provider choices, the metadata choices, the tags a person or Tabularr turned on with the sends they owe, the hidden tag links, and the tag rules taken off | For each part, as a fold carries them |
 | The TMDB and TheTVDB records, copied, and the match decision of the provider choices, which is a person's chosen match with its confirmation or the decision that the provider does not hold the title | For each provider, as a fold carries them, and only when the emptied title went whole to this one title, because a record and a chosen match name one work |
 | The media server rows, moved | For each connection, and only when the emptied title went whole to this one title, because a server keys its row by the one item it holds |
 

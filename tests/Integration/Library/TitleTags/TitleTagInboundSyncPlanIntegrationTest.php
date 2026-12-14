@@ -13,21 +13,19 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\TitleTagIntegrationService;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\TitleTagStackFactory;
 
 /**
- * Runs the inbound mapping sweep, full and scoped, through a real audited
- * connection over the real schema.
+ * Runs a read of each link, full and scoped, and the comparison that owes sends, through a real
+ * audited connection over the real schema.
  *
  * The unit tests next door build their own `:memory:` connection, so the statements
- * this sweep issues never reach {@see \App\Core\Database\QueryPlanAuditor}. Here they
+ * these issue never reach {@see \App\Core\Database\QueryPlanAuditor}. Here they
  * do: the plan gate (`composer test:plan-gate`) arms the collecting sink around this
- * suite and fails the build if the sweep plans as a hot-table scan.
+ * suite and fails the build if a read plans as a hot-table scan.
  *
  * The scoped shape is the one worth watching. It adds `media_title_id IN (…)` to the
  * satellite read, and both satellites already carry the index that answers it.
@@ -42,7 +40,7 @@ final class TitleTagInboundSyncPlanIntegrationTest extends TestCase
     private string $databasePath;
     private SqliteConnection $db;
 
-    private TitleTagPushEnqueuer $pushEnqueuer;
+    private TitleTagStackFactory $stack;
     private TitleTagIntegrationService $service;
 
     protected function setUp(): void
@@ -60,15 +58,14 @@ final class TitleTagInboundSyncPlanIntegrationTest extends TestCase
 
         $factory = new SqliteRunnerFactory();
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $owedPushes = new TitleTagOwedPushRepository($mainDatabase, $logger, $factory);
-        $this->pushEnqueuer = new TitleTagPushEnqueuer($mainDatabase, $logger, $factory, $owedPushes);
+        $this->stack = new TitleTagStackFactory($mainDatabase, $logger, $factory, $transaction);
         $this->service = new TitleTagIntegrationService(
             $mainDatabase,
             $logger,
             $factory,
             $transaction,
-            $owedPushes,
-            RemoteTagPushFixture::registry(),
+            $this->stack->sends,
+            $this->stack->registry,
         );
 
         $this->seed();
@@ -88,13 +85,13 @@ final class TitleTagInboundSyncPlanIntegrationTest extends TestCase
     {
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true)->isSuccess());
 
-        $full = $this->service->syncInbound();
+        $full = $this->stack->reads->readTags(null, null, null, true);
         self::assertTrue($full->isSuccess(), $full->getMessage());
         self::assertSame([10], $this->assignedTitleIds());
 
-        // Scoped: the same two statements plus the bound id list. Re-running against
-        // the same data is a no-op, which is what a converged sync looks like.
-        $scoped = $this->service->syncInbound([10, 11]);
+        // Scoped: the same statements plus the bound id list. Reading the same data again
+        // changes nothing, which is what a converged sync looks like.
+        $scoped = $this->stack->reads->readTags([10, 11], null, null, true);
         self::assertTrue($scoped->isSuccess(), $scoped->getMessage());
         self::assertSame(0, $scoped->getValue()['added']);
         self::assertSame(0, $scoped->getValue()['removed']);
@@ -105,38 +102,41 @@ final class TitleTagInboundSyncPlanIntegrationTest extends TestCase
     {
         self::assertTrue($this->service->saveMapping(null, 'plex', 'inbound', 4, 'Anime', 1, true)->isSuccess());
 
-        $full = $this->service->syncInbound();
+        $full = $this->stack->reads->readTags(null, null, null, true);
         self::assertTrue($full->isSuccess(), $full->getMessage());
         self::assertSame([12], $this->assignedTitleIds());
 
-        $scoped = $this->service->syncInbound([12]);
+        $scoped = $this->stack->reads->readTags([12], null, null, true);
         self::assertTrue($scoped->isSuccess(), $scoped->getMessage());
         self::assertSame([12], $this->assignedTitleIds());
     }
 
-    /** The push reads the same satellites the pull does; audit it here too. */
-    public function testTheOutboundPushIsAudited(): void
+    /** The comparison reads the same records the reads write, so audit it here too. */
+    public function testTheComparisonIsAudited(): void
     {
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'outbound', 1, '208', 1, true)->isSuccess());
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, reason,
-                                           created_at, updated_at)
-             VALUES (10, 1, 'manual', 'manual', '', '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (10, 1, 'person', '', '2026-01-01 00:00:00')",
         ));
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[33]' WHERE media_title_id = 10"));
 
-        $queued = $this->pushEnqueuer->enqueueForTitles([10, 11, 12, 13, 14]);
+        self::assertTrue($this->stack->reads->readTags(null, null, null, true)->isSuccess());
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (11, 1, 'person', '', '2026-01-02 00:00:00')"));
+        $queued = $this->stack->sends->owe([[10, 1], [11, 1], [12, 1]]);
         self::assertTrue($queued->isSuccess(), $queued->getMessage());
 
         $rows = $this->db->query(
-            "SELECT media_title_id FROM tag_owed_pushes WHERE operation = 'add' ORDER BY media_title_id",
+            "SELECT media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL AND send_operation = 'add' ORDER BY media_title_id",
         );
         self::assertNotFalse($rows);
         $titleIds = [];
         while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
             $titleIds[] = Cast::toInt($row['media_title_id'] ?? null);
         }
-        self::assertSame([10], $titleIds);
+        // Sonarr's read found the tag off on both titles, and it is on here for both, so both owe an add.
+        self::assertSame([10, 11], $titleIds);
     }
 
     /** @return list<int> */
@@ -144,7 +144,7 @@ final class TitleTagInboundSyncPlanIntegrationTest extends TestCase
     {
         $ids = [];
         $result = $this->db->query(
-            "SELECT media_title_id FROM media_title_tags WHERE source_kind = 'integration' ORDER BY media_title_id",
+            "SELECT media_title_id FROM media_title_tags WHERE source_kind = 'connection' ORDER BY media_title_id",
         );
         self::assertNotFalse($result);
         while (is_array($row = $result->fetchArray(SQLITE3_ASSOC))) {
@@ -187,18 +187,18 @@ final class TitleTagInboundSyncPlanIntegrationTest extends TestCase
             )));
         }
         self::assertTrue($this->db->exec(
-            "INSERT INTO mediamanager_titles (media_title_id, connection_id, tags_json, created_at, updated_at, service)
-             VALUES (10, 1, '[33,208]', '{$now}', '{$now}', 'sonarr'),
-                    (11, 1, '[33]', '{$now}', '{$now}', 'sonarr')",
+            "INSERT INTO mediamanager_titles (media_title_id, connection_id, tags_json, created_at, updated_at, service, remote_id)
+             VALUES (10, 1, '[33,208]', '{$now}', '{$now}', 'sonarr', '110'),
+                    (11, 1, '[33]', '{$now}', '{$now}', 'sonarr', '111')",
         ));
         self::assertTrue($this->db->exec(
             "INSERT INTO mediamanager_tags (remote_tag_id, service, name, connection_id)
              VALUES (208, 'sonarr', 'dont-encode', 1), (33, 'sonarr', 'other', 1)",
         ));
         self::assertTrue($this->db->exec(
-            "INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, labels_json,
+            "INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, library_type, labels_json,
                                              created_at, updated_at)
-             VALUES (12, 4, 'plex', 'px-12', '[\"Anime\"]', '{$now}', '{$now}')",
+             VALUES (12, 4, 'plex', 'px-12', 'series', '[\"Anime\"]', '{$now}', '{$now}')",
         ));
     }
 }

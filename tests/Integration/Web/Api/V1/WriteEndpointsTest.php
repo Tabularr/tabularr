@@ -62,7 +62,7 @@ final class WriteEndpointsTest extends ControllerDatabaseTest
         $this->insert('tag_groups', ['id' => 1, 'name' => 'People', 'name_normalized' => 'people', 'created_at' => $now, 'updated_at' => $now]);
         $this->insert('tags', ['id' => 1, 'tag_key' => 'drama', 'label' => 'Drama', 'label_normalized' => 'drama', 'created_at' => $now, 'updated_at' => $now]);
         $this->insert('tags', ['id' => 2, 'tag_key' => 'later', 'label' => 'Later', 'label_normalized' => 'later', 'created_at' => $now, 'updated_at' => $now]);
-        $this->insert('media_title_tags', ['media_title_id' => 1, 'tag_id' => 1, 'source_kind' => 'manual', 'source_key' => 'manual', 'created_at' => $now, 'updated_at' => $now]);
+        $this->insert('media_title_tags', ['media_title_id' => 1, 'tag_id' => 1, 'source_kind' => 'person', 'source_key' => '', 'changed_at' => $now]);
 
         $handler = self::createStub(TaskHandler::class);
         $handler->method('launch')->willReturnCallback(function (array $input): Result {
