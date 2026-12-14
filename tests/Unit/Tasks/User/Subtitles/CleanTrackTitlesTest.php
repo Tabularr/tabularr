@@ -196,13 +196,13 @@ final class CleanTrackTitlesTest extends TestCase
     }
 
     /** The one thing that did work must keep working. */
-    public function testTheContainerTitleIsStillCleaned(): void
+    public function testTheContainerTitleIsCleanedWhenTheRunTurnsItOn(): void
     {
         $record = new MediaInfoRecord(
             general: new MediaInfoGeneral(title: 'Some.Movie.2019.1080p-framestor'),
         );
 
-        self::assertTrue($this->clean($record, '/library/Movie/Movie.mkv')->isSuccess());
+        self::assertTrue($this->clean($record, '/library/Movie/Movie.mkv', ['clean_container_title' => true])->isSuccess());
 
         self::assertSame(['Some.Movie.2019.1080p'], $this->containerTitlesSet);
     }
@@ -472,7 +472,7 @@ final class CleanTrackTitlesTest extends TestCase
             videoTracks: [new MediaInfoVideo(uniqueId: '111', streamOrder: 0, title: 'Some.Movie.2019-RSG')],
         );
 
-        self::assertTrue($this->clean($record, '/library/Movie/Movie.mkv')->isSuccess());
+        self::assertTrue($this->clean($record, '/library/Movie/Movie.mkv', ['clean_container_title' => true])->isSuccess());
 
         self::assertSame(['Some.Movie.2019'], $this->containerTitlesSet, 'the container title must be queued');
         self::assertSame(
@@ -699,11 +699,12 @@ final class CleanTrackTitlesTest extends TestCase
         );
     }
 
-    public function testEveryTitleTypeIsCleanedByDefault(): void
+    /** The file's own title is not a track title, so the defaults clean every track title and leave it. */
+    public function testEveryTrackTitleIsCleanedByDefaultAndTheContainerTitleIsNot(): void
     {
         self::assertTrue($this->clean($this->everyTypeDirty(), '/library/Movie.mkv')->isSuccess());
 
-        self::assertSame(['Movie'], $this->containerTitlesSet);
+        self::assertSame([], $this->containerTitlesSet);
         self::assertSame(['111', '222', '333'], array_column($this->trackTitlesSet, 'uid'));
     }
 

@@ -12,8 +12,10 @@ use App\MediaProcessing\Subtitles\Fixing\SubFixerTuning;
 /**
  * The three Fix built-ins, which Fix Subtitle Files and Fix Embedded Subtitles both declare.
  *
- * Each preset sets every Fix switch, every tunable, and the credit removal, so choosing one
- * returns a run to exactly those values. The other cleaning options are left to the task. Both
+ * Each preset sets every Fix switch, every tunable, the credit removal, and Advertisements, so
+ * choosing one returns a run to exactly those values. Each turns Subtitle Cleaning on, which
+ * the task leaves off, so text errors are repaired. The other cleaning options are left to the
+ * task. Both
  * tasks use the same three names, because a preset name is unique within its task, and a menu
  * that lists both groups them by task. The embedded task's presets also set Remove MP4 Cue
  * Overlaps, which Safe Text Normalization turns off.
@@ -26,13 +28,16 @@ use App\MediaProcessing\Subtitles\Fixing\SubFixerTuning;
 final class FixBuiltInPresets
 {
     /**
-     * The task defaults, which repair text errors and plain timing mistakes, wrap only a row
-     * past the wrap length, merge, split, and extend no cue, and keep every credit.
+     * The task defaults with Subtitle Cleaning and Advertisements on, which repair text errors
+     * and plain timing mistakes, remove advertisements, wrap only a row past the wrap length,
+     * merge, split, and extend no cue, and keep every credit.
      */
     public const array STANDARD = [
         ...SubFixerTaskOptionsMapper::CLEANING_DEFAULTS,
         ...SubFixerTaskOptionsMapper::TASK_DEFAULTS,
         ...SubFixerTuning::DEFAULTS,
+        SubFixerTaskOptionsMapper::CLEAN_FIRST_OPTION => true,
+        SubtitleCleaningOptions::ADVERTISEMENTS       => true,
     ];
 
     /**
@@ -85,7 +90,7 @@ final class FixBuiltInPresets
     /** MP4 overlap removal shortens and merges cues, so this preset leaves such an MP4 as it is. */
     private const string EMBEDDED_SAFE_TEXT_DESCRIPTION = 'Only text errors are repaired, such as broken characters, escape codes, and empty brackets, and a cue that held nothing else is removed. No start or end moves, no line is wrapped, and no advertisement or credit is removed, so an MP4 whose subtitles overlap is left as it is.';
 
-    private const string STANDARD_DESCRIPTION = 'Text errors and plain timing mistakes are repaired, advertisements are removed, and only a row longer than the wrap length is wrapped. No cue is merged, split, or extended, and every credit stays. These are the task defaults.';
+    private const string STANDARD_DESCRIPTION = 'Text errors and plain timing mistakes are repaired, advertisements are removed, and only a row longer than the wrap length is wrapped. No cue is merged, split, or extended, and every credit stays.';
 
     private const string ONE_LINE_RESHAPE_DESCRIPTION = 'Each subtitle is reshaped a great deal: it is shaped toward one wide line, and a long one keeps two. Cues are merged, split, extended, and moved to the top, the punctuation and capitals are restyled, and credits are removed.';
 

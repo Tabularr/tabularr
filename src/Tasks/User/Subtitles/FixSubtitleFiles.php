@@ -120,12 +120,14 @@ class FixSubtitleFiles extends AbstractBatchProcessor
 
     /**
      * The defaults of every fix option. Fix Embedded Subtitles declares the same, so a preset
-     * or a preview means one thing for a sidecar and for an embedded track.
+     * or a preview means one thing for a sidecar and for an embedded track. Subtitle Cleaning
+     * and Advertisements are off, because cleaning is what the Clean tasks are named for.
      */
     public const array FIX_DEFAULTS = [
         'cleaning_languages' => SubtitleCleaningOptions::DEFAULT_LANGUAGES,
         ...SubtitleCleaningOptions::CORRECTION_DEFAULTS,
         ...SubtitleCleaningOptions::ADVERTISEMENT_DEFAULTS,
+        SubtitleCleaningOptions::ADVERTISEMENTS => false,
         ...SubtitleCleaningOptions::REGEX_CATEGORY_DEFAULTS,
         ...SubFixerTaskOptionsMapper::CLEANING_DEFAULTS,
         ...SubFixerTaskOptionsMapper::TASK_DEFAULTS,
@@ -163,11 +165,11 @@ class FixSubtitleFiles extends AbstractBatchProcessor
         // When this is off, the task never runs the cleaner, so it is the master of every
         // cleaning field.
         ['key'         => 'clean_first', 'type' => 'checkbox', 'label' => 'Subtitle Cleaning',
-            'description' => 'Each subtitle is cleaned as Clean Subtitle Files cleans it, before any fix runs. When this is off, no subtitle is cleaned.',
-            'heading'     => 'Cleaning'],
+            'description' => 'Each subtitle is also cleaned as Clean Subtitle Files cleans it, before any fix runs, which repairs broken text and, with Advertisements on, removes ads. When this is off, no subtitle is cleaned.',
+            'heading'     => 'Cleaning', 'folded' => true],
         // The gate belongs to that in-process Clean Subtitle Files run alone. Fixing timing and
         // formatting is language-neutral, and a non-English subtitle is still fixed.
-        [...SubtitleCleaningTaskOption::FIELD, 'heading' => 'Cleaning', 'depends_on' => SubtitleCleaningTaskOption::FIX_MASTER],
+        [...SubtitleCleaningTaskOption::FIELD, 'heading' => 'Cleaning', 'folded' => true, 'depends_on' => SubtitleCleaningTaskOption::FIX_MASTER],
         ...SubtitleCleaningTaskOption::FIX_CORRECTION_FIELDS,
         ...SubtitleCleaningTaskOption::FIX_REGEX_CATEGORY_FIELDS,
 

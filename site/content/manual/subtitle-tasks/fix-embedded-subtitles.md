@@ -23,7 +23,7 @@ Reach for it when a video carries its subtitles inside, and they blink past too 
 
 ## What it does
 
-A release often carries its subtitles as tracks inside the MKV or MP4, and a player reads them from there before any file beside the video. Those tracks have the same flaws as a subtitle file: cues too short to read, cues that overlap, rows too long for the screen, and advertisements before the dialogue.
+A release often carries its subtitles as tracks inside the MKV or MP4, and a player reads them from there before any file beside the video. Those tracks have the same flaws as a subtitle file: cues too short to read, cues that overlap, and rows too long for the screen.
 
 For each SRT track, the task:
 

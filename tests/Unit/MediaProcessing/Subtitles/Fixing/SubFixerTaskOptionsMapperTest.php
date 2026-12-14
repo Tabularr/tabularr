@@ -47,7 +47,7 @@ final class SubFixerTaskOptionsMapperTest extends TestCase
             'NORMALIZE_TEXT_ENABLED',
             'REPAIR_TIMING_ENABLED',
         ], $on);
-        self::assertTrue($this->mapper->cleansFirst([]));
+        self::assertFalse($this->mapper->cleansFirst([]));
     }
 
     /** The pipeline's own defaults reflow a subtitle and keep no line breaks. */
@@ -195,10 +195,10 @@ final class SubFixerTaskOptionsMapperTest extends TestCase
         self::assertSame([CueTextCorrection::BrokenCharacters, CueTextCorrection::EscapeCodes, CueTextCorrection::MalformedTimingLines], $options->corrections);
     }
 
-    /** The clean before a fix is the task's own step, and it is on unless the run turns it off. */
-    public function testTheCleanBeforeAFixIsOnByDefault(): void
+    /** The clean before a fix is the task's own step, and it is off unless the run turns it on, because cleaning is what the Clean tasks are named for. */
+    public function testTheCleanBeforeAFixIsOffByDefault(): void
     {
-        self::assertTrue($this->mapper->cleansFirst([]));
+        self::assertFalse($this->mapper->cleansFirst([]));
         self::assertTrue($this->mapper->cleansFirst(['clean_first' => true]));
         self::assertFalse($this->mapper->cleansFirst(['clean_first' => false]));
     }

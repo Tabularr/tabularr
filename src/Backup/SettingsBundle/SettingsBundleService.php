@@ -27,6 +27,7 @@ use App\Core\Database\Migration\Steps\V274TvdbTaskName;
 use App\Core\Database\Migration\Steps\V302ShortenLongPaths;
 use App\Core\Database\Migration\Steps\V303RenameFilesTaskName;
 use App\Core\Database\Migration\Steps\V310EpisodeOrderGroupRules;
+use App\Core\Database\Migration\Steps\V326TaskDefaultsMatchTheirNames;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -135,13 +136,13 @@ class SettingsBundleService
     private const array MERGE_SETTINGS = [MetadataSourcePrecedence::SETTING_KEY, MetadataSourcePrecedence::FIELD_SETTING_KEY, 'metadata.use_original_title'];
 
     /** The format this class writes. {@see importBundle()} still reads version 1. */
-    public const int BUNDLE_VERSION = 18;
+    public const int BUNDLE_VERSION = 19;
 
     /**
      * The format a sealed file declares outside its ciphertext. It is above every plain
      * format, so an app older than sealing refuses the file and asks for an upgrade.
      */
-    public const int SEALED_VERSION = 19;
+    public const int SEALED_VERSION = 20;
 
     /** The first format that carries schedules under their own key. */
     private const int SCHEDULES_VERSION = 2;
@@ -219,6 +220,15 @@ class SettingsBundleService
      * it is seeded with now, as schema step 250 moves an install's own rows.
      */
     private const int CALENDAR_VERSION = 18;
+
+    /**
+     * The first format written after seven tasks turned their extra work off by default. An older
+     * file comes from an install whose presets, schedules, and triggers of those tasks did that
+     * work wherever they left the option out, so its presets arrive with each such option on and
+     * a schedule or trigger of such a task with no preset arrives with one, as schema step V326
+     * gave the stored ones.
+     */
+    private const int TASK_DEFAULTS_VERSION = 19;
 
     /**
      * Marks a bundle whose task preset descriptions a person wrote. A bundle without it holds
@@ -956,6 +966,9 @@ class SettingsBundleService
         if (is_array($taskPresetRows) && $version < self::OPTION_KEYS_VERSION) {
             $taskPresetRows = self::withOptionKeys($taskPresetRows);
         }
+        if (is_array($taskPresetRows) && $version < self::TASK_DEFAULTS_VERSION) {
+            $taskPresetRows = self::withOldTaskDefaults($taskPresetRows);
+        }
         if (is_array($taskPresetRows)) {
             $taskPresetRows = self::withoutWordCounts($taskPresetRows);
         }
@@ -1030,7 +1043,7 @@ class SettingsBundleService
             $triggerSplit = V254TaskCatalogNames::splitFileRows(array_values($triggerRows), 'name', $version >= self::PRESET_UIDS_VERSION, $tagSplit['index'], true);
             array_push($summary['skipped'], ...$triggerSplit['notes']);
             $tagRowsOff[ImportSwitchedOff::TRIGGER] = $triggerSplit['off'];
-            $triggers = $this->importTriggers(self::withCurrentTaskNames($triggerSplit['rows']), $version >= self::PRESET_UIDS_VERSION, $isSealed, $leftOut, $switchedOff, $summary['skipped'], $summary['trigger_urls']);
+            $triggers = $this->importTriggers(self::withCurrentTaskNames($triggerSplit['rows']), $version >= self::PRESET_UIDS_VERSION, $version < self::TASK_DEFAULTS_VERSION, $isSealed, $leftOut, $switchedOff, $summary['skipped'], $summary['trigger_urls']);
             if ($triggers->isFailure()) {
                 return $triggers;
             }
@@ -1777,6 +1790,76 @@ class SettingsBundleService
 
             return $row;
         }, array_values($rows));
+    }
+
+    /**
+     * The task preset rows of a file older than {@see TASK_DEFAULTS_VERSION}, with each option a
+     * task's default turned off at that version held on where the row leaves it out, as schema
+     * step V326 holds it in a stored preset. A row of another task, and options that are not a
+     * map, stay as they are.
+     *
+     * @param array<mixed> $rows
+     * @return list<mixed>
+     */
+    private static function withOldTaskDefaults(array $rows): array
+    {
+        return array_map(static function (mixed $row): mixed {
+            if (!is_array($row)) {
+                return $row;
+            }
+            $task = trim(Cast::toString($row['task_key'] ?? ''));
+            if (!isset(V326TaskDefaultsMatchTheirNames::OLD_DEFAULTS[$task])) {
+                return $row;
+            }
+            $field = !isset($row['options']) && isset($row['config']) ? 'config' : 'options';
+            $options = $row[$field] ?? [];
+            if (is_array($options) && ($options === [] || !array_is_list($options))) {
+                $row[$field] = V326TaskDefaultsMatchTheirNames::options($task, Cast::toStringKeyedArray($options));
+            }
+
+            return $row;
+        }, array_values($rows));
+    }
+
+    /**
+     * The presets a schedule or trigger of a file older than {@see TASK_DEFAULTS_VERSION} runs
+     * with. One of a task whose default turned off at that version that names no preset takes
+     * the preset schema step V326 gives such a schedule or trigger, the one here when there is
+     * one, so a second import shares it. Every other row keeps the presets it names.
+     *
+     * @param list<int> $presetIds
+     * @return Result<list<int>>
+     */
+    private function withOldDefaultsPreset(string $taskKey, array $presetIds): Result
+    {
+        $old = V326TaskDefaultsMatchTheirNames::OLD_DEFAULTS[$taskKey] ?? null;
+        if ($presetIds !== [] || $old === null) {
+            return Result::successWithArray($presetIds, 'The row keeps its presets.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $presets = $this->taskPresetRepository->listAll()->log($this->resultHandler, __METHOD__);
+        if ($presets->isFailure()) {
+            return $presets;
+        }
+        /** @var TaskPreset $preset */
+        foreach ($presets->getValue() as $preset) {
+            if ($preset->taskKey === $taskKey && !$preset->isBuiltIn()
+                && $preset->description === V326TaskDefaultsMatchTheirNames::presetDescription($taskKey)
+                && JsonEquality::same($preset->options, $old)) {
+                return Result::successWithArray([$preset->id], 'The row takes the preset of the old defaults.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+        $name = $this->taskPresetRepository->freeName(V326TaskDefaultsMatchTheirNames::PRESET_NAMES[$taskKey] ?? '', $taskKey)->log($this->resultHandler, __METHOD__);
+        if ($name->isFailure()) {
+            return $name;
+        }
+        $created = $this->taskPresetRepository
+            ->createPreset($name->getValue(), $taskKey, V326TaskDefaultsMatchTheirNames::presetDescription($taskKey), $old)
+            ->log($this->resultHandler, __METHOD__);
+        if ($created->isFailure()) {
+            return $created;
+        }
+
+        return Result::successWithArray([Cast::toInt($created->getValue())], 'The row takes a new preset of the old defaults.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -2529,6 +2612,10 @@ class SettingsBundleService
      *
      * A row of either kind of file is skipped and named when a preset it names is not here, or its
      * options name something that is not, because the schedule without either runs over more.
+
+     *
+     * A schedule of a file older than {@see TASK_DEFAULTS_VERSION} takes its presets through
+     * {@see withOldDefaultsPreset()}, so one that relied on a default that turned off keeps the work.
      *
      * @param array<int|string, mixed> $rows
      * @param list<string> $skipped
@@ -2673,6 +2760,13 @@ class SettingsBundleService
                 continue;
             }
             $presetIds = $presets['ids'];
+            if ($version < self::TASK_DEFAULTS_VERSION) {
+                $given = $this->withOldDefaultsPreset($taskKey, $presetIds);
+                if ($given->isFailure()) {
+                    return Result::databaseFailure('Could not give schedule ' . LogText::name($name) . ' its preset: ' . ReaderMessage::of($given))->withFailureReason(MessageAudience::Reader)->withCause($given)->withCategory(LogCategory::forClass(self::class));
+                }
+                $presetIds = Cast::toUniquePositiveIntList($given->getValue());
+            }
 
             $read = $this->localOptions($taskKey, $row['options'] ?? [], $row, $version, $index->getValue());
             if ($read->refusal !== '') {
@@ -3124,14 +3218,16 @@ class SettingsBundleService
      * the URL to paste, and Settings, Triggers shows the old one until the new one is copied. A new trigger arrives disabled
      * with no token, and an existing one keeps its token. It keeps its enabled state too, unless
      * a plain file gives it another source, task, or presets. A trigger
-     * whose task, preset or source this installation lacks is skipped and named in `$skipped`.
+     * whose task, preset or source this installation lacks is skipped and named in `$skipped`. A
+     * trigger of a file older than {@see TASK_DEFAULTS_VERSION}, which `$beforeTaskDefaults` says,
+     * takes its presets through {@see withOldDefaultsPreset()}.
      *
      * @param array<int|string, mixed> $rows
      * @param list<string> $skipped
      * @param list<array{name:string, old_path:string, new_path:string}> $changedUrls
      * @return Result<int>
      */
-    private function importTriggers(array $rows, bool $portable, bool $isSealed, LeftOutPresets $leftOut, ImportSwitchedOff $switchedOff, array &$skipped, array &$changedUrls): Result
+    private function importTriggers(array $rows, bool $portable, bool $beforeTaskDefaults, bool $isSealed, LeftOutPresets $leftOut, ImportSwitchedOff $switchedOff, array &$skipped, array &$changedUrls): Result
     {
         $references = $this->presetReferences();
         if ($references->isFailure()) {
@@ -3161,13 +3257,21 @@ class SettingsBundleService
                 $skipped[] = 'Trigger "' . $name . '" was skipped. ' . $presets['refusal'];
                 continue;
             }
+            $presetIds = $presets['ids'];
+            if ($beforeTaskDefaults) {
+                $given = $this->withOldDefaultsPreset($taskKey, $presetIds);
+                if ($given->isFailure()) {
+                    return Result::databaseFailure('Could not give trigger ' . LogText::name($name) . ' its preset: ' . ReaderMessage::of($given))->withFailureReason(MessageAudience::Reader)->withCause($given)->withCategory(LogCategory::forClass(self::class));
+                }
+                $presetIds = Cast::toUniquePositiveIntList($given->getValue());
+            }
 
             $existingId = $this->triggerRepository->findIdByName($name)->log($this->resultHandler, __METHOD__);
             if ($existingId->isFailure()) {
                 return Result::databaseFailure('Could not look up trigger ' . LogText::name($name) . ': ' . ReaderMessage::of($existingId))->withFailureReason(MessageAudience::Reader)->withCause($existingId)->withCategory(LogCategory::forClass(self::class));
             }
             $uid = $existingId->getValue() > 0 || $fileUid === '' || !$this->triggerRepository->getByUid($fileUid)->isFileNotFoundFailure() ? '' : $fileUid;
-            $saved = $this->saveImportedTrigger($existingId->getValue(), $uid, $name, $source, $taskKey, $presets['ids'], $connectionKey, $isSealed, $switchedOff);
+            $saved = $this->saveImportedTrigger($existingId->getValue(), $uid, $name, $source, $taskKey, $presetIds, $connectionKey, $isSealed, $switchedOff);
             if ($saved->isInvalidArgumentFailure()) {
                 $skipped[] = 'Trigger "' . $name . '" was skipped. ' . ReaderMessage::of($saved);
                 continue;

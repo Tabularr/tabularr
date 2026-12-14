@@ -50,13 +50,13 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
     triggerable  : Triggerable::Yes,
     keepsNoCopy  : true,
     fileHistoryRestores: true,
-    description  : 'Chosen keywords are removed from the container and track titles of video files.',
+    description  : 'Chosen keywords are removed from the track titles of video files.',
     icon         : 'fa-delete-left',
     category     : 'edit',
     defaults     : [
         'include_extensions'          => ['avi', 'mp4', 'm4v', 'ts', 'mkv'],
         'keywords'              => self::DEFAULT_KEYWORDS,
-        'clean_container_title' => self::DEFAULT_CLEAN_TITLES,
+        'clean_container_title' => self::DEFAULT_CLEAN_CONTAINER_TITLE,
         'clean_video_titles'    => self::DEFAULT_CLEAN_TITLES,
         'clean_audio_titles'    => self::DEFAULT_CLEAN_TITLES,
         'clean_subtitle_titles' => self::DEFAULT_CLEAN_TITLES,
@@ -66,10 +66,11 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
             'key'         => 'keywords',
             'type'        => 'tag-input',
             'label'       => 'Title Keywords to Strip',
-            'description' => 'Each of these is removed from the container title and every track title wherever it appears, using a case-insensitive substring match rather than whole words. What is left is trimmed of surrounding spaces, dashes, and slashes. The list starts empty, so a run cleans nothing until you add a keyword.',
+            'description' => 'Each of these is removed from every title the run cleans wherever it appears, using a case-insensitive substring match rather than whole words. What is left is trimmed of surrounding spaces, dashes, and slashes. The list starts empty, so a run cleans nothing until you add a keyword.',
         ],
         ['key' => 'clean_container_title', 'type' => 'checkbox', 'label' => 'Clean Container Title',
-            'description' => 'The title of the file itself is cleaned.', 'heading' => 'Titles to Clean'],
+            'description' => 'The keywords are also removed from the title of the file itself, which a player may show in place of the file name.',
+            'heading' => 'Titles to Clean', 'folded' => true],
         ['key' => 'clean_video_titles', 'type' => 'checkbox', 'label' => 'Clean Video Track Titles',
             'description' => 'The title of every video track is cleaned.', 'heading' => 'Titles to Clean'],
         ['key' => 'clean_audio_titles', 'type' => 'checkbox', 'label' => 'Clean Audio Track Titles',
@@ -88,8 +89,11 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
 )]
 class CleanTrackTitles extends AbstractBatchProcessor
 {
-    /** Every type of title is cleaned unless the run turns it off. */
+    /** Every type of track title is cleaned unless the run turns it off. */
     public const bool DEFAULT_CLEAN_TITLES = true;
+
+    /** The file's own title is not a track title, so a run cleans it only when a person turns it on. */
+    public const bool DEFAULT_CLEAN_CONTAINER_TITLE = false;
 
     #[SkipReason(when: 'No title of a type the run cleans holds a keyword of *Title Keywords to Strip*, as the media information reads the titles. A title that holds one but has no stream order is passed over too.')]
     private const string NO_TITLE_TO_CLEAN = 'No track title to clean';
@@ -130,10 +134,9 @@ class CleanTrackTitles extends AbstractBatchProcessor
     /** Whether this run cleans one type of title. */
     private function cleans(string $optionKey): bool
     {
-        return Cast::toBool(
-            $this->taskRunOptions->get($optionKey, self::DEFAULT_CLEAN_TITLES),
-            self::DEFAULT_CLEAN_TITLES,
-        );
+        $default = $optionKey === 'clean_container_title' ? self::DEFAULT_CLEAN_CONTAINER_TITLE : self::DEFAULT_CLEAN_TITLES;
+
+        return Cast::toBool($this->taskRunOptions->get($optionKey, $default), $default);
     }
 
     /**

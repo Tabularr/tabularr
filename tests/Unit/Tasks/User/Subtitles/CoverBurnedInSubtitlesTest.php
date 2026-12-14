@@ -87,7 +87,11 @@ final class CoverBurnedInSubtitlesTest extends TestCase
         self::assertFalse($defaults['keep_line_breaks']);
         self::assertTrue($defaults['join_short_lines'], 'Join Dialogue Rows needs Unwrap Short Lines.');
         self::assertSame(['standard', 'without-fix'], array_column(CoverBuiltInPresets::PRESETS, 'key'));
-        self::assertSame(CoverBuiltInPresets::STANDARD, array_intersect_key($defaults, CoverBuiltInPresets::STANDARD));
+        $standard = CoverBuiltInPresets::STANDARD;
+        $held = array_intersect_key($defaults, $standard);
+        ksort($standard);
+        ksort($held);
+        self::assertSame($standard, $held);
     }
 
     /** A value the form accepts is one the style accepts, and every field has its default. */
