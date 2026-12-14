@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Config\Registry\ProviderAvailability;
 use App\Core\Events\OutboxFlush;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -79,6 +80,7 @@ final class NotificationController
         private readonly LoggerInterface $logger,
         private readonly MercureSettings $mercureSettings,
         private readonly ScriptTargetSender $scripts,
+        private readonly ProviderAvailability $providerAvailability,
     ) {}
 
     /** GET /settings/notifications renders the page with its list and the dialog. */
@@ -518,12 +520,14 @@ final class NotificationController
             foreach (ChatNotificationFacts::FACTS[$type->value] ?? [] as $name => $label) {
                 $facts[] = ['name' => $name, 'label' => $label];
             }
+            $need = $type->connectionNeed();
             $events[] = [
                 'value'    => $type->value,
                 'label'    => (string) $type->optionName(),
                 'defaults' => (object) NotificationConditions::defaults($type),
                 'facts'    => $facts,
                 'names'    => ChatMessageChoices::names($type),
+                'needs'    => $need === null ? '' : $this->providerAvailability->unmetSentence($need),
             ];
         }
 

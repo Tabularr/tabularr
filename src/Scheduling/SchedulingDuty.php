@@ -426,6 +426,13 @@ class SchedulingDuty implements BackgroundDuty
             return;
         }
 
+        // A schedule whose task needs a connection no usable one serves waits without a log
+        // line, because nothing is wrong, and its row says what it needs.
+        if ($this->unschedulable->connectionReason($schedule) !== '') {
+            $this->scheduleRepository->advanceNextDue($schedule->id, $nextDue, $derivedCadence)->log($this->resultHandler, __METHOD__);
+            return;
+        }
+
         // A schedule whose preset sets an option its task refuses on a schedule waits, and its
         // row says which option, because changing the preset lets it run again.
         $optionSkip = $this->unschedulable->optionReason($schedule);

@@ -18,7 +18,6 @@ enum MatchesNote: string
     /** Episode Matching is off, because neither TMDB nor TVDB has a usable connection. */
     case EpisodesNeedTmdb = 'episodes-need-tmdb';
     case EpisodesWithoutServer = 'episodes-without-server';
-    case NoServer = 'no-server';
     case ServerNotRead = 'server-not-read';
     case CompareNeedsBoth = 'compare-needs-both';
 
@@ -30,7 +29,6 @@ enum MatchesNote: string
             self::TmdbOff => 'TMDB is turned off, so ' . OptionName::html(MatchesArea::Titles->label()) . ' lists only the matches on TVDB.',
             self::EpisodesNeedTmdb => OptionName::html(MatchesArea::Episodes->label()) . ' needs TMDB or TVDB, and both are turned off.',
             self::EpisodesWithoutServer => 'Without a media server, ' . OptionName::html(MatchesArea::Episodes->label()) . ' compares your files with the episode orders of TMDB and TVDB, and it cannot check which episode a media server shows for each file.',
-            self::NoServer => 'No media server is connected.',
             self::ServerNotRead => 'A media server is connected, but Tabularr has not read its series yet. ' . OptionName::html(MatchesArea::Servers->label()) . ' counts the episodes it shows once its first sync ends.',
             self::CompareNeedsBoth => OptionName::html(MatchesArea::Compare->label()) . ' needs both TMDB and TVDB turned on.',
         };
@@ -44,7 +42,6 @@ enum MatchesNote: string
             self::TmdbOff => 'Turn on TMDB on the Connections page of Settings',
             self::EpisodesNeedTmdb => 'Turn on TMDB or TVDB on the Connections page of Settings',
             self::EpisodesWithoutServer, self::ServerNotRead => '',
-            self::NoServer => 'Connect Plex, Jellyfin, or Emby on the Connections page of Settings',
             self::CompareNeedsBoth => 'Turn on TMDB and TVDB on the Connections page of Settings',
         };
     }
@@ -54,7 +51,7 @@ enum MatchesNote: string
     {
         return match ($this) {
             self::MatchingOff => AppLink::url(SettingsDestination::Metadata, setting: 'metadata.match_titles', section: 'title-matching'),
-            self::TmdbOff, self::EpisodesNeedTmdb, self::NoServer, self::CompareNeedsBoth => AppLink::url(SettingsDestination::Connections),
+            self::TmdbOff, self::EpisodesNeedTmdb, self::CompareNeedsBoth => AppLink::url(SettingsDestination::Connections),
             self::EpisodesWithoutServer, self::ServerNotRead => '',
         };
     }

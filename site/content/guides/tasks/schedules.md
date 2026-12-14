@@ -114,6 +114,7 @@ You can retime, pause, and run a system schedule, but not delete it or change it
 | Why | What the schedule does |
 |---|---|
 | Its last run is still running | Skips this time and runs at the next |
+| Its task needs a connection that is not there, such as *Get Recent Changes from Managers and Servers* with no media manager or media server | Stays on and runs nothing, its row says what it needs, such as “Needs a media manager or media server”, and its menu offers no *Run Now*. It runs by itself at its next time once you add one, and the row shows that time as soon as you do, in every open tab |
 | {setting:library_read_only} is *Read Only* and the task writes files | Stays enabled, says on its row that it will not run, and runs again once the setting is *Read and Write* |
 | *Deep Scan & Update* is due within a day | *Scan & Update* skips, because the deeper scan does the same work. With the built-in times that is the Monday that falls on the 1st, and its row says so. A *Deep Scan & Update* that runs holds it back only by the last row, so one of a single library lets it run after |
 | *Optimize Databases* is still running | *Back Up Database* waits for it to finish and then runs, so the two never work on the database at once |

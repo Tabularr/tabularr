@@ -166,8 +166,11 @@ final readonly class MatchesOverviewModel
 
     private static function servers(MatchesFigures $figures): MatchesStep
     {
+        if ($figures->serversNeeded !== '') {
+            return new MatchesStep(MatchesArea::Servers, [], progressText: 'Tabularr checks every episode a media server shows after each sync.', noun: ['series', 'series'], needs: $figures->serversNeeded);
+        }
         if (!$figures->serversOn) {
-            return new MatchesStep(MatchesArea::Servers, [], [$figures->serversConnected > 0 ? MatchesNote::ServerNotRead : MatchesNote::NoServer], progressText: 'Tabularr checks every episode a media server shows after each sync.', noun: ['series', 'series']);
+            return new MatchesStep(MatchesArea::Servers, [], [MatchesNote::ServerNotRead], progressText: 'Tabularr checks every episode a media server shows after each sync.', noun: ['series', 'series']);
         }
         $switch = $figures->serverGroup(EpisodeOrderGroup::Switch);
         $needs = $figures->serverGroup(EpisodeOrderGroup::Needs);

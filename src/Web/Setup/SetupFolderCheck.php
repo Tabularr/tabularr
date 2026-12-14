@@ -37,8 +37,10 @@ class SetupFolderCheck
     /**
      * @param bool $forNewPath true for a folder the user chose, which a configured library
      *        path must not overlap
+     * @param float $countSeconds how long the files are counted, {@see COUNT_SECONDS} unless a
+     *        caller that counts several folders shares that time between them
      */
-    public function check(string $path, bool $forNewPath): FolderCheck
+    public function check(string $path, bool $forNewPath, float $countSeconds = self::COUNT_SECONDS): FolderCheck
     {
         if (!PathNormalizer::isAbsolute($path)) {
             return new FolderCheck(FolderState::Found, refusal: 'Enter the full path of a folder.');
@@ -59,16 +61,16 @@ class SetupFolderCheck
             return new FolderCheck(FolderState::Found, refusal: $refusal);
         }
 
-        return $this->counted($path);
+        return $this->counted($path, $countSeconds);
     }
 
     /** The folder with its file count, or what the count could not do. */
-    private function counted(string $path): FolderCheck
+    private function counted(string $path, float $countSeconds): FolderCheck
     {
         $asked = $this->disk->ask(
-            ['' => [[DiskOps::COUNT, WindowsLongPath::forPhp($path), (int) (self::COUNT_SECONDS * 1000)]]],
+            ['' => [[DiskOps::COUNT, WindowsLongPath::forPhp($path), (int) ($countSeconds * 1000)]]],
             false,
-            self::COUNT_SECONDS + SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS,
+            $countSeconds + SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS,
         );
         $count = $asked['']['answers'][0] ?? null;
         if ($count === false) {

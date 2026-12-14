@@ -457,6 +457,15 @@ function initMercureHook() {
         }
     });
 
+    // A connection was added, removed, turned on or off, or changed, in this tab or another. A
+    // page that says what a piece of work needs, such as the schedules lists, reads it again on
+    // the DOM event, so a schedule that waited for a media manager shows its next run.
+    listen(EV.CONNECTIONS_CHANGED, (event) => {
+        if (parseSseData(event)) {
+            document.body.dispatchEvent(new CustomEvent("connections-changed", {bubbles: true}));
+        }
+    });
+
     // A decision on Metadata Matches, made in this tab or another, changed what it counts. The top
     // bar link, the overview, and a view's counts refetch themselves on the DOM event, which the
     // tab that decided also raises from the decision's answer, and a view takes away the card of

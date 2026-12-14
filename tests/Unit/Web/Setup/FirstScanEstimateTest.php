@@ -29,11 +29,32 @@ final class FirstScanEstimateTest extends TestCase
 
     public function testASetupNoMediaServerCountedSaysSo(): void
     {
-        $estimate = new FirstScanEstimate(1, 1, 0, 0, []);
+        $estimate = new FirstScanEstimate(1, 1, 0, 0, [], ['Plex']);
 
         self::assertSame('1 folder', $estimate->foldersCaption());
         self::assertSame('Not counted', $estimate->filesValue());
-        self::assertSame('Needs a media server', $estimate->filesCaption());
+        self::assertSame('No media server counted them', $estimate->filesCaption());
+    }
+
+    public function testFilesCountedInTheFoldersSaySo(): void
+    {
+        $estimate = new FirstScanEstimate(3, 3, 3, 2268, [], countedOnDisk: true);
+
+        self::assertSame('about 2,300', $estimate->filesValue());
+        self::assertSame('Counted in the folders', $estimate->filesCaption());
+    }
+
+    public function testACountThatStoppedAtItsTimeLimitSaysMoreThan(): void
+    {
+        $estimate = new FirstScanEstimate(1, 2, 1, 812, [], countedOnDisk: true, countComplete: false);
+
+        self::assertSame('more than 812', $estimate->filesValue());
+        self::assertSame('1 folder not counted', $estimate->filesCaption());
+    }
+
+    public function testFoldersThatCouldNotBeCountedSaySo(): void
+    {
+        self::assertSame('The folders could not be counted', (new FirstScanEstimate(1, 1, 0, 0, [], countedOnDisk: true))->filesCaption());
     }
 
     public function testALargeCountKeepsTwoFigures(): void

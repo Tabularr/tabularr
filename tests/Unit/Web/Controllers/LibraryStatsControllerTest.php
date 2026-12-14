@@ -26,6 +26,9 @@ use App\Library\Libraries\LibraryRepository;
 use App\Library\Models\ArtworkFlags;
 use App\Library\Statistics\LibraryStatisticsCalculator;
 use App\Library\Statistics\LibraryStatisticsService;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\RequiredProviders;
 use App\Tasks\System\UpdateLibraryStatisticsTaskLauncher;
 use App\Web\Controllers\LibraryStatsController;
 use App\Web\Http\Request;
@@ -35,6 +38,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\MetadataProvider\FakeMetadataProviderTitles;
 use Tests\Support\ProvidesDefaultExtensionGroups;
 use Tests\Support\Web\TitleArtworkUrlsFactory;
 
@@ -60,6 +64,8 @@ final class LibraryStatsControllerTest extends TestCase
     private LibraryStatisticsService $statsService;
     /** @var Stub&AppSettingsRepository */
     private AppSettingsRepository $appSettingsRepo;
+    /** @var Stub&Config */
+    private Config $config;
     private SqliteConnection $db;
 
     protected function setUp(): void
@@ -70,6 +76,7 @@ final class LibraryStatsControllerTest extends TestCase
         $this->statsService = self::createStub(LibraryStatisticsService::class);
         $this->statsTaskLauncher = $this->createMock(UpdateLibraryStatisticsTaskLauncher::class);
         $this->appSettingsRepo = self::createStub(AppSettingsRepository::class);
+        $this->config = self::createStub(Config::class);
         $logger = self::createStub(LoggerInterface::class);
         $this->db = new SqliteConnection(':memory:');
         $mainDatabase = self::createStub(MainDatabase::class);
@@ -85,6 +92,8 @@ final class LibraryStatsControllerTest extends TestCase
             self::createStub(ScanExclusionPolicyFactory::class),
         );
 
+        $tvdb = new FakeMetadataProviderTitles();
+        $tvdb->scheme = ExternalIdScheme::Tvdb;
         $this->controller = new LibraryStatsController(
             $this->libraryRepo,
             $this->statsService,
@@ -97,9 +106,10 @@ final class LibraryStatsControllerTest extends TestCase
             $this->libraryRegistry,
             // Bool settings read false off this stub, so friendly mediainfo labels are off
             // and these cases see the raw breakdown values.
-            self::createStub(Config::class),
+            $this->config,
             new ProviderAvailability($this->createMock(ConnectionRegistry::class)),
             \Tests\Support\Web\TitleArtworkUrlsFactory::over($mainDatabase, self::createStub(ConnectionRegistry::class)),
+            new MetadataProviderTitlesRegistry(['themoviedb' => new FakeMetadataProviderTitles(), 'thetvdb' => $tvdb]),
         );
     }
 
@@ -250,6 +260,45 @@ final class LibraryStatsControllerTest extends TestCase
         self::assertSame([5 => 'Music', 6 => 'Movies'], $payload['libraryNames'] ?? null);
         self::assertSame('All Libraries', $payload['libraryName'] ?? null);
         self::assertTrue($payload['isAllLibraries'] ?? null);
+    }
+
+    /**
+     * The panel gets the kinds each metadata provider is required for from the Movie Matching and
+     * Series Matching settings on every render, so a saved change to either shows in the Sources
+     * section without counting the library again.
+     */
+    public function testThePanelGetsEachProvidersRequiredKindsFromTheSettings(): void
+    {
+        $request = self::createStub(Request::class);
+        $request->method('getStringQuery')->willReturnCallback(static fn(string $key, string $default = ''): string => $default);
+        $this->statsService->method('getStats')->willReturn(Result::successWithArray([]));
+        $this->appSettingsRepo->method('getByKey')->willReturn(Result::successWithArray([]));
+        $this->libraryRepo->method('listLibraries')->willReturn(Result::successWithArray([]));
+        $series = 'tvdb';
+        $this->config->method('settingString')->willReturnCallback(
+            static function (string $key) use (&$series): string {
+                return match ($key) {
+                    RequiredProviders::KEYS['movie']  => 'tmdb',
+                    RequiredProviders::KEYS['series'] => $series,
+                    default                           => '',
+                };
+            },
+        );
+        $payload = [];
+        $this->viewRenderer->method('render')->willReturnCallback(
+            static function (string $view, array $data) use (&$payload): string {
+                $payload = $data;
+
+                return '';
+            },
+        );
+
+        $this->controller->libraryPanel($request);
+        self::assertSame(['thetvdb' => ['series'], 'themoviedb' => ['movie']], $payload['provider_required_kinds'] ?? null);
+
+        $series = RequiredProviders::BOTH;
+        $this->controller->libraryPanel($request);
+        self::assertSame(['thetvdb' => ['series'], 'themoviedb' => ['movie', 'series']], $payload['provider_required_kinds'] ?? null);
     }
 
     /** A payload with no window, one cached before the sources dated titles, offers no link. */

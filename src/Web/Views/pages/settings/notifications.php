@@ -19,7 +19,7 @@ use App\Web\Presenters\NotificationTargetMark;
  * @var list<array<string, mixed>> $rows the list partial's rows
  * @var string $error the list partial's read failure, or ''
  * @var list<NotificationTargetDescriptor> $targetTypes every installed target type, in module order
- * @var list<array{value: string, label: string, defaults: object}> $eventOptions the events a target can receive
+ * @var list<array{value: string, label: string, defaults: object, needs: string}> $eventOptions the events a target can receive, each with what it needs while no connection serves it, or ''
  * @var array{tasks: list<array{value: string, label: string, system: bool}>, libraries: list<array{value: string, label: string}>, changes: list<array{value: string, label: string}>} $conditionOptions
  * @var array{path: string, names: list<string>}|null $scriptFolder the scripts folder's path and files
  */

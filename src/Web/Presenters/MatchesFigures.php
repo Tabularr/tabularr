@@ -41,6 +41,7 @@ final readonly class MatchesFigures
      * @param int $yours The title matches a person decided, which Set by You lists.
      * @param bool $tmdbOn Whether TMDB is usable, which Title Matching says when it is not.
      * @param bool $plexConnected Whether a Plex connection is turned on, which the overview's line about moving Plex libraries needs.
+     * @param string $serversNeeded What Media Server Matching needs while no media server is connected, as {@see \App\Config\Registry\ProviderAvailability::unmetSentence()} says it, or ''.
      */
     public function __construct(
         public bool $matchingOn = true,
@@ -63,6 +64,7 @@ final readonly class MatchesFigures
         public int $yours = 0,
         public bool $tmdbOn = true,
         public bool $plexConnected = false,
+        public string $serversNeeded = '',
     ) {}
 
     /** The titles No Match lists: those with candidates and those with none. */

@@ -198,7 +198,7 @@ final class SchedulingDutyTest extends TestCase
             \Tests\Support\Clock\ZonedScheduleClock::in(),
             $this->hydrator(),
             new RemovedTaskSchedules($registry),
-            new \App\Scheduling\UnschedulableTaskSchedules($registry, self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class)),
+            new \App\Scheduling\UnschedulableTaskSchedules($registry, self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class), \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()),
             time(),
         );
 
@@ -231,6 +231,28 @@ final class SchedulingDutyTest extends TestCase
         $this->invokeFireDue($this->makeRunner($launcher, self::createStub(TaskJobRepository::class)), $this->load($id));
 
         self::assertSame(5, $this->load($id)->lastJobId);
+    }
+
+    /**
+     * With only TMDB and TheTVDB, Get Recent Changes from Managers and Servers has nothing to ask,
+     * so its due run is passed over with no launch and no log line, and its next run moves on, so
+     * it runs by itself once a media manager or a media server is added.
+     */
+    public function testAScheduleWhoseTaskNeedsAConnectionThatIsNotThereIsPassedOverQuietly(): void
+    {
+        $id = $this->repository->insertSystemSchedule(ScheduleSeeder::RECENT_CHANGES, 'Get Recent Changes from Managers and Servers', TaskKeys::of(\App\Tasks\System\RecentChangesSyncSystemTask::class), [], new ScheduleCadence(15, ScheduleCadence::UNIT_MINUTES), '2026-07-09 11:00:00')->getValue();
+        $launcher = $this->createMock(ScheduledTaskLauncher::class);
+        $launcher->expects(self::never())->method('launch');
+        $logger = new \Tests\Support\Logging\SpyLogger();
+
+        $this->invokeFireDue($this->makeRunner($launcher, self::createStub(TaskJobRepository::class), logger: $logger, connections: \Tests\Support\StubConnectionRegistry::withTypes('tmdb', 'tvdb')->providers()), $this->load($id));
+
+        self::assertSame([], $logger->entries, 'A schedule waiting for a connection writes no log line.');
+        self::assertTrue($this->load($id)->enabled, 'It stays on, so it runs once a connection is added.');
+        self::assertNotSame('2026-07-09 11:00:00', $this->load($id)->nextDueAt);
+
+        $withSonarr = new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class), \Tests\Support\StubConnectionRegistry::withTypes('tmdb', 'sonarr')->providers());
+        self::assertSame('', $withSonarr->connectionReason($this->load($id)), 'With a Sonarr, the same row runs.');
     }
 
     public function testATagSyncScheduleFiresAgainOnceItsConnectionIsBack(): void
@@ -700,7 +722,7 @@ final class SchedulingDutyTest extends TestCase
             \Tests\Support\Clock\ZonedScheduleClock::in(),
             $this->hydrator(),
             new RemovedTaskSchedules(new TaskRegistry()),
-            new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class)),
+            new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class), \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()),
             time(),
         );
 
@@ -957,6 +979,7 @@ final class SchedulingDutyTest extends TestCase
         TaskJobRepository     $jobRepo,
         ?int                  $bootTs = null,
         ?LoggerInterface      $logger = null,
+        ?\App\Config\Registry\ProviderAvailability $connections = null,
     ): SchedulingDuty {
         return new SchedulingDuty(
             new \Tests\Support\Clock\SettableMonotonicClock(0.0),
@@ -977,7 +1000,7 @@ final class SchedulingDutyTest extends TestCase
             \Tests\Support\Clock\ZonedScheduleClock::in(),
             $this->hydrator(),
             new RemovedTaskSchedules(new TaskRegistry()),
-            new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class)),
+            new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class), $connections ?? \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()),
             $bootTs,
         );
     }
@@ -1293,7 +1316,7 @@ final class SchedulingDutyTest extends TestCase
             \Tests\Support\Clock\ZonedScheduleClock::in(),
             $this->hydrator(),
             new RemovedTaskSchedules(new TaskRegistry()),
-            new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class)),
+            new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class), \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()),
             // Booted just now, so the fixture's 2026-07-01 due time is "missed".
             time(),
         );
@@ -1331,7 +1354,7 @@ final class SchedulingDutyTest extends TestCase
         $seeder->expects(self::once())->method('ensureSystemSchedules')->willReturn(Result::success());
         $releaser = self::createStub(IdleMemoryReleaser::class);
         $releaser->method('releaseIfIdle')->willReturn(Result::success());
-        $duty = new SchedulingDuty(new \App\Core\Utils\SystemMonotonicClock(), $this->repository, $seeder, self::createStub(ScheduledTaskLauncher::class), self::createStub(TaskJobRepository::class), self::createStub(TaskHandler::class), $releaser, $this->tagSyncSkips, self::createStub(Config::class), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), $this->automatic(), $this->scanSkips(self::createStub(TaskJobRepository::class)), $this->recentChangesSkips(), $this->detailedMediaInfoSkips(), \Tests\Support\Clock\ZonedScheduleClock::in(), $this->hydrator(), new RemovedTaskSchedules(new TaskRegistry()), new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class)), time());
+        $duty = new SchedulingDuty(new \App\Core\Utils\SystemMonotonicClock(), $this->repository, $seeder, self::createStub(ScheduledTaskLauncher::class), self::createStub(TaskJobRepository::class), self::createStub(TaskHandler::class), $releaser, $this->tagSyncSkips, self::createStub(Config::class), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), $this->automatic(), $this->scanSkips(self::createStub(TaskJobRepository::class)), $this->recentChangesSkips(), $this->detailedMediaInfoSkips(), \Tests\Support\Clock\ZonedScheduleClock::in(), $this->hydrator(), new RemovedTaskSchedules(new TaskRegistry()), new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class), \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()), time());
         self::assertTrue($duty->tick()->isSuccess());
         (new \ReflectionProperty($duty, 'lastTickAt'))->setValue($duty, (hrtime(true) / 1_000_000_000) - 30);
         self::assertTrue($duty->tick()->isSuccess());
