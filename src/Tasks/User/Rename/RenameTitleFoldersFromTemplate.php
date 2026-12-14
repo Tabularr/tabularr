@@ -6,6 +6,7 @@ namespace App\Tasks\User\Rename;
 
 use App\Config\Config;
 use App\Config\Model\MediaKind;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -24,6 +25,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -41,6 +43,7 @@ use App\Tasks\Execution\TaskRunOptions;
  * undo, as that task offers none. Every file of the title is checked for use before the folder
  * moves, so a title with a file in use waits, whole, for a retry.
  */
+#[ReadsConnections(through: [ConnectionRunWatch::class])]
 #[Task(
     key: 'dc7f9e6d',
     label: 'Rename Title Folders from Template',
