@@ -1641,7 +1641,7 @@ describe('the target row', () => {
         showTaskPickerConfigure(def);
 
         const chip = document.querySelector('[data-target-chip]');
-        expect(chip.textContent).toContain('1 file in 1 folder selected');
+        expect(chip.textContent).toContain('1 file and 1 folder selected');
         const list = document.querySelector('[data-target-paths]');
         expect(list.hidden).toBe(true);
         expect(Array.from(list.querySelectorAll('li')).map((li) => li.textContent)).toEqual([

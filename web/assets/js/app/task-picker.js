@@ -549,8 +549,8 @@ function targetHost() {
 }
 
 /**
- * The count of a selection, such as "214 files in 2 folders". A file inside a selected folder
- * counts once.
+ * The count of a selection, such as "3 files and 2 folders". A file inside a selected folder
+ * counts with its folder, so the files counted are only those outside every chosen folder.
  * @param {Array<{type: string, path?: string}>} unified
  * @returns {{lead: string, rest: string}}  the count that stands out and what follows it
  */
@@ -559,7 +559,7 @@ function targetCount(unified) {
     const fileText = countText(fileCount, "file", "files");
     const folderText = countText(folderCount, "folder", "folders");
     if (fileCount > 0 && folderCount > 0) {
-        return {lead: fileText, rest: ` in ${folderText}`};
+        return {lead: fileText, rest: ` and ${folderText}`};
     }
     return {lead: fileCount > 0 ? fileText : folderText, rest: ""};
 }
