@@ -355,6 +355,10 @@ source-owned string (`encoded_date`) keep their source representation. A log tim
 different, and uses the configured timezone with an explicit offset (see
 [Logging](#logging)).
 
+A `LIKE` pattern built from what a person types goes through `App\Core\Database\LikePattern`
+and pairs with `ESCAPE '\'`, so a `%` or an `_` in a search matches that character rather than
+any text, and no class keeps its own copy of the escaping.
+
 A statement error is never swallowed.
 
 - `prepare() === false` means the SQL is invalid. Log at error level with `lastErrorMsg()` and
