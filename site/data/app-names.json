@@ -1812,6 +1812,11 @@
             "description": "Files a stopped task left in the trash are recorded, so Trash lists them and Restore can put them back. A title Delete Title did not finish gets its files put back.",
             "icon": "fa-route"
         },
+        "54e25720": {
+            "label": "Compress Update Backups",
+            "description": "Each backup that Tabularr made before an update changed the database is compressed in the backup folder, unless Compress Backups is off on the Settings → Backups page. The update leaves the backup uncompressed, so Tabularr serves its pages again sooner.",
+            "icon": "fa-compress"
+        },
         "55d2172f": {
             "label": "Read Audio for Subtitle Checks",
             "description": "The audio of each video a subtitle check asked for is read once, the latest ask first, and kept as a speech profile, so the check can line the subtitle up with the speech. The run pauses while a library scan runs.",
