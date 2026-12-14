@@ -175,14 +175,19 @@ final readonly class ArtworkExporter
         foreach ($diagnostics->errors as $error) {
             $progress->details[] = ['text' => $prefix . $error, 'action' => 'fact'];
         }
-        $folderCover = $resolved === null && $album && $source === null ? $this->resolver->folderCover($titleId) : null;
+        // A source that did not answer may hold the image, so nothing lower stands in for it.
+        $folderCover = $resolved === null && $album && $source === null && $diagnostics->errors === [] ? $this->resolver->folderCover($titleId) : null;
         if ($folderCover !== null && !$folderCover['embedded']) {
             // The cover is already an image in the album folder, so writing it again would only copy it.
             $progress->details[] = ['text' => $prefix . 'Kept the album cover the folder already holds in ' . basename($folderCover['path']), 'action' => 'kept'];
             return;
         }
         if ($folderCover !== null) {
-            $resolved = $this->resolver->resolveFromFolder($titleId);
+            $folderDiagnostics = new ArtworkFetchDiagnostics();
+            $resolved = $this->resolver->resolveFromFolder($titleId, $folderDiagnostics);
+            foreach ($folderDiagnostics->errors as $error) {
+                $progress->details[] = ['text' => $prefix . $error, 'action' => 'fact'];
+            }
         }
         if ($resolved === null) {
             $label = match ($kind) {
@@ -233,7 +238,9 @@ final readonly class ArtworkExporter
      * The image of one kind from the source the export names, or with Automatic from the first source
      * that has it: the media managers and media servers in the title's order, then the metadata
      * providers in theirs, as the pages show it. An album's cover from its own folder comes after
-     * them, and {@see exportKind()} asks for it.
+     * them, and {@see exportKind()} asks for it. When a media manager or media server did not answer,
+     * no provider is asked, because the image it may hold would be the title's, and a provider's
+     * image written in its place stays in the folder.
      *
      * @param array{volume: int, number: int}|null $season
      */
@@ -244,7 +251,7 @@ final readonly class ArtworkExporter
             null    => $this->resolver->resolve($titleId, $kind, true, $source, $diagnostics),
             default => $this->resolver->resolveSeason($season['volume'], $source, $diagnostics, $titleId, true),
         };
-        if ($fromSources !== null || ($source !== null && !$provider)) {
+        if ($fromSources !== null || ($source !== null && !$provider) || $diagnostics->errors !== []) {
             return $fromSources;
         }
 

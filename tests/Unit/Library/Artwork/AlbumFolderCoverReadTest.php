@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Library\Artwork;
+
+use App\Config\Config;
+use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
+use App\Core\Models\LogLevel;
+use App\ImageCache\ArtworkCacheStore;
+use App\Library\Artwork\CachedTitleArtwork;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use Tests\Support\Artwork\ArtworkTest;
+
+/**
+ * An album's own cover art is read from its folder once and kept in the artwork cache. A folder on a
+ * share that does not answer is never waited on: its cover is asked about again an hour later, and a
+ * cover read before goes on being shown. ffmpeg's refusal of a file that holds no picture is no
+ * fault, while a file ffmpeg cannot read and an ffmpeg that cannot run are warned about once.
+ */
+final class AlbumFolderCoverReadTest extends ArtworkTest
+{
+    private ArtworkCacheStore $store;
+    private CachedTitleArtwork $artwork;
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $config = self::createStub(Config::class);
+        $config->method('getDataDir')->willReturn($this->root);
+        $this->store = new ArtworkCacheStore($config, $this->logger);
+        $this->artwork = new CachedTitleArtwork($this->logger, $this->resolver, $this->store);
+        $this->seedTitle(MediaKind::Music);
+    }
+
+    /**
+     * A first read whose folder does not answer opens nothing, shows no cover, and is asked about
+     * again an hour later rather than after a miss's six hours.
+     */
+    public function testAFolderThatDoesNotAnswerIsAskedAgainAnHourLater(): void
+    {
+        $this->coverImage();
+        $this->silenceTheAlbumFolder();
+
+        self::assertNull($this->artwork->folderImage(1));
+
+        $this->answerFromTheAlbumFolderAgain();
+        self::assertNull($this->artwork->folderImage(1), 'The unanswered read is not asked again at every look.');
+        $this->ageMiss(SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS + 1);
+        self::assertSame(base64_decode(self::JPEG), $this->artwork->folderImage(1)?->body);
+    }
+
+    /**
+     * A cover read before goes on being shown when its folder does not answer at its next read, and
+     * is not replaced by a miss that would show the empty frame for six hours. A share that fails
+     * every call at once, as the Windows SMB client does after its first timeout, reads as a file
+     * that is not there, and one whose server went silent gives no answer at all.
+     */
+    public function testACoverReadBeforeOutlivesAFolderThatDoesNotAnswer(): void
+    {
+        $path = $this->coverImage();
+        self::assertNotNull($this->artwork->folderImage(1));
+        $this->age(SettingsRegistry::MEDIA_ARTWORK_KEEP_SECONDS + 100);
+        rename($path, $path . '.away');
+
+        self::assertSame(base64_decode(self::JPEG), $this->artwork->folderImage(1)?->body);
+
+        $this->age(SettingsRegistry::MEDIA_ARTWORK_KEEP_SECONDS + 100);
+        $this->silenceTheAlbumFolder();
+        self::assertSame(base64_decode(self::JPEG), $this->artwork->folderImage(1)?->body);
+    }
+
+    /**
+     * The cover's key names the file and its stamp, so the same file is not read again a week later
+     * as a media manager's image is asked about again, and a changed stamp reads the new cover.
+     */
+    public function testACoverIsNotReadAgainWhileItsFileIsUnchanged(): void
+    {
+        $path = $this->coverImage();
+        self::assertNotNull($this->artwork->folderImage(1));
+        $this->age(SettingsRegistry::MEDIA_ARTWORK_ASK_AGAIN_SECONDS + 100);
+        file_put_contents($path, (string) base64_decode(self::PNG));
+
+        self::assertSame(base64_decode(self::JPEG), $this->artwork->folderImage(1)?->body);
+
+        self::assertTrue($this->db->exec("UPDATE media_files SET edge_hash = 'changed' WHERE id = 1"));
+        self::assertSame(base64_decode(self::PNG), $this->artwork->folderImage(1)?->body);
+    }
+
+    /** A music file ffmpeg cannot read is one warning, however often its cover is asked about. */
+    public function testAFileFfmpegCannotReadIsWarnedAboutOnce(): void
+    {
+        $this->seedAlbumFile(2, '01 - Damaged.flac', 1, 'damaged-' . bin2hex(random_bytes(4)));
+        $this->embeddedCover = null;
+        $this->ffmpegError = 'Invalid data found when processing input';
+
+        self::assertNull($this->artwork->folderImage(1));
+        $this->ageMiss(SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS + 1);
+        self::assertNull($this->artwork->folderImage(1));
+
+        self::assertCount(2, $this->ffmpegRuns);
+        $warnings = $this->logger->messagesAt(LogLevel::Warning);
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('Invalid data found when processing input', $warnings[0]);
+    }
+
+    /**
+     * An ffmpeg that cannot run reads no cover, says so once, and the cover is asked about again an
+     * hour later, because the file may hold one once ffmpeg is installed.
+     */
+    public function testAnFfmpegThatCannotRunIsWarnedAboutOnceAndAskedAgainAnHourLater(): void
+    {
+        $this->seedAlbumFile(2, '01 - One.flac', 1, 'missing-' . bin2hex(random_bytes(4)));
+        $this->ffmpegStarts = false;
+        $this->embeddedCover = null;
+        $this->ffmpegError = 'ffmpeg could not be found';
+
+        self::assertNull($this->artwork->folderImage(1));
+        self::assertCount(1, $this->logger->messagesAt(LogLevel::Warning));
+
+        $this->ffmpegStarts = true;
+        $this->embeddedCover = (string) base64_decode(self::PNG);
+        $this->ageMiss(SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS + 1);
+        self::assertSame(base64_decode(self::PNG), $this->artwork->folderImage(1)?->body);
+    }
+
+    /**
+     * An ffmpeg run the share holds past its time limit marks the share as not answering, so the next
+     * covers on it are not waited on, and the cover is asked about again an hour later.
+     */
+    public function testAReadTheShareHoldsMarksItAndIsAskedAgainAnHourLater(): void
+    {
+        $this->seedAlbumFile(2, '01 - One.flac', 1);
+        $this->embeddedCover = (string) base64_decode(self::PNG);
+        $this->ffmpegTimesOut = true;
+
+        self::assertNull($this->artwork->folderImage(1));
+        self::assertFalse($this->rootGuard->shouldProbe($this->title . '/01 - One.flac'));
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Error));
+
+        $this->ffmpegTimesOut = false;
+        $this->answerFromTheAlbumFolderAgain();
+        $this->ageMiss(SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS + 1);
+        self::assertSame(base64_decode(self::PNG), $this->artwork->folderImage(1)?->body);
+    }
+
+    /** Write Artwork Files writes no embedded cover from a folder that did not answer, and says so. */
+    public function testWriteArtworkFilesSaysTheFolderDidNotAnswer(): void
+    {
+        $this->seedAlbumFile(2, '01 - One.flac', 1);
+        $this->embeddedCover = (string) base64_decode(self::PNG);
+        $this->silenceTheAlbumFolder();
+
+        $file = $this->video('01 - One.flac', 2);
+        $task = $this->task();
+        self::assertTrue($task->prepareDiscovery()->isSuccess());
+        new \ReflectionMethod($task, 'beforeBatch')->invoke($task, new BatchContext([$file]));
+        $outcome = $task->processItem($file)->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+
+        self::assertStringContainsString('The folder of 01 - One.flac did not answer, so the album cover was not read', (string) $outcome->report?->toLogLine());
+        self::assertSame([], $this->ffmpegRuns);
+        self::assertSame([], glob($this->title . '/cover.*'));
+    }
+
+    /** An album with a cover.jpg in its folder, as file 1. */
+    private function coverImage(): string
+    {
+        $path = $this->seedAlbumFile(1, 'cover.jpg');
+        file_put_contents($path, (string) base64_decode(self::JPEG));
+
+        return $path;
+    }
+
+    /** Moves the cover's cached image the seconds into the past, as that much time passing would. */
+    private function age(int $seconds): void
+    {
+        $path = $this->root . '/cache/artwork/' . CachedTitleArtwork::FOLDER_PREFIX . '1_poster.cache';
+        self::assertFileExists($path);
+        self::assertTrue(touch($path, time() - $seconds));
+        clearstatcache();
+    }
+
+    /** Moves the cover's recorded miss the seconds into the past. */
+    private function ageMiss(int $seconds): void
+    {
+        $path = $this->root . '/cache/artwork/' . CachedTitleArtwork::FOLDER_PREFIX . '1_poster.miss';
+        self::assertFileExists($path);
+        $mtime = filemtime($path);
+        self::assertIsInt($mtime);
+        self::assertTrue(touch($path, $mtime - $seconds));
+        clearstatcache();
+    }
+}

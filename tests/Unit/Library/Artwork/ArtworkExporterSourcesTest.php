@@ -82,6 +82,40 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         self::assertStringContainsString('Wrote poster.png from Plex', $report);
     }
 
+    /**
+     * A media server that holds the title's poster and does not answer leaves the poster unwritten,
+     * because a provider's image written in its place would stay in the folder as the title's own.
+     */
+    public function testAMediaServerThatDoesNotAnswerWritesNoProvidersImageInItsPlace(): void
+    {
+        $this->seedTitle();
+        $this->seedProviders();
+        $this->link('plex', flags: ArtworkFlags::POSTER);
+        $this->response = static fn(string $url): array => str_contains($url, 'plex.test') ? self::http(503) : self::http(200, (string) base64_decode(self::PNG));
+
+        $report = $this->export([$this->video()]);
+
+        self::assertSame(['http://plex.test/library/metadata/50/thumb'], $this->requests);
+        self::assertSame([], glob($this->title . '/poster.*'));
+        self::assertStringContainsString('Artwork request returned HTTP 503', $report);
+    }
+
+    /** An album Lidarr holds and whose Lidarr does not answer gets no cover from its own music either. */
+    public function testAMediaManagerThatDoesNotAnswerWritesNoEmbeddedCoverInItsPlace(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->seedAlbumFile(2, '01 - One.flac', 1);
+        $this->embeddedCover = (string) base64_decode(self::PNG);
+        $this->link('lidarr', flags: ArtworkFlags::POSTER);
+        $this->response = static fn(): array => self::http(503);
+
+        $report = $this->export([$this->video('01 - One.flac', 2)]);
+
+        self::assertSame([], glob($this->title . '/cover.*'));
+        self::assertSame([], $this->ffmpegRuns);
+        self::assertStringContainsString('Artwork request returned HTTP 503', $report);
+    }
+
     public function testASeasonPosterComesFromTheProviderWithAutomaticAndWithTheProviderNamed(): void
     {
         $this->seedTitle(MediaKind::Series);

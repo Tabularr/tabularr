@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support\Artwork;
 
 use App\Config\Config;
+use App\Config\SettingsRegistry;
 use App\Config\Model\MediaKind;
 use App\Connections\Jellyfin\Cover\JellyfinFamilyArtworkClient;
 use App\Connections\Jellyfin\Cover\JellyfinFamilyArtworkSource;
@@ -25,6 +26,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Http\HttpClient;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -56,6 +58,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -101,6 +104,14 @@ abstract class ArtworkTest extends TestCase
     protected ?string $embeddedCover = null;
     /** @var list<string> The commands ffmpeg was run with. */
     protected array $ffmpegRuns = [];
+    /** What ffmpeg writes when it copies no cover, by default what it writes for a file that holds no picture. */
+    protected string $ffmpegError = "Stream map '0:v:0' matches no streams.";
+    /** Whether ffmpeg starts at all, which it does not where it is missing. */
+    protected bool $ffmpegStarts = true;
+    /** Whether the ffmpeg run reaches its time limit, as one on a share that stopped answering does. */
+    protected bool $ffmpegTimesOut = false;
+    /** The guard every question about an album's files goes through, see {@see silenceTheAlbumFolder()}. */
+    protected UnreachableRootGuard $rootGuard;
 
     #[\Override]
     protected function setUp(): void
@@ -156,7 +167,7 @@ abstract class ArtworkTest extends TestCase
             $this->titleOrder = $order,
             $this->facts = new TitleArtworkFactsReader($this->sources, $this->providerSources, $order),
             $this->results,
-            new FolderCoverReader($this->ffmpeg(), ToolPaths::offPath(), $this->results, $this->logger),
+            new FolderCoverReader($this->ffmpeg(), ToolPaths::offPath(), $this->results, $this->logger, $this->rootGuard = ProbeGuardFactory::probesEverything()),
         );
         $this->paths = self::createStub(TitlePathResolver::class);
         $this->paths->method('getTitlePath')->willReturnCallback(fn(string $path): string => $this->title);
@@ -181,11 +192,29 @@ abstract class ArtworkTest extends TestCase
         $runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
             $this->ffmpegRuns[] = implode(' ', $command->argv());
 
-            return $this->embeddedCover === null ? Result::commandFailure('ffmpeg found no picture') : Result::success();
+            return $this->embeddedCover === null || !$this->ffmpegStarts || $this->ffmpegTimesOut ? Result::commandFailure('ffmpeg failed: ' . $this->ffmpegError) : Result::success();
         });
         $runner->method('stdout')->willReturnCallback(fn(): string => $this->embeddedCover ?? '');
+        $runner->method('output')->willReturnCallback(fn(): string => $this->embeddedCover === null ? $this->ffmpegError : '');
+        $runner->method('programRan')->willReturnCallback(fn(): bool => $this->ffmpegStarts && !$this->ffmpegTimesOut);
+        $runner->method('timedOut')->willReturnCallback(fn(): bool => $this->ffmpegTimesOut);
 
         return $runner;
+    }
+
+    /**
+     * Makes the album folder give no answer, as a share whose server went silent gives none, so the
+     * guard asks nothing about its files until {@see answerFromTheAlbumFolderAgain()}.
+     */
+    protected function silenceTheAlbumFolder(): void
+    {
+        $this->rootGuard->recordChildProbe($this->title . '/cover.jpg', SettingsRegistry::UNREACHABLE_ROOT_SLOW_PROBE_MS + 1);
+        self::assertFalse($this->rootGuard->shouldProbe($this->title . '/cover.jpg'));
+    }
+
+    protected function answerFromTheAlbumFolderAgain(): void
+    {
+        $this->rootGuard->retryNow([$this->title . '/cover.jpg']);
     }
 
     /**

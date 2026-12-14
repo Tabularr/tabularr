@@ -130,12 +130,13 @@ final class TitleArtworkResolver
     /**
      * An album's cover from its own folder, the image file there or the cover embedded in its first
      * music file that has one, see {@see ArtworkSourceRepository::folderCoversOf()}. Only an album's
-     * poster has one, and the artwork route asks for it only where every other source holds none.
+     * poster has one, and the artwork route asks for it only where every other source holds none. A
+     * folder that did not answer is recorded in the diagnostics.
      */
-    public function resolveFromFolder(int $mediaTitleId): ?ResolvedArtwork
+    public function resolveFromFolder(int $mediaTitleId, ?ArtworkFetchDiagnostics $diagnostics = null): ?ResolvedArtwork
     {
         $cover = $this->facts->forTitle($mediaTitleId)->folderCover;
-        $image = $cover === null ? null : $this->folderCovers->read($cover);
+        $image = $cover === null ? null : $this->folderCovers->read($cover, $diagnostics);
 
         if ($image === null || $cover === null) {
             return null;

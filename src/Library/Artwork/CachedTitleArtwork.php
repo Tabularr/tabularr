@@ -43,7 +43,7 @@ final class CachedTitleArtwork implements NotificationPosters
     public const int SOURCE_POLICY_VERSION = 4;
 
     /** The cache key prefix of an album's cover from its own folder, followed by the title id. */
-    public const string FOLDER_PREFIX = 'folder_';
+    public const string FOLDER_PREFIX = ArtworkCacheStore::FOLDER_PREFIX;
 
     public function __construct(
         private readonly LoggerInterface $logger,
@@ -174,7 +174,7 @@ final class CachedTitleArtwork implements NotificationPosters
             self::folderKey($mediaTitleId),
             null,
             static fn(): string => $origin,
-            fn(): ?ResolvedArtwork => $this->artworkResolver->resolveFromFolder($mediaTitleId),
+            fn(ArtworkFetchDiagnostics $diagnostics): ?ResolvedArtwork => $this->artworkResolver->resolveFromFolder($mediaTitleId, $diagnostics),
             true,
             $ask,
         );
