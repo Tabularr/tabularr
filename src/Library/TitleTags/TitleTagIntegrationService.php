@@ -1068,7 +1068,9 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
      * apart from a tag a person added in Lidarr: either leaves the artist with the tag in Lidarr
      * and no album carrying it, and only the first is an artist whose albums carried it one by one.
      * The artist is forgotten once Lidarr no longer carries the tag on it, so a later tag added in
-     * Lidarr reaches every album again. A scoped pull remembers only the artists of its titles, and
+     * Lidarr reaches every album again, and once no media server link pulls the tag, so a tag whose
+     * media server links were unlinked is Lidarr's alone, reaches every album of the artist, and is
+     * not sent to Lidarr as a removal. A scoped pull remembers only the artists of its titles, and
      * every pull forgets.
      *
      * `$source` is the pull's walk over `mediamanager_titles` under the alias `s`.
@@ -1079,16 +1081,22 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
     {
         $connection = [':connection_id' => [$connectionId, SQLITE3_INTEGER]];
 
+        $pullingServer = self::pullingMediaServerLinkSql('server');
+        /* sql-identifier: the media server link test is a literal built from the MediaServerService cases and HeldTagLink's test */
         $forgotten = $this->runner->execute(
             "DELETE FROM tag_mapping_split_artists
               WHERE mapping_id IN (SELECT mapping_id FROM temp.pull_links)
-                AND NOT EXISTS (
-                    SELECT 1 FROM mediamanager_titles s
-                     CROSS JOIN json_each(COALESCE(s.tags_json, '[]')) j
-                     CROSS JOIN temp.pull_values v ON v.value = CAST(j.value AS TEXT)
-                     WHERE s.connection_id = :connection_id
-                       AND s.artist_remote_id = tag_mapping_split_artists.artist_remote_id
-                       AND v.mapping_id = tag_mapping_split_artists.mapping_id)",
+                AND (NOT EXISTS (
+                        SELECT 1 FROM mediamanager_titles s
+                         CROSS JOIN json_each(COALESCE(s.tags_json, '[]')) j
+                         CROSS JOIN temp.pull_values v ON v.value = CAST(j.value AS TEXT)
+                         WHERE s.connection_id = :connection_id
+                           AND s.artist_remote_id = tag_mapping_split_artists.artist_remote_id
+                           AND v.mapping_id = tag_mapping_split_artists.mapping_id)
+                     OR NOT EXISTS (
+                        SELECT 1 FROM temp.pull_links l
+                         CROSS JOIN tag_mappings server ON server.tag_id = l.tag_id
+                         WHERE l.mapping_id = tag_mapping_split_artists.mapping_id AND {$pullingServer}))",
             $connection,
             'forget artists Lidarr no longer tags',
             LogCategory::forClass(self::class),
@@ -1097,7 +1105,6 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
             return $forgotten;
         }
 
-        $pullingServer = self::pullingMediaServerLinkSql('server');
         /* sql-identifier: the scope walk is one of two literals, and the media server link test is a literal built from the MediaServerService cases and HeldTagLink's test */
         return $this->runner->execute(
             "INSERT OR IGNORE INTO tag_mapping_split_artists (mapping_id, artist_remote_id, from_lidarr, created_at)

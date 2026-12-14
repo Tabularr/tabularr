@@ -268,6 +268,33 @@ final class LidarrAlbumTagsStayOnTheirAlbumTest extends TitleTagStorageTest
         }
     }
 
+    /**
+     * Unlinking the media server's link leaves the tag on the artist in Lidarr, because Unlink takes
+     * away only the link and what it pulled, and with no media server link left to hold the albums
+     * apart, Lidarr's tag reaches every album of the artist, as a tag linked only to Lidarr does.
+     */
+    public function testUnlinkingTheMediaServerLinkLeavesLidarrsTagOnTheArtist(): void
+    {
+        $this->plexLabels(100, ['Road Trip']);
+        $this->lidarrTags('5', [7]);
+        $this->sync();
+        self::assertSame(['10 5'], $this->splitArtists());
+
+        self::assertSucceeded($this->fixture->integration->deleteMapping(20));
+        foreach (['first', 'second'] as $sync) {
+            $this->sync();
+
+            self::assertSame([], $this->owed(), "The {$sync} sync sends Lidarr no removal.");
+            self::assertSame([
+                '100 Road Trip mapping:10',
+                '101 Road Trip mapping:10',
+                '102 Road Trip mapping:10',
+                '103 Road Trip mapping:10',
+            ], $this->carried(), "The {$sync} sync.");
+            self::assertSame([], $this->splitArtists());
+        }
+    }
+
     /** Unlinking the Lidarr tag forgets its artists with it. */
     public function testDeletingALinkForgetsItsArtists(): void
     {

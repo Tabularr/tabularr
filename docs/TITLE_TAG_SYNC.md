@@ -125,7 +125,8 @@ artist. An owner here counts before any media server has taken the tag, because 
 land first, as it does while a media server does not answer, and the tag would otherwise reach every
 album. An artist is not remembered while a media server's link waits to add the tag to an album that
 carries it only through Lidarr, because that album keeps the tag through Lidarr until the add reaches
-the server. The memory goes when Lidarr no longer carries the tag on the artist, and with the link.
+the server. The memory goes when Lidarr no longer carries the tag on the artist, when no media server
+link pulls the tag any more, and with the link.
 The media servers pull before Sonarr, Radarr, and Lidarr, so the Lidarr pull reads what they hold now.
 
 The memory is what tells two changes apart that leave the same state behind, the artist holding the
@@ -152,6 +153,7 @@ adds to the owed operation.
 | A person removes the tag from one album in a media server, while another album of the artist carries it | That album loses it here unless another owner holds it on that album, and Lidarr keeps it on the artist. |
 | A person removes the tag from the artist in Lidarr, while a media server holds it on an album | The pull forgets the artist, the albums keep the tag through the media servers, and Lidarr's push gives it back to the artist, as a removal in one app does while another holds the tag. |
 | A tag linked to Lidarr and to no media server that pulls it | Every album of the artist carries it, because Lidarr tags artists. |
+| A person unlinks the tag's last media server link that pulls it | The pull forgets the artist, every album of the artist gets the tag from Lidarr, as a tag linked only to Lidarr does, and Lidarr keeps it on the artist. |
 
 ## Connection settings
 
