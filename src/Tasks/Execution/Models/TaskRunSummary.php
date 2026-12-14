@@ -49,8 +49,12 @@ use Override;
  */
 final readonly class TaskRunSummary implements TaskOutcome
 {
-    /** The failure count sentence, `12 of 1,200 files failed, 1,188 were checked, and 3 changed.`. */
-    private const string FAILURE_COUNT_SENTENCE = '/^[\d,]+ of [\d,]+ (?:files?|[a-z][a-z ]*?) failed(?:,? (?:and )?[\d,]+ [^.]*)?\.$/';
+    /**
+     * The failure count sentence, `12 of 1,200 files failed, 1,188 were checked, and 3 changed.`.
+     * Its one free text is a safety policy's name, which stands in quotes and may hold a dot, so a
+     * dot inside quotes does not end the sentence.
+     */
+    private const string FAILURE_COUNT_SENTENCE = '/^[\d,]+ of [\d,]+ (?:files?|[a-z][a-z ]*?) failed(?:,? (?:and )?[\d,]+ (?:[^."]|"[^"]*")*)?\.$/';
 
     /** The failure count sentence before it counted the total, `12 files failed (0 checked of 12).`. */
     private const string UNCOUNTED_FAILURE_COUNT_SENTENCE = '/^[\d,]+ files? failed \(.*\)\.$/';
@@ -505,9 +509,9 @@ final readonly class TaskRunSummary implements TaskOutcome
     }
 
     /**
-     * The run's counts in the task's own words, as "of 961 series and movies, 961 were left as
-     * they were.", for a task that names its rows or what happened to the rows it left alone, or
-     * null for a task that counts plain files. The Events page puts it after the task's name.
+     * The run's counts in the task's own words, as "961 series and movies not locked.", for a task
+     * that names its rows or what happened to the rows it left alone, or null for a task that
+     * counts plain files. The Events page puts it after the task's name.
      */
     public function countedInWords(): ?string
     {
@@ -583,8 +587,8 @@ final readonly class TaskRunSummary implements TaskOutcome
     /**
      * Compact "N checked, N changed, N matches, N skipped of TOTAL" phrase of the completed
      * message. A task that names its rows or what happened to its blocked rows counts them in
-     * those words, as "of 961 series and movies, 961 were not locked", because a phrase
-     * such as "not locked" cannot stand before "of 961".
+     * those words, as "961 series and movies not locked", because a phrase such as "not
+     * locked" cannot stand before "of 961".
      */
     private function describeBreakdown(): string
     {
@@ -615,31 +619,43 @@ final readonly class TaskRunSummary implements TaskOutcome
     }
 
     /**
-     * The completed message's counts in the task's own words, led by the rows they are counted
-     * of, as "of 18 files, 14 were checked and 4 were not rescanned". A run that checked nothing
-     * leaves out "0 were checked" when another clause says what happened.
+     * The completed message's counts in the task's own words, with the rows they count named in
+     * the first, as "4 title folders checked, 4 changed" or "14 files checked, 4 not rescanned",
+     * so the line reads as a sentence. A run that checked nothing leaves out "0 checked" when
+     * another clause says what happened, as in "1,100 title folders blocked".
      */
     private function describeBreakdownInWords(): string
     {
         $clauses = [];
         if ($this->checked() > 0) {
-            $clauses[] = CountFormatter::withNoun($this->checked(), 'was checked', 'were checked');
+            $clauses[] = [$this->checked(), 'checked'];
         }
-        foreach ($this->effectClauses() as $clause) {
-            $clauses[] = $clause;
+        if ($this->changed > 0) {
+            $clauses[] = [$this->changed, 'changed'];
+        }
+        if ($this->wouldChange > 0) {
+            $clauses[] = [$this->wouldChange, 'would change'];
+        }
+        if ($this->matched > 0) {
+            $clauses[] = [$this->matched, 'matched'];
         }
         if ($this->plainlySkipped() > 0) {
             $reasons = $this->skipReasons();
-            $clauses[] = CountFormatter::withNoun($this->plainlySkipped(), 'was skipped', 'were skipped') . ($reasons === '' ? '' : ' (' . $reasons . ')');
+            $clauses[] = [$this->plainlySkipped(), 'skipped' . ($reasons === '' ? '' : ' (' . $reasons . ')')];
         }
         if ($this->blocked() > 0) {
-            $clauses[] = CountFormatter::withNoun($this->blocked(), 'was ' . $this->words->blockedWords(), 'were ' . $this->words->blockedWords()) . $this->blockedReasons();
+            $clauses[] = [$this->blocked(), $this->words->blockedWords() . $this->blockedReasons()];
         }
         if ($clauses === []) {
-            $clauses[] = CountFormatter::withNoun(0, 'was checked', 'were checked');
+            $clauses[] = [0, 'checked'];
+        }
+        $words = $this->words->forUnit($this->reportUnit);
+        $parts = [];
+        foreach ($clauses as $index => [$count, $what]) {
+            $parts[] = ($index === 0 ? $words->items($count) : CountFormatter::format($count)) . ' ' . $what;
         }
 
-        return 'of ' . $this->words->forUnit($this->reportUnit)->items($this->total) . ', ' . ListWords::joined($clauses);
+        return implode(', ', $parts);
     }
 
     /**

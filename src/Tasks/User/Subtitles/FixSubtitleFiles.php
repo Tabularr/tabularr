@@ -447,10 +447,12 @@ class FixSubtitleFiles extends AbstractBatchProcessor
         }
 
         // The fixer reads the cleaned copy, and its lost music notes are told by the cues before
-        // the clean, because the clean turns a lyric between # signs into one between notes.
+        // the clean, because the clean turns a lyric between # signs into one between notes. The
+        // copy's name holds a unique segment where the language was, so the fixer reads the
+        // subtitle's own name for the language of its English repairs.
         $originalLines = $cleanedFile?->getOriginalLines() ?? [];
         $textBeforeClean = $originalLines === [] ? null : implode("\n", array_map(static fn(SubtitleLine $line): string => $line->getText(), $originalLines));
-        $fixResult = $this->subFixerRunner->fixFile($tempPath, $this->optionsMapper->map($taskOptions), $textBeforeClean)
+        $fixResult = $this->subFixerRunner->fixFile($tempPath, $this->optionsMapper->map($taskOptions), $textBeforeClean, $realPath)
             ->log($this->resultHandler, __METHOD__);
         if ($fixResult->isFailure()) {
             return Result::commandFailure('Could not fix the subtitle')->withCause($fixResult);

@@ -99,7 +99,7 @@ final class CleanSubtitleFilesOptionsTest extends TestCase
         self::assertSame(3, $received->purgeThreshold);
         self::assertSame(1.0, $received->adBlockGapSeconds);
         self::assertSame(2.0, $received->openingGraceSeconds);
-        self::assertSame(['en', 'und'], $received->languages, 'the ad profile is English, so the gate is on by default');
+        self::assertSame(['en', 'enm', 'und'], $received->languages, 'the ad profile is English, so the gate is on by default');
         self::assertSame(CueTextCorrection::cases(), $received->corrections, 'every correction the parser made runs by default');
     }
 

@@ -32,8 +32,8 @@ final class LongNamesTaskOptionTest extends TestCase
 {
     /**
      * The rename tasks that do not offer it, each with its reason. Shorten Long Paths for Windows always
-     * fits Windows paths to its own target, Rename Title Folders to Match Media Manager renames folders, which the
-     * policy never shortens, and Find Renamed Title Folders renames nothing.
+     * fits Windows paths to its own target, Rename Title Folders to Match Media Manager and Rename Title Folders from Template rename
+     * folders, which the policy never shortens, and Find Renamed Title Folders renames nothing.
      *
      * @var list<class-string>
      */
@@ -41,6 +41,7 @@ final class LongNamesTaskOptionTest extends TestCase
         ShortenFilenames::class,
         SyncTitleFolderName::class,
         TitleFolderReport::class,
+        \App\Tasks\User\Rename\RenameTitleFoldersFromTemplate::class,
     ];
 
     public function testTheTasksThatOfferTheOptionAreTheRenameTasksAndRenameFiles(): void

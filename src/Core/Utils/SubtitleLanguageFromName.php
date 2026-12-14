@@ -75,10 +75,21 @@ final readonly class SubtitleLanguageFromName
         return null;
     }
 
-    /** The display name for a code this class resolved, for a message a user reads. */
-    public function displayName(string $iso2): string
+    /**
+     * The name of the language the file name claims, for a message a person reads, such as
+     * Croatian for `.hr.srt` and Middle English for `.enm.srt`, or null when it claims none.
+     * {@see resolve()} answers null for `enm`, which has no two-letter code, so a message built
+     * on it would call a Middle English subtitle undetermined.
+     */
+    public function languageName(string $baseName): ?string
     {
-        return $this->languageUtils->displayName($iso2);
+        $tag = $this->resolveTag($baseName);
+        if ($tag === null) {
+            return null;
+        }
+        $iso2 = $this->languageUtils->normalizeToIso2($tag);
+
+        return $iso2 !== null ? $this->languageUtils->displayName($iso2) : $this->languageUtils->unmappedLanguageName($tag);
     }
 
     /**
@@ -97,9 +108,17 @@ final readonly class SubtitleLanguageFromName
         return $this->languageMatcher->matches($this->resolveTag($baseName), $languages);
     }
 
-    /** The candidate trimmed, when it names a language the map knows, else null. */
+    /**
+     * The candidate trimmed, when it names a language the map knows or a language with no ISO
+     * 639-1 code such as `enm`, else null. An `enm` name claims Middle English, which a list on
+     * English does not take and a list that names `enm` does.
+     */
     private function knownLanguage(string $candidate): ?string
     {
+        $unmapped = $this->languageUtils->unmappedLanguageCode($candidate);
+        if ($unmapped !== null) {
+            return $unmapped;
+        }
         $code = $this->languageUtils->normalizeToIso2($candidate);
         if ($code === null || $this->languageUtils->getNameFromIso2($code) === null) {
             return null;

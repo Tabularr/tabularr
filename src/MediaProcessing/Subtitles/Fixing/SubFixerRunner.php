@@ -40,16 +40,17 @@ final class SubFixerRunner
      * @param string $realPath The `.srt` to fix.
      * @param SubFixerOptions $options The run's options.
      * @param string|null $textBeforeClean The text of the subtitle's cues before the clean that ran first, one cue after another, which {@see LostMusicNotes} reads, or null when no clean ran.
+     * @param string|null $standsFor The path of the subtitle `$realPath` is a working copy of, whose name the language rule of the English OCR repairs reads, because a copy's name holds a unique segment where the language was. Null when `$realPath` is the subtitle itself.
      * @return Result<SubFixerFileOutcome>
      */
-    public function fixFile(string $realPath, SubFixerOptions $options, ?string $textBeforeClean = null): Result
+    public function fixFile(string $realPath, SubFixerOptions $options, ?string $textBeforeClean = null, ?string $standsFor = null): Result
     {
         if (!is_file(WindowsLongPath::forPhp($realPath))) {
             return Result::fileNotFoundFailure('Not a file: ' . LogText::path($realPath))->withCategory(LogCategory::forClass(self::class))
                 ->log($this->resultHandler, __METHOD__);
         }
 
-        return $this->fixOne($realPath, null, $options, $textBeforeClean);
+        return $this->fixOne($realPath, null, $options, $textBeforeClean, $standsFor);
     }
 
     /**
@@ -67,7 +68,7 @@ final class SubFixerRunner
     }
 
     /** @return Result<SubFixerFileOutcome> */
-    private function fixOne(string $realPath, ?string $sourceText, SubFixerOptions $options, ?string $textBeforeClean): Result
+    private function fixOne(string $realPath, ?string $sourceText, SubFixerOptions $options, ?string $textBeforeClean, ?string $standsFor = null): Result
     {
         $pipelineResult = $this->pipelineFactory->create($options);
         if ($pipelineResult->isFailure()) {
@@ -77,7 +78,7 @@ final class SubFixerRunner
         }
         $pipeline = $pipelineResult->getValue();
 
-        $srtFile = $this->pipelineFactory->createSrtFile($pipeline, $realPath, $sourceText, $textBeforeClean);
+        $srtFile = $this->pipelineFactory->createSrtFile($pipeline, $realPath, $sourceText, $textBeforeClean, $standsFor);
 
         ob_start();
         try {

@@ -12,7 +12,9 @@ use App\Web\Repositories\PresetTemplateRepository;
  * Writes a track template for a language other than English.
  *
  * The shipped templates name English, and this swaps it in the name, the description, the
- * keywords, and every language of the recipe. A template that names no English, and one that
+ * keywords, and every language of the recipe. A recipe lists `enm`, Middle English, beside `en`,
+ * because some release writers tag English tracks with it, so `enm` takes the other language
+ * too and a list keeps that language once. A template that names no English, and one that
  * already names the other language, stay as they are, because neither has a place for it.
  *
  * @phpstan-import-type Template from PresetTemplateRepository
@@ -22,6 +24,9 @@ final class TrackTemplateLanguage
     /** The language the shipped templates are written for. */
     public const string CODE = 'en';
     public const string NAME = 'English';
+
+    /** The code the shipped templates list beside {@see CODE}, Middle English, which some release writers tag English tracks with. */
+    public const string BESIDE_CODE = 'enm';
 
     /** The condition fields of a custom rule whose value is a language. */
     private const array LANGUAGE_FIELDS = ['language', 'file_original_language'];
@@ -50,7 +55,7 @@ final class TrackTemplateLanguage
             'description' => $write($template['description']),
             'keywords'    => array_map($write, $template['keywords']),
             'preset_type' => $template['preset_type'],
-            'config'      => self::mapLanguages($recipe, static fn(mixed $value): mixed => $value === self::CODE ? $code : $value),
+            'config'      => self::mapLanguages($recipe, static fn(mixed $value): mixed => $value === self::CODE || $value === self::BESIDE_CODE ? $code : $value),
         ];
     }
 
@@ -106,12 +111,12 @@ final class TrackTemplateLanguage
     private static function mapType(array $type, \Closure $map): array
     {
         if (is_array($type['keep'] ?? null) && is_array($type['keep']['languages'] ?? null)) {
-            $type['keep']['languages'] = array_map($map, $type['keep']['languages']);
+            $type['keep']['languages'] = self::mapList($type['keep']['languages'], $map);
         }
         if (is_array($type['order'] ?? null) && is_array($type['order']['rules'] ?? null)) {
             $type['order']['rules'] = array_map(static function (mixed $rule) use ($map): mixed {
                 if (is_array($rule) && ($rule['by'] ?? '') === SortCriterion::Language->value && is_array($rule['values'] ?? null)) {
-                    $rule['values'] = array_map($map, $rule['values']);
+                    $rule['values'] = self::mapList($rule['values'], $map);
                 }
 
                 return $rule;
@@ -124,6 +129,27 @@ final class TrackTemplateLanguage
         }
 
         return $type;
+    }
+
+    /**
+     * A list of languages passed through `$map`, with each language once, so `en` and `enm` that
+     * both take one language leave it once in their place.
+     *
+     * @param array<array-key, mixed> $list
+     * @param \Closure(mixed): mixed $map
+     * @return list<mixed>
+     */
+    private static function mapList(array $list, \Closure $map): array
+    {
+        $mapped = [];
+        foreach ($list as $value) {
+            $value = $map($value);
+            if (!in_array($value, $mapped, true)) {
+                $mapped[] = $value;
+            }
+        }
+
+        return $mapped;
     }
 
     /**

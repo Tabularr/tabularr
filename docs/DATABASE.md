@@ -428,6 +428,15 @@ V306 does the same for Audio Languages to Keep of Remove Audio in Other Language
 `en`, `und`, and `mul` too, because Remove Undetermined Audio decides a track tagged `und`, or with no
 tag, before the list is read.
 
+V324 adds `enm`, the code of Middle English, beside `en` to every stored list that is exactly an
+English default, because some release writers tag English tracks `enm` and Tabularr never reads it
+as `en`. Audio and Subtitle Languages to Keep of the two tasks that remove other languages go from
+`en` and `mul` to `en`, `enm`, and `mul`, Subtitle Languages to Clean goes from `en` and `und` to
+`en`, `enm`, and `und`, and the track languages of the two conversions to SRT, Extract Subtitles,
+and Trim Subtitles to Video Duration go from `en` to `en` and `enm`. It changes presets, schedules,
+waiting runs, and the presets waiting runs kept, as V305 does. A list a person chose stays, and so
+does a list that already holds `enm`.
+
 V308 indexes the IDs that `metadataprovider_titles` names, so Metadata Matches finds a title by a
 TMDB, TVDB, or IMDb ID through an index rather than by reading every provider record.
 

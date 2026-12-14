@@ -3172,8 +3172,8 @@ paths:
                         - key: languages_to_keep
                           type: string_list
                           name: 'Audio Languages to Keep'
-                          description: 'Every audio track tagged with another language is removed. en covers every English track, en-US covers only US English, and a blank list means the default of en and mul.'
-                          default: [en, mul]
+                          description: 'Every audio track tagged with another language is removed. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own. A blank list means the default of en, enm, and mul.'
+                          default: [en, enm, mul]
                           choices: null
                           minimum: null
                           maximum: null

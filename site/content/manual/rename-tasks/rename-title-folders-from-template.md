@@ -1,0 +1,90 @@
+---
+title: Rename Title Folders from Template
+description: Rename Title Folders from Template renames the folders of the series and movies that Sonarr or Radarr does not manage, with the folder formats on the File Naming settings page.
+order: 9
+covers:
+  - task:dc7f9e6d
+  - src/Tasks/User/Rename/RenameTitleFoldersFromTemplate.php
+  - src/Tasks/User/Rename/TitleFolderTemplateRename.php
+  - src/Tasks/User/Rename/TitleFolderFileUse.php
+help:
+  - task:dc7f9e6d
+---
+
+## When to use it
+
+Use it when the folders of series or movies that no Sonarr or Radarr manages have names from many sources, and you want them named the way Sonarr and Radarr would name them, with the title, the year, and the ID a media server matches the folder by. For a title that Sonarr or Radarr manages, use {task:79c42c09}, which has them move the folder.
+
+## What it does
+
+A folder named by a download, a rip, or a copy carries whatever name it came with. The task gives each series folder the name the *Series Folder Format* gives and each movie folder the name the *Movie Folder Format* gives, as set in [Naming Formats](/manual/settings/file-naming#naming-formats).
+
+| Before | After |
+|---|---|
+| `/tv/Shows/severance/` | `/tv/Shows/Severance (2022) {tvdb-371980}/` |
+| `/movies/the.matrix.1999/` | `/movies/The Matrix (1999) {imdb-tt0133093}/` |
+
+## How it works
+
+<!-- task:summary dc7f9e6d -->
+
+1. It works one title at a time. [The task monitor](/manual/tasks/task-monitor#seasons-and-titles) shows each title on one row, named after the title folder, with the new folder name when the folder is renamed. The row opens to list the title's files, and each file says that it moves with the title folder. The run's summary counts title folders, as in "2 title folders renamed".
+2. A title whose folder is under a root folder of Sonarr or Radarr is skipped, and the result names {task:79c42c09}, because Sonarr or Radarr would lose a title whose folder moved without them.
+3. A folder that still has a name you kept on purpose in [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders), or a name that {task:180674e4} shortened, is skipped, unless *Rename Kept Folder Names* is on.
+4. It fills in the folder format with what the library knows of the title, as {task:edf12298} fills in a file name, and cleans the name the same way. A title the library has no record of is skipped.
+5. A folder that already has the name is left alone. A folder whose new name another folder or a file beside it already has fails, and nothing moves. So does a folder whose new name the library still holds a title at, from a folder that is gone from the disk, because the library could not follow the move.
+6. A new name that drops an ID tag a media server matches the folder by, such as `{tvdb-371980}` for Plex, is refused, because the media server would then match the folder by its name and could match another work. The result says how to add the ID to the folder format. A folder that had no ID tag loses nothing and is renamed.
+7. Every file in the folder is checked for use, the files outside the run's selection included, because the whole folder moves. When one is in use, every file of the title is deferred with a reason that names it, and nothing moves. *Retry Deferred* moves the folder once the file is free.
+8. It renames the folder on the disk. Tabularr's records of the title and its files follow the folder, so each file keeps its history, and then Plex, Jellyfin, and Emby are asked to scan the new folder.
+
+### Undo
+
+The task keeps no record to undo, as {task:79c42c09} keeps none. To go back, rename the folder yourself and run a library scan, which finds the title at its folder again. Nothing goes to [the trash](/manual/tasks/trash). Each file's [File History](/manual/tasks/file-history) shows the run, with the folder's new name.
+
+## What it needs
+
+<!-- task:needs dc7f9e6d -->
+
+It needs a library scan to have found the title, so the format has a title and a year to fill in. The ID tag in the format needs the title's ID, which a metadata provider, Sonarr, or Radarr supplies.
+
+## Options
+
+<!-- task:options dc7f9e6d -->
+
+### Rename Season Folders
+
+This option is in the *Advanced* section and starts off. Turned on, each numbered season folder in a series folder, such as `Season 1` or `S2`, is renamed with the *Season Folder Format* too. A `Specials` folder keeps its name, because the format names numbered seasons.
+
+### Rename Kept Folder Names
+
+This option is in the *Advanced* section and starts off. Turned on, a folder whose name you kept on purpose in [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders), or that {task:180674e4} shortened, is renamed like any other.
+
+## What it skips
+
+<!-- task:skips dc7f9e6d -->
+
+## What overrides it
+
+<!-- task:overrides dc7f9e6d -->
+
+*Skip Processed Files* starts off, and *Rename in Media Managers* is hidden, because no Sonarr or Radarr holds the titles. *Ask Connections to Rescan* asks only your media servers.
+
+## Pitfalls and quirks
+
+### The whole folder moves
+
+The task renames the title folder, so every file in it moves, the files outside the run's selection included. A run on one episode renames the folder of its whole series.
+
+### A folder on another drive than its library
+
+A folder is only ever renamed in place, never copied, so a title folder that is a link to another drive fails and keeps its name.
+
+## Examples
+
+The built-in folder formats, run on three series.
+
+| Folder | Result |
+|---|---|
+| `/tv/Shows/severance/` | Renamed the title folder to Severance (2022) {tvdb-371980} |
+| `/tv/Shows/Ted Lasso (2020) {tvdb-383203}/` | The folder already has the name of its folder format |
+| `/tv/Sonarr/Shōgun (2024)/` | Lab Sonarr manages this title, so *Rename Title Folders to Match Media Manager* renames its folder |

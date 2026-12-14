@@ -179,9 +179,8 @@ final class MediaRowPresenter
         if (preg_match('/^[A-Z]/', $trimmed)) {
             return $trimmed;
         }
-        // An ISO code, resolved through LanguageUtils.
-        $name = $this->langUtils->getNameFromIso2($trimmed);
-        return $name !== null ? $name : $trimmed;
+        // An ISO code, resolved through LanguageUtils, which names `enm` Middle English and never English.
+        return $this->langUtils->getNameFromIso2($trimmed) ?? $this->langUtils->unmappedLanguageName($trimmed) ?? $trimmed;
     }
 
     /**

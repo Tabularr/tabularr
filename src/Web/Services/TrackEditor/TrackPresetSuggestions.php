@@ -36,15 +36,16 @@ final class TrackPresetSuggestions
     ) {}
 
     /**
-     * The name of every base language of the language catalog, by lowercase ISO 639-1 code,
-     * sorted by name. The recipe parser normalizes a language to that code.
+     * The name of every language a recipe lists, by its lowercase ISO 639-1 code, or by its ISO
+     * 639-2 code for a language that has none such as `enm`, sorted by name. The recipe parser
+     * normalizes a language to that code.
      *
      * @return array<string, string>
      */
     public function languageNames(): array
     {
         $names = [];
-        foreach ($this->languageCatalog->baseLanguagesByName() as $entry) {
+        foreach ($this->languageCatalog->recipeLanguagesByName() as $entry) {
             $names[$entry->value] = $entry->label;
         }
 
@@ -52,7 +53,7 @@ final class TrackPresetSuggestions
     }
 
     /**
-     * The base languages of the language catalog sorted by name, with the aliases a search
+     * The languages a recipe lists sorted by name, with the aliases a search
      * finds them by. A language list's menu offers those the library lacks under "Not in the
      * library".
      *
@@ -62,7 +63,7 @@ final class TrackPresetSuggestions
     {
         return array_map(
             static fn(CatalogEntry $entry): array => $entry->toArray(),
-            $this->languageCatalog->baseLanguagesByName(),
+            $this->languageCatalog->recipeLanguagesByName(),
         );
     }
 

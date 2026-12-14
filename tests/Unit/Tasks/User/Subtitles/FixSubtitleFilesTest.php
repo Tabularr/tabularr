@@ -455,6 +455,27 @@ final class FixSubtitleFilesTest extends TestCase
         );
     }
 
+    /**
+     * The fixer works on a staged copy, whose name says no language, so the task hands it the
+     * sidecar's own name: a German sidecar keeps its l' whatever its text reads as, and a Middle
+     * English one takes the English repairs.
+     */
+    public function testTheEnglishRepairsFollowTheSidecarsOwnName(): void
+    {
+        $text = "1\n00:00:01,000 --> 00:00:04,000\nl'm going home now.\n\n2\n00:00:05,000 --> 00:00:08,000\nWhere is the station?\n";
+        $german = $this->tempDir . '/Episode.de.srt';
+        $middleEnglish = $this->tempDir . '/Episode.enm.srt';
+        file_put_contents($german, $text);
+        file_put_contents($middleEnglish, $text);
+        $this->givenTaskOptions(['clean_first' => false]);
+
+        self::assertTrue($this->newTask()->processItem(new TaskRunFile($german))->isSuccess());
+        self::assertTrue($this->newTask()->processItem(new TaskRunFile($middleEnglish))->isSuccess());
+
+        self::assertStringContainsString("l'm going home", (string) file_get_contents($german));
+        self::assertStringContainsString("I'm going home", (string) file_get_contents($middleEnglish));
+    }
+
     /** Options must reach the pipeline, or the whole form is decoration. */
     public function testAnOptionActuallyChangesTheOutput(): void
     {

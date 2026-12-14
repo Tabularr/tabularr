@@ -38,6 +38,7 @@ final class TaskDiscTreeInventoryTest extends TestCase
         MoveFiles::class,
         MoveToTrash::class,
         SyncTitleFolderName::class,
+        \App\Tasks\User\Rename\RenameTitleFoldersFromTemplate::class,
     ];
 
     public function testEveryMutatingTaskLandsOnOneSide(): void

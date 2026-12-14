@@ -192,7 +192,7 @@ With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast 
 
 ### The English OCR repairs follow the language of the subtitle
 
-*Repair Text Errors* turns `l'm` into `I'm` and capitalizes a lone `i` only in English text. A subtitle whose name says English, such as `.en.srt`, gets these repairs, and one whose name says another language, such as `.it.srt`, does not. When the name says no language, Tabularr reads the subtitle's text, and repairs it only when the text reads as English or is too short to tell, so an Italian subtitle named `Show - S01E01.srt` keeps `i ragazzi` as it is.
+*Repair Text Errors* turns `l'm` into `I'm` and capitalizes a lone `i` only in English text. A subtitle whose name says English, such as `.en.srt`, gets these repairs, and so does one named `.enm.srt`, the code for Middle English, which some releases give English subtitles. One whose name says another language, such as `.it.srt`, does not. When the name says no language, Tabularr reads the subtitle's text, and repairs it only when the text reads as English or is too short to tell, so an Italian subtitle named `Show - S01E01.srt` keeps `i ragazzi` as it is.
 
 ### Lost music notes come back as notes
 

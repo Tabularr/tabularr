@@ -15,7 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v323 to v324: `tag_mapping_split_artists` remembers, for each Lidarr link, the artists whose
+ * v324 to v325: `tag_mapping_split_artists` remembers, for each Lidarr link, the artists whose
  * albums carry the tag one by one, in a media server or from a person or a rule here, so Lidarr's
  * pull no longer gives that artist's tag to every album of the artist, and `mediamanager_titles`
  * gains an index on the connection and the artist, which finds the albums of one artist. See
@@ -26,11 +26,11 @@ use App\Core\Models\Result;
  * Lidarr spread to the albums of an artist. A second run finds the table and the index and adds
  * nothing.
  */
-final class V324ArtistsTaggedAlbumByAlbum implements MigrationStep
+final class V325ArtistsTaggedAlbumByAlbum implements MigrationStep
 {
     public function targetVersion(): int
     {
-        return 324;
+        return 325;
     }
 
     public function describe(): string

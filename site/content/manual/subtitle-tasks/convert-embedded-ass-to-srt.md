@@ -60,7 +60,7 @@ A run that reads the library database needs the media information a library scan
 
 ### Track Languages to Convert
 
-It decides which videos the query finds and which ASS tracks are converted, from one list, so the two never disagree. `en` covers every English track, and `en-US` only US English.
+It decides which videos the query finds and which ASS tracks are converted, from one list, so the two never disagree. `en` covers every English track, and `en-US` only US English. Some releases tag English tracks `enm`, the code for Middle English, which `en` does not cover, so the default lists `enm` on its own.
 
 ### Convert Styled ASS Tracks
 

@@ -3442,6 +3442,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Cleaning"
@@ -4079,6 +4080,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Cleaning"
@@ -5670,9 +5672,10 @@
                     "key": "languages_to_keep",
                     "label": "Audio Languages to Keep",
                     "type": "tag-input",
-                    "description": "Every audio track tagged with another language is removed. en covers every English track, en-US covers only US English, and a blank list means the default of en and mul.",
+                    "description": "Every audio track tagged with another language is removed. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own. A blank list means the default of en, enm, and mul.",
                     "default": [
                         "en",
+                        "enm",
                         "mul"
                     ]
                 },
@@ -6830,6 +6833,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Fix Cleaning",
@@ -8256,6 +8260,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ]
                 },
@@ -8815,9 +8820,10 @@
                     "key": "languages",
                     "label": "Track Languages to Convert",
                     "type": "tag-input",
-                    "description": "Only subtitle tracks in these languages are converted. en covers every English track, and en-US only US English.",
+                    "description": "Only subtitle tracks in these languages are converted. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own.",
                     "default": [
-                        "en"
+                        "en",
+                        "enm"
                     ],
                     "heading": "Tracks"
                 },
@@ -8863,6 +8869,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Cleaning"
@@ -9446,7 +9453,7 @@
                     "key": "languages_to_keep",
                     "label": "Audio Languages to Keep",
                     "type": "tag-input",
-                    "description": "Every other tagged language is removed. en covers every English track, and original is the title's original language.",
+                    "description": "Every other tagged language is removed. en covers every English track, and original is the title's original language. Some releases tag English tracks enm, Middle English, which en does not cover, so list enm on its own to keep them.",
                     "default": [],
                     "heading": "Languages"
                 },
@@ -9898,9 +9905,10 @@
                     "key": "languages",
                     "label": "Track Languages to Convert",
                     "type": "tag-input",
-                    "description": "Only subtitle tracks in these languages are converted. en covers every English track, and en-US only US English.",
+                    "description": "Only subtitle tracks in these languages are converted. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own.",
                     "default": [
-                        "en"
+                        "en",
+                        "enm"
                     ],
                     "heading": "Tracks"
                 },
@@ -9953,6 +9961,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Cleaning"
@@ -10290,9 +10299,10 @@
                     "key": "languages_to_keep",
                     "label": "Subtitle Languages to Keep",
                     "type": "tag-input",
-                    "description": "Every subtitle track tagged with another language is removed. en covers every English track, and en-US only US English.",
+                    "description": "Every subtitle track tagged with another language is removed. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own.",
                     "default": [
                         "en",
+                        "enm",
                         "mul"
                     ]
                 },
@@ -15199,9 +15209,10 @@
                     "key": "languages",
                     "label": "Track Languages to Trim",
                     "type": "tag-input",
-                    "description": "Only subtitle tracks in these languages are trimmed. en covers every English track, and en-US only US English.",
+                    "description": "Only subtitle tracks in these languages are trimmed. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own.",
                     "default": [
-                        "en"
+                        "en",
+                        "enm"
                     ],
                     "heading": "Tracks"
                 },
@@ -16653,6 +16664,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Tracks"
@@ -17257,6 +17269,134 @@
             "requires_one_of": [],
             "skips": []
         },
+        "dc7f9e6d": {
+            "label": "Rename Title Folders from Template",
+            "description": "Series and movie folders that Sonarr or Radarr does not manage are renamed with the folder formats in the Naming Formats on the File Naming settings page.",
+            "notice": "The whole title folder moves, with every file in it, the files outside the current selection included.",
+            "category": "rename",
+            "labels": [
+                {
+                    "text": "Renames",
+                    "tone": "neutral",
+                    "title": "Changes file or folder names and leaves their contents as they are."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Rename/RenameTitleFoldersFromTemplate.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": []
+            },
+            "options": [
+                {
+                    "key": "rename_season_folders",
+                    "label": "Rename Season Folders",
+                    "type": "checkbox",
+                    "description": "Each numbered season folder in a series folder is renamed with the Season Folder Format too. A Specials folder keeps its name.",
+                    "default": false,
+                    "folded": true
+                },
+                {
+                    "key": "rename_kept",
+                    "label": "Rename Kept Folder Names",
+                    "type": "checkbox",
+                    "description": "Folders whose names you kept on purpose in Find Renamed Title Folders, and folders that Shorten Long Paths for Windows shortened, are renamed too.",
+                    "default": false,
+                    "folded": true
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "ask_connections_to_rescan",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit"
+            ],
+            "own_skips": [
+                {
+                    "reason": "{manager} manages this title, so Rename Title Folders to Match Media Manager renames its folder",
+                    "when": "A Sonarr or Radarr root folder holds the title, and Tabularr never moves the folder of a title a media manager manages, because the media manager would lose the title."
+                },
+                {
+                    "reason": "The folder name is kept on purpose",
+                    "when": "The folder still has the name you kept on purpose in Find Renamed Title Folders, and *Rename Kept Folder Names* is off."
+                },
+                {
+                    "reason": "Shorten Long Paths for Windows shortened the folder name, which is kept on purpose",
+                    "when": "The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, and *Rename Kept Folder Names* is off."
+                },
+                {
+                    "reason": "The file is not inside a title folder",
+                    "when": "The file sits directly in a library root, or outside every library, so it has no title folder to rename."
+                },
+                {
+                    "reason": "The title is not in the library",
+                    "when": "No file of the title has a library record, as when no library scan has found it yet, so the format has no title or year to fill in."
+                },
+                {
+                    "reason": "No folder format names this kind of title",
+                    "when": "The title is neither a series nor a movie, such as an album or a title in a library of other videos, which no folder format names."
+                },
+                {
+                    "reason": "The folder format gives this title no folder name",
+                    "when": "The folder format gives the folder no name a folder can have, as when it uses an episode number. The details say why."
+                },
+                {
+                    "reason": "The new folder name drops the ID a media server reads",
+                    "when": "The folder name holds an ID tag that a media server showing the library matches the title by, and the new name would not, so the server could match it to another work. The details say how to add the ID to the folder format."
+                },
+                {
+                    "reason": "The folder already has the name of its folder format",
+                    "when": "The title folder and its season folders already have the names the formats give."
+                }
+            ]
+        },
         "dca621c0": {
             "label": "Fix Subtitle Files",
             "description": "Subtitle timing, line breaks, SDH placement, and pacing are fixed.",
@@ -17328,6 +17468,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Cleaning"
@@ -18520,7 +18661,8 @@
                     "type": "tag-input",
                     "description": "Only tracks in these languages are extracted. Leave blank to extract all languages.",
                     "default": [
-                        "en"
+                        "en",
+                        "enm"
                     ],
                     "heading": "Tracks"
                 },
@@ -18618,6 +18760,7 @@
                     "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
                     "default": [
                         "en",
+                        "enm",
                         "und"
                     ],
                     "heading": "Cleaning"
@@ -19932,7 +20075,7 @@
         },
         "edf12298": {
             "label": "Rename from Template",
-            "description": "Each filename is rebuilt from a metadata template.",
+            "description": "Each filename is rebuilt from a template: the Naming Formats on the File Naming settings page, a Template Preset, or a template you type.",
             "notice": "",
             "category": "rename",
             "labels": [
@@ -19973,7 +20116,7 @@
                     "key": "preset_id",
                     "label": "Template Preset",
                     "type": "select",
-                    "description": "Each file uses this Template rename preset. Leave empty when Filename Template is set.",
+                    "description": "Each file is named with this Template rename preset. With no preset and no Filename Template, each file is named with the Naming Formats on the File Naming settings page.",
                     "default": "",
                     "names": [
                         "Filename Template"
@@ -19989,7 +20132,7 @@
                     "key": "template",
                     "label": "Filename Template",
                     "type": "text",
-                    "description": "Filenames use this Sonarr-style template when no Template Preset is set, such as {Series Title} - S{season:00}E{episode:00}.",
+                    "description": "Each file is named with this Sonarr-style template when no Template Preset is set, such as {Series Title} - S{season:00}E{episode:00}.",
                     "default": "",
                     "names": [
                         "Template Preset"
@@ -20024,6 +20167,14 @@
                             "label": "Fit Windows Paths"
                         }
                     ]
+                },
+                {
+                    "key": "rename_title_folders",
+                    "label": "Rename Title Folders",
+                    "type": "checkbox",
+                    "description": "Each title folder is renamed too, as Rename Title Folders from Template renames it. The whole folder moves with every file in it.",
+                    "default": false,
+                    "folded": true
                 }
             ],
             "run_options": [
@@ -20216,6 +20367,10 @@
                 {
                     "reason": "Each part of an episode in parts keeps its name",
                     "when": "A template rename meets one part of an episode split over several files, such as `pt1` and `pt2`, because no template token holds the part number and both parts would take one name."
+                },
+                {
+                    "reason": "No Naming Format names this kind of file",
+                    "when": "A rename by the Naming Formats meets a file that is not an episode or a movie, such as a music file or a file in a library of other videos, which no Naming Format names."
                 },
                 {
                     "reason": "This template includes a file path",

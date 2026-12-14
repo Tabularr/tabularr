@@ -212,6 +212,20 @@ final class SubtitleCleanerTest extends TestCase
         );
     }
 
+    /** A subtitle whose name claims Middle English is named so when a list without enm skips it. */
+    public function testAMiddleEnglishSubtitleOutsideTheListIsNamedMiddleEnglish(): void
+    {
+        $file = $this->subtitleFile('Show S01E01.enm.srt');
+
+        $result = $this->cleaner(dryRun: false)->cleanSubtitle($file, new SubtitleCleaningOptions(languages: ['en', 'und']));
+
+        self::assertTrue($result->isNoOp());
+        self::assertSame(
+            'Show S01E01.enm.srt: skipped, this subtitle is Middle English and its language is outside Subtitle Languages to Clean.',
+            $result->getMessage(),
+        );
+    }
+
     /** An extracted track carries its language in the temp name, and is judged by it. */
     public function testAForeignExtractedTrackIsSkipped(): void
     {

@@ -64,7 +64,7 @@ use App\Tasks\TrackRemoval\TrackRemovalReport;
             'type'        => 'tag-input',
             'suggest'     => ValueCatalog::SubtitleLanguage,
             'label'       => 'Subtitle Languages to Keep',
-            'description' => 'Every subtitle track tagged with another language is removed. en covers every English track, and en-US only US English.',
+            'description' => 'Every subtitle track tagged with another language is removed. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own.',
         ],
         [
             'key'         => 'keep_forced',
@@ -100,7 +100,7 @@ class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
      *
      * @var list<string>
      */
-    public const array DEFAULT_LANGUAGES_TO_KEEP = ['en', 'mul'];
+    public const array DEFAULT_LANGUAGES_TO_KEEP = ['en', 'enm', 'mul'];
 
     public const bool DEFAULT_KEEP_FORCED = false;
 

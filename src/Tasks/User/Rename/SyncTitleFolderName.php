@@ -131,6 +131,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor
         private readonly RemoteRenameWait $remoteRenameWait,
         private readonly MediaTitleFolderChoiceRepository $keeps,
         private readonly TaskRunOptions $taskRunOptions,
+        private readonly TitleFolderFileUse $fileUse,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->presenter = $presenter;
@@ -190,6 +191,17 @@ class SyncTitleFolderName extends AbstractBatchProcessor
         if ($keep !== null) {
             $this->setOutcomes($batch, ProcessOutcome::unchanged($keep->isShortened() ? TaskSkip::of(self::SHORTENED) : TaskSkip::of(self::KEPT)), $titlePath);
             return;
+        }
+
+        // The media manager moves every file of the folder, so each is checked for use before it
+        // is asked, the files outside the run's selection included, and one in use defers the title.
+        if ($this->runOptions->isCheckFileUse()) {
+            $inUse = $this->fileUse->firstInUse($titlePath);
+            if ($inUse !== null) {
+                $this->logger->info('Deferred the title folder ' . LogText::path($titlePath) . ': ' . TitleFolderFileUse::sentence($inUse['path'], $inUse['verdict']), LogCategory::forClass(self::class));
+                $this->setOutcomes($batch, TitleFolderFileUse::deferral($inUse['path'], $inUse['verdict']), $titlePath);
+                return;
+            }
         }
 
         $this->logger->debug('beforeBatch: titlePath=' . LogText::path($titlePath) . ' files=' . count($itemsForTitle), LogCategory::forClass(self::class));

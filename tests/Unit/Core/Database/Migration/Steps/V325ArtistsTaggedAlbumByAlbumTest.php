@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V324ArtistsTaggedAlbumByAlbum;
+use App\Core\Database\Migration\Steps\V325ArtistsTaggedAlbumByAlbum;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LoggerInterface;
@@ -17,9 +17,9 @@ use Tests\Support\AssertsResults;
  * with its link and says whether the tag was Lidarr's own, and an index over the albums of one
  * Lidarr artist, and a second run adds nothing.
  *
- * The parent tables are the v323 shapes the step meets, reduced to the columns it touches.
+ * The parent tables are the v324 shapes the step meets, reduced to the columns it touches.
  */
-final class V324ArtistsTaggedAlbumByAlbumTest extends TestCase
+final class V325ArtistsTaggedAlbumByAlbumTest extends TestCase
 {
     use AssertsResults;
 
@@ -43,8 +43,8 @@ SQL));
 
     public function testTheTableStartsEmptyWithTheArtistIndexAndASecondRunAddsNothing(): void
     {
-        $step = new V324ArtistsTaggedAlbumByAlbum();
-        self::assertSame(324, $step->targetVersion());
+        $step = new V325ArtistsTaggedAlbumByAlbum();
+        self::assertSame(325, $step->targetVersion());
 
         $this->apply();
         $this->apply();
@@ -77,6 +77,6 @@ SQL));
         $main->method('getDb')->willReturn($this->db);
         $logger = self::createStub(LoggerInterface::class);
 
-        self::assertSucceeded((new V324ArtistsTaggedAlbumByAlbum())->apply($this->db, new SchemaDdlOperations($main, $logger), $logger));
+        self::assertSucceeded((new V325ArtistsTaggedAlbumByAlbum())->apply($this->db, new SchemaDdlOperations($main, $logger), $logger));
     }
 }

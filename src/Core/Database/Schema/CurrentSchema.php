@@ -1552,7 +1552,7 @@ final class CurrentSchema
         }
         // The answer a person gave for a file Sonarr manages, set aside. See V322SetAsideEpisodeAnswers.
         $this->ddl->addColumnIfMissing('metadataprovider_entry_matches', 'set_aside_answer_json', self::SET_ASIDE_ANSWER);
-        // The artists whose albums a media server tags one by one, and the albums of one artist. See V324ArtistsTaggedAlbumByAlbum.
+        // The artists whose albums a media server tags one by one, and the albums of one artist. See V325ArtistsTaggedAlbumByAlbum.
         $this->db->exec(self::SPLIT_ARTISTS_DDL);
         $this->db->exec(self::MEDIAMANAGER_TITLES_ARTIST_INDEX);
     }
@@ -3147,7 +3147,7 @@ SQL;
      * `mediamanager_titles.artist_remote_id` stores it. `from_lidarr` is 1 when Lidarr's pull had
      * given the tag to the artist's albums before the row was made, so the tag is the artist's own in
      * Lidarr, and the albums that no media server link of the tag has keep it from Lidarr. See
-     * V324ArtistsTaggedAlbumByAlbum.
+     * V325ArtistsTaggedAlbumByAlbum.
      */
     public const string SPLIT_ARTISTS_DDL = <<<'SQL'
 CREATE TABLE IF NOT EXISTS tag_mapping_split_artists (
