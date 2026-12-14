@@ -194,8 +194,9 @@ final class EditDryRunOptions
      * scan found gone, or one deleted since that no scan has seen yet, counts as gone. A path the
      * library holds no live file at is a folder while the folder exists, and a file outside the
      * library while that file does. A path whose drive or share gave no answer is neither there nor
-     * gone. A path the library holds or recorded as a file counts as a file, and any other as a
-     * folder.
+     * gone. A path the library holds or recorded as a file counts as a file, and any other in the
+     * folder counts, which the dialog's lines name as files and folders, because it may have been
+     * either.
      *
      * @return Result<array{targets: list<array{type: string, path: string, id?: int}>, gone_files: int, gone_folders: int, silent_files: int, silent_folders: int}>
      */
@@ -234,6 +235,8 @@ final class EditDryRunOptions
                 $gone[] = $path;
             }
         }
+        // A path the library never held is counted with the folders, which the sentences name as
+        // "files and folders", because it may have been either.
         $goneFiles = 0;
         $silentFiles = count(array_filter($silent, static fn(string $path): bool => isset($ids[$path])));
         $unknown = array_values(array_merge($gone, array_filter($silent, static fn(string $path): bool => !isset($ids[$path]))));
@@ -335,26 +338,32 @@ final class EditDryRunOptions
         return $job->targetSummary !== null && $job->targetSummary !== '' ? $job->targetSummary : TaskRunScope::EVERY_LIBRARY;
     }
 
-    /** Says how many of the dry run's files and folders no longer exist. */
+    /**
+     * Says how many of the dry run's files and folders no longer exist. Only a path the library
+     * held is known to have been a file, and a gone path it never held may have been either, such
+     * as the subtitle file a Bazarr trigger named, so the sentence names files alone only when
+     * every path was a file the library held.
+     */
     private static function goneSentence(int $files, int $folders): string
     {
-        $parts = array_filter([
-            $files > 0 ? CountFormatter::withNoun($files, 'file', 'files') : '',
-            $folders > 0 ? CountFormatter::withNoun($folders, 'folder', 'folders') : '',
-        ], static fn(string $part): bool => $part !== '');
-
-        return implode(' and ', $parts) . ' of the dry run no longer ' . ($files + $folders === 1 ? 'exists' : 'exist') . ', so this run leaves ' . ($files + $folders === 1 ? 'it' : 'them') . ' out.';
+        return self::countOf($files, $folders) . ' no longer ' . ($files + $folders === 1 ? 'exists' : 'exist') . ', so this run leaves ' . ($files + $folders === 1 ? 'it' : 'them') . ' out.';
     }
 
     /** Says how many of the dry run's files and folders are on a drive or share that did not answer. */
     private static function silentSentence(int $files, int $folders): string
     {
-        $parts = array_filter([
-            $files > 0 ? CountFormatter::withNoun($files, 'file', 'files') : '',
-            $folders > 0 ? CountFormatter::withNoun($folders, 'folder', 'folders') : '',
-        ], static fn(string $part): bool => $part !== '');
+        return self::countOf($files, $folders) . ' ' . ($files + $folders === 1 ? 'is' : 'are') . ' on a drive or network share that did not answer, so this run leaves ' . ($files + $folders === 1 ? 'it' : 'them') . ' out.';
+    }
 
-        return implode(' and ', $parts) . ' of the dry run ' . ($files + $folders === 1 ? 'is' : 'are') . ' on a drive or network share that did not answer, so this run leaves ' . ($files + $folders === 1 ? 'it' : 'them') . ' out.';
+    /**
+     * The subject of {@see goneSentence()} and {@see silentSentence()}: `$files` paths the library
+     * held as files, and `$others` that may have been files or folders.
+     */
+    private static function countOf(int $files, int $others): string
+    {
+        return $others === 0
+            ? CountFormatter::withNoun($files, 'file', 'files') . ' of the dry run'
+            : CountFormatter::format($files + $others) . ' of the dry run\'s files and folders';
     }
 
     /**

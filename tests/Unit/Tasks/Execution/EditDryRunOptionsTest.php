@@ -140,7 +140,7 @@ final class EditDryRunOptionsTest extends TestCase
             ['type' => 'file', 'path' => $outsideFile],
         ], $form['targets']);
         self::assertSame('', $form['scope']);
-        self::assertSame([['message' => '2 files and 1 folder of the dry run no longer exist, so this run leaves them out.', 'type' => 'warning']], $form['notices']);
+        self::assertSame([['message' => '3 of the dry run\'s files and folders no longer exist, so this run leaves them out.', 'type' => 'warning']], $form['notices']);
 
         self::assertSucceeded($this->service($job)->launch(7, [], [], false));
         self::assertSame([$libraryFile, $folder, $outsideFile], $this->lastLaunch()['target_paths']);
@@ -160,6 +160,23 @@ final class EditDryRunOptionsTest extends TestCase
 
         $form = self::assertSucceeded($this->service($this->job(['target_paths_json' => json_encode([$kept, $one, $this->root . '/b.mkv'])]))->form(7));
         self::assertSame('2 files of the dry run no longer exist, so this run leaves them out.', $form['notices'][0]['message']);
+    }
+
+    /**
+     * A gone path the library never held, such as the subtitle file a Bazarr trigger named, may
+     * have been a file or a folder, so the line names neither alone rather than call a file a
+     * folder.
+     */
+    public function testAGonePathTheLibraryNeverHeldIsNotCalledAFolder(): void
+    {
+        $kept = $this->root . '/kept.mkv';
+        file_put_contents($kept, 'x');
+        $this->libraryFiles = [$kept => 3];
+        $job = $this->job(['target_paths_json' => json_encode([$kept, $this->root . '/Show - S01E01.en.srt'])]);
+
+        $form = self::assertSucceeded($this->service($job)->form(7));
+
+        self::assertSame([['message' => '1 of the dry run\'s files and folders no longer exists, so this run leaves it out.', 'type' => 'warning']], $form['notices']);
     }
 
     /** A dry run none of whose files and folders still exists says so, and its edited run refuses. */
@@ -197,7 +214,7 @@ final class EditDryRunOptionsTest extends TestCase
         self::assertSame([['type' => 'file', 'path' => $kept, 'id' => 3]], $form['targets']);
         self::assertSame([
             ['message' => '1 file of the dry run no longer exists, so this run leaves it out.', 'type' => 'warning'],
-            ['message' => '1 file and 1 folder of the dry run are on a drive or network share that did not answer, so this run leaves them out.', 'type' => 'warning'],
+            ['message' => '2 of the dry run\'s files and folders are on a drive or network share that did not answer, so this run leaves them out.', 'type' => 'warning'],
         ], $form['notices']);
 
         self::assertSucceeded($this->service($job)->launch(7, [], [], false));
