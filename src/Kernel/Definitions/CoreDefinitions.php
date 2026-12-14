@@ -431,10 +431,11 @@ final class CoreDefinitions
             },
             // A file under the runtime dir keyed to the server's launch, which the runner and every
             // successor name alike, so a recycle keeps the first start and a restart begins again.
-            RunnerStartupWait::class => factory(static fn(): RunnerStartupWait => new RunnerStartupWait(
+            RunnerStartupWait::class => factory(static fn(Container $container): RunnerStartupWait => new RunnerStartupWait(
                 AppDataRoot::runtimeDir() . '/' . RunnerStartupWait::FILE_NAME,
                 \App\Core\Process\ServerProcess::launchKey(),
                 static fn(): int => time(),
+                self::resolve($container, MonotonicClock::class),
             )),
             BackgroundLauncher::class   => autowire(),
             BackgroundSupervisor::class => autowire(),

@@ -1412,6 +1412,11 @@ before its first pass. A runner that recycles, or one the server starts again af
 names the same launch and finds the start on file, so the wait does not begin again, and a
 restart of the server is a new launch, which waits again. A process of the launch whose runner
 has not started, as `bin/migrate.php` before it starts the runner, reads the whole wait from now.
+The wait is measured on the system's monotonic clock, `hrtime()`, which every process of the
+machine reads alike and which a change of the time of day does not move, so a clock set back
+never holds a run past the wait and a clock set forward, as when a machine without a
+battery-backed clock learns the time after it booted, never ends it early. A start on file that
+lies ahead of that clock was written before the machine last started, so it is not this launch's.
 
 A background runner duty that starts a task when a start or an update left it work launches
 through `AfterStartupLauncher`, which is how a duty joins the wait. While the wait lasts, the
@@ -1430,7 +1435,7 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 | `WatchPutBackDuty` | Restore Watch History After Renames | No, it finishes a person's rename that a stop left, on the files it renamed |
 | `OwedTrashRecordDuty` | Record Trash Moves | No, it reads only the database and records the moves of a stopped run |
 | `ConnectionDataClearDuty` | Clear Connection Data | No, it finishes a person's removal of a connection, whose data the pages show until it ends |
-| `FinishMediaServerReadsDuty` | Finish Media Server Reads | No, its reads fall due at times a person's Set Episode Order set |
+| `FinishMediaServerReadsDuty` | Finish Media Server Reads | Yes for a run of files alone, because the files a scan left waiting can be most of a library after its first scan and a restart finds every read that fell due while Tabularr was down; no for a series read, which falls due at the time a person's Set Episode Order set |
 | `SchedulingDuty` | A schedule's task | A missed schedule waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour, and one due after the start runs on time |
 | `ScanFeedFollowUpDuty` | Get Recent Changes from Managers and Servers | No, it follows a scan within minutes and reads only the feeds |
 | `RefusedShareScanDuty` | A library scan of the folders a share kept from a scan | No, it follows a share that answers again |

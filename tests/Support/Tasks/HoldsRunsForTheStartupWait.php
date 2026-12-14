@@ -10,6 +10,7 @@ use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\MockObject\Stub;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -35,14 +36,22 @@ trait HoldsRunsForTheStartupWait
 
     private const int RUNNER_FIRST_START = 1_800_000_000;
 
+    /** The runner's first start on the monotonic clock. */
+    private const float RUNNER_FIRST_START_CLOCK = 5_000.0;
+
     /** A launcher whose startup wait counts from the runner's first start of this test. */
     private function afterStartupLauncher(TaskHandler $handler, ?TaskQueueRepository $queue = null): AfterStartupLauncher
     {
         if ($this->runnerStartFile === null) {
             $this->runnerStartFile = $this->createTemporaryDirectory('runner-start') . '/' . RunnerStartupWait::FILE_NAME;
-            file_put_contents($this->runnerStartFile, json_encode(['launch' => 'test-launch', 'started_at' => self::RUNNER_FIRST_START]));
+            file_put_contents($this->runnerStartFile, json_encode(['launch' => 'test-launch', 'started_clock' => self::RUNNER_FIRST_START_CLOCK, 'started_at' => self::RUNNER_FIRST_START]));
         }
-        $wait = new RunnerStartupWait($this->runnerStartFile, 'test-launch', fn(): int => self::RUNNER_FIRST_START + $this->sinceRunnerStart);
+        $wait = new RunnerStartupWait(
+            $this->runnerStartFile,
+            'test-launch',
+            fn(): int => self::RUNNER_FIRST_START + $this->sinceRunnerStart,
+            new SettableMonotonicClock(self::RUNNER_FIRST_START_CLOCK + $this->sinceRunnerStart),
+        );
 
         return new AfterStartupLauncher(
             $wait,

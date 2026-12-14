@@ -234,11 +234,11 @@ class BackgroundRunner
         ), LogCategory::forClass(self::class));
 
         // The startup wait counts from the first runner of the launch, so a successor keeps it.
-        $firstStart = $this->startupWait?->begin();
-        if ($firstStart !== null) {
+        $waitEnds = $this->startupWait?->begin();
+        if ($waitEnds !== null) {
             $this->logger->debug(sprintf(
                 'The tasks Tabularr starts by itself wait until %s UTC, %d seconds after the background runner first started.',
-                DbClock::fromTimestamp($firstStart + SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS),
+                DbClock::fromTimestamp($waitEnds),
                 SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS,
             ), LogCategory::forClass(self::class));
         }

@@ -435,7 +435,8 @@ final class BackgroundRunnerTest extends TestCase
     {
         $path = $this->createTemporaryDirectory('runner-start') . '/' . \App\Core\Background\RunnerStartupWait::FILE_NAME;
         $now = 1_800_000_000;
-        $wait = new \App\Core\Background\RunnerStartupWait($path, 'launch-a', static fn(): int => $now);
+        $clock = new \Tests\Support\Clock\SettableMonotonicClock();
+        $wait = new \App\Core\Background\RunnerStartupWait($path, 'launch-a', static fn(): int => $now, $clock);
         $this->leases->method('claim')->willReturn(Result::successWithBool(true));
         $this->leases->method('release')->willReturn(Result::success());
         $this->launcher->method('launch')->willReturn(Result::success());
@@ -448,7 +449,10 @@ final class BackgroundRunnerTest extends TestCase
 
         self::assertSame(0, $this->makeRunner([$probe, $recycle], startupWait: $wait)->run());
         self::assertSame(\App\Config\SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS, $askedDuringTheFirstPass);
-        self::assertSame($now, (new \App\Core\Background\RunnerStartupWait($path, 'launch-a', static fn(): int => $now + 60))->begin(), 'The start is on file for the successor.');
+        $clock->advance(60);
+        $successor = new \App\Core\Background\RunnerStartupWait($path, 'launch-a', static fn(): int => $now + 60, $clock);
+        $successor->begin();
+        self::assertSame(\App\Config\SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60, $successor->secondsLeft(), 'The start is on file for the successor.');
     }
 
     /**

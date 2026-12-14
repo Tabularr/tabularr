@@ -256,7 +256,7 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
                 return Result::successWithArray(['job_id' => 7]);
             },
         );
-        $runnerStart = new RunnerStartupWait($this->createTemporaryDirectory('runner-start') . '/' . RunnerStartupWait::FILE_NAME, 'this-launch', static fn(): int => time());
+        $runnerStart = new RunnerStartupWait($this->createTemporaryDirectory('runner-start') . '/' . RunnerStartupWait::FILE_NAME, 'this-launch', static fn(): int => time(), new \Tests\Support\Clock\SettableMonotonicClock());
         $afterStartup = new AfterStartupLauncher($runnerStart, $handler, self::createStub(TaskQueueRepository::class));
         $launcher = new CompressUpdateBackupsLauncher($this->compression(), $this->config(), $afterStartup, new TaskRegistry(), new ResultHandler(self::createStub(LoggerInterface::class)));
         $queued = $launcher->queueAfterUpdate();
