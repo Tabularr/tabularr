@@ -5807,6 +5807,18 @@ final class SettingsRegistry
     public const int SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS = 3600;
 
     /**
+     * How long a task that Tabularr queues by itself as it starts waits before it runs, in seconds.
+     *
+     * The person who started Tabularr, or who waited on the update page, opens its pages next, so
+     * work that reads the whole disk, as compressing a backup of several gigabytes does, waits
+     * until the pages have loaded and the person has looked around, the way Windows starts its
+     * secondary programs a while after sign-in. Five minutes is long enough for that and short
+     * enough that the work is done the same hour. The wait is kept on the run's row, so a restart
+     * keeps it, and a person who starts the task from Run Task is never held by it.
+     */
+    public const int TASK_AFTER_STARTUP_DELAY_SECONDS = 300;
+
+    /**
      * The same wait in whole minutes, the number Settings → Tasks prints. A view echoes it as a
      * constant, so the settings search and the website's names file read the number too.
      */

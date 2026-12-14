@@ -413,9 +413,11 @@ explain, and `php -S` would hang the first request instead.
    request still gets one.
 5. Before it starts the runner, `bin/migrate.php` queues Compress Update Backups through
    `CompressUpdateBackupsLauncher` when a backup from before the update waits uncompressed and
-   `backups.compress` is on. The runner's first pass drains the queue at once, so the
-   compression runs as a task the Tasks page shows, and `bin/migrate.php` itself ends once the
-   runner has started.
+   `backups.compress` is on. The run waits `SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS`
+   on its `jobs` row, so the person back from the update page meets a calm Tabularr, and the
+   runner's scheduling duty starts it once that wait ends. The compression runs as a task the
+   Tasks page shows, which lists the waiting run with the time it starts, and `bin/migrate.php`
+   itself ends once the runner has started.
 
 A CLI process runs `migrate()` itself. `MigrationLock`, a reentrant `flock()` on a file under
 the runtime directory, lets one process at a time apply steps. The operating system releases

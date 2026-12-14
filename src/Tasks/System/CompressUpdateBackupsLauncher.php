@@ -6,6 +6,7 @@ namespace App\Tasks\System;
 
 use App\Backup\PreUpdateBackupCompression;
 use App\Config\Config;
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -18,12 +19,13 @@ use App\Tasks\Execution\TaskRegistry;
  * in the backup folder to be compressed.
  *
  * `bin/migrate.php` calls it after the last schema step and before it starts the Background
- * runner, whose first pass starts every queued run at once, so the compression runs as a task a
- * person sees on the Tasks page rather than as work in the process that migrated. The launch is
- * deferred, because that process has no page waiting for the run, and the runner's start is what
- * drains the queue. Nothing is queued while `backups.compress` is off, because the setting keeps
- * every backup uncompressed, and nothing while no copy waits, so an update that made no backup
- * leaves no empty run in the history.
+ * runner, so the compression runs as a task a person sees on the Tasks page rather than as work in
+ * the process that migrated. The run waits {@see SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS}
+ * on its row, because the person who waited on the update page opens Tabularr's pages next, and
+ * compressing a copy of the whole database reads the disk for minutes. The runner's scheduling
+ * duty starts it once the wait ends, and the wait survives a restart. Nothing is queued while
+ * `backups.compress` is off, because the setting keeps every backup uncompressed, and nothing
+ * while no copy waits, so an update that made no backup leaves no empty run in the history.
  */
 final class CompressUpdateBackupsLauncher
 {
@@ -46,15 +48,15 @@ final class CompressUpdateBackupsLauncher
             return Result::successWithBool(false, 'No backup from before an update waits to be compressed.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        $launched = $this->taskHandler->launchDeferred([
+        $launched = $this->taskHandler->launchDelayed([
             'task_key'       => $this->taskRegistry->keyFor(CompressUpdateBackupsSystemTask::class),
             'trigger_source' => 'auto',
-        ])->log($this->resultHandler, __METHOD__);
+        ], SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS)->log($this->resultHandler, __METHOD__);
         if ($launched->isFailureOrNoOp()) {
             return $launched;
         }
 
-        return Result::successWithBool(true, 'Compress Update Backups queued after the update.', LogLevel::Info)
+        return Result::successWithBool(true, 'Compress Update Backups queued after the update, to start once the startup wait ends.', LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

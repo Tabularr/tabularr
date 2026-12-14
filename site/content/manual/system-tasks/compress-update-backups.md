@@ -14,11 +14,11 @@ help:
 
 ## When to use it
 
-Tabularr starts it by itself after an update that changed the database, so you never need to start it. Start it from *Run Task* when you stopped a run before it finished and want the backup compressed before the next update does it.
+Tabularr starts it by itself five minutes after an update that changed the database, so you never need to start it. Start it from *Run Task* when you stopped a run before it finished and want the backup compressed before the next update does it.
 
 ## What it does
 
-Before an update changes the database, Tabularr saves a copy of it in the backup folder, so you can go back to the version you had. Compressing a large database takes minutes, so the update leaves the copy uncompressed and serves its pages again at once. This task compresses the copy afterwards, while you already use Tabularr, and the {page:Tasks} shows how far it is.
+Before an update changes the database, Tabularr saves a copy of it in the backup folder, so you can go back to the version you had. Compressing a large database takes minutes, so the update leaves the copy uncompressed and serves its pages again at once. This task compresses the copy five minutes after the update, so the pages you open first are not slowed by it, and the {page:Tasks} shows when it starts and then how far it is. A run you start from *Run Task* starts at once.
 
 ## How it works
 

@@ -35,9 +35,11 @@ require_once __DIR__ . '/_cli_bootstrap.php';
  * may reshape, and a server that receives no request would otherwise start none.
  *
  * The backup the update made before its first step is compressed by the Compress Update Backups
- * task, which this script queues before it starts the runner, because the runner's first pass
- * starts every queued run. This script compresses nothing itself, so it ends once the runner has
- * started, and no work runs after the update page that the Tasks page does not show.
+ * task, which this script queues before it starts the runner, to start once
+ * `SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS` have passed, so the person who waited on
+ * the update page meets a calm Tabularr. The runner starts the run when that wait ends. This
+ * script compresses nothing itself, so it ends once the runner has started, and no work runs
+ * after the update page that the Tasks page does not show.
  */
 
 $lock = MigrationLock::atDefaultPath();
@@ -92,7 +94,7 @@ try {
         /** @var ResultHandler $resultHandler */
         $resultHandler = $container->get(ResultHandler::class);
         // The backup taken before the first step was copied and checked then, and its compression
-        // is queued now, so the runner started below picks it up on its first pass.
+        // is queued now, to start once the startup wait ends, which the runner started below sees.
         /** @var CompressUpdateBackupsLauncher $compression */
         $compression = $container->get(CompressUpdateBackupsLauncher::class);
         $compression->queueAfterUpdate()->log($resultHandler, 'migrate');

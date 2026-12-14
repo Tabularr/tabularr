@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Tests\Integration\Tasks\System;
 
 use App\Backup\Recovery\PreUpdateBackupName;
+use App\Config\SettingsRegistry;
 use App\Core\Database\SqliteConnection;
 use App\Core\Process\ProcessEnvironment;
 use App\Core\Process\ProcessSwitch;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\GzipFile;
 use App\Tasks\System\CompressUpdateBackupsSystemTask;
 use PHPUnit\Framework\TestCase;
@@ -59,6 +61,28 @@ final class MigrateQueuesCompressUpdateBackupsTest extends TestCase
         self::assertFileExists($copy, 'The backup stays as the update left it.');
         self::assertFileDoesNotExist($copy . GzipFile::SUFFIX, 'migrate.php compressed the backup itself.');
         self::assertSame([['queued', 'auto']], $this->compressionRuns(), 'One queued run of Compress Update Backups.');
+    }
+
+    /**
+     * The run waits the startup delay, so a person who comes back from the update page meets a
+     * calm Tabularr, and the wait is on the run's row, so a restart keeps it.
+     */
+    public function testTheQueuedRunWaitsTheStartupDelay(): void
+    {
+        $this->waitingCopy('20261214_185704');
+
+        $before = time();
+        [$exitCode, $output] = $this->migrate();
+        $after = time();
+
+        self::assertSame(0, $exitCode, $output);
+        $db = new SqliteConnection($this->root . '/db/tabularr.db');
+        $notBefore = Cast::toString($db->querySingle(sprintf("SELECT not_before FROM jobs WHERE task_key = '%s'", TaskKeys::of(CompressUpdateBackupsSystemTask::class))));
+        $db->close();
+        $startsAt = DbClock::parse($notBefore);
+        self::assertNotNull($startsAt, 'The queued run starts at once: ' . $notBefore);
+        self::assertGreaterThanOrEqual($before + SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS, $startsAt);
+        self::assertLessThanOrEqual($after + SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS, $startsAt);
     }
 
     public function testASecondRunWhileTheFirstStillWaitsQueuesNoSecondRun(): void

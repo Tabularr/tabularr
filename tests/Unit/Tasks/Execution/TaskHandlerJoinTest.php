@@ -36,6 +36,7 @@ use App\Tasks\Execution\TaskWorkerLauncher;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
+use App\Tasks\System\CompressUpdateBackupsSystemTask;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
@@ -187,6 +188,21 @@ final class TaskHandlerJoinTest extends TestCase
         self::assertNotSame($first, $late);
         self::assertSame($late, $this->launchAfterTheWait());
         self::assertSame(2, $this->db->querySingle('SELECT COUNT(*) FROM jobs'));
+    }
+
+    /**
+     * A person who starts a task is never held by a start Tabularr delayed by itself, as the run
+     * an update queues for after the startup wait, so their launch queues a job of its own.
+     */
+    public function testAPersonsLaunchNeverJoinsAJobThatWaits(): void
+    {
+        $input = ['task_key' => TaskKeys::of(CompressUpdateBackupsSystemTask::class), 'trigger_source' => 'auto'];
+        $waiting = self::jobIdOf($this->handler->launchDelayed($input, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS));
+
+        $person = self::jobIdOf($this->handler->launch(['trigger_source' => 'manual'] + $input));
+
+        self::assertNotSame($waiting, $person, 'The person\'s run joined the run that waits.');
+        self::assertSame('', Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $person)));
     }
 
     /** A caller that wrote the file again vouches for what it wrote, so the job it joins does too. */
