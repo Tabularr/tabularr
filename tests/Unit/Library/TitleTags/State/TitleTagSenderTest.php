@@ -139,8 +139,10 @@ final class TitleTagSenderTest extends TitleTagStorageTest
 
         self::assertSame(
             [[1, 10, null, 0], [1, 11, null, 0], [1, 12, 'waiting', 1], [2, 11, null, 0]],
-            array_map(static fn(array $row): array => [(int) $row['mapping_id'], (int) $row['media_title_id'], $row['send_state'], (int) $row['attempts'] > 0 ? 1 : 0],
-                $this->rows('SELECT mapping_id, media_title_id, send_state, attempts FROM tag_mapping_titles ORDER BY mapping_id, media_title_id')),
+            array_map(
+                static fn(array $row): array => [(int) $row['mapping_id'], (int) $row['media_title_id'], $row['send_state'], (int) $row['attempts'] > 0 ? 1 : 0],
+                $this->rows('SELECT mapping_id, media_title_id, send_state, attempts FROM tag_mapping_titles ORDER BY mapping_id, media_title_id'),
+            ),
         );
     }
 
@@ -288,8 +290,10 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         self::assertSame([['rk-10', 'rk-11']], $this->gateway->readBacks);
         self::assertSame(
             [[10, 1, null], [11, 0, 'sent']],
-            array_map(static fn(array $row): array => [(int) $row['media_title_id'], (int) $row['confirmed'], $row['send_state']],
-                $this->rows('SELECT media_title_id, confirmed, send_state FROM tag_mapping_titles WHERE mapping_id = 3 ORDER BY media_title_id')),
+            array_map(
+                static fn(array $row): array => [(int) $row['media_title_id'], (int) $row['confirmed'], $row['send_state']],
+                $this->rows('SELECT media_title_id, confirmed, send_state FROM tag_mapping_titles WHERE mapping_id = 3 ORDER BY media_title_id'),
+            ),
         );
         self::assertSame([['media_title_id' => 10], ['media_title_id' => 11]], $this->rows('SELECT media_title_id FROM media_title_tags WHERE tag_id = 1 ORDER BY media_title_id'));
     }
