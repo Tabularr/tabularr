@@ -56,7 +56,7 @@ final class SubtitlePreviewControllerTest extends TestCase
         self::assertStringContainsString('00:00:01,000', $html);
         self::assertStringContainsString('1.5s', $html);
         self::assertStringContainsString('&amp;download=1', $html);
-        self::assertStringContainsString('0:00:01 to 0:00:04 of 0:00:10', $html);
+        self::assertStringContainsString('0:01 to 0:04 of 0:10', $html);
         self::assertStringNotContainsString('data-mercure-url', $html);
         self::assertStringNotContainsString('is-collapsed', $html);
     }
