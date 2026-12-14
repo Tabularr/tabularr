@@ -15,7 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 
 /**
- * v329 to v330: Tabularr merges a title whose folder moved by itself, a person can split a merge
+ * v330 to v331: Tabularr merges a title whose folder moved by itself, a person can split a merge
  * apart, and every change to a title is written to its Title History. See docs/MEDIA_IDENTITY.md
  * "A title whose folder moved merges by itself" and "Title History".
  *
@@ -31,14 +31,14 @@ use App\Core\Utils\CountFormatter;
  * One transaction covers it, so a failure changes nothing, and a second run finds every table and
  * column and copies nothing again.
  */
-final class V330TitleMergeAndHistory implements MigrationStep
+final class V331TitleMergeAndHistory implements MigrationStep
 {
     /** The task key Keep as One Title ran under, copied from the task registry when the step shipped. */
     private const string KEEP_AS_ONE_TITLE_KEY = '7c4ee5d0';
 
     public function targetVersion(): int
     {
-        return 330;
+        return 331;
     }
 
     public function describe(): string

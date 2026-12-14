@@ -4,25 +4,25 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
-use App\Core\Database\Migration\Steps\V330TitleMergeAndHistory;
+use App\Core\Database\Migration\Steps\V331TitleMergeAndHistory;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Utils\RowCast;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V330TitleMergeAndHistory.php
+ * Mirrors: src/Core/Database/Migration/Steps/V331TitleMergeAndHistory.php
  *
- * V330 gives a database of V329 the merged column of the titles, the Title History with its
+ * V331 gives a database of V330 the merged column of the titles, the Title History with its
  * triggers, and the pairs kept apart, as a fresh database has them. It keeps each pair a person
  * kept apart with Keep Both, drops the moved title pairs and their count, and cancels a queued
  * Keep as One Title. A second run changes nothing.
  */
-final class V330TitleMergeAndHistoryTest extends LibraryMutationDatabaseTest
+final class V331TitleMergeAndHistoryTest extends LibraryMutationDatabaseTest
 {
     public function testTheStepKeepsThePairsKeptApartAndBuildsTheHistory(): void
     {
-        $this->becomeV329();
+        $this->becomeV330();
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES
                      (1, 'A', '/m/old/A', 'movie', 'now', 'now'), (2, 'A', '/m/new/A', 'movie', 'now', 'now'),
                      (3, 'B', '/m/old/B', 'movie', 'now', 'now'), (4, 'B', '/m/new/B', 'movie', 'now', 'now')");
@@ -31,8 +31,8 @@ final class V330TitleMergeAndHistoryTest extends LibraryMutationDatabaseTest
                      (1, 1, 2, 'now', NULL, 0, 1), (2, 3, 4, 'now', '2026-12-01 00:00:00', 0, 0)");
         $this->exec("INSERT INTO jobs (id, task_key, status, created_at) VALUES (1, '7c4ee5d0', 'queued', 'now'), (2, '7c4ee5d0', 'completed', 'now')");
 
-        $step = new V330TitleMergeAndHistory();
-        self::assertSame(330, $step->targetVersion());
+        $step = new V331TitleMergeAndHistory();
+        self::assertSame(331, $step->targetVersion());
         foreach ([1, 2] as $run) {
             self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess(), 'Run ' . $run);
             self::assertSame(['3:4:2026-12-01 00:00:00'], $this->column("SELECT media_title_id || ':' || other_media_title_id || ':' || kept_apart_at FROM media_title_kept_apart"), 'Run ' . $run);
@@ -46,8 +46,8 @@ final class V330TitleMergeAndHistoryTest extends LibraryMutationDatabaseTest
         self::assertSame(['2:1:/m/new/A'], $this->column("SELECT media_title_id || ':' || action || ':' || value FROM media_title_events"), 'The triggers record a folder change.');
     }
 
-    /** Takes V330's work away again and gives back the pairs table of V329. */
-    private function becomeV329(): void
+    /** Takes V331's work away again and gives back the pairs table of V330. */
+    private function becomeV330(): void
     {
         foreach ($this->column("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'title_history_%'") as $trigger) {
             $this->exec('DROP TRIGGER ' . $trigger);

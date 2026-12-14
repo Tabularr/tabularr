@@ -109,7 +109,11 @@ The command line syncs `config.json`'s connections and libraries into the databa
 it checks or runs a task, as the web boot does. `CliTaskRunner` and `LibraryScanCliRunner`
 call `LibraryConfigSyncService::syncFromConfigIfNeeded()`, which does nothing when config.json
 has not changed since the last sync, so a data root the web app never opened still scans the
-libraries config.json names.
+libraries config.json names. A sync that runs bumps the caches built from config.json and the map
+from library path to connection, as a save of the connections does, and publishes
+`connections.changed`, so the running web workers and the background runner use a connection
+added to config.json by hand from their next request or pass, with no restart, and an open
+schedules list draws itself again.
 
 `TaskJobLifecycle::openCliJob()` creates a command-line run as running, with its own process as the
 worker and its start time, in the write that creates the row. A drain claims only queued runs, so it

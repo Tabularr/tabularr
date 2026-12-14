@@ -233,6 +233,22 @@ All notable changes to this project are documented here. The format follows
   Sync Title Tags also no longer takes the label for a new one when a label named after the
   number is left in Plex. On Automatic it made the label a second tag, and every title Tabularr
   then sent the first tag to got the second tag too, recorded as a change made in Plex.
+- **Connections — A connection added to config.json by hand is used without a restart.** Once
+  `bin/run.php` has read the edited file, the schedules that come due use the new connection, or
+  stop using one you turned off, and the Connections page of Settings and System Schedules show the
+  change, as they do after a save on the Connections page. An open System Schedules page shows it
+  without a reload.
+
+- **Library — The first start after config.json was edited by hand reads it into the database
+  once.** Two parts of the web server that started together each read the edited file, one just
+  after the other, so the start did that work twice and was slower on a large library.
+
+- **UI — Setup says what Media Server Matching needs while no media server is connected.** The
+  list of steps beside each step and the Summary say "Media Server Matching needs a media server",
+  or name a media server that has no API key, as the Features step does, instead of calling the
+  feature on. Your switches stay as you saved them. A library whose every folder is gone now adds
+  one row to the Events page each time its scan comes due, not two.
+
 - **UI — An install with only TMDB and TheTVDB reads as finished.** Work that needs a media
   manager or a media server now says so once, where it lives, and does nothing until one is added.
   On System Schedules, Get Recent Changes from Managers and Servers says "Needs a media manager or
@@ -266,6 +282,19 @@ All notable changes to this project are documented here. The format follows
   subtitles only, so it now says the cleaner was not run on the SSA subtitle, and a row that names
   a format the cleaner does not take names the subtitle's own format rather than WebVTT.
 
+- **Library — A media server that is turned off no longer dates a file.** A file's File Added date,
+  which the file panel, the File Added column and its filter, and the API show, still counted the
+  date of a Plex, Jellyfin, or Emby server that was turned off or deleted, while the file's title
+  already left such a server out. It now counts only the media servers that are turned on. Turning
+  a media server off or on, or deleting it, dates its files again in Rebuild Title Metadata, which
+  the save starts in the background, and until that run reaches a file the file shows the date it
+  had. The update dates again the files of a media server that is already off.
+- **Settings — Turning a connection on or off no longer makes the save wait on a large library.**
+  A save on the Connections page, in Setup, from an imported settings file, or from a restored
+  backup that turned a Plex, Jellyfin, or Emby server on or off took up to 9 seconds on a library of
+  700,000 files, because the save itself looked up every title the server holds. The save now
+  records only the connection, and Rebuild Title Metadata, which the save starts in the background,
+  looks up those titles before it works them out again.
 - **Library — A title that no Sonarr, Radarr, Lidarr, or media server dates gets an added date.**
   Such a title takes the oldest modified date of its files, as a file without a media server's date
   already does. A library with only TMDB and TheTVDB now fills the Recently Added shelf of the

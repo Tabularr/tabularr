@@ -481,7 +481,7 @@ A title merges into another when every condition holds:
 | Or Sonarr, Radarr, or Lidarr lists the title's item at the other title's folder, and that title was first found at most 7 days before the old one emptied | The second proof, for files changed on the way. The window holds here too, so a kept copy that Sonarr was pointed at later merges nothing |
 | Both titles are of one kind, and no TheTVDB, TMDB, IMDb, or MusicBrainz ID they both hold differs | A film and a series can carry one number, and a differing ID says it is another work |
 | The old folder still opens, or it is gone and the nearest folder above it, up to its library folder, opens and lists an entry | A drive or a share that went away reads as empty, and one unplugged drive would otherwise merge hundreds of titles into their copies. The missing reconcile already keeps the files of storage that lists nothing |
-| No person kept the two apart, by Keep Both before V330 or by Split Apart | A person's decision stands |
+| No person kept the two apart, by Keep Both before V331 or by Split Apart | A person's decision stands |
 | The other title is merged into no title and holds a live file | A merge always lands on a title that holds files |
 
 The title that holds the files is kept, and the other is marked `merged_into_id = <kept title>`.
@@ -550,7 +550,7 @@ Again undoes it while the other title holds no live file. Tabularr splits a merg
 live file appears in the merged title's own folder, because the evidence that merged it is gone,
 and keeps nothing apart then.
 
-V330 drops `media_title_move_pairs`, which held the pairs Metadata Matches offered before. The pairs
+V331 drops `media_title_move_pairs`, which held the pairs Metadata Matches offered before. The pairs
 a person kept apart with Keep Both are copied to `media_title_kept_apart`. A pair still waiting is
 left to the first scan after the update, which merges it by the rule above when its title emptied
 within the window.

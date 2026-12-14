@@ -245,6 +245,66 @@ final class LibraryConfigSyncServiceTest extends TestCase
         self::assertSame('file_to_db', $this->asArray($result->getValue())['direction']);
     }
 
+    // what a sync tells the other workers
+
+    /**
+     * A sync of an edited config.json, such as the one bin/run.php runs after a connection was
+     * added by hand, has every web worker and the runner read the file again, as a save in the app
+     * does. The file's caches are bumped before the libraries are read, so a long-lived worker that
+     * cached them before the edit syncs what the file holds now. The path map, which joins the
+     * connections table, is bumped once that table is written, and every open page that says what a
+     * piece of work needs is told.
+     */
+    public function testASyncOfAnEditedConfigJsonHasEveryWorkerReadItAgain(): void
+    {
+        $steps = [];
+        $this->versionedCache = self::createStub(VersionedCache::class);
+        $this->versionedCache->method('bump')->willReturnCallback(static function (string $namespace) use (&$steps): Result {
+            $steps[] = 'bump ' . $namespace;
+
+            return Result::success('', LogLevel::Debug);
+        });
+        $this->libraryRegistry = self::createStub(LibraryRegistry::class);
+        $this->libraryRegistry->method('getLibrariesAndWorkFolders')->willReturnCallback(static function () use (&$steps): array {
+            $steps[] = 'read libraries';
+
+            return [];
+        });
+        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+        $this->libraryRepository->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
+        $this->publisher = new \Tests\Support\Realtime\RecordingMercurePublisher();
+
+        $result = $this->service()->syncFromConfigIfNeeded();
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([
+            'bump ' . CacheNamespace::CONFIG_GLOBAL,
+            'bump ' . CacheNamespace::CONFIG_CONNECTIONS,
+            'bump ' . CacheNamespace::CONFIG_LIBRARIES,
+            'read libraries',
+            'bump ' . CacheNamespace::LIBRARY_PATHS,
+        ], $steps);
+        self::assertSame([[\App\Realtime\Mercure\MercureTopics::tasks(), \App\Realtime\Mercure\MercureEvents::CONNECTIONS_CHANGED]], array_map(static fn(array $sent): array => [$sent['topic'], $sent['event']['event_type'] ?? ''], $this->publisher->events));
+    }
+
+    /** A config.json that no one edited since the last sync tells no worker anything. */
+    public function testASyncThatFindsNothingNewTellsNoWorker(): void
+    {
+        $this->stubStoredSignature($this->configPath);
+        $bumps = [];
+        $this->versionedCache = self::createStub(VersionedCache::class);
+        $this->versionedCache->method('bump')->willReturnCallback(static function (string $namespace) use (&$bumps): Result {
+            $bumps[] = $namespace;
+
+            return Result::success('', LogLevel::Debug);
+        });
+        $this->publisher = new \Tests\Support\Realtime\RecordingMercurePublisher();
+
+        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isNoOp());
+        self::assertSame([], $bumps);
+        self::assertSame([], $this->publisher->events);
+    }
+
     // the cross-worker sync claim
 
     /**
@@ -272,6 +332,47 @@ final class LibraryConfigSyncServiceTest extends TestCase
         $result = $this->service()->syncFromConfigIfNeeded();
 
         self::assertTrue($result->isNoOp(), 'Losing the claim means another worker is doing it, not that anything failed.');
+    }
+
+    /**
+     * A worker that wins the claim only after another worker finished the same sync does none of
+     * the work again. Two web workers that boot after a hand edit both read "not synced" before
+     * either stamps the file's signature, and the second takes the claim the first released, so
+     * without a second look at the stamp it ran the whole sync again: the library affinity update a
+     * second time, every config cache bumped twice, and connections.changed sent twice.
+     */
+    public function testAWorkerThatWinsTheClaimAfterAnotherSyncedTheSameFileDoesNoWork(): void
+    {
+        $this->appSettingsRepository = $this->createMock(AppSettingsRepository::class);
+        $this->appSettingsRepository->method('getByKey')->willReturnCallback(fn(string $key): Result
+            => Result::successWithArray(isset($this->storedSettings[$key]) ? ['value' => $this->storedSettings[$key]] : [], '', LogLevel::Debug));
+        // The other worker stamps the signature of the same config.json and releases its claim
+        // between this worker's first read and its claim.
+        $this->appSettingsRepository->method('claimUntil')->willReturnCallback(function (): Result {
+            $this->storedSettings['config_sync.config_json_mtime'] = (string) filemtime($this->configPath);
+            $this->storedSettings['config_sync.config_json_hash'] = (string) sha1_file($this->configPath);
+
+            return Result::successWithBool(true, '', LogLevel::Debug);
+        });
+        $this->appSettingsRepository->expects(self::once())->method('releaseClaim')
+            ->willReturn(Result::successWithBool(true, '', LogLevel::Debug));
+        $this->appSettingsRepository->expects(self::never())->method('upsertRaw');
+        $this->libraryRepository->expects(self::never())->method('syncFromConfig');
+        $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinity');
+        $bumps = [];
+        $this->versionedCache = self::createStub(VersionedCache::class);
+        $this->versionedCache->method('bump')->willReturnCallback(static function (string $namespace) use (&$bumps): Result {
+            $bumps[] = $namespace;
+
+            return Result::success('', LogLevel::Debug);
+        });
+        $this->publisher = new \Tests\Support\Realtime\RecordingMercurePublisher();
+
+        $result = $this->service()->syncFromConfigIfNeeded();
+
+        self::assertTrue($result->isNoOp(), $result->getMessage());
+        self::assertSame([], $bumps, 'The other worker already had every worker read config.json again.');
+        self::assertSame([], $this->publisher->events, 'The other worker already told the open pages.');
     }
 
     /** The winner does the work, and hands the claim back when it is done. */

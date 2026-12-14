@@ -1554,7 +1554,7 @@ final class CurrentSchema
             $this->db->exec($sql);
         }
         // The title each title is merged into, the Title History with its triggers, and the
-        // titles a person kept apart. See V330TitleMergeAndHistory.
+        // titles a person kept apart. See V331TitleMergeAndHistory.
         $this->ddl->addColumnIfMissing('media_titles', 'merged_into_id', self::TITLE_MERGED_INTO);
         foreach (self::titleHistoryStatements() as $sql) {
             /* sql-identifier: titleHistoryStatements() returns only literal DDL */
@@ -2799,11 +2799,34 @@ SQL;
     }
 
     /**
+     * Each file's date from its media servers in use, as `media_file_id, added_at` rows, for the
+     * files that `$fileCondition` picks from `mediaserver_files`: the earliest `remote_added_at`
+     * of a connection in use from 1990 on. A file no such row dates gives no row. The triggers and
+     * {@see \App\Library\Statistics\FileAddedDatesOwed} both date a file with it.
+     * `$fileCondition` is code-built SQL over `media_file_id`, never a value.
+     */
+    public static function fileServerAddedDatesSql(string $fileCondition): string
+    {
+        return "SELECT media_file_id, MIN(CAST(strftime('%s', remote_added_at) AS INTEGER)) FROM mediaserver_files
+         WHERE {$fileCondition} AND remote_added_at >= '1990-01-01' AND " . ConnectionInUseSql::predicate('connection_id') . "
+         GROUP BY media_file_id HAVING MIN(CAST(strftime('%s', remote_added_at) AS INTEGER)) IS NOT NULL";
+    }
+
+    /**
      * When each title and each file joined the library, as unix epochs that triggers keep
      * current. `media_titles.added_at` is {@see titleAddedDateSql()}: its sources' earliest
      * date, else its files' oldest modified time. `media_file_server_added_dates` holds the
-     * earliest its media servers report for a file, and a file no server dates has no row. A
-     * source date before 1990 is a placeholder, such as `0001-01-01`, and is skipped.
+     * earliest its media servers in use report for a file, and a file no such server dates has
+     * no row. A source date before 1990 is a placeholder, such as `0001-01-01`, and is skipped.
+     *
+     * A connection turned off or on, or deleted, dates its titles again in the same statement,
+     * because a title holds few rows. Its files are dated again in a background run instead,
+     * because a media server can hold half a million file rows, which took 3 to 5 seconds to date
+     * again: the trigger `connections_file_added_in_use` records the connection in
+     * `connection_owed_file_dates` with the place the run has reached, and
+     * {@see \App\Library\Statistics\FileAddedDatesOwed} dates its files a range at a time from
+     * that place. A connection changed again while the run passes its files starts again from the
+     * first file.
      *
      * Triggers keep both, so no writer of the source tables or of the file chain can leave a
      * date stale. A file trigger works the title's date out again only when the change can
@@ -2822,9 +2845,7 @@ SQL;
             WHERE id = {$id} AND added_at IS NOT {$date};";
         $fileRecompute = static fn(string $id): string => "DELETE FROM media_file_server_added_dates WHERE media_file_id = {$id};
         INSERT INTO media_file_server_added_dates (media_file_id, added_at)
-        SELECT media_file_id, MIN(CAST(strftime('%s', remote_added_at) AS INTEGER)) FROM mediaserver_files
-         WHERE media_file_id = {$id} AND remote_added_at >= {$since}
-         GROUP BY media_file_id HAVING MIN(CAST(strftime('%s', remote_added_at) AS INTEGER)) IS NOT NULL;";
+        " . self::fileServerAddedDatesSql("media_file_id = {$id}") . ';';
         // The title of the item `$row` names, and its stored date.
         $titleOf = static fn(string $row): string => "(SELECT media_title_id FROM media_items WHERE id = {$row}.media_item_id)";
         $dateOf = static fn(string $row): string => "(SELECT mt.added_at FROM media_items mi JOIN media_titles mt ON mt.id = mi.media_title_id WHERE mi.id = {$row}.media_item_id)";
@@ -2843,9 +2864,14 @@ SQL;
                 FOREIGN KEY (media_file_id) REFERENCES media_files(id)
             )',
             'CREATE INDEX IF NOT EXISTS idx_media_file_server_added_dates_added_at ON media_file_server_added_dates(added_at)',
+            'CREATE TABLE IF NOT EXISTS connection_owed_file_dates (
+                connection_id INTEGER PRIMARY KEY,
+                after_file_id INTEGER NOT NULL DEFAULT 0
+            )',
             "CREATE TRIGGER IF NOT EXISTS mediaserver_files_added_inserted
     AFTER INSERT ON mediaserver_files
     WHEN NEW.remote_added_at >= {$since} AND strftime('%s', NEW.remote_added_at) IS NOT NULL
+     AND " . ConnectionInUseSql::predicate('NEW.connection_id') . "
     BEGIN
         INSERT INTO media_file_server_added_dates (media_file_id, added_at)
         VALUES (NEW.media_file_id, CAST(strftime('%s', NEW.remote_added_at) AS INTEGER))
@@ -2863,6 +2889,15 @@ SQL;
     WHEN OLD.remote_added_at >= {$since}
     BEGIN
         " . $fileRecompute('OLD.media_file_id') . "
+    END",
+            // A media server turned off or on, or deleted, owes its files a new date from its first file.
+            "CREATE TRIGGER IF NOT EXISTS connections_file_added_in_use
+    AFTER UPDATE OF enabled, deleted_at ON connections
+    WHEN " . ConnectionInUseSql::row('OLD') . ' IS NOT ' . ConnectionInUseSql::row('NEW') . "
+    BEGIN
+        INSERT INTO connection_owed_file_dates (connection_id, after_file_id)
+        SELECT NEW.id, 0 WHERE EXISTS (SELECT 1 FROM mediaserver_files WHERE connection_id = NEW.id)
+        ON CONFLICT(connection_id) DO UPDATE SET after_file_id = 0;
     END",
             "CREATE TRIGGER IF NOT EXISTS media_files_title_added_inserted
     AFTER INSERT ON media_files
@@ -2998,6 +3033,29 @@ SQL;
 
         return $statements;
     }
+
+    /**
+     * The names of the triggers {@see currentAddedDateStatements()} creates that keep a file's
+     * date from its media servers, which a step drops before it makes them again.
+     */
+    public const array FILE_ADDED_DATE_TRIGGERS = [
+        'connections_file_added_in_use',
+        'mediaserver_files_added_inserted', 'mediaserver_files_added_updated', 'mediaserver_files_added_deleted',
+    ];
+
+    /**
+     * The connections turned on or off, deleted, marked missing, or brought back whose titles a
+     * merge has not yet been owed for. A save writes one row for each such connection, and
+     * {@see \App\Library\Merge\MediaTitleOwedMergeRepository::oweRecordedConnections()} owes
+     * the merges of every title the connection holds a row of later, outside the save, because
+     * reading those titles took over 4 seconds for a media server on a large library. A
+     * connection recorded again gets a new `id`, which AUTOINCREMENT never gives twice, so a run
+     * that owed its titles before the second change leaves the newer row for the next run.
+     */
+    public const string CONNECTION_OWED_TITLE_MERGES_DDL = 'CREATE TABLE IF NOT EXISTS connection_owed_title_merges (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                connection_id INTEGER NOT NULL UNIQUE
+            )';
 
     /** The names of the triggers {@see currentAddedDateStatements()} creates that keep a title's date. */
     public const array TITLE_ADDED_DATE_TRIGGERS = [
@@ -3307,7 +3365,7 @@ SQL;
      * written by the merge, with what Split Apart needs. See docs/MEDIA_IDENTITY.md "Title History".
      *
      * `media_title_kept_apart` holds each pair of titles a person kept apart, by Keep Both before
-     * V330 or by Split Apart, which Tabularr never merges.
+     * V331 or by Split Apart, which Tabularr never merges.
      *
      * @return list<string>
      */
@@ -4350,6 +4408,7 @@ END',
                 data_went ' . self::OWED_MERGE_DATA_WENT . ',
                 FOREIGN KEY (media_title_id) REFERENCES media_titles(id)
             )',
+            self::CONNECTION_OWED_TITLE_MERGES_DDL,
             'CREATE INDEX IF NOT EXISTS idx_metadataprovider_volumes_fetched ON metadataprovider_volumes(fetched_at)',
             ...self::METADATA_PROVIDER_ENTRIES_INDEXES,
             self::METADATA_PROVIDER_ENTRIES_PROVIDER_ID_INDEX,

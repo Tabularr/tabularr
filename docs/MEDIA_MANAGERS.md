@@ -134,7 +134,8 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
 - The merge, the Media Table, a rename, the statistics, and matching read a title's, a season's,
   and an episode's manager row through `MediaManagerWinningRow`, which reads only a connection in
   use, so the row of a connection that is off or deleted gives the title nothing while it stays
-  stored, and a toggle owes a merge of every title the connection holds. A read of a connection's
+  stored, and a toggle owes a merge of every title the connection holds, which the run the save
+  queues writes after the save. A read of a connection's
   own rows, as the Sources tab makes, passes `everyConnection`. METADATA_SOURCES.md
   [A connection that is off](METADATA_SOURCES.md#a-connection-that-is-off) has the whole rule.
   `MediaManagerWinningRow::listsFile()` asks the same of a file, which matching reads to tell a file Sonarr
