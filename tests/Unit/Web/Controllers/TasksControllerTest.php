@@ -292,6 +292,7 @@ final class TasksControllerTest extends TestCase
         self::assertSame(200, $form->getStatusCode());
         $body = json_decode($form->getBody(), true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($body);
+        self::assertIsArray($body['data'] ?? null);
         self::assertSame(['dry_run' => true, 'update_version_tag' => 0], $body['data']['options']);
         self::assertSame([['type' => 'file', 'path' => $file, 'id' => 5]], $body['data']['targets']);
 

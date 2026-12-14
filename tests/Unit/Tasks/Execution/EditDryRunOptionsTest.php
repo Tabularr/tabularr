@@ -207,7 +207,7 @@ final class EditDryRunOptionsTest extends TestCase
         self::assertSame('', $form['scope'], 'The view is the target, so the dialog names no scope.');
 
         self::assertSucceeded($this->service($job)->launch(7, ['dry_run' => true, 'run_time_limit_seconds' => 60], [], false));
-        $options = $this->lastLaunch()['options'];
+        $options = $this->lastOptions();
         self::assertSame([$view['view'], $view['view_summary'], 60], [$options['view'], $options['view_summary'], $options['run_time_limit_seconds']]);
     }
 
@@ -240,7 +240,7 @@ final class EditDryRunOptionsTest extends TestCase
         self::assertSucceeded($this->service($job)->launch(7, ['dry_run' => true], [7, 5], false));
         $launch = $this->lastLaunch();
         self::assertSame([7, 5], $launch['preset_ids']);
-        self::assertArrayNotHasKey('track_recipes', $launch['options']);
+        self::assertArrayNotHasKey('track_recipes', $this->lastOptions());
     }
 
     /**
@@ -359,8 +359,12 @@ final class EditDryRunOptionsTest extends TestCase
         });
         $lifecycle->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
         $files = self::createStub(MediaFileRepository::class);
-        $files->method('findLiveFileIdsByPaths')->willReturnCallback(fn(array $paths): Result => Result::successWithArray(array_intersect_key($this->libraryFiles, array_flip($paths))));
-        $files->method('findRecordedFilePaths')->willReturnCallback(fn(array $paths): Result => Result::successWithArray(array_values(array_intersect($paths, $this->recordedFiles))));
+        $files->method('findLiveFileIdsByPaths')->willReturnCallback(fn(array $paths): Result => Result::successWithArray(
+            array_filter($this->libraryFiles, static fn(string $path): bool => in_array($path, $paths, true), ARRAY_FILTER_USE_KEY),
+        ));
+        $files->method('findRecordedFilePaths')->willReturnCallback(fn(array $paths): Result => Result::successWithArray(
+            array_values(array_filter($this->recordedFiles, static fn(string $path): bool => in_array($path, $paths, true))),
+        ));
         $presets = self::createStub(TaskPresetRepository::class);
         $presets->method('listAll')->willReturnCallback(fn(): Result => Result::successWithArray($this->presets));
         $mercure = self::createStub(MercurePublisher::class);
@@ -382,6 +386,19 @@ final class EditDryRunOptionsTest extends TestCase
         );
 
         return new EditDryRunOptions($jobs, $registry, $service, $files, $presets, self::createStub(ResultHandler::class));
+    }
+
+    /** @return array<string, mixed> the options the last launch asked for */
+    private function lastOptions(): array
+    {
+        $options = $this->lastLaunch()['options'];
+        self::assertIsArray($options);
+        $named = [];
+        foreach ($options as $key => $value) {
+            $named[(string) $key] = $value;
+        }
+
+        return $named;
     }
 
     /** @return array<string, mixed> */
