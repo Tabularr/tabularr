@@ -56,7 +56,11 @@ final class ChooseAndRenameTest extends TestCase
         $started = $this->service()->start(18, [1 => '1228', 2 => '1228', 3 => '1230'], ChooseAndRenameDialog::PARTS, true);
 
         self::assertTrue($started->isSuccess(), $started->getMessage());
-        $chosen = ChosenEpisodes::fromText((string) ($this->launched[0]['options'][RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES] ?? ''));
+        $options = $this->launched[0]['options'] ?? [];
+        self::assertIsArray($options);
+        $text = $options[RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES] ?? '';
+        self::assertIsString($text);
+        $chosen = ChosenEpisodes::fromText($text);
         self::assertSame([[1, 2]], $chosen->parts, 'part 1 is the file Sonarr has on the episode now');
         self::assertSame([], $chosen->moves, 'part 2 is never sent to an episode another file keeps');
         self::assertSame([1 => [1, 1], 2 => [1, 1]], $chosen->numbers, 'Tabularr puts both parts on the episode');
@@ -79,6 +83,7 @@ final class ChooseAndRenameTest extends TestCase
         ]));
         $handler = self::createStub(TaskHandler::class);
         $handler->method('launch')->willReturnCallback(function (array $launch): Result {
+            /** @var array<string, mixed> $launch */
             $this->launched[] = $launch;
 
             return Result::successWithArray(['job_id' => 1]);
