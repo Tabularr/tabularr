@@ -10,6 +10,8 @@ use App\Core\Files\HeldOutputTemps;
 use App\Core\Files\OrphanedOutputTempSweeper;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TempFileRegistry;
+use App\Core\Files\UnfinishedUploads;
+use App\Core\Files\UploadStaging;
 use App\Core\Files\WritePolicy;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
@@ -135,6 +137,101 @@ final class OrphanedOutputTempSweeperTest extends TestCase
         self::assertSame(0, $this->sweeper()->sweep([$this->tmp]));
         self::assertFileExists($theirs);
         rmdir($this->library . '/Season 1');
+    }
+
+    /**
+     * A browser upload stages each file as `upload-<16 hex>-<index>.upload` and marks it
+     * complete beside it, and a worker or server crash leaves both behind. They are taken once
+     * the whole upload has been quiet for a day, though no file beside the `.tmp` folder names
+     * them.
+     */
+    public function testADayOldUploadLeftByACrashGoesWithItsCompletionMarker(): void
+    {
+        $age = SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS + 60;
+        $staged = $this->aged(UploadStaging::FILE_PREFIX . '0123456789abcdef-0000' . UploadStaging::FILE_EXTENSION, $age);
+        $finished = $this->aged(UploadStaging::FILE_PREFIX . '0123456789abcdef-0001' . UploadStaging::FILE_EXTENSION, $age);
+        $marker = $this->aged(basename(UploadStaging::markerPathFor($finished)), $age);
+
+        self::assertSame(3, $this->sweeper()->sweep([$this->tmp]));
+        self::assertFileDoesNotExist($staged);
+        self::assertFileDoesNotExist($finished);
+        self::assertFileDoesNotExist($marker);
+    }
+
+    /**
+     * An upload that is still running writes to one of its files at least once in its idle
+     * timeout, so a file of it that finished or waits its turn a day ago stays while another
+     * file of the same upload was written to within the day. Another upload's old files go.
+     */
+    public function testEveryFileOfAnUploadStaysWhileAnyOfItsFilesIsStillWritten(): void
+    {
+        $old = SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS + 60;
+        $waiting = $this->aged(UploadStaging::FILE_PREFIX . 'aaaaaaaaaaaaaaaa-0000' . UploadStaging::FILE_EXTENSION, $old);
+        $marker = $this->aged(basename(UploadStaging::markerPathFor($waiting)), $old);
+        $writing = $this->aged(UploadStaging::FILE_PREFIX . 'aaaaaaaaaaaaaaaa-0001' . UploadStaging::FILE_EXTENSION, 5);
+        $abandoned = $this->aged(UploadStaging::FILE_PREFIX . 'bbbbbbbbbbbbbbbb-0000' . UploadStaging::FILE_EXTENSION, $old);
+
+        self::assertSame(1, $this->sweeper()->sweep([$this->tmp]));
+        self::assertFileExists($waiting);
+        self::assertFileExists($marker);
+        self::assertFileExists($writing);
+        self::assertFileDoesNotExist($abandoned);
+    }
+
+    /**
+     * The browser sends every byte while the upload's task still waits in the queue, so an
+     * upload whose files all arrived can wait unwritten for over a day behind other runs. Its
+     * files are the only copy of what the person was told had arrived, so they stay until the
+     * task ends, while an upload whose task ended goes.
+     */
+    public function testAnUploadWhoseTaskHasNotEndedKeepsItsFilesHoweverOld(): void
+    {
+        $old = 3 * SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS;
+        $arrived = $this->aged(UploadStaging::FILE_PREFIX . 'cccccccccccccccc-0000' . UploadStaging::FILE_EXTENSION, $old);
+        $marker = $this->aged(basename(UploadStaging::markerPathFor($arrived)), $old);
+        $ended = $this->aged(UploadStaging::FILE_PREFIX . 'dddddddddddddddd-0000' . UploadStaging::FILE_EXTENSION, $old);
+        $registry = self::createStub(TempFileRegistry::class);
+        $registry->method('isRecorded')->willReturn(Result::successWithBool(false));
+
+        self::assertSame(1, $this->sweeperWith($registry, unfinished: $this->unfinished(['cccccccccccccccc']))->sweep([$this->tmp]));
+        self::assertFileExists($arrived);
+        self::assertFileExists($marker);
+        self::assertFileDoesNotExist($ended);
+    }
+
+    /**
+     * When the queue cannot be read, no upload's files are taken, because an upload still
+     * waiting for its task cannot be told apart from one a crash left. Another day-old output
+     * is still taken, since no upload can own it.
+     */
+    public function testAQueueThatCannotBeReadKeepsEveryUploadButNotOtherOutputs(): void
+    {
+        $old = 3 * SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS;
+        $upload = $this->aged(UploadStaging::FILE_PREFIX . 'eeeeeeeeeeeeeeee-0000' . UploadStaging::FILE_EXTENSION, $old);
+        $output = $this->aged('Movie.a1b2c3d4.mkv', $old);
+        $registry = self::createStub(TempFileRegistry::class);
+        $registry->method('isRecorded')->willReturn(Result::successWithBool(false));
+
+        self::assertSame(1, $this->sweeperWith($registry, unfinished: $this->unfinished(null))->sweep([$this->tmp]));
+        self::assertFileExists($upload);
+        self::assertFileDoesNotExist($output);
+    }
+
+    /** A person's file named like an upload but not as one, such as with another extension, stays. */
+    public function testAPersonsFileNamedLikeAnUploadStays(): void
+    {
+        $age = 400 * SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS;
+        $theirs = [
+            $this->aged('upload-0123456789abcdef-0000.mkv', $age),
+            $this->aged('upload-0123456789ABCDEF-0000.upload', $age),
+            $this->aged('upload-0123-0000.upload', $age),
+            $this->aged('my upload-0123456789abcdef-0000.upload', $age),
+        ];
+
+        self::assertSame(0, $this->sweeper()->sweep([$this->tmp]));
+        foreach ($theirs as $path) {
+            self::assertFileExists($path);
+        }
     }
 
     public function testADayOldUnrecordedFileIsRemovedAndTheEmptyDirectoryGoesWithIt(): void
@@ -345,14 +442,31 @@ final class OrphanedOutputTempSweeperTest extends TestCase
         return $held;
     }
 
+    /**
+     * The uploads whose task has not ended, by staging id, or a read that fails.
+     *
+     * @param list<string>|null $stagingIds Null for a read that fails.
+     */
+    private function unfinished(?array $stagingIds): UnfinishedUploads
+    {
+        $unfinished = self::createStub(UnfinishedUploads::class);
+        $unfinished->method('stagingIds')->willReturn($stagingIds === null
+            ? Result::databaseFailure('The jobs could not be read.')
+            : Result::successWithArray(array_fill_keys($stagingIds, true)));
+
+        return $unfinished;
+    }
+
     private function sweeperWith(
-        TempFileRegistry $registry,
-        ?WritePolicy     $writePolicy = null,
-        ?HeldOutputTemps $held = null,
+        TempFileRegistry   $registry,
+        ?WritePolicy       $writePolicy = null,
+        ?HeldOutputTemps   $held = null,
+        ?UnfinishedUploads $unfinished = null,
     ): OrphanedOutputTempSweeper {
         return new OrphanedOutputTempSweeper(
             $registry,
             $held ?? $this->held([]),
+            $unfinished ?? $this->unfinished([]),
             $writePolicy ?? FixedWritePolicy::readAndWrite(),
             new ResultHandler(FileTransferFactory::silentLogger()),
             FileTransferFactory::silentLogger(),

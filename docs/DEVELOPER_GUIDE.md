@@ -235,12 +235,18 @@ and its list of kept folders says why each one stays.
 A development machine holding a copy of a real library verifies user-visible changes end to end
 in the browser, instead of stopping at tests and static analysis.
 
-Every change a person can see in the web UI is looked at in the browser before it lands, with no
+Every change a person can see in the web UI is checked in the browser before it lands, with no
 exception, because a passing suite says nothing about wrapping, spacing, or contrast. Open it with
-the browser preview, take a screenshot of each changed page and state, such as an open menu or
-dialog, Show Advanced on and off, and dark and light where a color changed, look at each one,
-and keep them with the change's evidence. A session whose browser does not open, or shows
-nothing, stops there and says so, and the change does not land until someone has looked at it. A clean machine verifies what
+the browser preview and check each changed page and state, such as an open menu or dialog, Show
+Advanced on and off, and the other theme where a color changed, by reading the page's text and
+structure and measuring its layout. A screenshot is taken only where a change may render badly
+and the person reviewing it must look: a new or rebuilt layout, a fit that depends on the
+window's width or on wrapping, text that may be cut off or overlap, or a look the page's text and
+measurements cannot prove. It is taken in the light theme only, one picture for each such change
+at the size where it is most at risk, and kept with the change's evidence beside a README.txt
+that says in one line each what to look at, because most changes need none and every picture
+costs the reviewer time. A session whose browser does not open, or shows nothing, stops there and
+says so, and the change does not land until someone has looked at it. A clean machine verifies what
 a development machine would borrow: installers, systemd, SELinux, first boot, reboot, upgrade,
 uninstall, and any claim about a clean install.
 

@@ -63,6 +63,19 @@ final class UploadStaging
             . sprintf('%s%s-%04d%s', self::FILE_PREFIX, $stagingId, $index, self::FILE_EXTENSION);
     }
 
+    /**
+     * The staging id of an upload's staging file or completion marker named `$name`, or null
+     * when the name is neither, so a sweep can tell the files of one upload apart from a
+     * person's file.
+     */
+    public static function stagingIdOf(string $name): ?string
+    {
+        $pattern = '/^' . preg_quote(self::FILE_PREFIX, '/') . '([0-9a-f]{16})-[0-9]{4,}'
+            . preg_quote(self::FILE_EXTENSION, '/') . '(?:' . preg_quote(self::COMPLETE_SUFFIX, '/') . ')?$/D';
+
+        return preg_match($pattern, $name, $match) === 1 ? $match[1] : null;
+    }
+
     /** The marker that says every byte of `$stagingPath` arrived and was verified. */
     public static function markerPathFor(string $stagingPath): string
     {

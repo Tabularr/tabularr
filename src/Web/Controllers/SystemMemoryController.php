@@ -12,6 +12,7 @@ use App\Core\Diagnostics\MemoryComposition;
 use App\Core\Diagnostics\MemoryCompositionProbe;
 use App\Core\Diagnostics\MemoryMetric;
 use App\Core\Diagnostics\MemoryReclaimer;
+use App\Core\Diagnostics\RunnerReleaseRequest;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\Logger;
 use App\Core\Utils\ByteFormatter;
@@ -32,6 +33,7 @@ final class SystemMemoryController
         private readonly AppMemoryProbe         $appMemoryProbe,
         private readonly MemoryCompositionProbe $memoryCompositionProbe,
         private readonly MemoryReclaimer        $memoryReclaimer,
+        private readonly RunnerReleaseRequest   $runnerReleaseRequest,
         private readonly ByteFormatter          $byteFormatter,
         private readonly ViewRenderer           $viewRenderer,
         private readonly Config                 $config,
@@ -213,10 +215,13 @@ final class SystemMemoryController
      *
      * It reaches whichever worker serves the request. On a multi-worker deployment
      * the response says so, so a caller can decide whether to repeat it rather than
-     * being told a partial release was the whole story.
+     * being told a partial release was the whole story. It also asks the background runner,
+     * a process of its own, to release its cached memory at its next look, through
+     * {@see RunnerReleaseRequest}, and the figures here are the worker's alone.
      */
     public function releaseMemoryJson(Request $request): Response
     {
+        $this->runnerReleaseRequest->ask();
         $result = $this->memoryReclaimer->reclaim();
 
         $this->logger->info('Memory release freed ' . $this->byteFormatter->format($result->freedBytes()) . '.', LogCategory::forClass(self::class));

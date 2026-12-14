@@ -6,6 +6,7 @@ namespace App\MediaServer\Notify;
 
 use App\Config\Config;
 use App\Core\Background\BackgroundDuty;
+use App\Core\Background\DutyWithBacklog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -23,7 +24,7 @@ use Throwable;
  * one request takes. It reads no library folder. A run stopped with the whole machine is looked at
  * before the media server is up again, so a server that does not answer is asked again for an hour.
  */
-final class OwedScanDuty implements BackgroundDuty
+final class OwedScanDuty implements BackgroundDuty, DutyWithBacklog
 {
     private const int TICK_SECONDS = 15;
 
@@ -47,6 +48,13 @@ final class OwedScanDuty implements BackgroundDuty
         private readonly MonotonicClock $clock,
         private readonly LoggerInterface $logger,
     ) {}
+
+    /** Whether a media server scan is still owed, which the next passes ask for. */
+    #[Override]
+    public function hasBacklog(): bool
+    {
+        return $this->owed !== [];
+    }
 
     #[Override]
     public function name(): string

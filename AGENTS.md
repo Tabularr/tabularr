@@ -47,9 +47,15 @@ for the reasoning.
   commits all it writes. See brand/README.md.
 - Temp files, scratch data roots, database copies, and benchmark snapshots go under the system
   temp directory, never into the checkout. See the guide's "Temp files stay out of the checkout".
-- Every change a person can see in the web UI is looked at in the browser before it lands, with a
-  screenshot of each changed page and state. A session that cannot open the browser stops and says
-  so. The guide's "Running the app and querying the database" has the states to cover.
+- Every change a person can see in the web UI is checked in the browser before it lands, by
+  reading the page's text and structure. Take a screenshot only where a change may render badly
+  and the person reviewing it must look, such as a new or rebuilt layout, a fit that depends on
+  the window's width or on wrapping, text that may be cut off or overlap, or a look the page's
+  text and measurements cannot prove. Take it in the light theme only, one picture for each such
+  change at the size where it is most at risk, and put a README.txt beside the pictures that says
+  in one line each what to look at, because most changes need none. A session that cannot open
+  the browser stops and says so. The guide's "Running the app and querying the database" has the
+  states to cover.
 
 ## Commands
 

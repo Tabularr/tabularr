@@ -6,6 +6,7 @@ namespace App\Tasks\SubtitleChecks;
 
 use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundDuty;
+use App\Core\Background\DutyWithBacklog;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
@@ -45,7 +46,7 @@ use Override;
  * runtime.db beside the asks, so a restart of the background runner within those seconds keeps
  * them. Nothing runs while no subtitle manager connection can answer.
  */
-final class SubtitleDownloadDuty implements BackgroundDuty
+final class SubtitleDownloadDuty implements BackgroundDuty, DutyWithBacklog
 {
     /** How long the duty waits between two looks while nothing is owed, so a row a page asked for is read within seconds. */
     private const int TICK_SECONDS = 5;
@@ -90,6 +91,13 @@ final class SubtitleDownloadDuty implements BackgroundDuty
         private readonly ResultHandler $handler,
         private readonly NewSubtitlesNotifier $notifier,
     ) {}
+
+    /** Whether the last pass read a full batch, so more downloads wait to be read at once. */
+    #[Override]
+    public function hasBacklog(): bool
+    {
+        return $this->wait === self::BUSY_SECONDS;
+    }
 
     #[Override]
     public function name(): string

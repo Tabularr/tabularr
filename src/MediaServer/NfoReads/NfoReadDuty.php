@@ -7,6 +7,7 @@ namespace App\MediaServer\NfoReads;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Core\Background\BackgroundDuty;
+use App\Core\Background\DutyWithBacklog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -32,7 +33,7 @@ use Throwable;
  *
  * @phpstan-type Pending = array{server: string, title: string, connections: list<string>}
  */
-final class NfoReadDuty implements BackgroundDuty
+final class NfoReadDuty implements BackgroundDuty, DutyWithBacklog
 {
     private const int TICK_SECONDS = 15;
 
@@ -67,6 +68,13 @@ final class NfoReadDuty implements BackgroundDuty
         private readonly MonotonicClock $clock,
         private readonly LoggerInterface $logger,
     ) {}
+
+    /** Whether a media server still owes a read of the NFO files written for it. */
+    #[Override]
+    public function hasBacklog(): bool
+    {
+        return $this->owed !== [];
+    }
 
     #[Override]
     public function name(): string

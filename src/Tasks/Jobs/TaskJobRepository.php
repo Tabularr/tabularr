@@ -972,6 +972,22 @@ class TaskJobRepository
         return $read->isFailure() ? $read : Result::successWithBool($read->getValue() === 1);
     }
 
+    /**
+     * The ID of the newest job, or 0 when there is none, one seek of the primary key, so a
+     * caller looking every few seconds can tell that a job came and went between two looks.
+     *
+     * @return Result<int>
+     */
+    public function newestJobId(): Result
+    {
+        return $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COALESCE(MAX(id), 0) AS cnt FROM "jobs"',
+            [],
+            'newestJobId',
+            LogCategory::forClass(self::class),
+        );
+    }
+
     /** @return Result<int> */
 
     public function countActiveByTaskKey(string $taskKey): Result
@@ -981,6 +997,22 @@ class TaskJobRepository
             [':task_key' => [$taskKey, SQLITE3_TEXT]],
             'countActiveByTaskKey',
             LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Every run of a task that has not ended, queued ones included, with no limit, because a
+     * caller keeps the files each one still waits for.
+     *
+     * @return Result<list<TaskJob>>
+     */
+    public function unfinishedOf(string $taskKey): Result
+    {
+        /* sql-identifier: lifecycle values come from JobLifecycle enum cases */
+        return $this->fetchJobs(
+            'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs" WHERE task_key = :task_key AND status IN (' . JobLifecycle::activeSqlList(includeQueued: true) . ') ORDER BY id',
+            [':task_key' => [$taskKey, SQLITE3_TEXT]],
+            'unfinishedOf',
         );
     }
 
