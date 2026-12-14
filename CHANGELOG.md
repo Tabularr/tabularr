@@ -248,6 +248,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A queued run names the run it waits for.** On the Tasks page and in its Monitor
+  window, a run that waits for another run says which, such as "Waiting for Rebuild File Added
+  Dates #6000 to finish.", and the line follows the queue. It said "Waiting for a conflicting task
+  to finish." without naming the task, and kept saying so after that task ended while the run still
+  waited for an earlier run of its own task.
 - **Tasks — Run Task names one file and one folder as "1 file and 1 folder selected".** The
   target line said "1 file in 1 folder selected", which read as a file inside the folder, for a
   file that is outside every folder you chose.
