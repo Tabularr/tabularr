@@ -66,8 +66,8 @@ class ConnectionFirstFill implements ConnectionServingSave
 
     /**
      * Queues the dating of the files and the merge of the titles a save left waiting, as
-     * {@see afterSave()} does at its end. The dating is queued first, and the two runs do not wait
-     * for each other.
+     * {@see afterSave()} does at its end. The dating is queued first, and the merge waits for it,
+     * because the two tasks conflict.
      */
     public function queueConnectionUseRuns(): void
     {

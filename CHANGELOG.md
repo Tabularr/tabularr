@@ -45,7 +45,7 @@ All notable changes to this project are documented here. The format follows
 
 - **Tasks — Rebuild File Added Dates.** When a Plex, Jellyfin, or Emby server is turned on or off,
   deleted, marked missing, or brought back, this system task gives each of its files the File Added
-  date of the media servers still turned on. Tabularr starts it by itself, beside Rebuild Title
+  date of the media servers still turned on. Tabularr starts it by itself, before Rebuild Title
   Metadata for the server's titles, and a run that stops goes on from where it stopped. You can also
   start it from Run Task.
 

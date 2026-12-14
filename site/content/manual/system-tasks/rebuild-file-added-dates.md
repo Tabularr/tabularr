@@ -34,7 +34,7 @@ It works out the *File Added* date again for every file the changed server holds
 4. A server that is changed again while the run passes its files starts over from its first file, so every file ends up with the date of the last change.
 5. Its closing line says how many files' dates changed.
 
-It runs beside {task:ea85805a}, which the same change starts for the server's titles, and neither waits for the other. A title's own date is right from the moment of the change.
+The same change starts {task:ea85805a} for the server's titles, which waits until this task has dated the files, and a title's own date is right from the moment of the change.
 
 ### Undo
 

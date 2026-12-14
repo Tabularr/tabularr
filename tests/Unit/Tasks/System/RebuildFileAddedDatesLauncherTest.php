@@ -10,6 +10,7 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\RebuildFileAddedDatesLauncher;
 use App\Tasks\System\RebuildFileAddedDatesSystemTask;
+use App\Tasks\System\RebuildTitleMetadataSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -47,6 +48,23 @@ final class RebuildFileAddedDatesLauncherTest extends TestCase
         $failure = Result::databaseFailure('The record could not be read.')->withCategory('test');
 
         self::assertSame($failure, (new RebuildFileAddedDatesLauncher(self::fileDates($failure), $handler, new TaskRegistry()))->launchWhenOwed());
+    }
+
+    /**
+     * The dating and Rebuild Title Metadata conflict, so the merge a change of a connection's use
+     * queues behind the dating waits until the files are dated, as when one run did both, and the
+     * save that queues both spawns one worker rather than two.
+     */
+    public function testTheMergeWaitsForTheDatingAndTheDatingForTheMerge(): void
+    {
+        $registry = new TaskRegistry();
+        $dating = $registry->get(TaskKeys::of(RebuildFileAddedDatesSystemTask::class));
+        $merge = $registry->get(TaskKeys::of(RebuildTitleMetadataSystemTask::class));
+
+        self::assertNotNull($dating);
+        self::assertNotNull($merge);
+        self::assertContains($merge->getKey(), $registry->conflictingTaskKeys($dating));
+        self::assertContains($dating->getKey(), $registry->conflictingTaskKeys($merge));
     }
 
     /** @param Result<bool> $owed */

@@ -13,7 +13,7 @@ help:
 
 ## When to use it
 
-Tabularr starts it when you reorder the metadata priority list and when a library path stops reading its NFO files. When a connection is turned on or off, on {page:Settings.Connections}, in {page:Setup}, by an imported settings file, or by a restored backup, Tabularr starts it with *Merge Only Waiting Titles*, so it works out again only the titles that connection holds. The *File Added* date of a media server's files is the work of {task:a37d48ec}, which the same change starts first. A change of {setting:episode_guard.specials} on {page:Settings.Metadata} starts it the same way for each series with a special that a media server shows, so the specials are checked again. A change made while one is running queues another behind it. Run it yourself only when a title's name or year disagrees with the source you ranked first.
+Tabularr starts it when you reorder the metadata priority list and when a library path stops reading its NFO files. When a connection is turned on or off, on {page:Settings.Connections}, in {page:Setup}, by an imported settings file, or by a restored backup, Tabularr starts it with *Merge Only Waiting Titles*, so it works out again only the titles that connection holds. The *File Added* date of a media server's files is the work of {task:a37d48ec}, which the same change starts first, and this task waits until it ends. A change of {setting:episode_guard.specials} on {page:Settings.Metadata} starts it the same way for each series with a special that a media server shows, so the specials are checked again. A change made while one is running queues another behind it. Run it yourself only when a title's name or year disagrees with the source you ranked first.
 
 ## What it does
 

@@ -28,9 +28,10 @@ use Override;
  * a server already off, or after a run that Stop, a restart, or its time limit ended, and that
  * run goes on from the place the last one reached.
  *
- * It is queued before Rebuild Title Metadata over the waiting titles and does not wait for it,
- * because the merge reads no file's date and the dating reads no title. A title's own date is
- * right from the moment of the save, so the files take theirs as soon as a worker is free.
+ * It is queued before Rebuild Title Metadata over the waiting titles, and the two tasks conflict,
+ * so the merge starts when the files are dated, as it did when one run did both. The save then
+ * spawns one worker, because the merge's launch only queues it, and the dating's worker starts the
+ * merge as it ends. A title's own date is right from the moment of the save.
  */
 class RebuildFileAddedDatesSystemTask implements ExecutableTask
 {

@@ -1025,7 +1025,9 @@ class TaskRegistry implements TaskLabels
         );
 
         // Registered before the tasks that conflict with every writer of a connection's rows, so it
-        // waits for them as Rebuild Title Metadata does.
+        // waits for them as Rebuild Title Metadata does. It conflicts with Rebuild Title Metadata
+        // too, so the merge a change of a connection's use queues behind it waits until the files
+        // are dated, as it did when one run did both, and the save spawns one worker, not two.
         $definitions[] = new TaskDefinition(
             'a37d48ec',
             \App\Tasks\System\RebuildFileAddedDatesSystemTask::class,
@@ -1047,6 +1049,7 @@ class TaskRegistry implements TaskLabels
             schedulable: Schedulable::StartedByTabularr,
             triggerable: Triggerable::WorksOnAFixedTarget,
             fixedTarget: 'the files of each media server turned on or off',
+            conflictsWith: self::keysOfClasses($definitions, [\App\Tasks\System\RebuildTitleMetadataSystemTask::class]),
         );
 
         $definitions[] = new TaskDefinition(
