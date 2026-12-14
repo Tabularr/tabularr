@@ -435,6 +435,13 @@ describes.
 `BackgroundLauncher` spawns the process and writes its output to
 `<data root>/runtime/background/background-runner.log`.
 
+### The startup wait
+
+The duties that start a task for the whole library when a start or an update left them work hold
+it until five minutes after the runner's first start in the server's launch, which a recycle
+keeps, so a person meets a calm app. TASK_ENGINE ["The startup wait"](TASK_ENGINE.md#the-startup-wait)
+lists every duty and whether it waits. A missed schedule's longer hold is described above.
+
 ### Media server follow-up reads
 
 Finish Media Server Reads reads due pending titles through a plain scoped media-server
