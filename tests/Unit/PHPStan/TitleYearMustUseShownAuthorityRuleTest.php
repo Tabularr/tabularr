@@ -23,6 +23,7 @@ final class TitleYearMustUseShownAuthorityRuleTest extends RuleTestCase
             ['Tests\\PHPStan\\data\\TitleYear\\AllowedTitleYearReader' => 'The fixture reads the title\'s own year.'],
             'Tests\\PHPStan\\data\\TitleYear\\',
             ['Tests\\PHPStan\\data\\TitleYear\\Schema\\'],
+            'Tests\\PHPStan\\data\\TitleYear\\TitleYearAuthority',
         );
     }
 
@@ -37,6 +38,9 @@ final class TitleYearMustUseShownAuthorityRuleTest extends RuleTestCase
             [$message('t."release_year'), 13],
             [$message('mt.release_year'), 14],
             [$message('x.release_year'), 15],
+            [$message('{$alias}.release_year'), 18],
+            [$message('<alias>.release_year'), 19],
+            [$message('<alias>."release_year'), 20],
         ]);
     }
 
@@ -61,7 +65,7 @@ final class TitleYearMustUseShownAuthorityRuleTest extends RuleTestCase
         $source = (string) file_get_contents($file);
 
         self::assertMatchesRegularExpression(
-            '/\b(?!title\.)[A-Za-z_][A-Za-z0-9_]*\."?release_year\b/',
+            TitleYearMustUseShownAuthorityRule::SOURCE_PATTERN,
             $source,
             $class . ' no longer reads the title\'s own year, so remove it from TitleYearMustUseShownAuthorityRule::ALLOWED.',
         );

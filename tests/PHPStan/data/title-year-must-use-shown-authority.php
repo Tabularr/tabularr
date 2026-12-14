@@ -6,7 +6,7 @@ namespace Tests\PHPStan\data\TitleYear {
 
     final class TitleYearDisplay
     {
-        public function reads(string $more): array
+        public function reads(string $more, string $alias): array
         {
             return [
                 'SELECT mt.id, mt.release_year FROM media_titles mt',
@@ -15,18 +15,28 @@ namespace Tests\PHPStan\data\TitleYear {
                 <<<SQL
                     SELECT x.release_year FROM media_titles x
                     SQL,
+                "CAST({$alias}.release_year AS TEXT)",
+                $alias . '.release_year',
+                $alias . '."release_year"',
             ];
         }
 
-        public function doesNotRead(string $alias): array
+        public function doesNotRead(): array
         {
             return [
                 'release_year',
                 'SELECT id, release_year FROM media_titles',
-                $alias . '.release_year',
                 'title.release_year',
                 'SELECT mt.release_date FROM media_titles mt',
             ];
+        }
+    }
+
+    final class TitleYearAuthority
+    {
+        public function reads(string $alias): string
+        {
+            return $alias . '.release_year';
         }
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\PHPStan\Rules;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\InterpolatedStringPart;
 use PhpParser\Node\Scalar\InterpolatedString;
 use PhpParser\Node\Scalar\String_;
@@ -27,10 +28,12 @@ use PHPStan\Rules\RuleErrorBuilder;
  * column, so the list never keeps a class that no longer needs it.
  *
  * Only `media_titles` has a `release_year` column, so any string that reads `<alias>.release_year`
- * reads a title's year. A read that names the column without an alias, such as
- * `SELECT release_year FROM media_titles`, is not seen, and `TitleOwnYearReadersTest` pins the
- * work paths that read it that way. The schema and its migration steps define the column and are
- * not checked.
+ * reads a title's year, and so does one whose alias is a variable, interpolated as
+ * `"{$alias}.release_year"` or joined on as `$alias . '.release_year'`. The authority builds its
+ * own read that way, so it is the one class such a string is never reported in. A read that names
+ * the column without an alias, such as `SELECT release_year FROM media_titles`, is not seen, and
+ * `TitleOwnYearReadersTest` pins the work paths that read it that way. The schema and its
+ * migration steps define the column and are not checked.
  *
  * @implements Rule<Node>
  */
@@ -41,6 +44,18 @@ final class TitleYearMustUseShownAuthorityRule implements Rule
      * is the media table's key of the Year column, not SQL, so the alias `title` is not one.
      */
     private const string PATTERN = '/\b(?!title\.)[A-Za-z_][A-Za-z0-9_]*\."?release_year\b/';
+
+    /**
+     * A string that starts with the column after a dot, such as `'.release_year'`, which a
+     * variable alias joined in front of it turns into a read of the title's year.
+     */
+    private const string JOINED_PATTERN = '/^\."?release_year\b/';
+
+    /**
+     * The same reads as they stand in a class's source, a literal alias or an interpolated one,
+     * which `TitleYearMustUseShownAuthorityRuleTest` looks for in every {@see ALLOWED} class.
+     */
+    public const string SOURCE_PATTERN = '/(?:\b(?!title\.)[A-Za-z_][A-Za-z0-9_]*|\})\."?release_year\b/';
 
     /**
      * The classes that read the title's own year on purpose, each with the reason.
@@ -62,6 +77,7 @@ final class TitleYearMustUseShownAuthorityRule implements Rule
         \App\MediaServer\EpisodeOrders\OrderTargetRepository::class => 'Episode Matching names a series by its own year beside the server\'s.',
         \App\MetadataProvider\EpisodeOrders\EpisodeOrderGrouping::class => 'Episode Matching groups series by their own year.',
         \App\Library\EpisodeGuard\ShownEpisodeRepository::class => 'The episode guard names a series by its own year beside the server\'s.',
+        \App\Core\Database\TitleSearch::class => 'The searches of Metadata Matches and Episode Matching find a title by the year those pages show, its own.',
         \App\Library\History\LibraryHistoryRepository::class => 'Its rows feed Add to Media Manager, List Library Files, and the library list export, which keep the title\'s own year.',
     ];
 
@@ -69,11 +85,13 @@ final class TitleYearMustUseShownAuthorityRule implements Rule
      * @param array<string, string> $allowed     Class name to reason, {@see ALLOWED} unless a test gives its own.
      * @param string                $namespace   The namespace whose code is checked.
      * @param list<string>          $unchecked   Namespaces under it that define the column.
+     * @param string                $authority   The class that owns the year a person sees.
      */
     public function __construct(
         private readonly array $allowed = self::ALLOWED,
         private readonly string $namespace = 'App\\',
         private readonly array $unchecked = ['App\\Core\\Database\\Migration\\', 'App\\Core\\Database\\Schema\\'],
+        private readonly string $authority = \App\MetadataProvider\Support\ShownTitleIdentity::class,
     ) {}
 
     public function getNodeType(): string
@@ -83,15 +101,8 @@ final class TitleYearMustUseShownAuthorityRule implements Rule
 
     public function processNode(Node $node, Scope $scope): array
     {
-        $text = match (true) {
-            $node instanceof String_ => $node->value,
-            $node instanceof InterpolatedString => implode(' ', array_map(
-                static fn(Node $part): string => $part instanceof InterpolatedStringPart ? $part->value : '',
-                $node->parts,
-            )),
-            default => null,
-        };
-        if ($text === null || preg_match(self::PATTERN, $text, $match) !== 1) {
+        $read = self::readOf($node);
+        if ($read === null) {
             return [];
         }
         $namespace = ($scope->getNamespace() ?? '') . '\\';
@@ -104,7 +115,7 @@ final class TitleYearMustUseShownAuthorityRule implements Rule
             }
         }
         $class = $scope->getClassReflection()?->getName();
-        if ($class !== null && isset($this->allowed[$class])) {
+        if ($class !== null && ($class === $this->authority || isset($this->allowed[$class]))) {
             return [];
         }
 
@@ -113,11 +124,42 @@ final class TitleYearMustUseShownAuthorityRule implements Rule
                 '%s reads the title\'s own year, which is empty while only a search match knows it. '
                 . 'Read the year a person sees through ShownTitleIdentity, or list the class in '
                 . 'TitleYearMustUseShownAuthorityRule::ALLOWED with the reason it needs the title\'s own year.',
-                $match[0],
+                $read,
             ))
                 ->identifier('titleYear.skipsShownAuthority')
                 ->line($node->getStartLine())
                 ->build(),
         ];
+    }
+
+    /**
+     * The read of a title's year that the string `$node` holds, as the message names it, or null.
+     * An interpolated part stands as its variable, such as `{$alias}`, and a string that starts with
+     * the column after a dot names its joined alias `<alias>`.
+     */
+    private static function readOf(Node $node): ?string
+    {
+        if ($node instanceof String_) {
+            if (preg_match(self::PATTERN, $node->value, $match) === 1) {
+                return $match[0];
+            }
+
+            return preg_match(self::JOINED_PATTERN, $node->value, $match) === 1 ? '<alias>' . $match[0] : null;
+        }
+        if (!$node instanceof InterpolatedString) {
+            return null;
+        }
+        $text = implode('', array_map(
+            static fn(Node $part): string => match (true) {
+                $part instanceof InterpolatedStringPart => $part->value,
+                $part instanceof Variable && is_string($part->name) => '{$' . $part->name . '}',
+                default => '{…}',
+            },
+            $node->parts,
+        ));
+
+        return preg_match(self::PATTERN, $text, $match) === 1 || preg_match('/\{[^{}]*\}\."?release_year\b/u', $text, $match) === 1
+            ? $match[0]
+            : null;
     }
 }

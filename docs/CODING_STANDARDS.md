@@ -3429,7 +3429,7 @@ other in both directions, plus the count above.
 | `JsonDecodeMustUseJsonRule` | Source JSON decoding uses `Json`, apart from named HTTP adapters and frozen migration steps |
 | `RequestInputMustUseRequestJsonRule` | JSON read from a request is decoded only by `RequestJson`, under the limits of a request body, wherever the value is handed |
 | `TaskKeyMustNotBeSpelledRule` | No issued task key in a string in `src/` or `bin/` outside its `#[Task]`, system `TaskDefinition`, or media server descriptor, apart from the migration steps and the schema |
-| `TitleYearMustUseShownAuthorityRule` | No SQL in `src/` reads a title's year as `<alias>.release_year` outside `ShownTitleIdentity`, apart from the classes its `ALLOWED` list names with a reason, the migration steps, and the schema |
+| `TitleYearMustUseShownAuthorityRule` | No SQL in `src/` reads a title's year as `<alias>.release_year`, with the alias written out, interpolated, or joined on, outside `ShownTitleIdentity`, apart from the classes its `ALLOWED` list names with a reason, the migration steps, and the schema |
 | `ScanWorkStaysInsideItsPathsRule` | Scan code hands a media server, a media manager, a metadata provider, or the change feed only the scan's `ScanFence` or the `ScanPaths` it selected, never plain paths, and only scan code builds a fence over selected paths |
 | `FileFormatListMustUseCatalogRule` | No hand-written list in `src/` of the file types a feature takes outside `VideoContainers` and `SubtitleFormat`, apart from task defaults and the classes on its list |
 | `EpisodeCodeMustUseAuthorityRule` | No episode code built by hand in `src/` outside `EpisodeCode`, apart from `EpisodeParser`'s own lines |
