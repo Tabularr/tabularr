@@ -148,6 +148,16 @@ function installNewWindow() {
     });
 }
 
+/**
+ * The shell's API as {@link installDesktopShell} received it, or null in a browser tab, for a
+ * script that wires a control the page adds later, such as a further folder box with its picker.
+ *
+ * @returns {any}
+ */
+export function shellApi() {
+    return shell;
+}
+
 /** @returns {boolean} */
 export function isDesktopShell() {
     return shell !== null;

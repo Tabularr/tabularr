@@ -43,6 +43,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — A library in Setup can hold more than one folder, and a library you added can be edited.**
+  The Add Library dialog of Setup's Libraries step has Add Another Folder under the Folder box,
+  and each folder has its own box, folder picker, file count, and Remove. A library you added there
+  has Edit beside Remove, which opens the same dialog filled in, so a wrong media type no longer
+  means removing the library and adding it again, and its card lists every folder it holds.
+- **UI — Each title in Title Matching links to it in Sonarr, Radarr, or Lidarr.** A title that one
+  of them holds has the manager's name with its colored dot on the line under the title, before
+  the TMDB, TVDB, and IMDb IDs, and a click opens the title there in a new tab.
+
 - **Connections — Edit Title Tags shows what changed each tag, and the title's History.** Each
   tag's tooltip says what changed it last and when, such as "Added by a change in Plex, Dec 12,
   2026", and the History section of Edit Title Tags lists the title's tag changes, newest first,
@@ -106,6 +115,17 @@ All notable changes to this project are documented here. The format follows
   library with only TMDB and TVDB connected listed MediaInfo alone there.
 
 ### Changed
+
+- **UI — A folder you choose in Add Library shows at once, with a line that says its files are
+  being counted.** The path is in the Folder box the moment the folder picker closes, and a
+  spinner says Tabularr is counting the files while it counts, such as while a network drive
+  wakes up. Add Library no longer waits for the count: a folder still being counted goes on the
+  library's card, and its count arrives there.
+- **Security — The warning about plain HTTP names the devices it is about.** When you choose
+  Anywhere in Setup or on the Security page, the warning says that Tabularr answers over plain
+  HTTP, so a password typed on a device outside your network crosses the internet unencrypted.
+  It no longer says that the page you are reading is served over plain HTTP, which the desktop
+  app's window always is on its own computer, where that is safe.
 
 - **UI — A time past an hour reads the same everywhere.** The Task Dashboard, a running task's
   card, and the runtime of a movie or an episode write the minutes after an hour with two digits,
@@ -210,6 +230,16 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Tasks — Run Task names one file and one folder as "1 file and 1 folder selected".** The
+  target line said "1 file in 1 folder selected", which read as a file inside the folder, for a
+  file that is outside every folder you chose.
+- **UI — The facts under a title in Title Matching stand on one line.** The runtime, the
+  language, and the episode count sat a little higher than the TMDB, TVDB, and IMDb IDs beside
+  them, and than the "No longer exists" mark of an ID, on every view of Title Matching.
+- **UI — A percent sign or an underscore in a search matches only itself.** On the Events page and
+  in the list of values a filter offers, `%` matched any text and `_` matched any one character,
+  so searching for `%` listed every event.
 
 - **Connections — A Plex link made from a label's number sends the label, not the number.** A link
   to a Plex label can be keyed by the label's number when it was made before Plex listed the label,

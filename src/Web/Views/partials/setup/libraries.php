@@ -23,14 +23,17 @@ use App\Web\Setup\SetupStep;
  * Step 2, Libraries: the libraries built from what the connections report, each checked one
  * created on the step's commit or Save, and Add Library for any other folder.
  *
- * Add Library opens the step's own dialog, which checks one library's name, media type, and
- * folder, then adds it to Added by You as a checked card like a suggestion, so a person never
- * leaves Setup to add a library and can uncheck or remove it until the step's commit or Save
- * creates it. Choosing a media type chooses its Default View, which the person can change before
- * adding, and the card and the save keep what the control shows. The dialog sits outside the step's form, so its fields never count as the step's
- * unsaved changes, and a library it adds links to no app, which the path dialog on the
- * Libraries page of Settings links later. `app/setup-libraries` builds each card from the
- * template below.
+ * Add Library opens the step's own dialog, which holds one library's name, media type, Default
+ * View, and its folders, the first one in the Folder box and each further one from Add Another
+ * Folder with its own box, picker, file count, and Remove. It adds the library to Added by You as
+ * a checked card like a suggestion, which lists every folder, so a person never leaves Setup to
+ * add a library and can edit, uncheck, or remove it until the step's commit or Save creates it.
+ * Edit opens the same dialog filled in. Choosing a media type chooses its Default View, which the
+ * person can change before adding, and the card and the save keep what the control shows. The
+ * dialog sits outside the step's form, so its fields never count as the step's unsaved changes,
+ * and a library it adds links to no app, which the path dialog on the Libraries page of Settings
+ * links later. `app/setup-libraries` builds each card from the template below, counts each
+ * folder's files, and never holds the person up while it counts.
  *
  * Asking every connection waits on the slowest, so the list loads once the page is drawn, and
  * its lead replaces the one here. Nothing is checked in what the settings hold, so a checked
@@ -102,8 +105,12 @@ $kindCombo = [
                 <span class="icon-tile icon-tile--sm" aria-hidden="true" data-setup-added-icon></span>
                 <span class="setup-lib__title"><span class="choice-card__title" data-setup-added-name></span><?= Badge::html('', BadgeTone::Muted, attributes: ['data-setup-added-kind' => true]) ?></span>
             </label>
-            <span class="setup-lib__apps"><button type="button" class="btn btn--ghost btn--sm" data-action="setup.remove-added-library"><?= Icon::RemoveItem->html() ?> Remove</button></span>
-            <ul class="setup-lib__paths">
+            <span class="setup-lib__apps">
+                <button type="button" class="btn btn--ghost btn--sm" data-action="setup.edit-added-library" aria-haspopup="dialog" aria-controls="setup-library-modal"><?= Icon::EditItem->html() ?> Edit</button>
+                <button type="button" class="btn btn--ghost btn--sm" data-action="setup.remove-added-library"><?= Icon::RemoveItem->html() ?> Remove</button>
+            </span>
+            <?php // The script writes one line for each folder of the library, from this one.?>
+            <ul class="setup-lib__paths" data-setup-added-folders>
                 <li class="setup-path"><span class="setup-path__value" data-setup-added-folder></span><span class="setup-path__check" data-setup-added-check></span></li>
             </ul>
             <?php // The script names the ids and the choice after the dialog's.?>
@@ -112,6 +119,20 @@ $kindCombo = [
                 <?= LibraryDefaultViewControl::html('setup-added-view', 'setup-added-view', LibraryDefaultView::LastUsed, 'setup-added-view-label', ['data-setup-view' => true]) ?>
             </div>
         </div></div>
+    </div>
+</template>
+<?php // A further folder of the library in the Add Library dialog, which the script names and numbers.?>
+<template id="setup-library-folder-template">
+    <div class="setup-folder" data-setup-folder>
+        <span class="control-join" data-directory-control>
+            <input type="text" dir="auto" name="path" class="control control--mono" autocomplete="off" spellcheck="false"
+                   data-action-input="setup.library-folder-typed" data-action-change="setup.library-folder-chosen">
+            <button type="button" class="btn btn--icon control-join__end" data-directory-picker hidden data-directory-scope="library-path"
+                    aria-label="Choose Folder" data-tooltip="Choose a folder"><?= Icon::BrowseFolder->html() ?></button>
+        </span>
+        <button type="button" class="btn btn--ghost btn--icon" data-action="setup.remove-library-folder"
+                aria-label="Remove This Folder" data-tooltip="Remove this folder"><?= Icon::RemoveItem->html() ?></button>
+        <span class="setup-path__check" data-setup-folder-check aria-live="polite"></span>
     </div>
 </template>
 <div id="setup-library-modal" class="modal-backdrop" hidden>
@@ -145,14 +166,21 @@ $kindCombo = [
                         <p class="modal-form-desc">The full path of the folder on this computer, such as /srv/media/movies or D:\Movies.</p>
                     </div>
                     <div class="modal-form-control">
-                        <span class="control-join" data-directory-control>
-                            <input type="text" dir="auto" id="setup-library-folder" name="path" class="control control--mono" required autocomplete="off" spellcheck="false"
-                                   hx-post="/setup/libraries/folder" hx-trigger="input changed delay:500ms" hx-params="path,new"
-                                   hx-vals="<?= ViewEscape::jsonAttribute(['new' => '1']) ?>" hx-target="#setup-library-check" hx-swap="innerHTML">
-                            <button type="button" class="btn btn--icon control-join__end" data-directory-picker hidden data-directory-scope="library-path"
-                                    aria-label="Choose Folder" data-tooltip="Choose a folder"><?= Icon::BrowseFolder->html() ?></button>
-                        </span>
-                        <span class="setup-path__check" id="setup-library-check" aria-live="polite"></span>
+                        <?php // Each folder of the library, the first one here and each further one from the template below.?>
+                        <div class="setup-folders" data-setup-folders>
+                            <div class="setup-folder" data-setup-folder>
+                                <span class="control-join" data-directory-control>
+                                    <input type="text" dir="auto" id="setup-library-folder" name="path" class="control control--mono" required autocomplete="off" spellcheck="false"
+                                           data-action-input="setup.library-folder-typed" data-action-change="setup.library-folder-chosen">
+                                    <button type="button" class="btn btn--icon control-join__end" data-directory-picker hidden data-directory-scope="library-path"
+                                            aria-label="Choose Folder" data-tooltip="Choose a folder"><?= Icon::BrowseFolder->html() ?></button>
+                                </span>
+                                <button type="button" class="btn btn--ghost btn--icon" data-action="setup.remove-library-folder" hidden
+                                        aria-label="Remove This Folder" data-tooltip="Remove this folder"><?= Icon::RemoveItem->html() ?></button>
+                                <span class="setup-path__check" id="setup-library-check" data-setup-folder-check aria-live="polite"></span>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn--link setup-folders__add" data-action="setup.add-library-folder"><?= Icon::AddItem->html() ?> Add Another Folder</button>
                     </div>
                 </div>
             </form>
@@ -162,6 +190,6 @@ $kindCombo = [
                 <span class="modal-note-text"><?php if ($appsNeeded === ''): ?>The library links to no app. To link it to Sonarr, Radarr, Lidarr, or a media server, edit its folder on the <?= ViewEscape::escape(AppLink::text(SettingsDestination::Libraries)) ?> page after <?= OptionName::html('Setup') ?>. <?php endif; ?><?= FolderNamingHint::html() ?></span>
             </p>
         </div>
-        <div class="modal-footer"><?= InlineStatus::html('', attributes: ['id' => 'setup-library-message', 'role' => 'status', 'aria-live' => 'polite']) ?><button class="btn btn--ghost" type="button" data-action="setup.close-library">Cancel</button><button class="btn btn--primary" type="button" data-action="setup.save-library"><?= Icon::AddItem->html() ?> Add Library</button></div>
+        <div class="modal-footer"><?= InlineStatus::html('', attributes: ['id' => 'setup-library-message', 'role' => 'status', 'aria-live' => 'polite']) ?><button class="btn btn--ghost" type="button" data-action="setup.close-library">Cancel</button><button class="btn btn--primary" type="button" data-action="setup.save-library" data-setup-library-save><?= Icon::AddItem->html() ?> Add Library</button></div>
     </div>
 </div>
