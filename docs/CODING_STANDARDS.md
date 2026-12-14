@@ -31,7 +31,7 @@ Read this header, then the sections the table below names for what your change t
 | The schema or a table | [Schema changes](#schema-changes), [SQL & Database Handling](#sql--database-handling), [Schema naming](#schema-naming), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
 | A repository or a query | [SQL & Database Handling](#sql--database-handling), [Database row models](#database-row-models--final-readonly--fromrow), [Speed checks](#speed-checks), [Casting `mixed` Values](#casting-mixed-values-phpstan) |
 | A setting | [Settings storage](#settings-storage--one-owner-per-key), ["Automatic" settings](#automatic-settings--the-app-sizes-it-for-this-machine), [Caching](#caching--cross-worker-invalidation-appcorecache) |
-| A task | [Task options](#task-options--three-tiers-one-owner), [Task identity](#task-identity), [ProcessOutcome](#processoutcome--one-resolution--orthogonal-effects), [File reports](#file-reports--every-result-says-what-happened-to-the-file), [Skip reasons](#skip-reasons--declared-on-the-task), [Output-file identity](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement), [Scheduling](#scheduling--the-scheduler-enqueues-it-never-executes) |
+| A task | [Work that needs a connection](#work-that-needs-a-connection), [Task options](#task-options--three-tiers-one-owner), [Task identity](#task-identity), [ProcessOutcome](#processoutcome--one-resolution--orthogonal-effects), [File reports](#file-reports--every-result-says-what-happened-to-the-file), [Skip reasons](#skip-reasons--declared-on-the-task), [Output-file identity](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement), [Scheduling](#scheduling--the-scheduler-enqueues-it-never-executes) |
 | The scan | [A library scan fills what it finds](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
 | A file on disk | [Moving a media file](#moving-a-media-file--filetransfer-owns-every-byte), [Paths](#paths--pathnormalizer-is-the-single-normalizer) |
 | A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [Tabularr draws its own menus](#tabularr-draws-its-own-menus), [The page stays where the person left it](#the-page-stays-where-the-person-left-it), [A native title](#a-native-title-is-only-for-a-clipped-value-set-through-one-helper), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
@@ -96,6 +96,7 @@ These rules hold for every change.
 - [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
 - [Video resolutions — `VideoResolution` is the single authority](#video-resolutions--videoresolution-is-the-single-authority)
 - [Connections in use — `ConnectionInUseSql` is the single authority](#connections-in-use--connectioninusesql-is-the-single-authority)
+- [Work that needs a connection](#work-that-needs-a-connection)
 - [Title artwork addresses](#title-artwork-addresses)
 - [A title's year and IDs — `ShownTitleIdentity` is the single authority](#a-titles-year-and-ids--showntitleidentity-is-the-single-authority)
 - [Displaying counts](#displaying-counts)
@@ -1299,6 +1300,36 @@ only work that calls the service, such as a media manager's library binding or f
   `deleted_at IS NULL` alone, because that is another question.
 - `Connection::isUsable()` is the PHP answer for one loaded connection, which also asks for an
   address.
+
+## Work that needs a connection
+
+A task, a schedule, a feature, a notification event, or a row of Setup that cannot work without a
+media manager, a media server, or another connection declares a
+`App\Connections\Registry\ConnectionNeed`, and `ProviderAvailability::meets()` is the one answer to
+whether it is connected. A task declares its need as `requiredConnections`, which
+`TaskConnectionPreflight::needOf()` turns into a `ConnectionNeed`, so Run Task and every schedule
+of the task read the same answer. A feature declares `Feature::connectionNeed()`, and a
+notification event `NotificationEventType::connectionNeed()`.
+
+While the need is not met, the work is unavailable, not broken. The page that offers it shows
+`ProviderAvailability::unmetSentence()`, such as "Needs a media manager or media server", once,
+where the work lives, and offers no control that would do nothing or fail, such as a schedule's
+Run Now. A connection that would meet the need but holds no API key is named in its place, as Run
+Task names it, because the need's sentence would tell a person who has the connection that they
+have none. A page that says it follows `connections-changed`, which every save of the connections
+announces, so it changes in every open tab. The work does not run, and a
+schedule of it is passed over with no log line, so it starts on its own once a connection is
+added. With only metadata providers connected, Setup names them where it would speak of a
+person's apps.
+
+- No string in `App\` or in a view template says by hand what connection a piece of work needs,
+  whether written whole, joined from pieces whose values PHPStan knows, or made by `sprintf()`.
+  Enforced: `ConnectionNeedMustUseAuthorityRule`, which cannot read a piece known only at run
+  time, such as `'Needs a ' . $role`. No script says it either, which
+  `ConnectionNeedsAreReadFromOneAnswerTest` checks, because the rule reads only PHP. A website
+  page may quote the sentence, because it describes what the app shows.
+- `ConnectionNeedsAreReadFromOneAnswerTest` checks that each surface that offers such work reads
+  `ProviderAvailability` for it.
 
 ---
 
@@ -3351,7 +3382,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (79 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (80 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3436,4 +3467,5 @@ other in both directions, plus the count above.
 | `DurationTextMustUseFormatterRule` | No clock pattern or unit after time arithmetic in `src/` outside `DurationFormatter`, apart from the file formats on its list |
 | `CountNounMustUseFormatterRule` | No ternary in `src/` chooses a noun's singular or plural by a count of 1 outside `CountFormatter` |
 | `ConnectionInUseMustUseAuthorityRule` | No SQL in `App\` spells whether a connection is in use or can be asked outside `ConnectionInUseSql`, apart from the migration steps |
+| `ConnectionNeedMustUseAuthorityRule` | No string in `App\` or in a view template says by hand what connection a piece of work needs outside `ConnectionNeed` |
 | `ScriptTaskApiOnlyRule` | A file in a listed folder, starting with `examples/script-tasks`, names only PHP built-ins, classes marked `#[ScriptTaskApi]`, and classes in its own folder |

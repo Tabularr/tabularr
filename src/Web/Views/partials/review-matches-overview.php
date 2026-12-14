@@ -88,7 +88,9 @@ $suggestionHtml = $suggested !== null && $matches !== null ? $matches['menu']->s
                                         small: true,
                                     ) ?>
                                 <?php endforeach; ?>
-                                <?php if ($step->waiting() === 0): ?>
+                                <?php if ($step->needs !== ''): ?>
+                                    <p class="pm-nothing"><?= ViewEscape::escape($step->needs) ?></p>
+                                <?php elseif ($step->waiting() === 0): ?>
                                     <p class="pm-nothing">Nothing waiting</p>
                                 <?php endif; ?>
                                 <?php if ($counts !== []): ?>
@@ -112,9 +114,11 @@ $suggestionHtml = $suggested !== null && $matches !== null ? $matches['menu']->s
                                     <?php endif; ?>
                                     <p><?= ViewEscape::escape($step->progressText) ?></p>
                                 </div>
-                                <div class="pm-step__foot">
-                                    <a class="btn btn--sm<?= $isSuggested ? ' btn--primary' : '' ?>" href="<?= ViewEscape::escape($step->area->path()) ?>">Open <?= ViewEscape::escape($step->area->label()) ?></a>
-                                </div>
+                                <?php if ($step->needs === ''): ?>
+                                    <div class="pm-step__foot">
+                                        <a class="btn btn--sm<?= $isSuggested ? ' btn--primary' : '' ?>" href="<?= ViewEscape::escape($step->area->path()) ?>">Open <?= ViewEscape::escape($step->area->label()) ?></a>
+                                    </div>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>

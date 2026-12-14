@@ -37,9 +37,14 @@ use App\Web\Setup\SetupStep;
  * suggestion is an unsaved change until the save creates it. Suggestions start checked on a
  * first run only, so a setup opened again loads with nothing to save.
  *
+ * With no media manager or media server, no app has folders to suggest, so Add Library leads
+ * the step and the list below it shows only the libraries already there.
+ *
  * @var SetupStep $step
  * @var bool $firstRun
+ * @var string $appsNeeded What the work of an app needs while no media manager or media server is connected, or ''
  */
+$appsNeeded ??= '';
 $suggestionsUrl = '/setup/libraries/suggestions' . ($firstRun ? '?' . SetupStep::FIRST_RUN_QUERY . '=' . SetupStep::FIRST_RUN_VALUE : '');
 ?>
 <form class="setup-stack" data-setup-form data-save-url="/setup/libraries/create" data-setup-baseline="" data-suggestions-url="<?= ViewEscape::escape($suggestionsUrl) ?>">
@@ -47,20 +52,28 @@ $suggestionsUrl = '/setup/libraries/suggestions' . ($firstRun ? '?' . SetupStep:
         <div class="setup-step-head__text">
             <span class="setup-step-head__count"><?= ViewEscape::escape($step->countLine()) ?></span>
             <h2><?= ViewEscape::escape($step->question()) ?></h2>
-            <p id="setup-libraries-lead"><?= $step->stepLeadHtml() ?></p>
+            <p id="setup-libraries-lead"><?= $step->stepLeadHtml($appsNeeded === '') ?></p>
         </div>
     </div>
+    <?php if ($appsNeeded !== ''): ?>
+        <div class="setup-add-more">
+            <button type="button" class="btn btn--secondary" data-action="setup.add-library" aria-haspopup="dialog" aria-controls="setup-library-modal"><?= Icon::AddItem->html() ?> Add Library</button>
+            <span>Choose a folder that holds movies, series, or music. A library can be renamed or split later.</span>
+        </div>
+    <?php endif; ?>
     <div class="setup-libs" id="setup-libraries-list" hx-get="<?= ViewEscape::escape($suggestionsUrl) ?>" hx-trigger="load" hx-swap="outerHTML">
-        <?= EmptyState::loading('Asking your apps for their folders…') ?>
+        <?= EmptyState::loading($appsNeeded === '' ? 'Asking your apps for their folders…' : 'Reading your libraries…') ?>
     </div>
     <section class="setup-section" data-setup-added hidden>
         <h3 class="setup-section__title">Added by You</h3>
         <div class="setup-libs__list" data-setup-added-list></div>
     </section>
-    <div class="setup-add-more">
-        <button type="button" class="btn btn--ghost" data-action="setup.add-library" aria-haspopup="dialog" aria-controls="setup-library-modal"><?= Icon::AddItem->html() ?> Add Library</button>
-        <span>A folder that no app reported. A library can be renamed or split later.</span>
-    </div>
+    <?php if ($appsNeeded === ''): ?>
+        <div class="setup-add-more">
+            <button type="button" class="btn btn--ghost" data-action="setup.add-library" aria-haspopup="dialog" aria-controls="setup-library-modal"><?= Icon::AddItem->html() ?> Add Library</button>
+            <span>A folder that no app reported. A library can be renamed or split later.</span>
+        </div>
+    <?php endif; ?>
     <?php include __DIR__ . '/later.php'; ?>
 </form>
 <?php
@@ -145,7 +158,8 @@ $kindCombo = [
             </form>
             <p class="modal-note">
                 <?= Icon::StatusInfo->html() ?>
-                <span class="modal-note-text">The library links to no app. To link it to Sonarr, Radarr, Lidarr, or a media server, edit its folder on the <?= ViewEscape::escape(AppLink::text(SettingsDestination::Libraries)) ?> page after <?= OptionName::html('Setup') ?>. <?= FolderNamingHint::html() ?></span>
+                <?php // With no media manager or media server there is no app to link, so the note keeps only the folder naming hint.?>
+                <span class="modal-note-text"><?php if ($appsNeeded === ''): ?>The library links to no app. To link it to Sonarr, Radarr, Lidarr, or a media server, edit its folder on the <?= ViewEscape::escape(AppLink::text(SettingsDestination::Libraries)) ?> page after <?= OptionName::html('Setup') ?>. <?php endif; ?><?= FolderNamingHint::html() ?></span>
             </p>
         </div>
         <div class="modal-footer"><?= InlineStatus::html('', attributes: ['id' => 'setup-library-message', 'role' => 'status', 'aria-live' => 'polite']) ?><button class="btn btn--ghost" type="button" data-action="setup.close-library">Cancel</button><button class="btn btn--primary" type="button" data-action="setup.save-library"><?= Icon::AddItem->html() ?> Add Library</button></div>

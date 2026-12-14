@@ -9,7 +9,8 @@ use App\Web\Presenters\OptionName;
 
 /**
  * What the first scan covers, as the First Scan step shows it: the libraries whose first scan
- * has not finished, their folders, and the files the media servers count in them.
+ * has not finished, their folders, and the files the media servers count in them. With no
+ * media server to ask, the files are counted in the folders, as the Libraries step counts them.
  *
  * It names no time. A first scan runs on a computer that has scanned nothing yet, and the
  * scan's cost model holds another install's disks and worker count.
@@ -21,6 +22,8 @@ final readonly class FirstScanEstimate
      * @param list<string> $asked every media server asked, by connection name, in the order asked
      * @param bool $anyLibrary whether a library exists at all
      * @param bool $readable whether the new libraries could be read
+     * @param bool $countedOnDisk whether the files were counted in the folders, because no media server was asked
+     * @param bool $countComplete whether every count finished before its time limit
      */
     public function __construct(
         public int   $libraries,
@@ -31,6 +34,8 @@ final readonly class FirstScanEstimate
         public array  $asked = [],
         public bool  $anyLibrary = true,
         public bool  $readable = true,
+        public bool  $countedOnDisk = false,
+        public bool  $countComplete = true,
     ) {}
 
     /** What the step says in place of its figures, as plain words, or '' when it has some. */
@@ -62,20 +67,24 @@ final readonly class FirstScanEstimate
         if ($this->countedFolders === 0) {
             return 'Not counted';
         }
+        if (!$this->countComplete) {
+            return 'more than ' . CountFormatter::format($this->files);
+        }
 
         return $this->files < 1000 ? CountFormatter::format($this->files) : 'about ' . CountFormatter::format(self::twoFigures($this->files));
     }
 
     /**
-     * Who counted the files, or how many folders no media server counted. A caption holds one
-     * line, so a partial count names only what it left out.
+     * Who counted the files, or how many folders were not counted. A caption holds one line, so a
+     * partial count names only what it left out.
      */
     public function filesCaption(): string
     {
         $missed = $this->folders - $this->countedFolders;
 
         return match (true) {
-            $this->countedFolders === 0 => $this->asked === [] ? 'Needs a media server' : 'No media server counted them',
+            $this->countedFolders === 0 => $this->countedOnDisk ? 'The folders could not be counted' : 'No media server counted them',
+            $this->countedOnDisk && $missed === 0 => 'Counted in the folders',
             $missed > 0 => CountFormatter::withNoun($missed, 'folder', 'folders') . ' not counted',
             default => 'Counted by ' . SetupChecklist::listPhrase($this->sources),
         };

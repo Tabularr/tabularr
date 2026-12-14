@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Scheduling;
 
+use App\Config\Registry\ProviderAvailability;
 use App\Core\Utils\ResultHandler;
 use App\Scheduling\Models\Schedule;
 use App\Tasks\Execution\Models\TaskPreset;
+use App\Tasks\Execution\TaskConnectionPreflight;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskScheduleRefusal;
@@ -22,6 +24,9 @@ use App\Tasks\Execution\TaskScheduleRefusal;
  * only one of its options, as Extract Subtitles refuses Replace Existing Output Files, is
  * skipped while the schedule's preset sets that option, and the schedule stays on, because
  * changing the preset fixes it. A System Schedules row runs whatever its task answers.
+ * A schedule whose task needs a connection that no usable connection serves, such as Get Recent
+ * Changes from Managers and Servers with no media manager or media server, stays on and is passed
+ * over quietly, and its row says what it needs, so it runs on its own once one is added.
  * See docs/TASK_ENGINE.md "Scheduling a task".
  */
 final class UnschedulableTaskSchedules
@@ -30,7 +35,38 @@ final class UnschedulableTaskSchedules
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskPresetRepository $taskPresetRepository,
         private readonly ResultHandler $resultHandler,
+        private readonly ProviderAvailability $providerAvailability,
     ) {}
+
+    /**
+     * What the schedule's task needs while no usable connection meets it, as
+     * {@see ProviderAvailability::unmetSentence()} says it, such as "Needs a media manager or media server", or an
+     * empty string. The scheduler passes over such a schedule without a run and without a log
+     * line, because nothing is wrong, and its row shows this sentence.
+     */
+    public function connectionReason(Schedule $schedule): string
+    {
+        $definition = $this->taskRegistry->get($schedule->taskKey);
+
+        return $definition === null ? '' : $this->providerAvailability->unmetSentence(TaskConnectionPreflight::needOf($definition));
+    }
+
+    /**
+     * @param list<Schedule> $schedules
+     * @return array<int, string> Schedule id to {@see connectionReason()}, for the enabled schedules that wait for a connection.
+     */
+    public function connectionReasons(array $schedules): array
+    {
+        $reasons = [];
+        foreach ($schedules as $schedule) {
+            $reason = $schedule->enabled ? $this->connectionReason($schedule) : '';
+            if ($reason !== '') {
+                $reasons[$schedule->id] = $reason;
+            }
+        }
+
+        return $reasons;
+    }
 
     /**
      * Why a schedule of this task with these presets cannot be saved, or null when it can. A key

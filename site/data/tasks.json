@@ -12632,7 +12632,17 @@
             "needs": {
                 "required_tools": [],
                 "tools_for": [],
-                "file_types": []
+                "file_types": [],
+                "required_connections": [
+                    [
+                        "Radarr",
+                        "Sonarr",
+                        "Lidarr",
+                        "Plex",
+                        "Jellyfin",
+                        "Emby"
+                    ]
+                ]
             },
             "options": [
                 {

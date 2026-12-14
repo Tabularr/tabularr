@@ -39,12 +39,12 @@ use App\Web\Presenters\ViewEscape;
  * folder's files, listed when the page loaded, under the warning that a script runs with the
  * app's access. All variables are inherited from the page.
  *
- * @var list<array{value: string, label: string, defaults: object, facts: list<array{name: string, label: string}>, names: list<string>}> $eventOptions
+ * @var list<array{value: string, label: string, defaults: object, facts: list<array{name: string, label: string}>, names: list<string>, needs: string}> $eventOptions
  * @var array{tasks: list<array{value: string, label: string, system: bool}>, libraries: list<array{value: string, label: string}>, changes: list<array{value: string, label: string}>} $conditionOptions
  * @var array{path: string, names: list<string>}|null $scriptFolder null when the Script type is not installed
  */
 
-/** @var list<array{value: string, label: string, defaults: object, facts: list<array{name: string, label: string}>, names: list<string>}> $eventOptions */
+/** @var list<array{value: string, label: string, defaults: object, facts: list<array{name: string, label: string}>, names: list<string>, needs: string}> $eventOptions */
 $eventOptions = $eventOptions ?? [];
 /** @var array{path: string, names: list<string>}|null $scriptFolder */
 $scriptFolder = $scriptFolder ?? null;
@@ -297,12 +297,15 @@ $conditionChoices = [
                             $slug = str_replace('.', '-', $event['value']);
                             $conditionKeys = array_keys((array) $event['defaults']);
                             ?>
+                            <?php $needs = $event['needs'] ?? ''; // An event that needs a connection that is not there says so and cannot be checked.?>
                             <div class="notification-event" data-event="<?= ViewEscape::escape($event['value']) ?>">
                                 <label class="choice-card choice-card--with-desc choice-card--with-trailing">
-                                    <input type="checkbox" id="nt-event-<?= ViewEscape::escape($slug) ?>" data-event-toggle>
+                                    <input type="checkbox" id="nt-event-<?= ViewEscape::escape($slug) ?>" data-event-toggle<?= $needs !== '' ? ' disabled' : '' ?>>
                                     <span class="choice-card__body">
                                         <span class="choice-card__title"><?= ViewEscape::escape($event['label']) ?></span>
-                                        <?php if (isset($chatEventLines[$event['value']])): ?>
+                                        <?php if ($needs !== ''): ?>
+                                            <span class="choice-card__desc" data-event-needs><?= ViewEscape::escape($needs) ?></span>
+                                        <?php elseif (isset($chatEventLines[$event['value']])): ?>
                                             <span class="choice-card__desc" data-target-kind="<?= ViewEscape::escape(WebhookTargetModule::KIND . ' ' . ScriptTargetModule::KIND) ?>"><?= ViewEscape::escape($eventLines[$event['value']] ?? '') ?></span>
                                             <span class="choice-card__desc" data-target-kind="<?= ViewEscape::escape($chatKinds) ?>"><?= ViewEscape::escape($chatEventLines[$event['value']]) ?></span>
                                         <?php else: ?>

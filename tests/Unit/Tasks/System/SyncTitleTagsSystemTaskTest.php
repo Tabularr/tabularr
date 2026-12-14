@@ -70,6 +70,9 @@ use Tests\Support\Tasks\TaskKeys;
  */
 final class SyncTitleTagsSystemTaskTest extends TestCase
 {
+    /** @var list<string> The types of the usable connections, which decide whether the run asks any app. */
+    private array $usableTypes = ['sonarr'];
+
     private const string NOW = '2026-01-01 00:00:00';
 
     private const int EXTRA_TITLES = 12;
@@ -249,6 +252,10 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             $resultHandler,
             deadline: $this->deadline,
             reach: $reach,
+            providerAvailability: \Tests\Support\StubConnectionRegistry::ofCallback(fn(): array => array_map(
+                static fn(string $type): \App\Connections\Registry\Connection => \Tests\Support\StubConnectionRegistry::connection($type),
+                $this->usableTypes,
+            ))->providers(),
         );
     }
 
@@ -539,6 +546,25 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame([], $this->owedPushRows());
         self::assertSame([['2:208 uhd']], $this->rows("SELECT connection_id || ':' || remote_tag_id || ' ' || name FROM mediamanager_tags"));
         self::assertSame([[2]], $this->rows('SELECT connection_id FROM tag_sync_connections WHERE last_run_at IS NOT NULL'));
+    }
+
+    /**
+     * With only TMDB and TheTVDB, the run applies the Auto Tagging rules and asks no app: the
+     * steps that would are skipped with what they need, and the run's closing line speaks of the
+     * rules alone, because it is on the Task Dashboard every day of an install that has no app.
+     */
+    public function testWithNoMediaManagerOrServerTheRunAppliesTheRulesAlone(): void
+    {
+        $this->usableTypes = ['tmdb', 'tvdb'];
+
+        $executed = $this->task->execute($this->context(), $this->reporter());
+
+        self::assertTrue($executed->isSuccess(), $executed->getMessage());
+        self::assertSame([], $this->gateway->reads);
+        self::assertStringNotContainsString('tag mapping', $executed->getMessage());
+        $summary = $executed->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $summary);
+        self::assertSame('Completed: no Auto Tagging rule changed a title.', $summary->terminalMessage());
     }
 
     /** A disabled connection still leaves the global queued push visible in the result. */

@@ -89,6 +89,9 @@ final class MercureEvents
     /** A feature switch changed which pages the top bar and its Pages menu show, so each open page fetches its bar again. */
     public const string TOPBAR_PAGES_CHANGED = 'topbar.pages.changed';
 
+    /** A connection was added, removed, turned on or off, or changed, so each open page that says what a piece of work needs reads it again. */
+    public const string CONNECTIONS_CHANGED = 'connections.changed';
+
     /** A decision on Metadata Matches changed what its views and the top bar count, so each open page fetches its counts again. */
     public const string PROVIDER_MATCHES_CHANGED = 'provider.matches.changed';
 

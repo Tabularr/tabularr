@@ -154,15 +154,23 @@ enum SetupStep: string
         };
     }
 
-    /** The one line under a numbered step's heading, with the choice it names marked. */
-    public function stepLeadHtml(): string
+    /**
+     * The one line under a numbered step's heading, with the choice it names marked. With no
+     * media manager or media server, `$withApps` is false and the steps that would speak of the
+     * person's apps say what they do without one, because only TMDB and TheTVDB may be connected.
+     */
+    public function stepLeadHtml(bool $withApps = true): string
     {
         return match ($this) {
-            self::Connections => 'Tabularr reads titles, folders, and artwork from the apps you already run.',
-            self::Libraries => 'A library is a set of folders Tabularr scans, linked to the apps that know them.',
+            self::Connections => $withApps
+                ? 'Tabularr reads titles, folders, and artwork from the apps you already run. It looks for them on this computer.'
+                : 'Tabularr can read titles, folders, and artwork from apps such as Plex and Sonarr, and it looks for them on this computer.',
+            self::Libraries => $withApps
+                ? 'A library is a set of folders Tabularr scans, linked to the apps that know them.'
+                : 'A library is a set of folders that Tabularr scans.',
             self::Security => 'A username and password keep other people on your network out.',
             self::Safety => 'Tabularr starts read only. Tasks that rename, convert, or clean up files need ' . OptionName::html('Read and Write') . '.',
-            self::Automation => 'Scans, folder watching, and messages from your apps keep the library current.',
+            self::Automation => $withApps ? 'Scans, folder watching, and messages from your apps keep the library current.' : 'Scans and folder watching keep the library current.',
             self::Features => 'Some people want these and others do not. A feature that is off does no work and shows no page in the top bar, and you can turn it on later.',
             self::FirstScan => 'The first scan reads every file once. Later scans read only what changed.',
             self::Welcome, self::Summary => '',

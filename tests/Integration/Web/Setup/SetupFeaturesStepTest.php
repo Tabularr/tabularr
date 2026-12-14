@@ -110,16 +110,43 @@ final class SetupFeaturesStepTest extends SettingsControllerFixture
 
         self::assertStringContainsString('The ' . OptionName::html('New Subtitles') . ' page lists each subtitle that arrives', $html);
         self::assertStringNotContainsString('cannot tell which language', $html);
+        $this->connectAPlex();
+        $this->service(SetupController::class)->show(new Request('GET', '/setup/features', [], [], [], ['step' => SetupStep::Features->value]));
+        $withServer = $this->realRenderer->render('pages/setup/page.php', Cast::toStringKeyedArray($this->rendered['pages/setup/page.php']));
         foreach (Feature::cases() as $feature) {
             foreach ($feature->setupSettings() as $setting) {
                 self::assertLessThanOrEqual(220, strlen($setting->setupDescription()), $setting->label . ' says more than a new person needs.');
-                self::assertStringContainsString(Feature::wordsHtml($setting->setupDescription()), $html, $setting->label);
+                self::assertStringContainsString(Feature::wordsHtml($setting->setupDescription()), $feature->connectionNeed() === null ? $html : $withServer, $setting->label);
             }
         }
         $embedded = Feature::NewSubtitles->setting(SubtitleChecks::LIST_EMBEDDED_SETTING);
         self::assertNotNull($embedded);
         self::assertStringEndsWith('It is off unless you turn it on, because most embedded subtitles are already synced.', $embedded->description);
         self::assertStringNotContainsString('cannot tell', Feature::NewSubtitles->setting(SubtitleChecks::LIST_NO_LANGUAGE_SETTING)->description ?? '');
+    }
+
+    /**
+     * With no media server, Media Server Matching says once that it needs one in place of its two
+     * switches, and posts them as they are, so a save of the step keeps the guard on for the day
+     * a server is added. With a server connected, the switches are back.
+     */
+    public function testMediaServerMatchingWithoutAServerSaysWhatItNeedsAndKeepsItsSwitches(): void
+    {
+        $this->service(SetupController::class)->show(new Request('GET', '/setup/features', [], [], [], ['step' => SetupStep::Features->value]));
+        $html = $this->realRenderer->render('pages/setup/page.php', Cast::toStringKeyedArray($this->rendered['pages/setup/page.php']));
+
+        self::assertSame(1, preg_match('~<section class="setup-section" data-setup-feature="wrong-episodes">(.*?)</section>~s', $html, $section));
+        self::assertSame(1, substr_count(($section[1] ?? ''), 'Needs a media server'));
+        self::assertStringNotContainsString('role="switch"', ($section[1] ?? ''));
+        self::assertStringContainsString('<input type="hidden" name="episode_guard.another_episode" value="1">', ($section[1] ?? ''));
+        self::assertStringContainsString('<input type="hidden" name="episode_guard.not_matched" value="1">', ($section[1] ?? ''));
+
+        $this->connectAPlex();
+        $this->service(SetupController::class)->show(new Request('GET', '/setup/features', [], [], [], ['step' => SetupStep::Features->value]));
+        $connected = $this->realRenderer->render('pages/setup/page.php', Cast::toStringKeyedArray($this->rendered['pages/setup/page.php']));
+        self::assertSame(1, preg_match('~<section class="setup-section" data-setup-feature="wrong-episodes">(.*?)</section>~s', $connected, $withServer));
+        self::assertStringNotContainsString('Needs a media server', ($withServer[1] ?? ''));
+        self::assertSame(2, substr_count(($withServer[1] ?? ''), 'role="switch"'));
     }
 
     /**
@@ -426,5 +453,15 @@ final class SetupFeaturesStepTest extends SettingsControllerFixture
         $ends = array_filter([strpos($html, 'data-setting-key="', $start + 1), strpos($html, '</section>', $start)], static fn(int|false $at): bool => $at !== false);
 
         return $ends === [] ? substr($html, $start) : substr($html, $start, min($ends) - $start);
+    }
+
+    private function connectAPlex(): void
+    {
+        $this->changeConfig(static function (array $document): array {
+            $document['connections'] = [['id' => 'plex', 'name' => 'Plex', 'type' => 'plex', 'enabled' => true, 'address' => 'plex.invalid', 'port' => 32400,
+                'ssl' => false, 'base_url' => '', 'api_key' => 'key']];
+
+            return $document;
+        });
     }
 }

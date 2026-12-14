@@ -91,6 +91,39 @@ final class SetupLibrariesTest extends SettingsControllerFixture
     }
 
     /**
+     * With no media manager or media server, no app has folders to suggest, so Add Library leads
+     * the step, and the list says nothing about apps. With an app, the suggestions lead.
+     */
+    public function testWithNoAppAddLibraryLeadsTheStep(): void
+    {
+        $html = $this->librariesPage();
+        self::assertLessThan(strpos($html, 'data-action="setup.add-library"'), strpos($html, 'id="setup-libraries-list"'), 'With apps, their suggestions come first.');
+        self::assertStringContainsString('Asking your apps for their folders', $html);
+
+        $this->changeConfig(static function (array $document): array {
+            $document['connections'] = [];
+
+            return $document;
+        });
+        $html = $this->librariesPage();
+        self::assertGreaterThan(strpos($html, 'data-action="setup.add-library"'), strpos($html, 'id="setup-libraries-list"'), 'With no app, Add Library comes first.');
+        self::assertStringNotContainsString('your apps', $html);
+        self::assertSame(1, substr_count($html, 'data-action="setup.add-library"'));
+
+        $this->service(SetupLibrariesController::class)->suggestions(new Request('GET', '/setup/libraries/suggestions'));
+        $list = $this->realRenderer->render('partials/setup/library-suggestions.php', Cast::toStringKeyedArray($this->rendered['partials/setup/library-suggestions.php']));
+        self::assertStringNotContainsString('No apps to read folders from', $list);
+        self::assertStringNotContainsString('empty-state', $list);
+    }
+
+    private function librariesPage(): string
+    {
+        $this->service(SetupController::class)->show(new Request('GET', '/setup/libraries', [], [], [], ['step' => 'libraries']));
+
+        return $this->realRenderer->render('pages/setup/page.php', Cast::toStringKeyedArray($this->rendered['pages/setup/page.php']));
+    }
+
+    /**
      * A library is added inside the step, in a dialog of its own that sits outside the step's
      * form, so a person never leaves Setup for the Libraries page and the dialog's fields never
      * count as the step's unsaved changes.

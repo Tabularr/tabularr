@@ -60,6 +60,9 @@ use App\Library\Libraries\Location\MediaLocationMoveJournal;
 use App\Library\Merge\ScanOwedMergeRepository;
 use App\Library\MetadataChoices\LibraryPathChoices;
 use App\MediaServer\MediaServerIdentityRefresh;
+use App\Realtime\Mercure\Events\ConnectionsChangedEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Realtime\Mercure\MercureTopics;
 
 class LibraryConfigSyncService implements LibraryProjection
 {
@@ -110,6 +113,7 @@ class LibraryConfigSyncService implements LibraryProjection
         private readonly HeldLibraries              $heldLibraries,
         private readonly ScanOwedMergeRepository $scanOwedMerges,
         private readonly AppFolderPlaces            $appFolderPlaces,
+        private readonly MercurePublisher           $publisher,
     ) {}
 
     /**
@@ -554,6 +558,10 @@ class LibraryConfigSyncService implements LibraryProjection
         $this->mediaServerIdentityRefresher->refreshAll();
 
         $this->recordConnectionChanges($before, $connectionModels);
+        // Each open page that says what a piece of work needs, such as a schedule's row that waits
+        // for a media manager, reads it again. A publish that fails is logged, and the next page
+        // load catches up.
+        $this->publisher->publishEvent(MercureTopics::tasks(), new ConnectionsChangedEvent())->log($this->resultHandler, __METHOD__);
 
         return Result::successWithArray([
             'config_path'    => $configPath,

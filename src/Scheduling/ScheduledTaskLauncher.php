@@ -168,12 +168,30 @@ class ScheduledTaskLauncher
 
         $paths = $pathsResult->getValue();
         if ($paths === []) {
-            $this->logger->warning('No active library paths for scan schedule "' . LogText::name($schedule->scheduleName) . '".', LogCategory::forClass(self::class));
-            return Result::invalidArgumentFailure('No active library paths to scan.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return $this->noPathRefusal($schedule);
         }
 
         /** @var Result<list<string>> $resolved */
         $resolved = Result::successWithArray(array_values($paths), 'Resolved active library paths.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         return $resolved;
+    }
+
+    /**
+     * The refusal of a scan schedule that has no folder to scan. An install with no library yet
+     * is not at fault, so its scan schedules pass quietly at debug until a library is added. A
+     * library whose every folder is gone is a fault a person fixes, so it warns, which makes it
+     * one row on the Events page.
+     *
+     * @return Result<list<string>>
+     */
+    private function noPathRefusal(Schedule $schedule): Result
+    {
+        $libraries = $this->libraryRepository->listLibraries()->log($this->resultHandler, __METHOD__);
+        if ($libraries->isSuccess() && $libraries->getValue() === []) {
+            return Result::invalidArgumentFailure('No library to scan yet.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $this->logger->warning('No active library paths for scan schedule "' . LogText::name($schedule->scheduleName) . '".', LogCategory::forClass(self::class));
+
+        return Result::invalidArgumentFailure('No active library paths to scan.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
 }
