@@ -517,6 +517,30 @@ class MediaItemIdentityResolver
     }
 
     /**
+     * Points an item at the episodes of these numbers in its title, found or created, as a rename
+     * does, for a file whose media manager moved it to other episodes while its name kept the old
+     * numbers.
+     *
+     * @param non-empty-list<int> $entryNumbers
+     * @return Result<list<int>> The item's entries now.
+     */
+    public function renumberItemTo(int $mediaItemId, int $volumeNumber, array $entryNumbers, string $now): Result
+    {
+        $titleRead = $this->titleIdOfItem($mediaItemId);
+        if ($titleRead->isFailure()) {
+            return $titleRead;
+        }
+        $titleId = $titleRead->getValue();
+        $entryIds = $titleId < 1 ? [] : $this->findOrCreateEntries($titleId, $volumeNumber, $entryNumbers, [], $now);
+        if ($entryIds === []) {
+            return Result::databaseFailure('The episodes the file moved to could not be stored.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $linked = $this->mediaIdentityRepository->replaceItemEntryLinks($mediaItemId, $titleId, $entryIds, $now);
+
+        return $linked->isFailure() ? $linked : Result::successWithArray($entryIds, 'Item renumbered.', LogLevel::Debug);
+    }
+
+    /**
      * The entries of these numbers, found or created, or none when one could not be.
      *
      * @param list<int> $entryNumbers

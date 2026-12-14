@@ -44,7 +44,7 @@ use App\Web\Presenters\EpisodeOrderUser;
  * Opening the dialog reads the database, and for a series Sonarr manages asks Sonarr once whether it
  * renames files at all.
  */
-final readonly class ChooseAndRename
+readonly class ChooseAndRename
 {
     public function __construct(
         private EpisodeMapRepository $map,
@@ -144,11 +144,19 @@ final readonly class ChooseAndRename
             }
         }
         $fileIds = array_values(array_unique([...array_keys($moves), ...array_keys($inGroups)]));
+        $numbers = [];
+        foreach ($dialog->episodes as $episode) {
+            foreach ($moves as $fileId => $episodeIds) {
+                if ($episodeIds === [(int) $episode['key']]) {
+                    $numbers[$fileId] = [$episode['season'] ?? 0, $episode['number'] ?? 0];
+                }
+            }
+        }
         $launched = $this->taskHandler->launch([
             'task_key'       => $this->taskRegistry->keyFor(RenameFilesInMediaManager::class),
             'media_file_ids' => $fileIds,
             'trigger_source' => 'manual',
-            'options'        => [RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES => (new ChosenEpisodes($moves, $parts))->toText()],
+            'options'        => [RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES => (new ChosenEpisodes($moves, $parts, $numbers))->toText()],
         ])->log($this->resultHandler, __METHOD__);
         if ($launched->isFailure()) {
             return $launched;
@@ -221,7 +229,7 @@ final readonly class ChooseAndRename
      */
     private function ofSonarr(array $placed, bool $askSonarr): Result
     {
-        $episodes = array_map(static fn(array $episode): array => ['key' => (string) $episode['id'], 'label' => trim(EpisodeCode::episode($episode['season'], $episode['number']) . ' ' . LogText::name($episode['title']))], $placed['episodes']);
+        $episodes = array_map(static fn(array $episode): array => ['key' => (string) $episode['id'], 'label' => trim(EpisodeCode::episode($episode['season'], $episode['number']) . ' ' . LogText::name($episode['title'])), 'season' => $episode['season'], 'number' => $episode['number']], $placed['episodes']);
         $codes = [];
         foreach ($placed['episodes'] as $episode) {
             $codes[$episode['id']] = EpisodeCode::episode($episode['season'], $episode['number']);

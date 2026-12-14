@@ -2560,6 +2560,9 @@
         "bundle-import": {
             "label": "Import Settings"
         },
+        "choose-and-rename": {
+            "label": "Choose Episodes and Rename"
+        },
         "choose-episodes": {
             "label": "Choose Episodes"
         },
@@ -3357,8 +3360,10 @@
         "Check Subtitle Content",
         "Check from {}",
         "Checked",
+        "Choose Again",
         "Choose Backup Folder",
         "Choose Episodes",
+        "Choose Episodes and Rename",
         "Choose Folder",
         "Choose Library List Folder",
         "Choose Library Path",
@@ -3495,6 +3500,7 @@
         "Import Template",
         "Import from File",
         "Install Everything Missing",
+        "Join into One File",
         "Jump Down",
         "Jump to Cue",
         "Jump to End",

@@ -10,6 +10,7 @@ use App\Connections\Servarr\Models\ServarrTitleRef;
 use App\Connections\Servarr\Updates\ServarrCommandProcessor;
 use App\Connections\Servarr\Updates\ServarrFileRenameProcessor;
 use App\Connections\Servarr\Updates\ServarrProcessor;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -84,7 +85,7 @@ final readonly class ServarrTitleCommands implements MediaManagerTitleRescan, Me
             return self::notResolvedHere($title);
         }
         if ($title->context->getType() !== 'sonarr') {
-            return Result::invalidArgumentFailure($title->context->getConnectionName() . ' has no episodes to move files to.', LogLevel::Notice);
+            return Result::invalidArgumentFailure(LogText::name($title->context->getConnectionName()) . ' has no episodes to move files to.', LogLevel::Notice);
         }
         $taken = [];
         foreach ($moves as $episodeIds) {
@@ -103,7 +104,7 @@ final readonly class ServarrTitleCommands implements MediaManagerTitleRescan, Me
         foreach ($moves as $path => $episodeIds) {
             $file = self::listed($listed->getValue(), (string) $path);
             if ($file === null) {
-                return Result::invalidArgumentFailure($title->context->getConnectionName() . ' does not list ' . basename((string) $path) . ', so no file was moved.', LogLevel::Warning);
+                return Result::invalidArgumentFailure(LogText::name($title->context->getConnectionName()) . ' does not list ' . LogText::path((string) $path) . ', so no file was moved.', LogLevel::Warning);
             }
             $files[] = [
                 'path'          => $file['path'] ?? '',

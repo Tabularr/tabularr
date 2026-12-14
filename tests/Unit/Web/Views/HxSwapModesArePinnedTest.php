@@ -329,6 +329,8 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             // Choose Episodes beside Compare Episodes opens its dialog on the files Sonarr does not manage that wait.
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
+            // Choose Episodes and Rename beside them opens its dialog for a series no media manager manages.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             // A server's line in the warning opens the dialog of the files the server shows wrong.
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             // Fetch Other Orders, both Hides, the Undo, Set in Tabularr, and the next episode's Hide for This Series draw the card again,
@@ -337,7 +339,9 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
-            // Rename in Sonarr beside the warning of files named otherwise than Sonarr opens its dialog.
+            // Rename in Sonarr beside the warning of files named otherwise than Sonarr opens its dialog,
+            // and so does Choose Episodes and Rename beside it.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],

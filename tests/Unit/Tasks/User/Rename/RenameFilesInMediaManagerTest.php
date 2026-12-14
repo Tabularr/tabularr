@@ -68,6 +68,8 @@ final class RenameFilesInMediaManagerTest extends TestCase
 
     private ?\App\MediaManager\MediaManagerScanSyncs $scanSyncs = null;
 
+    private ?\App\Library\Identity\RenumberedItems $items = null;
+
     private ?\App\Connections\Servarr\Clients\SonarrManualImportClient $manualImport = null;
 
     private string $titlePath = '';
@@ -609,13 +611,21 @@ final class RenameFilesInMediaManagerTest extends TestCase
             return Result::successWithObject(ServarrCommandStatus::Completed);
         });
         $synced = $this->syncsTitles();
+        $placed = [];
+        $this->items = $this->createMock(\App\Library\Identity\RenumberedItems::class);
+        $this->items->expects(self::exactly(2))->method('place')->willReturnCallback(static function (int $fileId, int $season, array $episodes) use (&$placed): Result {
+            $placed[$fileId] = [$season, $episodes];
 
-        $this->runBatch([$first, $second], [RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES => (new ChosenEpisodes([501 => [1229], 502 => [1228]]))->toText()]);
+            return Result::successWithArray([]);
+        });
+
+        $this->runBatch([$first, $second], [RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES => (new ChosenEpisodes([501 => [1229], 502 => [1228]], [], [501 => [1, 2], 502 => [1, 1]]))->toText()]);
 
         self::assertSame(['move 1229,1228', 'plan'], $order);
         self::assertFileExists($this->titlePath . '/Season 01/Show - S01E02 - Murmurations.mkv');
         self::assertFileExists($this->titlePath . '/Season 01/Show - S01E01 - Pilot.mkv');
         self::assertSame([[$this->titlePath]], $synced->getArrayCopy());
+        self::assertSame([501 => [1, [2]], 502 => [1, [1]]], $placed, 'Tabularr puts each moved file on its new episode, also where Sonarr kept its name');
     }
 
     /** A move Sonarr refuses renames no file of the series, so no file gets another episode's name. */
@@ -942,6 +952,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
             $this->shortenedNames(),
             $this->keptOrders(),
             $this->scanSyncs ?? new \App\MediaManager\MediaManagerScanSyncs([]),
+            $this->items ?? self::createStub(\App\Library\Identity\RenumberedItems::class),
         );
     }
 

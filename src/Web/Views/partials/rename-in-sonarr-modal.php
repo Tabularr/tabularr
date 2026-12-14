@@ -29,7 +29,7 @@ use App\Web\Presenters\ViewEscape;
  * @var RenameInSonarrPreview $preview
  * @var string $queued The sentence that the task is queued, or '' before Rename.
  * @var string $error Why the task was not started, or ''.
- * @var string $sonarrUrl The series in Sonarr, which Open in Sonarr in the footer opens, or ''. When the files hold
+ * @var string $sonarrUrl The series in Sonarr, which Open in Sonarr beside the Rename button opens, or ''. When the files hold
  *                        the episodes their old names give, as after TVDB reordered a season, renaming gives
  *                        each a wrong title, and a person who knows Sonarr chooses the episodes there.
  */
@@ -67,21 +67,16 @@ $listed = $queued === '' && $preview->emptyText() === '';
                 <?= InlineStatus::error($error) ?>
             <?php endif; ?>
         </div>
-        <?php $link = $sonarrUrl !== '' && $queued === ''; ?>
-        <div class="modal-footer<?= $link ? ' modal-footer--split' : '' ?>">
-            <?php if ($link): ?>
-                <a class="btn btn--ghost" href="<?= ViewEscape::escape($sonarrUrl) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="When the files hold the episodes their old names give, choose each file's episode in Sonarr's Manual Import, or in Choose Episodes and Rename on the series' card"><?= Icon::OpenOnSite->html() ?> Open in Sonarr</a>
-                <div class="modal-footer__actions">
-            <?php endif; ?>
+        <div class="modal-footer">
             <?php if ($button === ''): ?>
                 <button type="button" class="btn btn--ghost" data-action="modal.remove">Close</button>
             <?php else: ?>
                 <button type="button" class="btn btn--ghost" data-action="modal.remove">Cancel</button>
+                <?php if ($sonarrUrl !== ''): ?>
+                    <a class="btn btn--ghost" href="<?= ViewEscape::escape($sonarrUrl) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="<?= ViewEscape::escape(RenameInSonarrPreview::OPEN_IN_SONARR) ?>"><?= Icon::OpenOnSite->html() ?> Open in Sonarr</a>
+                <?php endif; ?>
                 <button type="button" class="btn btn--primary btn--holds-press" data-row-action="rename-in-sonarr" hx-post="/ui/title/<?= (int) $titleId ?>/rename-in-sonarr"
                         hx-vals="<?= ViewEscape::escape(Json::encodeValue(['file_ids' => implode(',', $preview->renamedIds())]) ?? '{}') ?>" hx-target="#rename-in-sonarr-modal" hx-swap="outerHTML"><?= ViewEscape::escape($button) ?></button>
-            <?php endif; ?>
-            <?php if ($link): ?>
-                </div>
             <?php endif; ?>
         </div>
     </div>

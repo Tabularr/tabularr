@@ -35,7 +35,7 @@ final readonly class ChooseAndRenameDialog
 
     /**
      * @param list<ChooseAndRenameFile> $files
-     * @param list<array{key: string, label: string}> $episodes
+     * @param list<array{key: string, label: string, season?: int, number?: int}> $episodes The episodes to choose from, with the season and episode number of a Sonarr episode.
      * @param bool|null $renames Whether Sonarr renames files, which its Rename Episodes setting decides, null where Sonarr did not answer.
      * @param string $orderLabel The order Tabularr numbers the series by, for a series Sonarr does not manage.
      * @param string $empty Why the dialog lists no file, '' while it lists some.
@@ -125,8 +125,8 @@ final readonly class ChooseAndRenameDialog
     public function partsTip(): string
     {
         return $this->mode === self::SONARR
-            ? 'Names them as the parts of the episode, ending in -part1 and -part2. Sonarr manages one of them, and Plex shows both as one episode.'
-            : 'Names them as the parts of the episode, ending in -part1 and -part2, and Plex shows both as one episode.';
+            ? 'Names them part1 and part2. Sonarr manages one, and Plex shows both as one episode.'
+            : 'Names them part1 and part2, and Plex shows both as one episode.';
     }
 
     /**

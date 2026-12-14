@@ -43,6 +43,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Library — Choose Episodes and Rename puts each file of a series on the episode you choose and
+  renames it in one step.** After TVDB changes the order of a season, the old file names, shuffled,
+  are often the right titles, and renaming the files as Sonarr has them would give each a wrong
+  title. The new dialog, which opens from a series' card under Episode Matching, beside Rename in
+  Sonarr, starts each file on the episode whose title its file name gives. For a series Sonarr
+  manages, Sonarr moves every file to the episode you chose in one step, the way its Manage Episodes
+  does, so no file is lost, and then renames them by its own naming settings, or keeps their file
+  names while Rename Episodes is unchecked in Sonarr. For a series no media manager manages,
+  Tabularr renames the files to the episodes you chose, and their subtitles follow. Two files chosen
+  for one episode are never renamed without asking: for a series Sonarr manages, you keep them as
+  the episode's parts, join them into one file, or choose again. The Rename in Sonarr dialog gains Open in Sonarr, and a file named
+  as one part of an episode, such as ` - part1`, keeps its part ending through Rename Files in Media
+  Manager, Rename Temporary Episode Titles, and Rename in Sonarr, and no longer counts as named for
+  another episode because of it.
 - **Connections — Edit Title Tags shows what changed each tag, and the title's History.** Each
   tag's tooltip says what changed it last and when, such as "Added by a change in Plex, Dec 12,
   2026", and the History section of Edit Title Tags lists the title's tag changes, newest first,

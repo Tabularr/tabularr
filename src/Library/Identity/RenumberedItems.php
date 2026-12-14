@@ -41,6 +41,27 @@ readonly class RenumberedItems
     }
 
     /**
+     * Points the file's item at these episodes, for a file its media manager moved to other
+     * episodes, whose name may keep the old numbers.
+     *
+     * @param non-empty-list<int> $episodes
+     * @return Result<list<int>> The item's entries now.
+     */
+    public function place(int $mediaFileId, int $season, array $episodes): Result
+    {
+        $item = $this->itemOf($mediaFileId);
+        if ($item->isFailure()) {
+            return $item;
+        }
+        if ($item->getValue() < 1) {
+            return Result::databaseFailure('The moved file has no item in the library.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        $placed = $this->transaction->run(fn(): Result => $this->resolver->renumberItemTo($item->getValue(), $season, $episodes, DbClock::now()));
+
+        return $placed instanceof Result ? $placed : Result::databaseFailure('The moved file\'s item was not renumbered.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Points the file's item at the episodes the new name holds.
      *
      * @return Result<array{before: list<int>, after: list<int>}> The item's entries before and after, in order.

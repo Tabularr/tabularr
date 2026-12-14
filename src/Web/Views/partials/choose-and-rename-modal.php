@@ -83,9 +83,9 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/choose-and-rename" hx-includ
                 <?php if ($sharing !== []): ?>
                     <?= Callout::open(CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-two-on-one' => true]) ?>
                         <?php foreach ($sharing as $key => $files): ?>
-                            <p><?= ViewEscape::escape($dialog->sharingSentence((string) $key, count($files))) ?> <?= implode(' and ', array_map(static fn(ChooseAndRenameFile $file): string => ViewEscape::name($file->fileName), $files)) ?>.</p>
+                            <p><?= ViewEscape::escape($dialog->sharingSentence((string) $key, count($files))) ?><?php foreach ($files as $index => $file): ?><?= $index === 0 ? ' ' : ' and ' ?><?= ViewEscape::name($file->fileName) ?><?php endforeach; ?>.</p>
                         <?php endforeach; ?>
-                        <p>Keep them as the parts of the episode, join them into one file, or choose again.</p>
+                        <p><?= ViewEscape::escape($dialog->mode === ChooseAndRenameDialog::SONARR ? 'Keep them as the parts of the episode, join them into one file, or choose again.' : 'Choose again, because Tabularr names only files Sonarr manages as the parts of one episode.') ?></p>
                         <?php foreach ($sharing as $files): ?>
                             <?php foreach ($files as $file): ?>
                                 <input type="hidden" name="again[]" value="<?= (int) $file->id ?>">
@@ -100,16 +100,21 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/choose-and-rename" hx-includ
                 <?= InlineStatus::error($error) ?>
             <?php endif; ?>
         </div>
+        <?php
+        // One row for every state: the dismiss first, Choose Again and Join into One File before the commit when two files share an episode, and the commit last.
+        $commit = $sharing !== [] ? ($dialog->mode === ChooseAndRenameDialog::SONARR ? 'Keep as Parts' : '') : $button;
+        $commitVals = ViewEscape::jsonAttribute($sharing !== [] ? ['two' => ChooseAndRenameDialog::PARTS] : []);
+        ?>
         <div class="modal-footer">
+            <button type="button" class="btn btn--ghost" data-action="modal.remove"><?= $commit === '' && $sharing === [] ? 'Close' : 'Cancel' ?></button>
             <?php if ($sharing !== []): ?>
-                <button type="button" class="btn btn--ghost" <?= $redraw ?> hx-vals='{"again_all":"1"}' data-tooltip="Puts these files back on the episodes they are on now">Choose Again</button>
-                <button type="button" class="btn btn--holds-press" <?= $start ?> hx-vals='{"two":"<?= ChooseAndRenameDialog::JOIN ?>"}' data-tooltip="Names them as the parts of the episode, and Join Video Parts then joins them into one file">Join into One File</button>
-                <button type="button" class="btn btn--primary btn--holds-press" <?= $start ?> hx-vals='{"two":"<?= ChooseAndRenameDialog::PARTS ?>"}' data-tooltip="<?= ViewEscape::escape($dialog->partsTip()) ?>">Keep as Parts</button>
-            <?php elseif ($button === ''): ?>
-                <button type="button" class="btn btn--ghost" data-action="modal.remove">Close</button>
-            <?php else: ?>
-                <button type="button" class="btn btn--ghost" data-action="modal.remove">Cancel</button>
-                <button type="button" class="btn btn--primary btn--holds-press" data-row-action="choose-and-rename" <?= $start ?>><?= ViewEscape::escape($button) ?></button>
+                <button type="button" class="btn btn--ghost" <?= $redraw ?> hx-vals="<?= ViewEscape::jsonAttribute(['again_all' => '1']) ?>" data-tooltip="Puts these files back on the episodes they are on now">Choose Again</button>
+                <?php if ($dialog->mode === ChooseAndRenameDialog::SONARR): ?>
+                    <button type="button" class="btn btn--secondary btn--holds-press" <?= $start ?> hx-vals="<?= ViewEscape::jsonAttribute(['two' => ChooseAndRenameDialog::JOIN]) ?>" data-tooltip="Names them as parts, then joins them into one file">Join into One File</button>
+                <?php endif; ?>
+            <?php endif; ?>
+            <?php if ($commit !== ''): ?>
+                <button type="button" class="btn btn--primary btn--holds-press" data-row-action="choose-and-rename" <?= $start ?> hx-vals="<?= $commitVals ?>"<?= $sharing !== [] ? ' data-tooltip="' . ViewEscape::escape($dialog->partsTip()) . '"' : '' ?>><?= ViewEscape::escape($commit) ?></button>
             <?php endif; ?>
         </div>
     </div>

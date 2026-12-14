@@ -157,7 +157,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <?php if ($row->managedBy === '' && $row->lines !== [] && $row->onDisk !== []): ?>
                 <?php // A series no media manager manages is renamed by Tabularr, so the dialog stands beside Compare Episodes whichever order the card is open on.?>
                 <button type="button" class="btn btn--sm" data-row-action="choose-and-rename" hx-get="/partials/title/<?= (int) $row->titleId ?>/choose-and-rename"
-                        hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Renames each file to the episode you choose in the order Tabularr numbers the series by">Choose Episodes and Rename…</button>
+                        hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Renames each file to the episode you choose">Choose Episodes and Rename…</button>
                 <span class="pm-reach__status" data-choose-and-rename-status></span>
             <?php endif; ?>
             <?php if ($row->canFetchOrders): ?>
@@ -201,7 +201,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                     hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the file names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>
             <?php // When the old names are right, as after TVDB reordered a season, the files move to the episodes their names give instead, which this dialog does in one step.?>
             <button type="button" class="btn btn--sm" data-row-action="choose-and-rename" hx-get="/partials/title/<?= (int) $row->titleId ?>/choose-and-rename"
-                    hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Moves each file in Sonarr to the episode you choose, starting on the episode its name gives, and renames it">Choose Episodes and Rename…</button>
+                    hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Moves each file in Sonarr to the episode you choose and renames it">Choose Episodes and Rename…</button>
             <span class="pm-reach__status" data-reach-status></span>
             <span class="pm-reach__status" data-choose-and-rename-status></span>
         </div>

@@ -7,6 +7,7 @@ namespace App\Connections\Servarr\Clients;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -28,7 +29,7 @@ class SonarrManualImportClient extends AbstractServarrClient
         $url = $context->getApiPrefix() . '/manualimport?seriesId=' . $seriesId . '&filterExistingFiles=false';
         $listed = $this->fetchJsonList($context, $url, 'Error reading the files of series ' . $seriesId . ' for Manual Import');
         if ($listed instanceof ConnectionFailure) {
-            return Result::commandFailure($context->getConnectionName() . ' did not list the files of the series.', LogLevel::Debug)
+            return Result::commandFailure(LogText::name($context->getConnectionName()) . ' did not list the files of the series.', LogLevel::Debug)
                 ->withFailureReason($listed)
                 ->withCategory(LogCategory::forClass(self::class));
         }

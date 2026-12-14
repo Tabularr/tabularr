@@ -22,10 +22,12 @@ final readonly class ChosenEpisodes
     /**
      * @param array<int, list<int>> $moves The Sonarr episode ids by the file's library id.
      * @param list<list<int>> $parts Library ids of each group of parts, part 1 first.
+     * @param array<int, array{0: int, 1: int}> $numbers The season and episode number of the episode each moved file goes to, by its library id, which Tabularr gives the file once Sonarr moved it.
      */
     public function __construct(
         public array $moves = [],
         public array $parts = [],
+        public array $numbers = [],
     ) {}
 
     public static function fromText(string $text): self
@@ -46,12 +48,19 @@ final readonly class ChosenEpisodes
             }
         }
 
-        return new self($moves, $parts);
+        $numbers = [];
+        foreach (is_array($decoded['numbers'] ?? null) ? $decoded['numbers'] : [] as $fileId => $number) {
+            if ((int) $fileId > 0 && is_array($number) && count($number) === 2) {
+                $numbers[(int) $fileId] = [Cast::toInt($number[0] ?? 0), Cast::toInt($number[1] ?? 0)];
+            }
+        }
+
+        return new self($moves, $parts, $numbers);
     }
 
     public function toText(): string
     {
-        return $this->moves === [] && $this->parts === [] ? '' : (Json::encodeValue(['moves' => (object) $this->moves, 'parts' => $this->parts]) ?? '');
+        return $this->moves === [] && $this->parts === [] ? '' : (Json::encodeValue(['moves' => (object) $this->moves, 'parts' => $this->parts, 'numbers' => (object) $this->numbers]) ?? '');
     }
 
     /** Whether the run moves no file and names no parts, as an ordinary run. */

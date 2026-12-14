@@ -603,3 +603,23 @@ Release Info offers Rename in Sonarr or Radarr after a save. It queues the renam
 Titles First off, because the release fields are the manager's own data and its suggestion already
 reflects them. When only some files update there, those are renamed, and Retry Update takes the
 files that failed.
+
+### A part ending, and files moved to other episodes
+
+Sonarr's names leave out a part ending such as ` - part1`, so `AbstractMediaManagerRename` keeps
+it through `MediaManagerPartEndings`: a suggested name gets the file's own ending back and the app
+writes it, as an adjusted name, then rescans the title, and a part Sonarr does not manage is named
+from the new name of the part beside it. A rename a person starts in Sonarr drops the ending.
+
+Choose Episodes and Rename hands Rename Files in Media Manager its `chosen_episodes` option, see
+`ChosenEpisodes`. Before the names are read, `MediaManagerFileRenamer::moveToEpisodes()` has Sonarr
+move the files in one `ManualImport` command with the import mode `auto`, which is what Sonarr's
+Manage Episodes sends for a file whose episodes changed. Measured on a lab Sonarr 4, it keeps every
+file of a swap and of a rotation where it is with its name, and a Manual Import with the mode
+`move` keeps the names of files already in the series' folder too, so the rename after it is what
+gives the new names. `PUT /episodeFile/bulk` answers 202 and ignores `episodeIds`. Two files sent
+to one episode keep the last and drop the other from Sonarr with no warning, so the dialog asks
+first, and the move refuses such a pair. After the batch, `RenumberedItems::place()` puts each
+moved file's item on its new episode, because an item keeps its episode through a scan, and the
+title is read from Sonarr again. With Rename Episodes unchecked, Sonarr's rename preview is empty,
+so the files keep their names.

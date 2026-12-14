@@ -14,6 +14,7 @@ use App\Core\Files\RemoteRenameWait;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Library\Identity\RenumberedItems;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\ShortenedFileNameRepository;
@@ -156,6 +157,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
         private readonly ShortenedFileNameRepository $shortenedNames,
         private readonly KeptOrderRepository $keptOrders,
         private readonly MediaManagerScanSyncs $scanSyncs,
+        private readonly RenumberedItems $items,
     ) {
         parent::__construct(
             $config,
@@ -265,12 +267,33 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     protected function afterBatch(BatchContext $batch): void
     {
         parent::afterBatch($batch);
+        $this->placeMovedFiles($batch);
         $this->readMovedTitleAgain();
         if (!$this->renamedAny()) {
             return;
         }
         $fileIds = array_values(array_filter(array_map(static fn(TaskRunFile $file): ?int => $file->getMediaFileId(), $batch->getTaskRunFiles()), is_int(...)));
         $this->keptOrders->forgetSeriesOf($fileIds)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Puts each file Sonarr moved on the episode Sonarr has it on now in the library, as a rename to
+     * an episode order does, because a file's item keeps its episode through a scan, and a name
+     * Sonarr kept still holds the old number.
+     */
+    private function placeMovedFiles(BatchContext $batch): void
+    {
+        if (!$this->moved) {
+            return;
+        }
+        $numbers = $this->chosen()->numbers;
+        foreach ($batch->getTaskRunFiles() as $file) {
+            $fileId = $file->getMediaFileId() ?? 0;
+            $number = $numbers[$fileId] ?? null;
+            if ($number !== null && isset($this->movedPaths[$file->getRealPath()]) && $number[1] > 0) {
+                $this->items->place($fileId, $number[0], [$number[1]])->log($this->resultHandler, __METHOD__);
+            }
+        }
     }
 
     /**
