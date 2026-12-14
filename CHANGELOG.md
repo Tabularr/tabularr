@@ -27,7 +27,9 @@ All notable changes to this project are documented here. The format follows
   Sync Title Tags. The album itself carries the tag, so two albums of one artist can carry
   different tags there. Edit Title Tags on an album shows a section for each of those servers, and
   a connection that serves only a music library, such as a separate Plex for music, syncs and
-  counts its albums' tags on the Tags page.
+  counts its albums' tags on the Tags page. When Plex does not answer which albums carry a label,
+  the albums keep the tags they have here, and the sync says that a read failed and reads the
+  library again next time.
 
 ### Changed
 
@@ -78,8 +80,9 @@ All notable changes to this project are documented here. The format follows
 
 - **Connections — Edit Title Tags' Save sends a newly linked tag to as many titles as its line
   says.** When other tag changes were already waiting to be sent, Save sent those first, so fewer
-  titles got the newly linked tag at once than the line under the section promised. Save now sends
-  the new link's tag first, to this title and up to 500 others, and the waiting changes follow.
+  titles got the newly linked tag at once than the line under the section promised, and when one
+  Save linked two tags, the second got none. Save now sends each newly linked tag first, to this
+  title and up to 500 others, and the waiting changes follow.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
   title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
   listed the file's old record as skipped and the file again at the end of the list with its

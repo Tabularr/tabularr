@@ -169,10 +169,15 @@ final class TitleAppTagEditService
         if ($local->isFailure()) {
             return $local;
         }
-        // The links this save made go first, so the titles the editor's note counts get the tag
-        // now however many older pushes wait in the queue.
-        $this->pushDrainer->drain(SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT, $linked->getValue()['mapping_ids'])
-            ->log($this->resultHandler, __METHOD__);
+        // Each section's note says Save sends its new link's tag to this title and up to the
+        // inline limit of others, so each link this save made gets a drain of its own, which
+        // takes that link's pushes before any other, however many older pushes wait in the
+        // queue. A save that made no link drains once, as every other change here does.
+        $mappingIds = array_values(array_unique($linked->getValue()['mapping_ids']));
+        foreach ($mappingIds === [] ? [null] : $mappingIds as $mappingId) {
+            $this->pushDrainer->drain(SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT, $mappingId === null ? [] : [$mappingId])
+                ->log($this->resultHandler, __METHOD__);
+        }
 
         /** @var array{changed: int, writes: list<AppTagWrite>} $value */
         $value = $local->getValue();

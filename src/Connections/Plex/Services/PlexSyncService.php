@@ -1178,9 +1178,11 @@ final class PlexSyncService implements MediaServerSyncAdapter
             }
             $genres = $genresByArtistKey[Cast::toInt($album['parentRatingKey'] ?? 0)] ?? [];
             $data = PlexItemMapper::albumTitleData($album, $genres, $ctx->libraryId());
-            // The listing carries no labels, so they come from the read below, and a read that
-            // failed keeps the labels the row holds.
-            $data['labels'] = $labelsByAlbumKey === null ? null : ($labelsByAlbumKey[$albumKey] ?? []);
+            // The listing carries no labels, so they come from the reads above. An album those
+            // reads did not finish keeps the labels its row holds, and one Plex did not name
+            // among the labeled albums carries none.
+            $data['labels'] = $labelsByAlbumKey === null ? null
+                : (array_key_exists($albumKey, $labelsByAlbumKey) ? $labelsByAlbumKey[$albumKey] : []);
             $this->writer->writeTitle($run, $mediaTitleId, $data);
         }, batchPageWrites: true);
     }
@@ -1192,17 +1194,23 @@ final class PlexSyncService implements MediaServerSyncAdapter
      * An album listing carries no `Label` array, so the labels come from three reads: the server's
      * label catalog, the albums of the section that carry any of its labels, and the full metadata
      * of those albums the walk matched, {@see SettingsRegistry::PLEX_METADATA_BATCH_SIZE} to a
-     * request. A section whose albums carry no label costs two requests, and an album absent
-     * from the answer carries none.
+     * request. A section whose albums carry no label costs two requests, and an album Plex does
+     * not name among the labeled ones carries none. A labeled album the metadata read leaves out
+     * maps to null, so it keeps the labels its row holds too.
+     *
+     * A read that fails counts as a failed read of the run, so the sync says so in its result and
+     * keeps the section's stored stamps, and the next sync reads the section again rather than
+     * skipping it as unchanged with the labels it could not read.
      *
      * @param array<int, int> $titleIdByAlbumKey
-     * @return array<int, list<string>>|null
+     * @return array<int, list<string>|null>|null
      */
     private function albumLabels(MediaServerSyncRun $run, PlexSectionContext $ctx, array $titleIdByAlbumKey): ?array
     {
         $catalog = $this->plexApiClient->getLabelCatalog($run->baseUrl, $run->token);
         $this->resultHandler->log($catalog, __METHOD__);
         if ($catalog->isFailure()) {
+            $run->stats->failedRead($catalog);
             return null;
         }
         if ($catalog->getValue() === []) {
@@ -1211,15 +1219,18 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $labeled = $this->plexApiClient->getLabeledAlbumKeys($run->baseUrl, $run->token, $ctx->sectionKey, array_column($catalog->getValue(), 'key'));
         $this->resultHandler->log($labeled, __METHOD__);
         if ($labeled->isFailure()) {
+            $run->stats->failedRead($labeled);
             return null;
         }
         $matched = array_values(array_filter($labeled->getValue(), static fn(int $albumKey): bool => isset($titleIdByAlbumKey[$albumKey])));
 
-        $labels = [];
+        /** @var array<int, list<string>|null> $labels */
+        $labels = array_fill_keys($matched, null);
         foreach (array_chunk($matched, SettingsRegistry::PLEX_METADATA_BATCH_SIZE) as $chunk) {
             $albums = $this->plexApiClient->getMetadataBatch($run->baseUrl, $run->token, $chunk);
             $this->resultHandler->log($albums, __METHOD__);
             if ($albums->isFailure()) {
+                $run->stats->failedRead($albums);
                 return null;
             }
             foreach ($albums->getValue() as $albumKey => $album) {

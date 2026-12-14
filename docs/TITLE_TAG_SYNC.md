@@ -105,8 +105,10 @@ its items is refused as a failed read, because it would otherwise read as a tag 
 membership comes from its last sync. Plex's album listing carries no labels, so a full sync of a
 music section reads the label catalog, asks the section which albums carry any of its labels with
 `label=` and a comma list of label keys, which Plex reads as "any of", and reads only those albums'
-full metadata for their labels. A section whose albums carry no label costs two requests, and when
-one of the reads fails the albums keep the labels their rows hold. A Plex connection
+full metadata for their labels. A section whose albums carry no label costs two requests. When
+one of the reads fails, the albums keep the labels their rows hold and the sync counts a failed
+read, so its result says so and the next sync reads the section again rather than skipping it as
+unchanged. A labeled album that the metadata read leaves out keeps its labels too. A Plex connection
 requires an API key in the app even if its server accepts requests without one.
 
 ## Connection settings
@@ -430,8 +432,10 @@ person gave the title in another app is owned here before the cleanup asks what 
 Plex also mirrors the accepted requested change because its response carries no tag state.
 Jellyfin and Emby read the item back after the write, so the mirror stores the tags the server kept.
 The manual changes here, ownership cleanup, and link queue updates share one transaction.
-The request then drains queued link work within the inline limit, the pushes of the links this
-Save made before any other, and publishes the title's tag change.
+The request then drains queued link work and publishes the title's tag change. It drains up to
+the inline limit of 500 pushes once for each link this Save made, taking that link's pushes before
+any other, so the note of each section, that Save adds the tag to this title and 500 others, holds
+for every new link however many older pushes wait.
 
 Lidarr tags artists, while a Lidarr title here is an album. Writes, refreshes, and the mirror
 address the album's artist, so every album of one artist shares its tags. An album row with
@@ -521,9 +525,10 @@ keeps that tag's option. Save posts the tag's ID under `send`:
   does, with the label as it is for a media server and the dashed name for Sonarr, Radarr, and
   Lidarr. It queues what the new link owes on every title that has the tag, and the inline drain
   sends up to `TITLE_TAG_PUSH_INLINE_LIMIT` of those pushes with the save, which leaves the rest
-  queued for the next Sync Title Tags run. `TitleTagOwedPushRepository::claimReady()` takes the new
-  link's pushes before the older pushes that wait, so the count the section names holds whatever
-  waits in the queue, and every other drain keeps the order by link number. The section says so before Save, with the count: the
+  queued for the next Sync Title Tags run. Each new link gets a drain of its own, in which
+  `TitleTagOwedPushRepository::claimReady()` takes that link's pushes before the older pushes that
+  wait, so the count each section names holds whatever waits in the queue and however many links
+  the Save makes, and every other drain keeps the order by link number. The section says so before Save, with the count: the
   connection's titles that have the tag, from `TitleAppTagEditorQuery::tagTitleCounts()`, and this
   title when it lacks the tag. When more of them than the section's `save_sends`, the inline
   limit, wait besides this title, the section also says that the next Sync Title Tags run adds

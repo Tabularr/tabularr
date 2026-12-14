@@ -3704,12 +3704,44 @@ final class PlexSyncServiceTest extends TestCase
         $this->syncConnection($service, $this->plexConnection(), false);
         $this->db()->exec("UPDATE mediaserver_titles SET labels_json = '[\"Road Trip\"]' WHERE media_title_id = 400");
 
-        $this->syncConnection($service, $this->plexConnection(), false);
+        $failed = $this->syncConnection($service, $this->plexConnection(), false);
         self::assertSame('["Road Trip"]', $this->scalar('SELECT labels_json FROM mediaserver_titles WHERE media_title_id = 400'));
+        self::assertSame(1, $failed->getPagesFailed(), 'The sync says that a read failed, so it keeps the library unread and reads it again.');
 
         $labeled = Result::successWithArray([]);
-        $this->syncConnection($service, $this->plexConnection(), false);
+        $read = $this->syncConnection($service, $this->plexConnection(), false);
         self::assertSame('[]', $this->scalar('SELECT labels_json FROM mediaserver_titles WHERE media_title_id = 400'));
+        self::assertSame(0, $read->getPagesFailed());
+    }
+
+    /**
+     * Plex names an album among those that carry a label, and its full metadata read answers
+     * without it, which is a read that did not finish rather than an album without labels, so
+     * the album keeps the labels its row holds.
+     */
+    public function testALabeledAlbumTheMetadataReadLeavesOutKeepsItsLabels(): void
+    {
+        $filePath = '/media/Music/M2M/Shades of Purple/101 - Never Let You Go.flac';
+        $this->seedMusicChain(400, '/media/Music/M2M/Shades of Purple', $filePath, 1, 1);
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getLabelCatalog')->willReturn(Result::successWithArray([['key' => '31', 'title' => 'Road Trip']]));
+        $api->method('getLabeledAlbumKeys')->willReturn(Result::successWithArray([6001]));
+        $api->method('getMetadataBatch')->willReturn(Result::successWithArray([]));
+        $api->method('getSections')->willReturn(Result::successWithArray([$this->musicSection()]));
+        $api->method('getSectionItems')->willReturnCallback(
+            fn(string $b, string $t, string $k, int $type): Result => match ($type) {
+                10 => Result::successWithArray(['items' => [$this->trackItem(5001, 6001, 7001, 1, 1, $filePath)], 'total' => 1]),
+                9  => Result::successWithArray(['items' => [$this->albumItem(6001, 7001, 'M2M', 'Shades of Purple', 'Atlantic')], 'total' => 1]),
+                default => Result::successWithArray(['items' => [], 'total' => 0]),
+            },
+        );
+        $service = $this->service($api);
+        $this->syncConnection($service, $this->plexConnection(), false);
+        $this->db()->exec("UPDATE mediaserver_titles SET labels_json = '[\"Road Trip\"]' WHERE media_title_id = 400");
+
+        $this->syncConnection($service, $this->plexConnection(), false);
+
+        self::assertSame('["Road Trip"]', $this->scalar('SELECT labels_json FROM mediaserver_titles WHERE media_title_id = 400'));
     }
 
     /**
