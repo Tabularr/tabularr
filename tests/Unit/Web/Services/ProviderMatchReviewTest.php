@@ -569,6 +569,53 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A provider that matched the title by searching its name offers that ID to confirm, and the
+     * Confirm of the Metadata Matches dialog sends it through the confirm a candidate of Search
+     * Match uses, so both write the same rows and queue the same fetch. The block then reads as
+     * confirmed and offers nothing more to confirm, and a match a source gave offers nothing.
+     */
+    public function testASearchMatchOffersItsIdAndConfirmingItWritesWhatSearchMatchWrites(): void
+    {
+        $this->exec("UPDATE media_titles SET title = 'Heat', release_year = 1995 WHERE id = 3");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, match_score, fetched_at, created_at, updated_at)
+                     VALUES (3, 3, 'x', '949', 'search', 0.91, 'now', 'now', 'now')");
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $payload) use (&$launched): Result {
+            $launched[] = $payload;
+
+            return Result::successWithArray(['job_id' => 7, 'deduplicated' => false, 'queued_only' => false]);
+        });
+        $review = $this->review($this->scans($handler));
+        $states = fn(): array => array_column($review->states(3)->getValue(), null, 'service');
+        $written = function () use (&$launched): array {
+            return [
+                $this->rows('SELECT media_title_id, service, provider_id, not_on_provider_at, not_on_provider_folder FROM metadataprovider_title_choices WHERE media_title_id = 3'),
+                $this->rows('SELECT connection_id, state FROM runtime.metadataprovider_match_attempts WHERE media_title_id = 3'),
+                array_pop($launched),
+            ];
+        };
+
+        $before = $states();
+        self::assertSame(['matched', 'Matched to TMDB ID 949 by Search, scored 91%.', '949'], [$before[self::TMDB]['state'], $before[self::TMDB]['text'], $before[self::TMDB]['searchMatchId']]);
+        self::assertSame('', $before[self::TVDB]['searchMatchId'], 'A match a source gave holds nothing to confirm.');
+
+        self::assertTrue($review->confirm(3, self::TMDB, $before[self::TMDB]['searchMatchId'])->isSuccess());
+        $fromDialog = $written();
+        $after = $states();
+        self::assertSame(['matched', 'You confirmed TMDB ID 949.', true, ''], [$after[self::TMDB]['state'], $after[self::TMDB]['text'], $after[self::TMDB]['decided'], $after[self::TMDB]['searchMatchId']]);
+
+        // The same title confirmed as Search Match's candidate 949, from where it stood before.
+        $this->exec('DELETE FROM metadataprovider_title_choices WHERE media_title_id = 3');
+        $this->exec("INSERT INTO runtime.metadataprovider_match_attempts (connection_id, media_title_id, inputs_hash, state, provider_id, attempted_at) VALUES (3, 3, 'h', 'not_found', '', '2026-11-03')");
+        self::assertTrue($review->confirm(3, self::TMDB, '949', 'Heat (1995)')->isSuccess());
+
+        self::assertNotSame([], $fromDialog[0]);
+        self::assertNotNull($fromDialog[2], 'The Confirm queues the title\'s fetch.');
+        self::assertSame($fromDialog, $written());
+    }
+
+    /**
      * A second Confirm of the same record, from a second tab that still shows the card or from a
      * second click, queues no fetch, so no media server is asked to refresh the title again, and
      * the notice says the match was already there.

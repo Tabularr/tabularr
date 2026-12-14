@@ -2830,7 +2830,13 @@ Rename Files to Episode Order reads the hold through its plan, because `EpisodeR
 stops a held series with `SeriesRenameStop::matchNotConfirmed()`, and the Files on Disk panel of
 an Episode Matching card reads the same plan, so on a held series the panel says under Not possible
 that the provider's match must be confirmed before the files are renamed, and where, and offers no
-rename the run would refuse. Write
+rename the run would refuse. The match block of the Metadata Matches dialog offers Confirm on a
+provider that matched the title by search, from the `searchMatchId` of
+`ProviderMatchReview::states()`, and the button posts that ID to `/ui/title/{id}/provider-match`
+exactly as Search Match's candidate of the same ID does, so `ProviderMatchReview::confirm()`
+records the decision and queues the title's Get Latest, and nothing new decides a match. The
+hold lifts when that fetch writes the provider row again with the `user` kind, and until then the
+title stays held although the block reads as confirmed. Write
 .plexmatch Files and Rename Temporary Episode Titles need a media server or a media manager, which
 identifies the title, so they never meet a held title. A file writer that takes a provider's image
 reads it through `TitleArtworkResolver::resolveFromProvidersForFiles()` or

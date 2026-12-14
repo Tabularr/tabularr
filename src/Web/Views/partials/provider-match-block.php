@@ -17,13 +17,15 @@ use App\Web\Presenters\ViewEscape;
 /**
  * The match block of the Metadata Matches dialog: each metadata provider's match state for the
  * title, its candidates while it waits for review, each with its Details behind its double
- * chevron, Search Match, and Not on Provider or Clear Decision. An action draws the block again
+ * chevron, Search Match, and Not on Provider or Clear Decision. A provider that matched the title
+ * by searching its name offers Confirm, which posts that ID as the candidate of the same ID does,
+ * because a title whose only match is a search match writes no file until a person confirms it. An action draws the block again
  * with the line of `provider-match-differences.php` saying what it did, which after a Confirm
  * stands in a box headed by the record confirmed. The rows of Metadata Matches draw the same
  * candidates, Search Match, and confirmation from the partials beside this one.
  *
  * @param int    $titleId The title.
- * @param list<array{service: string, label: string, titleKind: string, state: string, text: string, decided: bool, posters: bool, candidates: list<MatchCandidate>}> $states
+ * @param list<array{service: string, label: string, titleKind: string, state: string, text: string, decided: bool, posters: bool, candidates: list<MatchCandidate>, searchMatchId: string}> $states
  * @param string $notice  What the last action did, or ''.
  * @param bool   $failed  Whether the last action failed.
  * @param list<string> $names The other names Tabularr has for the title, which Search Match offers.
@@ -32,7 +34,7 @@ use App\Web\Presenters\ViewEscape;
  */
 
 $titleId = Cast::toInt($titleId ?? 0);
-/** @var list<array{service: string, label: string, titleKind: string, state: string, text: string, decided: bool, posters: bool, candidates: list<MatchCandidate>}> $states */
+/** @var list<array{service: string, label: string, titleKind: string, state: string, text: string, decided: bool, posters: bool, candidates: list<MatchCandidate>, searchMatchId: string}> $states */
 $states = is_array($states ?? null) ? $states : [];
 $notice = Cast::toString($notice ?? '');
 /** @var list<string> $otherNames */
@@ -62,6 +64,13 @@ $stateBadge = static fn(string $state): string => match ($state) {
                 <b class="pm-service-name"><?= ViewEscape::escape($entry['label']) ?></b>
                 <?= $stateBadge($entry['state']) ?>
                 <span class="pm-service-actions">
+                    <?php if ($entry['searchMatchId'] !== ''): ?>
+                        <?php $confirmVals = Json::encodeValue(['service' => $entry['service'], 'provider_id' => $entry['searchMatchId'], 'from' => 'detail']) ?? '{}'; ?>
+                        <button type="button" class="btn btn--sm btn--primary pm-confirm"
+                                hx-post="/ui/title/<?= $titleId ?>/provider-match" hx-vals="<?= ViewEscape::escape($confirmVals) ?>"
+                                hx-target="closest [data-match-target]" hx-swap="outerHTML"
+                                data-tooltip="<?= ViewEscape::escape('Confirms ' . $entry['label'] . ' ID ' . $entry['searchMatchId'] . ' as this title\'s match') ?>"><?= Icon::MatchConfirm->html() ?> Confirm</button>
+                    <?php endif; ?>
                     <?php if ($entry['decided']): ?>
                         <button type="button" class="btn btn--sm" hx-post="/ui/title/<?= $titleId ?>/provider-match/clear" hx-vals="<?= ViewEscape::escape($vals) ?>"
                                 hx-target="closest [data-match-target]" hx-swap="outerHTML">Clear Decision</button>
