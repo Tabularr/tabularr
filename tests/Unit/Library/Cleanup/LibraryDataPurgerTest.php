@@ -1736,7 +1736,11 @@ final class LibraryDataPurgerTest extends TestCase
             if ($values === false) {
                 self::fail('Cannot fetch the purge fixture: ' . $db->lastErrorMsg());
             }
-            $snapshot[$table] = $values;
+            // A title's added date is not part of its identity: triggers work it out again
+            // from the files the title keeps, so a purge of a file may move it.
+            $snapshot[$table] = $table === 'media_titles'
+                ? array_map(static fn(array $row): array => array_diff_key($row, ['added_at' => true]), $values)
+                : $values;
             $rows->finalize();
         }
         return $snapshot;
