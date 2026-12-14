@@ -19,8 +19,8 @@ use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
  * V324 keeps the extra work of every saved run of the seven tasks whose defaults turned off: a
- * preset or a waiting run that leaves an option out takes the old default, a schedule or trigger
- * with no preset gets one, and a chosen value, another task, and a finished run stay.
+ * preset or a stored run that leaves an option out takes the old default, a schedule or trigger
+ * with no preset gets one, and a chosen value and another task stay.
  */
 final class V324TaskDefaultsMatchTheirNamesTest extends LibraryMutationDatabaseTest
 {
@@ -68,14 +68,46 @@ final class V324TaskDefaultsMatchTheirNamesTest extends LibraryMutationDatabaseT
             'A left-out option takes the old default, and a held value, another task, and a row the step cannot read stay.',
         );
         self::assertSame(
-            ['{"backup_to_trash":true}', '{}', '{}'],
+            ['{"backup_to_trash":true}', '{"backup_to_trash":true}', '{"backup_to_trash":true}'],
             array_column($this->rows('SELECT options_json FROM jobs ORDER BY id'), 'options_json'),
-            'A run that started or finished keeps what it ran with.',
+            'A run that started or finished holds the option it ran with, so Retry and Run for Real repeat what it did.',
         );
         self::assertSame(
-            ['{"backup_to_trash":true}', '{}'],
+            ['{"backup_to_trash":true}', '{"backup_to_trash":true}'],
             array_column($this->rows('SELECT options_json FROM job_preset_snapshots ORDER BY job_id'), 'options_json'),
         );
+    }
+
+    /**
+     * A run the queue claimed whose worker had not started when the update stopped the app goes
+     * back to the queue after the restart, so it runs every file still, and it takes the old
+     * default as a waiting run does.
+     */
+    public function testARunClaimedBeforeItsWorkerStartedTakesTheOldDefault(): void
+    {
+        $check = self::CHECK;
+        $this->exec("INSERT INTO jobs (id, task_key, status, options_json) VALUES (1, '{$check}', 'starting', '{}')");
+        $this->exec("INSERT INTO job_preset_snapshots (job_id, position, preset_name, task_key, options_json) VALUES (1, 0, 'Old', '{$check}', '{}')");
+
+        $this->applyTwice();
+
+        self::assertSame(['{"backup_to_trash":true}'], array_column($this->rows('SELECT options_json FROM jobs'), 'options_json'));
+        self::assertSame(['{"backup_to_trash":true}'], array_column($this->rows('SELECT options_json FROM job_preset_snapshots'), 'options_json'));
+    }
+
+    /** A file written before the update holds its options as the stored rows did, so an import reads them as the step rewrote those. */
+    public function testOptionsOfAnOlderFileTakeTheOldDefaultsTheyLeaveOut(): void
+    {
+        self::assertSame(
+            ['languages' => ['en'], 'backup_to_trash' => true],
+            V324TaskDefaultsMatchTheirNames::options(self::CHECK, ['languages' => ['en']]),
+        );
+        self::assertSame(
+            ['clean_first' => false, 'remove_advertisements' => true],
+            V324TaskDefaultsMatchTheirNames::options(self::FIX, ['clean_first' => false]),
+            'A value the file holds stays.',
+        );
+        self::assertSame(['keep_forced' => true], V324TaskDefaultsMatchTheirNames::options(self::OTHER, ['keep_forced' => true]));
     }
 
     public function testAScheduleOrTriggerWithNoPresetGetsOneThatHoldsTheOldDefaults(): void

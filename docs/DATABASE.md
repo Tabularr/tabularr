@@ -437,11 +437,14 @@ that finds the same order journals no change.
 
 V324 keeps the extra work of every saved run of the seven tasks whose options that do more than
 the task's name says turned off by default, as CODING_STANDARDS "Task names" asks. A run reads an
-option it does not hold from the task's default, so a preset of such a task, a waiting run, and the
-preset a waiting run kept take each such option on when they leave it out, and a value they hold
-stays. A trigger holds no options and saving a schedule clears its own, so a schedule or trigger of
-such a task with no preset gets one preset of its task, named after the options it holds on, as V200
-gave one. A run that started or finished keeps what it ran with.
+option it does not hold from the task's default, so a preset of such a task, every stored run, and
+the preset each run kept take each such option on when they leave it out, and a value they hold
+stays. A waiting run runs with them, a run the queue claimed before its worker started is queued
+again after the restart, and Retry and Run for Real launch a new run from the options of one that
+finished, which ran with the old default. A trigger holds no options and saving a schedule clears
+its own, so a schedule or trigger of such a task with no preset gets one preset of its task, named
+after the options it holds on, as V200 gave one. A settings file or preset JSON written before the
+step is read the same way on import, through `V324TaskDefaultsMatchTheirNames::options()`.
 
 ### Change journal
 

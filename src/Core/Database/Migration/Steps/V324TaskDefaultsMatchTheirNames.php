@@ -26,12 +26,12 @@ use App\Core\Utils\Json;
  * a run turns that option on. A run reads an option it does not hold from the task's default,
  * so a preset, a schedule, or a trigger saved before took the old default, which was on.
  *
- * A preset of such a task that leaves one of those options out takes it on, and so does a run
- * still waiting in the queue and the preset it kept. A preset saved in the Run Task panel holds
- * every option, so it keeps the value it holds. A trigger holds no options, and saving a
- * schedule clears its own, so a schedule or trigger of such a task with no preset gets a preset
- * of the task that holds the options on, as schema step 200 gave one. A run that started or
- * finished keeps what it ran with.
+ * A preset of such a task that leaves one of those options out takes it on, and so does every
+ * stored run and the preset it kept, because a run still waiting runs with them, and Retry and
+ * Run for Real launch a new run from the options of one that finished. A preset saved in the Run
+ * Task panel holds every option, so it keeps the value it holds. A trigger holds no options, and
+ * saving a schedule clears its own, so a schedule or trigger of such a task with no preset gets a
+ * preset of the task that holds the options on, as schema step 200 gave one.
  *
  * One transaction covers it all, so a failure changes nothing, and a second run finds every
  * option held and every schedule and trigger with a preset, and changes nothing.
@@ -81,14 +81,26 @@ final class V324TaskDefaultsMatchTheirNames implements MigrationStep
     ];
 
     /**
-     * Each table that stores a task's options in `options_json`, with the rows of it that a later
-     * run reads: every preset, and a run, or the preset it kept, only while the run waits.
+     * Each table that stores a task's options in `options_json`, which a later run reads: every
+     * preset, every run, and the preset each run kept. A run that waits runs with them, a run the
+     * queue claimed before its worker started is queued again after the restart, and Retry and
+     * Run for Real launch a new run from the options of a run that started or finished. Such a
+     * run ran with the old default, so holding it records what the run did.
      */
-    private const array OPTION_TABLES = [
-        'task_presets'         => '1',
-        'jobs'                 => "status = 'queued'",
-        'job_preset_snapshots' => "job_id IN (SELECT id FROM jobs WHERE status = 'queued')",
-    ];
+    private const array OPTION_TABLES = ['task_presets', 'jobs', 'job_preset_snapshots'];
+
+    /**
+     * A task's options from a file written before this version, with each old default the file
+     * leaves out, as the step puts them into a stored preset. An import of a settings file or of
+     * a preset JSON string calls it, so an older file runs as the presets it was made of do.
+     *
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     */
+    public static function options(string $taskKey, array $options): array
+    {
+        return $options + (self::OLD_DEFAULTS[$taskKey] ?? []);
+    }
 
     public function targetVersion(): int
     {
@@ -195,25 +207,25 @@ final class V324TaskDefaultsMatchTheirNames implements MigrationStep
     }
 
     /**
-     * Puts each old default into every stored run of its task that leaves it out. A row that is not
-     * a JSON object, apart from an empty list, is one the step cannot read, and it stays as it is.
+     * Puts each old default into every stored preset and run of its task that leaves it out. A row
+     * that is not a JSON object, apart from an empty list, is one the step cannot read, and it
+     * stays as it is.
      *
      * @return Result<mixed>
      */
     private function holdTheOldDefaults(SqliteStatementRunner $runner, SchemaDdlOperations $ddl): Result
     {
-        foreach (self::OPTION_TABLES as $table => $waiting) {
-            if (!$ddl->columnExists($table, 'options_json') || !$ddl->columnExists($table, 'task_key') || (str_contains($waiting, 'status') && !$ddl->columnExists('jobs', 'status'))) {
+        foreach (self::OPTION_TABLES as $table) {
+            if (!$ddl->columnExists($table, 'options_json') || !$ddl->columnExists($table, 'task_key')) {
                 continue;
             }
             $stored = "CASE WHEN options_json = '[]' THEN '{}' ELSE options_json END";
             foreach (self::OLD_DEFAULTS as $task => $defaults) {
                 foreach (array_keys($defaults) as $option) {
-                    /* sql-identifier: $table, $waiting, $stored and $option come from this class's constants */
+                    /* sql-identifier: $table, $stored and $option come from this class's constants */
                     $held = $this->write($runner, "UPDATE {$table}
                           SET options_json = json_set({$stored}, '$.{$option}', json('true'))
                         WHERE task_key = :task
-                          AND {$waiting}
                           AND json_valid({$stored})
                           AND json_type({$stored}) = 'object'
                           AND json_type({$stored}, '$.{$option}') IS NULL", [':task' => [$task, SQLITE3_TEXT]]);
