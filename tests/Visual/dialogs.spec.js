@@ -1,5 +1,5 @@
 import {expect, test} from "./fixtures.js";
-import {applyStableStyle, expectOneTextColumn, openCtxDialog, preparePage, themeOf, waitForMediaUi} from "./visual-helpers.js";
+import {applyStableStyle, expectOneTextColumn, imagesLoaded, openCtxDialog, preparePage, themeOf, waitForMediaUi} from "./visual-helpers.js";
 
 /**
  * Every dialog a person can open, in each state it has, held to one text column and
@@ -82,29 +82,6 @@ async function openConfirm(page, options) {
     return dialog;
 }
 
-/** Waits for the robot, whose box is sized before it loads, and for the logos a dialog draws. */
-async function imagesLoaded(dialog) {
-    await dialog.evaluate((root) => new Promise((resolve) => {
-        const started = Date.now();
-        const check = () => {
-            const images = [...root.querySelectorAll("img")].filter((img) => img.getClientRects().length > 0);
-            if (images.every((img) => img.complete) || Date.now() - started > 5000) {
-                // A logo is a span whose CSS draws it, so its picture loads as the style's.
-                const styled = [...root.querySelectorAll("*")].flatMap((element) => {
-                    const style = getComputedStyle(element);
-                    return [style.backgroundImage, style.maskImage, style.webkitMaskImage]
-                        .flatMap((value) => [...String(value).matchAll(/url\("?([^")]+)"?\)/g)].map((match) => match[1]));
-                });
-                const pictures = [...new Set(styled)].map((url) => Object.assign(new Image(), {src: url}));
-                void Promise.all([...images, ...pictures].map((img) => img.decode().catch(() => null))).then(resolve);
-                return;
-            }
-            setTimeout(check, 50);
-        };
-        setTimeout(check, 150);
-    }));
-}
-
 for (const half of [0, 1]) {
     test(`every confirm state is one column, part ${half + 1}`, async ({page}, testInfo) => {
         test.slow();
@@ -168,9 +145,10 @@ const DIALOGS = {
         ["import-settings", press("#settings-bundle-import-btn")],
         // The note names the fixture's own folder, which differs in each checkout, and the
         // date and the file names are today's. A longer folder wraps the note to another line,
-        // which a mask does not hide, so the note names one folder in every checkout.
+        // which a mask does not hide, so the note names one folder in every checkout. The date
+        // is Tabularr's own date field, whose box the mask covers.
         ["export-library-list", press("#library-list-export-btn"), {
-            mask: '.callout, input[type="date"], [data-library-list-name]',
+            mask: '.callout, .date-field:has(#library-list-export-date), [data-library-list-name]',
             ready: (dialog) => dialog.locator(".callout").evaluate((callout) => {
                 const walker = document.createTreeWalker(callout, NodeFilter.SHOW_TEXT);
                 for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
