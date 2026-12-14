@@ -55,15 +55,19 @@ final class SearchMatchFileWritersTest extends TestCase
         'Library/Rename/TemplateDetailedMediaInfoNeed.php' => 'Says which MediaInfo fields a template reads and writes nothing.',
         'MediaProcessing/Splitting/SplitSegmentNamer.php' => 'Names the parts of a file it splits from the file\'s own name and numbers, with no title data.',
         'Nfo/Writing/NfoComparedTag.php' => 'A tag of the NFO sheet, which shows a file and writes none.',
-        'Web/Services/EpisodeRenameOnCard.php' => 'The Episode Matching card shows what a run would do, and the run, RenameToEpisodeOrder, holds the title back.',
+        'Web/Services/EpisodeRenameOnCard.php' => 'The Episode Matching card shows what a run would do from the plan of EpisodeRenamePlanner, which holds the title back.',
         'Web/Services/Files/NfoCompareReader.php' => 'Shows an NFO file beside what Tabularr would write, and writes none.',
         'Config/SettingsRegistry.php' => 'Names Bulk Rename in a setting\'s description.',
         'Kernel/Definitions/LibraryDefinitions.php' => 'Wires the readers into the container.',
     ];
 
-    /** The readers that hold the title back themselves, because more than one task plans with them. */
+    /**
+     * The readers that hold the title back themselves, because more than one task plans with them,
+     * or because a page shows their plan as the task's run carries it out.
+     */
     private const array READERS_THAT_HOLD = [
         'Tasks/User/Rename/TitleFolderTemplateRename.php',
+        'MetadataProvider/EpisodeRename/EpisodeRenamePlanner.php',
     ];
 
     /** The classes that may read every provider's image, because they show it on a page and write no file. */

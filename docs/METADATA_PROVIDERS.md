@@ -2825,7 +2825,12 @@ Write NFO Files, Write Artwork Files, Rename from Template, Bulk Rename's Templa
 Folders from Template, and Rename Files to Episode Order ask `SearchMatchHolds` before they write,
 and skip each file of a held title with the reason "The title's TMDB match must be confirmed first"
 and the instruction to confirm it in Metadata Matches, in the Edit menu of the title's right-click
-menu. The Bulk Rename dialog shows the same sentence on such a file in place of a new name. Write
+menu. The Bulk Rename dialog shows the same sentence on such a file in place of a new name.
+Rename Files to Episode Order reads the hold through its plan, because `EpisodeRenamePlanner`
+stops a held series with `SeriesRenameStop::matchNotConfirmed()`, and the Files on Disk panel of
+an Episode Matching card reads the same plan, so on a held series the panel says under Not possible
+that the provider's match must be confirmed before the files are renamed, and where, and offers no
+rename the run would refuse. Write
 .plexmatch Files and Rename Temporary Episode Titles need a media server or a media manager, which
 identifies the title, so they never meet a held title. A file writer that takes a provider's image
 reads it through `TitleArtworkResolver::resolveFromProvidersForFiles()` or

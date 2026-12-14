@@ -25,6 +25,7 @@ use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeMap\EpisodeMatch;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderMembers;
+use App\MetadataProvider\SearchMatchHolds;
 
 /**
  * Plans the rename of one series to an episode order. It reads the library, the episode map, and
@@ -33,6 +34,11 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderMembers;
  * A series is renamed whole or not at all. One file the order does not place stops it, unless the
  * run renames in part, and then that file and every file that would take its number stay as they
  * are. See docs/METADATA_PROVIDERS.md "Renaming to an order".
+ *
+ * A series whose only match is a search match nobody confirmed is not renamed at all, as
+ * {@see \App\MetadataProvider\Support\SearchMatchHold} decides, and its plan says so in its stop.
+ * The plan is what both the task's run and the Files on Disk panel of an Episode Matching card
+ * read, so the panel never offers a rename the run refuses.
  */
 class EpisodeRenamePlanner
 {
@@ -43,6 +49,7 @@ class EpisodeRenamePlanner
         private readonly SeriesEntryParser $parser,
         private readonly RenamedNameFitter $nameFitter,
         private readonly FileTransfer $fileTransfer,
+        private readonly SearchMatchHolds $searchMatchHolds,
     ) {}
 
     /**
@@ -70,8 +77,16 @@ class EpisodeRenamePlanner
         $name = $title->getValue()['title'] ?? '';
         $titlePath = $title->getValue()['titlePath'] ?? '';
         $manager = $managers->getValue()[$titleId][0] ?? '';
+        $series = ($title->getValue()['kind'] ?? '') === MediaKind::Series->titleKind();
+        // The order and the episode titles come from the series' match, which a search match
+        // nobody confirmed must not write into file names.
+        $held = $series ? $this->searchMatchHolds->heldBy($titleId) : Result::successWithArray([]);
+        if ($held->isFailure()) {
+            return $held;
+        }
         $left = match (true) {
-            ($title->getValue()['kind'] ?? '') !== MediaKind::Series->titleKind() => SeriesRenameStop::withoutOrder('It is not a series'),
+            !$series          => SeriesRenameStop::withoutOrder('It is not a series'),
+            $held->getValue() !== [] => SeriesRenameStop::matchNotConfirmed($held->getValue()),
             $manager !== ''   => SeriesRenameStop::namedBy(ConnectionTypes::find($manager)->label ?? $manager),
             $members === null => SeriesRenameStop::withoutOrder($reason),
             default           => null,

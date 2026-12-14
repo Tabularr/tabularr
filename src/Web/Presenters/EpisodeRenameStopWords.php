@@ -7,6 +7,7 @@ namespace App\Web\Presenters;
 use App\Core\Utils\SentenceEnd;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameState;
 use App\MetadataProvider\EpisodeRename\SeriesRenamePlan;
+use App\MetadataProvider\SearchMatchHolds;
 
 /**
  * Why Rename Files to Episode Order would leave every file of a series as it is, in the words of the
@@ -24,6 +25,10 @@ final class EpisodeRenameStopWords
         $stop = $plan->stop;
         if ($stop === null) {
             return '';
+        }
+        if ($stop->heldBy !== []) {
+            return 'The series\' ' . SearchMatchHolds::namesText($stop->heldBy) . ' match must be confirmed before its files are renamed. '
+                . 'Confirm it in the Metadata Matches dialog, which the Edit menu of the series\' right-click menu in the Media Table opens.';
         }
         if ($stop->who !== '') {
             return $stop->unanswered
