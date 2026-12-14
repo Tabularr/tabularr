@@ -41,6 +41,9 @@ use App\Web\Models\MediaTableRow;
  */
 class MediaRowEnricher
 {
+    /** A title's media manager link where it has none. */
+    private const array NO_MANAGER_LINK = ['label' => '', 'type' => '', 'url' => '', 'available' => false, 'in_use' => false];
+
     public function __construct(
         private readonly LoggerInterface          $logger,
         private readonly ResultHandler           $resultHandler,
@@ -201,33 +204,61 @@ class MediaRowEnricher
     public function buildMediaManagerLink(?int $connectionId, string $titleSlug, ?int $servarrId, ?string $foreignAlbumId = null): array
     {
         if ($connectionId === null || $connectionId <= 0) {
-            return ['label' => '', 'type' => '', 'url' => '', 'available' => false, 'in_use' => false];
+            return self::NO_MANAGER_LINK;
         }
 
-        $connection = $this->fetchConnectionById($connectionId);
-        if ($connection === null) {
-            return ['label' => '', 'type' => '', 'url' => '', 'available' => false, 'in_use' => false];
+        return $this->managerLinkOf($this->fetchConnectionById($connectionId), $titleSlug, $foreignAlbumId);
+    }
+
+    /**
+     * The media manager link of each of many titles, as {@see buildMediaManagerLink()} builds one,
+     * reading each connection once however many titles it holds, so a page that lists titles makes
+     * one small read per connection and sends no request to the manager.
+     *
+     * @param array<int, array{connectionId: int, slug: string, albumId: ?string}> $titles keyed by title id
+     * @return array<int, array{label: string, type: string, url: string, available: bool, in_use: bool}> keyed by title id
+     */
+    public function buildMediaManagerLinks(array $titles): array
+    {
+        $connections = [];
+        $links = [];
+        foreach ($titles as $titleId => $title) {
+            $connectionId = $title['connectionId'];
+            if (!array_key_exists($connectionId, $connections)) {
+                $connections[$connectionId] = $connectionId > 0 ? $this->fetchConnectionById($connectionId) : null;
+            }
+            $links[$titleId] = $this->managerLinkOf($connections[$connectionId], $title['slug'], $title['albumId']);
         }
 
-        $webUrl = $connection['web_url'];
-        if ($webUrl === '') {
-            return ['label' => '', 'type' => '', 'url' => '', 'available' => false, 'in_use' => false];
-        }
+        return $links;
+    }
 
-        $connType = Cast::toString($connection['type'] ?? '');
+    /**
+     * The link of a title in the media manager `$connection`, a row {@see fetchConnectionById()}
+     * read, or no link when the connection is gone, has no web address, is not a media manager, or
+     * has no page for the title.
+     *
+     * @param array{type: string, web_url: string, properties: array<string, mixed>, enabled: bool}|null $connection
+     * @return array{label: string, type: string, url: string, available: bool, in_use: bool}
+     */
+    private function managerLinkOf(?array $connection, string $titleSlug, ?string $foreignAlbumId): array
+    {
+        if ($connection === null || $connection['web_url'] === '') {
+            return self::NO_MANAGER_LINK;
+        }
+        $connType = $connection['type'];
         if (ConnectionRole::forType($connType) !== ConnectionRole::MediaManager) {
-            return ['label' => '', 'type' => '', 'url' => '', 'available' => false, 'in_use' => false];
+            return self::NO_MANAGER_LINK;
         }
-
         $path = $this->mediaManagerDeepLinks->forType($connType)?->titlePath($connType, $titleSlug, $foreignAlbumId) ?? '';
         if ($path === '') {
-            return ['label' => '', 'type' => '', 'url' => '', 'available' => false, 'in_use' => false];
+            return self::NO_MANAGER_LINK;
         }
 
         return [
             'label'     => ConnectionTypeCatalog::label($connType),
             'type'      => $connType,
-            'url'       => $webUrl . $path,
+            'url'       => $connection['web_url'] . $path,
             'available' => true,
             'in_use'    => $connection['enabled'],
         ];
