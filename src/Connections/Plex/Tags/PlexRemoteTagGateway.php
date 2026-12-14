@@ -81,10 +81,10 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
 
     /**
      * Reads the label catalog once, then for each tag one label query for each library section and
-     * type the items are in. A tag is found in the catalog by its name, or by the label's number
-     * when no label has that name, which is how a link made before the catalog listed its label
-     * can be keyed. A section whose query fails is left out of that tag's answer, and only when
-     * no query of any tag answered is the read a failure.
+     * type the items are in. A tag of digits that numbers a label in the catalog is that label,
+     * which is how a link made before the catalog listed its label can be keyed, and any other tag
+     * is found by its name. A section whose query fails is left out of that tag's answer, and only
+     * when no query of any tag answered is the read a failure.
      *
      * @param list<RemoteTagIdentity> $tags
      * @param list<RemoteTagItem> $items
@@ -112,7 +112,9 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
         $answered = false;
         $errors = [];
         foreach ($tags as $tag) {
-            $labelKey = $byName[UnicodeLower::lower($tag->key)] ?? $byNumber[$tag->key] ?? null;
+            $labelKey = ctype_digit($tag->key) && isset($byNumber[$tag->key])
+                ? $byNumber[$tag->key]
+                : $byName[UnicodeLower::lower($tag->key)] ?? $byNumber[$tag->key] ?? null;
             $read = $this->readOneLabel($target, $labelKey, $items);
             $out[$tag->key] = $read['holds'];
             $answered = $answered || $read['answered'];

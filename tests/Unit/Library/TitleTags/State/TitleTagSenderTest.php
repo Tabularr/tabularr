@@ -428,6 +428,30 @@ final class TitleTagSenderTest extends TitleTagStorageTest
     }
 
     /**
+     * A link keyed by a label's number keeps naming that label after an earlier send made a label
+     * whose name is that number, as Tabularr did before it sent the label's name: the number of a
+     * label in the catalog wins over a label named by the same digits.
+     */
+    public function testAPlexLinkKeyedByALabelNumberNamesThatLabelOverALabelNamedByTheNumber(): void
+    {
+        $this->plexWithUnreadTitles([[1, [100]]]);
+        $this->exec("UPDATE tag_mappings SET remote_key = '77' WHERE id = 3");
+        $this->exec("INSERT INTO mediaserver_labels (connection_id, service, remote_tag_id, name) VALUES (2, 'plex', '77', 'Kids'), (2, 'plex', '90', '77')");
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (100, 1, 'person', '', '2026-01-01')");
+        $this->exec("UPDATE tag_connection_items SET tags_read_at = '2026-01-01' WHERE media_title_id = 100");
+        $this->exec("INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, send_operation, send_state, available_at) VALUES (3, 100, 0, 'add', 'waiting', '2000-01-01')");
+        $this->gateway->readBackHolds = ['rk-100' => true];
+        $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
+
+        self::assertSucceeded($sender->drainAll());
+
+        $last = end($this->gateway->applied);
+        self::assertNotFalse($last);
+        self::assertSame(['add', 'Kids'], [$last['operation'], $last['tag']]);
+        self::assertSame([['labels_json' => '["Kids"]']], $this->rows("SELECT labels_json FROM mediaserver_titles WHERE remote_id = 'rk-100'"));
+    }
+
+    /**
      * A Plex connection with link 3 for tag 1 keyed by the label Kids, and one unread item for each
      * title named, in the library section it is listed under.
      *
