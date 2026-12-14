@@ -329,7 +329,7 @@ text the Tabularr Metadata Provider answers, and what a provider is asked in all
   `UntranslatedText` tells one by a title that is the original one in another language, and by an episode or
   season that is a word and a number with no summary beside it, as TMDB's `Folge 3`.
 - A first source with nothing for a field, or with no row at all, falls through.
-- A search match nobody confirmed still gives no title, year, or ID.
+- A search match nobody confirmed still gives no title, year, release date, or ID.
 - A match on an NFO file's ID gives a title and a year, but no ID.
 - A title no source gives an original title keeps its usual one. An album has none, because a source's
   original title there is a track's artist.

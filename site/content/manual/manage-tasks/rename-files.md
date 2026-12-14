@@ -73,6 +73,8 @@ The run's choices come from the dialog, not from *Run Task*. *Rename Sidecars*, 
 
 A skipped file keeps its name, and the run goes on with the rest.
 
+In *Template* mode, a file of a title whose only match is one TMDB or TVDB found by searching its folder name keeps its name, because a template would fill in that guess. The dialog shows why on the file's row in place of a new name. Confirm the match in *Metadata Matches*, in the *Edit* menu of the title's right-click menu, and the file is renamed like any other.
+
 ## What overrides it
 
 <!-- task:overrides ee3206ea -->

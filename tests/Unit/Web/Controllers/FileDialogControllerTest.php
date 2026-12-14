@@ -74,6 +74,8 @@ final class FileDialogControllerTest extends TestCase
 {
     use CreatesTemporaryDirectories;
     use UnreadableMediaFiles;
+    /** The titles the test holds back as matched only by search, or null for none. */
+    private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
 
     private MediaFileRepository&MockObject $mediaFileRepository;
     private MediaFileScopeRepository&MockObject $mediaFileScopeRepository;
@@ -197,6 +199,7 @@ final class FileDialogControllerTest extends TestCase
             \Tests\Support\FileTransferFactory::sidecarFiles(),
             new TaskRegistry(),
             FileTransferFactory::renamedNameFitter(),
+            $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
         );
     }
 
@@ -370,6 +373,29 @@ final class FileDialogControllerTest extends TestCase
         self::assertSame(['music.album' => 'Every field'], $loaded['7']['values'] ?? null);
         self::assertSame(['seriestitle' => 'Core'], $loaded['8']['values'] ?? null);
         self::assertSame(TemplateContextLoader::SUPPORTED_FIELDS, $this->renderedData()['loadedFields']);
+    }
+
+    /**
+     * A file whose title's only match is one TMDB found by searching its name carries the sentence
+     * the preview shows in place of a new name, because the run leaves it as it is, and another
+     * file carries none.
+     */
+    public function testAFileOfATitleMatchedOnlyBySearchCarriesWhyItKeepsItsName(): void
+    {
+        $this->repoReturns($this->file(7, $this->fileA), $this->file(8, $this->fileB));
+        $this->searchMatchHolds = new \Tests\Support\MetadataProvider\FixedSearchMatchHolds([40 => ['TMDB']], [8 => 40]);
+
+        $this->controller(contexts: new RecordingTemplateContextSource())->bulkRenameDialogPartial(
+            new Request('GET', '/partials/ctx-dialog/bulk-rename', ['file_ids' => ['7', '8']]),
+        );
+
+        $loaded = $this->renderedData()['templateContexts'];
+        self::assertIsArray($loaded);
+        self::assertArrayNotHasKey('held', Cast::toStringKeyedArray($loaded['7'] ?? []));
+        self::assertSame(
+            'The title\'s TMDB match must be confirmed first. Confirm it in Metadata Matches, in the Edit menu of the title\'s right-click menu.',
+            Cast::toStringKeyedArray($loaded['8'] ?? [])['held'] ?? null,
+        );
     }
 
     /** The field-values route reads only the fields it is asked for, and those a template may name. */

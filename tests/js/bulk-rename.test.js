@@ -1748,6 +1748,23 @@ describe('initBulkRenameDialog()', () => {
 describe('template mode', () => {
     const trashStandard = '{Series TitleYear} - S{season:00}E{episode:00} - {Episode CleanTitle}';
 
+    it('shows why a file of a title matched only by search keeps its name, and renames the others', () => {
+        const held = "The title's TMDB match must be confirmed first. Confirm it in Metadata Matches, in the Edit menu of the title's right-click menu.";
+        const root = buildDialog([{original: 'a.mkv', dir: '/d'}, {original: 'b.mkv', dir: '/d'}], {}, {
+            contexts: {'1': {scope: 'movie', values: {movietitle: 'Guess'}, held}, '2': {scope: 'movie', values: {movietitle: 'Sure'}}},
+        });
+        initBulkRenameDialog(root);
+        switchMode(root, 'template');
+        const editor = root.querySelector('#br-tpl-editor .template-input-editor');
+        const paste = new Event('paste', {bubbles: true, cancelable: true});
+        paste.clipboardData = {getData: () => '{Movie Title}'};
+        editor.dispatchEvent(paste);
+        const rows = [...root.querySelectorAll('.br-row')];
+        expect(rows[0].classList.contains('br-row--blocked')).toBe(true);
+        expect(rows[0].querySelector('.br-new-name').textContent).toContain(held);
+        expect(rows[1].querySelector('.br-new-name').textContent).toBe('Sure.mkv');
+    });
+
     it('preserves subtitle tags on template names and updates when unchecked', () => {
         const root = buildDialog([{original: 'old.en.forced.srt', dir: '/d'}], {}, {
             contexts: {'1': {scope: 'movie', values: {movietitle: 'New Movie'}}},

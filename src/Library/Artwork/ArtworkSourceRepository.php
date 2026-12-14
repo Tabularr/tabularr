@@ -19,6 +19,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerWinningRow;
+use App\MetadataProvider\Support\SearchMatchHold;
 
 /**
  * Resolves the per-source artwork coordinates for a canonical `media_title_id`
@@ -220,6 +221,26 @@ final class ArtworkSourceRepository
         }
 
         return $sources;
+    }
+
+    /**
+     * The connections whose provider row of the title may give a file its image, because their match
+     * is no search match, as {@see SearchMatchHold::rowFeedsFilesSql()} decides. Write Artwork Files
+     * reads a provider's image only from these, while the pages show every provider's.
+     *
+     * @return list<int>
+     */
+    public function providerConnectionsFeedingFiles(int $mediaTitleId): array
+    {
+        $fetch = $this->sqliteStatementRunner->fetchAll(
+            /* sql-identifier: SearchMatchHold gives a static test over the literal alias */
+            'SELECT p.connection_id FROM metadataprovider_titles p WHERE p.media_title_id = :id AND ' . SearchMatchHold::rowFeedsFilesSql('p'),
+            [':id' => [$mediaTitleId, SQLITE3_INTEGER]],
+            'providerConnectionsFeedingFiles',
+            LogCategory::forClass(self::class),
+        );
+
+        return array_map(static fn(array $row): int => RowCast::int($row['connection_id'] ?? null), $fetch->isSuccess() ? $fetch->getValue() : []);
     }
 
     /**

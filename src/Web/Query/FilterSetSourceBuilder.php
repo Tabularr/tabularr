@@ -320,6 +320,11 @@ final class FilterSetSourceBuilder
             );
         }
 
+        if ($source === 'title' && $field === 'release_date') {
+            $select = FilterColumns::shownDateSemiJoinSelect(static fn(string $column): ?SqlFragment => FilterValueConditions::buildColumnCondition($column, $operator, $values, $fieldMeta, $alloc));
+
+            return $select === null ? null : new FilterSetSource($fingerprint, 'media_item_id', $select->sql, $select->bindings);
+        }
         if ($source === 'title') {
             // The sources a title's details came from are the keys of a JSON object.
             $condition = match (true) {

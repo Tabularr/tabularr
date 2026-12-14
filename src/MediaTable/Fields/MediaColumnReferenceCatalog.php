@@ -470,6 +470,11 @@ class MediaColumnReferenceCatalog
             $titleId = self::titleIdBeside($columnSql, 'release_year');
             return $titleId === null ? $columnSql : ShownTitleIdentity::yearSql($titleId, $columnSql);
         }
+        if ($group === 'title' && $field === 'release_date') {
+            // The Release Date a person sees is the title's own date, else the date of the provider
+            // whose year the Year column shows, so the two never come from two providers.
+            return self::shownDateOfDetailsColumn($columnSql) ?? $columnSql;
+        }
         if ($group === 'file' && in_array($field, ['folder_path', 'folder_name', 'root_dir'], true)) {
             // The folder fields read parts of the file path, which is the column they name, and
             // the file name beside it. See FilePathParts.
@@ -496,6 +501,28 @@ class MediaColumnReferenceCatalog
         return preg_match('/^("?)([A-Za-z_][A-Za-z0-9_]*)\1\."?' . $column . '"?$/', $columnSql, $matches) === 1
             ? $matches[1] . $matches[2] . $matches[1] . '.id'
             : null;
+    }
+
+    /**
+     * The release date a person sees, read from `$columnSql` when it is the `release_date` column of
+     * `media_title_details`: of the side alias {@see TitleDetailFields::sideAlias()} gives a
+     * `media_titles` alias, such as `mtd."release_date"` beside `mt`, or of the table named in
+     * quotes, which a filter's list of values reads. Null for any other expression.
+     */
+    private static function shownDateOfDetailsColumn(string $columnSql): ?string
+    {
+        if (preg_match('/^("?)([A-Za-z_][A-Za-z0-9_]*)\1\."?release_date"?$/', $columnSql, $matches) !== 1) {
+            return null;
+        }
+        if ($matches[2] === TitleDetailFields::TABLE) {
+            return ShownTitleIdentity::detailsDateSql($matches[1] . $matches[2] . $matches[1]);
+        }
+        $titleAlias = substr($matches[2], 0, -1);
+        if ($titleAlias === '' || $matches[1] !== '' || TitleDetailFields::sideAlias($titleAlias) !== $matches[2]) {
+            return null;
+        }
+
+        return ShownTitleIdentity::titleDateSql($titleAlias, $columnSql);
     }
 
     /**

@@ -56,6 +56,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class RenameTitleFoldersFromTemplateTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    /** The titles the test holds back as matched only by search, or null for none. */
+    private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
 
     private string $root = '';
 
@@ -113,6 +115,27 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         self::assertDirectoryExists($this->root . '/Show (2020) {tvdb-81189}/Season 1');
         self::assertDirectoryDoesNotExist($this->title);
         self::assertSame([[$this->title, $this->root . '/Show (2020) {tvdb-81189}']], $this->storedMoves);
+    }
+
+    /**
+     * The folder of a title whose only match is one TMDB found by searching its name keeps its name,
+     * because no format names it from that guess, and every file says that the match must be
+     * confirmed first and where.
+     */
+    public function testATitleMatchedOnlyBySearchKeepsItsFolderName(): void
+    {
+        $this->searchMatchHolds = new \Tests\Support\MetadataProvider\FixedSearchMatchHolds([5 => ['TMDB']], [13 => 5]);
+        $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->task()->processBatch($batch);
+
+        $outcome = $batch->getOutcome($file);
+        self::assertFalse($outcome?->changed);
+        self::assertSame('The title\'s TMDB match must be confirmed first', $outcome->report?->summary);
+        self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, ($outcome->report->details[0] ?? null)?->text);
+        self::assertDirectoryExists($this->title . '/Season 1');
+        self::assertSame([], $this->storedMoves);
     }
 
     public function testADryRunSaysWhatWouldChangeAndMovesNothing(): void
@@ -340,6 +363,7 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
             $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class),
             $handler,
             self::createStub(LoggerInterface::class),
+            $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
         );
 
         return new RenameTitleFoldersFromTemplate($config, self::createStub(LoggerInterface::class), $handler, $folders, $options);

@@ -268,6 +268,26 @@ All notable changes to this project are documented here. The format follows
   saved to the title until you confirm the match, so Bulk Rename, Rename Episodes, `.plexmatch`
   files, NFO files, and what Tabularr sends to your apps keep using only a year from a confirmed
   match, an app, or the folder name.
+- **Library — A release date TMDB or TheTVDB gives through a match on a title's name is not saved
+  to the title.** Such a match, which nobody confirmed, gave the title its release date while it gave
+  no year, so an NFO file got a `<premiered>` date with no year beside it, and Bulk Rename's
+  `{title.release_date}` field held a date while `{title.release_year}` was empty. A title whose
+  TMDB and TheTVDB years differ also showed TheTVDB's year beside TMDB's date. The date now stays
+  off the title until you confirm the match, as the year does, and the Release Date column with its
+  filters, sorting, and styles, the Posters, Tree, and Folder views, and the title page show the
+  date of the provider whose year they show. The update takes such a date off every title at the
+  next library scan or the next run of Prune History and Logs, while a date from a confirmed match,
+  an app, a media server, or an NFO file stays. An NFO file Tabularr wrote before the update keeps
+  the date until you confirm the match and Write NFO Files writes it again.
+- **Library — A title whose only match is one TMDB or TVDB found by searching its name gets no file
+  written from that guess.** Write NFO Files, Write Artwork Files, Rename from Template, Bulk
+  Rename's Template mode, Rename Title Folders from Template, and Rename Files to Episode Order
+  leave such a title's files as they are, because a wrong guess written into a file name or an NFO
+  file reaches Plex, Jellyfin, Emby, and Kodi. Each file's row says that the match must be
+  confirmed first, in Metadata Matches, in the Edit menu of the title's right-click menu, and the
+  Bulk Rename dialog shows the same on the file. The pages still show the plot, the genres, the
+  cast, the episode titles, and the artwork such a match gives, and a title an app, a media server,
+  an NFO file, a folder ID, or a confirmed match names is written as before.
 - **UI — Posters show on every page when TMDB or TheTVDB holds them.** On an install whose
   only artwork came from TMDB or TheTVDB, every poster on the Metadata Matches lists was a broken
   image, while the Posters view and the title page showed the same posters. Every page that shows

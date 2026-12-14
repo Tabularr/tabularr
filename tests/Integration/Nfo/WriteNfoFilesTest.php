@@ -49,6 +49,8 @@ final class WriteNfoFilesTest extends NfoWriterDatabaseTest
 {
     use BuildsLaunchDoors;
     use ProvidesDeniedMutationClaim;
+    /** The titles the test holds back as matched only by search, or null for none. */
+    private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
 
     private bool $readOnly = false;
 
@@ -172,6 +174,30 @@ final class WriteNfoFilesTest extends NfoWriterDatabaseTest
         $this->exec("UPDATE mediamanager_titles SET title = 'Serenity', certification = NULL, studio = 'Universal', status = NULL");
         $task->narrowFoundFiles([$video]);
         self::assertSame('Changed 4 tags', self::report($task->settlePath($this->seriesFile()))->summary, 'More than three are counted, and the details name them.');
+    }
+
+    /**
+     * A title whose only match is one TMDB found by searching its name writes no NFO file, for the
+     * series or its episodes, and says that the match must be confirmed first and where.
+     */
+    public function testATitleMatchedOnlyBySearchWritesNothingUntilItsMatchIsConfirmed(): void
+    {
+        $this->sonarr();
+        $this->searchMatchHolds = new \Tests\Support\MetadataProvider\FixedSearchMatchHolds([1 => ['TMDB']]);
+        $task = $this->task();
+        $video = substr($this->episodeFile(), 0, -4) . '.mkv';
+        $task->narrowFoundFiles([$video]);
+
+        $series = self::report($task->settlePath($this->seriesFile()));
+        $episode = self::report($this->outcome($task, $video));
+
+        foreach ([$series, $episode] as $report) {
+            self::assertSame('The title\'s TMDB match must be confirmed first', $report->summary);
+            self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, $report->details[0]->text);
+        }
+        self::assertFileDoesNotExist($this->seriesFile());
+        self::assertFileDoesNotExist($this->episodeFile());
+        self::assertSame([1], array_values(array_unique($this->searchMatchHolds->asked)), 'The series is asked about once a run.');
     }
 
     public function testADryRunWritesNothingAndSaysWhatItWould(): void
@@ -574,6 +600,7 @@ final class WriteNfoFilesTest extends NfoWriterDatabaseTest
             $taskOptions,
             new NfoReadRun($this->ledgers(), $this->readServers()),
             $this->written(),
+            $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
         );
     }
 

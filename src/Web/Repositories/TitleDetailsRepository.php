@@ -62,7 +62,7 @@ class TitleDetailsRepository
         $titleResult = $this->runner->fetchOne(
             "SELECT mt.id, mt.kind, " . ShownTitleIdentity::titleYearSql() . " AS release_year, mt.created_at,
                     " . LibraryAddedDates::TITLE_SQL . " AS added_at,
-                    mtd.status, mtd.release_date, mtd.original_language, mtd.certification,
+                    mtd.status, " . ShownTitleIdentity::titleDateSql() . " AS release_date, mtd.original_language, mtd.certification,
                     mtd.duration AS runtime,
                     NULLIF(mtd.original_title, mt.title) AS original_title, mtd.countries_json, mtd.collection, mtd.tagline,
                     COALESCE(NULLIF(mtd.studio, ''), mmt.studio, '') AS studio

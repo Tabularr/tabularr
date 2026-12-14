@@ -164,6 +164,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             self::createStub(EpisodeRenameRunFactory::class),
             $titlePaths,
             new FollowingSidecars($this->sidecarFiles(), FileTransferFactory::sameDevice(), new ResultHandler($this->logger), FixedLongNameConfig::policy()),
+            \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
         );
     }
 

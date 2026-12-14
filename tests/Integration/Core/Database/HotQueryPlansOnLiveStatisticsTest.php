@@ -394,6 +394,27 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         self::assertSame([], $scans, 'These Folder view slices do not seek their folder.');
     }
 
+    /**
+     * A Release Date range, on the date a person sees, filters the titles' details before it joins
+     * the files, as a rule on the stored date did, because the rule tests the stored date as a column
+     * and names the details row as required. Read with a provider's date beside it, the same range
+     * took about 115 ms a request against about 95 ms on a large library, and with the
+     * details filtered first it took about 25 ms.
+     */
+    public function testAReleaseDateRangeFiltersTheTitlesDetailsFirst(): void
+    {
+        $state = $this->folderState();
+        $state->view = 'flat';
+        $state->filterRules = [
+            ['source' => 'title', 'field' => 'release_date', 'operator' => 'gte', 'values' => ['2019-01-01'], 'connector' => 'and'],
+            ['source' => 'title', 'field' => 'release_date', 'operator' => 'lt', 'values' => ['2020-01-01'], 'connector' => 'and'],
+        ];
+
+        $plan = $this->planOf((new MediaTableQueryBuilder())->buildCountQuery($state));
+
+        self::assertStringContainsString('BLOOM FILTER ON mtd (media_title_id=?)', $plan);
+    }
+
     private function folderState(): MediaQueryState
     {
         $state = new MediaQueryState();

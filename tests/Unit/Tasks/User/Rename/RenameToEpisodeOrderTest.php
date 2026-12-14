@@ -53,6 +53,9 @@ use Tests\Support\SeriesWritersFactory;
 #[UsesClass(RenameMoveList::class)]
 final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
 {
+    /** The titles the test holds back as matched only by search, or null for none. */
+    private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
+
     /** @var array<string, array<string, mixed>> The job's groups by key. */
     private array $groups = [];
 
@@ -83,6 +86,26 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
 
     /** @var array{places: array<string, string>, foreign: bool} */
     private array $plexmatch = ['places' => [], 'foreign' => false];
+
+    /**
+     * A series whose only match is one TMDB found by searching its name keeps every file name,
+     * because the order and its episode titles are that guess's, and each file says that the match
+     * must be confirmed first and where.
+     */
+    public function testASeriesMatchedOnlyBySearchKeepsItsFileNames(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $before = $this->onDisk();
+        $this->searchMatchHolds = new \Tests\Support\MetadataProvider\FixedSearchMatchHolds([1 => ['TMDB']]);
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame($before, $this->onDisk());
+        $first = $outcomes['Show - S02E01 - Title 21.mkv'];
+        self::assertSame('The title\'s TMDB match must be confirmed first', $first->report?->summary);
+        self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, ($first->report->details[0] ?? null)?->text);
+        self::assertFalse($first->changed);
+    }
 
     public function testASeriesIsRenamedWithItsSubtitlesAndItsEmptiedFolderGoes(): void
     {
@@ -795,7 +818,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
             $watchHistory = self::createStub(WatchPutBackService::class);
             $watchHistory->method('free')->willReturn(Result::success());
         }
-        $task = new class ($config, $this->logger, $handler, $taskOptions, $this->planner(), $this->renameRepository(), $this->runs($watchHistory, $broadcaster), $transfer, $sidecars, new FollowingSidecars($sidecars, $transfer, $handler, FixedLongNameConfig::policy('refuse')), $this->plexmatchNumbers(), MediaManagerPorts::pathContexts(), new MediaManagerTitleListings(['sonarr' => $this->sonarrListing()])) extends RenameToEpisodeOrder {
+        $task = new class ($config, $this->logger, $handler, $taskOptions, $this->planner(), $this->renameRepository(), $this->runs($watchHistory, $broadcaster), $transfer, $sidecars, new FollowingSidecars($sidecars, $transfer, $handler, FixedLongNameConfig::policy('refuse')), $this->plexmatchNumbers(), MediaManagerPorts::pathContexts(), new MediaManagerTitleListings(['sonarr' => $this->sonarrListing()]), $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none()) extends RenameToEpisodeOrder {
             public ?\Closure $afterPlan = null;
 
             #[\Override]
