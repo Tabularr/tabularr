@@ -395,7 +395,13 @@ becomes a logged failure, and the loop continues.
 - Recycle. At about 24 hours of uptime or 128 MB of PHP heap, the runner spawns its successor
   and exits, so no leak survives a generation. The memory cap is held to three quarters of
   PHP's `memory_limit`, which makes it 96 MB under PHP's default limit of 128 MB, because PHP
-  stops a process at its limit before the pass ends, and a cap at the limit never fired.
+  stops a process at its limit before the pass ends, and a cap at the limit never fired. The
+  runner also recycles when it has been idle for Idle Timeout and holds noticeably more heap
+  than when it started, which `RunnerMemoryReleaseDuty` asks for through
+  `DutyThatRecyclesTheRunner`, as
+  [PROCESS_LIFECYCLE.md "The background runner's own release"](PROCESS_LIFECYCLE.md#the-background-runners-own-release)
+  describes. Every recycle ends the pass first, so a due schedule is fired by the successor's
+  first pass, and a queued job waits in the queue for the successor.
 - Each pass calls `VersionedCache::beginRequest()` and `ReplaceableDatabase::reopenIfReplaced()`,
   so a settings save and a database restore reach the running loop. While the database cannot be
   reopened, or `runtime.db` cannot be attached, the duties wait and events stay buffered. They
@@ -451,7 +457,7 @@ that start in the dashboard and the monitor, formatted through `DateFormatter`.
 ## Deploying runner code
 
 The background runner keeps the code it started with until it recycles, up to 24 hours
-later, so new runner code needs the runner restarted. Restarting the app's service restarts
+later or at its first idle restart, so new runner code needs the runner restarted. Restarting the app's service restarts
 it when the runner sits in the service's cgroup. `deploy/linux/tabularr.service` sets
 `KillMode=control-group`, and a runner the supervisor spawned from a web worker lands in
 `tabularr.service`.
