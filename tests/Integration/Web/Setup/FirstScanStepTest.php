@@ -12,6 +12,7 @@ use App\Connections\Registry\LibraryFileCount;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryAffinityRefresh;
 use App\Library\Libraries\LibraryRepository;
@@ -30,6 +31,7 @@ use App\Web\Setup\SetupChecklist;
 use App\Web\Setup\SetupFolderCheck;
 use App\Web\Setup\SetupMark;
 use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Web\SettingsControllerFixture;
 
 /**
@@ -183,6 +185,37 @@ final class FirstScanStepTest extends SettingsControllerFixture
         self::assertSame([], $estimate->asked);
         self::assertSame('160', $estimate->filesValue());
         self::assertSame('1 folder not counted', $estimate->filesCaption());
+    }
+
+    /**
+     * The folders are counted within the time one folder of the Libraries step may take, however
+     * many there are, because the step counts them as its page loads. A slow share whose every
+     * folder takes its full time would otherwise hold the page for the sum of them, which was 99
+     * seconds for the 20 folders of the lab's copy behind a slow link. A folder the time does not
+     * reach is not counted, and the step says how many.
+     */
+    public function testTheFoldersAreCountedWithinTheTimeOfOneFolder(): void
+    {
+        $this->seedLibrary('tv', 'TV Shows', ['/srv/a', '/srv/b', '/srv/c', '/srv/d']);
+        $this->counters([]);
+        $clock = new SettableMonotonicClock();
+        $this->replace(MonotonicClock::class, $clock);
+        $asked = [];
+        $folders = self::createStub(SetupFolderCheck::class);
+        $folders->method('check')->willReturnCallback(static function (string $path, bool $forNewPath, float $seconds = SetupFolderCheck::COUNT_SECONDS) use ($clock, &$asked): FolderCheck {
+            $asked[$path] = $seconds;
+            $clock->advance($seconds);
+
+            return new FolderCheck(FolderState::Found, 100, false);
+        });
+        $this->replace(SetupFolderCheck::class, $folders);
+
+        $estimate = $this->service(FirstScanEstimator::class)->estimate();
+
+        self::assertSame(['/srv/a' => SetupFolderCheck::COUNT_SECONDS], $asked, 'The first folder takes the whole time, and no other folder is started after it.');
+        self::assertSame(1, $estimate->countedFolders);
+        self::assertSame('more than 100', $estimate->filesValue());
+        self::assertSame('3 folders not counted', $estimate->filesCaption());
     }
 
     public function testTheEstimateFragmentShowsTheLibrariesAndTheFilesAndNoTime(): void
