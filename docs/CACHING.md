@@ -406,6 +406,14 @@ title's origin now. A title to be asked about has an address with no version, an
 address of a card is kept by no browser. A card's poster of another item has none either, and waits for
 its source.
 
+A miss of every media manager and media server is not the end of a title's image. The artwork route
+answers a plain address they gave no image for with the metadata provider's image, read under the
+provider's own key, and while the miss is recorded `TitleArtworkUrls` gives the provider's address
+in its place, so a card's version names the provider's picture. The plain key keeps the miss, and a
+chat message's poster and an export, which read that key, never get a provider's image. The keys of
+the media sources carry `CachedTitleArtwork::SOURCE_POLICY_VERSION`, which went to 4 when the route
+began to answer that way, so a browser that kept the 404 of a recorded miss asks again.
+
 A 404 whose address names the miss is kept by a browser for the six hours the server remembers the
 miss, because that address changes when the miss ends. A 404 for any other address without a
 version, as a detail panel's backdrop, a file's cover, or a cast photo, is kept for
