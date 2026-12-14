@@ -57,7 +57,7 @@ final class ReadSpeechProfilesDutyTest extends TestCase
     public function testAnAskStartsTheTask(): void
     {
         self::assertTrue($this->duty()->tick()->isSuccess());
-        self::assertSame([['task_key' => TaskKeys::of(ReadSpeechProfilesSystemTask::class), 'trigger_source' => 'auto']], $this->launched);
+        self::assertSame([['task_key' => TaskKeys::of(ReadSpeechProfilesSystemTask::class), 'trigger_source' => 'auto', 'target_summary' => ReadSpeechProfilesDuty::TARGET_SUMMARY]], $this->launched);
     }
 
     /** A check whose video's profile is kept asks for no profile, and still needs a run to check it. */

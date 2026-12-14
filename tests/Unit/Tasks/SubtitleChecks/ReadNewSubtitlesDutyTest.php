@@ -52,7 +52,7 @@ final class ReadNewSubtitlesDutyTest extends TestCase
         $duty = $this->duty();
 
         self::assertTrue($duty->tick()->isSuccess());
-        self::assertSame([['task_key' => TaskKeys::of(ReadNewSubtitlesSystemTask::class), 'trigger_source' => 'auto']], $this->launched);
+        self::assertSame([['task_key' => TaskKeys::of(ReadNewSubtitlesSystemTask::class), 'trigger_source' => 'auto', 'target_summary' => ReadNewSubtitlesDuty::TARGET_SUMMARY]], $this->launched);
     }
 
     public function testALibraryScanHoldsTheRunUntilItEnds(): void

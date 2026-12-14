@@ -50,6 +50,9 @@ final class ReadSpeechProfilesDuty implements BackgroundDuty
     /** The longest such wait. */
     private const int LONGEST_WAIT_SECONDS = 3600;
 
+    /** What a run reads, on its card's Target line, which also says when a run held by the startup wait starts. */
+    public const string TARGET_SUMMARY = 'Every video whose audio a subtitle check waits for.';
+
     /** The line on the Tasks page of a run held by the startup wait that a person's check starts now. */
     public const string BROUGHT_FORWARD_LINE = 'Starts now, because a check you asked for waits for it.';
 
@@ -142,6 +145,7 @@ final class ReadSpeechProfilesDuty implements BackgroundDuty
         $launched = $this->launcher->launch([
             'task_key'       => $taskKey,
             'trigger_source' => 'auto',
+            'target_summary' => self::TARGET_SUMMARY,
         ], $forAPerson)->log($this->handler, __METHOD__);
 
         return $launched->isFailure() ? Result::noOp() : Result::success();

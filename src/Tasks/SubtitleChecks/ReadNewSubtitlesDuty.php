@@ -49,6 +49,9 @@ final class ReadNewSubtitlesDuty implements BackgroundDuty
     /** The longest such wait. */
     private const int LONGEST_WAIT_SECONDS = 3600;
 
+    /** What a run reads, on its card's Target line, which also says when a run held by the startup wait starts. */
+    public const string TARGET_SUMMARY = 'Every subtitle on the New Subtitles page whose alerts Tabularr has not read yet.';
+
     private ?float $lastTick = null;
 
     private ?float $lastLook = null;
@@ -146,6 +149,7 @@ final class ReadNewSubtitlesDuty implements BackgroundDuty
         $launched = $this->launcher->launch([
             'task_key'       => $taskKey,
             'trigger_source' => 'auto',
+            'target_summary' => self::TARGET_SUMMARY,
         ])->log($this->handler, __METHOD__);
 
         return $launched->isFailure() ? Result::noOp() : Result::success();
