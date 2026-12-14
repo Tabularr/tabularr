@@ -127,13 +127,26 @@ final readonly class PreUpdateBackupCompression
     {
         $folder = rtrim(BackupService::backupDirFor($this->config), '/\\');
         foreach (glob($folder . '/' . PreUpdateBackupName::PREFIX . '*.db.*' . BackupArchive::SCRATCH_SUFFIX) ?: [] as $path) {
-            $copy = preg_replace('/\\.[0-9a-f]{8}' . preg_quote(BackupArchive::SCRATCH_SUFFIX, '/') . '$/', '', $path);
-            if ($copy === null || $copy === $path || PreUpdateBackupName::parse(basename($copy)) === null || !is_file($path)) {
+            if (!self::isPartOfACopy(basename($path)) || !is_file($path)) {
                 continue;
             }
             if (@unlink($path)) {
                 $this->logger->info('Removed the part of a compressed backup that a stopped run left: ' . LogText::path($path), LogCategory::forClass(self::class));
             }
         }
+    }
+
+    /**
+     * Whether a file name is the one {@see BackupArchive::compress()} gives the archive of a plain
+     * copy an update made while it writes it: the copy's file name, a dot, eight lowercase hex
+     * digits, and the working suffix. A name that holds `.db.gz` before the digits is no such part,
+     * because nothing compresses an archive.
+     */
+    public static function isPartOfACopy(string $name): bool
+    {
+        if (preg_match('/^(.+\\.db)\\.[0-9a-f]{8}' . preg_quote(BackupArchive::SCRATCH_SUFFIX, '/') . '$/D', $name, $match) !== 1) {
+            return false;
+        }
+        return PreUpdateBackupName::parse($match[1]) !== null;
     }
 }

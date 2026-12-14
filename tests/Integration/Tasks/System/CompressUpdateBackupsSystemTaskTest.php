@@ -8,6 +8,7 @@ use App\Backup\BackupRunLock;
 use App\Backup\PreUpdateBackupCompression;
 use App\Backup\PreUpdateCompressionOutcome;
 use App\Config\Config;
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
@@ -162,6 +163,49 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
         yield 'all' => [new PreUpdateCompressionOutcome(1, 2, 1, 2048, 1024), 'Compress Update Backups compressed 1 backup from before an update from 2.00 KB to 1.00 KB. 2 backups from before an update could not be compressed and stay uncompressed. The Settings → Events page says why. 1 backup from before an update waits for the next run.'];
     }
 
+    /**
+     * The next run removes only the working file that a stopped run of this task wrote, which is the
+     * copy's file name, a dot, eight lowercase hex digits, and `.tmp`, at the top of the backup
+     * folder. Every other file in work there stays, because a backup, a restore, a download, or
+     * another program may own it, so a cleanup that removes one of them fails here.
+     */
+    #[DataProvider('filesOfOtherWork')]
+    public function testTheCleanupRemovesNothingButTheStoppedRunsOwnPart(string $name): void
+    {
+        $copy = $this->copy('20261214_185704', 1000);
+        $part = $copy . '.0a1b2c3d.tmp';
+        file_put_contents($part, 'half an archive');
+        $other = $this->backups . '/' . str_replace('{copy}', basename($copy), $name);
+        if (str_ends_with($name, '/')) {
+            mkdir($other, 0777, true);
+        } else {
+            @mkdir(dirname($other), 0777, true);
+            file_put_contents($other, 'work of something else');
+        }
+
+        $this->runTask();
+
+        self::assertFileDoesNotExist($part, 'The part of the stopped run is gone.');
+        self::assertTrue(file_exists($other), 'The cleanup removed ' . $name);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function filesOfOtherWork(): iterable
+    {
+        yield 'a scheduled backup in work' => ['backup_20261214_101500.db.0a1b2c3d.tmp'];
+        yield 'a backup a person named like an update backup' => ['pre_update_v0.2.0.1-beta_from_v326_20261214_101500.db.gz.0a1b2c3d.tmp'];
+        yield 'an archive being written under the archive name' => ['{copy}.gz.0a1b2c3d.tmp'];
+        yield 'capital hex digits' => ['{copy}.ABCDEF12.tmp'];
+        yield 'seven hex digits' => ['{copy}.0a1b2c3.tmp'];
+        yield 'nine hex digits' => ['{copy}.0a1b2c3d4.tmp'];
+        yield 'another working word' => ['{copy}.restore-0a1b2c3d.tmp'];
+        yield 'a name an update never gives' => ['pre_update_by_hand.db.0a1b2c3d.tmp'];
+        yield 'a folder named like the part' => ['{copy}.1a2b3c4d.tmp/'];
+        yield 'the staging folder of a move' => ['.tmp/{copy}.1a2b3c4d.tmp'];
+        yield 'a subfolder' => ['older/{copy}.1a2b3c4d.tmp'];
+        yield 'a part with more after it' => ['{copy}.1a2b3c4d.tmp.part'];
+    }
+
     #[DataProvider('sentences')]
     public function testTheClosingLineSaysWhatTheRunDid(PreUpdateCompressionOutcome $outcome, string $sentence): void
     {
@@ -181,7 +225,7 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
     }
 
     /**
-     * The launches the launcher asks of the task handler in one call, which defers each one.
+     * The launches the launcher asks of the task handler in one call, each delayed by the startup wait.
      *
      * @return list<array<mixed>>
      */
@@ -192,8 +236,12 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
         $handler->method('launch')->willReturnCallback(static function (): Result {
             self::fail('The launch after an update is deferred to the Background runner.');
         });
-        $handler->method('launchDeferred')->willReturnCallback(
-            function (array $launch): Result {
+        $handler->method('launchDeferred')->willReturnCallback(static function (): Result {
+            self::fail('The launch after an update waits the startup delay.');
+        });
+        $handler->method('launchDelayed')->willReturnCallback(
+            function (array $launch, int $delaySeconds): Result {
+                self::assertSame(SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS, $delaySeconds);
                 $this->launched[] = $launch;
 
                 return Result::successWithArray(['job_id' => 7]);
