@@ -383,8 +383,8 @@ final class CurrentSchema
             )',
         );
 
-        foreach (self::addedDateStatements() as $addedDateSql) {
-            /* sql-identifier: addedDateStatements() returns only literal DDL */
+        foreach (self::currentAddedDateStatements() as $addedDateSql) {
+            /* sql-identifier: currentAddedDateStatements() returns only literal DDL */
             $this->db->exec($addedDateSql);
         }
 
@@ -2862,7 +2862,7 @@ SQL;
      *
      * @return list<string>
      */
-    public static function addedDateStatements(): array
+    public static function currentAddedDateStatements(): array
     {
         $since = "'1990-01-01'";
         $date = self::titleAddedDateSql();
@@ -2959,7 +2959,85 @@ SQL;
         return $statements;
     }
 
-    /** The names of the triggers {@see addedDateStatements()} creates that keep a title's date. */
+    /**
+     * The added date statements as `V150AddedDates` made them, which that released step still
+     * calls: the index, the side table, the media server file triggers, and title triggers that
+     * read the sources alone. {@see currentAddedDateStatements()} is the current set, and
+     * `V327TitleAddedDatesFromFiles` replaces these title triggers with its own.
+     *
+     * @return list<string>
+     */
+    public static function addedDateStatements(): array
+    {
+        $since = "'1990-01-01'";
+        $titleRecompute = static fn(string $id): string => "UPDATE media_titles SET added_at = (
+            SELECT MIN(CAST(strftime('%s', added) AS INTEGER)) FROM (
+                SELECT remote_added_at AS added FROM mediamanager_titles WHERE media_title_id = {$id} AND remote_added_at >= {$since}
+                UNION ALL
+                SELECT remote_added_at FROM mediaserver_titles WHERE media_title_id = {$id} AND remote_added_at >= {$since}
+            )) WHERE id = {$id};";
+        $fileRecompute = static fn(string $id): string => "DELETE FROM media_file_server_added_dates WHERE media_file_id = {$id};
+        INSERT INTO media_file_server_added_dates (media_file_id, added_at)
+        SELECT media_file_id, MIN(CAST(strftime('%s', remote_added_at) AS INTEGER)) FROM mediaserver_files
+         WHERE media_file_id = {$id} AND remote_added_at >= {$since}
+         GROUP BY media_file_id HAVING MIN(CAST(strftime('%s', remote_added_at) AS INTEGER)) IS NOT NULL;";
+
+        $statements = [
+            'CREATE INDEX IF NOT EXISTS idx_media_titles_added_at ON media_titles(added_at)',
+            'CREATE TABLE IF NOT EXISTS media_file_server_added_dates (
+                media_file_id INTEGER PRIMARY KEY,
+                added_at INTEGER NOT NULL,
+                FOREIGN KEY (media_file_id) REFERENCES media_files(id)
+            )',
+            'CREATE INDEX IF NOT EXISTS idx_media_file_server_added_dates_added_at ON media_file_server_added_dates(added_at)',
+            "CREATE TRIGGER IF NOT EXISTS mediaserver_files_added_inserted
+    AFTER INSERT ON mediaserver_files
+    WHEN NEW.remote_added_at >= {$since} AND strftime('%s', NEW.remote_added_at) IS NOT NULL
+    BEGIN
+        INSERT INTO media_file_server_added_dates (media_file_id, added_at)
+        VALUES (NEW.media_file_id, CAST(strftime('%s', NEW.remote_added_at) AS INTEGER))
+        ON CONFLICT(media_file_id) DO UPDATE SET added_at = MIN(added_at, excluded.added_at);
+    END",
+            "CREATE TRIGGER IF NOT EXISTS mediaserver_files_added_updated
+    AFTER UPDATE OF media_file_id, remote_added_at ON mediaserver_files
+    WHEN OLD.media_file_id IS NOT NEW.media_file_id OR OLD.remote_added_at IS NOT NEW.remote_added_at
+    BEGIN
+        " . $fileRecompute('OLD.media_file_id') . "
+        " . $fileRecompute('NEW.media_file_id') . "
+    END",
+            "CREATE TRIGGER IF NOT EXISTS mediaserver_files_added_deleted
+    AFTER DELETE ON mediaserver_files
+    WHEN OLD.remote_added_at >= {$since}
+    BEGIN
+        " . $fileRecompute('OLD.media_file_id') . "
+    END",
+        ];
+        foreach (['mediamanager_titles', 'mediaserver_titles'] as $table) {
+            $statements[] = "CREATE TRIGGER IF NOT EXISTS {$table}_added_inserted
+    AFTER INSERT ON {$table}
+    WHEN NEW.remote_added_at >= {$since}
+    BEGIN
+        " . $titleRecompute('NEW.media_title_id') . "
+    END";
+            $statements[] = "CREATE TRIGGER IF NOT EXISTS {$table}_added_updated
+    AFTER UPDATE OF media_title_id, remote_added_at ON {$table}
+    WHEN OLD.media_title_id IS NOT NEW.media_title_id OR OLD.remote_added_at IS NOT NEW.remote_added_at
+    BEGIN
+        " . $titleRecompute('OLD.media_title_id') . "
+        " . $titleRecompute('NEW.media_title_id') . "
+    END";
+            $statements[] = "CREATE TRIGGER IF NOT EXISTS {$table}_added_deleted
+    AFTER DELETE ON {$table}
+    WHEN OLD.remote_added_at >= {$since}
+    BEGIN
+        " . $titleRecompute('OLD.media_title_id') . "
+    END";
+        }
+
+        return $statements;
+    }
+
+    /** The names of the triggers {@see currentAddedDateStatements()} creates that keep a title's date. */
     public const array TITLE_ADDED_DATE_TRIGGERS = [
         'media_files_title_added_inserted', 'media_files_title_added_updated', 'media_files_title_added_deleted',
         'mediamanager_titles_added_inserted', 'mediamanager_titles_added_updated', 'mediamanager_titles_added_deleted',

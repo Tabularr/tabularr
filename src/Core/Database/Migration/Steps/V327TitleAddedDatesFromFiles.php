@@ -17,7 +17,7 @@ use App\Core\Models\Result;
  * files as its added date, as a file with no server date already takes its own.
  *
  * The step replaces the triggers that keep `media_titles.added_at` with the ones
- * {@see CurrentSchema::addedDateStatements()} makes, which also watch the file chain, and fills
+ * {@see CurrentSchema::currentAddedDateStatements()} makes, which also watch the file chain, and fills
  * every title that has no date with {@see CurrentSchema::titleAddedDateSql()}. A title a source
  * dates keeps its date, because the sources still win. One transaction covers it all, so a
  * failure changes nothing, and a second run finds every title it can date dated and changes
@@ -66,11 +66,11 @@ final class V327TitleAddedDatesFromFiles implements MigrationStep
         }
         $statements = [
             ...$statements,
-            ...CurrentSchema::addedDateStatements(),
+            ...CurrentSchema::currentAddedDateStatements(),
             'UPDATE media_titles SET added_at = ' . CurrentSchema::titleAddedDateSql() . ' WHERE added_at IS NULL',
         ];
         foreach ($statements as $sql) {
-            /* sql-identifier: the trigger names, addedDateStatements() and titleAddedDateSql() are literal SQL */
+            /* sql-identifier: the trigger names, currentAddedDateStatements() and titleAddedDateSql() are literal SQL */
             if ($db->exec($sql) === false) {
                 return $db->lastErrorMsg();
             }

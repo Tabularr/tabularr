@@ -14,7 +14,7 @@ namespace App\Library\Statistics;
  * date, then its `file_mtime` when no server dates it. A file a task rewrote, or one moved or
  * renamed, still counts toward its title's date with the modified time it had before, so a
  * rewrite never makes a title look newly added.
- * {@see \App\Core\Database\Schema\CurrentSchema::addedDateStatements()} keeps the stored dates
+ * {@see \App\Core\Database\Schema\CurrentSchema::currentAddedDateStatements()} keeps the stored dates
  * and skips a placeholder before 1990.
  *
  * The statistics run, the Title Added field, the title and file panels, the API's titles and
