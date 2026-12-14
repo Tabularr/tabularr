@@ -63,7 +63,7 @@ final readonly class RenameUndoLauncher
         }
 
         return Result::successWithArray(
-            RenameMoveList::followingFolders(RenameMoveList::fromGroupValues($values->getValue())),
+            RenameMoveList::followingFolders(RenameMoveList::fromGroupValues($values->getValue()), RenameMoveList::foldersFromGroupValues($values->getValue())),
             'Rename moves loaded.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));

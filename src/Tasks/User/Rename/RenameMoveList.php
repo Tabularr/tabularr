@@ -30,8 +30,11 @@ final class RenameMoveList
     /** The key a sidecar's item holds, naming the new path of the video it followed. */
     public const string SIDECAR_OF_KEY = 'sidecar_of';
 
-    /** The key that marks a title folder's move, which a rename of files records after it renamed them. */
-    public const string FOLDER_KEY = 'folder';
+    /**
+     * The list of the title folders a rename of files moved after it renamed them, kept apart from
+     * the file moves so Undo's count of files leaves them out.
+     */
+    public const string FOLDERS_KEY = 'folders';
 
     /** The key of the library's item of the file, which a rename to an episode order records. */
     public const string ITEM_KEY = 'item_id';
@@ -87,39 +90,52 @@ final class RenameMoveList
      */
     public static function recordFolder(?TaskResultRecorder $recorder, string $oldFolder, string $newFolder): void
     {
-        $recorder?->appendToGroupList(self::GROUP_KEY, self::LIST_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder, self::FOLDER_KEY => true]);
+        $recorder?->appendToGroupList(self::GROUP_KEY, self::FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder]);
     }
 
     /**
-     * The moves with each path a later folder move of the same run carried along rewritten to where
-     * that folder put it, and the folder moves themselves left out, so an undo finds every file
-     * where it is now and gives it its name back there.
+     * The moves with each path under a title folder the run moved afterwards rewritten to where that
+     * folder put it, so an undo finds every file where it is now and gives it its name back there.
+     * A run records a folder's move only after it renamed the files in it.
      *
-     * @param list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>, folder?: bool}> $moves
+     * @param list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}> $moves
+     * @param list<array{old_path: string, new_path: string}> $folders
      * @return list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}>
      */
-    public static function followingFolders(array $moves): array
+    public static function followingFolders(array $moves, array $folders): array
     {
-        $followed = [];
         foreach ($moves as $index => $move) {
-            if (($move[self::FOLDER_KEY] ?? false) === true) {
-                continue;
-            }
-            foreach (array_slice($moves, $index + 1) as $later) {
-                if (($later[self::FOLDER_KEY] ?? false) !== true) {
-                    continue;
-                }
+            foreach ($folders as $folder) {
                 foreach (['old_path', 'new_path', self::SIDECAR_OF_KEY] as $key) {
-                    if (isset($move[$key]) && str_starts_with($move[$key], $later['old_path'] . '/')) {
-                        $move[$key] = $later['new_path'] . substr($move[$key], strlen($later['old_path']));
+                    if (isset($move[$key]) && str_starts_with($move[$key], $folder['old_path'] . '/')) {
+                        $move[$key] = $folder['new_path'] . substr($move[$key], strlen($folder['old_path']));
                     }
                 }
             }
-            unset($move[self::FOLDER_KEY]);
-            $followed[] = $move;
+            $moves[$index] = $move;
         }
 
-        return $followed;
+        return $moves;
+    }
+
+    /**
+     * The title folder moves in a group's decoded values, oldest first.
+     *
+     * @param array<string, mixed> $groupValues
+     * @return list<array{old_path: string, new_path: string}>
+     */
+    public static function foldersFromGroupValues(array $groupValues): array
+    {
+        $folders = [];
+        foreach (is_array($groupValues[self::FOLDERS_KEY] ?? null) ? $groupValues[self::FOLDERS_KEY] : [] as $item) {
+            $old = is_array($item) ? Cast::toString($item['old_path'] ?? '') : '';
+            $new = is_array($item) ? Cast::toString($item['new_path'] ?? '') : '';
+            if ($old !== '' && $new !== '') {
+                $folders[] = ['old_path' => $old, 'new_path' => $new];
+            }
+        }
+
+        return $folders;
     }
 
     /** Records a sidecar move that followed the video now at `$videoPath`, when the run has a job. */
@@ -273,10 +289,10 @@ final class RenameMoveList
 
     /**
      * The moves in a group's decoded values, skipping any item without both paths. A
-     * sidecar's move carries `sidecar_of`, and a title folder's move `folder`.
+     * sidecar's move carries `sidecar_of`.
      *
      * @param array<string, mixed> $groupValues
-     * @return list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>, folder?: bool}>
+     * @return list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}>
      */
     public static function fromGroupValues(array $groupValues): array
     {
@@ -293,10 +309,6 @@ final class RenameMoveList
             $oldPath = Cast::toString($item['old_path'] ?? '');
             $newPath = Cast::toString($item['new_path'] ?? '');
             if ($oldPath === '' || $newPath === '') {
-                continue;
-            }
-            if (($item[self::FOLDER_KEY] ?? false) === true) {
-                $moves[] = ['old_path' => $oldPath, 'new_path' => $newPath, self::FOLDER_KEY => true];
                 continue;
             }
             $sidecarOf = Cast::toString($item[self::SIDECAR_OF_KEY] ?? '');
