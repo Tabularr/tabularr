@@ -9,8 +9,7 @@ use App\Core\Models\Result;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TitleTagRule;
 use App\Library\TitleTags\Models\TitleTagRuleMatchResult;
-use App\Library\TitleTags\State\TitleTagSends;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
+use App\Library\TitleTags\State\TitleTagChanges;
 use App\Library\TitleTags\TitleTagRepository;
 use App\Library\TitleTags\TitleTagRuleMatcher;
 use App\Library\TitleTags\TitleTagRuleRepository;
@@ -42,7 +41,7 @@ final class TitleTagRuleCoverageTest extends TestCase
     private TitleTagRuleService $service;
     private TitleTagRuleMatcher $matcher;
     private MediaWriteTransaction $transaction;
-    private TitleTagPushEnqueuer $pushes;
+    private TitleTagChanges $changes;
 
     protected function setUp(): void
     {
@@ -51,12 +50,7 @@ final class TitleTagRuleCoverageTest extends TestCase
         $this->tags = new TitleTagRepository($this->library, $this->logger, $this->factory);
         $this->repo = new TitleTagRuleRepository($this->library, $this->logger, $this->factory, resultHandler: new \App\Core\Utils\ResultHandler($this->logger), );
         $this->transaction = new MediaWriteTransaction($this->library, $this->logger, $this->factory);
-        $this->pushes = new TitleTagPushEnqueuer(
-            $this->library,
-            $this->logger,
-            $this->factory,
-            new TitleTagSends($this->library, $this->logger, $this->factory),
-        );
+        $this->changes = \Tests\Support\TitleTagStack::over($this->library, $this->logger, $this->factory)->changes;
         $lookups = self::createStub(MediaManagerLookupRepository::class);
         $lookups->method('loadTagMapsByType')->willReturn(Result::successWithArray([]));
         $lookups->method('loadCustomFormatMapsByType')->willReturn(Result::successWithArray([]));
@@ -96,7 +90,7 @@ final class TitleTagRuleCoverageTest extends TestCase
         $this->closeJobDatabase();
     }
 
-    /** Saving normalizes conditions and editing preserves run statistics and unrelated ownership. */
+    /** Saving normalizes conditions, editing keeps the run statistics, and no step changes a tag another source turned on. */
     public function testCreateUpdateAndDeleteKeepOwnershipBoundaries(): void
     {
         $rule = self::assertSucceeded($this->service->save(null, '  Movie   rule  ', true, 'maintain', 'any_file', '', [
@@ -107,8 +101,9 @@ final class TitleTagRuleCoverageTest extends TestCase
         $created = [$rule->name, $rule->tagIds, $rule->conditions, $this->queueRows(), $this->assignmentRows()];
         self::assertSucceeded($this->service->run($rule->id));
         $stats = $this->db->querySingle('SELECT stats_json FROM tag_definitions WHERE id = ' . $rule->id);
+        $this->db->exec("UPDATE media_title_tags SET source_kind = 'person', source_key = '' WHERE media_title_id = 1 AND tag_id = 1");
         $this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES
-            (1, 1, 'person', '', '2026-10-06'), (2, 1, 'rule', '999', '2026-10-06')");
+            (2, 1, 'rule', '999', '2026-10-06')");
         self::assertSucceeded($this->repo->deleteQueueItems($this->queueIds()));
         $edited = self::assertSucceeded($this->service->save(
             $rule->id,
@@ -132,9 +127,10 @@ final class TitleTagRuleCoverageTest extends TestCase
                 self::condition(),
             ], [['id' => 1, 'definition_id' => $rule->id, 'media_title_id' => null, 'kind' => 'queued']], []],
             [$rule->id, 'Renamed', false, 'add_only', 'no_file', [2], [
-                [1, 1, 'manual', 'manual'], [1, 2, 'rule', (string) $rule->id], [2, 1, 'rule', '999'],
+                [1, 1, 'person', ''], [1, 2, 'rule', (string) $rule->id], [2, 1, 'rule', '999'],
             ], [], true],
-            ['success', 1], [[1, 1, 'manual', 'manual'], [2, 1, 'rule', '999']], [],
+            // Deleting the rule leaves on the tags it turned on.
+            ['success', 1], [[1, 1, 'person', ''], [1, 2, 'rule', (string) $rule->id], [2, 1, 'rule', '999']], [],
             ['success', null], ['success', 0], 0,
         ], [$created, $updated, $deleted, $this->assignmentRows(), $this->queueRows(),
             $this->outcome($this->repo->findById($rule->id)), $this->outcome($this->service->delete($rule->id)),
@@ -337,16 +333,16 @@ final class TitleTagRuleCoverageTest extends TestCase
         $cases = [];
         $operations = [
             'save' => ['loadKeyToIdMap', 'listRules', 'outputTagIdsByRule', 'saveRow insert', 'replaceOutputTags delete', 'replaceOutputTags insert', 'queue', 'findById', 'outputTagIdsForRule'],
-            'edit' => ['findById', 'assignedTitleIds', 'deleteRuleAssignments', 'saveRow update'],
+            'edit' => ['findById', 'saveRow update'],
             'preview' => ['findById', 'outputTagIdsForRule', 'exclusionTitleIds', 'titleIdsHoldingLiveTags', 'titleSamples'],
-            'run' => ['findById', 'insertRuleAssignments', 'pushing tag mappings', 'updateRunStats'],
+            'run' => ['findById', 'apply tag changes', 'updateRunStats'],
             'queue titles' => ['listRules', 'queue'],
             'queue paths' => ['titleIdsForPaths'],
             'drain' => ['listRules', 'queuedScope', 'findById', 'deleteQueueItems'],
-            'exclude' => ['setExclusion insert', 'findById', 'deleteRuleAssignments'],
+            'exclude' => ['setExclusion insert', 'findById', 'titleIdsHoldingLiveTags', 'apply tag changes'],
             'enable' => ['findById', 'saveRow update'],
-            'delete' => ['findById', 'outputTagIdsForRule', 'assignedTitleIds', 'deleteRuleAssignments',
-                'deleteRule dependency tag_definition_titles', 'deleteRule dependency tag_definition_tags', 'deleteRule assignments', 'deleteRule row'],
+            'delete' => ['findById', 'outputTagIdsForRule',
+                'deleteRule dependency tag_definition_titles', 'deleteRule dependency tag_definition_tags', 'deleteRule row'],
             'repo paths' => ['titleIdsForPaths'],
             'repo list' => ['listRules', 'outputTagIdsByRule'],
             'repo find' => ['findById', 'outputTagIdsForRule'],
@@ -355,13 +351,11 @@ final class TitleTagRuleCoverageTest extends TestCase
             'repo exclusions' => ['exclusionTitleIds'],
             'repo assigned' => ['assignedTitleIds'],
             'repo samples' => ['titleSamples'],
-            'repo reconcile' => ['insertRuleAssignments', 'deleteRuleAssignments'],
-            'repo remove' => ['deleteRuleAssignments'],
         ];
         foreach ($operations as $operation => $contexts) {
             foreach ($contexts as $context) {
                 $atomic = in_array($operation, ['save', 'edit', 'exclude', 'enable', 'delete'], true)
-                    || ($operation === 'run' && in_array($context, ['insertRuleAssignments', 'pushing tag mappings', 'updateRunStats'], true));
+                    || ($operation === 'run' && in_array($context, ['apply tag changes', 'updateRunStats'], true));
                 $cases[$operation . ': ' . $context] = [$operation, $context, 1, $atomic];
             }
         }
@@ -505,7 +499,7 @@ final class TitleTagRuleCoverageTest extends TestCase
     /** The matcher and write transaction share the migrated connection. */
     private function buildService(TitleTagRuleMatcher $matcher): TitleTagRuleService
     {
-        return new TitleTagRuleService($this->repo, $this->tags, $matcher, $this->transaction, $this->pushes, $this->extensionGroups());
+        return new TitleTagRuleService($this->repo, $this->tags, $matcher, $this->transaction, $this->changes, $this->extensionGroups());
     }
 
     /** Saves a maintained rule with one active output. */
@@ -561,8 +555,6 @@ final class TitleTagRuleCoverageTest extends TestCase
             'repo exclusions' => $this->repo->exclusionTitleIds($rule->id),
             'repo assigned' => $this->repo->assignedTitleIds($rule->id),
             'repo samples' => $this->repo->titleSamples([1], 1),
-            'repo reconcile' => $this->repo->reconcileAssignments($rule, [2], [1]),
-            'repo remove' => $this->repo->removeAssignmentsForRule($rule, [1]),
             default => self::fail('Unknown database operation: ' . $operation),
         };
     }
