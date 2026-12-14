@@ -253,7 +253,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
     {
         $images = new ArtworkCacheStore($this->config(), $this->logger);
         $poster = new CoverImage('x', 'image/jpeg');
-        foreach (['v3_1_poster', 'provider_1_poster', 'provider_1_s1_poster', 'v3_11_poster', 'v3_2_poster'] as $key) {
+        foreach (['v4_1_poster', 'provider_1_poster', 'provider_1_s1_poster', 'v4_11_poster', 'v4_2_poster'] as $key) {
             $images->storeImage($key, $poster);
         }
 
@@ -265,7 +265,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame(['TMDB 1', 'TMDB 2', 'Sonarr 3'], array_column($this->rows('SELECT name FROM media_entries ORDER BY id'), 'name'));
         $left = array_map(basename(...), glob(CachePaths::file(CachePaths::directory($this->root, $this->root, 'artwork'), '*.cache')) ?: []);
         sort($left);
-        self::assertSame(['v3_11_poster.cache', 'v3_2_poster.cache'], $left);
+        self::assertSame(['v4_11_poster.cache', 'v4_2_poster.cache'], $left);
 
         self::assertSame([], $this->save([1], new MetadataChoicePatch([MetadataChoicePart::FirstSource], MetadataSource::from('themoviedb')))->titleIds, 'The same choice changes nothing.');
         $this->save([1], new MetadataChoicePatch([MetadataChoicePart::FirstSource]));

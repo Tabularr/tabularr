@@ -48,7 +48,6 @@ use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
-use App\Web\Services\ArtworkProxyUrlBuilder;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\LibraryScanService;
 use App\Web\Services\MovedTitleReview;
@@ -71,6 +70,8 @@ use Tests\Support\Tasks\TaskKeys;
  */
 final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 {
+    use \Tests\Support\Artwork\ProvidersOnlyArtwork;
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
     use \Tests\Support\Database\SharedCountsOnTheDatabase;
 
     private const string TMDB = 'themoviedb';
@@ -99,6 +100,9 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
     /** The media servers that take the provider's text, which a test sets to say a server does. */
     private ?ProviderTextServers $providerText = null;
+
+    /** The artwork authority the review asks, which the tests of the posters replace. */
+    private ?\App\Web\Services\TitleArtworkUrls $artwork = null;
 
     /** @var array<int, string> The half of Media Server: No Match of each series a media server shows a file of wrong. */
     private array $serverHalves = [];
@@ -715,14 +719,14 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
             new ArtworkCacheStore($config, $this->logger),
             new MatchEvidenceRepository($this->main, $this->logger, $this->factory),
             new TitleNameRepository($this->main, $this->logger, $this->factory),
-            new ArtworkProxyUrlBuilder(),
+            $this->artwork ?? \Tests\Support\Web\TitleArtworkUrlsFactory::over($this->main, self::createStub(\App\Connections\Registry\ConnectionRegistry::class)),
             $config,
             new ResultHandler($this->logger),
             new MovedTitleReview(
                 new MediaTitleMovePairRepository($this->main, $this->logger, $this->factory),
                 // Page and count fold nothing, so the launcher is never reached here.
                 (new ReflectionClass(KeepAsOneTitleLauncher::class))->newInstanceWithoutConstructor(),
-                new ArtworkProxyUrlBuilder(),
+                $this->artwork ?? \Tests\Support\Web\TitleArtworkUrlsFactory::over($this->main, self::createStub(\App\Connections\Registry\ConnectionRegistry::class)),
                 new ResultHandler($this->logger),
                 $this->sharedCounts($this->main, $this->logger),
             ),
@@ -752,6 +756,38 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         });
 
         return $orders;
+    }
+
+    /**
+     * On an install whose only artwork source is TMDB, every poster Title Matching, Set by You and
+     * the orders a person chose show answers an image, which was the owner's broken Matches list.
+     */
+    public function testEveryPosterOfTheMatchesListsAnswersAnImageOnAProvidersOnlyInstall(): void
+    {
+        self::holdProviderImages($this->db, range(1, 9));
+        $this->artwork = $this->providersOnlyArtwork($this->main, $this->createTemporaryDirectory('match-posters'));
+        $chosen = new \App\MetadataProvider\Models\PersonOrderChoice(8, self::TMDB, 'Title 8', '/media/Title 8', 2024, \App\MetadataProvider\Models\EpisodeOrder::Aired, '', '', 'now');
+        $orders = self::createConfiguredStub(EpisodeOrderReview::class, [
+            'available' => true,
+            'counts' => Result::successWithArray(['chosen' => 1]),
+            'chosen' => Result::successWithArray([$chosen]),
+        ]);
+        $review = $this->review(orders: $orders);
+
+        $missing = $review->page(new ReviewMatchesQuery(ReviewMatchesQuery::MISSING_PREFIX . self::TMDB, 'all', 1, 100, [self::TMDB, self::TVDB]))->getValue()['rows'];
+        $matched = $review->page(new ReviewMatchesQuery(ReviewMatchesQuery::MATCHED_PREFIX . self::TMDB, 'all', 1, 100, [self::TMDB, self::TVDB]))->getValue()['rows'];
+        $yours = $review->page(new ReviewMatchesQuery(ReviewMatchesQuery::YOURS, 'all', 1, 100, [self::TMDB, self::TVDB]))->getValue()['yours'];
+        $set = $review->page(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, 'all', 1, 100, [self::TMDB, self::TVDB], EpisodeOrderGroup::Chosen->value))->getValue()['chosen'];
+
+        self::assertNotSame([], $missing);
+        self::assertNotSame([], $matched);
+        self::assertNotSame([], $yours);
+        self::assertCount(1, $set);
+        $this->assertEveryAddressAnswersAnImage([
+            ...array_map(static fn(ReviewMatchRow $row): string => $row->poster, [...$missing, ...$matched]),
+            ...array_map(static fn(\App\Web\Presenters\YourMatchRow $row): string => $row->poster, $yours),
+            ...array_map(static fn(array $line): string => $line['poster'], $set),
+        ]);
     }
 
     /**

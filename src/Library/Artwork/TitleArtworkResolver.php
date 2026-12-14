@@ -45,6 +45,7 @@ final class TitleArtworkResolver
         private readonly ArtworkSourceRepository $artworkSourceRepository,
         private readonly ProviderArtworkSources $providerSources,
         private readonly TitleSourceOrder $titleOrder,
+        private readonly TitleArtworkFactsReader $facts,
         private readonly ResultHandler $resultHandler,
     ) {}
 
@@ -72,81 +73,28 @@ final class TitleArtworkResolver
         return null;
     }
 
-    /**
-     * What a title's image would come from now: its sources in the walk's order, each named by its
-     * connection and its remote id, with the date a media server last changed the item where it
-     * gives one. A cached image of another origin is asked about again, so a new match, another
-     * source order, or a poster changed in Plex or Emby shows at once.
-     */
+    /** What a title's image would come from now, see {@see TitleArtworkFacts::origin()}. */
     public function origin(int $mediaTitleId): string
     {
-        $parts = [];
-        $dates = [];
-        foreach ($this->sourceOrder($mediaTitleId) as $source) {
-            if ($source === MetadataSource::SERVARR) {
-                $row = $this->artworkSourceRepository->resolveServarrSource($mediaTitleId);
-                $parts[] = $row === null ? '' : $row['connection_id'] . ':' . $row['servarr_title_id'] . ':' . $row['servarr_artist_id'];
-                continue;
-            }
-            $service = MediaServerService::tryFrom($source);
-            $row = $service === null ? null : $this->artworkSourceRepository->resolveMediaServerSource($mediaTitleId, $service);
-            $parts[] = $row === null ? '' : $row['connection_id'] . ':' . $row['remote_id'] . ':' . $row['artist_remote_id'];
-            $dates[] = $row === null ? '' : (string) $row['remote_updated_at'];
-        }
-        $identity = self::digest($parts);
-
-        return $identity === '' ? '' : $identity . '.' . self::digest($dates);
+        return $this->facts->forTitle($mediaTitleId)->origin();
     }
 
     /** What a title's image of one kind from its metadata providers would come from now. */
     public function providerOrigin(int $mediaTitleId, ArtworkKind $kind): string
     {
-        return self::rowsDigest($this->providerRows($mediaTitleId, $kind));
+        return $this->facts->forTitle($mediaTitleId)->providerOrigin($kind);
     }
 
     /** What a season's poster from the title's metadata providers would come from now. */
     public function providerSeasonOrigin(int $mediaTitleId, int $seasonNumber): string
     {
-        return self::rowsDigest($this->providerSources->season($mediaTitleId, $seasonNumber));
+        return TitleArtworkFacts::rowsDigest($this->providerSources->season($mediaTitleId, $seasonNumber));
     }
 
     /** What an episode's still from the title's metadata providers would come from now. */
     public function providerEpisodeOrigin(int $mediaTitleId, int $seasonNumber, int $episodeNumber): string
     {
-        return self::rowsDigest($this->providerSources->episode($mediaTitleId, $seasonNumber, $episodeNumber));
-    }
-
-    /** @param list<array{connection_id: int, path: string}> $rows */
-    private static function rowsDigest(array $rows): string
-    {
-        return self::digest(array_map(static fn(array $row): string => $row['connection_id'] . ':' . $row['path'], $rows));
-    }
-
-    /**
-     * One short name for the parts, '' when every part is empty, as for a title no source holds.
-     *
-     * @param list<string> $parts
-     */
-    private static function digest(array $parts): string
-    {
-        return implode('', $parts) === '' ? '' : substr(sha1(implode("\n", $parts)), 0, 16);
-    }
-
-    /** @return list<array{connection_id: int, path: string}> */
-    private function providerRows(int $mediaTitleId, ArtworkKind $kind): array
-    {
-        $rows = [];
-        foreach ($this->providerSources->title($mediaTitleId) as $row) {
-            $path = match ($kind) {
-                ArtworkKind::Poster => $row['poster_path'],
-                ArtworkKind::Fanart => $row['backdrop_path'],
-                ArtworkKind::Banner => $row['banner_path'],
-                default             => '',
-            };
-            $rows[] = ['connection_id' => $row['connection_id'], 'path' => $path];
-        }
-
-        return $rows;
+        return TitleArtworkFacts::rowsDigest($this->providerSources->episode($mediaTitleId, $seasonNumber, $episodeNumber));
     }
 
     /**
@@ -155,7 +103,7 @@ final class TitleArtworkResolver
      */
     public function resolveFromProviders(int $mediaTitleId, ArtworkKind $kind): ?ResolvedArtwork
     {
-        $rows = $this->providerRows($mediaTitleId, $kind);
+        $rows = $this->facts->forTitle($mediaTitleId)->providerRows($kind);
 
         return $this->fetchFromProviders($rows, static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, $kind));
     }
@@ -218,10 +166,7 @@ final class TitleArtworkResolver
         if ($source === null) {
             return null;
         }
-        $requiredBit = $kind === ArtworkKind::Fanart && $source['servarr_artist_id'] !== null
-            ? ArtworkFlags::ARTIST_FANART
-            : $kind->bit();
-        if ($requiredBit !== null && ArtworkFlags::servarrHas($source['artwork_flags'], $requiredBit) === false) {
+        if (!ArtworkFlags::mediaManagerMayHold($kind, $source['artwork_flags'], $source['servarr_artist_id'] !== null)) {
             return null;
         }
         $connection = $this->resolveConnection($source['connection_id']);
@@ -278,7 +223,7 @@ final class TitleArtworkResolver
         if ($row === null) {
             return null;
         }
-        if ($kind->bit() !== null && ArtworkFlags::has($row['artwork_flags'], $kind->bit()) === false) {
+        if (!ArtworkFlags::mediaServerMayHold($kind, $row['artwork_flags'])) {
             return null;
         }
         $connection = $this->resolveConnection($row['connection_id']);
@@ -333,25 +278,17 @@ final class TitleArtworkResolver
 
     /**
      * The ordered source list, delegated to the one authority for it, with the first source a person
-     * chose for the title.
+     * chose for the title, see {@see TitleSourceOrder::walk()}.
      *
      * A copy of the merge service's resolve rule drifts. The proxy and the merge walk the
      * same order, or a title's canonical title comes from one server while its poster comes
-     * from another. A media server the setting does not rank is appended in catalog order,
-     * as {@see MediaServerService::orderFromPrecedence()} does for the merge's winning row.
+     * from another.
      *
      * @return list<string>
      */
     private function sourceOrder(int $mediaTitleId): array
     {
-        $sources = $this->titleOrder->of($mediaTitleId);
-        foreach (MediaServerService::cases() as $service) {
-            if (!in_array($service->value, $sources, true)) {
-                $sources[] = $service->value;
-            }
-        }
-
-        return $sources;
+        return TitleSourceOrder::walk($this->titleOrder->of($mediaTitleId));
     }
 
     /**

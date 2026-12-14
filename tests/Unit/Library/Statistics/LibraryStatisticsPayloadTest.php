@@ -106,9 +106,6 @@ final class LibraryStatisticsPayloadTest extends TestCase
             'kind'             => 'movie',
             'added_at'         => self::ADDED_AT_MARKER,
             'media_manager_remote_id' => 100,
-            'has_poster'       => true,
-            'has_banner'       => true,
-            'has_fanart'       => true,
         ];
         $alphaTwo = [
             'id'               => 2,
@@ -117,9 +114,6 @@ final class LibraryStatisticsPayloadTest extends TestCase
             'kind'             => 'series',
             'added_at'         => self::ADDED_AT_MARKER,
             'media_manager_remote_id' => null,
-            'has_poster'       => true,
-            'has_banner'       => true,
-            'has_fanart'       => true,
         ];
 
         self::assertSame(
@@ -327,40 +321,40 @@ final class LibraryStatisticsPayloadTest extends TestCase
         }
     }
 
-    /** The payload records which images a title may have rather than any URL or upstream coordinate. */
-    public function testRecentTitlesRecordWhichImagesTheyMayHave(): void
+    /**
+     * The payload names each title and no image, URL or upstream coordinate, because the web tier
+     * asks TitleArtworkUrls for each image when it shows the shelf.
+     */
+    public function testRecentTitlesNameNoImage(): void
     {
         $stats = $this->computeFor(1);
 
         // Alpha One (id 1) is the title with a servarr link and a connection.
         $title = $this->arrayAt($this->arrayAt($stats, 'recently_added_titles'), 1);
-        self::assertTrue($title['has_poster']);
-        self::assertTrue($title['has_banner']);
-        self::assertTrue($title['has_fanart']);
-        self::assertArrayNotHasKey('poster', $title);
+        self::assertSame(1, $title['id']);
+        foreach (['poster', 'banner', 'fanart', 'has_poster', 'has_banner', 'has_fanart'] as $key) {
+            self::assertArrayNotHasKey($key, $title);
+        }
     }
 
-    /** Plex-only titles may have the same images as Servarr-linked titles. */
-    public function testRecentTitlesWithoutServarrStillRecordTheirImages(): void
+    /** A Plex-only title joins the shelf as a Servarr-linked title does. */
+    public function testRecentTitlesWithoutServarrJoinTheShelf(): void
     {
         $stats = $this->computeFor(1);
 
         $title = $this->arrayAt($this->arrayAt($stats, 'recently_added_titles'), 0);
         self::assertNull($title['media_manager_remote_id']);
-        self::assertTrue($title['has_poster']);
-        self::assertTrue($title['has_banner']);
-        self::assertTrue($title['has_fanart']);
+        self::assertGreaterThan(0, $title['id']);
     }
 
     /** Canonical artwork routing does not depend on a library-path connection. */
-    public function testTitleWithoutAServarrConnectionStillRecordsItsPoster(): void
+    public function testTitleWithoutAServarrConnectionJoinsTheShelf(): void
     {
         $stats = $this->computeFor(2);
 
         $title = $this->arrayAt($this->arrayAt($stats, 'recently_added_titles'), 0);
         self::assertSame('Beta One', $title['title']);
         self::assertSame(300, $title['media_manager_remote_id']);
-        self::assertTrue($title['has_poster']);
     }
 
     /**

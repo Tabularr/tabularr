@@ -315,11 +315,11 @@ final class CachedTitleArtworkLifetimeTest extends ArtworkTest
         $this->link('radarr');
         $this->artwork->image(1, ArtworkKind::Poster);
         $this->age(1_000);
-        self::assertGreaterThan(0, (int) $this->artwork->posterVersion(1, false));
+        self::assertGreaterThan(0, (int) $this->artwork->version(1, ArtworkKind::Poster, false, $this->resolver->origin(1)));
         $this->artwork->askAgain([1, 2]);
         self::assertTrue(touch($this->root . '/cache/artwork/v' . CachedTitleArtwork::SOURCE_POLICY_VERSION . '_1.due', time() - 500));
         clearstatcache();
-        self::assertSame('', $this->artwork->posterVersion(1, false));
+        self::assertSame('', $this->artwork->version(1, ArtworkKind::Poster, false, $this->resolver->origin(1)));
 
         $this->response = static fn(string $url): array => self::http(0);
         $ask = $this->ask();
@@ -402,7 +402,7 @@ final class CachedTitleArtworkLifetimeTest extends ArtworkTest
 
         self::assertNull($this->artwork->image(1, ArtworkKind::Poster, $this->ask()));
         self::assertNull($this->artwork->image(1, ArtworkKind::Poster));
-        self::assertNull($this->artwork->posterVersion(1, false));
+        self::assertNull($this->artwork->version(1, ArtworkKind::Poster, false, $this->resolver->origin(1)));
     }
 
     /** A card's address names the poster's item, so a browser never keeps the poster of an earlier match. */
@@ -411,11 +411,11 @@ final class CachedTitleArtworkLifetimeTest extends ArtworkTest
         $this->link('radarr', remoteId: '50');
         $this->artwork->image(1, ArtworkKind::Poster);
         $this->age(60);
-        self::assertSame((string) (time() - 60), $this->artwork->posterVersion(1, false));
+        self::assertSame((string) (time() - 60), $this->artwork->version(1, ArtworkKind::Poster, false, $this->resolver->origin(1)));
 
         $this->relink('radarr', '51');
 
-        self::assertNull($this->artwork->posterVersion(1, false), 'The poster of the new match is waited for.');
+        self::assertNull($this->artwork->version(1, ArtworkKind::Poster, false, $this->resolver->origin(1)), 'The poster of the new match is waited for.');
     }
 
     /** A season's poster and a miss of it name the title's item, as the title's poster does. */

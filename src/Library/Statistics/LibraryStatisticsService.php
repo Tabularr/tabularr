@@ -427,7 +427,7 @@ class LibraryStatisticsService
             => Cast::toInt(((array) $b)['added_at'] ?? 0) <=> Cast::toInt(((array) $a)['added_at'] ?? 0));
         $recentTitles = array_slice($recentTitles, 0, LibraryStatisticsCalculator::SHELF_N);
         shuffle($backdropTitles);
-        $backdropTitles = array_slice($backdropTitles, 0, LibraryStatisticsCalculator::BACKDROP_POOL_N);
+        $backdropTitles = array_slice($backdropTitles, 0, LibraryStatisticsCalculator::BACKDROP_CANDIDATES_N);
         ksort($growthWeeks);
         ksort($growthMonths);
 
