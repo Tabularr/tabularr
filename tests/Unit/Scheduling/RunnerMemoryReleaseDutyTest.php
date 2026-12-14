@@ -43,6 +43,9 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
     /** The PHP heap the duty reads, which starts at a fresh runner's and grows when a test says. */
     private int $heap = 60 * 1048576;
 
+    /** A stand-in `/proc` whose `self/smaps` the duty reads, or null for a host without one. */
+    private ?string $procRoot = null;
+
     protected function setUp(): void
     {
         $this->clock = new SettableMonotonicClock();
@@ -246,6 +249,58 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
         self::assertNotNull($duty->recycleReason(), 'An idle runner restarts at once when a person asks.');
     }
 
+    /**
+     * Where the runner can read its own mappings, it measures its anonymous memory, which holds
+     * SQLite's pages and the allocator's free space beside PHP's heap, and not the heap. Here the
+     * heap stays flat while the anonymous memory grows by the margin, and the runner restarts.
+     */
+    public function testTheRunnerMeasuresItsAnonymousMemoryWhereItCanReadItsMappings(): void
+    {
+        $this->procRoot = $this->createTemporaryDirectory('runner-proc');
+        mkdir($this->procRoot . '/self');
+        $this->writeAnonymousMemory(80 * 1048576);
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->newestJobId++;
+        $this->passAfter($duty, 10);
+
+        $this->writeAnonymousMemory(80 * 1048576 + RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES);
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 + 10);
+        self::assertNotNull($duty->recycleReason(), 'The anonymous memory grew by the margin, though the heap did not.');
+    }
+
+    /** A runner whose anonymous memory grew by less than the margin does not restart, however its heap grew. */
+    public function testAnonymousMemoryBelowTheMarginKeepsTheRunnerThoughItsHeapGrew(): void
+    {
+        $this->procRoot = $this->createTemporaryDirectory('runner-proc');
+        mkdir($this->procRoot . '/self');
+        $this->writeAnonymousMemory(80 * 1048576);
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->newestJobId++;
+        $this->passAfter($duty, 10);
+
+        $this->heap += 2 * RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES;
+        $this->writeAnonymousMemory(80 * 1048576 + RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES - 4 * 1048576);
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 + 10);
+        self::assertNull($duty->recycleReason());
+    }
+
+    /** Writes a stand-in smaps with one anonymous mapping of the given size and one program mapping. */
+    private function writeAnonymousMemory(int $bytes): void
+    {
+        $kb = intdiv($bytes, 1024);
+        file_put_contents((string) $this->procRoot . '/self/smaps', implode("\n", [
+            '55d0c0000000-55d0c8000000 r-xp 00000000 08:01 1234                       /opt/tabularr/runtime/frankenphp/frankenphp',
+            'Size:             131072 kB',
+            'Pss:               36000 kB',
+            '7f0000000000-7f0010000000 rw-p 00000000 00:00 0 ',
+            'Size:             ' . $kb . ' kB',
+            'Pss:              ' . $kb . ' kB',
+            '',
+        ]));
+    }
+
     private function passAfter(RunnerMemoryReleaseDuty $duty, int $seconds): void
     {
         $this->clock->advance($seconds);
@@ -292,6 +347,7 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
             new ByteFormatter(),
             new ResultHandler(FileTransferFactory::silentLogger()),
             FileTransferFactory::silentLogger(),
+            new ProcessMemoryReader($this->procRoot ?? ''),
             fn(): int => $this->heap,
         );
     }
