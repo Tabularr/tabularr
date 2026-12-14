@@ -1552,6 +1552,9 @@ final class CurrentSchema
         }
         // The answer a person gave for a file Sonarr manages, set aside. See V322SetAsideEpisodeAnswers.
         $this->ddl->addColumnIfMissing('metadataprovider_entry_matches', 'set_aside_answer_json', self::SET_ASIDE_ANSWER);
+        // The artists whose albums a media server tags one by one, and the albums of one artist. See V325ArtistsTaggedAlbumByAlbum.
+        $this->db->exec(self::SPLIT_ARTISTS_DDL);
+        $this->db->exec(self::MEDIAMANAGER_TITLES_ARTIST_INDEX);
     }
 
     /**
@@ -3134,6 +3137,32 @@ SQL;
      * Sonarr no longer does.
      */
     public const string SET_ASIDE_ANSWER = 'TEXT';
+
+    /**
+     * One row for each Lidarr link and artist whose albums carry the tag one by one: an album of the
+     * artist carries it from a link of Plex, Jellyfin, or Emby that pulls the tag, or from a person
+     * or a rule here while such a link exists. Lidarr's pull then gives the tag to none of the
+     * artist's albums that such a link has, and the pull deletes the row once Lidarr no longer
+     * carries the tag on the artist. `artist_remote_id` is Lidarr's artist id, as
+     * `mediamanager_titles.artist_remote_id` stores it. `is_artist_tag` is 1 when Lidarr's pull had
+     * given the tag to the artist's albums before the row was made, so the tag is the artist's own in
+     * Lidarr, and the albums that no media server link of the tag has keep it from Lidarr. See
+     * V325ArtistsTaggedAlbumByAlbum.
+     */
+    public const string SPLIT_ARTISTS_DDL = <<<'SQL'
+CREATE TABLE IF NOT EXISTS tag_mapping_split_artists (
+    mapping_id INTEGER NOT NULL,
+    artist_remote_id TEXT NOT NULL,
+    is_artist_tag INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (mapping_id, artist_remote_id),
+    FOREIGN KEY (mapping_id) REFERENCES tag_mappings(id) ON DELETE CASCADE
+)
+SQL;
+
+    /** The albums of one Lidarr artist, which the tag pull and push of a Lidarr link read together. */
+    public const string MEDIAMANAGER_TITLES_ARTIST_INDEX = 'CREATE INDEX IF NOT EXISTS idx_mediamanager_titles_artist
+        ON mediamanager_titles(connection_id, artist_remote_id) WHERE artist_remote_id IS NOT NULL';
 
     /**
      * The column of each table that keeps how many of an order's files at another number are
