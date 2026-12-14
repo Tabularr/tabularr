@@ -227,7 +227,7 @@ final class TitleMergeTest extends TestCase
     {
         [$old, $oldFiles] = $this->series($this->old, [1, 2], live: false, tvdbId: 424242);
         [, $newFiles] = $this->series($this->new, [1, 2], live: true, foundAt: self::MONTH_AGO, hashSeed: 'changed', tvdbId: 424242);
-        $item = (int) $this->scalar('SELECT media_item_id FROM media_files WHERE id = ' . $newFiles[0]);
+        $item = RowCast::int($this->scalar('SELECT media_item_id FROM media_files WHERE id = ' . $newFiles[0]));
         $this->file($item, $this->new . '/Lab Show - S01E01 copy.mkv', true, 'same1', self::HOUR_AGO);
 
         self::assertSucceeded($this->merges(listedAt: [$this->new])->settle($oldFiles, [], self::NOW));

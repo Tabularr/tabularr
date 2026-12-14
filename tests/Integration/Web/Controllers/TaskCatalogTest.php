@@ -81,6 +81,7 @@ final class TaskCatalogTest extends ControllerDatabaseTest
             $this->service(ValueCatalogController::class),
             $this->service(StyleRangeController::class),
             $this->service(\App\Web\Controllers\FolderEventsController::class),
+            $this->service(\App\Web\Controllers\TitleHistoryController::class),
             $this->service(\App\Web\Controllers\OnlinePresetController::class),
             $this->service(\App\Web\Controllers\PresetBrowserController::class),
             $this->service(\App\Web\Controllers\PresetFlowController::class),

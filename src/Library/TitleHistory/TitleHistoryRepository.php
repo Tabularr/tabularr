@@ -84,6 +84,7 @@ class TitleHistoryRepository
             return Result::successWithArray([]);
         }
         $read = $this->runner->fetchAll(
+            /* sql-identifier: the year is ShownTitleIdentity's code-built SQL, and the ids are a bound JSON list */
             'SELECT t.id, t.title, ' . ShownTitleIdentity::titleYearSql('t') . ' AS release_year, t.title_path, t.created_at, t.merged_into_id,
                     EXISTS (SELECT 1 FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
                              WHERE mi.media_title_id = t.id AND mf.deleted_at IS NULL) AS live
