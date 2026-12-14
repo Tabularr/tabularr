@@ -280,16 +280,22 @@ final class ArtworkCacheStore
 
     /**
      * Records "upstream has no artwork for this key". The mtime is when, and the content what it was
-     * asked of, which {@see read()} compares, so a new match is asked at once.
+     * asked of, which {@see read()} compares, so a new match is asked at once. A miss recorded because
+     * no source answered gives `$askAgainSeconds`, and its mtime is set back so it ends that long
+     * after now rather than after the miss's whole lifetime, because the image may be there once the
+     * source answers.
      */
-    public function storeMiss(string $key, string $origin = ''): void
+    public function storeMiss(string $key, string $origin = '', ?int $askAgainSeconds = null): void
     {
         $path = $this->pathFor($key, 'miss');
         if ($path === '' || !$this->ensureDirectory($path)) {
             return;
         }
 
-        @file_put_contents($path, $origin, LOCK_EX);
+        if (@file_put_contents($path, $origin, LOCK_EX) !== false && $askAgainSeconds !== null) {
+            $now = time();
+            @touch($path, $now - max(0, SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS - $askAgainSeconds), $now);
+        }
     }
 
     /**

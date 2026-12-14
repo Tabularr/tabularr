@@ -161,6 +161,85 @@ final class CachedTitleArtworkLifetimeTest extends ArtworkTest
         self::assertGreaterThan($asked, count($this->requests));
     }
 
+    /**
+     * A first ask that no source answers, with no image held, is asked again an hour later, as a
+     * held image whose source does not answer is, rather than kept as a miss for the miss's whole
+     * lifetime. A provider whose image host timed out once on a lab guest otherwise left the
+     * provider's address answering 404 for six hours after the host answered again.
+     */
+    #[DataProvider('unansweredSources')]
+    public function testAFirstAskNoSourceAnswersIsAskedAgainAnHourLater(string $source): void
+    {
+        $key = $this->unanswering($source);
+        $this->response = static fn(string $url): array => self::http(0);
+
+        self::assertNull($this->poster($source));
+        $asked = count($this->requests);
+        self::assertGreaterThan(0, $asked);
+        self::assertNull($this->poster($source));
+        self::assertCount($asked, $this->requests, 'The failure is not asked about at every look.');
+
+        $this->response = static fn(string $url): array => self::http(200, TinyImages::jpeg());
+        $this->ageMiss($key, SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS + 1);
+        self::assertSame(TinyImages::jpeg(), $this->poster($source)?->body, 'An hour later the source is asked again.');
+    }
+
+    /** The title's poster from the source, a metadata provider or the media sources. */
+    private function poster(string $source): ?CoverImage
+    {
+        return $source === 'provider' ? $this->artwork->providerImage(1, ArtworkKind::Poster) : $this->artwork->image(1, ArtworkKind::Poster);
+    }
+
+    /**
+     * A source that answers that it holds no image keeps its miss for the miss's whole lifetime. A
+     * metadata provider named the path it answered with, so its 404 is asked about again an hour
+     * later, as a failure is.
+     */
+    public function testASourceThatAnswersItHoldsNoneKeepsItsMiss(): void
+    {
+        $key = $this->unanswering('sonarr');
+        $this->response = static fn(string $url): array => self::http(404);
+
+        self::assertNull($this->artwork->image(1, ArtworkKind::Poster));
+        $asked = count($this->requests);
+        $this->ageMiss($key, SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS + 1);
+        self::assertNull($this->artwork->image(1, ArtworkKind::Poster));
+        self::assertCount($asked, $this->requests);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unansweredSources(): iterable
+    {
+        yield 'a metadata provider' => ['provider'];
+        yield 'Sonarr' => ['sonarr'];
+    }
+
+    /** Links the title to the source and gives the key its image is cached under. */
+    private function unanswering(string $source): string
+    {
+        if ($source !== 'provider') {
+            $this->link($source);
+
+            return $this->key();
+        }
+        $this->connections['tmdb'] = new Connection('tmdb', 'TMDB', TmdbModule::TYPE, true, '', 443, true, '', 'aaaa.bbbb.cccc', '');
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, type) VALUES (5, 'tmdb', 'themoviedb')"));
+        self::assertTrue($this->db->exec("INSERT INTO metadataprovider_titles VALUES (1, 5, '/one.jpg', NULL, NULL, 1, '2026-11-13 12:00:00')"));
+
+        return MetadataProviderImageKeys::TITLE_PREFIX . '1_poster';
+    }
+
+    /** Moves the key's miss the seconds into the past, as that much time passing would. */
+    private function ageMiss(string $key, int $seconds): void
+    {
+        $path = $this->root . '/cache/artwork/' . $key . '.miss';
+        self::assertFileExists($path);
+        $mtime = filemtime($path);
+        self::assertIsInt($mtime);
+        self::assertTrue(touch($path, $mtime - $seconds));
+        clearstatcache();
+    }
+
     /** An image its source says is gone goes. */
     public function testAnImageItsSourceNoLongerHasGoes(): void
     {

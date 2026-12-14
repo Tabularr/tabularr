@@ -136,7 +136,7 @@ final class CachedTitleArtwork implements NotificationPosters
             MetadataProviderImageKeys::TITLE_PREFIX . $mediaTitleId . '_' . $kind->value,
             null,
             fn(): string => $this->artworkResolver->providerOrigin($mediaTitleId, $kind),
-            fn(): ?ResolvedArtwork => $this->artworkResolver->resolveFromProviders($mediaTitleId, $kind),
+            fn(ArtworkFetchDiagnostics $diagnostics): ?ResolvedArtwork => $this->artworkResolver->resolveFromProviders($mediaTitleId, $kind, $diagnostics),
             $kind === ArtworkKind::Poster,
             $ask,
         );
@@ -158,7 +158,7 @@ final class CachedTitleArtwork implements NotificationPosters
                 ? fn(): string => $this->artworkResolver->providerSeasonOrigin($mediaTitleId, $seasonNumber)
                 : fn(): string => $this->artworkResolver->origin($mediaTitleId),
             fn(ArtworkFetchDiagnostics $diagnostics, ?ImageValidator $held): ?ResolvedArtwork => $fromProvider
-                ? $this->artworkResolver->resolveSeasonFromProviders($mediaTitleId, $seasonNumber)
+                ? $this->artworkResolver->resolveSeasonFromProviders($mediaTitleId, $seasonNumber, $diagnostics)
                 : $this->artworkResolver->resolveTitleSeason($mediaTitleId, $seasonNumber, $diagnostics, $held),
             true,
             $ask,
@@ -180,7 +180,7 @@ final class CachedTitleArtwork implements NotificationPosters
                 ? fn(): string => $this->artworkResolver->providerEpisodeOrigin($mediaTitleId, $seasonNumber, $episodeNumber)
                 : fn(): string => $this->artworkResolver->origin($mediaTitleId),
             fn(ArtworkFetchDiagnostics $diagnostics, ?ImageValidator $held): ?ResolvedArtwork => $fromProvider
-                ? $this->artworkResolver->resolveEpisodeFromProviders($mediaTitleId, $seasonNumber, $episodeNumber)
+                ? $this->artworkResolver->resolveEpisodeFromProviders($mediaTitleId, $seasonNumber, $episodeNumber, $diagnostics)
                 : $this->artworkResolver->resolveTitleEpisode($mediaTitleId, $seasonNumber, $episodeNumber, $diagnostics, $held),
             false,
             $ask,
@@ -246,8 +246,9 @@ final class CachedTitleArtwork implements NotificationPosters
     /**
      * Asks the sources for an image and stores the answer. A source may confirm the held image, send
      * another, or say it is gone. One whose sources failed to answer goes on being served and is
-     * asked about again an hour later. A miss is cached, because reaching one costs about 25 requests
-     * (see ServarrCoverClient's path, filename, and key fan-out).
+     * asked about again an hour later, and so is a first ask no source answered, as a miss that ends
+     * then. A miss is cached, because reaching one costs about 25 requests (see ServarrCoverClient's
+     * path, filename, and key fan-out).
      *
      * @param (\Closure(): string)|null $origin
      * @param \Closure(ArtworkFetchDiagnostics, ?ImageValidator): ?ResolvedArtwork $resolve
@@ -261,7 +262,9 @@ final class CachedTitleArtwork implements NotificationPosters
         $resolved = $resolve($diagnostics, $held?->validator);
         if ($resolved === null) {
             if ($held === null || $diagnostics->errors === []) {
-                $this->artworkCacheStore->storeMiss($cacheKey, $origin === null ? '' : $origin());
+                // A source that did not answer may hold the image, so that miss is asked about
+                // again as a held image's would be, an hour later.
+                $this->artworkCacheStore->storeMiss($cacheKey, $origin === null ? '' : $origin(), $diagnostics->errors === [] ? null : SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS);
 
                 return null;
             }

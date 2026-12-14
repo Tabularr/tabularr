@@ -101,38 +101,42 @@ final class TitleArtworkResolver
      * The first image of one kind the title's metadata providers hold. The artwork proxy asks
      * for it only where every other source proves it holds none.
      */
-    public function resolveFromProviders(int $mediaTitleId, ArtworkKind $kind): ?ResolvedArtwork
+    public function resolveFromProviders(int $mediaTitleId, ArtworkKind $kind, ?ArtworkFetchDiagnostics $diagnostics = null): ?ResolvedArtwork
     {
         $rows = $this->facts->forTitle($mediaTitleId)->providerRows($kind);
 
-        return $this->fetchFromProviders($rows, static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, $kind));
+        return $this->fetchFromProviders($rows, static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, $kind), $diagnostics);
     }
 
     /** The first poster of a title's season its metadata providers hold. */
-    public function resolveSeasonFromProviders(int $mediaTitleId, int $seasonNumber): ?ResolvedArtwork
+    public function resolveSeasonFromProviders(int $mediaTitleId, int $seasonNumber, ?ArtworkFetchDiagnostics $diagnostics = null): ?ResolvedArtwork
     {
         return $this->fetchFromProviders(
             $this->providerSources->season($mediaTitleId, $seasonNumber),
             static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, ArtworkKind::Poster),
+            $diagnostics,
         );
     }
 
     /** The first still of a title's episode its metadata providers hold. */
-    public function resolveEpisodeFromProviders(int $mediaTitleId, int $seasonNumber, int $episodeNumber): ?ResolvedArtwork
+    public function resolveEpisodeFromProviders(int $mediaTitleId, int $seasonNumber, int $episodeNumber, ?ArtworkFetchDiagnostics $diagnostics = null): ?ResolvedArtwork
     {
         return $this->fetchFromProviders(
             $this->providerSources->episode($mediaTitleId, $seasonNumber, $episodeNumber),
             static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchEpisodeStill($connection, $path),
+            $diagnostics,
         );
     }
 
     /**
-     * The first image a provider row's path fetches, in the rows' order.
+     * The first image a provider row's path fetches, in the rows' order. A provider named the path
+     * it answered with, so a path that fetches no image is recorded in the diagnostics as a request
+     * that failed, and the cache asks again an hour later rather than keep a miss for hours.
      *
      * @param list<array{connection_id: int, path: string}> $rows
      * @param \Closure(MetadataProviderArtwork, Connection, string): ?CoverImage $fetch
      */
-    private function fetchFromProviders(array $rows, \Closure $fetch): ?ResolvedArtwork
+    private function fetchFromProviders(array $rows, \Closure $fetch, ?ArtworkFetchDiagnostics $diagnostics = null): ?ResolvedArtwork
     {
         foreach ($rows as $row) {
             $connection = $row['path'] === '' ? null : $this->resolveConnection($row['connection_id']);
@@ -144,6 +148,7 @@ final class TitleArtworkResolver
             if ($image !== null) {
                 return new ResolvedArtwork($image, $this->sourceName($connection));
             }
+            $diagnostics?->record(0, '', '');
         }
 
         return null;
