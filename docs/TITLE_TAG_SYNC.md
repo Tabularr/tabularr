@@ -409,9 +409,10 @@ way, when the tag refresh's prune removes it, with the ID and the name the link 
 The tag's row on the Title Tags page marks the held link, and the tag editor says why under the
 link, how many titles wait for the tag to change in the app, and offers a way out. A link that is
 not held but whose sends did not reach the app says under it how many titles wait and
-what the last try said, which the drain stored with each row it postponed. When the ID names another tag now and the link sends, the warning
-also says how many titles here Keep New Name would add to the app's tag, which
-`TitleTagOutboundDiffer::addsOnceKept()` counts from the rows the outbound pass would owe.
+what the last try said, which the sender stored with each send it put off. When the ID names
+another tag now and the link sends, the warning also says how many titles here Keep New Name
+would add to the app's tag, which `TitleTagSendStatus::addsOnceKept()` counts: the titles the tag
+is on for that the link reaches and did not confirm holding it.
 
 | Button | Result |
 |---|---|
