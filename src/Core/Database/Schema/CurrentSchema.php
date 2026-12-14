@@ -3352,62 +3352,162 @@ SQL;
             ) WITHOUT ROWID',
             'CREATE INDEX IF NOT EXISTS idx_media_title_kept_apart_other ON media_title_kept_apart(other_media_title_id)',
             // 1, a folder moved or renamed: the old folder.
-            $trigger('folder', 'UPDATE OF title_path', 'media_titles', "OLD.title_path IS NOT NEW.title_path AND OLD.title_path <> ''",
-                $event('OLD.id', 1, '0', 'OLD.title_path')),
+            $trigger(
+                'folder',
+                'UPDATE OF title_path',
+                'media_titles',
+                "OLD.title_path IS NOT NEW.title_path AND OLD.title_path <> ''",
+                $event('OLD.id', 1, '0', 'OLD.title_path'),
+            ),
             // 2 and 3, a merge: on the title kept, and on the title merged into it.
-            $trigger('merged', 'UPDATE OF merged_into_id', 'media_titles', 'NEW.merged_into_id IS NOT NULL AND OLD.merged_into_id IS NOT NEW.merged_into_id',
-                $event('NEW.merged_into_id', 2, '0', 'NULL', 'OLD.id') . ' ' . $event('OLD.id', 3, '0', 'NULL', 'NEW.merged_into_id')),
+            $trigger(
+                'merged',
+                'UPDATE OF merged_into_id',
+                'media_titles',
+                'NEW.merged_into_id IS NOT NULL AND OLD.merged_into_id IS NOT NEW.merged_into_id',
+                $event('NEW.merged_into_id', 2, '0', 'NULL', 'OLD.id') . ' ' . $event('OLD.id', 3, '0', 'NULL', 'NEW.merged_into_id'),
+            ),
             // 4 and 5, a split: on the title kept, and on the title split from it.
-            $trigger('split', 'UPDATE OF merged_into_id', 'media_titles', 'OLD.merged_into_id IS NOT NULL AND NEW.merged_into_id IS NULL',
-                $event('OLD.merged_into_id', 4, '0', 'NULL', 'OLD.id') . ' ' . $event('OLD.id', 5, '0', 'NULL', 'OLD.merged_into_id')),
+            $trigger(
+                'split',
+                'UPDATE OF merged_into_id',
+                'media_titles',
+                'OLD.merged_into_id IS NOT NULL AND NEW.merged_into_id IS NULL',
+                $event('OLD.merged_into_id', 4, '0', 'NULL', 'OLD.id') . ' ' . $event('OLD.id', 5, '0', 'NULL', 'OLD.merged_into_id'),
+            ),
             // 10 and 11, a tag turned on or off by a person, or by Tabularr for a person: the tag id.
-            $trigger('tag_on', 'INSERT', 'media_title_tags', "NEW.source_kind IN ('person', 'tabularr')",
-                $event('NEW.media_title_id', 10, "CASE NEW.source_kind WHEN 'person' THEN 1 ELSE 0 END", 'NEW.tag_id')),
-            $trigger('tag_off', 'INSERT', 'title_tag_removals', "NEW.source_kind IN ('person', 'tabularr')",
-                $event('NEW.media_title_id', 11, "CASE NEW.source_kind WHEN 'person' THEN 1 ELSE 0 END", 'NEW.tag_id')),
-            $trigger('tag_off_again', 'UPDATE', 'title_tag_removals', "NEW.source_kind IN ('person', 'tabularr') AND NEW.changed_at IS NOT OLD.changed_at",
-                $event('NEW.media_title_id', 11, "CASE NEW.source_kind WHEN 'person' THEN 1 ELSE 0 END", 'NEW.tag_id')),
+            $trigger(
+                'tag_on',
+                'INSERT',
+                'media_title_tags',
+                "NEW.source_kind IN ('person', 'tabularr')",
+                $event('NEW.media_title_id', 10, "CASE NEW.source_kind WHEN 'person' THEN 1 ELSE 0 END", 'NEW.tag_id'),
+            ),
+            $trigger(
+                'tag_off',
+                'INSERT',
+                'title_tag_removals',
+                "NEW.source_kind IN ('person', 'tabularr')",
+                $event('NEW.media_title_id', 11, "CASE NEW.source_kind WHEN 'person' THEN 1 ELSE 0 END", 'NEW.tag_id'),
+            ),
+            $trigger(
+                'tag_off_again',
+                'UPDATE',
+                'title_tag_removals',
+                "NEW.source_kind IN ('person', 'tabularr') AND NEW.changed_at IS NOT OLD.changed_at",
+                $event('NEW.media_title_id', 11, "CASE NEW.source_kind WHEN 'person' THEN 1 ELSE 0 END", 'NEW.tag_id'),
+            ),
             // 20, a match, Not on a provider, an episode order, or a hiding.
-            $trigger('provider_choice_added', 'INSERT', 'metadataprovider_title_choices', '',
-                $event('NEW.media_title_id', 20, '1', "json_object('s', NEW.service, 'o', NULL, 'n', json(" . $providerChoice('NEW') . '))')),
-            $trigger('provider_choice_changed', 'UPDATE', 'metadataprovider_title_choices', 'OLD.provider_id IS NOT NEW.provider_id
+            $trigger(
+                'provider_choice_added',
+                'INSERT',
+                'metadataprovider_title_choices',
+                '',
+                $event('NEW.media_title_id', 20, '1', "json_object('s', NEW.service, 'o', NULL, 'n', json(" . $providerChoice('NEW') . '))'),
+            ),
+            $trigger(
+                'provider_choice_changed',
+                'UPDATE',
+                'metadataprovider_title_choices',
+                'OLD.provider_id IS NOT NEW.provider_id
                 OR (OLD.confirmed_at IS NULL) <> (NEW.confirmed_at IS NULL) OR OLD.episode_order IS NOT NEW.episode_order
                 OR OLD.episode_order_name IS NOT NEW.episode_order_name OR (OLD.not_on_provider_at IS NULL) <> (NEW.not_on_provider_at IS NULL)
                 OR (OLD.hidden_at IS NULL) <> (NEW.hidden_at IS NULL) OR (OLD.episode_orders_hidden_at IS NULL) <> (NEW.episode_orders_hidden_at IS NULL)
                 OR (OLD.next_episode_hidden_at IS NULL) <> (NEW.next_episode_hidden_at IS NULL)',
-                $event('NEW.media_title_id', 20, '1', "json_object('s', NEW.service, 'o', json(" . $providerChoice('OLD') . "), 'n', json(" . $providerChoice('NEW') . '))')),
-            $trigger('provider_choice_removed', 'DELETE', 'metadataprovider_title_choices', $titleExists('OLD'),
-                $event('OLD.media_title_id', 20, '1', "json_object('s', OLD.service, 'o', json(" . $providerChoice('OLD') . "), 'n', NULL)")),
+                $event('NEW.media_title_id', 20, '1', "json_object('s', NEW.service, 'o', json(" . $providerChoice('OLD') . "), 'n', json(" . $providerChoice('NEW') . '))'),
+            ),
+            $trigger(
+                'provider_choice_removed',
+                'DELETE',
+                'metadataprovider_title_choices',
+                $titleExists('OLD'),
+                $event('OLD.media_title_id', 20, '1', "json_object('s', OLD.service, 'o', json(" . $providerChoice('OLD') . "), 'n', NULL)"),
+            ),
             // 21, the metadata choices.
-            $trigger('metadata_choice_added', 'INSERT', 'media_title_metadata_choices', '',
-                $event('NEW.media_title_id', 21, '1', "json_object('o', NULL, 'n', json(" . $metadataChoice('NEW') . '))')),
-            $trigger('metadata_choice_changed', 'UPDATE', 'media_title_metadata_choices', 'OLD.first_source IS NOT NEW.first_source
+            $trigger(
+                'metadata_choice_added',
+                'INSERT',
+                'media_title_metadata_choices',
+                '',
+                $event('NEW.media_title_id', 21, '1', "json_object('o', NULL, 'n', json(" . $metadataChoice('NEW') . '))'),
+            ),
+            $trigger(
+                'metadata_choice_changed',
+                'UPDATE',
+                'media_title_metadata_choices',
+                'OLD.first_source IS NOT NEW.first_source
                 OR OLD.provider_language IS NOT NEW.provider_language OR OLD.certification_country IS NOT NEW.certification_country
                 OR OLD.use_original_title IS NOT NEW.use_original_title',
-                $event('NEW.media_title_id', 21, '1', "json_object('o', json(" . $metadataChoice('OLD') . "), 'n', json(" . $metadataChoice('NEW') . '))')),
-            $trigger('metadata_choice_removed', 'DELETE', 'media_title_metadata_choices', $titleExists('OLD'),
-                $event('OLD.media_title_id', 21, '1', "json_object('o', json(" . $metadataChoice('OLD') . "), 'n', NULL)")),
+                $event('NEW.media_title_id', 21, '1', "json_object('o', json(" . $metadataChoice('OLD') . "), 'n', json(" . $metadataChoice('NEW') . '))'),
+            ),
+            $trigger(
+                'metadata_choice_removed',
+                'DELETE',
+                'media_title_metadata_choices',
+                $titleExists('OLD'),
+                $event('OLD.media_title_id', 21, '1', "json_object('o', json(" . $metadataChoice('OLD') . "), 'n', NULL)"),
+            ),
             // 22, the folder name kept on purpose.
-            $trigger('folder_name_kept', 'INSERT', 'media_title_folder_choices', '',
-                $event('NEW.media_title_id', 22, '1', "json_object('o', NULL, 'n', NEW.folder_name)")),
-            $trigger('folder_name_changed', 'UPDATE', 'media_title_folder_choices', 'OLD.folder_name IS NOT NEW.folder_name',
-                $event('NEW.media_title_id', 22, '1', "json_object('o', OLD.folder_name, 'n', NEW.folder_name)")),
-            $trigger('folder_name_released', 'DELETE', 'media_title_folder_choices', $titleExists('OLD'),
-                $event('OLD.media_title_id', 22, '1', "json_object('o', OLD.folder_name, 'n', NULL)")),
+            $trigger(
+                'folder_name_kept',
+                'INSERT',
+                'media_title_folder_choices',
+                '',
+                $event('NEW.media_title_id', 22, '1', "json_object('o', NULL, 'n', NEW.folder_name)"),
+            ),
+            $trigger(
+                'folder_name_changed',
+                'UPDATE',
+                'media_title_folder_choices',
+                'OLD.folder_name IS NOT NEW.folder_name',
+                $event('NEW.media_title_id', 22, '1', "json_object('o', OLD.folder_name, 'n', NEW.folder_name)"),
+            ),
+            $trigger(
+                'folder_name_released',
+                'DELETE',
+                'media_title_folder_choices',
+                $titleExists('OLD'),
+                $event('OLD.media_title_id', 22, '1', "json_object('o', OLD.folder_name, 'n', NULL)"),
+            ),
             // 23, an app tag link hidden on the title or shown again: the link id.
-            $trigger('tag_link_hidden', 'INSERT', 'tag_mapping_exclusions', '',
-                $event('NEW.media_title_id', 23, '1', "json_object('m', NEW.mapping_id, 'h', 1)")),
-            $trigger('tag_link_shown', 'DELETE', 'tag_mapping_exclusions', $titleExists('OLD'),
-                $event('OLD.media_title_id', 23, '1', "json_object('m', OLD.mapping_id, 'h', 0)")),
+            $trigger(
+                'tag_link_hidden',
+                'INSERT',
+                'tag_mapping_exclusions',
+                '',
+                $event('NEW.media_title_id', 23, '1', "json_object('m', NEW.mapping_id, 'h', 1)"),
+            ),
+            $trigger(
+                'tag_link_shown',
+                'DELETE',
+                'tag_mapping_exclusions',
+                $titleExists('OLD'),
+                $event('OLD.media_title_id', 23, '1', "json_object('m', OLD.mapping_id, 'h', 0)"),
+            ),
             // 24, an episode matched by hand, or the match cleared: the episode and the provider's ids.
-            $trigger('episode_matched', 'INSERT', 'metadataprovider_entry_matches', "NEW.state = 'person' AND " . $titleOfEntry('NEW') . ' IS NOT NULL',
-                $event($titleOfEntry('NEW'), 24, '1', "json_object('e', NEW.media_entry_id, 's', NEW.service, 'o', NULL, 'n', NEW.provider_id)")),
-            $trigger('episode_match_changed', 'UPDATE', 'metadataprovider_entry_matches', "(OLD.state = 'person' OR NEW.state = 'person')
+            $trigger(
+                'episode_matched',
+                'INSERT',
+                'metadataprovider_entry_matches',
+                "NEW.state = 'person' AND " . $titleOfEntry('NEW') . ' IS NOT NULL',
+                $event($titleOfEntry('NEW'), 24, '1', "json_object('e', NEW.media_entry_id, 's', NEW.service, 'o', NULL, 'n', NEW.provider_id)"),
+            ),
+            $trigger(
+                'episode_match_changed',
+                'UPDATE',
+                'metadataprovider_entry_matches',
+                "(OLD.state = 'person' OR NEW.state = 'person')
                 AND (OLD.state IS NOT NEW.state OR OLD.provider_id IS NOT NEW.provider_id) AND " . $titleOfEntry('NEW') . ' IS NOT NULL',
                 $event($titleOfEntry('NEW'), 24, '1', "json_object('e', NEW.media_entry_id, 's', NEW.service,
-                    'o', CASE WHEN OLD.state = 'person' THEN OLD.provider_id END, 'n', CASE WHEN NEW.state = 'person' THEN NEW.provider_id END)")),
-            $trigger('episode_match_cleared', 'DELETE', 'metadataprovider_entry_matches', "OLD.state = 'person' AND " . $titleOfEntry('OLD') . ' IS NOT NULL',
-                $event($titleOfEntry('OLD'), 24, '1', "json_object('e', OLD.media_entry_id, 's', OLD.service, 'o', OLD.provider_id, 'n', NULL)")),
+                    'o', CASE WHEN OLD.state = 'person' THEN OLD.provider_id END, 'n', CASE WHEN NEW.state = 'person' THEN NEW.provider_id END)"),
+            ),
+            $trigger(
+                'episode_match_cleared',
+                'DELETE',
+                'metadataprovider_entry_matches',
+                "OLD.state = 'person' AND " . $titleOfEntry('OLD') . ' IS NOT NULL',
+                $event($titleOfEntry('OLD'), 24, '1', "json_object('e', OLD.media_entry_id, 's', OLD.service, 'o', OLD.provider_id, 'n', NULL)"),
+            ),
         ];
     }
 

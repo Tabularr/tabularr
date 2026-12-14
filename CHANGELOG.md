@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **Library — Metadata Matches no longer lists moved titles.** The Title: Moved view, Keep as One
+  Title, and Keep Both are gone, because a scan merges a title whose folder moved by itself. A pair
+  that waited on Title: Moved is merged by the first scan after the update when its old title lost
+  its files in the last 7 days and the files are at the new folder, and an older one stays two
+  titles. A pair you kept apart with Keep Both is never merged.
 - **Tasks — Seven tasks no longer do extra work by default.** A new run of Check Actual Subtitle
   Language copies no flagged track to the trash, Convert Embedded ASS to SRT and Convert Embedded
   VTT to SRT clean nothing, Fix Embedded Subtitles and Fix Subtitle Files neither clean nor remove
@@ -43,6 +48,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Library — A title whose folder moved merges by itself, and Title History shows what happened
+  to each title.** When a show or film is moved to another drive, which copies its files and then
+  deletes the old ones, the next scan makes the title at the old folder and the title at the new
+  folder one title, with your tags, matches, choices, and each file's history. Tabularr merges only
+  when every video and audio file has a copy at the new folder that arrived at most 7 days before
+  the old one was deleted, or when Sonarr, Radarr, or Lidarr lists it there, so deleting one of two
+  copies you keep on purpose merges nothing, and nothing merges while a drive or share is away.
+  Title History, beside History on a title folder's menu and on a file's View menu, lists each
+  folder move, merge, and choice you made on the title, newest first, and Split Apart on a merge
+  gives both titles back as they were.
 - **Connections — Edit Title Tags shows what changed each tag, and the title's History.** Each
   tag's tooltip says what changed it last and when, such as "Added by a change in Plex, Dec 12,
   2026", and the History section of Edit Title Tags lists the title's tag changes, newest first,

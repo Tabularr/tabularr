@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Web\Routing;
 
 use App\Web\Controllers\FolderEventsController;
-use App\Web\Controllers\TitleHistoryController;
 use App\Web\Controllers\LibraryMaintenanceController;
 use App\Web\Controllers\MediaDetailController;
 use App\Web\Controllers\MediaTableController;
@@ -16,6 +15,7 @@ use App\Web\Controllers\PresetBrowserController;
 use App\Web\Controllers\PresetFlowController;
 use App\Web\Controllers\SelectionTrashController;
 use App\Web\Controllers\StyleRangeController;
+use App\Web\Controllers\TitleHistoryController;
 use App\Web\Controllers\ValueCatalogController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;

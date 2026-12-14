@@ -10,7 +10,6 @@ use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesFigures;
 use App\Web\Presenters\MatchesMenu;
 use App\Web\Presenters\MatchesOverviewModel;
-use App\Web\Presenters\MatchesTone;
 use App\Web\Presenters\ReviewMatchesQuery;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;

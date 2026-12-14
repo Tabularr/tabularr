@@ -134,7 +134,7 @@ as a `ScanStart`, and a caller that says nothing is automatic.
 | How a scan starts | Origin | Judged |
 |---|---|---|
 | Scan Libraries, and the first scan guided setup starts | `scan-all` | alone |
-| Scan buttons, a path's menu, Scan Folders, Run Task, Retry on the Tasks page, and the scan after Keep as One Title | `manual` | alone |
+| Scan buttons, a path's menu, Scan Folders, Run Task, Retry on the Tasks page, and the scan after Split Apart or Merge Again | `manual` | alone |
 | The search bar's scan | `search-bar` | alone |
 | Run Now on a schedule | `schedule-manual` | alone |
 | `bin/library-scan.php` and `bin/run.php`, a cron job's included | `cli` | alone |
