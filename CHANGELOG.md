@@ -182,7 +182,7 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Edit Tracks' description names M4V files.** The Run Task list said Edit Tracks changes
   MKV and MP4 files, while it also changes M4V files.
 
-- **Subtitles — A New Subtitles row promises a clean only where Clean runs.** An SSA subtitle's row
+- **UI — A New Subtitles row promises a clean only where Clean runs.** An SSA subtitle's row
   said how many advertisements Clean in Edit Subtitles removes, while Clean takes SRT and ASS
   subtitles only, so it now says the cleaner was not run on the SSA subtitle, and a row that names
   a format the cleaner does not take names the subtitle's own format rather than WebVTT.

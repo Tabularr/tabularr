@@ -35,7 +35,7 @@ use App\Core\ScriptTaskApi;
  * format's own and is written where the format is, which `DurationTextMustUseFormatterRule`
  * names.
  */
-#[ScriptTaskApi('The one way the app words a span of time.')]
+#[ScriptTaskApi('The one way Tabularr words a span of time.')]
 final class DurationFormatter
 {
     /** How long something took, from whole seconds: "0s", "45s", "3m 7s", "1h 05m". */
