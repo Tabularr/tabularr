@@ -187,6 +187,14 @@ All notable changes to this project are documented here. The format follows
   subtitles only, so it now says the cleaner was not run on the SSA subtitle, and a row that names
   a format the cleaner does not take names the subtitle's own format rather than WebVTT.
 
+- **Library — A title that no Sonarr, Radarr, Lidarr, or media server dates gets an added date.**
+  Such a title takes the oldest modified date of its files, as a file without a media server's
+  date already does. A library with only TMDB and TheTVDB now fills the Recently Added shelf of the
+  library band, the Added and History charts of Explore Library, and the Title Added column, and
+  their counts agree, where before they showed nothing. A date from Sonarr, Radarr, Lidarr, or a
+  media server still comes first. A file that Tabularr rewrites, such as with Edit Tracks, Embed
+  Subtitles, or a conversion, leaves its title's date as it was, so a rewrite never makes a title
+  look newly added. The update dates the titles already in your library.
 - **UI — Posters show on every page when TMDB or TheTVDB holds them.** On an install whose
   only artwork came from TMDB or TheTVDB, every poster on the Metadata Matches lists was a broken
   image, while the Posters view and the title page showed the same posters. Every page that shows

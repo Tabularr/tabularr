@@ -383,8 +383,8 @@ final class CurrentSchema
             )',
         );
 
-        foreach (self::addedDateStatements() as $addedDateSql) {
-            /* sql-identifier: addedDateStatements() returns only literal DDL */
+        foreach (self::currentAddedDateStatements() as $addedDateSql) {
+            /* sql-identifier: currentAddedDateStatements() returns only literal DDL */
             $this->db->exec($addedDateSql);
         }
 
@@ -2798,15 +2798,172 @@ SQL;
     }
 
     /**
-     * When each title and each file joined the library by its sources, as unix epochs that
-     * triggers keep current. `media_titles.added_at` is the earliest `remote_added_at` across
-     * a title's media manager and media server rows. `media_file_server_added_dates` holds the
+     * The `media_files.deleted_reason` values of a row a newer version of the same file
+     * replaced, such as a conversion's original or a file renamed in its folder, so the file
+     * itself never left the library. A title's date from its files counts these rows, which
+     * keeps the date a rewrite would otherwise move to the day of the rewrite. They are
+     * `DeleteReason`'s processed, changed, renamed, moved, consumed, joined,
+     * media_manager_upgraded and upload_replaced, which a test holds in step.
+     *
+     * @var list<string>
+     */
+    public const array ADDED_DATE_SUCCEEDED_REASONS = [
+        'processed', 'changed', 'renamed', 'moved', 'consumed', 'joined', 'media_manager_upgraded', 'upload_replaced',
+    ];
+
+    /**
+     * A modified time before 1990, as a unix epoch, which is a placeholder rather than a date.
+     * It is `LibraryAddedDates::SENTINEL_BEFORE_EPOCH`, which a test holds in step.
+     */
+    public const int ADDED_DATE_FILE_SINCE = 631_152_000;
+
+    /**
+     * The date a title joined the library, as SQL that reads the title row aliased
+     * `media_titles`: the earliest `remote_added_at` across its media manager and media server
+     * rows, and when none dates it, the oldest `file_mtime` of its files. A file counts while it
+     * is live and after a newer version replaced it (see {@see ADDED_DATE_SUCCEEDED_REASONS}),
+     * and a date before 1990 never counts. `COALESCE` reads the files only for a title no source
+     * dates.
+     */
+    public static function titleAddedDateSql(): string
+    {
+        $since = "'1990-01-01'";
+
+        return "COALESCE(
+            (SELECT MIN(CAST(strftime('%s', added) AS INTEGER)) FROM (
+                SELECT remote_added_at AS added FROM mediamanager_titles WHERE media_title_id = media_titles.id AND remote_added_at >= {$since}
+                UNION ALL
+                SELECT remote_added_at FROM mediaserver_titles WHERE media_title_id = media_titles.id AND remote_added_at >= {$since}
+            )),
+            (SELECT MIN(mf.file_mtime) FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
+              WHERE mi.media_title_id = media_titles.id AND " . self::countsTowardTitleDateSql('mf') . '))';
+    }
+
+    /** Whether the `media_files` row under `$row` counts toward its title's date, as 0 or 1. */
+    public static function countsTowardTitleDateSql(string $row): string
+    {
+        return "({$row}.file_mtime >= " . self::ADDED_DATE_FILE_SINCE . " AND ({$row}.deleted_at IS NULL OR COALESCE({$row}.deleted_reason, '') IN ('"
+            . implode("', '", self::ADDED_DATE_SUCCEEDED_REASONS) . "')))";
+    }
+
+    /**
+     * When each title and each file joined the library, as unix epochs that triggers keep
+     * current. `media_titles.added_at` is {@see titleAddedDateSql()}: its sources' earliest
+     * date, else its files' oldest modified time. `media_file_server_added_dates` holds the
      * earliest its media servers report for a file, and a file no server dates has no row. A
      * source date before 1990 is a placeholder, such as `0001-01-01`, and is skipped.
      *
-     * Triggers keep both, so no writer of the three source tables can leave a date stale. A
-     * sync that changes nothing pays only each trigger's WHEN test. The readers are
+     * Triggers keep both, so no writer of the source tables or of the file chain can leave a
+     * date stale. A file trigger works the title's date out again only when the change can
+     * move it: a file that counts arriving earlier than the date, or one at or before the date
+     * leaving, and the title is written only when its date changes. A sync or a scan that
+     * changes nothing pays only each trigger's WHEN test. The readers are
      * {@see \App\Library\Statistics\LibraryAddedDates}.
+     *
+     * @return list<string>
+     */
+    public static function currentAddedDateStatements(): array
+    {
+        $since = "'1990-01-01'";
+        $date = self::titleAddedDateSql();
+        $titleRecompute = static fn(string $id): string => "UPDATE media_titles SET added_at = {$date}
+            WHERE id = {$id} AND added_at IS NOT {$date};";
+        $fileRecompute = static fn(string $id): string => "DELETE FROM media_file_server_added_dates WHERE media_file_id = {$id};
+        INSERT INTO media_file_server_added_dates (media_file_id, added_at)
+        SELECT media_file_id, MIN(CAST(strftime('%s', remote_added_at) AS INTEGER)) FROM mediaserver_files
+         WHERE media_file_id = {$id} AND remote_added_at >= {$since}
+         GROUP BY media_file_id HAVING MIN(CAST(strftime('%s', remote_added_at) AS INTEGER)) IS NOT NULL;";
+        // The title of the item `$row` names, and its stored date.
+        $titleOf = static fn(string $row): string => "(SELECT media_title_id FROM media_items WHERE id = {$row}.media_item_id)";
+        $dateOf = static fn(string $row): string => "(SELECT mt.added_at FROM media_items mi JOIN media_titles mt ON mt.id = mi.media_title_id WHERE mi.id = {$row}.media_item_id)";
+        // A counted file at or before the date leaves, which can make the date later.
+        $mayLeave = static fn(string $row): string => self::countsTowardTitleDateSql($row) . " AND {$row}.media_item_id IS NOT NULL
+            AND {$row}.file_mtime <= IFNULL(" . $dateOf($row) . ", {$row}.file_mtime)";
+        // A counted file earlier than the date, or than no date, arrives, which can make it earlier.
+        $mayArrive = static fn(string $row): string => self::countsTowardTitleDateSql($row) . " AND {$row}.media_item_id IS NOT NULL
+            AND {$row}.file_mtime < IFNULL(" . $dateOf($row) . ", {$row}.file_mtime + 1)";
+
+        $statements = [
+            'CREATE INDEX IF NOT EXISTS idx_media_titles_added_at ON media_titles(added_at)',
+            'CREATE TABLE IF NOT EXISTS media_file_server_added_dates (
+                media_file_id INTEGER PRIMARY KEY,
+                added_at INTEGER NOT NULL,
+                FOREIGN KEY (media_file_id) REFERENCES media_files(id)
+            )',
+            'CREATE INDEX IF NOT EXISTS idx_media_file_server_added_dates_added_at ON media_file_server_added_dates(added_at)',
+            "CREATE TRIGGER IF NOT EXISTS mediaserver_files_added_inserted
+    AFTER INSERT ON mediaserver_files
+    WHEN NEW.remote_added_at >= {$since} AND strftime('%s', NEW.remote_added_at) IS NOT NULL
+    BEGIN
+        INSERT INTO media_file_server_added_dates (media_file_id, added_at)
+        VALUES (NEW.media_file_id, CAST(strftime('%s', NEW.remote_added_at) AS INTEGER))
+        ON CONFLICT(media_file_id) DO UPDATE SET added_at = MIN(added_at, excluded.added_at);
+    END",
+            "CREATE TRIGGER IF NOT EXISTS mediaserver_files_added_updated
+    AFTER UPDATE OF media_file_id, remote_added_at ON mediaserver_files
+    WHEN OLD.media_file_id IS NOT NEW.media_file_id OR OLD.remote_added_at IS NOT NEW.remote_added_at
+    BEGIN
+        " . $fileRecompute('OLD.media_file_id') . "
+        " . $fileRecompute('NEW.media_file_id') . "
+    END",
+            "CREATE TRIGGER IF NOT EXISTS mediaserver_files_added_deleted
+    AFTER DELETE ON mediaserver_files
+    WHEN OLD.remote_added_at >= {$since}
+    BEGIN
+        " . $fileRecompute('OLD.media_file_id') . "
+    END",
+            "CREATE TRIGGER IF NOT EXISTS media_files_title_added_inserted
+    AFTER INSERT ON media_files
+    WHEN " . $mayArrive('NEW') . "
+    BEGIN
+        " . $titleRecompute($titleOf('NEW')) . "
+    END",
+            "CREATE TRIGGER IF NOT EXISTS media_files_title_added_updated
+    AFTER UPDATE OF media_item_id, file_mtime, deleted_at, deleted_reason ON media_files
+    WHEN (OLD.media_item_id IS NOT NEW.media_item_id OR OLD.file_mtime IS NOT NEW.file_mtime
+          OR " . self::countsTowardTitleDateSql('OLD') . ' IS NOT ' . self::countsTowardTitleDateSql('NEW') . ')
+     AND ((' . $mayLeave('OLD') . ') OR (' . $mayArrive('NEW') . "))
+    BEGIN
+        UPDATE media_titles SET added_at = {$date}
+         WHERE id IN (" . $titleOf('OLD') . ', ' . $titleOf('NEW') . ") AND added_at IS NOT {$date};
+    END",
+            "CREATE TRIGGER IF NOT EXISTS media_files_title_added_deleted
+    AFTER DELETE ON media_files
+    WHEN " . $mayLeave('OLD') . "
+    BEGIN
+        " . $titleRecompute($titleOf('OLD')) . "
+    END",
+        ];
+        foreach (['mediamanager_titles', 'mediaserver_titles'] as $table) {
+            $statements[] = "CREATE TRIGGER IF NOT EXISTS {$table}_added_inserted
+    AFTER INSERT ON {$table}
+    WHEN NEW.remote_added_at >= {$since}
+    BEGIN
+        " . $titleRecompute('NEW.media_title_id') . "
+    END";
+            $statements[] = "CREATE TRIGGER IF NOT EXISTS {$table}_added_updated
+    AFTER UPDATE OF media_title_id, remote_added_at ON {$table}
+    WHEN OLD.media_title_id IS NOT NEW.media_title_id OR OLD.remote_added_at IS NOT NEW.remote_added_at
+    BEGIN
+        " . $titleRecompute('OLD.media_title_id') . "
+        " . $titleRecompute('NEW.media_title_id') . "
+    END";
+            $statements[] = "CREATE TRIGGER IF NOT EXISTS {$table}_added_deleted
+    AFTER DELETE ON {$table}
+    WHEN OLD.remote_added_at >= {$since}
+    BEGIN
+        " . $titleRecompute('OLD.media_title_id') . "
+    END";
+        }
+
+        return $statements;
+    }
+
+    /**
+     * The added date statements as `V150AddedDates` made them, which that released step still
+     * calls: the index, the side table, the media server file triggers, and title triggers that
+     * read the sources alone. {@see currentAddedDateStatements()} is the current set, and
+     * `V327TitleAddedDatesFromFiles` replaces these title triggers with its own.
      *
      * @return list<string>
      */
@@ -2879,6 +3036,13 @@ SQL;
 
         return $statements;
     }
+
+    /** The names of the triggers {@see currentAddedDateStatements()} creates that keep a title's date. */
+    public const array TITLE_ADDED_DATE_TRIGGERS = [
+        'media_files_title_added_inserted', 'media_files_title_added_updated', 'media_files_title_added_deleted',
+        'mediamanager_titles_added_inserted', 'mediamanager_titles_added_updated', 'mediamanager_titles_added_deleted',
+        'mediaserver_titles_added_inserted', 'mediaserver_titles_added_updated', 'mediaserver_titles_added_deleted',
+    ];
 
     /**
      * The `media_file_releases` side table and its indexes, public so a repository test builds

@@ -59,6 +59,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
     private const array READS_EVERY_CONNECTION = [
         'src/Config/Migration/LibraryMediaServersMigration.php' => [1, 'It moves an older config.json onto the libraries the stored media server rows name, whatever the connection is now.'],
         'src/Connections/Registry/ConnectionRepository.php' => [3, "It asks whether a connection holds rows, to tell that it answers as another server, which a connection that is off can be too."],
+        'src/Core/Database/Schema/CurrentSchema.php' => [1, "It stores the date a title joined the library from every connection's rows, because a trigger keeps it and cannot follow a connection being turned off, as the triggers before it did."],
         'src/Library/EpisodeGuard/ShownEpisodeRepository.php' => [6, 'Its reads tie each row to a row whose connection judged() keeps, built in another statement or on that row\'s own connection, as the name of the file a server plays for a row is, or serve the one connection their caller names.'],
         'src/Library/Identity/MediaIdentityRepository.php' => [2, self::IDENTITY],
         'src/Library/Identity/MediaTitleMovePairRepository.php' => [1, self::IDENTITY],

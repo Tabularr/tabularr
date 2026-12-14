@@ -949,6 +949,14 @@ Existing reasons: `missing`, `moved`, `renamed`, `changed`, `rolled_back`, `dupl
 `restored_from_missing`, `trashed`, `folder_trashed`, `processed`, `consumed`, `joined`,
 `media_manager_upgraded`, `upload_replaced`, `excluded`.
 
+A row soft-deleted as `processed`, `changed`, `renamed`, `moved`, `consumed`, `joined`,
+`media_manager_upgraded`, or `upload_replaced` is a file a newer version replaced, so the file
+stayed in the library. A title that no source dates takes the oldest modified time of its live
+files and of these rows, which `CurrentSchema::ADDED_DATE_SUCCEEDED_REASONS` lists, so a task
+that rewrites the title's only file leaves the title's date as it was. When a scan marks a task's
+original `missing` before the task records its replacement, `replaceProcessedFile()` gives the
+row the replacement's reason, because the file did not leave the library.
+
 ## What each cleanup path touches
 
 | Path                                                                 | `media_files`            | Tier-1 satellites (see below)   | Identity rows             | `media_item_id` link       |
