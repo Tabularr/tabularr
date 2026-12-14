@@ -59,6 +59,9 @@ class TaskHandler
      */
     public const string WATCHED_FILES_INPUT = TaskJob::WATCHED_FILES_OPTION;
 
+    /** The line on the Tasks page of a run that {@see launchNow()} brought forward, until the run writes its own. */
+    public const string BROUGHT_FORWARD_LINE = 'Starts now, because a change you made left work for it.';
+
     /** The answer to a launch whose files could not be read by their ids. */
     public const string FILES_UNREAD = 'The database did not answer, so the files could not be read. Nothing was changed.';
 
@@ -1089,6 +1092,34 @@ class TaskHandler
         } finally {
             $this->notBefore = null;
         }
+    }
+
+    /**
+     * Launches as {@see launch()} does, after it brings forward to now each run of the task that
+     * waits for a later start, such as the run Tabularr queues by itself for after the startup wait.
+     *
+     * A save, a restore, or a settings import that a person made calls it for the work the change
+     * left, because that person waits for no delay Tabularr chose for itself: the run that waited
+     * starts now and the launch joins it, or the launch queues a run of its own beside it when its
+     * options differ. Without it the launch would join the waiting run and start only when the
+     * wait ends.
+     *
+     * @param array<string, mixed> $input
+     * @return Result<mixed>
+     */
+    public function launchNow(array $input): Result
+    {
+        $woken = $this->taskQueueRepository
+            ->wakeWaitingRuns(Cast::toString($input['task_key'] ?? ''), DbClock::now(), self::BROUGHT_FORWARD_LINE)
+            ->log($this->resultHandler, __METHOD__);
+        $launched = $this->launch($input);
+        // A launch that joins a waiting run returns before it drains the queue, so the run brought
+        // forward is started here rather than at the background runner's next drain.
+        if ($woken->isSuccess() && $woken->getValue() > 0) {
+            $this->startWaitingRuns();
+        }
+
+        return $launched;
     }
 
     /**

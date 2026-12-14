@@ -23,7 +23,7 @@ final class RebuildFileAddedDatesLauncherTest extends TestCase
     public function testFilesWaitingForTheirDateQueueTheRun(): void
     {
         $handler = $this->createMock(TaskHandler::class);
-        $handler->expects(self::once())->method('launch')->with([
+        $handler->expects(self::once())->method('launchNow')->with([
             'task_key'       => TaskKeys::of(RebuildFileAddedDatesSystemTask::class),
             'target_paths'   => [],
             'trigger_source' => 'auto',
@@ -35,7 +35,7 @@ final class RebuildFileAddedDatesLauncherTest extends TestCase
     public function testNoFileWaitingQueuesNothing(): void
     {
         $handler = $this->createMock(TaskHandler::class);
-        $handler->expects(self::never())->method('launch');
+        $handler->expects(self::never())->method('launchNow');
 
         self::assertTrue((new RebuildFileAddedDatesLauncher(self::fileDates(Result::successWithBool(false)), $handler, new TaskRegistry()))->launchWhenOwed()->isNoOp());
     }
@@ -44,7 +44,7 @@ final class RebuildFileAddedDatesLauncherTest extends TestCase
     public function testAFailedReadReachesTheCallerAndQueuesNothing(): void
     {
         $handler = $this->createMock(TaskHandler::class);
-        $handler->expects(self::never())->method('launch');
+        $handler->expects(self::never())->method('launchNow');
         $failure = Result::databaseFailure('The record could not be read.')->withCategory('test');
 
         self::assertSame($failure, (new RebuildFileAddedDatesLauncher(self::fileDates($failure), $handler, new TaskRegistry()))->launchWhenOwed());

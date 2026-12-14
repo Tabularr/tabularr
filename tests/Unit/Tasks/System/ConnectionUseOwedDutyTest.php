@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -23,7 +24,8 @@ use Tests\Support\Clock\SettableMonotonicClock;
  * While a media server's files wait for their File Added date and no save queued the run, as after
  * an update or a stopped run, the duty starts Rebuild File Added Dates, and while a connection turned
  * on or off waits for its titles to be owed a merge, Rebuild Title Metadata with only the waiting
- * titles, each one run at a time, a while after its last run ended.
+ * titles, each one run at a time, a while after its last run ended, and a run it starts in the
+ * first minutes after startup waits for the end of the startup wait.
  */
 final class ConnectionUseOwedDutyTest extends TestCase
 {
@@ -31,6 +33,9 @@ final class ConnectionUseOwedDutyTest extends TestCase
 
     /** @var list<array<mixed>> */
     private array $launched = [];
+
+    /** @var list<int> The wait of each delayed launch, in seconds. */
+    private array $delays = [];
 
     private bool $owed = true;
 
@@ -107,6 +112,40 @@ final class ConnectionUseOwedDutyTest extends TestCase
         self::assertSame([self::dating()], array_column($this->launched, 'task_key'));
     }
 
+    /**
+     * Nothing Tabularr starts by itself runs in the first minutes after startup, so a run the duty
+     * starts then waits on its row until the startup wait ends, and one it starts afterwards does not.
+     */
+    public function testARunStartedRightAfterStartupWaitsForTheStartupWait(): void
+    {
+        $this->recorded = true;
+        $clock = new SettableMonotonicClock();
+
+        self::assertTrue($this->duty($clock, false)->tick()->isSuccess());
+        self::assertSame([self::dating(), self::merge()], array_column($this->launched, 'task_key'));
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS], $this->delays);
+
+        $this->launched = [];
+        $this->delays = [];
+        $later = $this->duty($clock, false);
+        $clock->advance(SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 100);
+        self::assertTrue($later->tick()->isSuccess());
+        self::assertSame([100, 100], $this->delays, 'A run started late in the wait waits only for the rest of it.');
+
+        $this->launched = [];
+        $this->delays = [];
+        $clock->advance(100);
+        self::assertTrue($this->duty($clock, false)->tick()->isSuccess(), 'A duty built now is a new startup.');
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS], $this->delays);
+
+        $this->launched = [];
+        $this->delays = [];
+        $clock->advance(SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS);
+        self::assertTrue($later->tick()->isSuccess());
+        self::assertCount(2, $this->launched);
+        self::assertSame([], $this->delays, 'A run started after the startup wait starts at once.');
+    }
+
     public function testOnceNoFileWaitsItStartsNothingAndLooksLessOften(): void
     {
         $clock = new SettableMonotonicClock();
@@ -128,7 +167,8 @@ final class ConnectionUseOwedDutyTest extends TestCase
         return (new TaskRegistry())->keyFor(RebuildTitleMetadataSystemTask::class);
     }
 
-    private function duty(SettableMonotonicClock $clock): ConnectionUseOwedDuty
+    /** A duty whose Background runner started now, with the clock moved past the startup wait unless `$afterStartupWait` is false. */
+    private function duty(SettableMonotonicClock $clock, bool $afterStartupWait = true): ConnectionUseOwedDuty
     {
         $files = self::createStub(FileAddedDatesOwed::class);
         $files->method('anyOwed')->willReturnCallback(fn(): Result => Result::successWithBool($this->owed));
@@ -140,10 +180,21 @@ final class ConnectionUseOwedDutyTest extends TestCase
 
             return Result::successWithInt(7);
         });
+        $handler->method('launchDelayed')->willReturnCallback(function (array $input, int $delay): Result {
+            $this->launched[] = $input;
+            $this->delays[] = $delay;
+
+            return Result::successWithInt(7);
+        });
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('countActiveByTaskKey')->willReturnCallback(fn(string $key): Result => Result::successWithInt($this->active[$key] ?? 0));
         $jobs->method('countFinishedWithinSeconds')->willReturnCallback(fn(string $key, int $seconds): Result => Result::successWithInt($seconds === ConnectionUseOwedDuty::REST_SECONDS ? $this->recent[$key] ?? 0 : 0));
 
-        return new ConnectionUseOwedDuty($files, $titles, $handler, new TaskRegistry(), $jobs, $clock, new ResultHandler(self::createStub(LoggerInterface::class)));
+        $duty = new ConnectionUseOwedDuty($files, $titles, $handler, new TaskRegistry(), $jobs, $clock, new ResultHandler(self::createStub(LoggerInterface::class)));
+        if ($afterStartupWait) {
+            $clock->advance(SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS);
+        }
+
+        return $duty;
     }
 }

@@ -55,7 +55,9 @@ All notable changes to this project are documented here. The format follows
   deleted, marked missing, or brought back, this system task gives each of its files the File Added
   date of the media servers still turned on. Tabularr starts it by itself, before Rebuild Title
   Metadata for the server's titles, and a run that stops goes on from where it stopped. You can also
-  start it from Run Task.
+  start it from Run Task. A run that Tabularr starts by itself in the first five minutes after it
+  starts waits until then, and the Tasks page shows when it starts, but turning a server on or off,
+  a restore, or a settings import starts that run at once.
 
 - **Connections — Edit Title Tags shows what changed each tag, and the title's History.** Each
   tag's tooltip says what changed it last and when, such as "Added by a change in Plex, Dec 12,

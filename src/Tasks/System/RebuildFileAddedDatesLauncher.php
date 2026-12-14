@@ -16,7 +16,9 @@ use App\Tasks\Execution\TaskRegistry;
  * The save bracket of the settings pages, a restore, and a settings import call it before they
  * queue Rebuild Title Metadata over the waiting titles, so the dating stands first in the queue.
  * The queue folds a repeat into the run already waiting, so a second toggle before the run starts
- * queues nothing more.
+ * queues nothing more. A person made the change, so the launch goes through
+ * {@see TaskHandler::launchNow()}, which starts at once a run that {@see ConnectionUseOwedDuty} queued
+ * for after the startup wait, rather than leave the files waiting until that wait ends.
  */
 class RebuildFileAddedDatesLauncher
 {
@@ -41,7 +43,7 @@ class RebuildFileAddedDatesLauncher
             return Result::noOp('No file is waiting for its File Added date.');
         }
 
-        return $this->taskHandler->launch([
+        return $this->taskHandler->launchNow([
             'task_key'       => $this->taskRegistry->keyFor(RebuildFileAddedDatesSystemTask::class),
             'target_paths'   => [],
             'trigger_source' => 'auto',
