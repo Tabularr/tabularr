@@ -9,16 +9,19 @@ use App\Backup\PreUpdateBackupCompression;
 use App\Backup\PreUpdateCompressionOutcome;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Core\Background\RunnerStartupWait;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\GzipFile;
 use App\Core\Utils\ResultHandler;
+use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\System\CompressUpdateBackupsLauncher;
 use App\Tasks\System\CompressUpdateBackupsSystemTask;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -230,7 +233,8 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
     }
 
     /**
-     * The launches the launcher asks of the task handler in one call, each delayed by the startup wait.
+     * The launches the launcher asks of the task handler in one call, each delayed by the whole startup
+     * wait, because bin/migrate.php queues the run before it starts the runner the wait counts from.
      *
      * @return list<array<mixed>>
      */
@@ -252,7 +256,9 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
                 return Result::successWithArray(['job_id' => 7]);
             },
         );
-        $launcher = new CompressUpdateBackupsLauncher($this->compression(), $this->config(), $handler, new TaskRegistry(), new ResultHandler(self::createStub(LoggerInterface::class)));
+        $runnerStart = new RunnerStartupWait($this->createTemporaryDirectory('runner-start') . '/' . RunnerStartupWait::FILE_NAME, 'this-launch', static fn(): int => time());
+        $afterStartup = new AfterStartupLauncher($runnerStart, $handler, self::createStub(TaskQueueRepository::class));
+        $launcher = new CompressUpdateBackupsLauncher($this->compression(), $this->config(), $afterStartup, new TaskRegistry(), new ResultHandler(self::createStub(LoggerInterface::class)));
         $queued = $launcher->queueAfterUpdate();
         self::assertTrue($queued->isSuccess(), $queued->getMessage());
         self::assertSame($this->launched !== [], $queued->getValue());

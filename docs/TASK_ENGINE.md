@@ -1438,8 +1438,9 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 | `ScriptTaskWatchDuty` | The check of a changed script | No, it switches off a script whose file changed |
 
 The other duties start no task. Compress Update Backups, which `bin/migrate.php` queues after an
-update before the runner starts, waits the same five minutes through `launchDelayed()`, and Clean
-Up After Media Manager Upgrades, which a webhook queues at any hour, does not wait.
+update, launches through `AfterStartupLauncher` too, so it waits for the end of the same wait, or
+the whole wait when the runner has not started yet. Clean Up After Media Manager Upgrades, which a
+webhook queues at any hour, does not wait.
 
 A person is never held by the wait. A person's Run Task queues a run of its own beside a run that
 waits, as "A launch is never dropped" says, and a job a person queued before a restart starts as
