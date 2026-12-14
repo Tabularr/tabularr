@@ -113,6 +113,7 @@ final class JellyfinFamilyRemoteTagGatewayTest extends TestCase
 
         $holds = (new JellyfinFamilyRemoteTagGateway($api))->readBackTags(self::target('emby'), [new RemoteTagIdentity('Road Trip', 'Road Trip'), new RemoteTagIdentity('Kids', 'Kids')], $items);
 
+        self::assertTrue($holds->isSuccess(), $holds->getMessage());
         self::assertSame(['Road Trip' => ['a' => true, 'b' => false], 'Kids' => ['a' => true, 'b' => true]], $holds->getValue());
         self::assertSame([['a', 'b']], $asked);
     }

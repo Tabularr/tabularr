@@ -191,8 +191,12 @@ final class TitleTagSatelliteMirror
         $changed = 0;
         foreach ($rows->getValue() as $row) {
             $remoteId = RowCast::string($row['remote_id'] ?? null);
-            $decoded = json_decode(RowCast::string($row['labels_json'] ?? null), true);
-            $current = is_array($decoded) ? array_values(array_map(static fn(mixed $value): string => is_scalar($value) ? (string) $value : '', $decoded)) : [];
+            // A row whose labels are not a JSON list is left as it is, rather than read as holding none.
+            $decoded = Json::decodeValue(RowCast::string($row['labels_json'] ?? null), $error);
+            if ($error !== null || !is_array($decoded)) {
+                continue;
+            }
+            $current = array_values(array_map(static fn(mixed $value): string => is_scalar($value) ? (string) $value : '', $decoded));
             $next = $current;
             foreach ($labels as $label) {
                 if (!array_key_exists($remoteId, $label['holds'])) {

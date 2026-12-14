@@ -367,7 +367,7 @@ final class TitleTagSenderTest extends TitleTagStorageTest
      */
     public function testTheFirstReadAsksEachLinkOnceForEachLibrarySection(): void
     {
-        $this->plexWithUnreadTitles(['1' => range(100, 399), '2' => range(400, 699)]);
+        $this->plexWithUnreadTitles([[1, range(100, 399)], [2, range(400, 699)]]);
         $this->exec("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at) VALUES (4, 'bidirectional', 2, 'Teens', 'Teens', 2, '2026-01-01', '2026-01-01')");
         $this->gateway->readBackHolds = array_fill_keys(array_map(static fn(int $id): string => 'rk-' . $id, range(100, 699)), false);
         $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
@@ -384,7 +384,7 @@ final class TitleTagSenderTest extends TitleTagStorageTest
      */
     public function testTheFirstReadStopsBetweenSectionsAndTheNextRunReadsTheRest(): void
     {
-        $this->plexWithUnreadTitles(['1' => [100, 101], '2' => [200, 201]]);
+        $this->plexWithUnreadTitles([[1, [100, 101]], [2, [200, 201]]]);
         $this->gateway->readBackHolds = ['rk-100' => false, 'rk-101' => false, 'rk-200' => false, 'rk-201' => false];
         $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
 
@@ -409,7 +409,7 @@ final class TitleTagSenderTest extends TitleTagStorageTest
      */
     public function testAPlexLinkKeyedByALabelNumberSendsAndReadsTheLabelsName(): void
     {
-        $this->plexWithUnreadTitles(['1' => [100]]);
+        $this->plexWithUnreadTitles([[1, [100]]]);
         $this->exec("UPDATE tag_mappings SET remote_key = '77' WHERE id = 3");
         $this->exec("INSERT INTO mediaserver_labels (connection_id, service, remote_tag_id, name) VALUES (2, 'plex', '77', 'Kids')");
         $this->gateway->readBackHolds = ['rk-100' => true];
@@ -422,20 +422,22 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         $this->gateway->ensured = [];
         self::assertSucceeded($sender->drainAll());
         self::assertSame([['Kids', 'Kids']], array_values(array_filter($this->gateway->ensured, static fn(array $call): bool => $call[0] !== '1' && $call[0] !== '2')));
-        self::assertSame(['remove', 'Kids'], [$this->gateway->applied[array_key_last($this->gateway->applied)]['operation'], $this->gateway->applied[array_key_last($this->gateway->applied)]['tag']]);
+        $last = end($this->gateway->applied);
+        self::assertNotFalse($last);
+        self::assertSame(['remove', 'Kids'], [$last['operation'], $last['tag']]);
     }
 
     /**
      * A Plex connection with link 3 for tag 1 keyed by the label Kids, and one unread item for each
      * title named, in the library section it is listed under.
      *
-     * @param array<string, list<int>> $titlesBySection
+     * @param list<array{int, list<int>}> $titlesBySection each library section and its titles
      */
     private function plexWithUnreadTitles(array $titlesBySection): void
     {
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (2, 'plex', 'Plex', 'plex')");
         $this->exec("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at) VALUES (3, 'bidirectional', 2, 'Kids', 'Kids', 1, '2026-01-01', '2026-01-01')");
-        foreach ($titlesBySection as $section => $titleIds) {
+        foreach ($titlesBySection as [$section, $titleIds]) {
             foreach ($titleIds as $id) {
                 $this->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
                     VALUES ({$id}, 'Title {$id}', 'title {$id}', '/media/{$id}', 'movie', '2026-01-01', '2026-01-01')");

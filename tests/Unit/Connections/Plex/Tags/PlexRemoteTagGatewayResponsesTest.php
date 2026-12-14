@@ -174,6 +174,7 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
 
         $result = self::gateway($fixture)->readBackTags(self::target(), [new RemoteTagIdentity('kids', 'kids'), new RemoteTagIdentity('79', '79')], $items);
 
+        self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(['kids' => ['10' => true, '11' => false], '79' => ['10' => false, '11' => true]], $result->getValue());
         self::assertSame(
             ['https://fixture.invalid/library/tags?type=11',
