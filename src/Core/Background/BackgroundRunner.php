@@ -49,10 +49,12 @@ use Throwable;
  *
  * Exactly one runner runs at a time, enforced by the leader lease, and a process that loses
  * the lease exits. Its lifetime is bounded: it spawns a successor and exits when memory or
- * uptime crosses a cap, so no leak survives a generation. Queue resume and the web tier's
- * idle-memory release ride the scheduling duty's tick, in {@see \App\Scheduling\SchedulingDuty},
- * and the runner gives its own memory back through the last duty of a pass,
- * {@see \App\Scheduling\RunnerMemoryReleaseDuty}, once it has been idle.
+ * uptime crosses a cap, so no leak survives a generation, and when a duty asks for it through
+ * {@see DutyThatRecyclesTheRunner}. Queue resume and the web tier's idle-memory release ride the
+ * scheduling duty's tick, in {@see \App\Scheduling\SchedulingDuty}, and the runner gives its own
+ * memory back through the last duty of a pass, {@see \App\Scheduling\RunnerMemoryReleaseDuty},
+ * once it has been idle, which asks for the recycle when the runner holds noticeably more than
+ * when it started.
  *
  * A duty runs only while this runner provably holds the lease. Before each duty the host
  * checks the runtime attachment, and renews the lease after a replacement or once
@@ -379,6 +381,30 @@ class BackgroundRunner
         if (($this->now() - $startedAt) >= self::MAX_UPTIME_SECONDS) {
             $this->logger->verbose('Uptime cap reached — recycling.', LogCategory::forClass(self::class));
             return $this->recycle($token);
+        }
+        $asked = $this->recycleAskedByADuty();
+        if ($asked !== null) {
+            $this->logger->verbose(sprintf('%s — recycling.', $asked), LogCategory::forClass(self::class));
+            return $this->recycle($token);
+        }
+
+        return null;
+    }
+
+    /**
+     * The reason the first duty that asks gives for a recycle after this pass, or null when none
+     * asks. A pass held back before the end ran none of the later duties, so a duty asks only in
+     * a pass that ran it.
+     */
+    private function recycleAskedByADuty(): ?string
+    {
+        foreach ($this->duties as $duty) {
+            if ($duty instanceof DutyThatRecyclesTheRunner) {
+                $reason = $duty->recycleReason();
+                if ($reason !== null) {
+                    return $reason;
+                }
+            }
         }
 
         return null;

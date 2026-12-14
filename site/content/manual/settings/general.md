@@ -111,8 +111,8 @@ Every setting here is advanced.
 | Setting | What it does |
 |---|---|
 | {setting:general.memory_breakdown} | The memory panel in the top bar lists how much memory each part of Tabularr uses. It asks the server each time the panel opens, so it starts off. Off until you turn it on. |
-| {setting:memory.auto_release_enabled} | Each web worker restarts after Tabularr has been idle for the time below, and the background runner lets go of the library data it cached once it has gone that long without a task or other work, which gives that memory back to the system. A page that loads during the restart is answered, and nothing you set is lost. The first page after that is slower while the caches fill again. On unless you turn it off. |
-| {setting:memory.auto_release_idle_minutes} | How long Tabularr waits with no page loads or actions before the web workers restart and give their memory back, and with no task or other work before the background runner lets go of its cache, from 5 to 480 minutes. |
+| {setting:memory.auto_release_enabled} | Once nobody has loaded a page or taken an action in Tabularr for the time below, each web worker restarts, and the background runner, as soon as no task runs, lets go of the library data it cached and restarts too when it holds much more memory than when it started, which gives that memory back to the system. A page that loads during a restart is answered, a task that waits in the queue still runs once, and nothing you set is lost. The first page after that is slower while the caches fill again. On unless you turn it off. |
+| {setting:memory.auto_release_idle_minutes} | How long Tabularr waits with no page loads or actions before the web workers restart and the background runner gives its memory back, from 5 to 480 minutes. The background runner also waits until no task runs. |
 
 ## Web Server
 
