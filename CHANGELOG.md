@@ -27,13 +27,15 @@ All notable changes to this project are documented here. The format follows
   undetermined, so a Subtitle Languages to Clean list of your own that holds `und` but not `enm` no
   longer cleans them: add `enm` to such a list to keep cleaning them.
 
-- **Connections — The first tag sync after the update sends each connection the tags it missed.**
-  The update keeps every title's tags as they are, and the first read of each connection changes
-  no title. The first Sync Title Tags after the update reads each tag linked to Plex, Jellyfin, or
-  Emby on every title there. From then on Tabularr knows which tags each connection holds, so the
-  next sync sends a linked connection each tag that is on here and that it does not hold, and takes
-  off each tag that is off here and that it still holds. On a large library this is a few dozen
-  tags.
+- **Connections — After the update, the tags in Tabularr decide the tags of each linked connection.**
+  The update keeps every title's tags as they are. The first Sync Title Tags after it reads every
+  tag linked to Plex, Jellyfin, or Emby on every title there, which takes a minute or two on a
+  library of 50,000 titles, and then gives each linked connection the tags each title has here,
+  unless its link only pulls: a tag the connection lacks is added there, and a tag it holds that
+  the title does not have here is taken off there. On a large library this is a few dozen tags. A tag you add or remove in a
+  connection reaches Tabularr only through a sync, so if you changed tags in a connection since it
+  last synced, run Get Latest from Plex, Jellyfin, or Emby for a media server, and then Sync Title
+  Tags, before you update.
 - **Connections — Unlinking a connection tag and deleting a rule leave the titles their tags.**
   Before the update, unlinking took off the tags the link had brought in, and deleting an Auto
   Tagging rule took off the tags it had given. Now the titles keep them, so remove the tag from
@@ -42,9 +44,10 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - **Connections — Edit Title Tags shows what changed each tag, and the title's History.** Each
-  tag's tooltip says what changed it last and when, such as "Added in Plex, Dec 12, 2026", and the
-  History section of Edit Title Tags lists the title's tag changes, newest first, with who made
-  each one. This library lists every tag that is on for the title, and you can remove any of them.
+  tag's tooltip says what changed it last and when, such as "Added by a change in Plex, Dec 12,
+  2026", and the History section of Edit Title Tags lists the title's tag changes, newest first,
+  each saying what changed, where, and by whom, such as "The tag “4K” was removed by you in
+  Tabularr." This library lists every tag that is on for the title, and you can remove any of them.
 
 - **Tasks — Edit Options in a dry run's Task Monitor.** When a dry run's list is not what you
   wanted, Edit Options… opens Run Task on the same task, with the dry run's options, files, and

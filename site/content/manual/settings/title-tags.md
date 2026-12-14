@@ -69,7 +69,7 @@ In a window narrower than 960 pixels, a button showing the open view replaces th
 
 *Edit Title Tags* opens from *Title Tags…* under *Edit* in the title commands of the [media panel](/manual/media-table/the-detail-panel), and changes the tags of the whole title in any view. The dialog lists the tags set here first, then a section for each connection that has the title, named after that connection.
 
-A tag is either on or off for a title, whoever turned it on, so you can remove any tag in the list. Each tag's tooltip says what changed it last and when, such as "Added in Plex, Dec 12, 2026" or "Added by the rule 4K". The *History* section at the bottom of the dialog lists the title's tag changes, newest first, with who made each one.
+A tag is either on or off for a title, whoever turned it on, so you can remove any tag in the list. Each tag's tooltip says what changed it last and when, such as "Added by a change in Plex, Dec 12, 2026" or "Added by the Auto Tagging rule “4K”". The *History* section at the bottom of the dialog lists the title's tag changes, newest first, and each line says what changed, where, and by whom, such as "The tag “4K” was removed by you in Tabularr."
 
 *Save Tags* writes the changes to those connections in one go, whatever the connection's sync settings say. Until then, a removed tag is shown with a dashed edge, and *Cancel* throws away all the pending changes.
 
@@ -150,7 +150,7 @@ A warning mark sits beside the connection tag on the tag's row, and {page:Settin
 | Button | What it does |
 |---|---|
 | *Keep New Name* | Keeps the link under the linked connection's new name. Use it when you renamed the tag there. It isn't offered when the linked connection has no tag with that number. |
-| *Link Another Tag* | Links another connection tag in its place. The titles the old link pulled in lose the tag unless the new link pulls them too. |
+| *Link Another Tag* | Links another connection tag in its place, and every title keeps the tag. |
 
 *Unlink from* still works on a stopped link, and it never offers to remove the tag from the linked connection's titles, because that number now belongs to another tag or to none. Renaming the tag here never stops a link, and the links of Plex, Jellyfin, and Emby follow the tag's name there. A link that comes in from *Import Configuration* keeps the name the file gives it, so it stops in the same way when the linked connection names that number otherwise.
 

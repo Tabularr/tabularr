@@ -10,9 +10,11 @@ use App\Library\TitleTags\State\TitleTagSourceKind;
 use App\Web\Query\TitleTagHistoryEntry;
 
 /**
- * Says who changed a tag on a title and when, for the tooltip of each tag and the History section
- * of Edit Title Tags: "Added by the rule 4K, Dec 12, 2026", "Removed in Lab Plex, Dec 14, 2026".
- * The date follows the date format of Settings.
+ * Says what changed a tag on a title, where, and by whom, for the tooltip of each tag and the
+ * History section of Edit Title Tags: the tooltip "Added by the Auto Tagging rule “4K”, Dec 12,
+ * 2026", and the History line "The tag “4K” was removed by a change in Lab Plex." A change read
+ * from a connection was made there by a person or a program Tabularr does not know, so the line
+ * names the connection. The date follows the date format of Settings.
  */
 final readonly class TitleTagChangeText
 {
@@ -24,17 +26,17 @@ final readonly class TitleTagChangeText
         return 'Added ' . self::who($tag->sourceKind, $tag->sourceName, $tag->viaName) . ', ' . $this->day($tag->changedAt);
     }
 
-    /** One line of the History section, such as "4K removed in Lab Plex". */
+    /** One line of the History section, such as "The tag “4K” was removed by a change in Lab Plex." */
     public function historyLine(TitleTagHistoryEntry $entry): string
     {
-        $line = $entry->tagLabel . ($entry->added ? ' added ' : ' removed ') . self::who($entry->sourceKind, $entry->sourceName, $entry->viaName) . '.';
+        $line = 'The tag “' . $entry->tagLabel . '” was ' . ($entry->added ? 'added ' : 'removed ') . self::who($entry->sourceKind, $entry->sourceName, $entry->viaName) . '.';
         if ($entry->conflictWith === null) {
             return $line;
         }
 
         return $line . ($entry->added
-            ? ' It was removed elsewhere between the same two syncs, and an addition wins.'
-            : ' It was added elsewhere between the same two syncs, and an addition wins, so the tag stayed.');
+            ? ' Another change removed it between the same two syncs, and an addition wins.'
+            : ' Another change added it between the same two syncs, and an addition wins, so the tag stayed.');
     }
 
     /** The date of a change, in the date format of Settings. */
@@ -43,13 +45,14 @@ final readonly class TitleTagChangeText
         return $this->dates->day($this->dates->localDate($at));
     }
 
+    /** Who made a change and where, after "added" or "removed". */
     private static function who(TitleTagSourceKind $kind, string $sourceName, string $viaName): string
     {
         return match ($kind) {
-            TitleTagSourceKind::Person => $viaName !== '' ? 'here in the ' . $viaName . ' section' : 'here',
-            TitleTagSourceKind::Connection => 'in ' . ($sourceName !== '' ? $sourceName : 'a connection that was deleted'),
-            TitleTagSourceKind::Rule => $sourceName !== '' ? 'by the rule ' . $sourceName : 'by a rule that was deleted',
-            TitleTagSourceKind::Tabularr => 'by Tabularr',
+            TitleTagSourceKind::Person => $viaName !== '' ? 'by you in the ' . $viaName . ' section of Edit Title Tags' : 'by you in Tabularr',
+            TitleTagSourceKind::Connection => 'by a change in ' . ($sourceName !== '' ? $sourceName : 'a connection that was deleted since'),
+            TitleTagSourceKind::Rule => $sourceName !== '' ? 'by the Auto Tagging rule “' . $sourceName . '”' : 'by an Auto Tagging rule that was deleted since',
+            TitleTagSourceKind::Tabularr => 'by Tabularr when it merged two tags or two titles',
         };
     }
 }

@@ -42,9 +42,10 @@ exclusions a removal makes, and the sends each link then owes, in one transactio
 `TitleTagReads` records what a connection holds, and `TitleTagSends` owns the sends. A guard test,
 `TitleTagStateWritersTest`, keeps every other class from writing those tables.
 
-The detail panel's tooltip of each tag names its last change, such as "Added by the rule 4K" or
-"Added in Lab Plex" with its date, and the History section of Edit Title Tags lists the title's
-tag changes, newest first.
+The detail panel's tooltip of each tag names its last change, such as "Added by the Auto Tagging
+rule “4K”" or "Added by a change in Lab Plex" with its date, and the History section of Edit Title
+Tags lists the title's tag changes, newest first, each as what changed, where, and by whom, such
+as "The tag “4K” was removed by you in Tabularr." (`TitleTagChangeText`).
 
 ### A read
 

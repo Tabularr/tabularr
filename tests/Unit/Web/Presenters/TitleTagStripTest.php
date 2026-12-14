@@ -93,8 +93,43 @@ final class TitleTagStripTest extends TestCase
 
         $html = $this->strip->response(7, false, true)->getBody();
 
-        self::assertStringContainsString('Added in Lab Plex, ', $html);
-        self::assertMatchesRegularExpression('/<summary>History<\/summary>.*Anime removed here\..*Kids added in Lab Plex\./s', $html);
+        self::assertStringContainsString('Added by a change in Lab Plex, ', $html);
+        self::assertMatchesRegularExpression('/<summary>History<\/summary>.*The tag “Anime” was removed by you in Tabularr\..*The tag “Kids” was added by a change in Lab Plex\./s', $html);
+    }
+
+    /**
+     * Each History line says what changed, where, and by whom, for every kind of source: a person
+     * in Tabularr or in a connection's section of Edit Title Tags, a connection, a rule, and
+     * Tabularr's own merges, and names a rule or connection that was deleted as such.
+     */
+    public function testEachHistoryLineSaysWhatChangedWhereAndByWhom(): void
+    {
+        $text = new \App\Web\Presenters\TitleTagChangeText(new \App\Core\Utils\DateFormatter());
+        $line = static fn(bool $added, \App\Library\TitleTags\State\TitleTagSourceKind $kind, string $source = '', string $via = '', ?int $conflict = null): string
+            => $text->historyLine(new \App\Web\Query\TitleTagHistoryEntry('Dont Auto Search', $added, $kind, $source, $via, $conflict, '2026-12-14 10:00:00'));
+        $kind = \App\Library\TitleTags\State\TitleTagSourceKind::class;
+
+        self::assertSame([
+            'The tag “Dont Auto Search” was removed by you in Tabularr.',
+            'The tag “Dont Auto Search” was added by you in the Lab Plex section of Edit Title Tags.',
+            'The tag “Dont Auto Search” was removed by a change in Lab Plex.',
+            'The tag “Dont Auto Search” was removed by a change in a connection that was deleted since.',
+            'The tag “Dont Auto Search” was added by the Auto Tagging rule “Anime”.',
+            'The tag “Dont Auto Search” was removed by an Auto Tagging rule that was deleted since.',
+            'The tag “Dont Auto Search” was added by Tabularr when it merged two tags or two titles.',
+            'The tag “Dont Auto Search” was added by a change in Lab Plex. Another change removed it between the same two syncs, and an addition wins.',
+            'The tag “Dont Auto Search” was removed by you in Tabularr. Another change added it between the same two syncs, and an addition wins, so the tag stayed.',
+        ], [
+            $line(false, $kind::Person),
+            $line(true, $kind::Person, '', 'Lab Plex'),
+            $line(false, $kind::Connection, 'Lab Plex'),
+            $line(false, $kind::Connection),
+            $line(true, $kind::Rule, 'Anime'),
+            $line(false, $kind::Rule),
+            $line(true, $kind::Tabularr),
+            $line(true, $kind::Connection, 'Lab Plex', '', 4),
+            $line(false, $kind::Person, '', '', 4),
+        ]);
     }
 
     public function testTheLaneCarriesTheChipsOnTheRootALiveUpdateFinds(): void
