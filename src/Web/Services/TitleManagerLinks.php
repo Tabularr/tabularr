@@ -48,6 +48,7 @@ final class TitleManagerLinks
             return Result::successWithArray([]);
         }
         $in = SqlFragment::inList('mt.id', $titleIds, new SqlPlaceholderAllocator('manager_link'));
+        /* sql-identifier: the winning row builder gives static SQL over the literal alias mt */
         $rows = $this->runner->fetchAll(
             'SELECT mt.id AS title_id, mmt.connection_id, mmt.slug, mmt.musicbrainz_release_group_id
                FROM media_titles mt
