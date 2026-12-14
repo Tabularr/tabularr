@@ -289,7 +289,7 @@ class TitleMerge
             if (!is_array($move) || count($move) !== 3 || !is_array($move[2])) {
                 continue;
             }
-            $back = $this->merges->moveFilesBack(array_values(array_map(RowCast::int(...), $move[2])), RowCast::int($move[0]), RowCast::int($move[1]));
+            $back = $this->merges->moveFilesBack(array_values(array_map(RowCast::int(...), $move[2])), RowCast::int($move[0]));
             if ($back->isFailure()) {
                 return $back;
             }

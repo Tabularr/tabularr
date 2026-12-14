@@ -429,12 +429,15 @@ class TitleMergeRepository
     }
 
     /**
-     * Puts file rows back on the item they left, while they are still on the item they went to.
+     * Puts the file rows a merge moved back on the item they left, wherever they are now. The
+     * rows are the merged title's own history, and the only thing that moves them on is a later
+     * merge of the title they went to, so the first merge's Split Apart takes them from the third
+     * title too.
      *
      * @param list<int> $fileIds
      * @return Result<int>
      */
-    public function moveFilesBack(array $fileIds, int $fromItemId, int $toItemId): Result
+    public function moveFilesBack(array $fileIds, int $fromItemId): Result
     {
         $ids = Json::encodeValue(array_values($fileIds));
         if ($fileIds === [] || $ids === null) {
@@ -442,8 +445,8 @@ class TitleMergeRepository
         }
 
         return $this->runner->execute(
-            'UPDATE media_files SET media_item_id = :back WHERE id IN (SELECT value FROM json_each(:ids)) AND media_item_id = :now_on',
-            [':ids' => [$ids, SQLITE3_TEXT], ':back' => [$fromItemId, SQLITE3_INTEGER], ':now_on' => [$toItemId, SQLITE3_INTEGER]],
+            'UPDATE media_files SET media_item_id = :back WHERE id IN (SELECT value FROM json_each(:ids)) AND media_item_id <> :back',
+            [':ids' => [$ids, SQLITE3_TEXT], ':back' => [$fromItemId, SQLITE3_INTEGER]],
             'moveMergedFilesBack',
             LogCategory::forClass(self::class),
         );

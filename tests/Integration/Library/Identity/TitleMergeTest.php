@@ -176,6 +176,61 @@ final class TitleMergeTest extends TestCase
         self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
     }
 
+    /** A share that is away can leave its mount folder open and empty, which says nothing, so nothing merges. */
+    public function testAnEmptyFolderAboveMergesNothing(): void
+    {
+        mkdir($this->tempDir . '/mount/Series', 0777, true);
+        $away = $this->tempDir . '/mount/Series/Lab Show (2020)';
+        [$old, $oldFiles] = $this->series($away, [1], live: false);
+        $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
+
+        self::assertSame([], self::assertSucceeded($this->merges()->settle($oldFiles, [], self::NOW)));
+        self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+    }
+
+    /**
+     * A merged title keeps its gone folder, so the folder rule must not count it: when the kept
+     * title's folder moves on, it is the only title of that folder name left, and keeps its id.
+     */
+    public function testTheFolderRuleLeavesAMergedTitleOut(): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1], live: false);
+        [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
+        self::assertSucceeded($this->merges()->settle($oldFiles, [], self::NOW));
+
+        $elsewhere = $this->tempDir . '/lib/Series/ANIME-SUB/Lab Show (2020)';
+        // A sync that still finds the old folder in a second Sonarr gives the merged title a row again.
+        $this->db()->exec("INSERT INTO connections (id, config_key, name, type) VALUES (2, 'sonarr-2', 'Sonarr 4K', 'sonarr')");
+        $this->db()->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at) VALUES ($old, 2, 'sonarr', '8', '" . self::NOW . "', '" . self::NOW . "')");
+
+        self::assertSame([$new], array_keys(self::assertSucceeded($this->identity()->findTitlesInFolderOfSameName($elsewhere, 'series', 424242, null))));
+        self::assertSame([$new], array_keys(self::assertSucceeded($this->identity()->findHeldTitlesWithId($elsewhere, 'series', 424242, null, 5))));
+        self::assertSame([$new], array_keys(self::assertSucceeded($this->identity()->findHeldTitlesInFoldersNamed(['Lab Show (2020)'], 'series'))));
+    }
+
+    /**
+     * A title that moved twice is merged twice, and splitting the first merge still gives its
+     * files back, although the second merge took them on to the third title.
+     */
+    public function testSplittingTheFirstOfTwoMergesGivesItsFilesBack(): void
+    {
+        $third = $this->tempDir . '/lib/Series/ANIME-SUB/Lab Show (2020)';
+        mkdir($third, 0777, true);
+        [$first, $firstFiles] = $this->series($this->old, [1], live: false, foundAt: self::MONTH_AGO);
+        [$second, $secondFiles] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
+        $firstItem = $this->itemsOf($first)[1];
+        self::assertSucceeded($this->merges()->settle($firstFiles, [], self::NOW));
+        self::assertSame($second, $this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $first"));
+        $this->db()->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "', deleted_reason = 'missing' WHERE id = {$secondFiles[0]}");
+        [$third] = $this->series($third, [1], live: true, foundAt: self::NOW);
+        self::assertSucceeded($this->merges()->settle([$secondFiles[0]], [], self::NOW));
+        self::assertSame($third, $this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $second"));
+
+        self::assertSucceeded($this->merge()->split($first, TitleChangeCause::person(), true, self::NOW));
+
+        self::assertSame([$firstItem], array_map('intval', $this->column("SELECT media_item_id FROM media_files WHERE id = {$firstFiles[0]}")));
+    }
+
     /** A pair a person kept apart is never merged. */
     public function testTitlesKeptApartNeverMerge(): void
     {
