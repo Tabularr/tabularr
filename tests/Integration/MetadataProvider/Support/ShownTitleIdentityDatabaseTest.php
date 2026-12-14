@@ -6,8 +6,8 @@ namespace Tests\Integration\MetadataProvider\Support;
 
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
-use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\Cast;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MetadataProvider\Support\ShownTitleIdentity;
