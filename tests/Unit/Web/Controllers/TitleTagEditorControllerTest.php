@@ -16,7 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\Sync\TagLinkService;
 use App\Library\TitleTags\Sync\TagReviewService;
 use App\Library\TitleTags\Sync\TagSkipRepository;
@@ -69,7 +69,7 @@ final class TitleTagEditorControllerTest extends TestCase
         $fixture = TagSyncFixture::create($main, $logger, $factory, $transaction, $config);
         $groupRepository = new TagGroupRepository($main, $logger, $factory);
         $skips = new TagSkipRepository($main, $logger, $factory);
-        $owedPushes = new TitleTagOwedPushRepository($main, $logger, $factory);
+        $owedPushes = new TitleTagSends($main, $logger, $factory);
         $csrf = self::createStub(CsrfService::class);
         $csrf->method('ensureSessionToken')->willReturn('token');
         $publisher = self::createStub(MercurePublisher::class);
@@ -632,7 +632,7 @@ final class TitleTagEditorControllerTest extends TestCase
     {
         $this->exec('DELETE FROM mediamanager_tags WHERE connection_id = 1');
         $this->exec("INSERT INTO mediamanager_empty_tag_catalogs (connection_id, answers, answered_at) VALUES (1, 2, '2026-11-30 00:00:00')");
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, attempts, last_error, available_at, created_at, updated_at) VALUES
+        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, attempts, last_error, available_at, created_at, updated_at) VALUES
             (30, 10, 'add', 0, 'held', '2026-11-30 00:00:00', '2026-11-30 00:00:00', '2026-11-30 00:00:00'),
             (30, 11, 'add', 0, 'held', '2026-11-30 00:00:00', '2026-11-30 00:00:00', '2026-11-30 00:00:00')");
 
@@ -652,7 +652,7 @@ final class TitleTagEditorControllerTest extends TestCase
      */
     public function testALinkWhoseChangesWaitSaysWhatTheLastTrySaid(): void
     {
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, attempts, last_error, available_at, created_at, updated_at) VALUES
+        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, attempts, last_error, available_at, created_at, updated_at) VALUES
             (30, 10, 'add', 1, 'Tag 7 no longer exists on Sonarr A. Point the mapping at a tag that does.', '2026-11-30 00:00:00', '2026-11-30 00:00:00', '2026-11-30 00:00:00'),
             (30, 11, 'add', 0, NULL, '2026-11-30 00:00:00', '2026-11-30 00:00:00', '2026-11-30 00:00:00')");
 

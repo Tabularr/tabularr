@@ -189,7 +189,7 @@ final class TitleTagSends
               WHERE t.tag_id IN (SELECT m.tag_id FROM tag_mappings m WHERE m.enabled = 1' . $scope . ')
              UNION
              SELECT r.media_title_id, m.tag_id FROM tag_mapping_titles r JOIN tag_mappings m ON m.id = r.mapping_id
-              WHERE (r.confirmed = 1 OR r.send_state IS NOT NULL)' . $scope,
+              WHERE (r.confirmed IN (1, 2) OR r.send_state IS NOT NULL)' . $scope,
             $bindings,
             'load every pair to compare',
             LogCategory::forClass(self::class),
@@ -544,7 +544,7 @@ final class TitleTagSends
 
         return $this->runner->execute(
             "INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, confirmed_at, send_operation, send_state, attempts, available_at)
-             SELECT :mapping_id, value, 1, NULL, 'remove', 'waiting', 0, :now FROM json_each(:titles)
+             SELECT :mapping_id, value, 1, NULL, 'remove', 'waiting', 0, :now FROM json_each(:titles) WHERE true
              ON CONFLICT (mapping_id, media_title_id) DO UPDATE SET
                  send_operation = 'remove', send_state = 'waiting', attempts = 0, last_error = NULL,
                  available_at = excluded.available_at, sent_at = NULL",

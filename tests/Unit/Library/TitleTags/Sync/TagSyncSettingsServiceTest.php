@@ -64,7 +64,7 @@ final class TagSyncSettingsServiceTest extends TestCase
                 $logger,
                 new SqliteRunnerFactory(),
                 new \App\Library\Files\MediaWriteTransaction($mainDatabase, $logger, new SqliteRunnerFactory()),
-                new \App\Library\TitleTags\Remote\TitleTagOwedPushRepository($mainDatabase, $logger, new SqliteRunnerFactory()),
+                new \App\Library\TitleTags\State\TitleTagSends($mainDatabase, $logger, new SqliteRunnerFactory()),
                 RemoteTagPushFixture::registry(),
             ),
         );

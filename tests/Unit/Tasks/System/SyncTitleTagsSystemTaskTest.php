@@ -28,7 +28,7 @@ use App\Library\TitleTags\Remote\RemoteTagConnectionResolver;
 use App\Library\TitleTags\Remote\RemoteTagIdentity;
 use App\Library\TitleTags\Remote\RemoteTagSnapshot;
 use App\Library\TitleTags\Remote\TitleTagOutboundDiffer;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\Remote\TitleTagPushDrainer;
 use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\Remote\TitleTagRemoteRefresher;
@@ -160,7 +160,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->gateway->calls = &$this->calls;
 
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $owedPushes = new TitleTagOwedPushRepository($mainDatabase, $logger, $factory);
+        $owedPushes = new TitleTagSends($mainDatabase, $logger, $factory);
         $registry = RemoteTagPushFixture::registry($this->gateway);
         $connections = new RemoteTagConnectionResolver(
             $mainDatabase,
@@ -724,7 +724,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([[11, 'add']], $this->owedPushRows());
-        self::assertSame([[1, 1]], $this->rows('SELECT attempts, available_at > CURRENT_TIMESTAMP FROM tag_owed_pushes'));
+        self::assertSame([[1, 1]], $this->rows('SELECT attempts, available_at > CURRENT_TIMESTAMP FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
@@ -911,7 +911,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $now = self::NOW;
         self::assertTrue($this->db->exec(sprintf(
             "INSERT INTO tag_owed_pushes
-                (mapping_id, media_title_id, operation, attempts, last_error, available_at, created_at, updated_at)
+                (mapping_id, media_title_id, send_operation, attempts, last_error, available_at, created_at, updated_at)
              VALUES (1, %d, '%s', 0, NULL, '%s', '%s', '%s')",
             $mediaTitleId,
             $operation,
@@ -925,7 +925,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     private function owedPushRows(): array
     {
         $result = $this->db->query(
-            'SELECT media_title_id, operation FROM tag_owed_pushes ORDER BY media_title_id',
+            'SELECT media_title_id, send_operation FROM tag_mapping_titles WHERE send_state IS NOT NULL ORDER BY media_title_id',
         );
         self::assertNotFalse($result);
 

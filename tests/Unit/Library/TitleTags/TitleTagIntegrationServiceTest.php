@@ -13,7 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\Cast;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\TitleTagIntegrationService;
 use PHPUnit\Framework\TestCase;
@@ -51,7 +51,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
         ))->create();
 
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $owedPushes = new TitleTagOwedPushRepository($mainDatabase, $logger, $factory);
+        $owedPushes = new TitleTagSends($mainDatabase, $logger, $factory);
         $this->pushEnqueuer = new TitleTagPushEnqueuer($mainDatabase, $logger, $factory, $owedPushes);
         $this->service = new TitleTagIntegrationService(
             $mainDatabase,
@@ -286,7 +286,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
             $logger,
             $factory,
             $refreshFirst,
-            new TitleTagOwedPushRepository($mainDatabase, $logger, $factory),
+            new TitleTagSends($mainDatabase, $logger, $factory),
             RemoteTagPushFixture::registry(),
         );
 
@@ -362,7 +362,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
 
         self::assertTrue($this->pushEnqueuer->enqueueForTitles([10, 11])->isSuccess());
 
-        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /** Clearing a held link from the app would strip the other tag, so it is refused by name. */
@@ -376,7 +376,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
 
         self::assertTrue($queued->isFailure());
         self::assertStringContainsString('“decoy”', $queued->getMessage());
-        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /**
@@ -597,7 +597,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
         $mappingId = $saved->getValue();
         self::assertTrue($this->db->exec(
-            "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, available_at, created_at, updated_at)
+            "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, available_at, created_at, updated_at)
              VALUES ({$mappingId}, 10, 'add', '2026-01-01 00:00:00', '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
         ));
 
@@ -605,7 +605,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
 
         self::assertTrue($deleted->isSuccess(), $deleted->getMessage());
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_mappings WHERE id = ' . $mappingId));
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /**
@@ -641,7 +641,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
     private function queuedRemovals(): array
     {
         $rows = $this->db->query(
-            "SELECT media_title_id FROM tag_owed_pushes WHERE operation = 'remove' ORDER BY media_title_id",
+            "SELECT media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL AND send_operation = 'remove' ORDER BY media_title_id",
         );
         self::assertNotFalse($rows);
 
@@ -661,8 +661,8 @@ final class TitleTagIntegrationServiceTest extends TestCase
     private function queuedAdds(): array
     {
         $rows = $this->db->query(
-            "SELECT mapping_id, media_title_id FROM tag_owed_pushes
-              WHERE operation = 'add' ORDER BY mapping_id, media_title_id",
+            "SELECT mapping_id, media_title_id FROM tag_mapping_titles
+              WHERE send_state IS NOT NULL AND send_operation = 'add' ORDER BY mapping_id, media_title_id",
         );
         self::assertNotFalse($rows);
 
@@ -773,7 +773,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
 
         $firstInstance = $this->scalar('SELECT id FROM tag_mappings WHERE connection_id = 1');
         self::assertTrue($this->service->queueRemoteClear($firstInstance)->isSuccess());
-        self::assertSame(['10'], $this->column('SELECT media_title_id FROM tag_owed_pushes'));
+        self::assertSame(['10'], $this->column('SELECT media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /** A pull scoped to one instance leaves the other instance's links as they were. */

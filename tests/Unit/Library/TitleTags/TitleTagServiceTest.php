@@ -17,7 +17,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TitleTag;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Library\TitleTags\TitleTagRepository;
@@ -31,6 +31,7 @@ use App\Web\Services\MediaFilterRuleResolver;
 use App\Web\Services\MediaServerGroupVisibility;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ProvidesDefaultExtensionGroups;
+use Tests\Support\TitleTagStack;
 use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\StubConnectionRegistry;
@@ -71,7 +72,7 @@ final class TitleTagServiceTest extends TestCase
         ))->create();
 
         $this->tags = new TitleTagRepository($mainDatabase, $logger, $runnerFactory);
-        $this->assignments = new TitleTagAssignmentRepository($mainDatabase, $logger, $runnerFactory);
+        $this->assignments = new TitleTagAssignmentRepository($mainDatabase, $logger, $runnerFactory, TitleTagStack::over($mainDatabase, $logger, $runnerFactory)->changes);
         $this->presets = new UiPresetRepository(
             $mainDatabase,
             $logger,
@@ -95,28 +96,7 @@ final class TitleTagServiceTest extends TestCase
             new ResultHandler($logger),
         ), $this->webSettings());
         $this->gateway = new RecordingRemoteTagGateway();
-        $this->service = new TitleTagService(
-            $this->tags,
-            $this->assignments,
-            $this->presets,
-            $this->pins,
-            $transaction,
-            new TitleTagPushEnqueuer(
-                $mainDatabase,
-                $logger,
-                $runnerFactory,
-                new TitleTagOwedPushRepository($mainDatabase, $logger, $runnerFactory),
-            ),
-            RemoteTagPushFixture::drainer(
-                $mainDatabase,
-                $logger,
-                $runnerFactory,
-                $transaction,
-                gateway: $this->gateway,
-                connections: StubConnectionRegistry::withTypes('sonarr'),
-            ),
-            new ResultHandler($logger),
-        );
+        $this->service = (new TitleTagStack($mainDatabase, $logger, $runnerFactory, $transaction, $this->gateway, StubConnectionRegistry::withTypes('sonarr')))->tagService($this->tags, $this->assignments, $this->presets, $this->pins);
 
         $this->seedTitle(1, 10, 100, '/media/Movie.mkv');
         $this->seedTitle(2, 20, 200, '/media/Show/S01E01.mkv');
@@ -592,7 +572,7 @@ final class TitleTagServiceTest extends TestCase
 
         self::assertTrue($merged->isSuccess(), $merged->getMessage());
         self::assertNull($this->tags->findById($source->id)->getValue());
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         // The mapping itself is carried over to the surviving tag, so the reconcile's
         // difference pass queues whatever it still owes.
         self::assertSame(
@@ -638,7 +618,7 @@ final class TitleTagServiceTest extends TestCase
             ['operation' => 'remove', 'tag' => '1', 'title_ids' => [1], 'connection_id' => 1],
             ['operation' => 'add', 'tag' => '2', 'title_ids' => [1], 'connection_id' => 1],
         ], $this->gateway->applied);
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         self::assertSame('[2]', $this->db->querySingle('SELECT tags_json FROM mediamanager_titles WHERE media_title_id = 1'));
     }
 
@@ -658,7 +638,7 @@ final class TitleTagServiceTest extends TestCase
         self::assertSame(\App\Core\Models\ResultSubtype::DatabaseFailure, $result->getSubtype());
         self::assertSame($previous->id, $this->db->querySingle("SELECT tag_id FROM media_title_tags WHERE media_title_id = 1 AND source_kind = 'manual'"));
         self::assertSame([], $this->gateway->applied);
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /** A remote refusal preserves the committed selection and its queued intent. */
@@ -673,8 +653,8 @@ final class TitleTagServiceTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(1, $result->getValue());
         self::assertSame($selected->id, $this->db->querySingle("SELECT tag_id FROM media_title_tags WHERE media_title_id = 1 AND source_kind = 'manual'"));
-        self::assertSame(1, $this->db->querySingle('SELECT attempts FROM tag_owed_pushes WHERE media_title_id = 1'));
-        self::assertSame('add', $this->db->querySingle('SELECT operation FROM tag_owed_pushes WHERE media_title_id = 1'));
+        self::assertSame(1, $this->db->querySingle('SELECT attempts FROM tag_mapping_titles WHERE send_state IS NOT NULL AND media_title_id = 1'));
+        self::assertSame('add', $this->db->querySingle('SELECT send_operation FROM tag_mapping_titles WHERE send_state IS NOT NULL AND media_title_id = 1'));
         self::assertCount(1, $this->gateway->applied);
     }
 

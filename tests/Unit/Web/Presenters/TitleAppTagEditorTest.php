@@ -16,12 +16,13 @@ use App\Library\TitleTags\Models\AppTagWrite;
 use App\Library\TitleTags\Models\AppTagWriteStatus;
 use App\Library\TitleTags\Models\TitleAppTagEditOutcome;
 use App\Library\TitleTags\Remote\RemoteTagOperation;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Web\Presenters\TitleAppTagEditor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\TitleTagStack;
 use Tests\Support\TitleAppTagEditorFactory;
 
 /**
@@ -48,7 +49,7 @@ final class TitleAppTagEditorTest extends TestCase
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
         $factory = new SqliteRunnerFactory();
         $this->editor = TitleAppTagEditorFactory::create($main, $logger, $factory);
-        $this->assignments = new TitleTagAssignmentRepository($main, $logger, $factory);
+        $this->assignments = new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStack::over($main, $logger, $factory)->changes);
         $this->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
             VALUES (7, 'Show', 'show', '/show', 'series', '', ''), (8, 'Other', 'other', '/other', 'series', '', '')");
         $this->exec("INSERT INTO tags (id, tag_key, label, label_normalized, color, icon, created_at, updated_at)
@@ -169,7 +170,7 @@ final class TitleAppTagEditorTest extends TestCase
         $this->exec("UPDATE mediamanager_titles SET tags_json = '[]'");
         $this->exec("INSERT INTO mediamanager_tags (connection_id, service, remote_tag_id, name) VALUES (1, 'sonarr', '33', 'anime-remote')");
         $attempts = TitleTagOwedPushRepository::REFUSED_ATTEMPTS;
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, attempts, available_at, created_at, updated_at)
+        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, attempts, available_at, created_at, updated_at)
             VALUES (10, 7, 'add', {$attempts}, '', '', '')");
         $section = $this->config()['connections'][0];
         self::assertSame('add', $section['refused_pushes'][0]['operation']);
@@ -183,7 +184,7 @@ final class TitleAppTagEditorTest extends TestCase
         $this->sonarr();
         $attempts = TitleTagOwedPushRepository::COPY_ATTEMPTS;
         $reason = 'Adding tag anime was not sent to Sonarr Main, because Show is a copy. Sonarr holds series 5 at "/tv/ANIME/Show", which is another folder than "/media/ANIME-DUB/Show". Only the title in that folder sends tags to it.';
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, attempts, last_error, available_at, created_at, updated_at)
+        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, attempts, last_error, available_at, created_at, updated_at)
             VALUES (10, 7, 'add', {$attempts}, '{$reason}', '', '', '')");
 
         $refused = $this->config()['connections'][0]['refused_pushes'][0];

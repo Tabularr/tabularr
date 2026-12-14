@@ -19,7 +19,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\TitleTags\Models\TitleTagRulePreview;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Library\TitleTags\TitleTagConfigurationTransfer;
@@ -53,6 +53,7 @@ use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\TitleTagStack;
 use Tests\Support\ProvidesDefaultExtensionGroups;
 use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\StubConnectionRegistry;
@@ -106,7 +107,7 @@ final class TitleTagControllerTest extends TestCase
         $config->method('settingString')->willReturn('chips');
         $config->method('settingInt')->willReturn(15);
         $fixture = TagSyncFixture::create($mainDatabase, $logger, $factory, $transaction, $config);
-        $owedPushes = new TitleTagOwedPushRepository($mainDatabase, $logger, $factory);
+        $owedPushes = new TitleTagSends($mainDatabase, $logger, $factory);
         $pushEnqueuer = new TitleTagPushEnqueuer($mainDatabase, $logger, $factory, $owedPushes);
 
         $servarrLookups = self::createStub(MediaManagerLookupRepository::class);
@@ -189,7 +190,7 @@ final class TitleTagControllerTest extends TestCase
             $fixture->deleter(),
             new TagEditorQuery($mainDatabase, $logger, $factory),
             new TitleTagStrip(
-                new TitleTagAssignmentRepository($mainDatabase, $logger, $factory),
+                new TitleTagAssignmentRepository($mainDatabase, $logger, $factory, TitleTagStack::over($mainDatabase, $logger, $factory)->changes),
                 $fixture->tagRepository,
                 $csrf,
                 $config,

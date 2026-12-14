@@ -17,7 +17,7 @@ use App\Library\TitleTags\Models\AppTagChange;
 use App\Library\TitleTags\Models\AppTagWrite;
 use App\Library\TitleTags\Models\AppTagWriteStatus;
 use App\Library\TitleTags\Models\TitleAppTagEditOutcome;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\TitleAppTagEditService;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\RecordingRemoteTagGateway;
@@ -281,7 +281,7 @@ final class TitleAppTagEditServiceTest extends TestCase
              SELECT i, 'Waiting ' || i, 'waiting ' || i, '/media/waiting-' || i, 'series', '{$now}', '{$now}' FROM n",
         ));
         self::assertTrue($this->db->exec(
-            "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, available_at, attempts, created_at, updated_at)
+            "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, available_at, attempts, created_at, updated_at)
              SELECT 1, id, 'add', '2000-01-01', 0, '{$now}', '{$now}' FROM media_titles WHERE id >= 1000",
         ));
 
@@ -291,7 +291,7 @@ final class TitleAppTagEditServiceTest extends TestCase
             ['add', 'Anime', [11]],
             array_map(static fn(array $apply): array => [$apply['operation'], $apply['tag'], $apply['title_ids']], $this->gateway->applied),
         );
-        self::assertSame([['0']], $this->rows("SELECT COUNT(*) FROM tag_owed_pushes WHERE mapping_id <> 1"));
+        self::assertSame([['0']], $this->rows("SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL AND mapping_id <> 1"));
         self::assertSame([['1']], $this->rows('SELECT COUNT(*) FROM tag_owed_pushes WHERE mapping_id = 1'), 'The new link took one of the 500 places.');
     }
 
@@ -472,7 +472,7 @@ final class TitleAppTagEditServiceTest extends TestCase
     {
         $this->link(1, self::SONARR, '44', 2, 'bidirectional');
         self::assertTrue($this->db->exec(
-            "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, attempts, last_error, available_at, created_at, updated_at)
+            "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, attempts, last_error, available_at, created_at, updated_at)
              VALUES (1, 10, 'remove', 0, NULL, '2026-10-22 12:00:00', '2026-10-22 12:00:00', '2026-10-22 12:00:00')",
         ));
 
@@ -592,7 +592,7 @@ final class TitleAppTagEditServiceTest extends TestCase
     private function pushes(): array
     {
         $rows = [];
-        $result = $this->db->query('SELECT operation, attempts FROM tag_owed_pushes WHERE media_title_id = 10 ORDER BY id');
+        $result = $this->db->query('SELECT send_operation, attempts FROM tag_mapping_titles WHERE send_state IS NOT NULL AND media_title_id = 10 ORDER BY id');
         self::assertNotFalse($result);
         while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
             $rows[] = ['operation' => RowCast::string($row['operation'] ?? null), 'attempts' => RowCast::int($row['attempts'] ?? null)];

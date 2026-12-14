@@ -46,7 +46,7 @@ final class TitleTagDeleteStorageTest extends TitleTagStorageTest
         ], [
             'tags' => $this->rows('SELECT id FROM tags'),
             'links' => $this->rows('SELECT id FROM tag_mappings'),
-            'pushes' => $this->rows('SELECT * FROM tag_owed_pushes'),
+            'pushes' => $this->rows('SELECT * FROM tag_mapping_titles WHERE send_state IS NOT NULL'),
             'assignments' => $this->rows('SELECT * FROM media_title_tags'),
             'rules' => $this->rows('SELECT id FROM tag_definitions'),
             'workspaces' => $this->rows('SELECT id FROM ui_presets'),

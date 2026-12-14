@@ -40,7 +40,7 @@ final class TitleTagRepositoryTest extends TitleTagStorageTest
     public function testARefusedWriteReturnsADatabaseFailure(string $write, string $table, string $operation): void
     {
         if ($write === 'delete') {
-            $this->exec('DELETE FROM tag_owed_pushes');
+            $this->exec('UPDATE tag_mapping_titles SET send_operation = NULL, send_state = NULL, attempts = 0');
             $this->exec('DELETE FROM media_title_tags');
             $this->exec('DELETE FROM tag_mappings');
             $this->exec('DELETE FROM tag_former_links');

@@ -13,7 +13,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\Sync\TagAppearancePicker;
 use App\Library\TitleTags\Sync\TagNameResolver;
@@ -42,6 +42,7 @@ use App\Web\Query\TagViewRemoteRow;
 use App\Web\Query\TagViewTagRow;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryTitleTagPinStore;
+use Tests\Support\TitleTagStack;
 use Tests\Support\RemoteTagPushFixture;
 
 /** Runs every tag view against the production schema. */
@@ -68,19 +69,10 @@ final class TagViewQueryTest extends TestCase
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
 
         $transaction = new MediaWriteTransaction($main, $logger, $factory);
-        $owedPushes = new TitleTagOwedPushRepository($main, $logger, $factory);
+        $owedPushes = new TitleTagSends($main, $logger, $factory);
         $tagRepository = new TitleTagRepository($main, $logger, $factory);
         $presets = new UiPresetRepository($main, $logger, new ResultHandler($logger), $factory);
-        $tags = new TitleTagService(
-            $tagRepository,
-            new TitleTagAssignmentRepository($main, $logger, $factory),
-            $presets,
-            new InMemoryTitleTagPinStore(),
-            $transaction,
-            new TitleTagPushEnqueuer($main, $logger, $factory, $owedPushes),
-            $drainer = RemoteTagPushFixture::drainer($main, $logger, $factory, $transaction),
-            new ResultHandler($logger),
-        );
+        $tags = (new TitleTagStack($main, $logger, $factory, $transaction))->tagService($tagRepository, new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStack::over($main, $logger, $factory)->changes), $presets, new InMemoryTitleTagPinStore());
         $syncRepository = new TagSyncRepository($main, $logger, $factory);
         $resolver = new TagNameResolver(new TagNameSmartCaseConverter());
         $integration = new TitleTagIntegrationService(

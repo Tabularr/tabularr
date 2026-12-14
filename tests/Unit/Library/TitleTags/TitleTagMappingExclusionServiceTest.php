@@ -32,7 +32,7 @@ final class TitleTagMappingExclusionServiceTest extends TitleTagStorageTest
     public function testHiddenPairsSurvivePullsAndShowRestoresOnlyTheRequestedPair(?array $scope): void
     {
         self::assertSame(1, self::assertSucceeded($this->service->setExclusion(1, 10, true)));
-        self::assertSame([], $this->rows('SELECT * FROM tag_owed_pushes'));
+        self::assertSame([], $this->rows('SELECT * FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         self::assertSucceeded($this->fixture->integration->syncInbound($scope));
         self::assertSame([['media_title_id' => 11], ['media_title_id' => 12]], $this->rows('SELECT media_title_id FROM media_title_tags ORDER BY media_title_id'));
         self::assertSame([['tags_json' => '[1]']], $this->rows('SELECT tags_json FROM mediamanager_titles WHERE media_title_id = 10'));
@@ -52,7 +52,7 @@ final class TitleTagMappingExclusionServiceTest extends TitleTagStorageTest
 
     public function testBothWaysHideSuppressesAddsAndRemovesInTheEnqueuerAndDifferencePass(): void
     {
-        $this->exec('DELETE FROM tag_owed_pushes');
+        $this->exec('UPDATE tag_mapping_titles SET send_operation = NULL, send_state = NULL, attempts = 0');
         $this->exec('UPDATE tag_mappings SET enabled = 0 WHERE id = 2');
         self::assertSucceeded($this->fixture->integration->syncInbound());
         self::assertSucceeded($this->service->setExclusion(1, 10, true));
@@ -65,14 +65,14 @@ final class TitleTagMappingExclusionServiceTest extends TitleTagStorageTest
 
         self::assertSame(0, self::assertSucceeded($enqueuer->enqueueForTitles([10, 11], [1])));
         self::assertSame(['add' => 0, 'remove' => 0], self::assertSucceeded($differ->enqueueDifferences()));
-        self::assertSame([], $this->rows('SELECT * FROM tag_owed_pushes'));
+        self::assertSame([], $this->rows('SELECT * FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     #[DataProvider('pushStates')]
     public function testHideDeletesEveryOwedPushStateForOnlyItsPair(int $attempts): void
     {
-        $this->exec("UPDATE tag_owed_pushes SET operation = 'remove', attempts = {$attempts}");
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, available_at, created_at, updated_at) VALUES
+        $this->exec("UPDATE tag_owed_pushes SET send_operation = 'remove', attempts = {$attempts}");
+        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, available_at, created_at, updated_at) VALUES
             (1, 11, 'add', '2000-01-01', '2000-01-01', '2000-01-01'),
             (2, 10, 'remove', '2000-01-01', '2000-01-01', '2000-01-01')");
 
@@ -80,7 +80,7 @@ final class TitleTagMappingExclusionServiceTest extends TitleTagStorageTest
         self::assertSame([
             ['mapping_id' => 1, 'media_title_id' => 11],
             ['mapping_id' => 2, 'media_title_id' => 10],
-        ], $this->rows('SELECT mapping_id, media_title_id FROM tag_owed_pushes ORDER BY mapping_id'));
+        ], $this->rows('SELECT mapping_id, media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL ORDER BY mapping_id'));
     }
 
     /** @return iterable<string, array{int}> */
@@ -95,13 +95,13 @@ final class TitleTagMappingExclusionServiceTest extends TitleTagStorageTest
     public function testADifferencePassDeletesARefusedHiddenPair(): void
     {
         self::assertSucceeded($this->repository->setExcluded(1, 10, true));
-        $this->exec("UPDATE tag_owed_pushes SET operation = 'remove', attempts = 6");
+        $this->exec("UPDATE tag_owed_pushes SET send_operation = 'remove', attempts = 6");
         $this->exec('UPDATE tag_mappings SET enabled = 0 WHERE id = 2');
         self::assertSucceeded($this->fixture->integration->syncInbound());
         $differ = new TitleTagOutboundDiffer($this->main, $this->logger, $this->factory, $this->owedPushes, $this->transaction);
 
         self::assertSame(['add' => 0, 'remove' => 0], self::assertSucceeded($differ->enqueueDifferences()));
-        self::assertSame([], $this->rows('SELECT * FROM tag_owed_pushes'));
+        self::assertSame([], $this->rows('SELECT * FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     public function testUnlinkCascadesTheExclusion(): void
@@ -138,7 +138,7 @@ final class TitleTagMappingExclusionServiceTest extends TitleTagStorageTest
         self::assertSame([true, ResultSubtype::DatabaseFailure], [$result->isFailure(), $result->getSubtype()]);
         self::assertSame([], $this->rows('SELECT * FROM tag_mapping_exclusions'));
         self::assertCount(1, $this->rows('SELECT * FROM media_title_tags'));
-        self::assertCount(1, $this->rows('SELECT * FROM tag_owed_pushes'));
+        self::assertCount(1, $this->rows('SELECT * FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     #[DataProvider('hideFailures')]
@@ -146,14 +146,14 @@ final class TitleTagMappingExclusionServiceTest extends TitleTagStorageTest
     {
         $this->refuseWrite($table, $operation);
         $before = $this->rows('SELECT * FROM media_title_tags');
-        $queued = $this->rows('SELECT * FROM tag_owed_pushes');
+        $queued = $this->rows('SELECT * FROM tag_mapping_titles WHERE send_state IS NOT NULL');
 
         $result = $this->service->setExclusion(1, 10, true);
 
         self::assertSame([true, ResultSubtype::DatabaseFailure], [$result->isFailure(), $result->getSubtype()]);
         self::assertSame([], self::assertSucceeded($this->repository->mappingIdsForTitle(10)));
         self::assertSame($before, $this->rows('SELECT * FROM media_title_tags'));
-        self::assertSame($queued, $this->rows('SELECT * FROM tag_owed_pushes'));
+        self::assertSame($queued, $this->rows('SELECT * FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -173,7 +173,7 @@ final class TitleTagMappingExclusionServiceTest extends TitleTagStorageTest
         }
         self::assertSame([], $this->rows('SELECT * FROM tag_mapping_exclusions'));
         self::assertCount(1, $this->rows('SELECT * FROM media_title_tags'));
-        self::assertCount(1, $this->rows('SELECT * FROM tag_owed_pushes'));
+        self::assertCount(1, $this->rows('SELECT * FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /** @return iterable<string, array{int, int}> */

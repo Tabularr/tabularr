@@ -563,12 +563,13 @@ final class TitleTagRuleRepository
     }
 
     /**
-     * The titles that hold the rule's own row of every output tag that is not archived, and
-     * those that hold it of any, with whether the rule has such a tag at all. An archived tag
-     * counts for neither, because {@see reconcileAssignments()} neither gives nor takes it.
+     * The titles the rule turned any output tag that is not archived on for last, and the titles
+     * every such tag is on for, whoever turned it on, with whether the rule has such a tag at all. A run adds where a tag is off and takes off
+     * only what the rule turned on last. An archived tag counts for none, because a run neither
+     * gives nor takes it.
      *
      * @param list<int> $tagIds the rule's output tags
-     * @return Result<array{live: bool, every: list<int>, any: list<int>}>
+     * @return Result<array{live: bool, any: list<int>, on: list<int>}>
      */
     public function titleIdsHoldingLiveTags(int $ruleId, array $tagIds): Result
     {
@@ -577,15 +578,15 @@ final class TitleTagRuleRepository
             return $live;
         }
         if ($live->getValue() === []) {
-            return Result::successWithArray(['live' => false, 'every' => [], 'any' => []], 'The rule has no output tag that is not archived.', LogLevel::Debug);
+            return Result::successWithArray(['live' => false, 'any' => [], 'on' => []], 'The rule has no output tag that is not archived.', LogLevel::Debug);
         }
         $run = SqlFragment::placeholders($live->getValue(), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         /* sql-identifier: the placeholder run is SqlFragment::placeholders() over bound tag ids */
         $rows = $this->runner->fetchAll(
-            "SELECT media_title_id, COUNT(DISTINCT tag_id) AS held
+            "SELECT media_title_id, COUNT(DISTINCT tag_id) AS held,
+                    COUNT(DISTINCT CASE WHEN source_kind = 'rule' AND source_key = :source_key THEN tag_id END) AS given
                FROM media_title_tags
-              WHERE source_kind = 'rule' AND source_key = :source_key
-                AND tag_id IN ({$run->sql})
+              WHERE tag_id IN ({$run->sql})
               GROUP BY media_title_id
               ORDER BY media_title_id",
             $run->bindings + [':source_key' => [(string) $ruleId, SQLITE3_TEXT]],
@@ -595,20 +596,23 @@ final class TitleTagRuleRepository
         if ($rows->isFailure()) {
             return $rows;
         }
-        $every = [];
         $any = [];
+        $on = [];
+        $count = count($live->getValue());
         foreach ($rows->getValue() as $row) {
             $titleId = RowCast::int($row['media_title_id'] ?? null);
             if ($titleId < 1) {
                 continue;
             }
-            $any[] = $titleId;
-            if (RowCast::int($row['held'] ?? null) === count($live->getValue())) {
-                $every[] = $titleId;
+            if (RowCast::int($row['given'] ?? null) > 0) {
+                $any[] = $titleId;
+            }
+            if (RowCast::int($row['held'] ?? null) === $count) {
+                $on[] = $titleId;
             }
         }
 
-        return Result::successWithArray(['live' => true, 'every' => $every, 'any' => $any], 'Rule assignments loaded.', LogLevel::Debug);
+        return Result::successWithArray(['live' => true, 'any' => $any, 'on' => $on], 'Rule assignments loaded.', LogLevel::Debug);
     }
 
     /**

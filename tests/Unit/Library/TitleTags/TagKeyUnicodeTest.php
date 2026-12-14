@@ -221,7 +221,7 @@ final class TagKeyUnicodeTest extends TitleTagStorageTest
             VALUES (11, 1, 'person', '', '2026-01-01')");
         self::assertSame(['add' => 1, 'remove' => 0], self::assertSucceeded($differ->enqueueDifferences(true)));
         self::assertSame(1, self::assertSucceeded($this->fixture->integration->queueRemoteClear(1)));
-        self::assertSame([['media_title_id' => 11]], $this->rows('SELECT media_title_id FROM tag_owed_pushes WHERE media_title_id = 11'));
+        self::assertSame([['media_title_id' => 11]], $this->rows('SELECT media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL AND media_title_id = 11'));
     }
 
     public function testCatalogGroupingAndChoicesUseUnicodeNames(): void
@@ -254,7 +254,7 @@ final class TagKeyUnicodeTest extends TitleTagStorageTest
         $this->db->refuseStatement('SELECT remote_tag_id FROM mediamanager_tags');
         $differ = new TitleTagOutboundDiffer($this->main, $this->logger, $this->factory, $this->owedPushes, $this->transaction);
         self::assertTrue($differ->enqueueDifferences()->isFailure());
-        self::assertSame([['id' => 1]], $this->rows('SELECT id FROM tag_owed_pushes'));
+        self::assertSame([['id' => 1]], $this->rows('SELECT id FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /** @return list<array<string, mixed>> */

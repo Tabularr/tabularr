@@ -8,6 +8,7 @@ use App\Core\Models\ResultSubtype;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\TitleTagStorageTest;
+use Tests\Support\TitleTagStack;
 
 /** Pins manual ownership, attribution, counts, and storage failures. */
 final class TitleTagAssignmentRepositoryTest extends TitleTagStorageTest
@@ -17,7 +18,7 @@ final class TitleTagAssignmentRepositoryTest extends TitleTagStorageTest
     protected function setUp(): void
     {
         parent::setUp();
-        $this->assignments = new TitleTagAssignmentRepository($this->main, $this->logger, $this->factory);
+        $this->assignments = new TitleTagAssignmentRepository($this->main, $this->logger, $this->factory, TitleTagStack::over($this->main, $this->logger, $this->factory)->changes);
     }
 
     /** Removal reports deleted rows and preserves every other owner and title. */

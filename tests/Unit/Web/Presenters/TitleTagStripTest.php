@@ -19,6 +19,7 @@ use App\Web\Security\CsrfService;
 use App\Web\Services\TitleModalArt;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
+use Tests\Support\TitleTagStack;
 
 /** Pins the lane the detail panel renders inline and the tags endpoint's answers. */
 final class TitleTagStripTest extends TestCase
@@ -44,7 +45,7 @@ final class TitleTagStripTest extends TestCase
             ['ui.title_tags_order_in_detail', 'manual_first'],
         ]);
         $this->strip = new TitleTagStrip(
-            new TitleTagAssignmentRepository($main, $logger, $factory),
+            new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStack::over($main, $logger, $factory)->changes),
             new TitleTagRepository($main, $logger, $factory),
             $csrf,
             $config,
@@ -168,7 +169,7 @@ final class TitleTagStripTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('settingString')->willReturnMap([['ui.title_tags_in_detail', 'fit'], ['ui.title_tags_order_in_detail', 'alphabetical']]);
         $config->method('settingBool')->willReturn(false);
-        $strip = new TitleTagStrip(new TitleTagAssignmentRepository($main, $logger, $factory), new TitleTagRepository($main, $logger, $factory), self::createStub(CsrfService::class), $config, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory), self::createStub(TitleModalArt::class));
+        $strip = new TitleTagStrip(new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStack::over($main, $logger, $factory)->changes), new TitleTagRepository($main, $logger, $factory), self::createStub(CsrfService::class), $config, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory), self::createStub(TitleModalArt::class));
         $html = $strip->laneHtml(7, false);
         self::assertMatchesRegularExpression('/title-tag-chip-label"><bdi>Anime.*title-tag-chip-label"><bdi>Zulu/s', $html);
         self::assertStringNotContainsString('title-tag-lane--sm', $html);

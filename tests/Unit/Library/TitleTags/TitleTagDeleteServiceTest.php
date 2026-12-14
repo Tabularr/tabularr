@@ -218,7 +218,7 @@ final class TitleTagDeleteServiceTest extends TestCase
 
         self::assertTrue($deleted->isSuccess(), $deleted->getMessage());
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tags'));
-        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /** A refused delete never reaches the app, even with its titles chosen for clearing. */
@@ -237,7 +237,7 @@ final class TitleTagDeleteServiceTest extends TestCase
 
         self::assertTrue($deleted->isFailure());
         self::assertSame('anime is used by the saved filter Anime. Edit it or merge the tag into another.', $deleted->getMessage());
-        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
     }
 

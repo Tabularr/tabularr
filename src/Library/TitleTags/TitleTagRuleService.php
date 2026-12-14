@@ -738,14 +738,14 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
         /** @var TitleTagChangeOutcome $outcome */
         $outcome = $applied->getValue();
         $count = static fn(int $count): string => match ($count) {
-            0 => 'no title',
-            1 => '1 title',
-            default => CountFormatter::format($count) . ' titles',
+            0 => 'no tags',
+            1 => '1 tag',
+            default => CountFormatter::format($count) . ' tags',
         };
 
         return Result::successWithArray(
             ['added' => $outcome->added, 'removed' => $outcome->removed],
-            sprintf('The rule tagged %s and untagged %s.', $count($outcome->added), $count($outcome->removed)),
+            sprintf('The rule turned %s on and %s off.', $count($outcome->added), $count($outcome->removed)),
             LogLevel::Debug,
         );
     }
@@ -765,9 +765,9 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
             return $exclusions;
         }
         // A run gives and takes only the output tags that are not archived, so the preview
-        // counts with the same tags. A title is complete when it holds every one of them, and it
-        // is let go of when it holds any, because an edit can give the rule one more tag after
-        // the run that tagged the title.
+        // counts with the same tags. A title is complete when every one of them is on for it,
+        // whoever turned it on, and it is let go of when the rule turned any of them on last,
+        // because an edit can give the rule one more tag after the run that tagged the title.
         $held = $this->ruleRepository->titleIdsHoldingLiveTags($rule->id, $rule->tagIds);
         if ($held->isFailure()) {
             return $held;
@@ -785,7 +785,7 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
         // says what the rule would add once it has one.
         $toAdd = $rule->tagIds !== [] && !$held->getValue()['live']
             ? []
-            : array_values(array_diff($matchingTitleIds, $held->getValue()['every']));
+            : array_values(array_diff($matchingTitleIds, $held->getValue()['on']));
         $toRemove = $rule->assignmentMode === 'maintain'
             ? array_values(array_intersect(
                 $held->getValue()['any'],

@@ -16,8 +16,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TitleTagRule;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\TagGroupRepository;
 use App\Library\TitleTags\TagSets\TagSet;
 use App\Library\TitleTags\TagSets\TagSetExporter;
@@ -31,6 +30,7 @@ use App\Library\TitleTags\TitleTagService;
 use App\MediaTable\Presets\UiPresetRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryTitleTagPinStore;
+use Tests\Support\TitleTagStack;
 use Tests\Support\RemoteTagPushFixture;
 
 /**
@@ -70,17 +70,8 @@ final class TagSetImporterTest extends TestCase
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
         $tagRepository = new TitleTagRepository($main, $logger, $factory);
         $transaction = new MediaWriteTransaction($main, $logger, $factory);
-        $enqueuer = new TitleTagPushEnqueuer($main, $logger, $factory, new TitleTagOwedPushRepository($main, $logger, $factory));
-        $tags = new TitleTagService(
-            $tagRepository,
-            new TitleTagAssignmentRepository($main, $logger, $factory),
-            new UiPresetRepository($main, $logger, new ResultHandler($logger), $factory),
-            new InMemoryTitleTagPinStore(),
-            $transaction,
-            $enqueuer,
-            RemoteTagPushFixture::drainer($main, $logger, $factory, $transaction),
-            new ResultHandler($logger),
-        );
+        $stack = new TitleTagStack($main, $logger, $factory, $transaction);
+        $tags = $stack->tagService($tagRepository, new TitleTagAssignmentRepository($main, $logger, $factory, $stack->changes), new UiPresetRepository($main, $logger, new ResultHandler($logger), $factory), new InMemoryTitleTagPinStore());
         $groups = new TagGroupRepository($main, $logger, $factory);
         $rules = new TitleTagRuleRepository($main, $logger, $factory, resultHandler: new ResultHandler($logger));
 
@@ -134,7 +125,7 @@ final class TagSetImporterTest extends TestCase
         ));
         self::assertSame(0, $this->number("SELECT COUNT(*) FROM tag_definitions WHERE kind = 'policy'"));
         self::assertSame(0, $this->number('SELECT COUNT(*) FROM media_title_tags'), 'Nothing is tagged.');
-        self::assertSame(0, $this->number('SELECT COUNT(*) FROM tag_owed_pushes'), 'Nothing is sent.');
+        self::assertSame(0, $this->number('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'), 'Nothing is sent.');
         self::assertSame(0, $this->number('SELECT COUNT(*) FROM tag_mappings'), 'Nothing is linked.');
         self::assertSame(0, $this->number("SELECT COUNT(*) FROM tag_definition_titles WHERE kind = 'queued'"), 'No rule is queued to run.');
     }

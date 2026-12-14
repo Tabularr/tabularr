@@ -9,7 +9,7 @@ use App\Core\Models\Result;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TitleTagRule;
 use App\Library\TitleTags\Models\TitleTagRuleMatchResult;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\TitleTagRepository;
 use App\Library\TitleTags\TitleTagRuleMatcher;
@@ -55,7 +55,7 @@ final class TitleTagRuleCoverageTest extends TestCase
             $this->library,
             $this->logger,
             $this->factory,
-            new TitleTagOwedPushRepository($this->library, $this->logger, $this->factory),
+            new TitleTagSends($this->library, $this->logger, $this->factory),
         );
         $lookups = self::createStub(MediaManagerLookupRepository::class);
         $lookups->method('loadTagMapsByType')->willReturn(Result::successWithArray([]));

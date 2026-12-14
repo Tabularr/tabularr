@@ -16,8 +16,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Library\TitleTags\TitleTagRepository;
 use App\Library\TitleTags\TitleTagRuleRepository;
@@ -32,6 +31,7 @@ use App\Web\Services\MediaFilterRuleResolver;
 use App\Web\Services\MediaServerGroupVisibility;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\TitleTagStack;
 use Tests\Support\InMemoryTitleTagPinStore;
 use Tests\Support\ProvidesDefaultExtensionGroups;
 use Tests\Support\RemoteTagPushFixture;
@@ -78,17 +78,8 @@ final class TitleTagRulePropertyTest extends TestCase
 
         $tagRepository = new TitleTagRepository($mainDatabase, $logger, $factory);
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $enqueuer = new TitleTagPushEnqueuer($mainDatabase, $logger, $factory, new TitleTagOwedPushRepository($mainDatabase, $logger, $factory));
-        $this->tags = new TitleTagService(
-            $tagRepository,
-            new TitleTagAssignmentRepository($mainDatabase, $logger, $factory),
-            new UiPresetRepository($mainDatabase, $logger, new ResultHandler($logger), $factory),
-            new InMemoryTitleTagPinStore(),
-            $transaction,
-            $enqueuer,
-            RemoteTagPushFixture::drainer($mainDatabase, $logger, $factory, $transaction),
-            new ResultHandler($logger),
-        );
+        $stack = new TitleTagStack($mainDatabase, $logger, $factory, $transaction);
+        $this->tags = $stack->tagService($tagRepository, new TitleTagAssignmentRepository($mainDatabase, $logger, $factory, $stack->changes), new UiPresetRepository($mainDatabase, $logger, new ResultHandler($logger), $factory), new InMemoryTitleTagPinStore());
         $lookups = self::createStub(MediaManagerLookupRepository::class);
         $lookups->method('loadTagMapsByType')->willReturn(Result::successWithArray([]));
         $lookups->method('loadCustomFormatMapsByType')->willReturn(Result::successWithArray([]));
@@ -107,7 +98,7 @@ final class TitleTagRulePropertyTest extends TestCase
             $tagRepository,
             new MediaTableTitleTagRuleMatcher($mainDatabase, $logger, $factory, new MediaTableQueryBuilder(new FilterConditionBuilder()), $resolver, FixedLibraryRegistry::of([])),
             $transaction,
-            $enqueuer,
+            $stack->changes,
             $extensionGroups,
         );
     }
@@ -419,8 +410,8 @@ final class TitleTagRulePropertyTest extends TestCase
     private function giveByHandAndByApp(array $tagIds): void
     {
         $now = self::NOW;
-        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            SELECT id, {$tagIds[0]}, CASE id WHEN 1 THEN 'manual' ELSE 'integration' END, CASE id WHEN 1 THEN 'manual' ELSE 'mapping:999' END, '{$now}', '{$now}'
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            SELECT id, {$tagIds[0]}, CASE id WHEN 1 THEN 'person' ELSE 'connection' END, CASE id WHEN 1 THEN '' ELSE '9' END, '{$now}'
               FROM media_titles WHERE id IN (1, 2)"));
     }
 

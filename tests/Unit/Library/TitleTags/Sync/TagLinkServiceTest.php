@@ -13,7 +13,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\Sync\TagLinkService;
 use App\Library\TitleTags\Sync\TagSkipRepository;
 use PHPUnit\Framework\TestCase;
@@ -53,7 +53,7 @@ final class TagLinkServiceTest extends TestCase
             $fixture->integration,
             $fixture->tagRepository,
             new TagSkipRepository($main, $logger, $factory),
-            new TitleTagOwedPushRepository($main, $logger, $factory),
+            new TitleTagSends($main, $logger, $factory),
             $transaction,
         );
 
@@ -154,7 +154,7 @@ final class TagLinkServiceTest extends TestCase
         $linked = $this->service->link(1, 2, 'keep-forever', 'bidirectional');
         self::assertTrue($linked->isSuccess(), $linked->getMessage());
         $mappingId = $linked->getValue()['mapping_id'];
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, attempts, available_at, created_at, updated_at)
+        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, attempts, available_at, created_at, updated_at)
             VALUES ({$mappingId}, 10, 'add', 0, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
 
         $same = $this->service->setDirection($mappingId, 'bidirectional');
@@ -251,7 +251,7 @@ final class TagLinkServiceTest extends TestCase
         self::assertTrue($linked->isSuccess(), $linked->getMessage());
         $mappingId = $linked->getValue()['mapping_id'];
         $this->exec('DELETE FROM mediamanager_tags WHERE connection_id = 1');
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, available_at, created_at, updated_at)
+        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, available_at, created_at, updated_at)
             VALUES ({$mappingId}, 10, 'add', '2026-01-01', '2026-01-01', '2026-01-01')");
 
         $pull = $this->service->link(1, 1, 'anime', 'inbound');

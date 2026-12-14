@@ -78,7 +78,7 @@ final class TitleTagConnectionPurgeTest extends TestCase
         self::assertSame([2], $this->ids('SELECT connection_id FROM tag_sync_connections'));
         self::assertSame(['title-tag-sync:2'], $this->column("SELECT system_key FROM schedules WHERE system_key LIKE 'title-tag-sync:%'"));
         self::assertSame(['mapping:2', 'manual'], $this->column('SELECT source_key FROM media_title_tags ORDER BY source_key DESC'));
-        self::assertSame([2], $this->ids('SELECT mapping_id FROM tag_owed_pushes'));
+        self::assertSame([2], $this->ids('SELECT mapping_id FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         self::assertSame([2], $this->ids('SELECT mapping_id FROM tag_mapping_split_artists'));
         self::assertSame(1, $this->scalar('SELECT COUNT(*) FROM tags'));
     }
@@ -106,7 +106,7 @@ final class TitleTagConnectionPurgeTest extends TestCase
         self::assertTrue($synced->isSuccess(), $synced->getMessage());
         self::assertSame([1, 2], $this->ids('SELECT connection_id FROM tag_mappings ORDER BY connection_id'));
         self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM media_title_tags'));
-        self::assertSame(2, $this->scalar('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(2, $this->scalar('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         self::assertSame(2, $this->scalar("SELECT COUNT(*) FROM schedules WHERE system_key LIKE 'title-tag-sync:%'"));
     }
 
@@ -145,7 +145,7 @@ final class TitleTagConnectionPurgeTest extends TestCase
              VALUES (10, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 1), ''), '{$now}'),
                     (10, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 2), ''), '{$now}'),
                     (11, 1, 'person', '', '{$now}')",
-            "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, available_at, created_at, updated_at)
+            "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, available_at, created_at, updated_at)
              VALUES (1, 11, 'add', '{$now}', '{$now}', '{$now}'),
                     (2, 11, 'add', '{$now}', '{$now}', '{$now}')",
             "INSERT INTO tag_remote_skips (connection_id, remote_key, skip_kind, created_at)

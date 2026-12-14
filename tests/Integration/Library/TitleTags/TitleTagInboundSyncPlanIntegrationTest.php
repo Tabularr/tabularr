@@ -13,7 +13,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\TitleTagIntegrationService;
 use PHPUnit\Framework\TestCase;
@@ -60,7 +60,7 @@ final class TitleTagInboundSyncPlanIntegrationTest extends TestCase
 
         $factory = new SqliteRunnerFactory();
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $owedPushes = new TitleTagOwedPushRepository($mainDatabase, $logger, $factory);
+        $owedPushes = new TitleTagSends($mainDatabase, $logger, $factory);
         $this->pushEnqueuer = new TitleTagPushEnqueuer($mainDatabase, $logger, $factory, $owedPushes);
         $this->service = new TitleTagIntegrationService(
             $mainDatabase,
@@ -128,7 +128,7 @@ final class TitleTagInboundSyncPlanIntegrationTest extends TestCase
         self::assertTrue($queued->isSuccess(), $queued->getMessage());
 
         $rows = $this->db->query(
-            "SELECT media_title_id FROM tag_owed_pushes WHERE operation = 'add' ORDER BY media_title_id",
+            "SELECT media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL AND send_operation = 'add' ORDER BY media_title_id",
         );
         self::assertNotFalse($rows);
         $titleIds = [];

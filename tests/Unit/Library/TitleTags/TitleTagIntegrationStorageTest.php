@@ -111,7 +111,7 @@ final class TitleTagIntegrationStorageTest extends TitleTagStorageTest
         ], [
             'mappings' => $this->rows('SELECT id FROM tag_mappings'),
             'assignments' => $this->rows('SELECT * FROM media_title_tags'),
-            'pushes' => $this->rows('SELECT mapping_id FROM tag_owed_pushes'),
+            'pushes' => $this->rows('SELECT mapping_id FROM tag_mapping_titles WHERE send_state IS NOT NULL'),
             'former' => $this->rows("SELECT remote_name, tag_id FROM tag_former_links WHERE remote_name = 'Remote 1'"),
         ]);
     }

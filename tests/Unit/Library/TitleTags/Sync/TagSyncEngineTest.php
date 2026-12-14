@@ -15,8 +15,7 @@ use App\Core\Models\ResultSubtype;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\Sync\TagAppearancePicker;
 use App\Library\TitleTags\Sync\TagNameResolver;
 use App\Library\TitleTags\Sync\TagNameSmartCaseConverter;
@@ -46,6 +45,7 @@ use App\Scheduling\TitleTagSyncSchedules;
 use App\Tasks\Execution\TaskRegistry;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryTitleTagPinStore;
+use Tests\Support\TitleTagStack;
 use Tests\Support\RemoteTagPushFixture;
 
 /**
@@ -82,19 +82,11 @@ final class TagSyncEngineTest extends TestCase
         (new CurrentSchema($mainDatabase, new SchemaDdlOperations($mainDatabase, $logger)))->create();
 
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $owedPushes = new TitleTagOwedPushRepository($mainDatabase, $logger, $factory);
+        $stack = new TitleTagStack($mainDatabase, $logger, $factory, $transaction);
+        $owedPushes = $stack->sends;
         $tagRepository = new TitleTagRepository($mainDatabase, $logger, $factory);
         $presets = new UiPresetRepository($mainDatabase, $logger, new ResultHandler($logger), $factory);
-        $this->tags = new TitleTagService(
-            $tagRepository,
-            new TitleTagAssignmentRepository($mainDatabase, $logger, $factory),
-            $presets,
-            new InMemoryTitleTagPinStore(),
-            $transaction,
-            new TitleTagPushEnqueuer($mainDatabase, $logger, $factory, $owedPushes),
-            RemoteTagPushFixture::drainer($mainDatabase, $logger, $factory, $transaction),
-            new ResultHandler($logger),
-        );
+        $this->tags = $stack->tagService($tagRepository, new TitleTagAssignmentRepository($mainDatabase, $logger, $factory, $stack->changes), $presets, new InMemoryTitleTagPinStore());
         $syncRepository = new TagSyncRepository($mainDatabase, $logger, $factory);
         $resolver = new TagNameResolver(new TagNameSmartCaseConverter());
         $integration = new TitleTagIntegrationService(
@@ -127,6 +119,7 @@ final class TagSyncEngineTest extends TestCase
             $integration,
             $transaction,
             new TagSkipRepository($mainDatabase, $logger, $factory),
+            $stack->reads,
         );
 
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES
@@ -444,7 +437,7 @@ final class TagSyncEngineTest extends TestCase
         self::assertSame(TagSyncRowKind::RemoteDeleted, $row->kind);
         self::assertSame(TagRemoteDeleteOutcome::Archive, $row->deleteOutcome);
         self::assertSame(0, $this->scalarInt("SELECT COUNT(*) FROM tag_mappings WHERE id = {$link}"));
-        self::assertSame(0, $this->scalarInt("SELECT COUNT(*) FROM media_title_tags WHERE tag_id = {$kids}"));
+        self::assertSame(1, $this->scalarInt("SELECT COUNT(*) FROM media_title_tags WHERE tag_id = {$kids}"), 'Deleting a tag in its app changes no title.');
         self::assertSame('1:remote_deleted:1', $this->scalarText("SELECT is_archived || ':' || archive_kind || ':' || archive_connection_id FROM tags WHERE id = {$kids}"));
         self::assertNotSame('', $this->scalarText("SELECT archived_at FROM tags WHERE id = {$kids}"));
     }
@@ -559,7 +552,7 @@ final class TagSyncEngineTest extends TestCase
         self::assertTrue($import->resolution->restoresTag);
         self::assertSame(['Waiting For Subs', 'Still Here'], $this->column('SELECT label FROM tags ORDER BY id'));
         self::assertSame(0, $this->scalarInt("SELECT is_archived FROM tags WHERE id = {$tag}"));
-        self::assertSame([11], $this->assignedTitles($tag));
+        self::assertSame([10, 11], $this->assignedTitles($tag), 'Title 10 kept the tag when the app deleted it, and title 11 takes it from the new number.');
         $this->assertWrittenAsPlanned($plan);
     }
 
@@ -648,9 +641,9 @@ final class TagSyncEngineTest extends TestCase
     {
         $this->exec("INSERT INTO mediaserver_labels (connection_id, service, remote_tag_id, name, title_count) VALUES
             (4, 'plex', '900', 'Netflix Originals', 2), (4, 'plex', '901', 'Kids', 1)");
-        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, labels_json, created_at, updated_at) VALUES
-            (15, 4, 'plex', 'rk-15', '[\"netflix originals\",\"Kids\"]', '" . self::NOW . "', '" . self::NOW . "'),
-            (16, 4, 'plex', 'rk-16', '[\"Netflix Originals\"]', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, library_type, labels_json, created_at, updated_at) VALUES
+            (15, 4, 'plex', 'rk-15', 'series', '[\"netflix originals\",\"Kids\"]', '" . self::NOW . "', '" . self::NOW . "'),
+            (16, 4, 'plex', 'rk-16', 'series', '[\"Netflix Originals\"]', '" . self::NOW . "', '" . self::NOW . "')");
         $this->link(self::PLEX, 'KIDS', 'Kids', $this->tag('Kids'));
         $this->saveSettings(self::PLEX, ['mode' => 'automatic']);
 
