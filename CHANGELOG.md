@@ -101,6 +101,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Fix Subtitle Files reads a subtitle's language from its own file name.** It gave a
+  subtitle file named for another language, such as `.de.srt`, the repairs of English letters that a
+  scan misread, such as `l'm` to `I'm`, when its text read as English, and a file named `.en.srt` or
+  `.enm.srt` got them only when its text read as English, because the fixer read the name of the
+  working copy, which names no language. Fix Embedded Subtitles already read each track's language.
 - **Library — A scan or Get Latest says when Plex, Jellyfin, or Emby did not answer part of its
   read.** The run kept what that part held and read the library again next time, but its result
   said only how many titles it refreshed, and the Task Monitor showed it as a clean run. The result
