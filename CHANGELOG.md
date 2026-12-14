@@ -107,6 +107,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Backup — Compress Update Backups compresses the backup from before an update, on the Tasks
+  page.** Five minutes after an update that changed the database has finished, Tabularr starts the
+  new Compress Update Backups task, which compresses the backup it made before the update and shows
+  how far it is, so the pages you open first after the update are not slowed by it and nothing
+  works unseen. Until then the Tasks page lists the run with the time it starts. While Compress
+  Backups is off on the Settings → Backups page, no run starts. You can start it from Run Task too,
+  as after a run you stopped, and it starts at once. The next run removes the part of the
+  compressed backup that a stopped run left, and only that file, and compresses the backup.
 - **UI — A time past an hour reads the same everywhere.** The Task Dashboard, a running task's
   card, and the runtime of a movie or an episode write the minutes after an hour with two digits,
   as "1h 05m", as the Task Monitor already did. A position in a file that Check Browser Stream
@@ -211,6 +219,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A task you start is never held by a run Tabularr delayed.** Starting a task from Run
+  Task, or with a schedule's Run Now, while a run of it that Tabularr queued for later still waits
+  no longer joins that run and waits with it. Your run starts when its turn comes.
 - **Connections — A Plex link made from a label's number sends the label, not the number.** A link
   to a Plex label can be keyed by the label's number when it was made before Plex listed the label,
   such as from an imported settings file. Tabularr sent that number to Plex as the label's text, so

@@ -1655,6 +1655,34 @@ class TaskRegistry implements TaskLabels
             conflictsWith: self::keysOfClasses($definitions, [\App\Tasks\System\DatabaseOptimizeSystemTask::class]),
         );
 
+        // Queued by bin/migrate.php once an update has finished, so the compression of the
+        // backup the update made runs as a task a person sees rather than in the process that
+        // migrated. A person may start it from Run Task too, as after a run they stopped.
+        $definitions[] = new TaskDefinition(
+            '54e25720',
+            \App\Tasks\System\CompressUpdateBackupsSystemTask::class,
+            'Compress Update Backups',
+            'Each backup that Tabularr made before an update changed the database is compressed in the backup folder, unless Compress Backups is off on the ' . SettingsPath::Backups->value . ' page. The update leaves the backup uncompressed, so Tabularr serves its pages again sooner.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
+            ],
+            ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_COMPRESS_UPDATE_BACKUPS_RUN_TIME_LIMIT_SECONDS],
+            'fa-compress',
+            'system',
+            showInTaskPicker: true,
+            writesFiles: false,
+            schedulable: Schedulable::StartedByTabularr,
+            fixedTarget: 'every backup made before an update',
+            triggerable: Triggerable::WorksOnAFixedTarget,
+            // Each backup is replaced by its archive, which holds the same data and restores the
+            // same, so Run Task labels it as a task that changes its files and keeps a way back.
+            systemEffect: TaskEffect::Modifies,
+        );
+
         // The shareable counterpart to the backup above: the same copy without any
         // credential. See SupportExportService for why a backup cannot be the artifact a
         // user sends to someone for troubleshooting.
