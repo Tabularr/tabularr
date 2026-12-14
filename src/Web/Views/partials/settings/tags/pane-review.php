@@ -20,8 +20,10 @@ use App\Web\Query\TagViewRemoteRow;
  *
  * Import All and Skip All act on every row the switch and the search list, on all pages,
  * which is why they sit here, where the search swaps them, rather than beside the search.
- * Each row imports, links to a tag of the user's choice, or skips. A Review connection whose
- * list could not load is a row with its reason. `$becomesHtml` is `TitleTagChip::render()`'s
+ * Each row imports, links to a tag of the user's choice, or skips. With All chosen, the
+ * Connection column names each row's connection, because two connections can offer a tag of one
+ * name, and with one connection chosen the switch names it. A Review connection whose list could
+ * not load is a row with its reason. `$becomesHtml` is `TitleTagChip::render()`'s
  * markup with a pill of escaped text, `$actionsHtml` is built here from escaped values, and
  * `$headHtml` holds the sort buttons of `_pane-sort.php`.
  *
@@ -35,6 +37,7 @@ use App\Web\Query\TagViewRemoteRow;
 
 /** @var TagViewPage<TagViewRemoteRow> $rows */
 $search = is_string($q ?? null) ? $q : '';
+$everyApp = !is_array($query ?? null) || ($query['app'] ?? '') === '';
 require __DIR__ . '/_pane-sort.php';
 /** @var callable(string, string, string, string=): string $sortHeader */
 
@@ -67,16 +70,18 @@ $actions = static function (TagViewRemoteRow $row): string {
 
     return '<button type="button" class="btn btn--xs" hx-post="/ui/tags/review" hx-vals="' . ViewEscape::jsonAttribute(['action' => 'import', 'rows' => $key]) . '"'
         . ' hx-include="#ttag-pane-state, #ttag-pane-search" hx-target="#ttag-pane" hx-swap="outerHTML"'
-        . ' aria-label="' . ViewEscape::escape('Import ' . $row->remoteName) . '">' . Icon::ImportAppTag->html() . ' Import</button>'
+        . ' aria-label="' . ViewEscape::escape('Import ' . $row->remoteName . ' from ' . $row->connectionName) . '">' . Icon::ImportAppTag->html() . ' Import</button>'
         . '<button type="button" class="btn btn--ghost btn--xs" hx-get="/partials/tags/review/link?' . ViewEscape::escape($linkQuery) . '"'
-        . ' hx-target="#ctx-dialog-anchor" hx-swap="innerHTML" aria-label="' . ViewEscape::escape('Link ' . $row->remoteName . ' to a tag here') . '">' . Icon::LinkAppTag->html() . ' Link To…</button>'
+        . ' hx-target="#ctx-dialog-anchor" hx-swap="innerHTML" aria-label="' . ViewEscape::escape('Link ' . $row->remoteName . ' from ' . $row->connectionName . ' to a tag here') . '">' . Icon::LinkAppTag->html() . ' Link To…</button>'
         . '<button type="button" class="btn btn--ghost btn--xs" hx-post="/ui/tags/review" hx-vals="' . ViewEscape::jsonAttribute(['action' => 'skip', 'rows' => $key]) . '"'
         . ' hx-include="#ttag-pane-state, #ttag-pane-search" hx-target="#ttag-pane" hx-swap="outerHTML"'
-        . ' aria-label="' . ViewEscape::escape('Skip ' . $row->remoteName) . '"><i class="fa-solid fa-ban" aria-hidden="true"></i> Skip</button>';
+        . ' aria-label="' . ViewEscape::escape('Skip ' . $row->remoteName . ' from ' . $row->connectionName) . '"><i class="fa-solid fa-ban" aria-hidden="true"></i> Skip</button>';
 };
 $total = $rows->total;
 /** @var string $headHtml the sortable header cells, the sort buttons of `_pane-sort.php` */
-$headHtml = $sortHeader('New connection tag', 'remote', 'asc', 'data-table__fit') . $sortHeader('Titles', 'titles', 'desc', 'data-table__num');
+$headHtml = $sortHeader('New connection tag', 'remote', 'asc', 'data-table__fit')
+    . ($everyApp ? $sortHeader('Connection', 'app', 'asc', 'data-table__fit') : '')
+    . $sortHeader('Titles', 'titles', 'desc', 'data-table__num');
 ?>
 <?php if ($total > 0): ?>
     <div class="ttag-bulk-actions">
@@ -106,7 +111,7 @@ $headHtml = $sortHeader('New connection tag', 'remote', 'asc', 'data-table__fit'
             <?php foreach ($rows->failures as $failure): ?>
                 <tr class="ttag-row--error">
                     <td class="data-table__fit data-table__main"><span class="ttag-app-link"><?= ServiceMark::html($failure->connectionType, 'sm') ?><?= ViewEscape::name($failure->connectionName) ?></span></td>
-                    <td colspan="3" class="data-table__fill data-table__whole" role="alert"><?= ViewEscape::escape('Could not list its tags. ' . ($failure->error ?? '')) ?></td>
+                    <td colspan="<?= $everyApp ? 4 : 3 ?>" class="data-table__fill data-table__whole" role="alert"><?= ViewEscape::escape('Could not list its tags. ' . ($failure->error ?? '')) ?></td>
                 </tr>
             <?php endforeach; ?>
             <?php foreach ($rows->rows as $row): ?>
@@ -115,7 +120,12 @@ $headHtml = $sortHeader('New connection tag', 'remote', 'asc', 'data-table__fit'
                 $actionsHtml = $actions($row);
                 ?>
                 <tr>
-                    <td class="data-table__fit data-table__main"><span class="ttag-app-link" data-tooltip="<?= ViewEscape::escape($row->connectionName) ?>"><?= ServiceMark::html($row->connectionType, 'sm') ?><?= TagRemoteName::html($row->remoteName) ?></span></td>
+                    <?php if ($everyApp): ?>
+                        <td class="data-table__fit data-table__main"><?= TagRemoteName::html($row->remoteName) ?></td>
+                        <td class="data-table__fit" data-label="Connection"><span class="ttag-app-link"><?= ServiceMark::html($row->connectionType, 'sm') ?><?= ViewEscape::name($row->connectionName) ?></span></td>
+                    <?php else: ?>
+                        <td class="data-table__fit data-table__main"><span class="ttag-app-link" data-tooltip="<?= ViewEscape::escape($row->connectionName) ?>"><?= ServiceMark::html($row->connectionType, 'sm') ?><?= TagRemoteName::html($row->remoteName) ?></span></td>
+                    <?php endif; ?>
                     <td class="data-table__num" data-label="Titles"><?= ViewEscape::escape(CountFormatter::format($row->titleCount)) ?></td>
                     <td class="data-table__fill" data-label="Becomes"><span class="ttag-becomes"><?= $becomesHtml ?></span></td>
                     <td class="data-table__fit data-table__end ttag-row-actions"><?= $actionsHtml ?></td>

@@ -647,7 +647,7 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
     }
 
     /**
-     * Removes a mapping, its imported assignments and its queued pushes.
+     * Removes a mapping, its imported assignments, its queued pushes, and the artists it remembers.
      *
      * `tag_owed_pushes` references `tag_mappings` with no ON DELETE clause, so the owed push rows
      * go first and inside the same transaction. Leaving that to the caller makes the constraint
@@ -701,6 +701,15 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
         $queued = $this->owedPushes->deleteForMapping($id);
         if ($queued->isFailure()) {
             return $queued;
+        }
+        $split = $this->runner->execute(
+            'DELETE FROM tag_mapping_split_artists WHERE mapping_id = :id',
+            [':id' => [$id, SQLITE3_INTEGER]],
+            'delete the artists a mapping remembers',
+            LogCategory::forClass(self::class),
+        );
+        if ($split->isFailure()) {
+            return $split;
         }
 
         return $this->runner->execute(
@@ -788,6 +797,11 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
             $byConnection[$connectionId]['provider'] = RowCast::string($mapping['provider'] ?? null);
             $byConnection[$connectionId]['mapping_ids'][] = $id;
         }
+
+        // A media server pulls before Sonarr, Radarr, and Lidarr, because a Lidarr pull asks which
+        // albums the media servers' links hold a tag on now.
+        uksort($byConnection, static fn(int $a, int $b): int => [MediaServerService::tryFrom($byConnection[$a]['provider']) === null, $a]
+            <=> [MediaServerService::tryFrom($byConnection[$b]['provider']) === null, $b]);
 
         $outcome = $this->mediaWriteTransaction->run(function () use ($byConnection, $mediaTitleIds): Result {
             $processed = 0;
@@ -928,7 +942,19 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
         $source = $mediaTitleIds !== null
             ? "temp.pull_scope sc CROSS JOIN {$satellite} s ON s.media_title_id = sc.media_title_id"
             : "{$satellite} s";
-        /* sql-identifier: the satellite, its column and the scope join are literals chosen above */
+        $splitArtist = '';
+        // Only a Lidarr row names an artist, so on Sonarr and Radarr the memory finds no row.
+        if (!$mediaServer) {
+            $split = $this->rememberSplitArtists($source, $connectionId);
+            if ($split->isFailure()) {
+                return $split;
+            }
+            $splitArtist = "
+                AND NOT EXISTS (
+                    SELECT 1 FROM tag_mapping_split_artists split
+                     WHERE split.mapping_id = l.mapping_id AND split.artist_remote_id = s.artist_remote_id)";
+        }
+        /* sql-identifier: the satellite, its column, the scope join and the split artist test are literals chosen above */
         $matched = $this->runner->execute(
             "INSERT OR IGNORE INTO temp.pull_matched (source_key, media_title_id, tag_id)
              SELECT l.source_key, s.media_title_id, l.tag_id
@@ -943,7 +969,7 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
                 AND NOT EXISTS (
                     SELECT 1 FROM tag_owed_pushes owed
                      WHERE owed.mapping_id = l.mapping_id AND owed.media_title_id = s.media_title_id
-                       AND owed.operation = 'remove' AND owed.attempts < :refused)",
+                       AND owed.operation = 'remove' AND owed.attempts < :refused){$splitArtist}",
             [...$connection, ':refused' => [TitleTagOwedPushRepository::REFUSED_ATTEMPTS, SQLITE3_INTEGER]],
             'pull matched titles',
             LogCategory::forClass(self::class),
@@ -1007,6 +1033,97 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
             ['added' => $added->getValue(), 'removed' => $removed->getValue()],
             'Pulled one connection.',
             LogLevel::Debug,
+        );
+    }
+
+    /**
+     * Remembers the artists whose albums a media server tags one by one for each Lidarr link of
+     * the pull, and forgets those Lidarr no longer gives the tag, inside the caller's transaction.
+     *
+     * Lidarr tags an artist, so its pull would give the artist's tag to every album of the artist.
+     * A link of Plex, Jellyfin, or Emby that pulls the same tag tags each album by itself, so once
+     * such a link holds the tag on an album of the artist, the artist is remembered, and the pull
+     * gives the tag to none of its albums: each album carries it only where a media server or
+     * another owner holds it. Lidarr's push gives the artist the tag while one of its albums
+     * carries it, which is how the artist came to hold it. An artist is not remembered while a
+     * media server's link still waits to add the tag to one of its albums, because the albums that
+     * wait carry the tag through Lidarr until the add reaches the server. Lidarr's own new tag on
+     * an artist that no media server tags album by album reaches every album, the media servers'
+     * links send it on, and the artist is remembered once they hold it.
+     *
+     * The memory is what tells a tag a person removed from the last album in a media server
+     * apart from a tag a person added in Lidarr: either leaves the artist with the tag in Lidarr
+     * and no album carrying it, and only the first is an artist the media servers tagged album by
+     * album. The artist is forgotten once Lidarr no longer carries the tag on it, so a later tag
+     * added in Lidarr reaches every album again. A scoped pull remembers only the artists of its
+     * titles, and every pull forgets.
+     *
+     * `$source` is the pull's walk over `mediamanager_titles` under the alias `s`.
+     *
+     * @return Result<int>
+     */
+    private function rememberSplitArtists(string $source, int $connectionId): Result
+    {
+        $mediaServers = implode(', ', array_map(
+            static fn(MediaServerService $service): string => $service->sqlLiteral(),
+            MediaServerService::cases(),
+        ));
+        $connection = [':connection_id' => [$connectionId, SQLITE3_INTEGER]];
+
+        $forgotten = $this->runner->execute(
+            "DELETE FROM tag_mapping_split_artists
+              WHERE mapping_id IN (SELECT mapping_id FROM temp.pull_links)
+                AND NOT EXISTS (
+                    SELECT 1 FROM mediamanager_titles s
+                     CROSS JOIN json_each(COALESCE(s.tags_json, '[]')) j
+                     CROSS JOIN temp.pull_values v ON v.value = CAST(j.value AS TEXT)
+                     WHERE s.connection_id = :connection_id
+                       AND s.artist_remote_id = tag_mapping_split_artists.artist_remote_id
+                       AND v.mapping_id = tag_mapping_split_artists.mapping_id)",
+            $connection,
+            'forget artists Lidarr no longer tags',
+            LogCategory::forClass(self::class),
+        );
+        if ($forgotten->isFailure()) {
+            return $forgotten;
+        }
+
+        /* sql-identifier: the scope walk is one of two literals, the media server list every MediaServerService case spelled by sqlLiteral(), and HeldTagLink's test takes a literal alias */
+        return $this->runner->execute(
+            "INSERT OR IGNORE INTO tag_mapping_split_artists (mapping_id, artist_remote_id, created_at)
+             SELECT DISTINCT l.mapping_id, s.artist_remote_id, :now
+               FROM {$source}
+               CROSS JOIN json_each(COALESCE(s.tags_json, '[]')) j
+               CROSS JOIN temp.pull_values v ON v.value = CAST(j.value AS TEXT)
+               CROSS JOIN temp.pull_links l ON l.mapping_id = v.mapping_id
+              WHERE s.connection_id = :connection_id AND s.artist_remote_id IS NOT NULL
+                AND EXISTS (
+                    SELECT 1 FROM mediamanager_titles album
+                     CROSS JOIN media_title_tags apart
+                        ON apart.media_title_id = album.media_title_id AND apart.tag_id = l.tag_id
+                       AND apart.source_kind = 'integration'
+                     CROSS JOIN tag_mappings server ON apart.source_key = 'mapping:' || server.id
+                     CROSS JOIN connections server_connection ON server_connection.id = server.connection_id
+                     WHERE album.connection_id = :connection_id AND album.artist_remote_id = s.artist_remote_id
+                       AND server_connection.type IN ({$mediaServers})
+                       AND server.enabled = 1 AND server.direction IN ('inbound', 'bidirectional')
+                       AND " . HeldTagLink::pullsSql('server') . ")
+                AND NOT EXISTS (
+                    SELECT 1 FROM mediamanager_titles album
+                     CROSS JOIN tag_owed_pushes owed
+                        ON owed.media_title_id = album.media_title_id AND owed.operation = 'add'
+                       AND owed.attempts < :refused
+                     CROSS JOIN tag_mappings server ON server.id = owed.mapping_id AND server.tag_id = l.tag_id
+                     CROSS JOIN connections server_connection ON server_connection.id = server.connection_id
+                     WHERE album.connection_id = :connection_id AND album.artist_remote_id = s.artist_remote_id
+                       AND server_connection.type IN ({$mediaServers}))",
+            [
+                ...$connection,
+                ':now' => [DbClock::now(), SQLITE3_TEXT],
+                ':refused' => [TitleTagOwedPushRepository::REFUSED_ATTEMPTS, SQLITE3_INTEGER],
+            ],
+            'remember artists the media servers tag album by album',
+            LogCategory::forClass(self::class),
         );
     }
 

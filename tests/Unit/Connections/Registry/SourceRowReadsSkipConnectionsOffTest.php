@@ -64,7 +64,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
         'src/Library/Identity/MediaTitleMovePairRepository.php' => [1, self::IDENTITY],
         'src/Library/Identity/MusicTagIdentityRefiner.php' => [1, self::KEEPS_ROWS],
         'src/Library/Merge/MediaTitleOwedMergeRepository.php' => [1, 'It owes a merge of every title a toggled connection holds, which is how a connection that is turned off stops feeding them.'],
-        'src/Library/TitleTags/Remote/TitleTagMappingScopeSql.php' => [1, self::TAGS],
+        'src/Library/TitleTags/Remote/TitleTagMappingScopeSql.php' => [2, self::TAGS],
         'src/Library/TitleTags/Remote/TitleTagRemoteMatches.php' => [1, self::TAGS],
         'src/Library/TitleTags/Remote/TitleTagSatelliteMirror.php' => [4, self::TAGS],
         'src/MediaManager/MediaManagerUnlistedFileReason.php' => [1, 'It judges a file for the media manager connection its caller names, and the callers name a connection in use.'],
