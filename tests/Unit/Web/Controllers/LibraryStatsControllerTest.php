@@ -23,12 +23,12 @@ use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Libraries\LibraryRepository;
+use App\Library\Models\ArtworkFlags;
 use App\Library\Statistics\LibraryStatisticsCalculator;
 use App\Library\Statistics\LibraryStatisticsService;
 use App\Tasks\System\UpdateLibraryStatisticsTaskLauncher;
 use App\Web\Controllers\LibraryStatsController;
 use App\Web\Http\Request;
-use App\Web\Services\ArtworkProxyUrlBuilder;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -36,6 +36,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ProvidesDefaultExtensionGroups;
+use Tests\Support\Web\TitleArtworkUrlsFactory;
 
 /**
  * The library statistics panel, its breakdown modal and the recalculation, served by
@@ -98,8 +99,7 @@ final class LibraryStatsControllerTest extends TestCase
             // and these cases see the raw breakdown values.
             self::createStub(Config::class),
             new ProviderAvailability($this->createMock(ConnectionRegistry::class)),
-            new ArtworkProxyUrlBuilder(),
-            \Tests\Support\Web\TitleArtworkUrlsFactory::withoutProviders(self::createStub(\App\Core\Database\MainDatabase::class), self::createStub(ConnectionRegistry::class)),
+            \Tests\Support\Web\TitleArtworkUrlsFactory::over($mainDatabase, self::createStub(ConnectionRegistry::class)),
         );
     }
 
@@ -139,14 +139,15 @@ final class LibraryStatsControllerTest extends TestCase
         self::assertStringContainsString('data-media-type="music"', $response->getBody());
     }
 
-    /** The panel gets an artwork proxy URL for each image the cached payload says a recent title may have. */
-    public function testLibraryPanelBuildsArtworkUrlsFromTheCachedImageFlags(): void
+    /** The panel asks the artwork authority for the images of each recent title, which Plex holds here. */
+    public function testLibraryPanelAsksTheAuthorityForEachRecentTitlesImages(): void
     {
+        TitleArtworkUrlsFactory::seedMediaServer($this->db, 42, ArtworkFlags::POSTER | ArtworkFlags::FANART);
         $request = self::createStub(Request::class);
         $request->method('getStringQuery')->willReturn('');
         $this->statsService->method('getStats')->willReturn(Result::successWithArray([
             'recently_added_titles' => [
-                ['id' => 42, 'title' => 'Dune', 'has_poster' => true, 'has_banner' => false, 'has_fanart' => true],
+                ['id' => 42, 'title' => 'Dune'],
             ],
         ]));
         $this->appSettingsRepo->method('getByKey')->willReturn(Result::successWithArray([]));
@@ -167,18 +168,20 @@ final class LibraryStatsControllerTest extends TestCase
         self::assertSame([[
             'id'         => 42,
             'title'      => 'Dune',
-            'has_poster' => true,
-            'has_banner' => false,
-            'has_fanart' => true,
             'poster'     => '/media/42/artwork?type=poster',
             'banner'     => '',
             'fanart'     => '/media/42/artwork?type=fanart',
         ]], $titles);
     }
 
-    /** The backdrop pool gets the same artwork URLs as the shelf, and Show in Table its filter. */
+    /**
+     * The backdrop pool gets the same artwork URLs as the shelf and keeps the candidates with a
+     * wide image, and Show in Table gets its filter.
+     */
     public function testLibraryPanelLinksTheBackdropPoolAndTheRecentTitles(): void
     {
+        TitleArtworkUrlsFactory::seedMediaServer($this->db, 7, ArtworkFlags::POSTER | ArtworkFlags::BANNER);
+        TitleArtworkUrlsFactory::seedMediaServer($this->db, 8, ArtworkFlags::POSTER);
         $request = self::createStub(Request::class);
         $request->method('getStringQuery')->willReturnCallback(
             static fn(string $key, string $default = ''): string => $key === 'library_ids' ? '5' : $default,
@@ -186,7 +189,8 @@ final class LibraryStatsControllerTest extends TestCase
         $this->statsService->method('getStats')->willReturn(Result::successWithArray([
             'recently_added_since' => 1_790_000_030,
             'backdrop_titles' => [
-                ['id' => 7, 'title' => 'Arcane', 'has_poster' => true, 'has_banner' => true, 'has_fanart' => false],
+                ['id' => 7, 'title' => 'Arcane'],
+                ['id' => 8, 'title' => 'Poster Only'],
             ],
         ]));
         $this->appSettingsRepo->method('getByKey')->willReturn(Result::successWithArray([]));
@@ -207,9 +211,6 @@ final class LibraryStatsControllerTest extends TestCase
         self::assertSame([[
             'id'         => 7,
             'title'      => 'Arcane',
-            'has_poster' => true,
-            'has_banner' => true,
-            'has_fanart' => false,
             'poster'     => '/media/7/artwork?type=poster',
             'banner'     => '/media/7/artwork?type=banner',
             'fanart'     => '',

@@ -14,7 +14,6 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Library\Models\ArtworkKind;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -47,7 +46,7 @@ class CompareProviders
         private readonly MetadataProviderTitlesRegistry $titles,
         private readonly ProviderAvailability $availability,
         private readonly ConnectionRepository $connectionRepository,
-        private readonly ArtworkProxyUrlBuilder $artworkUrls,
+        private readonly TitleArtworkUrls $artworkUrls,
         private readonly ResultHandler $resultHandler,
         private readonly SharedCounts $kept,
         private readonly ProviderMatchReview $titleMatching,
@@ -381,7 +380,7 @@ class CompareProviders
                 $row['id'],
                 $row['title'],
                 $row['year'],
-                $this->artworkUrls->build($row['id'], ArtworkKind::Poster->value),
+                '',
                 $row['tmdbId'],
                 MetadataProviderTitlePage::url($sites->tmdbType, $series, $row['tmdbId']),
                 $row['tvdbId'],
@@ -401,6 +400,7 @@ class CompareProviders
             return Result::successWithArray(['seasons' => []], 'No series split differently on this page.', LogLevel::Debug);
         }
         $ids = array_map(static fn(CompareSeasonsRow $row): int => $row->titleId, $page);
+        $posters = $this->artworkUrls->posters($ids);
         $disk = $this->orders->seasons($ids);
         if ($disk->isFailure()) {
             return $disk;
@@ -410,7 +410,7 @@ class CompareProviders
         $placed = $places->isSuccess() ? $places->getValue() : [];
 
         return Result::successWithArray(
-            ['seasons' => array_map(static fn(CompareSeasonsRow $row): CompareSeasonsRow => $row->withOnDisk($disk->getValue()[$row->titleId]['files'] ?? [], $placed[$row->titleId] ?? null), $page)],
+            ['seasons' => array_map(static fn(CompareSeasonsRow $row): CompareSeasonsRow => $row->withOnDisk($disk->getValue()[$row->titleId]['files'] ?? [], $placed[$row->titleId] ?? null)->withPoster($posters[$row->titleId] ?? ''), $page)],
             'Series split differently read.',
             LogLevel::Debug,
         );

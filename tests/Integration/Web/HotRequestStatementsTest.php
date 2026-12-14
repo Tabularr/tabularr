@@ -93,6 +93,10 @@ final class HotRequestStatementsTest extends TestCase
      * card on Episode Matching whether or not a media server holds the series, so it reads where
      * the card stands: the stored groups with what a read adds to the owed ones, the series' group,
      * and its IDs, which {@see \App\Web\Services\EpisodeMatchingPlaces::of()} reads.
+     * It rose by four more when steady and by five on the second worker, because its images come
+     * from {@see \App\Web\Services\TitleArtworkUrls}, which reads the title's media managers, its
+     * media servers, its metadata providers, and the source order a person chose for it, a statement
+     * each, where the panel once chose its images from the columns its own row carried.
      *
      * The Folder view reads the files of each folder its block lists with one statement, prepared
      * once and run again for each folder, so its first block, which lists a hundred folders of one
@@ -110,7 +114,7 @@ final class HotRequestStatementsTest extends TestCase
         'metadata matches' => ['steady' => 52, 'secondWorker' => 54],
         'metadata matches menu' => ['steady' => 23, 'secondWorker' => 23],
         'title page' => ['steady' => 86, 'secondWorker' => 90],
-        'media panel' => ['steady' => 26, 'secondWorker' => 34],
+        'media panel' => ['steady' => 30, 'secondWorker' => 39],
         'search' => ['steady' => 14, 'secondWorker' => 17],
     ];
 

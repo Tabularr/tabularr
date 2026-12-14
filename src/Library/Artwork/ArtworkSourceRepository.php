@@ -7,10 +7,12 @@ namespace App\Library\Artwork;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -38,39 +40,63 @@ final class ArtworkSourceRepository
     }
 
     /**
+     * The winning media manager row of a title, or null when it has none.
+     *
      * @return array{servarr_title_id: int, servarr_artist_id: int|null, connection_id: int, artwork_flags: int|null}|null
      */
     public function resolveServarrSource(int $mediaTitleId): ?array
     {
-        if ($mediaTitleId < 1) {
-            return null;
+        return $mediaTitleId < 1 ? null : $this->servarrSourcesOf([$mediaTitleId])[$mediaTitleId] ?? null;
+    }
+
+    /**
+     * The winning media manager row of each title, which is the row of the lowest connection in use
+     * that names a remote id. A title whose winning row names no usable id has no entry, as a title
+     * of no media manager has none.
+     *
+     * @param list<int> $mediaTitleIds
+     * @return array<int, array{servarr_title_id: int, servarr_artist_id: int|null, connection_id: int, artwork_flags: int|null}>
+     */
+    public function servarrSourcesOf(array $mediaTitleIds): array
+    {
+        $ids = self::titleIds($mediaTitleIds);
+        if ($ids === []) {
+            return [];
         }
-        /* sql-identifier: ConnectionInUseSql and the winning row builders give static SQL over literal aliases */
-        $fetch = $this->sqliteStatementRunner->fetchOne(
-            'SELECT remote_id, artist_remote_id, connection_id, artwork_flags FROM mediamanager_titles
-              WHERE media_title_id = :id AND remote_id IS NOT NULL AND ' . ConnectionInUseSql::predicate('connection_id') . '
-              ORDER BY connection_id',
-            [':id' => [$mediaTitleId, SQLITE3_INTEGER]],
-            'resolveServarrSource',
+        $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias, and the list is bound placeholders */
+        $fetch = $this->sqliteStatementRunner->fetchAll(
+            'SELECT media_title_id, remote_id, artist_remote_id, connection_id, artwork_flags FROM mediamanager_titles
+              WHERE media_title_id IN (' . $in->sql . ') AND remote_id IS NOT NULL AND ' . ConnectionInUseSql::predicate('connection_id') . '
+              ORDER BY media_title_id, connection_id',
+            $in->bindings,
+            'servarrSourcesOf',
             LogCategory::forClass(self::class),
         );
-        if ($fetch->isFailure() || $fetch->getValue() === null) {
-            return null;
+        $sources = [];
+        $seen = [];
+        foreach ($fetch->isSuccess() ? $fetch->getValue() : [] as $row) {
+            $mediaTitleId = RowCast::int($row['media_title_id'] ?? null);
+            if (isset($seen[$mediaTitleId])) {
+                continue;
+            }
+            $seen[$mediaTitleId] = true;
+            // The remote ids are TEXT columns read back as the ints the Servarr cover route takes.
+            $servarrTitleId = RowCast::int($row['remote_id'] ?? null);
+            $servarrArtistId = RowCast::nullableInt($row['artist_remote_id'] ?? null);
+            $connectionId = RowCast::int($row['connection_id'] ?? null);
+            if ($servarrTitleId < 1 || $connectionId < 1) {
+                continue;
+            }
+            $sources[$mediaTitleId] = [
+                'servarr_title_id' => $servarrTitleId,
+                'servarr_artist_id' => $servarrArtistId !== null && $servarrArtistId > 0 ? $servarrArtistId : null,
+                'connection_id' => $connectionId,
+                'artwork_flags' => RowCast::nullableInt($row['artwork_flags'] ?? null),
+            ];
         }
-        $row = $fetch->getValue();
-        // The remote ids are TEXT columns read back as the ints the Servarr cover route takes.
-        $servarrTitleId = RowCast::int($row['remote_id'] ?? null);
-        $servarrArtistId = RowCast::nullableInt($row['artist_remote_id'] ?? null);
-        $connectionId = RowCast::int($row['connection_id'] ?? null);
-        if ($servarrTitleId < 1 || $connectionId < 1) {
-            return null;
-        }
-        return [
-            'servarr_title_id' => $servarrTitleId,
-            'servarr_artist_id' => $servarrArtistId !== null && $servarrArtistId > 0 ? $servarrArtistId : null,
-            'connection_id' => $connectionId,
-            'artwork_flags' => RowCast::nullableInt($row['artwork_flags'] ?? null),
-        ];
+
+        return $sources;
     }
 
     /**
@@ -86,43 +112,64 @@ final class ArtworkSourceRepository
      */
     public function resolveMediaServerSource(int $mediaTitleId, MediaServerService $service): ?array
     {
-        if ($mediaTitleId < 1) {
-            return null;
+        return $mediaTitleId < 1 ? null : $this->mediaServerSourcesOf([$mediaTitleId])[$mediaTitleId][$service->value] ?? null;
+    }
+
+    /**
+     * The winning satellite row of each title on each media server, by the server's type, as
+     * {@see resolveMediaServerSource()} gives one. A server whose winning row names no usable id
+     * has no entry.
+     *
+     * @param list<int> $mediaTitleIds
+     * @return array<int, array<string, array{remote_id: string, artist_remote_id: string|null, connection_id: int, artwork_flags: int|null, remote_updated_at: string|null}>>
+     */
+    public function mediaServerSourcesOf(array $mediaTitleIds): array
+    {
+        $ids = self::titleIds($mediaTitleIds);
+        if ($ids === []) {
+            return [];
         }
-        $fetch = $this->sqliteStatementRunner->fetchOne(
-            'SELECT p.remote_id, p.artist_remote_id, p.connection_id, p.artwork_flags, p.remote_updated_at
+        $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $services = implode(', ', array_map(static fn(MediaServerService $service): string => $service->sqlLiteral(), MediaServerService::cases()));
+        $fetch = $this->sqliteStatementRunner->fetchAll(
+            'SELECT p.media_title_id, p.service, p.remote_id, p.artist_remote_id, p.connection_id, p.artwork_flags, p.remote_updated_at
                FROM mediaserver_titles p
                JOIN media_titles mt ON mt.id = p.media_title_id
-              WHERE p.media_title_id = :id AND p.remote_id IS NOT NULL'
-            /* sql-identifier: both fragments are built by MediaServerWinningRow from the service enum and literal columns */
-            . MediaServerWinningRow::servicePredicate('p', $service)
+              WHERE p.media_title_id IN (' . $in->sql . ') AND p.remote_id IS NOT NULL AND +p.service IN (' . $services . ')'
+            /* sql-identifier: the service list comes from the service enum, the list is bound placeholders, and the winning row builders give static SQL over literal aliases */
             . MediaServerWinningRow::usedPredicate('p')
             . MediaServerWinningRow::inUsePredicate('p')
-            . ' ORDER BY ' . MediaServerWinningRow::titleOrderBy('p', 'mt.kind'),
-            [':id' => [$mediaTitleId, SQLITE3_INTEGER]],
-            'resolveMediaServerSource',
+            . ' ORDER BY p.media_title_id, p.service, ' . MediaServerWinningRow::titleOrderBy('p', 'mt.kind'),
+            $in->bindings,
+            'mediaServerSourcesOf',
             LogCategory::forClass(self::class),
         );
-        if ($fetch->isFailure() || $fetch->getValue() === null) {
-            return null;
-        }
-        $row = $fetch->getValue();
-        $remoteId = trim(RowCast::string($row['remote_id'] ?? null));
-        $connectionId = RowCast::int($row['connection_id'] ?? null);
-        // '0' is the zero placeholder the linked-predicate also rejects, never a real id.
-        if ($remoteId === '' || $remoteId === '0' || $connectionId < 1) {
-            return null;
+        $sources = [];
+        $seen = [];
+        foreach ($fetch->isSuccess() ? $fetch->getValue() : [] as $row) {
+            $mediaTitleId = RowCast::int($row['media_title_id'] ?? null);
+            $service = RowCast::string($row['service'] ?? null);
+            if (isset($seen[$mediaTitleId][$service])) {
+                continue;
+            }
+            $seen[$mediaTitleId][$service] = true;
+            $remoteId = trim(RowCast::string($row['remote_id'] ?? null));
+            $connectionId = RowCast::int($row['connection_id'] ?? null);
+            // '0' is the zero placeholder the linked-predicate also rejects, never a real id.
+            if ($remoteId === '' || $remoteId === '0' || $connectionId < 1) {
+                continue;
+            }
+            $artistRemoteId = trim(RowCast::string($row['artist_remote_id'] ?? null));
+            $sources[$mediaTitleId][$service] = [
+                'remote_id' => $remoteId,
+                'artist_remote_id' => $artistRemoteId !== '' && $artistRemoteId !== '0' ? $artistRemoteId : null,
+                'connection_id' => $connectionId,
+                'artwork_flags' => RowCast::nullableInt($row['artwork_flags'] ?? null),
+                'remote_updated_at' => RowCast::nullableString($row['remote_updated_at'] ?? null),
+            ];
         }
 
-        $artistRemoteId = trim(RowCast::string($row['artist_remote_id'] ?? null));
-
-        return [
-            'remote_id' => $remoteId,
-            'artist_remote_id' => $artistRemoteId !== '' && $artistRemoteId !== '0' ? $artistRemoteId : null,
-            'connection_id' => $connectionId,
-            'artwork_flags' => RowCast::nullableInt($row['artwork_flags'] ?? null),
-            'remote_updated_at' => RowCast::nullableString($row['remote_updated_at'] ?? null),
-        ];
+        return $sources;
     }
 
     /**
@@ -133,31 +180,46 @@ final class ArtworkSourceRepository
      */
     public function resolveProviderSources(int $mediaTitleId): array
     {
-        if ($mediaTitleId < 1) {
+        return $mediaTitleId < 1 ? [] : $this->providerSourcesOf([$mediaTitleId])[$mediaTitleId] ?? [];
+    }
+
+    /**
+     * {@see resolveProviderSources()} of each title, and no entry for a title no provider answered
+     * with artwork.
+     *
+     * @param list<int> $mediaTitleIds
+     * @return array<int, list<array{connection_id: int, config_key: string, type: string, poster_path: string, backdrop_path: string, banner_path: string}>>
+     */
+    public function providerSourcesOf(array $mediaTitleIds): array
+    {
+        $ids = self::titleIds($mediaTitleIds);
+        if ($ids === []) {
             return [];
         }
+        $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT p.connection_id, c.config_key, c.type, p.poster_path, p.backdrop_path, p.banner_path
+            'SELECT p.media_title_id, p.connection_id, c.config_key, c.type, p.poster_path, p.backdrop_path, p.banner_path
                FROM metadataprovider_titles p
                JOIN connections c ON c.id = p.connection_id AND c.deleted_at IS NULL
-              WHERE p.media_title_id = :id AND p.fetched_at IS NOT NULL AND p.artwork_flags > 0
-              ORDER BY p.connection_id',
-            [':id' => [$mediaTitleId, SQLITE3_INTEGER]],
-            'resolveProviderSources',
+              WHERE p.media_title_id IN (' . $in->sql . ') AND p.fetched_at IS NOT NULL AND p.artwork_flags > 0
+              ORDER BY p.media_title_id, p.connection_id',
+            $in->bindings,
+            'providerSourcesOf',
             LogCategory::forClass(self::class),
         );
-        if ($fetch->isFailure()) {
-            return [];
+        $sources = [];
+        foreach ($fetch->isSuccess() ? $fetch->getValue() : [] as $row) {
+            $sources[RowCast::int($row['media_title_id'] ?? null)][] = [
+                'connection_id' => RowCast::int($row['connection_id'] ?? null),
+                'config_key'    => RowCast::string($row['config_key'] ?? null),
+                'type'          => RowCast::string($row['type'] ?? null),
+                'poster_path'   => RowCast::string($row['poster_path'] ?? null),
+                'backdrop_path' => RowCast::string($row['backdrop_path'] ?? null),
+                'banner_path'   => RowCast::string($row['banner_path'] ?? null),
+            ];
         }
 
-        return array_map(static fn(array $row): array => [
-            'connection_id' => RowCast::int($row['connection_id'] ?? null),
-            'config_key'    => RowCast::string($row['config_key'] ?? null),
-            'type'          => RowCast::string($row['type'] ?? null),
-            'poster_path'   => RowCast::string($row['poster_path'] ?? null),
-            'backdrop_path' => RowCast::string($row['backdrop_path'] ?? null),
-            'banner_path'   => RowCast::string($row['banner_path'] ?? null),
-        ], $fetch->getValue());
+        return $sources;
     }
 
     /**
@@ -321,6 +383,17 @@ final class ArtworkSourceRepository
             'type'          => RowCast::string($row['type'] ?? null),
             'path'          => RowCast::string($row['path'] ?? null),
         ], $fetch->getValue());
+    }
+
+    /**
+     * The distinct ids of real titles, in their order.
+     *
+     * @param list<int> $mediaTitleIds
+     * @return list<int>
+     */
+    private static function titleIds(array $mediaTitleIds): array
+    {
+        return array_values(array_unique(array_filter($mediaTitleIds, static fn(int $id): bool => $id > 0)));
     }
 
     /** @param Result<array<string, mixed>|null> $fetch */

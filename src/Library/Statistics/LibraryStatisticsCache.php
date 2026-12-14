@@ -39,7 +39,14 @@ use App\Core\Utils\StoredJsonProblem;
  */
 class LibraryStatisticsCache
 {
-    private const int PAYLOAD_VERSION = 10;
+    /**
+     * The shape of a stored payload. A payload of another version is a miss for both reads, so a
+     * change to what a payload holds is bumped here and every library's statistics are computed
+     * again. It is 11 since the backdrop's candidates are every title a source holds artwork for,
+     * which the web tier narrows through \App\Web\Services\TitleArtworkUrls, because a payload of
+     * 10 left out each title only a metadata provider holds a wide image for.
+     */
+    private const int PAYLOAD_VERSION = 11;
 
     /**
      * Set on a stored payload by {@see markAllStale()}. {@see load()} treats it as a miss

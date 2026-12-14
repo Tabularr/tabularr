@@ -42,6 +42,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MetadataProvider\FixedNfoIds;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\Web\TitleArtworkUrlsFactory;
 
 final class MediaTableServiceTest extends TestCase
 {
@@ -76,13 +77,15 @@ final class MediaTableServiceTest extends TestCase
         self::assertSame(['values' => [], 'over_limit' => false, 'limit' => 100], $result->getValue());
     }
 
-    /** A dialog's art header reads the title's row with the artwork proxy's URL for each kind Sonarr may hold. */
+    /** A dialog's art header reads the title's row with the artwork route's address for each kind Sonarr may hold. */
     public function testTitleArtworkAddsEachKindsUrlToTheTitlesRow(): void
     {
         $details = self::createStub(MediaDetailRepository::class);
         $details->method('fetchTitleById')->willReturn(Result::successWithArray(['id' => 10, 'title' => 'Show', 'release_year' => 2026, 'servarr_title_id' => 5]));
 
-        $result = $this->makeService(self::createStub(MediaTableRepository::class), mediaDetailRepository: $details)->fetchTitleArtwork(10);
+        $service = $this->makeService(self::createStub(MediaTableRepository::class), mediaDetailRepository: $details);
+        TitleArtworkUrlsFactory::seedMediaManager(TitleArtworkUrlsFactory::database(), 10, null);
+        $result = $service->fetchTitleArtwork(10);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $row = $result->getValue();
@@ -417,24 +420,19 @@ final class MediaTableServiceTest extends TestCase
                 imdbId: null,
                 volumeNumber: null,
                 entryNumber: null,
-                // No Servarr source at all (a Servarr mask alone can never prove a poster
-                // absent. See ArtworkFlags::SERVARR_UNPROVABLE_ABSENCE); Plex reports no thumb.
-                servarrArtworkFlags: null,
-                servarrArtworkPresent: false,
-                mediaServerArtwork: ['plex' => ['present' => true, 'flags' => 0]],
             )],
             'has_more' => false,
             'stopped' => false,
             'close_search' => false,
         ], 'results'));
-        $enricher = $this->createMock(MediaRowEnricher::class);
-        $enricher->expects(self::never())->method('buildArtworkUrl');
-
-        $result = $this->makeService(
+        $service = $this->makeService(
             self::createStub(MediaTableRepository::class),
-            mediaRowEnricher: $enricher,
+            mediaRowEnricher: self::createStub(MediaRowEnricher::class),
             generalSearchRepository: $searchRepository,
-        )->fetchSearchSuggestions(new Request('GET', '/media/search', ['q' => 'art', 'types' => 'movie']));
+        );
+        // No Servarr source at all, and Plex reports no thumb.
+        TitleArtworkUrlsFactory::seedMediaServer(TitleArtworkUrlsFactory::database(), 7, 0);
+        $result = $service->fetchSearchSuggestions(new Request('GET', '/media/search', ['q' => 'art', 'types' => 'movie']));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $payload = $result->getValue();
@@ -456,23 +454,14 @@ final class MediaTableServiceTest extends TestCase
     {
         $enricher = self::createStub(MediaRowEnricher::class);
 
-        $item = $this->firstSuggestionForMediaServerOnlyTitle(
-            [$service->value => ['present' => true, 'flags' => ArtworkFlags::POSTER | ArtworkFlags::FANART]],
-            $enricher,
-        );
+        $item = $this->firstSuggestionForMediaServerOnlyTitle($service->value, ArtworkFlags::POSTER | ArtworkFlags::FANART, $enricher);
 
         self::assertSame('/media/7/artwork?type=poster', $item['poster']);
     }
 
     public function testSearchSuggestionOmitsPosterWhenTheJellyfinRowLacksOne(): void
     {
-        $enricher = $this->createMock(MediaRowEnricher::class);
-        $enricher->expects(self::never())->method('buildArtworkUrl');
-
-        $item = $this->firstSuggestionForMediaServerOnlyTitle(
-            [MediaServerService::from('jellyfin')->value => ['present' => true, 'flags' => ArtworkFlags::FANART]],
-            $enricher,
-        );
+        $item = $this->firstSuggestionForMediaServerOnlyTitle('jellyfin', ArtworkFlags::FANART, self::createStub(MediaRowEnricher::class));
 
         self::assertSame('', $item['poster']);
     }
@@ -480,10 +469,9 @@ final class MediaTableServiceTest extends TestCase
     /**
      * Runs the suggestions for one movie hit that has no Servarr or Plex source.
      *
-     * @param array<string, array{present: bool, flags: int|null}> $mediaServerArtwork
      * @return array<mixed>
      */
-    private function firstSuggestionForMediaServerOnlyTitle(array $mediaServerArtwork, MediaRowEnricher $enricher): array
+    private function firstSuggestionForMediaServerOnlyTitle(string $server, int $flags, MediaRowEnricher $enricher): array
     {
         $searchRepository = self::createStub(GeneralSearchRepository::class);
         $searchRepository->method('search')->willReturn(Result::successWithArray([
@@ -501,20 +489,19 @@ final class MediaTableServiceTest extends TestCase
                 imdbId: null,
                 volumeNumber: null,
                 entryNumber: null,
-                servarrArtworkFlags: null,
-                servarrArtworkPresent: false,
-                mediaServerArtwork: ['plex' => ['present' => false, 'flags' => null]] + $mediaServerArtwork,
             )],
             'has_more' => false,
             'stopped' => false,
             'close_search' => false,
         ], 'results'));
 
-        $result = $this->makeService(
+        $service = $this->makeService(
             self::createStub(MediaTableRepository::class),
             mediaRowEnricher: $enricher,
             generalSearchRepository: $searchRepository,
-        )->fetchSearchSuggestions(new Request('GET', '/media/search', ['q' => 'server', 'types' => 'movie']));
+        );
+        TitleArtworkUrlsFactory::seedMediaServer(TitleArtworkUrlsFactory::database(), 7, $flags, $server);
+        $result = $service->fetchSearchSuggestions(new Request('GET', '/media/search', ['q' => 'server', 'types' => 'movie']));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $payload = $result->getValue();
@@ -601,7 +588,6 @@ final class MediaTableServiceTest extends TestCase
                     ? ['label' => '', 'type' => '', 'url' => '', 'available' => false]
                     : ['label' => $service->label(), 'type' => $service->value, 'url' => 'http://' . $service->value . '/detail', 'available' => true];
             });
-        $enricher->method('buildArtworkUrl')->willReturn('/artwork');
 
         $taskCatalog = self::createStub(TaskCatalogRepository::class);
         $taskCatalog->method('listLaunchableTasks')->willReturn(Result::successWithArray([], 'tasks'));
@@ -650,7 +636,6 @@ final class MediaTableServiceTest extends TestCase
         $enricher->method('resolveMediaTypeFromPath')->willReturn('series');
         $enricher->method('buildMediaManagerLink')->willReturn(['label' => 'Sonarr', 'type' => 'sonarr', 'url' => 'http://sonarr/series/amo', 'available' => true]);
         $enricher->method('buildMediaServerLink')->willReturn(['label' => '', 'type' => '', 'url' => '', 'available' => false]);
-        $enricher->method('buildArtworkUrl')->willReturn('/artwork');
         $taskCatalog = self::createStub(TaskCatalogRepository::class);
         $taskCatalog->method('listLaunchableTasks')->willReturn(Result::successWithArray([], 'tasks'));
 
@@ -731,7 +716,6 @@ final class MediaTableServiceTest extends TestCase
         $enricher->method('resolveMediaTypeFromPath')->willReturn('series');
         $enricher->method('buildMediaManagerLink')->willReturn(['label' => '', 'type' => '', 'url' => '', 'available' => false]);
         $enricher->method('buildMediaServerLink')->willReturn(['label' => '', 'type' => '', 'url' => '', 'available' => false]);
-        $enricher->method('buildArtworkUrl')->willReturn('/artwork');
         $taskCatalog = self::createStub(TaskCatalogRepository::class);
         $taskCatalog->method('listLaunchableTasks')->willReturn(Result::successWithArray([], 'tasks'));
 
@@ -788,7 +772,6 @@ final class MediaTableServiceTest extends TestCase
         $enricher->method('resolveMediaTypeFromPath')->willReturn('series');
         $enricher->method('buildMediaManagerLink')->willReturn(['label' => '', 'type' => '', 'url' => '', 'available' => false]);
         $enricher->method('buildMediaServerLink')->willReturn(['label' => '', 'type' => '', 'url' => '', 'available' => false]);
-        $enricher->method('buildArtworkUrl')->willReturn('/artwork');
         $taskCatalog = self::createStub(TaskCatalogRepository::class);
         $taskCatalog->method('listLaunchableTasks')->willReturn(Result::successWithArray([], 'tasks'));
 
@@ -919,11 +902,6 @@ final class MediaTableServiceTest extends TestCase
             'file_path' => '/media/example/file.mkv',
             'title_path' => '/media/example',
             'media_title_id' => 8,
-            $service->value . '_details' => [
-                'connection_id' => 7,
-                'remote_id' => '0769d0280f1284aa2b709a34b4ab861f',
-                'artwork_flags' => 7,
-            ],
         ], 'detail'));
 
         $enricher = self::createStub(MediaRowEnricher::class);
@@ -934,12 +912,14 @@ final class MediaTableServiceTest extends TestCase
         $taskCatalog = self::createStub(TaskCatalogRepository::class);
         $taskCatalog->method('listLaunchableTasks')->willReturn(Result::successWithArray([], 'tasks'));
 
-        $result = $this->makeService(
+        $detail = $this->makeService(
             self::createStub(MediaTableRepository::class),
             mediaRowEnricher: $enricher,
             taskCatalogRepository: $taskCatalog,
             mediaDetailRepository: $repo,
-        )->fetchDetail(12);
+        );
+        TitleArtworkUrlsFactory::seedMediaServer(TitleArtworkUrlsFactory::database(), 8, 7, $service->value);
+        $result = $detail->fetchDetail(12);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $payload = $result->getValue();

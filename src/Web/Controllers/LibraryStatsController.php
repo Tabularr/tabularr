@@ -16,6 +16,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Libraries\LibraryRepository;
+use App\Library\Models\ArtworkKind;
 use App\Library\Statistics\LibraryStatisticsCalculator;
 use App\Library\Statistics\LibraryStatisticsService;
 use App\Tasks\System\UpdateLibraryStatisticsTaskLauncher;
@@ -23,7 +24,7 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\LibraryStatsFilterLinks;
 use App\Web\Presenters\MediaInfoBreakdownLabels;
-use App\Web\Services\ArtworkProxyUrlBuilder;
+use App\Web\Services\TitleArtwork;
 use App\Web\Services\TitleArtworkUrls;
 use App\Web\Templating\ViewRenderer;
 
@@ -47,7 +48,6 @@ final class LibraryStatsController
         private readonly LibraryRegistry             $libraryRegistry,
         private readonly Config                      $config,
         private readonly ProviderAvailability        $providerAvailability,
-        private readonly ArtworkProxyUrlBuilder      $artworkProxyUrlBuilder,
         private readonly TitleArtworkUrls            $titleArtworkUrls,
     ) {}
 
@@ -116,12 +116,19 @@ final class LibraryStatsController
             );
         }
 
-        // The cached payload says which images each shelf and backdrop title may have. The
-        // URL is spelled here, because the route belongs to the web tier.
-        foreach (['recently_added_titles', 'backdrop_titles'] as $artworkKey) {
-            if (is_array($stats[$artworkKey] ?? null)) {
-                $stats[$artworkKey] = $this->recentTitleArtwork($stats[$artworkKey]);
-            }
+        // The cached payload names the shelf and backdrop titles, and their images are chosen
+        // now, for both lists in one look, because a source may have changed since.
+        $shelf = is_array($stats['recently_added_titles'] ?? null) ? $stats['recently_added_titles'] : [];
+        $backdrop = is_array($stats['backdrop_titles'] ?? null) ? $stats['backdrop_titles'] : [];
+        $artwork = $this->titleArtworkUrls->forTitles(
+            array_values(array_unique(array_map(static fn(mixed $title): int => is_array($title) ? Cast::toInt($title['id'] ?? 0) : 0, [...array_values($shelf), ...array_values($backdrop)]))),
+            [ArtworkKind::Poster, ArtworkKind::Banner, ArtworkKind::Fanart],
+        );
+        if (isset($stats['recently_added_titles'])) {
+            $stats['recently_added_titles'] = self::withArtwork($shelf, $artwork);
+        }
+        if (isset($stats['backdrop_titles'])) {
+            $stats['backdrop_titles'] = self::backdropPool(self::withArtwork($backdrop, $artwork));
         }
 
         // Show in Table filters on the Title Added field from the start of the window the
@@ -187,37 +194,42 @@ final class LibraryStatsController
     }
 
     /**
-     * Adds the artwork proxy URL of each image a shelf or backdrop title may have. An image every
-     * other source lacks comes from the title's metadata providers, and is an empty string when
-     * none holds it either.
+     * Adds each title's `poster`, `banner` and `fanart` address, as {@see TitleArtworkUrls} chose
+     * them, '' for a kind no source holds.
      *
      * @param array<mixed> $titles
+     * @param array<int, TitleArtwork> $artwork
      * @return list<array<mixed>>
      */
-    private function recentTitleArtwork(array $titles): array
+    private static function withArtwork(array $titles, array $artwork): array
     {
         $withUrls = [];
         foreach ($titles as $title) {
             if (!is_array($title)) {
                 continue;
             }
-            $mediaTitleId = Cast::toInt($title['id'] ?? 0);
-            $missing = [];
+            $images = $artwork[Cast::toInt($title['id'] ?? 0)] ?? null;
             foreach (['poster', 'banner', 'fanart'] as $type) {
-                $present = ($title['has_' . $type] ?? false) === true;
-                $title[$type] = $present ? $this->artworkProxyUrlBuilder->build($mediaTitleId, $type) : '';
-                if (!$present) {
-                    $missing[] = $type;
-                }
-            }
-            $provided = $missing === [] ? null : $this->titleArtworkUrls->fromProviders($mediaTitleId, $missing);
-            foreach ($missing as $type) {
-                $title[$type] = $provided?->url($type) ?? '';
+                $title[$type] = $images?->url($type) ?? '';
             }
             $withUrls[] = $title;
         }
 
         return $withUrls;
+    }
+
+    /**
+     * The backdrop's pool: the candidates with a wide image, so the band opens on a backdrop or a
+     * banner rather than a blurred poster where the library has one.
+     *
+     * @param list<array<mixed>> $candidates
+     * @return list<array<mixed>>
+     */
+    private static function backdropPool(array $candidates): array
+    {
+        $wide = array_values(array_filter($candidates, static fn(array $title): bool => ($title['fanart'] ?? '') !== '' || ($title['banner'] ?? '') !== ''));
+
+        return array_slice($wide, 0, LibraryStatisticsCalculator::BACKDROP_POOL_N);
     }
 
     /**

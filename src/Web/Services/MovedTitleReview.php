@@ -15,7 +15,6 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaTitleMovePair;
 use App\Library\Identity\MediaTitleMovePairRepository;
-use App\Library\Models\ArtworkKind;
 use App\Tasks\System\KeepAsOneTitleLauncher;
 use App\Web\Presenters\MovedTitleRow;
 
@@ -34,7 +33,7 @@ class MovedTitleReview implements SharedCountSource
     public function __construct(
         private readonly MediaTitleMovePairRepository $pairs,
         private readonly KeepAsOneTitleLauncher $foldLauncher,
-        private readonly ArtworkProxyUrlBuilder $artworkUrls,
+        private readonly TitleArtworkUrls $artworkUrls,
         private readonly ResultHandler $resultHandler,
         private readonly SharedCounts $kept,
     ) {}
@@ -103,8 +102,10 @@ class MovedTitleReview implements SharedCountSource
             return $read;
         }
 
+        $posters = $this->artworkUrls->posters(array_map(static fn(MediaTitleMovePair $pair): int => $pair->titleId, $read->getValue()));
+
         return Result::successWithArray(
-            array_map(fn(MediaTitleMovePair $pair): MovedTitleRow => new MovedTitleRow($pair, $this->artworkUrls->build($pair->titleId, ArtworkKind::Poster->value)), $read->getValue()),
+            array_map(static fn(MediaTitleMovePair $pair): MovedTitleRow => new MovedTitleRow($pair, $posters[$pair->titleId] ?? ''), $read->getValue()),
             'Moved title pairs read.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));

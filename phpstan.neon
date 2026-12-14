@@ -744,6 +744,10 @@ services:
                 # its claim is that a whole request, with every cache write production wires, does not
                 # wait for another process that holds runtime.db.
                 - Tests\Integration\Web\HeldRuntimeDatabaseTest
+                # The title artwork pages test serves every page that shows a title's image through
+                # the real kernel, with a fake TMDB image host in its container, because its claim is
+                # that every image address a whole page gives answers an image.
+                - Tests\Integration\Web\TitleArtworkPagesTest
                 # The merge's order tests boot the real container through this trait, because their
                 # claim is that the merge with every collaborator production wires gives one answer
                 # in any order.
@@ -1562,6 +1566,13 @@ services:
         # and never read PHP_OS_FAMILY, PHP_OS or a DIRECTORY_SEPARATOR comparison. The enum
         # is the one reader. See CODING_STANDARDS.md "The host platform".
         class: Tests\PHPStan\Rules\HostPlatformMustBeAskedRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # A title's image address comes only from TitleArtworkUrls, which chooses its source.
+        # See CODING_STANDARDS.md "Title artwork addresses".
+        class: Tests\PHPStan\Rules\TitleArtworkAddressMustUseAuthorityRule
         tags:
             - phpstan.rules.rule
 
