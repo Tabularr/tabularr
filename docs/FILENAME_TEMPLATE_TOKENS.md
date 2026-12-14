@@ -25,7 +25,7 @@ no row here.
 | Surface | Use |
 |---|---|
 | Bulk Rename dialog, Template mode | `BulkRenameMode::Template` beside Current name, Name list, and Edit. The dialog remembers the last applied mode in `ui.bulk_rename_last_mode`. Rename presets record their mode, and the four TRaSH layouts, Standard, Daily, Anime, and Movie, are seeded as Template presets. |
-| [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md) | A user task that takes a Template preset or a raw template, for a run, a schedule, the CLI, or the API. |
+| [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md) | A user task that takes a Template preset, a raw template, or with neither the Naming Formats of the File Naming page, one for each media kind, for a run, a schedule, the CLI, or the API. Its Rename Title Folders option and [Rename Title Folders from Template](../site/content/manual/rename-tasks/rename-title-folders-from-template.md) render the folder formats with the same engine. |
 
 Both go through `RenameFiles` in the template plan mode, so a render and its accounting have
 one path. `TemplateContextLoader` builds the contexts for a batch of `media_file_id`s in a

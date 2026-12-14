@@ -278,9 +278,9 @@ final readonly class SubtitleApplyGates
             return null;
         }
 
-        $language = $this->languageFromName->resolve(basename($name));
+        $language = $this->languageFromName->languageName(basename($name));
 
-        return 'This subtitle is ' . ($language === null ? 'undetermined' : $this->languageFromName->displayName($language))
+        return 'This subtitle is ' . ($language ?? 'undetermined')
             . ' and its language is outside ' . SubtitleCleaningTaskOption::FIELD['label'] . '.';
     }
 

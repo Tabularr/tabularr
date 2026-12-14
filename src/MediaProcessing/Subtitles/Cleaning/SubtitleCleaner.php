@@ -260,10 +260,10 @@ class SubtitleCleaner
             return null;
         }
 
-        $language = $this->subtitleLanguage->resolve($subtitleFile->getBaseName());
+        $language = $this->subtitleLanguage->languageName($subtitleFile->getBaseName());
         return Result::noOp(
             $this->trackLabel($subtitleFile) . ': skipped, this subtitle is '
-            . ($language === null ? 'undetermined' : $this->subtitleLanguage->displayName($language))
+            . ($language ?? 'undetermined')
             . ' and its language is outside Subtitle Languages to Clean.',
             LogLevel::Verbose,
         );

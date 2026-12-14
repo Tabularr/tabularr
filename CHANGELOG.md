@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Before You Update
+
+- **Processing — Saved language lists at an English default gain `enm`.** The update adds `enm`
+  beside `en` to every preset, schedule, and waiting run whose language list was exactly the old
+  default of a task that keeps or works on English tracks, Subtitle Languages to Clean of every task
+  that cleans subtitles included, and every other list stays as it was. A subtitle file named
+  `.enm.srt` and an embedded subtitle tagged `enm` now count as Middle English rather than as
+  undetermined, so a Subtitle Languages to Clean list of your own that holds `und` but not `enm` no
+  longer cleans them: add `enm` to such a list to keep cleaning them.
+
 ### Added
 
 - **Tasks — Edit Options in a dry run's Task Monitor.** When a dry run's list is not what you
@@ -18,6 +28,18 @@ All notable changes to this project are documented here. The format follows
   remembers from your last run, and Dry Run goes back to the first dry run's task monitor with Edit
   Options… in focus. Edit Tracks chooses the presets the dry run used again, and a dry run a
   schedule, a trigger, or a script started has Edit Options too.
+- **Library — Rename Title Folders from Template renames the folders of series and movies that
+  Sonarr or Radarr does not manage.** It gives each series folder the name of the Series Folder
+  Format and each movie folder the name of the Movie Folder Format, from the Naming Formats on the
+  File Naming settings page, with one row for each title in the Task Monitor and a dry run that shows
+  each new name first. A title that Sonarr or Radarr manages keeps its folder, and its row names
+  Rename Title Folders to Match Media Manager, which renames it there. A folder or file already at
+  the new name, or a title the library still holds at that name, fails the title before anything
+  moves, a folder name kept on purpose stays, and a new name that would drop
+  the ID a media server matches the folder by is refused with how to add the ID to the format. The
+  whole folder moves with every file in it, so every file is checked for use first, and Tabularr's
+  records and the media servers that show the library follow the folder. Rename Season Folders, in
+  the Advanced section and off at first, renames the numbered season folders too.
 - **Connections — A rule's tags reach Plex, Jellyfin, and Emby too.** Send to Connections in an Auto
   Tagging rule lists every Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection that is on,
   the same connections a tag's own Link a Connection Tag lists. A checked Plex, Jellyfin, or Emby
@@ -44,6 +66,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Settings — The Naming Formats section of the File Naming page holds every Sonarr and Radarr
+  naming format.** It replaces Filename Layouts and holds the Standard, Daily, and Anime episode
+  formats, the Series Folder Format, the Season Folder Format, the Standard Movie Format, and the
+  Movie Folder Format. Each follows Sonarr or Radarr while its Automatic box is checked, and Pull
+  Sonarr or Pull Radarr fills every format of that app at once. Without Sonarr or Radarr, the
+  folder, daily, and anime formats start from the TRaSH guides' formats, and the two Standard
+  formats start empty, so the version tag and the shortening of long names work as before. Prune
+  History and Logs, which refreshes the Automatic formats, says how many media managers it read them
+  from.
+- **Library — Rename from Template names files with the Naming Formats when no template is
+  chosen.** With neither a Template Preset nor a Filename Template, an episode takes the Standard
+  Episode Format and a movie the Standard Movie Format, or the built-in format while one is empty,
+  and a file that is neither keeps its name. Rename Title Folders, in the Advanced section and off at
+  first, renames each title folder too after its files, as Rename Title Folders from Template does,
+  and Undo Rename then gives the files their names back in the renamed folder, which keeps its new
+  name, as Undo's confirmation says.
+- **Tasks — A task that counts in its own words reads its result as a sentence.** The closing line
+  of a run names what it counts in its first count, as "Completed: 4 title folders checked, 4
+  changed." in place of "Completed: of 4 title folders, 4 were checked and 4 changed.", and a Task
+  Dashboard row that shows only such counts names them too, as "1,100 title folders blocked".
 - **Tasks — The Task Monitor lists one row for each season or title of a task that works on whole
   seasons or titles.** Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask
   Connections to Rescan, Delete Title, Lock and Unlock Titles and Summaries in Media Servers, Write
@@ -86,6 +128,18 @@ All notable changes to this project are documented here. The format follows
   database pages rather than up to 64 MB, and pages open as fast as before. The web server also no
   longer keeps the comments of Tabularr's code in memory. A Library Cache Size you typed stays as
   it is.
+- **Processing — Tasks that keep or work on English tracks also keep `enm`, which some releases tag
+  English tracks with.** `enm` is the code of Middle English, and Tabularr never reads it as English,
+  so a track keeps its `enm` tag and is named Middle English wherever Tabularr names a language, as
+  Middle English enm in a task's list of languages. Remove Subtitles in Other Languages and Remove
+  Audio in Other Languages keep `en`, `enm`, and `mul` by default, Subtitle Languages to Clean is
+  `en`, `enm`, and `und`, and Convert Embedded ASS to SRT, Convert Embedded VTT to SRT, Extract
+  Subtitles, and Trim Embedded Subtitles to Video Duration work on `en` and `enm`. Fix Subtitle
+  Files and Fix Embedded Subtitles give an `enm` subtitle the English repairs. The Edit Tracks
+  templates that keep or order English list `enm` beside `en`, Edit Tracks reads `enm` as a language
+  of its own, and a preset that is an unchanged copy of one of those templates takes its new form. A
+  subtitle that a cleaning task leaves because its language is outside Subtitle Languages to Clean
+  is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
 
@@ -101,6 +155,19 @@ All notable changes to this project are documented here. The format follows
   gone the time set in Idle Timeout without a task or other work, and Release Cached Memory
   reaches it too. That gives back about 10 MB on a large library until its next work reads that
   data again, and the rest of the runner's memory stays until it restarts itself.
+- **Processing — Fix Subtitle Files reads a subtitle's language from its own file name.** It gave a
+  subtitle file named for another language, such as `.de.srt`, the repairs of English letters that a
+  scan misread, such as `l'm` to `I'm`, when its text read as English, and a file named `.en.srt` or
+  `.enm.srt` got them only when its text read as English, because the fixer read the name of the
+  working copy, which names no language. Fix Embedded Subtitles already read each track's language.
+- **Tasks — A failed run protected by a safety policy whose name has a dot shows why it failed.**
+  The Task Dashboard row of a run in which files failed shows the most common reason in place of
+  the counts, and a run whose sentence named a policy such as "Keep v2.0 files" showed the counts
+  instead.
+- **Library — Rename Title Folders to Match Media Manager no longer moves a folder while one of its
+  files is in use.** Every file of the title, the ones outside the run's selection included, is
+  checked for use before Sonarr or Radarr is asked, and a file in use defers the whole title with a
+  reason that names the file. Retry Deferred moves it once the file is free.
 - **Library — A scan or Get Latest says when Plex, Jellyfin, or Emby did not answer part of its
   read.** The run kept what that part held and read the library again next time, but its result
   said only how many titles it refreshed, and the Task Monitor showed it as a clean run. The result

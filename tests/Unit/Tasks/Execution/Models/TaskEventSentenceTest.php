@@ -148,7 +148,7 @@ final class TaskEventSentenceTest extends TestCase
         $lock = $this->worded('Lock Titles and Summaries in Media Servers', ['noun' => 'series or movie', 'nouns' => 'series and movies', 'blocked' => 'not locked']);
         $titles = static fn(int $failed, int $blocked): OutcomeTally => (new OutcomeTally())->plus(TaskMonitorTab::Failed, $failed)->plus(TaskMonitorTab::Blocked, $blocked);
         self::assertSame(
-            "'Lock Titles and Summaries in Media Servers' finished: of 961 series and movies, 961 were not locked.",
+            "'Lock Titles and Summaries in Media Servers' finished: 961 series and movies not locked.",
             TaskEventSentence::forSummary(new TaskRunSummary(total: 8000, evaluated: 0, failed: 0, skipped: 8000, changed: 0, blockedSkipped: 8000, units: $titles(0, 961), reportUnit: ReportUnit::Title), $lock),
         );
         self::assertSame(
@@ -158,11 +158,11 @@ final class TaskEventSentenceTest extends TestCase
 
         $rescan = $this->worded('Ask Connections to Rescan', ['blocked' => 'not rescanned']);
         self::assertSame(
-            "'Ask Connections to Rescan' finished: of 18 files, 14 were checked and 4 were not rescanned.",
+            "'Ask Connections to Rescan' finished: 14 files checked, 4 not rescanned.",
             TaskEventSentence::forSummary(new TaskRunSummary(total: 18, evaluated: 14, failed: 0, skipped: 4, changed: 0, blockedSkipped: 4), $rescan),
         );
         self::assertSame(
-            "'Ask Connections to Rescan' finished: of 18 files, 18 were not rescanned.",
+            "'Ask Connections to Rescan' finished: 18 files not rescanned.",
             TaskEventSentence::forSummary(new TaskRunSummary(total: 18, evaluated: 0, failed: 0, skipped: 18, changed: 0, blockedSkipped: 18), $rescan),
         );
     }

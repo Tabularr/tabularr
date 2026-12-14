@@ -288,11 +288,11 @@ final class SettingsInformationArchitectureRegressionTest extends TestCase
             $xpath,
             '//*[@id="version-tag-prefix" and @pattern="[A-Za-z]{1,8}"]',
         ));
-        self::assertSame(1, $this->queryCount($xpath, '//span[contains(@class, "settings-row-desc") and contains(normalize-space(), "Automatic copies Sonarr\'s Standard Episode Format setting from Living Room Sonarr")]'));
-        self::assertSame(1, $this->queryCount($xpath, '//span[contains(@class, "settings-row-desc") and contains(normalize-space(), "Automatic copies Radarr\'s Standard Movie Format setting from Living Room Radarr")]'));
-        self::assertSame(1, $this->queryCount($xpath, '//*[@id="version-tag-preview-body"]/ancestor::section[@id="layouts"]'));
+        self::assertSame(1, $this->queryCount($xpath, '//label[contains(@data-tooltip, "Standard Episode Format setting from") and contains(@data-tooltip, "Living Room Sonarr")]'));
+        self::assertSame(1, $this->queryCount($xpath, '//label[contains(@data-tooltip, "Movie Folder Format setting from") and contains(@data-tooltip, "Living Room Radarr")]'));
+        self::assertSame(1, $this->queryCount($xpath, '//*[@id="version-tag-preview-body"]/ancestor::section[@id="naming-formats"]'));
         // Each section shows its own change: a short sample right under Placement, and the
-        // full preview inside Filename Layouts, both listening to every field of both.
+        // full preview inside Naming Formats, both listening to every field of both.
         self::assertSame(0, $this->queryCount($xpath, '//section[@id="preview"]'));
         self::assertSame(1, $this->queryCount(
             $xpath,
@@ -398,7 +398,7 @@ final class SettingsInformationArchitectureRegressionTest extends TestCase
             ],
             'file-naming' => [
                 [],
-                ['Long Name Handling', 'Version Tag', 'Filename Layouts', 'Custom Formats'],
+                ['Long Name Handling', 'Version Tag', 'Naming Formats', 'Custom Formats'],
             ],
             'database'    => [
                 ['automatic' => [], 'config' => null],
@@ -427,8 +427,8 @@ final class SettingsInformationArchitectureRegressionTest extends TestCase
     {
         $xpath = $this->xpath($this->renderer->render('pages/settings/file-naming.php', $this->scalarPayload()));
 
-        self::assertSame(1, $this->queryCount($xpath, '//section[@id="layouts"]//*[@name="library.sonarr_episode_filename_layout"]'));
-        self::assertSame(1, $this->queryCount($xpath, '//section[@id="layouts"]//*[@name="library.radarr_movie_filename_layout"]'));
+        self::assertSame(1, $this->queryCount($xpath, '//section[@id="naming-formats"]//*[@name="library.sonarr_episode_filename_layout"]'));
+        self::assertSame(1, $this->queryCount($xpath, '//section[@id="naming-formats"]//*[@name="library.radarr_movie_filename_layout"]'));
         self::assertSame(1, $this->queryCount($xpath, '//section[@id="custom-formats"]//*[@name="tasks.version_tag.servarr_format_count"]/ancestor::*[contains(concat(" ", @class, " "), " settings-row ")][@data-advanced]'));
     }
 

@@ -11,6 +11,8 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
+use App\Library\FileUse\FileUseVerdict;
+use App\Library\Rename\NamingFormats;
 use App\Library\Rename\RenameRuleEngine;
 use App\Library\Rename\TemplateContext;
 use App\Library\Rename\TemplateContextSource;
@@ -19,12 +21,16 @@ use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MediaTable\Presets\UiPreset;
 use App\MediaTable\Presets\UiPresetRepository;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\User\Manage\RenameFiles;
 use App\Tasks\User\Rename\RenameFromTemplate;
+use App\Tasks\User\Rename\TitleFolderTemplatePlan;
+use App\Tasks\User\Rename\TitleFolderTemplateRename;
+use App\Tasks\User\Rename\TitleFolderTemplateState;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileRowLookup;
 use Tests\Support\FileTransferFactory;
@@ -49,12 +55,122 @@ final class RenameFromTemplateTest extends TestCase
         $this->tmp = $this->createTemporaryDirectory('renamefromtemplate');
     }
 
-    public function testNeitherOptionFailsPrepareDiscovery(): void
+    /**
+     * With no preset and no template, an episode takes the Standard Episode Format and a movie the
+     * Standard Movie Format, as the File Naming page holds them, and the report names the format.
+     */
+    public function testWithNoPresetAndNoTemplateEachFileTakesTheNamingFormatOfItsKind(): void
     {
-        $result = $this->task(['preset_id' => '', 'template' => ''])->prepareDiscovery();
+        $episode = $this->taskRunFile($this->makeFile('episode.mkv'), 13);
+        $movie = $this->taskRunFile($this->makeFile('movie.mkv'), 14);
+        $task = $this->prepared(
+            ['preset_id' => '', 'template' => ''],
+            [
+                13 => TemplateContext::fromArray(['seriestitle' => 'Show', 'season' => 1, 'episode' => 2], MediaKind::Series),
+                14 => TemplateContext::fromArray(['movietitle' => 'Film', 'releaseyear' => 1999], MediaKind::Movie),
+            ],
+            [$episode, $movie],
+            formats: [
+                'library.sonarr_episode_filename_layout' => '{Series Title} - S{season:00}E{episode:00}',
+                'library.radarr_movie_filename_layout'   => '{Movie Title} ({Release Year})',
+            ],
+        );
 
-        self::assertTrue($result->isFailure());
-        self::assertStringContainsString('required', $result->getMessage());
+        $renamed = $task->processItem($episode)->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $renamed);
+        self::assertTrue($renamed->changed);
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Show - S01E02.mkv');
+        self::assertSame('Naming format', $renamed->report?->details[0]->label);
+        self::assertSame('Standard Episode Format', $renamed->report->details[0]->items[0]['text']);
+
+        $renamedMovie = $task->processItem($movie)->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $renamedMovie);
+        self::assertTrue($renamedMovie->changed);
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Film (1999).mkv');
+        self::assertSame('Standard Movie Format', $renamedMovie->report?->details[0]->items[0]['text']);
+    }
+
+    /**
+     * With Rename Title Folders on, the run takes a title at a time, a file of the title in use
+     * defers every file of the batch before any is renamed, and nothing moves.
+     */
+    public function testWithTitleFoldersOnAFileInUseDefersTheWholeTitle(): void
+    {
+        $item = $this->taskRunFile($this->makeFile('old.mkv'), 13);
+        $folders = $this->createMock(TitleFolderTemplateRename::class);
+        $folders->method('titlePathOf')->willReturn($this->tmp);
+        $folders->method('plan')->willReturn(new TitleFolderTemplatePlan($this->tmp, TitleFolderTemplateState::Changes, 'Show (2020)'));
+        $folders->method('holdIfInUse')->willReturnCallback(static function (TitleFolderTemplatePlan $plan): bool {
+            $plan->state = TitleFolderTemplateState::InUse;
+            $plan->inUsePath = '/media/Show/held.mkv';
+            $plan->inUseVerdict = FileUseVerdict::inUse('lsof', 'open for writing');
+
+            return true;
+        });
+        $folders->expects(self::never())->method('move');
+        $task = $this->task(['template' => '{Series Title}', RenameFromTemplate::OPTION_RENAME_TITLE_FOLDERS => true], [13 => TemplateContext::fromArray(['seriestitle' => 'Show'], MediaKind::Series)], folders: $folders);
+        self::assertTrue($task->prepareDiscovery()->isSuccess());
+        self::assertSame(BatchMode::TITLE, $task->getDefaultBatchMode());
+        $batch = new BatchContext([$item]);
+
+        $task->processBatch($batch);
+
+        self::assertTrue($batch->getOutcome($item)?->isDeferred());
+        self::assertStringContainsString('the file held.mkv is in use', $batch->getOutcome($item)->deferredReason);
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'old.mkv');
+    }
+
+    /** The folder moves after its files have their new names, and each file's report says so. */
+    public function testWithTitleFoldersOnTheFolderMovesAfterItsFiles(): void
+    {
+        $item = $this->taskRunFile($this->makeFile('old.mkv'), 13);
+        $plan = new TitleFolderTemplatePlan($this->tmp, TitleFolderTemplateState::Changes, 'Show (2020)');
+        $folders = $this->createMock(TitleFolderTemplateRename::class);
+        $folders->method('titlePathOf')->willReturn($this->tmp);
+        $folders->method('plan')->willReturn($plan);
+        $folders->method('holdIfInUse')->willReturn(false);
+        $folders->expects(self::once())->method('move')->willReturnCallback(function (TitleFolderTemplatePlan $moving): Result {
+            self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Show.mkv', 'The files have their new names before the folder moves.');
+            $moving->moved = true;
+
+            return Result::successWithObject($moving, 'moved');
+        });
+        $task = $this->task(['template' => '{Series Title}', RenameFromTemplate::OPTION_RENAME_TITLE_FOLDERS => true], [13 => TemplateContext::fromArray(['seriestitle' => 'Show'], MediaKind::Series)], folders: $folders);
+        self::assertTrue($task->prepareDiscovery()->isSuccess());
+        $batch = new BatchContext([$item]);
+
+        $task->processBatch($batch);
+
+        $outcome = $batch->getOutcome($item);
+        self::assertTrue($outcome?->changed);
+        $details = $outcome->report->details ?? [];
+        self::assertSame('Renamed the title folder to Show (2020).', end($details)->text ?? null);
+    }
+
+    /** An empty format gives its built-in format, and a file of a kind no format names keeps its name. */
+    public function testAnEmptyFormatGivesTheBuiltInOneAndOtherKindsKeepTheirNames(): void
+    {
+        $episode = $this->taskRunFile($this->makeFile('episode.mkv'), 13);
+        $song = $this->taskRunFile($this->makeFile('song.flac'), 15);
+        $task = $this->prepared(
+            [],
+            [
+                13 => TemplateContext::fromArray(['seriescleantitlewithoutyear' => 'Show', 'season' => 1, 'episode' => 2, 'episodecleantitle' => 'Pilot'], MediaKind::Series),
+                15 => TemplateContext::fromArray(['seriestitle' => 'Album'], MediaKind::Music),
+            ],
+            [$episode, $song],
+        );
+
+        $renamed = $task->processItem($episode)->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $renamed);
+        self::assertTrue($renamed->changed);
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Show - S01E02 - Pilot.mkv');
+
+        $kept = $task->processItem($song)->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $kept);
+        self::assertFalse($kept->changed);
+        self::assertSame('No Naming Format names this kind of file', $kept->report?->summary);
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'song.flac');
     }
 
     public function testBothOptionsFailPrepareDiscovery(): void
@@ -373,6 +489,7 @@ final class RenameFromTemplateTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
+     * @param array<string, string> $formats The Naming Formats by their setting.
      * @param array<int, TemplateContext> $contexts
      * @param list<TaskRunFile> $items
      */
@@ -381,8 +498,9 @@ final class RenameFromTemplateTest extends TestCase
         array $contexts,
         array $items,
         ?UiPreset $preset = null,
+        array $formats = [],
     ): RenameFromTemplate {
-        $task = $this->task($options, $contexts, $preset);
+        $task = $this->task($options, $contexts, $preset, formats: $formats);
         $prepared = $task->prepareDiscovery();
         self::assertTrue($prepared->isSuccess(), $prepared->getMessage());
         $task->beforeBatch(new BatchContext($items));
@@ -392,6 +510,7 @@ final class RenameFromTemplateTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
+     * @param array<string, string> $formats The Naming Formats by their setting.
      * @param array<int, TemplateContext> $contexts
      * @param array<string, int> $ids The library id of each path.
      */
@@ -403,11 +522,15 @@ final class RenameFromTemplateTest extends TestCase
         bool $dryRun = false,
         bool $refuseRename = false,
         array $ids = [],
+        array $formats = [],
+        ?TitleFolderTemplateRename $folders = null,
     ): RenameFromTemplate {
         $config = self::createStub(Config::class);
+        $config->method('settingString')->willReturnCallback(static fn(string $key): string => $formats[$key] ?? '');
         $runOptions = self::createStub(RunOptions::class);
         $config->method('runOptions')->willReturn($runOptions);
         $runOptions->method('isDryRun')->willReturn($dryRun);
+        $runOptions->method('isCheckFileUse')->willReturn(true);
 
         $taskOptions = new TaskRunOptions();
         $taskOptions->initialize($options);
@@ -466,6 +589,8 @@ final class RenameFromTemplateTest extends TestCase
             $registry,
             $renameFiles,
             $this->files($ids),
+            new NamingFormats($config),
+            $folders ?? self::createStub(TitleFolderTemplateRename::class),
         );
     }
 

@@ -88,9 +88,9 @@ final class VersionTagSettingsControllerTest extends TestCase
     {
         $puller = $this->createMock(FilenameLayoutPuller::class);
         $puller->expects(self::once())->method('fetch')->with('sonarr')->willReturn($ok
-            ? Result::successWithArray(['layout' => '{Series}', 'connectionName' => 'TV', 'warning' => $warning])
+            ? Result::successWithArray(['layout' => '{Series}', 'connectionName' => 'TV', 'warning' => $warning, 'formats' => ['standardEpisodeFormat' => '{Series}']])
             : Result::commandFailure($warning));
-        $puller->expects(self::never())->method('pull');
+        $puller->expects(self::never())->method('pullIfAutomatic');
         $message = $ok ? 'Pulled from TV.' . ($warning === '' ? '' : ' ' . $warning) : $warning;
         $icon = match ($tone) {
             'success' => Icon::StatusSuccess,
@@ -104,7 +104,7 @@ final class VersionTagSettingsControllerTest extends TestCase
                 . $icon->html() . '<span>' . $message . '</span></div>',
         ];
         if ($ok) {
-            $expected += ['layout' => '{Series}', 'connectionName' => 'TV', 'warning' => $warning];
+            $expected += ['layout' => '{Series}', 'connectionName' => 'TV', 'warning' => $warning, 'formats' => ['standardEpisodeFormat' => '{Series}']];
         }
         $response = $this->controller(puller: $puller)->pullLayout(new Request('POST', '/pull', body: ['type' => 'SONARR']));
         self::assertSame([200, $expected], [$response->getStatusCode(), json_decode($response->getBody(), true)]);

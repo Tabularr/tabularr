@@ -44,7 +44,7 @@ final class SubtitleStepOptionsTest extends TestCase
             array_column($view['fields'], 'key'),
         );
         self::assertSame([
-            'cleaning_languages' => ['en', 'und'],
+            'cleaning_languages' => ['en', 'enm', 'und'],
             'purge_threshold' => 3,
             'ad_block_gap_seconds' => 1.0,
             'opening_grace_seconds' => 2.0,

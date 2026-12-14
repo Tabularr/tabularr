@@ -90,21 +90,27 @@ final class TrackTemplateCopyUpgradeTest extends TestCase
 
     /**
      * Every earlier form of every changed template, saved as the import saved it in English and in
-     * German, takes the present form in its own language, and keeps its name and run options.
+     * German, takes the present form in its own language, and keeps its name and run options. A
+     * German copy of a form that differs from the present one only by `enm` beside `en` is the
+     * present form already, because both take German, so it is not written.
      */
     public function testAnUnchangedCopyOfAnEarlierFormTakesThePresentForm(): void
     {
         $saved = [];
+        $differ = 0;
         foreach (RetiredTrackTemplateForms::forms() as $id => $forms) {
             foreach ($forms as $index => $form) {
                 foreach (['en' => 'English', 'de' => 'German'] as $code => $name) {
                     $template = TrackTemplateLanguage::in([...$this->template($id), ...$form], $code, $name);
+                    $present = TrackTemplateLanguage::in($this->template($id), $code, $name);
+                    $differ += $template['description'] === $present['description'] && $this->stored($template['config']) === $this->stored($present['config']) ? 0 : 1;
                     $saved[$this->save("$id $index $code", $template['description'], $template['config'], ['skip_processed' => true])] = [$id, $code, $name];
                 }
             }
         }
 
-        self::assertSame(count($saved), $this->assertSucceeded($this->upgrade->upgradeIfPending()));
+        self::assertSame(count($saved) - 10, $differ, 'The ten German copies of the forms before enm are the present form already.');
+        self::assertSame($differ, $this->assertSucceeded($this->upgrade->upgradeIfPending()));
         foreach ($saved as $presetId => [$id, $code, $name]) {
             $preset = $this->preset($presetId);
             $present = TrackTemplateLanguage::in($this->template($id), $code, $name);
@@ -112,7 +118,7 @@ final class TrackTemplateCopyUpgradeTest extends TestCase
             self::assertSame($this->stored($present['config']), $preset->options['track_recipe'], $preset->presetName);
             self::assertTrue($preset->options['skip_processed'] ?? null, $preset->presetName);
         }
-        self::assertCount(6 * 2 * 2, $saved);
+        self::assertCount((6 * 2 + 10) * 2, $saved);
     }
 
     /** A copy whose recipe or description a person changed stays as it is, and so does any other preset. */

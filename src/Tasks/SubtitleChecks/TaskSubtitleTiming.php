@@ -34,7 +34,7 @@ final class TaskSubtitleTiming
         'RebuildTrackSizeMetadata', 'RemoveAssTagsFromEmbeddedSrt', 'RemoveAssTagsFromSrtFiles', 'RemoveAudioTracks',
         'RemoveImageTracks', 'RemoveNonEnglishAudio', 'RemoveNonEnglishSubtitles', 'RemovePlexmatchFiles',
         'RemoveSubtitleTracks', 'RenameFiles', 'RenameFilesInMediaManager', 'RenameFromMediaInfo', 'RenameFromTemplate',
-        'RenameSubtitles', 'RenameTemporaryEpisodeNames', 'RenameToEpisodeOrder', 'RepairDurationMismatch',
+        'RenameSubtitles', 'RenameTemporaryEpisodeNames', 'RenameTitleFoldersFromTemplate', 'RenameToEpisodeOrder', 'RepairDurationMismatch',
         'RepairUnreadableContainers', 'Remux', 'ShortenFilenames', 'StripSpecialCharacters', 'SyncEmbeddedSubtitles',
         'SyncTitleFolderName', 'TrimSubtitlesToVideoDuration', 'UploadFiles', 'UploadSubtitles', 'WriteNfoFiles',
         'WritePlexmatchFiles',

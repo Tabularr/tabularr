@@ -129,7 +129,7 @@ final class RemoveNonEnglishAudioTest extends TestCase
         self::assertNotNull($definition);
         self::assertSame('Remove Audio in Other Languages', $definition->getLabel());
         self::assertTrue($definition->stagesOutput());
-        self::assertSame(['en', 'mul'], $definition->getDefaultOptions()['languages_to_keep']);
+        self::assertSame(['en', 'enm', 'mul'], $definition->getDefaultOptions()['languages_to_keep']);
         self::assertFalse($definition->getDefaultOptions()['remove_untagged']);
         self::assertSame(['languages_to_keep', 'remove_untagged'], array_column($definition->getOptionsSchema(), 'key'));
     }
@@ -434,7 +434,7 @@ final class RemoveNonEnglishAudioTest extends TestCase
         $result = $this->task([new MediaInfoAudio(streamOrder: 1, language: 'eng')])->processItem(new TaskRunFile('/library/Movie.mkv'));
 
         self::assertTrue($result->isSuccess());
-        self::assertSame('Every audio track is in English or Multiple languages', $result->getValue()->report?->summary);
+        self::assertSame('Every audio track is in English, Middle English, or Multiple languages', $result->getValue()->report?->summary);
     }
 
     /** All undetermined spellings follow the option even when omitted from the keep list. */

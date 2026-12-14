@@ -17,7 +17,8 @@
       "keep": {
         "mode": "only",
         "languages": [
-          "en"
+          "en",
+          "enm"
         ],
         "if_none_match": "keep_all"
       }

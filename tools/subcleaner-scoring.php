@@ -352,7 +352,7 @@ final class SubcleanerScoring
     /** The display name for a language code. */
     public static function languageName(string $iso2): string
     {
-        return (new SubtitleLanguageFromName(new LanguageUtils(), new LanguageMatcher(new LanguageUtils())))->displayName($iso2);
+        return (new LanguageUtils())->displayName($iso2);
     }
 
     /**

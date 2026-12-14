@@ -208,7 +208,7 @@ final class ExtractSubtitlesTest extends TestCase
         self::assertFalse($result->isDryRunNoOp());
         self::assertSame('No subtitle tracks match the extraction filters.', $result->getMessage());
         self::assertNotNull($result->getValue()->report);
-        self::assertStringContainsString('because the run works only on English tracks.', $result->getValue()->report->toLogLine());
+        self::assertStringContainsString('because the run works only on English or Middle English tracks.', $result->getValue()->report->toLogLine());
         self::assertStringContainsString('because the run works only on SRT or ASS tracks.', $result->getValue()->report->toLogLine());
     }
 
@@ -377,7 +377,7 @@ final class ExtractSubtitlesTest extends TestCase
         self::assertTrue($attribute->defaults['disposition_tags']);
         self::assertFalse($attribute->defaults['track_numbers']);
         self::assertFalse($attribute->defaults['clean_subtitle_text']);
-        self::assertSame(['en', 'und'], $attribute->defaults['cleaning_languages']);
+        self::assertSame(['en', 'enm', 'und'], $attribute->defaults['cleaning_languages']);
         self::assertSame(['@video'], $attribute->defaults['include_extensions']);
     }
 
@@ -521,7 +521,7 @@ final class ExtractSubtitlesTest extends TestCase
         self::assertSame('Movie.en.forced.srt', basename($result->getValue()->outputs[0]->path));
         self::assertNotNull($result->getValue()->report);
         self::assertStringContainsString('Tabularr did not pick subtitle 1 (English, SRT), because it is not a forced track, which Required Track Roles asks for.', $result->getValue()->report->toLogLine());
-        self::assertStringContainsString('Tabularr picked subtitle 2 (English, SRT), because the run works on English tracks in SRT or ASS and it is a forced track, which Required Track Roles asks for.', $result->getValue()->report->toLogLine());
+        self::assertStringContainsString('Tabularr picked subtitle 2 (English, SRT), because the run works on English or Middle English tracks in SRT or ASS and it is a forced track, which Required Track Roles asks for.', $result->getValue()->report->toLogLine());
     }
 
     public function testCleaningRunsOnExtractedTextWhenEnabled(): void
@@ -533,7 +533,7 @@ final class ExtractSubtitlesTest extends TestCase
         $cleaner->expects(self::once())->method('cleanSubtitle')
             ->willReturnCallback(static function (SubtitleFile $file, SubtitleCleaningOptions $options): Result {
                 self::assertSame('Movie.en.srt', basename($file->getRealPath()));
-                self::assertSame(['en', 'und'], $options->languages);
+                self::assertSame(['en', 'enm', 'und'], $options->languages);
                 return Result::noOp('Already clean.');
             });
 
@@ -1073,7 +1073,7 @@ final class ExtractSubtitlesTest extends TestCase
         self::assertSame($tags, $actual);
 
         if ($path === 'miss') {
-            self::assertSame('Languages: English; formats: SRT, ASS', $outcome->report->details[0]->text);
+            self::assertSame('Languages: English or Middle English; formats: SRT, ASS', $outcome->report->details[0]->text);
         } elseif ($path === 'dry' || $changed) {
             self::assertSame('Track 3, en, SRT', $outcome->report->details[0]->items[0]['text']);
             self::assertSame('Movie.en.srt', $outcome->report->details[0]->items[0]['title']);

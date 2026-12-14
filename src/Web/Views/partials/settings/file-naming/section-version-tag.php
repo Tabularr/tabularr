@@ -100,7 +100,7 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row settings-row--block" data-setting-key="version_tag.sample">
             <div class="settings-row-key">
                 <strong>Sample</strong>
-                <span class="settings-row-desc">This is an episode's file name as these settings and the Sonarr layout write it. The <?= OptionName::html('Filename Layouts') ?> section below shows every sample.</span>
+                <span class="settings-row-desc">This is an episode's file name as these settings and the <?= OptionName::html('Standard Episode Format') ?> write it. The <?= OptionName::html('Naming Formats') ?> section below shows every sample.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <div id="version-tag-sample-body" class="version-tag-sample"

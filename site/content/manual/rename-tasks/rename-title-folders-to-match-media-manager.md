@@ -7,13 +7,14 @@ covers:
   - src/Tasks/User/Rename/SyncTitleFolderName.php
   - src/Connections/Servarr/Updates/ServarrFolderRenameProcessor.php
   - src/MediaManager/TitleFolders/WrongTitleHeldNotice.php
+  - src/Tasks/User/Rename/TitleFolderFileUse.php
 help:
   - task:79c42c09
 ---
 
 ## When to use it
 
-Use it when a series or movie folder still has an old name, such as after the title was renamed upstream or after you changed the folder format in Sonarr or Radarr. Sonarr and Radarr move the folder themselves, so their records and Tabularr's stay in step.
+Use it when a series or movie folder still has an old name, such as after the title was renamed upstream or after you changed the folder format in Sonarr or Radarr. Sonarr and Radarr move the folder themselves, so their records and Tabularr's stay in step. For a title that neither manages, use {task:dc7f9e6d}.
 
 To see first which folders would change and why, run [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders). It renames nothing, and from its results you can start this task on the folders you select.
 
@@ -38,8 +39,9 @@ The task reads the folder name Sonarr or Radarr would give the title today, and 
 5. It uses that name as Sonarr or Radarr spell it, accents and symbols included, but writes a year that appears twice, such as `(2019) (2019)`, only once. A name that is not a single folder name, such as one with a slash or `..`, is refused, and the folder keeps its name. A backslash counts as a slash only when Sonarr, Radarr, or Tabularr runs on Windows, so on Linux a name such as `AC\DC` stays one folder name.
 6. When the ID in the folder's name differs from the title Sonarr or Radarr holds, it looks that ID up too. If it finds a different, live title, it refuses the folder and explains how to fix the title there, because the suggested name belongs to the other title and would name the folder after the wrong show.
 7. A folder that already has the name is left alone. So is a title whose path in Sonarr or Radarr already is the new one, while it waits for them to move it. A folder whose new name another folder or a file beside it already has keeps its name too, and Sonarr or Radarr is not asked, because they would move the files into the folder that is there and replace any file of the same name. The result names the folder in the way, so you can merge or rename the two yourself. A dry run says the same.
-8. It sends Sonarr or Radarr the new path and tells them to move the files. They move the whole folder with every file in it, whether or not the run selected that file. A folder that holds a file protected by a [safety policy](/manual/settings/title-tags#safety-policies) is skipped.
-9. With *Ask Connections to Rescan* on, and a media server whose *Scan Requests* accepts Tabularr's changes, it waits up to 10 minutes for Sonarr or Radarr to finish the move. Then it asks Plex, Jellyfin, and Emby to scan the new folder. Plex is also asked to refresh what the folder holds, so the subtitle files beside the videos keep playing.
+8. Before it asks, it checks every file in the folder for use, the files outside the run's selection included, because the whole folder moves. When one is in use, every file of the title is deferred with a reason that names it, and Sonarr or Radarr is not asked. *Retry Deferred* asks them once the file is free.
+9. It sends Sonarr or Radarr the new path and tells them to move the files. They move the whole folder with every file in it, whether or not the run selected that file. A folder that holds a file protected by a [safety policy](/manual/settings/title-tags#safety-policies) is skipped.
+10. With *Ask Connections to Rescan* on, and a media server whose *Scan Requests* accepts Tabularr's changes, it waits up to 10 minutes for Sonarr or Radarr to finish the move. Then it asks Plex, Jellyfin, and Emby to scan the new folder. Plex is also asked to refresh what the folder holds, so the subtitle files beside the videos keep playing.
 
 When there is no media server to ask, the task does not wait, and Sonarr or Radarr moves the folder after the task finishes. The next scan finds the files in the new folder.
 

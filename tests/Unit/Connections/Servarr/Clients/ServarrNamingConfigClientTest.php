@@ -60,6 +60,26 @@ final class ServarrNamingConfigClientTest extends TestCase
         ], [$result->isSuccess(), $value, $calls]);
     }
 
+    /** The folder formats come with the file formats, and a folder format the answer lacks is left out. */
+    public function testTheFolderFormatsComeWithTheFileFormats(): void
+    {
+        $http = self::createStub(HttpClient::class);
+        $http->method('get')->willReturn(['ok' => true, 'status' => 200, 'body' => json_encode([
+            'standardEpisodeFormat' => 'standard', 'seriesFolderFormat' => '{Series TitleYear} {tvdb-{TvdbId}}', 'seasonFolderFormat' => 'Season {season:00}',
+        ], JSON_THROW_ON_ERROR), 'error' => null, 'content_type' => 'application/json']);
+
+        $naming = (new ServarrNamingConfigClient(new SpyLogger(), $http, new ServarrFetchFailureTracker()))->fetch($this->context('sonarr'))->getValue();
+
+        self::assertInstanceOf(ServarrNamingConfig::class, $naming);
+        self::assertSame([
+            'standardEpisodeFormat' => 'standard',
+            'dailyEpisodeFormat'    => '',
+            'animeEpisodeFormat'    => '',
+            'seriesFolderFormat'    => '{Series TitleYear} {tvdb-{TvdbId}}',
+            'seasonFolderFormat'    => 'Season {season:00}',
+        ], $naming->formats());
+    }
+
     /** @return iterable<string, array{int, ?string}> */
     public static function failedResponses(): iterable
     {

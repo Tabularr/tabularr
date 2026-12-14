@@ -146,6 +146,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Rename from Template'                          => Triggerable::Yes,
         'Rename Subtitle Files'                         => null,
         'Rename Temporary Episode Titles'               => Triggerable::Yes,
+        'Rename Title Folders from Template'            => Triggerable::Yes,
         'Rename Title Folders to Match Media Manager'   => Triggerable::Yes,
         'Rename Files to Episode Order'                       => Triggerable::Yes,
         'Repair Duration Mismatch'                      => Triggerable::Yes,
@@ -205,7 +206,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($yes, SORT_STRING | SORT_FLAG_CASE);
 
         self::assertSame($yes, $offered);
-        self::assertCount(83, $offered);
+        self::assertCount(84, $offered);
     }
 
     public function testARefusalNamesTheTaskAndItsReason(): void

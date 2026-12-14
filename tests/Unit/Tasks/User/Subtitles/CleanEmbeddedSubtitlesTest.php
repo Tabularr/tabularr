@@ -197,7 +197,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
 
         $this->subtitleTrackProvider->expects($this->once())
             ->method('hasTracks')
-            ->with($tracks, ['language' => ['en', 'und'], 'ext' => ['srt', 'ass']])
+            ->with($tracks, ['language' => ['en', 'enm', 'und'], 'ext' => ['srt', 'ass']])
             ->willReturn(false);
 
         $this->subtitlesWorkflow->expects($this->never())
@@ -322,7 +322,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         self::assertNotNull($query);
         self::assertStringNotContainsString("'en'", $query->sql, 'languages must not be quoted into the SQL');
         self::assertStringContainsString('mt.language_normalized = :v1', $query->sql);
-        self::assertSame([':v1' => ['EN', SQLITE3_TEXT], ':v2' => ['und', SQLITE3_TEXT], ':v3' => ['und-', SQLITE3_TEXT]], $query->bindings);
+        self::assertSame([':v1' => ['EN', SQLITE3_TEXT], ':v2' => ['enm', SQLITE3_TEXT], ':v3' => ['enm-', SQLITE3_TEXT], ':v4' => ['und', SQLITE3_TEXT], ':v5' => ['und-', SQLITE3_TEXT]], $query->bindings);
     }
 
     /** The language selection determines which files the query selects. */
@@ -362,7 +362,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         );
     }
 
-    /** A run without overrides selects English and untagged subtitles. */
+    /** A run without overrides selects English, Middle English, and untagged subtitles. */
     public function testAnUnsetCleaningLanguagesOptionSelectsEnglishAndUntaggedSubtitles(): void
     {
         $processor = $this->newProcessor();
@@ -370,7 +370,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         $query = $processor->getSearchQuery();
 
         self::assertNotNull($query);
-        self::assertSame([':v1' => ['EN', SQLITE3_TEXT], ':v2' => ['und', SQLITE3_TEXT], ':v3' => ['und-', SQLITE3_TEXT]], $query->bindings);
+        self::assertSame([':v1' => ['EN', SQLITE3_TEXT], ':v2' => ['enm', SQLITE3_TEXT], ':v3' => ['enm-', SQLITE3_TEXT], ':v4' => ['und', SQLITE3_TEXT], ':v5' => ['und-', SQLITE3_TEXT]], $query->bindings);
     }
 
     /** Filesystem selection uses the same language option as the query. */

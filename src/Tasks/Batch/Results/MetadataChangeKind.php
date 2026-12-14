@@ -40,6 +40,9 @@ enum MetadataChangeKind: string
 
     /** The title path field was accepted by the media manager. */
     case MediaManagerTitlePathUpdated = 'media_manager_title_path_updated';
+    /** Tabularr renamed the folder of the file's title with a Naming Format. */
+    case TitleFolderRenamed = 'title_folder_renamed';
+
     /** The file's title was added to a media manager that no longer held it. */
     case MediaManagerTitleAdded = 'media_manager_title_added';
 
@@ -61,6 +64,7 @@ enum MetadataChangeKind: string
             self::MediaManagerFieldUpdated  => 'Media manager field updated',
             self::SidecarWritten       => 'Sidecar written',
             self::MediaManagerTitlePathUpdated => 'Media manager title path updated',
+            self::TitleFolderRenamed => 'Title folder renamed',
             self::MediaManagerTitleAdded => 'Title added to a media manager',
             self::MediaServerFieldsLocked => 'Locked on a media server',
             self::MediaServerFieldsUnlocked => 'Unlocked on a media server',

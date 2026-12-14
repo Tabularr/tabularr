@@ -2674,6 +2674,20 @@ Enforced: `TaskNameVerbsTest` reads the table, and fails on a label that starts 
 it, on a verb no task uses, and on two labels that differ only in case or spacing. The names
 that are not verb phrases are on its list, each with its reason.
 
+A task does what its name says by default, and nothing more, so a person who reads its name on
+the Status page or the Task Dashboard knows what a run did without wondering which options were
+on. An option that makes the task do more than its name says is off by default and sits in the
+Advanced section of the task's options, as a field with `'folded' => true`, and a shared run
+option that does more, such as asking the connections to rescan, follows the same rule. Work of a
+new kind is a task of its own, whose name says it. The exceptions are the tasks a dialog of their
+own drives, such as Edit Tracks and the Bulk Rename dialog, which do what the person chose there.
+Rename from Template shows both halves: its Rename Title Folders option is off and folded, and
+Rename Title Folders from Template is the task that renames folders by default.
+
+Not enforced: the Advanced section also holds options that tune how a task does its own work,
+many of them on, and no field tells such an option from one that makes the task do more, so a
+check would have to guess.
+
 ---
 
 ## Script tasks — the public set

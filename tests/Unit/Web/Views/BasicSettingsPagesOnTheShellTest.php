@@ -26,7 +26,7 @@ final class BasicSettingsPagesOnTheShellTest extends TestCase
     {
         yield 'tasks' => ['tasks', ['run-options', 'file-use-checks', 'working-directory', 'health-alerts', 'scheduler', 'workers', 'history'], true];
         yield 'scanning' => ['scanning', ['indexing', 'enrichment', 'extension-groups', 'new-paths', 'nfo-writing', 'new-subtitles', 'watcher', 'media-servers', 'safety', 'performance'], true];
-        yield 'file-naming' => ['file-naming', ['long-names', 'version-tag', 'layouts', 'custom-formats'], true];
+        yield 'file-naming' => ['file-naming', ['long-names', 'version-tag', 'naming-formats', 'custom-formats'], true];
         yield 'general' => ['general', ['safety', 'appearance', 'date-time', 'install', 'memory', 'web-server'], true];
         yield 'tools' => ['tools', ['external-tools', 'executables'], true];
         yield 'security' => ['security', ['authentication', 'security-access-policy', 'security-sessions', 'network', 'api-tokens'], true];

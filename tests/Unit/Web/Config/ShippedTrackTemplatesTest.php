@@ -351,7 +351,9 @@ final class ShippedTrackTemplatesTest extends TestCase
      * Moving the forced subtitles first changes no default and no order of the other subtitles,
      * because Default Track passes a forced subtitle by and the other rules still decide the
      * rest. Each file of a seeded sample is compiled with the template and with the form it had
-     * just before, because the form before that also differs in where commentary goes.
+     * just before the move, the second of the six templates' three earlier forms, because the
+     * first also differs in where commentary goes and the third differs from the present form
+     * only by `enm` beside `en`, which no file of the sample carries.
      */
     public function testAnEarlierFormOfATemplateGivesTheSameDefaultSubtitle(): void
     {
@@ -363,8 +365,11 @@ final class ShippedTrackTemplatesTest extends TestCase
         mt_srand(20261129);
         $compared = 0;
         foreach (RetiredTrackTemplateForms::forms() as $id => $forms) {
+            if (count($forms) < 3) {
+                continue;
+            }
             $current = self::template($id)['config'];
-            foreach (array_slice($forms, -1) as $form) {
+            foreach ([$forms[1]] as $form) {
                 for ($sample = 0; $sample < 300; $sample++) {
                     $tracks = [['audio', 'ja', '', ['default']]];
                     for ($count = mt_rand(1, 6); $count > 0; $count--) {
@@ -380,6 +385,35 @@ final class ShippedTrackTemplatesTest extends TestCase
             }
         }
         self::assertSame(6 * 300, $compared);
+    }
+
+    /**
+     * A template that keeps or orders English lists `enm`, Middle English, beside `en`, because some
+     * release writers tag English tracks with it and `en` does not cover it. English Subtitles Only
+     * keeps an `enm` subtitle and removes a German one, and the template written for German keeps the
+     * German subtitle alone, as `en` and `enm` both take German.
+     */
+    public function testATemplateOnEnglishKeepsMiddleEnglishAndAnotherLanguageTakesBoth(): void
+    {
+        // Fill Missing Languages writes en into a track with no language, and keeps or orders nothing.
+        foreach (glob(self::DIR . '/*.json') ?: [] as $path) {
+            $id = basename($path, '.json');
+            $languages = TrackTemplateLanguage::languages(self::template($id)['config']);
+            self::assertSame(in_array('en', $languages, true) && $id !== 'fill-missing-languages', in_array('enm', $languages, true), $id);
+        }
+        $file = TrackRecipes::file([
+            ['audio', 'en', '', ['default']],
+            ['text', 'enm', 'Full'],
+            ['text', 'de', 'Full'],
+            ['text', 'eng', 'SDH'],
+        ]);
+        $recipes = new TrackRecipes();
+        $template = self::template('english-subtitles-only');
+        self::assertSame(['enm Full', 'eng SDH'], TrackRecipes::kept($recipes->compile($file, $template['config']), StreamKind::Text));
+
+        $german = Cast::toStringKeyedArray(TrackTemplateLanguage::in($template, 'de', 'German')['config']);
+        self::assertSame(['de'], TrackTemplateLanguage::languages($german));
+        self::assertSame(['de Full'], TrackRecipes::kept($recipes->compile($file, $german), StreamKind::Text));
     }
 
     /**
