@@ -79,6 +79,38 @@ final class NotificationControllerTest extends SettingsControllerFixture
         }
     }
 
+    /**
+     * With no media server, Media Server Shows the Wrong Episode says once what it needs and
+     * cannot be checked, because it would never come. With a Plex, it is offered as before.
+     */
+    public function testAnEventThatNeedsAMediaServerSaysSoUntilOneIsConnected(): void
+    {
+        $row = static function (string $page): string {
+            self::assertSame(1, preg_match('~<div class="notification-event" data-event="episode\.mismatch">(.*?)</label>~s', $page, $match));
+
+            return $match[1] ?? '';
+        };
+
+        $page = function (): string {
+            $this->controller()->index(new Request('GET', '/settings/notifications'));
+
+            return $this->realRenderer->render('pages/settings/notifications.php', \App\Core\Utils\Cast::toStringKeyedArray($this->rendered['pages/settings/notifications.php']));
+        };
+        $without = $row($page());
+        self::assertStringContainsString('<span class="choice-card__desc" data-event-needs>Needs a media server</span>', $without);
+        self::assertStringContainsString('data-event-toggle disabled>', $without);
+
+        $this->changeConfig(static function (array $document): array {
+            $document['connections'] = [['id' => 'plex', 'name' => 'Plex', 'type' => 'plex', 'enabled' => true, 'address' => 'plex.invalid', 'port' => 32400,
+                'ssl' => false, 'base_url' => '', 'api_key' => 'key']];
+
+            return $document;
+        });
+        $with = $row($page());
+        self::assertStringNotContainsString('Needs a media server', $with);
+        self::assertStringContainsString('data-event-toggle>', $with);
+    }
+
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function refusedProvider(): iterable
     {

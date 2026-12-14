@@ -45,7 +45,7 @@ The seeded system schedules:
 | `title-tag-reconcile` | Sync Title Tags | Every day at 04:00 |
 | `update-check` | Check for Updates | Every day at 06:00 |
 | `metadata-provider-refresh` | [Get Recent Changes from Metadata Providers](../site/content/manual/system-tasks/get-recent-changes-from-metadata-providers.md) | Every day at 06:30, skipped while no metadata provider connection is enabled, with a connection that only lacks its API key named |
-| `recent-changes` | [Get Recent Changes from Managers and Servers](../site/content/manual/system-tasks/get-recent-changes-from-managers-and-servers.md) | Every 15 minutes at :05, skipped by `RecentChangesScheduleSkips` while a scan level covers a whole library or no connection has a change feed |
+| `recent-changes` | [Get Recent Changes from Managers and Servers](../site/content/manual/system-tasks/get-recent-changes-from-managers-and-servers.md) | Every 15 minutes at :05, passed over with no log line while no media manager or media server is connected, which its row says, and skipped by `RecentChangesScheduleSkips` while a scan level covers a whole library or no connection has a change feed |
 | `read-detailed-mediainfo` | [Read Detailed MediaInfo](../site/content/manual/system-tasks/read-detailed-mediainfo.md) | Every 15 minutes at :10, skipped by `DetailedMediaInfoScheduleSkips` while Detailed MediaInfo is Fast Scan Only, while no file holds a fast read, while a library scan runs or waits, and while every file that holds a fast read is on a share a run gave up and that has not answered since |
 | `database-optimize` | Optimize Databases | Every Monday at 00:30 |
 | `database-backup` | Back Up Database | Every 3 days at 01:00, counted from 2026-01-01 |
@@ -140,6 +140,7 @@ For each due schedule, `fireDue()` asks in order, and the first that answers dec
 
 | Check | Result |
 |---|---|
+| The schedule's task needs a connection that no usable connection serves, which `UnschedulableTaskSchedules::connectionReason()` reads from `ProviderAvailability` | The occurrence is skipped with no log line, `next_due_at` advances, the schedule stays on, and its row says what it needs, such as "Needs a media manager or media server", or names a connection that lacks its API key. The row's menu offers no Run Now, because a run would only be refused for the same need, and the list reads itself again on `connections-changed`, which every save of the connections announces, so the row shows its next run once a connection is added in any tab |
 | The first preset, or the schedule's own options over it, sets an option its task's `ScheduleOptionGuard` refuses | The occurrence is skipped, `next_due_at` advances, and the row names the option |
 | `ScanScheduleSkips` gives a reason | The occurrence is skipped, and `next_due_at` advances |
 | `TitleTagSyncScheduleSkips` gives a reason | The occurrence is skipped, and `next_due_at` advances |
@@ -271,6 +272,9 @@ the mode rather than the number, so a bundle from a large server derives again o
 scan levels conflict with each other, so a scheduled scan launched while one runs would queue
 behind it and read again what it read.
 
+- A scan schedule with no library at all, as on a new install, passes at debug and leaves no
+  row on the Events page, because nothing is wrong. A schedule whose libraries have lost every
+  path warns, because a person has something to fix.
 - A scheduled scan leaves out every library path whose first scan has not started, and starts
   no run when no path is left. That is `FirstScanHold`'s rule and not this class's, because the
   launch applies it to the folders the schedule resolved, as LIBRARY_SCAN_CONTRACT.md "Before a

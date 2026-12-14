@@ -1015,14 +1015,7 @@ class ProviderMatchReview
      */
     private function neededKinds(array $services): array
     {
-        $required = RequiredProviders::fromConfig($this->config);
-        $needed = [];
-        foreach (array_keys($services) as $service) {
-            $scheme = $this->titlesRegistry->forType($service)?->idScheme();
-            $needed[$service] = $scheme === null ? [] : $required->kindsRequiring($scheme);
-        }
-
-        return $needed;
+        return RequiredProviders::fromConfig($this->config)->kindsByType($this->titlesRegistry, array_keys($services));
     }
 
     /**

@@ -155,6 +155,7 @@ final class LibraryConfigCoverageTest extends TestCase
             new HeldLibraries(new HeldConfigRemoval($this->settings, $handler), $config, new ConfigJsonStore($loader, $normalizer, $cache, $handler), $normalizer, $this->libraries, new MediaFileScopeRepository($main, $this->logger, $factory)),
             new \App\Library\Merge\ScanOwedMergeRepository($main, $this->logger, $factory),
             self::createStub(\App\Library\Exclusions\AppFolderPlaces::class),
+            new \Tests\Support\Realtime\RecordingMercurePublisher(),
         );
         $this->webSettingsConfig = $this->settingsConfig();
         $this->pathListRepository = new PathNavRepository($this->settings, $this->webSettings($this->settings, $this->webSettingsConfig));

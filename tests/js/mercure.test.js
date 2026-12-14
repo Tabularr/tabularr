@@ -309,6 +309,42 @@ describe('topbar.pages.changed → the top bar fetches its pages again', () => {
     });
 });
 
+describe('connections.changed → a page that says what work needs reads it again', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        resetMercureStreamForTests();
+        window.mediaUiBootstrap = {
+            mercure: {events: {CONNECTIONS_CHANGED: 'connections.changed'}, topics: {}},
+        };
+        installFakeSharedWorker();
+        appState.mercureUrl = 'https://hub.example/.well-known/mercure?match=x';
+        appState.debugDisableMercure = false;
+    });
+
+    afterEach(() => {
+        resetMercureStreamForTests();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+        appState.mercureUrl = null;
+        delete window.mediaUiBootstrap;
+    });
+
+    it('raises connections-changed on the body when a connection was saved in any tab', () => {
+        initMercureHook();
+        let seen = 0;
+        const record = () => { seen += 1; };
+        document.body.addEventListener('connections-changed', record);
+        try {
+            lastPort().deliver('connections.changed', '{"version":1,"event_type":"connections.changed"}');
+        } finally {
+            document.body.removeEventListener('connections-changed', record);
+        }
+
+        expect(seen).toBe(1);
+    });
+});
+
 describe('provider.matches.changed → the counts of Metadata Matches follow a decision made in another tab', () => {
     beforeEach(() => {
         vi.useFakeTimers();

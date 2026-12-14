@@ -215,6 +215,30 @@ final class ScheduleListMissedNoteTest extends TestCase
     }
 
     /**
+     * A schedule whose task needs a connection that no usable one serves says what it needs, shows
+     * no next run, and keeps On and its Disable, because it runs again on its own once one is
+     * added. Its menu offers no Run Now, because a run would only fail with the same need.
+     */
+    public function testARowThatNeedsAConnectionOffersNoRunNow(): void
+    {
+        $html = $this->render(
+            $this->schedule(dueSecondsAgo: -3600),
+            runMissedOnStartup: true,
+            needNotes: [1 => 'Needs a media manager or media server'],
+        );
+
+        self::assertStringContainsString('<span class="sched-missed-note">Needs a media manager or media server</span>', $html);
+        self::assertStringContainsString('data-sched-enabled="1"', $html);
+        self::assertStringContainsString('&quot;Disable&quot;', $html);
+        self::assertStringNotContainsString('Run Now', $html);
+        self::assertStringContainsString('<span class="data-table__none">—</span>', $html);
+
+        $missed = $this->render($this->schedule(dueSecondsAgo: 86400), runMissedOnStartup: true, needNotes: [1 => 'Needs a media manager or media server']);
+        self::assertStringNotContainsString(self::ON_NOTE, $missed, 'A missed run that waits for a connection does not run after Tabularr starts, so the row does not say it will.');
+        self::assertStringContainsString('Needs a media manager or media server', $missed);
+    }
+
+    /**
      * A row names its task's label, so the Edit Schedule dialog can name a task the picker no
      * longer offers, rather than its key.
      */
@@ -335,6 +359,7 @@ final class ScheduleListMissedNoteTest extends TestCase
      * @param array<int, string> $skipNotes
      * @param array<int, string> $offNotes
      * @param array<string, string> $taskLabels
+     * @param array<int, string> $needNotes
      */
     private function render(
         Schedule $schedule,
@@ -345,6 +370,7 @@ final class ScheduleListMissedNoteTest extends TestCase
         ?HelpTopics $helpTopics = null,
         array $offNotes = [],
         array $taskLabels = [],
+        array $needNotes = [],
     ): string {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('libraryReadOnly', $libraryReadOnly);
@@ -361,6 +387,7 @@ final class ScheduleListMissedNoteTest extends TestCase
             'writingTasks'       => $writingTasks,
             'skipNotes'          => $skipNotes,
             'offNotes'           => $offNotes,
+            'needNotes'          => $needNotes,
             'taskLabels'         => $taskLabels,
             'csrfToken'          => 'test-token',
             'error'              => '',

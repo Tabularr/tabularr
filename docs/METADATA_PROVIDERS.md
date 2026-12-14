@@ -2484,6 +2484,19 @@ A group shows only while a connection of its type exists, and a group with no fi
   studio, TMDB rating, and tvdb, tmdb, and imdb IDs compare with the canonical and satellite fields
   of the same meaning, so a filter can ask where the Plex year and the TMDB year differ.
 
+Explore Library's Sources section gives a provider type in use a row after the media servers, which
+counts the titles of the kinds the Movie Matching and Series Matching settings require that provider
+for and links to those it is not `linked` to. `LibraryStatisticsCalculator` counts, for each kind
+`MetadataProviderColumnGroups::titleKinds()` reads from the keys of the descriptor's `titlePages`,
+movies and series for TMDB and TheTVDB and never albums, how many titles the scope holds and how many
+`MetadataProviderWinningRow::linkedExists()` finds, the condition the `linked` filter compiles to, so
+a row's count and its link list the same titles. The payload keeps those counts by kind, and
+`MetadataProviderSourceRows` picks the kinds `RequiredProviders::kindsByType()` names each time the
+panel draws, the answer Metadata Matches reads too, so the two pages agree and a saved change to
+either setting shows without counting the library again. A provider Tabularr cannot ask, such as one
+with no API key, gets no row, because the media table says it is not connected and its link would
+list no title.
+
 The detail panel's Sources tab lists each provider holding a row after the media servers. It
 shows the match, what it was asked with, the fetched fields and lists, where the files stand in the episode order, and a
 link to the title's page on the provider's site, which the type's descriptor declares in

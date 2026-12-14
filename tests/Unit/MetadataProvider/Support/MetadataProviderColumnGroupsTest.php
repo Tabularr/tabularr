@@ -63,6 +63,17 @@ final class MetadataProviderColumnGroupsTest extends TestCase
         }
     }
 
+    /**
+     * TMDB and TheTVDB each hold movies and series and no album, so the Sources section counts
+     * both kinds for each, and a type that is not a provider covers nothing.
+     */
+    public function testEachProviderCoversTheMoviesAndTheSeriesAndNoAlbum(): void
+    {
+        self::assertSame(['movie', 'series'], MetadataProviderColumnGroups::titleKinds('themoviedb'));
+        self::assertSame(['movie', 'series'], MetadataProviderColumnGroups::titleKinds('thetvdb'));
+        self::assertSame([], MetadataProviderColumnGroups::titleKinds('sonarr'));
+    }
+
     public function testEveryProviderTypeHasATitleADetailsASeasonAnEpisodeAndAMatchGroup(): void
     {
         $keys = array_column(MetadataProviderColumnGroups::allGroups(), 'key');

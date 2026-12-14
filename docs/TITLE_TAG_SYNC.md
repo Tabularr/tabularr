@@ -727,7 +727,11 @@ confirmed or owes something on, so it never walks every title and stays quick on
 It runs once at a time. A scoped run limits the connection steps, while the rule run and the first
 send cover every connection.
 Every enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection is covered. The daily Sync Title
-Tags schedule is the backstop across all covered connections.
+Tags schedule is the backstop across all covered connections. With no media manager or media server,
+as on an install of TMDB and TheTVDB alone, the run applies the Auto Tagging rules and skips every
+connection step, each with what it needs, and its log and its closing line speak of the rules
+alone, because Auto Tagging needs no connection and the schedule keeps it applying the rules a
+person saves.
 A connection that fails to refresh or apply records its error while the other connections
 continue.
 

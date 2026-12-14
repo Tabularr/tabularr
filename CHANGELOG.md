@@ -97,6 +97,14 @@ All notable changes to this project are documented here. The format follows
   the albums keep the tags they have here, and the sync says that a read failed and reads the
   library again next time.
 
+- **UI — Explore Library's Sources section shows TMDB and TVDB.** Each metadata provider that is
+  turned on gets a row after the media servers, with the share of the movies and series it
+  matched, and clicking its count shows the ones it has not matched in the table. A row counts
+  only the kinds the Movie Matching and Series Matching settings require that provider for, so
+  with the defaults a Movies library shows TMDB and a Series library TVDB, the same titles the
+  Metadata Matches page asks about, and a saved change to either setting shows there at once. A
+  library with only TMDB and TVDB connected listed MediaInfo alone there.
+
 ### Changed
 
 - **UI — A time past an hour reads the same everywhere.** The Task Dashboard, a running task's
@@ -207,6 +215,22 @@ All notable changes to this project are documented here. The format follows
   to a Plex label can be keyed by the label's number when it was made before Plex listed the label,
   such as from an imported settings file. Tabularr sent that number to Plex as the label's text, so
   each title got a new label named after the number. It now sends and reads the label by its name.
+- **UI — An install with only TMDB and TheTVDB reads as finished.** Work that needs a media
+  manager or a media server now says so once, where it lives, and does nothing until one is added.
+  On System Schedules, Get Recent Changes from Managers and Servers says "Needs a media manager or
+  media server", runs nothing, and offers no Run Now, and its row shows its next run again as soon
+  as a connection is added or turned on in any tab. Sync Title Tags applies your Auto Tagging rules
+  and ends on a line about them rather than about apps. The Media Server Matching card of Metadata
+  Matches says "Needs a media server" and has no button, the notification event Media Server Shows
+  the Wrong Episode cannot be checked, and the Title Tags header counts the tags alone. A media
+  manager or media server that is set up but holds no API key is named in place of "Needs", as Run
+  Task names it. Setup names TMDB and TVDB where it spoke of your apps, and its Connections,
+  Libraries, and Automation steps open with what they do without one. The Libraries step opens
+  with Add Library, the server-only rows show what they need, and the First Scan step counts the
+  files in the folders as the Libraries step did, within the time that step takes for one folder,
+  so a slow network share no longer holds the step for minutes. A new install with no library no
+  longer adds a warning to the Events page for each scheduled scan.
+
 - **UI — A refusal in Edit Subtitles names every container its task takes.** Edit Subtitles said
   Edit Tracks changes MKV and MP4 files only, and that an embedded track's video must be MKV or MP4,
   while Edit Tracks also changes M4V files and the other track tasks also rewrite M4V and MOV files.

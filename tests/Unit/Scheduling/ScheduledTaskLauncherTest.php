@@ -161,7 +161,7 @@ final class ScheduledTaskLauncherTest extends TestCase
             new ResultHandler($logger),
             $logger,
             new TaskRegistry(),
-            new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), new ResultHandler($logger)),
+            new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), new ResultHandler($logger), \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()),
         );
     }
 
@@ -318,12 +318,33 @@ final class ScheduledTaskLauncherTest extends TestCase
     {
         $this->libraryRepository->method('listActivePaths')
             ->willReturn(Result::successWithArray([]));
+        $this->libraryRepository->method('listLibraries')
+            ->willReturn(Result::successWithArray([['id' => 1, 'config_key' => 'tv', 'name' => 'TV', 'description' => '', 'kind' => 'library']]));
         $this->taskHandler->expects($this->never())->method('launch');
 
         $result = $this->launcher->launch($this->schedule(taskKey: TaskKeys::scan('scan')));
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('No active library paths', $result->getMessage());
+        self::assertCount(1, $this->logger->messagesAt(LogLevel::Warning), 'A library whose every folder is gone is a fault, so it warns once.');
+    }
+
+    /** A new install with no library is not at fault, so its scan schedules pass at debug and leave no Events row. */
+    public function testAScanScheduleBeforeAnyLibraryExistsPassesQuietly(): void
+    {
+        $this->libraryRepository->method('listActivePaths')
+            ->willReturn(Result::successWithArray([]));
+        $this->libraryRepository->method('listLibraries')
+            ->willReturn(Result::successWithArray([]));
+        $this->taskHandler->expects($this->never())->method('launch');
+
+        $result = $this->launcher->launch($this->schedule(taskKey: TaskKeys::scan('scan')));
+        (new ResultHandler($this->logger))->log($result, __METHOD__);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(LogLevel::Debug, $result->getLogLevel());
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Warning));
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Error));
     }
 
     /** A repository failure propagates too, rather than degrading into an unscoped launch. */

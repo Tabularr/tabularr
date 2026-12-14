@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionNeed;
 use App\Connections\Registry\ConnectionReach;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -57,6 +59,11 @@ use Override;
  * Steps 2 and 5 send until nothing is left that may go now, rather than once, because a
  * comparison of a large library can owe tens of thousands of sends.
  *
+ * With no media manager or media server, which {@see ProviderAvailability::meets()} answers, the run applies
+ * the Auto Tagging rules alone and skips steps 2 to 5, each with what it needs, and its closing
+ * line speaks of the rules alone, because Auto Tagging needs no connection, an install of
+ * providers alone is not at fault, and that line is on the Task Dashboard every day.
+ *
  * A dry run changes no tag, here or in a connected application. Step 3 still reads the apps,
  * because the local copy of the remote tag state is a cache of the remote and not user data,
  * and it plans each connection's sync without applying it.
@@ -79,6 +86,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         private readonly ResultHandler $resultHandler,
         private readonly TaskDeadline $deadline,
         private readonly ConnectionReach $reach,
+        private readonly ProviderAvailability $providerAvailability,
     ) {}
 
     /** @return Result<null> */
@@ -128,6 +136,11 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         $queuedCount = 0;
         if ($rules !== null) {
             $sentences[] = ReaderMessage::of($rules);
+        }
+
+        $appsNeeded = $this->providerAvailability->unmetSentence(ConnectionNeed::managerOrServer());
+        if ($appsNeeded !== '') {
+            return $this->rulesAlone($stages, $appsNeeded, $rules, $dryRun);
         }
 
         if (!$dryRun) {
@@ -306,6 +319,37 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
                 withErrors: $failed > 0,
             ),
             ($dryRun ? 'Dry run. ' : '') . trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . implode(' ', array_filter($sentences))),
+        );
+    }
+
+    /**
+     * The end of a run with no media manager or media server: the Auto Tagging rules ran, and the
+     * steps that ask a connection are skipped with what they need.
+     *
+     * @param Result<array{rules: int, titles: int, assignments: int, failures: list<string>}>|null $rules
+     * @return Result<TaskOutcome|null>
+     */
+    private function rulesAlone(SimpleStageReporter $stages, string $appsNeeded, ?Result $rules, bool $dryRun): Result
+    {
+        foreach (['queued-push', 'remote-sync', 'inbound', 'outbound', 'final-push'] as $stage) {
+            $stages->skip($stage, $appsNeeded);
+        }
+        $ruled = $rules !== null && $rules->isSuccess() ? $rules->getValue() : ['rules' => 0, 'titles' => 0, 'assignments' => 0, 'failures' => []];
+        $ruleCount = $ruled['rules'];
+        $titleCount = $ruled['titles'];
+        $ruleFailures = $ruled['failures'];
+        if (!$dryRun && $ruled['assignments'] > 0) {
+            $this->mercurePublisher->publishEvent(MercureTopics::titleTags(), TitleTagsChangedEvent::forCatalog())->log($this->resultHandler, __METHOD__);
+        }
+
+        return Result::successWithObject(
+            new SystemTaskOutcome(
+                message: !$dryRun && $titleCount === 0 && $ruleFailures === [] ? 'Completed: no Auto Tagging rule changed a title.' : self::closingSentence([], $dryRun, $ruleCount, $titleCount, 0, 0, $ruleFailures),
+                notable: $ruleCount + count($ruleFailures) > 0,
+                withErrors: $ruleFailures !== [],
+            ),
+            ($dryRun ? 'Dry run. ' : '') . ($rules === null ? '' : ReaderMessage::of($rules)),
+            $ruleCount + count($ruleFailures) > 0 ? LogLevel::Info : LogLevel::Debug,
         );
     }
 

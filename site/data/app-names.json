@@ -638,12 +638,12 @@
         "metadata.required_movie_providers": {
             "label": "Movie Matching",
             "page": "Settings.Metadata",
-            "description": "The Metadata Matches page asks you about a movie that has no ID on the provider chosen here, or on either provider when Both is chosen, and a saved change shows there at once."
+            "description": "The Metadata Matches page asks you about a movie that has no ID on the provider chosen here, or on either provider when Both is chosen. The Sources section of Explore Library counts the movies each of those providers has not matched, and a saved change shows in both at once."
         },
         "metadata.required_series_providers": {
             "label": "Series Matching",
             "page": "Settings.Metadata",
-            "description": "The Metadata Matches page asks you about a series that has no ID on the provider chosen here, or on either provider when Both is chosen, and a saved change shows there at once."
+            "description": "The Metadata Matches page asks you about a series that has no ID on the provider chosen here, or on either provider when Both is chosen. The Sources section of Explore Library counts the series each of those providers has not matched, and a saved change shows in both at once."
         },
         "metadata.source_precedence": {
             "label": "Metadata Priority",

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionNeed;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Database\Changes\SharedCountSource;
@@ -49,6 +51,7 @@ class MatchesOverview implements SharedCountSource
         private readonly ResultHandler $resultHandler,
         private readonly ConnectionRegistry $connections,
         private readonly MediaServerShowOrdersRegistry $showOrders,
+        private readonly ProviderAvailability $providerAvailability,
     ) {}
 
     /**
@@ -98,6 +101,7 @@ class MatchesOverview implements SharedCountSource
             yours: $t['yours'],
             tmdbOn: $this->titles->tmdbIsUsable(),
             plexConnected: $this->plexConnected(),
+            serversNeeded: $this->providerAvailability->unmetSentence(ConnectionNeed::server()),
         ), 'Metadata Matches counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -196,6 +200,7 @@ class MatchesOverview implements SharedCountSource
             serverGroups: $s['groups'],
             wrongFiles: $s['files'],
             servers: $s['servers'],
+            serversNeeded: $figures->serversNeeded,
         ));
     }
 

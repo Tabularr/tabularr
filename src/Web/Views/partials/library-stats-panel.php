@@ -9,6 +9,7 @@ use App\Core\Utils\CountFormatter;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Statistics\LibraryStatisticsCalculator;
 use App\MediaServer\MediaServerService;
+use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
@@ -20,6 +21,7 @@ use App\Web\Presenters\LibraryBandSets;
 use App\Web\Presenters\LibraryGrowth;
 use App\Web\Presenters\LibraryStatsFilterLinks;
 use App\Web\Presenters\LineParts;
+use App\Web\Presenters\MetadataProviderSourceRows;
 use App\Web\Presenters\PosterInitials;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\StateDot;
@@ -56,6 +58,8 @@ use App\Web\Templating\AssetVersionStamp;
  * @param string $headerBackground `fanart`, `banner` or `none`, the detail panel's setting.
  * @param string $recentHref The table filtered to the titles added in the last 30 days, or ''.
  * @param array<int, string> $libraryNames Every library's name by its id, for All Libraries.
+ * @param array<string, list<string>> $provider_required_kinds The title kinds each metadata provider
+ *                             type is required for, which its Sources row counts.
  */
 
 $libraryId = Cast::toPositiveIntOrNull($libraryId ?? null);
@@ -94,6 +98,7 @@ $subtitleCoveragePct = Cast::toInt($stats['subtitle_coverage_pct'] ?? 0);
 $missingMediaManagerTitleCount = Cast::toInt($stats['missing_media_manager_title_count'] ?? 0);
 $mediaServerCoverage = is_array($stats['media_server_coverage'] ?? null) ? $stats['media_server_coverage'] : [];
 $mediaManagerCoverage = is_array($stats['media_manager_coverage'] ?? null) ? $stats['media_manager_coverage'] : [];
+$metadataProviderCoverage = $stats['metadata_provider_coverage'] ?? null;
 $titleStats = is_array($stats['title_stats'] ?? null) ? $stats['title_stats'] : [];
 $trackStats = is_array($stats['track_stats'] ?? null) ? $stats['track_stats'] : [];
 $categoryStats = is_array($stats['category_stats'] ?? null) ? $stats['category_stats'] : [];
@@ -107,6 +112,18 @@ $categoryStats = is_array($stats['category_stats'] ?? null) ? $stats['category_s
 $enabledProviderServices = is_array($enabled_provider_services ?? null)
     ? array_values(array_filter($enabled_provider_services, 'is_string'))
     : [];
+/**
+ * The `media_titles.kind` values each metadata provider type is required for under the Movie
+ * Matching and Series Matching settings, which choose the kinds a provider's Sources row counts.
+ *
+ * @var array<string, list<string>> $providerRequiredKinds
+ */
+$providerRequiredKinds = [];
+foreach (is_array($provider_required_kinds ?? null) ? $provider_required_kinds : [] as $providerType => $requiredKinds) {
+    if (is_string($providerType) && is_array($requiredKinds)) {
+        $providerRequiredKinds[$providerType] = array_values(array_filter($requiredKinds, 'is_string'));
+    }
+}
 
 // The header's artwork: the first title of the pool that has any, which is shuffled on every
 // render, so each visit opens on a different title. TitleBackdrop orders each title's images
@@ -229,9 +246,9 @@ foreach ($categoryStats as $categoryKey => $categoryData) {
 
 // Sources: how far each connection covers the library. MediaInfo presence is file-grain and
 // the rest title-grain, and every presence filter compiles to the EXISTS the calculator
-// counts with (LinkedRowFilterConditions::buildPresenceCondition), so a "not linked" link
-// lists the titles counted here, at the table's file grain. MediaInfo counts only the files
-// the enrichment rules cover, and its missing filter reads the same predicate.
+// counts with (LinkedRowFilterConditions::buildPresenceCondition), so a "not linked" or "not
+// matched" link lists the titles counted here, at the table's file grain. MediaInfo counts only
+// the files the enrichment rules cover, and its missing filter reads the same predicate.
 $sourceRows = [];
 if ($enrichableFileCount > 0) {
     $sourceRows[] = [
@@ -285,7 +302,24 @@ foreach ($mediaServerCoverage as $serviceKey => $serviceCoverage) {
         'noun' => ['title not linked', 'titles not linked'],
     ];
 }
-$sourceRows = [...$sourceRows, ...$managerRows, ...$serverRows];
+// A metadata provider's row counts the kinds the Movie Matching and Series Matching settings
+// require it for, as Metadata Matches asks about them, and lists those it has not matched. A
+// provider Tabularr cannot ask gets no row. MetadataProviderSourceRows says why.
+$providerRows = [];
+foreach (MetadataProviderSourceRows::rows($metadataProviderCoverage, $providerRequiredKinds, $enabledProviderServices) as $providerRow) {
+    $onlyKind = count($providerRow['kinds']) === 1 ? MediaKind::fromTitleKind($providerRow['kinds'][0]) : null;
+    $providerRows[] = [
+        'group' => 'Metadata Providers', 'label' => MetadataProviderColumnGroups::typeLabel($providerRow['type']),
+        'color' => MetadataProviderColumnGroups::logo($providerRow['type']), 'complete' => 'Every one matched',
+        'total' => $providerRow['total'], 'linked' => $providerRow['linked'],
+        'rules' => LibraryStatsFilterLinks::coverageRules(MetadataProviderColumnGroups::groupKey($providerRow['type'], 'title'), false, $providerRow['kinds']),
+        'noun' => $onlyKind === null
+            ? ['title not matched', 'titles not matched']
+            : [strtolower($onlyKind->titleLabel()) . ' not matched', strtolower($onlyKind->titlePluralLabel()) . ' not matched'],
+    ];
+}
+$sourceRows = [...$sourceRows, ...$managerRows, ...$serverRows, ...$providerRows];
+$hasConnectionLinks = $managerRows !== [] || $serverRows !== [];
 
 $titleNoun = $isMusicLibrary ? GrowthMeasures::ALBUMS : GrowthMeasures::TITLES;
 
@@ -740,8 +774,13 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                             <?php endforeach; ?>
                         </div>
                         <p class="library-stats-drawer__note">
-                            A title that a server leaves out on purpose counts here too, so a count is not always a problem.
-                            Click a count to show those titles in the table. Links are fixed in <?= AppLink::html(SettingsDestination::Connections) ?>.
+                            <?php if ($hasConnectionLinks): ?>
+                                A title that a server leaves out on purpose counts here too, so a count is not always a problem.
+                            <?php endif; ?>
+                            Click a count to show those titles in the table.
+                            <?php if ($hasConnectionLinks): ?>
+                                Links are fixed in <?= AppLink::html(SettingsDestination::Connections) ?>.
+                            <?php endif; ?>
                         </p>
                     <?php endif; ?>
                 </section>

@@ -25,6 +25,9 @@ use Tests\Support\Connections\FakeConnectionModule;
  */
 final class LibraryStatsPanelFilterLinksTest extends TestCase
 {
+    /** The kinds the Movie Matching and Series Matching settings require each provider for by default. */
+    private const array DEFAULT_REQUIRED_KINDS = ['themoviedb' => ['movie'], 'thetvdb' => ['series']];
+
     /**
      * Render the panel partial with the given stats.
      *
@@ -38,9 +41,11 @@ final class LibraryStatsPanelFilterLinksTest extends TestCase
      *
      * @param array<string, mixed> $stats
      * @param list<string> $providers
+     * @param array<string, list<string>> $requiredKinds the kinds each provider type is required for
      */
-    private function renderPanel(array $stats, ?int $libraryId = null, array $providers = ['servarr', 'plex', 'mediainfo'], string $recentHref = ''): string
+    private function renderPanel(array $stats, ?int $libraryId = null, array $providers = ['servarr', 'plex', 'mediainfo'], string $recentHref = '', array $requiredKinds = self::DEFAULT_REQUIRED_KINDS): string
     {
+        $provider_required_kinds = $requiredKinds;
         $libraryName = 'Test Library';
         $byteFormatter = new ByteFormatter();
         $isAllLibraries = $libraryId === null;
@@ -644,6 +649,155 @@ final class LibraryStatsPanelFilterLinksTest extends TestCase
         } finally {
             ConnectionTypes::install(ConnectionsDefinitions::MODULES);
         }
+    }
+
+    /**
+     * Each metadata provider gets a row in a group of its own after the media servers, whose
+     * share is of the kinds the matching settings require it for and whose link lists those of
+     * its titles it has not matched, so with the defaults TheTVDB counts the series and TMDB the
+     * movies of every library.
+     */
+    public function testEachMetadataProviderGetsARowAfterTheMediaServers(): void
+    {
+        $html = $this->renderPanel([
+            'file_count'                 => 10,
+            'title_count'                => 100,
+            'media_manager_coverage'     => [],
+            'media_server_coverage'      => ['plex' => ['total' => 100, 'linked' => 98]],
+            'metadata_provider_coverage' => [
+                'thetvdb'    => ['movie' => ['total' => 60, 'linked' => 1], 'series' => ['total' => 40, 'linked' => 30]],
+                'themoviedb' => ['movie' => ['total' => 60, 'linked' => 58], 'series' => ['total' => 40, 'linked' => 2]],
+            ],
+        ], null, ['plex', 'mediainfo', 'thetvdb', 'themoviedb']);
+
+        $sources = substr($html, (int) strpos($html, 'data-library-section="sources"'));
+        self::assertSame(['Media Servers', 'Metadata Providers'], self::captured('/library-stats-sources__group">([^<]+)</', $sources));
+        self::assertSame(['Plex', 'TVDB', 'TMDB'], self::captured('/library-stats-sources__name">\s*<[^>]+><\/[^>]+>\s*([^<]+)</', $sources));
+        self::assertStringContainsString('10 series not matched', $sources);
+        self::assertStringContainsString('2 movies not matched', $sources);
+        self::assertStringContainsString('<span class="library-stats-sources__pct">75%</span>', $sources);
+        self::assertStringContainsString('--state-dot-color: var(--tvdb, var(--accent))', $sources);
+        self::assertSame(
+            [[
+                ['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => ['series']],
+                ['source' => 'thetvdb_title', 'field' => 'linked', 'operator' => 'eq', 'values' => ['missing']],
+            ]],
+            $this->allRulesFromLinksContaining($html, '"thetvdb_title"'),
+        );
+        self::assertSame(
+            [[
+                ['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => ['movie']],
+                ['source' => 'themoviedb_title', 'field' => 'linked', 'operator' => 'eq', 'values' => ['missing']],
+            ]],
+            $this->allRulesFromLinksContaining($html, '"themoviedb_title"'),
+        );
+    }
+
+    /**
+     * With the default matching settings a Movies library shows a TMDB row and no TVDB row, and a
+     * Series library a TVDB row and no TMDB row, because Metadata Matches asks TheTVDB about no
+     * movie and TMDB about no series.
+     */
+    public function testTheDefaultSettingsShowOneProviderForEachKind(): void
+    {
+        $providers = ['mediainfo', 'thetvdb', 'themoviedb'];
+        $movies = $this->renderPanel(['file_count' => 10, 'title_count' => 10, 'metadata_provider_coverage' => [
+            'thetvdb'    => ['movie' => ['total' => 10, 'linked' => 7]],
+            'themoviedb' => ['movie' => ['total' => 10, 'linked' => 9]],
+        ]], 1, $providers);
+        $series = $this->renderPanel(['file_count' => 10, 'title_count' => 6, 'metadata_provider_coverage' => [
+            'thetvdb'    => ['series' => ['total' => 6, 'linked' => 5]],
+            'themoviedb' => ['series' => ['total' => 6, 'linked' => 4]],
+        ]], 2, $providers);
+
+        self::assertSame(['TMDB'], $this->providerNames($movies));
+        self::assertStringContainsString('1 movie not matched', $movies);
+        self::assertSame(['TVDB'], $this->providerNames($series));
+        self::assertStringContainsString('1 series not matched', $series);
+    }
+
+    /**
+     * Both for a kind shows both providers' rows for it, and a provider required for movies and
+     * series counts them as titles, its link keeping both kinds.
+     */
+    public function testBothShowsBothRowsAndAProviderOfSeveralKindsCountsTitles(): void
+    {
+        $html = $this->renderPanel([
+            'file_count'                 => 10,
+            'title_count'                => 100,
+            'metadata_provider_coverage' => [
+                'thetvdb'    => ['movie' => ['total' => 50, 'linked' => 45], 'series' => ['total' => 40, 'linked' => 35]],
+                'themoviedb' => ['movie' => ['total' => 50, 'linked' => 48], 'series' => ['total' => 40, 'linked' => 32]],
+            ],
+        ], null, ['mediainfo', 'thetvdb', 'themoviedb'], '', ['themoviedb' => ['movie', 'series'], 'thetvdb' => ['series']]);
+
+        self::assertSame(['TVDB', 'TMDB'], $this->providerNames($html));
+        self::assertStringContainsString('5 series not matched', $html);
+        self::assertStringContainsString('10 titles not matched', $html);
+        self::assertSame(
+            [[
+                ['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => ['movie', 'series']],
+                ['source' => 'themoviedb_title', 'field' => 'linked', 'operator' => 'eq', 'values' => ['missing']],
+            ]],
+            $this->allRulesFromLinksContaining($html, '"themoviedb_title"'),
+        );
+    }
+
+    /**
+     * A provider Tabularr cannot ask, such as one with no API key, gets no row, because the media
+     * table says it is not connected and the row's link would list no title.
+     */
+    public function testAProviderTabularrCannotAskGetsNoRow(): void
+    {
+        $html = $this->renderPanel([
+            'file_count'                 => 10,
+            'title_count'                => 100,
+            'metadata_provider_coverage' => [
+                'thetvdb'    => ['series' => ['total' => 40, 'linked' => 30]],
+                'themoviedb' => ['series' => ['total' => 40, 'linked' => 20]],
+            ],
+        ], null, ['mediainfo', 'themoviedb'], '', ['themoviedb' => ['series'], 'thetvdb' => ['series']]);
+
+        $sources = substr($html, (int) strpos($html, 'data-library-section="sources"'));
+        self::assertStringContainsString('20 series not matched', $sources);
+        self::assertStringNotContainsString('TVDB', $sources);
+        self::assertSame([], $this->allRulesFromLinksContaining($html, '"thetvdb_title"'));
+    }
+
+    /**
+     * With only MediaInfo and the metadata providers, the note under the rows says nothing of a
+     * server or of links to fix in Connections, which no row there has.
+     */
+    public function testTheNoteSpeaksOfLinksOnlyBesideAManagerOrAServer(): void
+    {
+        $providersOnly = $this->renderPanel([
+            'file_count'                 => 10,
+            'title_count'                => 5,
+            'enrichable_file_count'      => 10,
+            'missing_mediainfo_count'    => 1,
+            'metadata_provider_coverage' => ['themoviedb' => ['movie' => ['total' => 5, 'linked' => 4]]],
+        ], null, ['mediainfo', 'themoviedb']);
+        $note = self::captured('/library-stats-drawer__note">(.*?)<\/p>/s', substr($providersOnly, (int) strpos($providersOnly, 'data-library-section="sources"')));
+
+        self::assertSame(['Click a count to show those titles in the table.'], $note);
+        self::assertStringContainsString('1 movie not matched', $providersOnly);
+
+        $withServer = $this->renderPanel([
+            'file_count'            => 10,
+            'title_count'           => 5,
+            'media_server_coverage' => ['plex' => ['total' => 5, 'linked' => 4]],
+        ]);
+        $sources = substr($withServer, (int) strpos($withServer, 'data-library-section="sources"'));
+        self::assertStringContainsString('A title that a server leaves out on purpose counts here too', $sources);
+        self::assertStringContainsString('Links are fixed in', $sources);
+    }
+
+    /** @return list<string> The names of the Sources section's metadata provider rows. */
+    private function providerNames(string $html): array
+    {
+        $sources = substr($html, (int) strpos($html, 'data-library-section="sources"'));
+
+        return array_values(array_intersect(self::captured('/library-stats-sources__name">\s*<[^>]+><\/[^>]+>\s*([^<]+)</', $sources), ['TMDB', 'TVDB']));
     }
 
     /** @return list<string> */

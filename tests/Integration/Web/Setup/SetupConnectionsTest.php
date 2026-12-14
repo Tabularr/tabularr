@@ -117,6 +117,27 @@ final class SetupConnectionsTest extends SettingsControllerFixture
     }
 
     /**
+     * With TMDB alone, the provider row says it looks titles up by each folder's name and year, as
+     * Title Matching does with no app, and with a Sonarr beside it, by the IDs the apps hold.
+     */
+    public function testAProviderRowNamesWhatItLooksUpByFromWhatIsConnected(): void
+    {
+        $this->withTmdb();
+        $alone = $this->page([]);
+        self::assertStringContainsString('Looks up titles, summaries, and artwork by the name and year of each folder.', $alone);
+        self::assertStringNotContainsString('your apps hold', $alone);
+
+        $this->changeConfig(static function (array $document): array {
+            $connections = is_array($document['connections'] ?? null) ? $document['connections'] : [];
+            $connections[] = ['id' => 'sonarr', 'name' => 'Sonarr', 'type' => 'sonarr', 'enabled' => true, 'address' => 'sonarr.invalid', 'port' => 8989, 'ssl' => false, 'base_url' => '', 'api_key' => 'key'];
+            $document['connections'] = $connections;
+
+            return $document;
+        });
+        self::assertStringContainsString('Looks up titles, summaries, and artwork by the IDs your apps hold.', $this->page([]));
+    }
+
+    /**
      * A TMDB or TheTVDB row that turns its provider on and off offers Details to Keep, with the
      * words of the connection dialog and the stored choice, and posts it only when it changed. A
      * provider that needs a key of its own and has no connection offers it in its dialog instead.

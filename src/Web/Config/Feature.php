@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Config;
 
+use App\Config\Registry\ProviderAvailability;
+use App\Connections\Registry\ConnectionNeed;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
@@ -61,6 +63,20 @@ enum Feature: string
             self::TitleMatching => 'Tabularr finds the TVDB and TMDB record of each movie and series that no app names an ID for, and asks you on the ' . $matches . ' page about each one it is not sure of.',
             self::WrongEpisodes => 'Tabularr lists on the ' . $matches . ' page each file that a media server shows as the wrong episode, so that you can fix it before you watch.',
             self::OnlinePresets => 'The preset builders offer the presets that people share on presets.tabularr.com.',
+        };
+    }
+
+    /**
+     * What the feature cannot work without, which {@see ProviderAvailability::meets()} answers, or null for a
+     * feature that needs no connection. While it is not met, Setup's Features step says so in
+     * place of the feature's settings and leaves them as they are, so the feature works once a
+     * connection is added.
+     */
+    public function connectionNeed(): ?ConnectionNeed
+    {
+        return match ($this) {
+            self::WrongEpisodes => ConnectionNeed::server(),
+            self::NewSubtitles, self::TitleMatching, self::OnlinePresets => null,
         };
     }
 
