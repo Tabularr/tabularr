@@ -141,6 +141,30 @@ final class SearchMatchFileWritersTest extends TestCase
         self::assertContains(SkipsSearchMatchedTitles::class, (new \ReflectionClass(WriteNfoFiles::class))->getTraitNames());
     }
 
+    /**
+     * Each task whose run can give the reason counts such a file as blocked, the task monitor's word
+     * for a file the task could not work on, because the task declares the reason itself.
+     *
+     * @return iterable<string, array{class-string}>
+     */
+    public static function tasksGivingTheReason(): iterable
+    {
+        foreach ([
+            \App\Tasks\User\Metadata\WriteNfoFiles::class, \App\Tasks\User\Metadata\ExportArtwork::class,
+            \App\Tasks\User\Manage\RenameFiles::class, \App\Tasks\User\Rename\RenameFromTemplate::class,
+            \App\Tasks\User\Rename\RenameTitleFoldersFromTemplate::class, \App\Tasks\User\Rename\RenameToEpisodeOrder::class,
+        ] as $class) {
+            yield basename(str_replace('\\', '/', $class)) => [$class];
+        }
+    }
+
+    /** @param class-string $class */
+    #[DataProvider('tasksGivingTheReason')]
+    public function testATaskThatGivesTheReasonCountsTheFileAsBlocked(string $class): void
+    {
+        self::assertTrue(\App\Tasks\Batch\Results\BlockedReasons::contain($class, 'The title\'s TVDB and TMDB match must be confirmed first'));
+    }
+
     private function namesAReader(string $relative, string $code): bool
     {
         $own = basename($relative, '.php');

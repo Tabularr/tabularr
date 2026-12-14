@@ -287,6 +287,11 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
         yield 'a date the year a person sees replaces' => ['eq', ['2023-03-01'], []];
         yield 'the date beside the title\'s own year' => ['eq', ['2010-02-02'], [5]];
         yield 'the title\'s own date' => ['eq', ['1999-05-01'], [1]];
+        yield 'a range from a date' => ['gte', ['2011-01-01'], [2, 3]];
+        yield 'a range up to a date' => ['lt', ['2011-01-01'], [1, 5]];
+        yield 'a range ending on a provider\'s date' => ['lte', ['2011-03-01'], [1, 3, 5]];
+        yield 'a year in the text' => ['contains', ['2011'], [3]];
+        yield 'another date, a title with none included' => ['neq', ['2022-03-01'], [1, 3, 4, 5, 6, 7]];
         yield 'empty' => ['is_null', [], [4, 6, 7]];
         yield 'not empty' => ['is_not_null', [], [1, 2, 3, 5]];
     }

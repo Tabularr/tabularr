@@ -47,11 +47,10 @@ use Tests\Support\Tasks\ProvidesDeniedMutationClaim;
 /** One row for each video and each series file, a reason for every file left alone, and a dry run that writes nothing. */
 final class WriteNfoFilesTest extends NfoWriterDatabaseTest
 {
-    /** The titles the test holds back as matched only by search, or null for none. */
-    private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
-
     use BuildsLaunchDoors;
     use ProvidesDeniedMutationClaim;
+    /** The titles the test holds back as matched only by search, or null for none. */
+    private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
 
     private bool $readOnly = false;
 

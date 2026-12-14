@@ -55,10 +55,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 #[AllowMockObjectsWithoutExpectations]
 final class RenameTitleFoldersFromTemplateTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
     /** The titles the test holds back as matched only by search, or null for none. */
     private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
-
-    use CreatesTemporaryDirectories;
 
     private string $root = '';
 

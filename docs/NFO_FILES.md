@@ -360,6 +360,11 @@ The same albums on an SMB share with 0.25 ms of delay each way:
 folder, and an `album.nfo` in each album folder, from the values the merge picks. `MetadataMergeService::pick()` gives them with the source of
 each, with the title's own choices, and without the providers a run leaves out.
 
+A title whose only match is one TMDB or TheTVDB found by searching its name gets no file, for the
+title or its episodes, until a person confirms the match, and each of its rows says so and where to
+confirm it. `SearchMatchHolds` decides, as for every task that writes a file from a title's data;
+see METADATA_PROVIDERS.md "No file is written from a search match".
+
 | Class | Does |
 |---|---|
 | `NfoTargets` | Names the files a video or a series gets, with their episodes, or why there are none. |

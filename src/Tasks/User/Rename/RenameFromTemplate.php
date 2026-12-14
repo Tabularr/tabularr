@@ -34,6 +34,7 @@ use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsSearchMatchedTitles;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
@@ -110,6 +111,11 @@ use App\Tasks\User\Manage\RenameFiles;
 )]
 class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFilesInterface, CarriesSidecarsInterface, UsesDetailedMediaInfoInterface
 {
+    // RenameFiles names this run's files and gives its reason for a title whose only match is a
+    // search match, so the run declares that reason too, which counts the file as blocked and lists
+    // the reason on this task's manual page.
+    use SkipsSearchMatchedTitles;
+
     public const string OPTION_RENAME_TITLE_FOLDERS = 'rename_title_folders';
 
     #[SkipReason(when: 'The file has no library record, as when no library scan has found it yet, so the template has no title, season, or episode to fill in.', blocked: true)]

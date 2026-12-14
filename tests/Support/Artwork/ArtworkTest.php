@@ -61,10 +61,9 @@ use Tests\Support\TitleTagPolicyFixture;
 /** Builds the real artwork walk and file writer over disposable SQLite and HTTP responses. */
 abstract class ArtworkTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
     /** The titles the test holds back as matched only by search, or null for none. */
     protected ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
-
-    use CreatesTemporaryDirectories;
 
     /** The safety policies of a test that has one, set before the subject is built. */
     protected ?\App\Library\TitleTags\TitleTagPolicyService $titleTagPolicies = null;

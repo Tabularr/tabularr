@@ -67,14 +67,13 @@ use Tests\Support\Temp\ReachesLongSharePaths;
 
 final class RenameFilesTest extends TestCase
 {
-    /** The titles the test holds back as matched only by search, or null for none. */
-    private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
-
     use \Tests\Support\Logging\AssertsNormalLogs;
 
     use CreatesTemporaryDirectories;
     use ReachesLongSharePaths;
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
+    /** The titles the test holds back as matched only by search, or null for none. */
+    private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
 
     private string $tmp;
     private TaskPlanRegistry $registry;

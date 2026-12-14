@@ -72,11 +72,10 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 #[AllowMockObjectsWithoutExpectations]
 final class FileDialogControllerTest extends TestCase
 {
-    /** The titles the test holds back as matched only by search, or null for none. */
-    private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
-
     use CreatesTemporaryDirectories;
     use UnreadableMediaFiles;
+    /** The titles the test holds back as matched only by search, or null for none. */
+    private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
 
     private MediaFileRepository&MockObject $mediaFileRepository;
     private MediaFileScopeRepository&MockObject $mediaFileScopeRepository;

@@ -2804,7 +2804,35 @@ each title that holds a date and that a search match holds a date for a merge, i
 and Logs, which runs every day at 04:00, repays it with no request to a provider. The merge then
 takes the guessed date off the title, and a title whose date an app, a media server, an NFO file,
 or a confirmed match gives keeps that date. An NFO file Tabularr already wrote with such a date
-keeps it until Tabularr writes the file again.
+keeps it until Tabularr writes the file again, which it does only once the match is confirmed, as
+the next section says. The step also gives every title that has no `media_title_details` row an
+empty one, which a new title gets with its title row, so a Release Date filter reads that table
+alone and still finds a title whose date only a provider gives.
+
+### No file is written from a search match
+
+A search match fills what a person sees, the plot, the genres, the cast, the episode titles and air
+dates, and the rest, but no file Tabularr writes takes anything from it until a person confirms it,
+because a guess written into a file name, an NFO file, or an image beside the video reaches Plex,
+Jellyfin, Emby, and Kodi and stays there after the guess is corrected. `SearchMatchHold` is the rule:
+a title is held back when an enabled TMDB or TheTVDB connection holds a search match of it and
+nothing else identifies it, which means no other provider row (a confirmed match, an ID a source
+gave, an ID converted from another scheme, or the ID in the folder name), no media manager or media
+server row of an enabled connection, and no TMDB, TheTVDB, or IMDb ID of the title's own. A title
+nothing matched at all is written as before, from its folder and its files.
+
+Write NFO Files, Write Artwork Files, Rename from Template, Bulk Rename's Template mode, Rename Title
+Folders from Template, and Rename Files to Episode Order ask `SearchMatchHolds` before they write,
+and skip each file of a held title with the reason "The title's TMDB match must be confirmed first"
+and the instruction to confirm it in Metadata Matches, in the Edit menu of the title's right-click
+menu. The Bulk Rename dialog shows the same sentence on such a file in place of a new name. Write
+.plexmatch Files and Rename Temporary Episode Titles need a media server or a media manager, which
+identifies the title, so they never meet a held title. A file writer that takes a provider's image
+reads it through `TitleArtworkResolver::resolveFromProvidersForFiles()` or
+`resolveSeasonFromProvidersForFiles()`, which skip a provider whose match is a search match even
+for a title another provider identifies, while the pages show every provider's image.
+`SearchMatchFileWritersTest` fails for a class that hands a title's data to a file without
+classifying it, and for a call of the page's provider image methods outside the pages.
 
 ### The year, date, and IDs a person sees
 
@@ -2830,8 +2858,14 @@ section read it.
 Nothing is stored, so a rename, a `.plexmatch` file, an NFO file, a tag sync, a send to an app,
 the History rows that tasks and the library list export read, a match, and the API still read
 only the title's own year, date, and IDs. The provider's year and date are read at query time,
-and only for a title with none of its own, because COALESCE stops at the first value, so a library
-whose apps date every title pays nothing for them.
+and only for a title with none of its own, because COALESCE and IFNULL stop at the first value, so
+a library whose apps date every title pays almost nothing for them. A Release Date rule keeps
+SQLite filtering the titles' details before it joins the files, as a rule on a stored column does:
+a positive rule tests the stored date as a column, asks a provider only for a title with no date,
+and names the details row as required, and a filter's set reads `media_title_details` alone. On the
+lab copy of a large library a year's range took about 117 ms a request this way, against 470 ms
+for the stored date alone and 580 ms with the provider read beside it, and
+`HotQueryPlansOnLiveStatisticsTest` holds the plan.
 
 ## What a provider is asked in
 
