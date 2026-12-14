@@ -3139,16 +3139,21 @@ SQL;
     public const string SET_ASIDE_ANSWER = 'TEXT';
 
     /**
-     * One row for each Lidarr link and artist whose albums a media server tags one by one: a link of
-     * Plex, Jellyfin, or Emby that pulls the tag holds it on an album of the artist. Lidarr's pull
-     * gives the tag to none of that artist's albums while the row is there, and the pull deletes
-     * the row once Lidarr no longer carries the tag on the artist. `artist_remote_id` is Lidarr's
-     * artist id, as `mediamanager_titles.artist_remote_id` stores it. See V324ArtistsTaggedAlbumByAlbum.
+     * One row for each Lidarr link and artist whose albums carry the tag one by one: an album of the
+     * artist carries it from a link of Plex, Jellyfin, or Emby that pulls the tag, or from a person
+     * or a rule here while such a link exists. Lidarr's pull then gives the tag to none of the
+     * artist's albums that such a link has, and the pull deletes the row once Lidarr no longer
+     * carries the tag on the artist. `artist_remote_id` is Lidarr's artist id, as
+     * `mediamanager_titles.artist_remote_id` stores it. `from_lidarr` is 1 when Lidarr's pull had
+     * given the tag to the artist's albums before the row was made, so the tag is the artist's own in
+     * Lidarr, and the albums that no media server link of the tag has keep it from Lidarr. See
+     * V324ArtistsTaggedAlbumByAlbum.
      */
     public const string SPLIT_ARTISTS_DDL = <<<'SQL'
 CREATE TABLE IF NOT EXISTS tag_mapping_split_artists (
     mapping_id INTEGER NOT NULL,
     artist_remote_id TEXT NOT NULL,
+    from_lidarr INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     PRIMARY KEY (mapping_id, artist_remote_id),
     FOREIGN KEY (mapping_id) REFERENCES tag_mappings(id) ON DELETE CASCADE

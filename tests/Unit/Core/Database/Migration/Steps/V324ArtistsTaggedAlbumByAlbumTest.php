@@ -13,8 +13,9 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 
 /**
- * The step adds an empty memory of the artists the media servers tag album by album, which goes
- * with its link, and an index over the albums of one Lidarr artist, and a second run adds nothing.
+ * The step adds an empty memory of the artists whose albums carry a tag one by one, which goes
+ * with its link and says whether the tag was Lidarr's own, and an index over the albums of one
+ * Lidarr artist, and a second run adds nothing.
  *
  * The parent tables are the v323 shapes the step meets, reduced to the columns it touches.
  */
@@ -67,7 +68,7 @@ SQL));
 
         self::assertTrue($this->db->exec('DELETE FROM tag_mappings WHERE id = 5'));
 
-        self::assertSame('6:12', $this->db->querySingle("SELECT group_concat(mapping_id || ':' || artist_remote_id) FROM tag_mapping_split_artists"));
+        self::assertSame('6:12:0', $this->db->querySingle("SELECT group_concat(mapping_id || ':' || artist_remote_id || ':' || from_lidarr) FROM tag_mapping_split_artists"));
     }
 
     private function apply(): void

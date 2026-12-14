@@ -116,19 +116,28 @@ requires an API key in the app even if its server accepts requests without one.
 
 Lidarr tags an artist while a Lidarr title here is an album, so a Lidarr link's pull reads the
 artist's tags on each of its albums. A link of Plex, Jellyfin, or Emby that pulls the same tag reads
-each album by itself, and once such a link holds the tag on an album of the artist,
-`tag_mapping_split_artists` remembers the artist for the Lidarr link, and the Lidarr link's pull
-gives the tag to none of that artist's albums. Each album then carries the tag only where a media
-server or another owner holds it, so two albums of one artist keep different tags while Lidarr holds
-the tag on the artist. An artist is not remembered while a media server's link waits to add the tag
-to one of its albums, because those albums carry the tag through Lidarr until the add reaches the
-server. The memory goes when Lidarr no longer carries the tag on the artist, and with the link. The
-media servers pull before Sonarr, Radarr, and Lidarr, so the Lidarr pull reads what they hold now.
+each album by itself. Once an album of the artist carries the tag from such a link, or from a person
+or an Auto Tagging rule here while such a link exists, `tag_mapping_split_artists` remembers the
+artist for the Lidarr link, and the Lidarr link's pull gives the tag to none of that artist's albums
+that such a link has. Each of those albums then carries the tag only where a media server or another
+owner holds it, so two albums of one artist keep different tags while Lidarr holds the tag on the
+artist. An owner here counts before any media server has taken the tag, because Lidarr's push can
+land first, as it does while a media server does not answer, and the tag would otherwise reach every
+album. An artist is not remembered while a media server's link waits to add the tag to an album that
+carries it only through Lidarr, because that album keeps the tag through Lidarr until the add reaches
+the server. The memory goes when Lidarr no longer carries the tag on the artist, and with the link.
+The media servers pull before Sonarr, Radarr, and Lidarr, so the Lidarr pull reads what they hold now.
 
 The memory is what tells two changes apart that leave the same state behind, the artist holding the
 tag in Lidarr and no album carrying it here: a person took the tag off the last album in a media
-server, and a person added the tag to the artist in Lidarr. Only the first is an artist the media
-servers tagged album by album.
+server, and a person added the tag to the artist in Lidarr. Only the first is an artist whose albums
+carried the tag one by one.
+
+The memory also says whether the tag is the artist's own in Lidarr, which it is when the Lidarr
+link's pull had given it to the artist's albums before the artist was remembered. The albums of such
+an artist that no media server link of the tag has keep the tag from Lidarr, because nothing else
+holds them apart from the artist. The albums of an artist whose albums were tagged one by one get
+nothing from Lidarr, because Lidarr holds the tag only for the albums that carry it.
 
 Lidarr's push follows the albums. The artist gets the tag when one of its albums carries it from
 another owner, and loses it only when none of its albums carries it, because a removal takes the tag
@@ -137,11 +146,11 @@ adds to the owed operation.
 
 | What changes | What follows |
 |---|---|
-| A person adds a tag to an artist in Lidarr, and no media server holds it on an album of the artist | Every album of the artist gets it here, and a media server's pushing link sends it to each album there. The next sync finds the servers holding it, remembers the artist, and the albums keep the tag through the servers, so the albums' owners settle at the second sync. |
-| A person removes the tag from the last album that carries it, in a media server | The album loses it here, no other album gets it, and Lidarr's push takes it off the artist, which the next pull then forgets. |
+| A person adds a tag to an artist in Lidarr, and no album of the artist carries it from another owner | Every album of the artist gets it here, and a media server's pushing link sends it to each album there. The next sync finds the servers holding it, remembers the artist, and the albums keep the tag through the servers, so the albums' owners settle at the second sync. The albums no media server has keep it from Lidarr. |
+| A person gives a tag to one album, here or in a media server | Lidarr's push gives it to the artist, the artist is remembered, and no other album of the artist gets it, the albums no media server has included. |
+| A person removes the tag from the last album that carries it, in a media server | The album loses it here, no other album gets it, and Lidarr's push takes it off the artist, which the next pull then forgets. When the tag is the artist's own in Lidarr and an album no media server has keeps it, Lidarr keeps it on the artist. |
 | A person removes the tag from one album in a media server, while another album of the artist carries it | That album loses it here unless another owner holds it on that album, and Lidarr keeps it on the artist. |
 | A person removes the tag from the artist in Lidarr, while a media server holds it on an album | The pull forgets the artist, the albums keep the tag through the media servers, and Lidarr's push gives it back to the artist, as a removal in one app does while another holds the tag. |
-| An album of the artist that no media server has | It carries Lidarr's tag while no media server holds the tag on an album of the artist, and loses it once one does. |
 | A tag linked to Lidarr and to no media server that pulls it | Every album of the artist carries it, because Lidarr tags artists. |
 
 ## Connection settings

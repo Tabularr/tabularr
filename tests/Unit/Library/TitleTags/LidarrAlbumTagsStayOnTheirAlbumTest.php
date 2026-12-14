@@ -190,6 +190,84 @@ final class LidarrAlbumTagsStayOnTheirAlbumTest extends TitleTagStorageTest
         self::assertSame(['10 5'], $this->splitArtists());
     }
 
+    /**
+     * A tag a person gives one album here stays on that album when Lidarr's push to the artist
+     * lands before Plex's add does, as it does while Plex does not answer: Lidarr's pull read the
+     * artist's tag with no media server holding it on an album yet and gave it to every album.
+     */
+    public function testATagGivenToOneAlbumHereStaysOnItWhilePlexHasNotTakenIt(): void
+    {
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
+            VALUES (100, 3, 'manual', 'manual', '2026-01-01', '2026-01-01')");
+        $this->sync();
+        self::assertSame(['10 100 add', '20 100 add'], $this->owed());
+
+        // Lidarr took its add, and Plex refused its add once.
+        $this->lidarrTags('5', [7]);
+        $this->exec('DELETE FROM tag_owed_pushes WHERE mapping_id = 10');
+        $this->exec('UPDATE tag_owed_pushes SET attempts = 1 WHERE mapping_id = 20');
+
+        foreach (['first', 'second'] as $sync) {
+            $this->sync();
+
+            self::assertSame(['100 Road Trip manual'], $this->carried(), "The {$sync} sync gives the tag to no other album of 2Pac.");
+            self::assertSame(['20 100 add'], $this->owed(), "The {$sync} sync queues nothing for the other albums.");
+        }
+
+        $this->plexReceived(100);
+        $this->sync();
+
+        self::assertSame(['100 Road Trip manual', '100 Road Trip mapping:20'], $this->carried());
+        self::assertSame([], $this->owed());
+    }
+
+    /**
+     * A tag a person gives here to the album no media server has stays on that album, because Plex
+     * holds the artist's other albums apart, so Lidarr's tag on the artist reaches none of them.
+     */
+    public function testATagGivenHereToTheAlbumNoMediaServerHasStaysOnIt(): void
+    {
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
+            VALUES (103, 3, 'manual', 'manual', '2026-01-01', '2026-01-01')");
+        $this->sync();
+        self::assertSame(['10 103 add'], $this->owed());
+
+        $this->lidarrTags('5', [7]);
+        $this->exec('DELETE FROM tag_owed_pushes');
+
+        foreach (['first', 'second'] as $sync) {
+            $this->sync();
+
+            self::assertSame(['103 Road Trip manual'], $this->carried(), "The {$sync} sync gives the tag to no album Plex has.");
+            self::assertSame([], $this->owed(), "The {$sync} sync queues nothing.");
+        }
+    }
+
+    /**
+     * A tag a person adds to an artist in Lidarr stays on the album no media server has once
+     * Plex holds it on the others, because nothing there holds that album apart from the artist.
+     */
+    public function testATagAddedInLidarrStaysOnTheAlbumNoMediaServerHas(): void
+    {
+        $this->lidarrTags('5', [7]);
+        $this->sync();
+        foreach ([100, 101, 102] as $album) {
+            $this->plexReceived($album);
+        }
+
+        foreach (['second', 'third', 'fourth'] as $sync) {
+            $this->sync();
+
+            self::assertSame([
+                '100 Road Trip mapping:20',
+                '101 Road Trip mapping:20',
+                '102 Road Trip mapping:20',
+                '103 Road Trip mapping:10',
+            ], $this->carried(), "The {$sync} sync.");
+            self::assertSame([], $this->owed(), "The {$sync} sync queues nothing.");
+        }
+    }
+
     /** Unlinking the Lidarr tag forgets its artists with it. */
     public function testDeletingALinkForgetsItsArtists(): void
     {

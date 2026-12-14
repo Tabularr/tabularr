@@ -949,10 +949,16 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
             if ($split->isFailure()) {
                 return $split;
             }
+            // A remembered artist's album takes the tag only when the tag is Lidarr's own and no
+            // media server link that pulls the tag has the album, so nothing else decides for it.
             $splitArtist = "
                 AND NOT EXISTS (
                     SELECT 1 FROM tag_mapping_split_artists split
-                     WHERE split.mapping_id = l.mapping_id AND split.artist_remote_id = s.artist_remote_id)";
+                     WHERE split.mapping_id = l.mapping_id AND split.artist_remote_id = s.artist_remote_id
+                       AND (split.from_lidarr = 0 OR EXISTS (
+                            SELECT 1 FROM mediaserver_titles served
+                             CROSS JOIN tag_mappings server ON server.connection_id = served.connection_id AND server.tag_id = l.tag_id
+                             WHERE served.media_title_id = s.media_title_id AND " . self::pullingMediaServerLinkSql('server') . ')))';
         }
         /* sql-identifier: the satellite, its column, the scope join and the split artist test are literals chosen above */
         $matched = $this->runner->execute(
@@ -1037,26 +1043,33 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
     }
 
     /**
-     * Remembers the artists whose albums a media server tags one by one for each Lidarr link of
-     * the pull, and forgets those Lidarr no longer gives the tag, inside the caller's transaction.
+     * Remembers the artists whose albums carry a tag one by one for each Lidarr link of the pull,
+     * and forgets those Lidarr no longer gives the tag, inside the caller's transaction.
      *
      * Lidarr tags an artist, so its pull would give the artist's tag to every album of the artist.
-     * A link of Plex, Jellyfin, or Emby that pulls the same tag tags each album by itself, so once
-     * such a link holds the tag on an album of the artist, the artist is remembered, and the pull
-     * gives the tag to none of its albums: each album carries it only where a media server or
+     * A link of Plex, Jellyfin, or Emby that pulls the same tag tags each album by itself, so the
+     * artist is remembered once an album of it carries the tag from such a link, or from a person
+     * or a rule here while such a link exists, and the pull then gives the tag to none of the
+     * artist's albums that such a link has: each of them carries it only where a media server or
      * another owner holds it. Lidarr's push gives the artist the tag while one of its albums
-     * carries it, which is how the artist came to hold it. An artist is not remembered while a
-     * media server's link still waits to add the tag to one of its albums, because the albums that
-     * wait carry the tag through Lidarr until the add reaches the server. Lidarr's own new tag on
-     * an artist that no media server tags album by album reaches every album, the media servers'
-     * links send it on, and the artist is remembered once they hold it.
+     * carries it, which is how the artist came to hold it, and an owner here counts before any
+     * media server has taken the tag, because Lidarr's push can land first, as it does while a
+     * media server does not answer.
+     *
+     * An artist is not remembered while a media server's link still waits to add the tag to an
+     * album that carries it only through this Lidarr link, because that album keeps the tag through
+     * Lidarr until the add reaches the server. A tag a person adds to an artist in Lidarr reaches
+     * every album, the media servers' links send it on, and the artist is remembered once they hold
+     * it, with `from_lidarr` set, because this link had given the albums the tag. The albums of
+     * such an artist that no media server link of the tag has keep the tag from Lidarr, and those
+     * of an artist whose albums were tagged one by one here or in a media server do not.
      *
      * The memory is what tells a tag a person removed from the last album in a media server
      * apart from a tag a person added in Lidarr: either leaves the artist with the tag in Lidarr
-     * and no album carrying it, and only the first is an artist the media servers tagged album by
-     * album. The artist is forgotten once Lidarr no longer carries the tag on it, so a later tag
-     * added in Lidarr reaches every album again. A scoped pull remembers only the artists of its
-     * titles, and every pull forgets.
+     * and no album carrying it, and only the first is an artist whose albums carried it one by one.
+     * The artist is forgotten once Lidarr no longer carries the tag on it, so a later tag added in
+     * Lidarr reaches every album again. A scoped pull remembers only the artists of its titles, and
+     * every pull forgets.
      *
      * `$source` is the pull's walk over `mediamanager_titles` under the alias `s`.
      *
@@ -1064,10 +1077,6 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
      */
     private function rememberSplitArtists(string $source, int $connectionId): Result
     {
-        $mediaServers = implode(', ', array_map(
-            static fn(MediaServerService $service): string => $service->sqlLiteral(),
-            MediaServerService::cases(),
-        ));
         $connection = [':connection_id' => [$connectionId, SQLITE3_INTEGER]];
 
         $forgotten = $this->runner->execute(
@@ -1088,10 +1097,18 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
             return $forgotten;
         }
 
-        /* sql-identifier: the scope walk is one of two literals, the media server list every MediaServerService case spelled by sqlLiteral(), and HeldTagLink's test takes a literal alias */
+        $pullingServer = self::pullingMediaServerLinkSql('server');
+        /* sql-identifier: the scope walk is one of two literals, and the media server link test is a literal built from the MediaServerService cases and HeldTagLink's test */
         return $this->runner->execute(
-            "INSERT OR IGNORE INTO tag_mapping_split_artists (mapping_id, artist_remote_id, created_at)
-             SELECT DISTINCT l.mapping_id, s.artist_remote_id, :now
+            "INSERT OR IGNORE INTO tag_mapping_split_artists (mapping_id, artist_remote_id, from_lidarr, created_at)
+             SELECT DISTINCT l.mapping_id, s.artist_remote_id,
+                    EXISTS (
+                        SELECT 1 FROM mediamanager_titles album
+                         CROSS JOIN media_title_tags given
+                            ON given.media_title_id = album.media_title_id AND given.tag_id = l.tag_id
+                           AND given.source_kind = 'integration' AND given.source_key = l.source_key
+                         WHERE album.connection_id = :connection_id AND album.artist_remote_id = s.artist_remote_id),
+                    :now
                FROM {$source}
                CROSS JOIN json_each(COALESCE(s.tags_json, '[]')) j
                CROSS JOIN temp.pull_values v ON v.value = CAST(j.value AS TEXT)
@@ -1101,30 +1118,51 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
                     SELECT 1 FROM mediamanager_titles album
                      CROSS JOIN media_title_tags apart
                         ON apart.media_title_id = album.media_title_id AND apart.tag_id = l.tag_id
-                       AND apart.source_kind = 'integration'
-                     CROSS JOIN tag_mappings server ON apart.source_key = 'mapping:' || server.id
-                     CROSS JOIN connections server_connection ON server_connection.id = server.connection_id
                      WHERE album.connection_id = :connection_id AND album.artist_remote_id = s.artist_remote_id
-                       AND server_connection.type IN ({$mediaServers})
-                       AND server.enabled = 1 AND server.direction IN ('inbound', 'bidirectional')
-                       AND " . HeldTagLink::pullsSql('server') . ")
+                       AND CASE WHEN apart.source_kind = 'integration'
+                                THEN EXISTS (SELECT 1 FROM tag_mappings server
+                                              WHERE apart.source_key = 'mapping:' || server.id AND {$pullingServer})
+                                ELSE EXISTS (SELECT 1 FROM tag_mappings server
+                                              WHERE server.tag_id = l.tag_id AND {$pullingServer})
+                           END)
                 AND NOT EXISTS (
                     SELECT 1 FROM mediamanager_titles album
                      CROSS JOIN tag_owed_pushes owed
                         ON owed.media_title_id = album.media_title_id AND owed.operation = 'add'
                        AND owed.attempts < :refused
                      CROSS JOIN tag_mappings server ON server.id = owed.mapping_id AND server.tag_id = l.tag_id
-                     CROSS JOIN connections server_connection ON server_connection.id = server.connection_id
                      WHERE album.connection_id = :connection_id AND album.artist_remote_id = s.artist_remote_id
-                       AND server_connection.type IN ({$mediaServers}))",
+                       AND {$pullingServer}
+                       AND NOT EXISTS (
+                           SELECT 1 FROM media_title_tags other_owner
+                            WHERE other_owner.media_title_id = album.media_title_id AND other_owner.tag_id = l.tag_id
+                              AND NOT (other_owner.source_kind = 'integration' AND other_owner.source_key = l.source_key)))",
             [
                 ...$connection,
                 ':now' => [DbClock::now(), SQLITE3_TEXT],
                 ':refused' => [TitleTagOwedPushRepository::REFUSED_ATTEMPTS, SQLITE3_INTEGER],
             ],
-            'remember artists the media servers tag album by album',
+            'remember artists whose albums carry a tag one by one',
             LogCategory::forClass(self::class),
         );
+    }
+
+    /**
+     * Matches when the link under `$alias` is an enabled link of Plex, Jellyfin, or Emby that
+     * pulls its tag, which is a link that holds the tag album by album.
+     *
+     * @param literal-string $alias the caller's alias of `tag_mappings`
+     */
+    private static function pullingMediaServerLinkSql(string $alias): string
+    {
+        $mediaServers = implode(', ', array_map(
+            static fn(MediaServerService $service): string => $service->sqlLiteral(),
+            MediaServerService::cases(),
+        ));
+
+        return "{$alias}.enabled = 1 AND {$alias}.direction IN ('inbound', 'bidirectional')
+                AND (SELECT link_connection.type FROM connections link_connection WHERE link_connection.id = {$alias}.connection_id) IN ({$mediaServers})
+                AND " . HeldTagLink::pullsSql($alias);
     }
 
     /**

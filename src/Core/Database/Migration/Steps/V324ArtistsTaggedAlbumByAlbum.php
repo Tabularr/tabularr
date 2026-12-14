@@ -16,9 +16,10 @@ use App\Core\Models\Result;
 
 /**
  * v323 to v324: `tag_mapping_split_artists` remembers, for each Lidarr link, the artists whose
- * albums a media server tags one by one, so Lidarr's pull no longer gives that artist's tag to
- * every album of the artist, and `mediamanager_titles` gains an index on the connection and the
- * artist, which finds the albums of one artist. See docs/TITLE_TAG_SYNC.md "Identity and catalog".
+ * albums carry the tag one by one, in a media server or from a person or a rule here, so Lidarr's
+ * pull no longer gives that artist's tag to every album of the artist, and `mediamanager_titles`
+ * gains an index on the connection and the artist, which finds the albums of one artist. See
+ * docs/TITLE_TAG_SYNC.md "Lidarr and the albums of an artist".
  *
  * The table starts empty, and the next pull of each Lidarr link fills it, so no row a person
  * made changes. Album tags reached no release before this step, so no install holds a tag that
@@ -34,7 +35,7 @@ final class V324ArtistsTaggedAlbumByAlbum implements MigrationStep
 
     public function describe(): string
     {
-        return 'Remembering the artists whose albums a media server tags one by one';
+        return 'Remembering the artists whose albums carry a tag one by one';
     }
 
     /** @return Result<null> */
@@ -50,7 +51,7 @@ final class V324ArtistsTaggedAlbumByAlbum implements MigrationStep
             }
         }
 
-        return Result::success('The artists that the media servers tag album by album can be remembered.', LogLevel::Debug)
+        return Result::success('The artists whose albums carry a tag one by one can be remembered.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

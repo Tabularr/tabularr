@@ -35,10 +35,10 @@ All notable changes to this project are documented here. The format follows
   you add in Edit Title Tags, and a link's tags now reach the album in Plex, Jellyfin, and Emby, as
   they reach a movie or a series, and a label or tag you give an album there comes back here after
   Sync Title Tags. The album itself carries the tag, so two albums of one artist can carry
-  different tags there, also when the tag is linked to Lidarr, which tags the artist: once a
-  server carries the tag on one album of an artist, Lidarr's tag on that artist no longer puts it
-  on the artist's other albums, and a tag you add to an artist in Lidarr still reaches each of its
-  albums. Edit Title Tags on an album shows a section for
+  different tags there, also when the tag is linked to Lidarr, which tags the artist: once you
+  give the tag to one album of an artist, here or in a server, Lidarr's tag on that artist no
+  longer puts it on the artist's other albums, and a tag you add to an artist in Lidarr still
+  reaches each of its albums. Edit Title Tags on an album shows a section for
   each of those servers, and a connection that serves only a music library, such as a separate
   Plex for music, syncs and counts its albums' tags on the Tags page. When Plex does not answer which albums carry a label,
   the albums keep the tags they have here, and the sync says that a read failed and reads the
