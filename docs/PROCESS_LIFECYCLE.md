@@ -942,7 +942,12 @@ pass, gives them back through `MemoryReclaimer`, the same release a worker runs,
 The release runs between passes and never inside a duty, and a job runs in a task worker of its
 own, so a release costs only the next reads of the dropped pages, which the operating system's
 file cache still holds. Each release is one line at info on the `RunnerMemoryReleaseDuty`
-channel with what it gave back.
+channel with what it gave back. Measured on a Debian 13 guest with a copy of a library of 689,000
+files, each release gave back about 10 MB, the runner's page cache and what the trim reached, and its
+next passes read most of it back within a minute. The run of Get Recent Changes from Managers and
+Servers that followed each release took 49 to 51 seconds, as it did without one. The rest of the
+runner's memory, about 82 MB of PHP heap and 36 MB of the program it shares with the server, is
+memory its code holds, which only a recycle gives back.
 
 The releaser runs in `bin/background-runner.php`, which keeps the code it started with until
 it recycles. After a file-copy deploy, end the runner and the supervisor relaunches it from a
