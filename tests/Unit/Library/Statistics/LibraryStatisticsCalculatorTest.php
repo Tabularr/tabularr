@@ -11,6 +11,7 @@ use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -21,6 +22,8 @@ use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Models\ArtworkFlags;
 use App\Library\Statistics\LibraryAddedDates;
 use App\Library\Statistics\LibraryStatisticsCalculator;
+use App\Web\Presenters\LibraryStatsFilterLinks;
+use App\Web\Query\FilterConditionBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SQLite3;
@@ -1122,6 +1125,160 @@ final class LibraryStatisticsCalculatorTest extends TestCase
 
         $this->db->exec("UPDATE connections SET enabled = 1, deleted_at = '2026-11-30 00:00:00' WHERE type = 'radarr'");
         self::assertSame([], $this->calculator->computeStats($lib)['media_manager_coverage']);
+    }
+
+    /**
+     * Each metadata provider in use counts the movies and the series of the scope it matched, a
+     * row whose fetch answered, so TheTVDB's row that never answered leaves its series unmatched.
+     */
+    public function testAMetadataProviderCountsTheMoviesAndSeriesItMatched(): void
+    {
+        $lib = $this->seedProviderLibrary();
+
+        self::assertSame([
+            'thetvdb'    => ['kinds' => ['movie', 'series'], 'total' => 3, 'linked' => 1],
+            'themoviedb' => ['kinds' => ['movie', 'series'], 'total' => 3, 'linked' => 2],
+        ], $this->providerCoverage($lib));
+    }
+
+    /** A provider whose connections are all off, or deleted, gives no row, as a media manager that is off does. */
+    public function testAMetadataProviderThatIsOffLeavesTheCoverage(): void
+    {
+        $lib = $this->seedProviderLibrary();
+
+        $this->db->exec('UPDATE connections SET enabled = 0 WHERE id = 41');
+        self::assertSame(['thetvdb'], array_keys($this->providerCoverage($lib)));
+
+        $this->db->exec("UPDATE connections SET enabled = 1, deleted_at = '2026-12-14 00:00:00' WHERE id = 41");
+        self::assertSame(['thetvdb'], array_keys($this->providerCoverage($lib)));
+    }
+
+    /** A provider covers only the kinds it holds records of, so a music library gets no provider row. */
+    public function testAMusicLibraryGetsNoMetadataProviderRow(): void
+    {
+        $this->seedProviderLibrary();
+        $music = $this->seedLibrary('Music');
+        $album = $this->seedFile($music, $this->tempDir . '/Artist/Album/01.flac', ext: 'flac');
+        $this->db->exec("UPDATE media_titles SET kind = 'album' WHERE id = {$album['title']}");
+
+        self::assertSame([], $this->providerCoverage($music));
+
+        $all = $this->providerCoverage(null);
+        self::assertSame(3, $all['themoviedb']['total'] ?? null, 'Every library together still leaves the album out.');
+    }
+
+    /**
+     * The link of a provider row, compiled by the media table's own filter, lists exactly the
+     * titles the row counts as not matched, in one library and in every library together where
+     * an album sits beside the movies and the series.
+     */
+    public function testAProviderRowsLinkListsTheTitlesItCountsAsNotMatched(): void
+    {
+        $lib = $this->seedProviderLibrary();
+        $music = $this->seedLibrary('Music');
+        $album = $this->seedFile($music, $this->tempDir . '/Artist/Album/01.flac', ext: 'flac');
+        $this->db->exec("UPDATE media_titles SET kind = 'album' WHERE id = {$album['title']}");
+
+        foreach ([$lib, null] as $scope) {
+            foreach ($this->providerCoverage($scope) as $type => $coverage) {
+                $rules = LibraryStatsFilterLinks::coverageRules($type . '_title', false, $coverage['kinds']);
+                $notMatched = $this->titlesMatching($rules, $scope);
+                self::assertCount($coverage['total'] - $coverage['linked'], $notMatched, $type . ' in ' . ($scope === null ? 'every library' : 'one library'));
+                self::assertNotContains($album['title'], $notMatched);
+            }
+        }
+    }
+
+    /**
+     * A Movies library holds two movies and a series: TMDB matched a movie and the series,
+     * TheTVDB one movie and holds a row for the series that never answered, and a TMDB
+     * connection that is off holds the other movie.
+     */
+    private function seedProviderLibrary(): int
+    {
+        $lib = $this->seedLibrary('Movies');
+        $first = $this->seedFile($lib, $this->tempDir . '/First (2001)/first.mkv');
+        $second = $this->seedFile($lib, $this->tempDir . '/Second (2002)/second.mkv');
+        $show = $this->seedFile($lib, $this->tempDir . '/Show/S01E01.mkv');
+        $now = "'2026-12-14 00:00:00'";
+        foreach ([
+            "UPDATE media_titles SET kind = 'movie' WHERE id IN ({$first['title']}, {$second['title']})",
+            "UPDATE media_titles SET kind = 'series' WHERE id = {$show['title']}",
+            "INSERT INTO connections (id, config_key, name, type, enabled, created_at, updated_at) VALUES
+                (40, 'tvdb-40', 'TheTVDB', 'thetvdb', 1, {$now}, {$now}),
+                (41, 'tmdb-41', 'TMDB', 'themoviedb', 1, {$now}, {$now}),
+                (42, 'tmdb-42', 'TMDB Off', 'themoviedb', 0, {$now}, {$now})",
+            "INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, created_at, updated_at) VALUES
+                ({$first['title']}, 40, 'thetvdb', '1', 'search', {$now}, {$now}, {$now}),
+                ({$show['title']}, 40, 'thetvdb', '2', 'search', NULL, {$now}, {$now}),
+                ({$first['title']}, 41, 'themoviedb', '3', 'search', {$now}, {$now}, {$now}),
+                ({$show['title']}, 41, 'themoviedb', '4', 'search', {$now}, {$now}, {$now}),
+                ({$second['title']}, 42, 'themoviedb', '5', 'search', {$now}, {$now}, {$now})",
+        ] as $sql) {
+            self::assertTrue($this->db->exec($sql), $sql);
+        }
+
+        return $lib;
+    }
+
+    /**
+     * The payload's provider coverage, computed now, each entry asserted to be the three
+     * values an entry holds.
+     *
+     * @return array<string, array{kinds: list<string>, total: int, linked: int}>
+     *
+     * @phpstan-impure
+     */
+    private function providerCoverage(?int $libraryId): array
+    {
+        $coverage = $this->calculator->computeStats($libraryId)['metadata_provider_coverage'];
+        self::assertIsArray($coverage);
+        $typed = [];
+        foreach ($coverage as $type => $entry) {
+            self::assertIsArray($entry);
+            self::assertSame(['kinds', 'total', 'linked'], array_keys($entry));
+            $typed[(string) $type] = [
+                'kinds'  => Cast::toNonEmptyStringList($entry['kinds']),
+                'total'  => Cast::toInt($entry['total']),
+                'linked' => Cast::toInt($entry['linked']),
+            ];
+        }
+
+        return $typed;
+    }
+
+    /**
+     * The distinct titles of the scope's live files that the rules match, compiled by the media
+     * table's filter builder.
+     *
+     * @param list<array{source: string, field: string, operator: string, values: list<string>, connector?: string}> $rules
+     * @return list<int>
+     */
+    private function titlesMatching(array $rules, ?int $libraryId): array
+    {
+        $conditions = (new FilterConditionBuilder())->buildFilterConditions($rules, new SqlPlaceholderAllocator());
+        self::assertCount(count($rules), $conditions);
+        $sql = 'SELECT DISTINCT mt.id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id'
+            . ' JOIN media_titles mt ON mt.id = mi.media_title_id WHERE mf.deleted_at IS NULL'
+            . ($libraryId === null ? '' : ' AND mf.library_id = ' . $libraryId);
+        $bindings = [];
+        foreach ($conditions as $condition) {
+            $sql .= ' AND ' . $condition->sql;
+            $bindings += $condition->bindings;
+        }
+        $stmt = $this->db->prepare($sql . ' ORDER BY mt.id');
+        self::assertNotFalse($stmt, $this->db->lastErrorMsg() . "\n" . $sql);
+        foreach ($bindings as $name => [$value, $type]) {
+            $stmt->bindValue($name, $value, $type);
+        }
+        $result = $stmt->execute();
+        self::assertNotFalse($result);
+        $ids = [];
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $ids[] = Cast::toInt($row['id'] ?? 0);
+        }
+
+        return $ids;
     }
 
     /** A poster that only a media server that is off holds is not counted. */

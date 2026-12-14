@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\Support;
 
+use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\DetailsKept;
@@ -224,6 +225,29 @@ final class MetadataProviderColumnGroups
     public static function typeLabel(string $type): string
     {
         return ConnectionTypes::find($type)->label ?? $type;
+    }
+
+    /**
+     * The `media_titles.kind` values of the titles a provider type holds records of, the kinds its
+     * descriptor keys its title pages by, such as `movie` and `series`. No provider holds a music
+     * album, so `album` is never one of them, and a type that is not a provider has none.
+     *
+     * @return list<string>
+     */
+    public static function titleKinds(string $type): array
+    {
+        if (!self::isProviderType($type)) {
+            return [];
+        }
+
+        $kinds = [];
+        foreach (array_keys(ConnectionTypes::find($type)->titlePages ?? []) as $kind) {
+            if (MediaKind::fromTitleKind($kind) !== null) {
+                $kinds[] = $kind;
+            }
+        }
+
+        return $kinds;
     }
 
     /** The provider's logo key, which also names its color token, or '' for none. */

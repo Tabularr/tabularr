@@ -36,6 +36,8 @@ use App\MediaManager\MediaManagerWinningRow;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerWinningRow;
 use App\MediaTable\Fields\FieldValueNames;
+use App\MetadataProvider\Support\MetadataProviderColumnGroups;
+use App\MetadataProvider\Support\MetadataProviderWinningRow;
 
 /**
  * Every aggregation query behind the library statistics payload: core counts,
@@ -260,7 +262,7 @@ final class LibraryStatisticsCalculator
         // created_at. See LibraryAddedDates.
         $growth = $this->queryGrowth($libCond, $params, LibraryAddedDates::recentSince());
 
-        // One grouped sweep of the scope's titles covers the title breakdowns, both
+        // One grouped sweep of the scope's titles covers the title breakdowns, the three
         // coverage maps and every title-grain count.
         $titleAggregates = $this->queryTitleAggregates($libCond, $params);
         $titleCount = $titleAggregates['title_count'];
@@ -313,6 +315,7 @@ final class LibraryStatisticsCalculator
             'missing_media_manager_title_count' => $titleAggregates['missing_media_manager_title_count'],
             'media_server_coverage'       => $mediaServerCoverage,
             'media_manager_coverage'      => $titleAggregates['media_manager_coverage'],
+            'metadata_provider_coverage'  => $titleAggregates['metadata_provider_coverage'],
             'recently_added_titles'       => $recentTitles,
             'backdrop_titles'             => $backdropTitles,
         ];
@@ -446,10 +449,14 @@ final class LibraryStatisticsCalculator
     /**
      * Every title-grain aggregate in one grouped sweep of the scope's titles.
      *
-     * The reasoning is {@see queryFileAggregates()}'s. The seven title breakdowns, the two
+     * The reasoning is {@see queryFileAggregates()}'s. The seven title breakdowns, the three
      * coverage maps, the missing-Servarr count and the title count all walk the identical
-     * join from media_titles through media_items to media_files, eleven times over. The
+     * join from media_titles through media_items to media_files, twelve times over. The
      * join is the cost, so it is paid once and the dimensions are folded out in PHP.
+     *
+     * Each coverage column is the condition the media table's Link filter of that source
+     * compiles to, {@see \App\Web\Query\LinkedRowFilterConditions::buildPresenceCondition()},
+     * so a row's "not linked" or "not matched" link lists the titles counted here.
      *
      * The scope CTE keeps `title_count` correct. It counts DISTINCT `media_title_id` over
      * the scope's live files, so a title id with no `media_titles` row still counts while
@@ -461,7 +468,8 @@ final class LibraryStatisticsCalculator
      *     title_count: int, missing_media_manager_title_count: int,
      *     title_stats: array<string, list<array{label: string, value: string, count: int}>>,
      *     media_server_coverage: array<string, array{total: int, linked: int}>,
-     *     media_manager_coverage: array<string, array{kind: string, total: int, linked: int}>
+     *     media_manager_coverage: array<string, array{kind: string, total: int, linked: int}>,
+     *     metadata_provider_coverage: array<string, array{kinds: list<string>, total: int, linked: int}>
      * }
      */
     private function queryTitleAggregates(string $libCond, array $params): array
@@ -472,12 +480,19 @@ final class LibraryStatisticsCalculator
                 . MediaServerWinningRow::linkedPredicate('pt', $service)
                 . ') AS ' . $service->value . '_linked';
         }
+        $providerColumns = [];
+        foreach (MetadataProviderColumnGroups::types() as $type) {
+            $providerColumns[] = MetadataProviderWinningRow::linkedExists('mt.id', $type) . ' AS ' . $type . '_provider_linked';
+        }
 
         $groupedColumns = ['mt.id IS NOT NULL', 'mt.kind', 'mtd.status', 'mtd.certification',
             'mtd.original_language', 'mt.release_year', 'mtd.studio', 'mtd.genres_json',
             'media_manager_linked', ...array_map(
                 static fn(MediaServerService $s): string => $s->value . '_linked',
                 MediaServerService::cases(),
+            ), ...array_map(
+                static fn(string $type): string => $type . '_provider_linked',
+                MetadataProviderColumnGroups::types(),
             )];
 
         $sql = "WITH scoped_titles AS (
@@ -494,7 +509,7 @@ final class LibraryStatisticsCalculator
                            WHERE st.media_title_id = mt.id AND COALESCE(CAST(st.remote_id AS INTEGER), 0) > 0
                              AND " . ConnectionInUseSql::predicate('st.connection_id') . "
                        ) AS media_manager_linked,
-                       " . implode(",\n                       ", $serviceColumns) . ",
+                       " . implode(",\n                       ", [...$serviceColumns, ...$providerColumns]) . ",
                        COUNT(*) AS cnt
                 FROM scoped_titles s
                 LEFT JOIN media_titles mt ON mt.id = s.id
@@ -515,6 +530,8 @@ final class LibraryStatisticsCalculator
         $coveredTotal = 0;
         /** @var array<string, int> $serviceLinked */
         $serviceLinked = [];
+        /** @var array<string, array<string, int>> $providerLinked The titles each provider type matched, by title kind. */
+        $providerLinked = [];
         /** @var array<string, array{total: int, linked: int}> $byKind */
         $byKind = [];
         /** @var array<string, array<string, int>> $dimensionCounts */
@@ -547,6 +564,12 @@ final class LibraryStatisticsCalculator
             foreach (MediaServerService::cases() as $service) {
                 if (RowCast::int($row[$service->value . '_linked'] ?? 0) === 1) {
                     $serviceLinked[$service->value] = ($serviceLinked[$service->value] ?? 0) + $count;
+                }
+            }
+
+            foreach (MetadataProviderColumnGroups::types() as $type) {
+                if (RowCast::int($row[$type . '_provider_linked'] ?? 0) === 1) {
+                    $providerLinked[$type][$kind] = ($providerLinked[$type][$kind] ?? 0) + $count;
                 }
             }
 
@@ -597,7 +620,7 @@ final class LibraryStatisticsCalculator
         // A media manager type joins only while a connection of it is in use, so a Sonarr that is
         // off leaves the list as a media server that is off does, rather than showing every
         // series as not linked to it.
-        $typesInUse = $this->mediaManagerTypesInUse();
+        $typesInUse = $this->connectionTypesInUse();
         $mediaManagerCoverage = [];
         foreach (ConnectionRole::MediaManager->types() as $type) {
             $kind = ConnectionTypes::find($type)?->libraryKind?->titleKind();
@@ -607,12 +630,36 @@ final class LibraryStatisticsCalculator
             $mediaManagerCoverage[$type] = ['kind' => $kind] + $byKind[$kind];
         }
 
+        // A metadata provider covers the titles of every kind it holds records of, so TMDB and
+        // TheTVDB each count the movies and the series of the scope and no album. It joins only
+        // while a connection of it is in use, as a media manager does, and only when the scope
+        // holds a title of a kind it covers, so a music library gets no provider row.
+        $metadataProviderCoverage = [];
+        foreach (MetadataProviderColumnGroups::types() as $type) {
+            if (!in_array($type, $typesInUse, true)) {
+                continue;
+            }
+            $coverage = ['kinds' => [], 'total' => 0, 'linked' => 0];
+            foreach (MetadataProviderColumnGroups::titleKinds($type) as $kind) {
+                if (!isset($byKind[$kind])) {
+                    continue;
+                }
+                $coverage['kinds'][] = $kind;
+                $coverage['total'] += $byKind[$kind]['total'];
+                $coverage['linked'] += $providerLinked[$type][$kind] ?? 0;
+            }
+            if ($coverage['kinds'] !== []) {
+                $metadataProviderCoverage[$type] = $coverage;
+            }
+        }
+
         return [
             'title_count' => $titleCount,
             'missing_media_manager_title_count' => $missingMediaManager,
             'title_stats' => $titleStats,
             'media_server_coverage' => $mediaServerCoverage,
             'media_manager_coverage' => $mediaManagerCoverage,
+            'metadata_provider_coverage' => $metadataProviderCoverage,
         ];
     }
 
@@ -623,12 +670,12 @@ final class LibraryStatisticsCalculator
      *
      * @return list<string>
      */
-    private function mediaManagerTypesInUse(): array
+    private function connectionTypesInUse(): array
     {
         $fetched = $this->runner->fetchAll(
             'SELECT DISTINCT type FROM connections WHERE id IN ' . ConnectionInUseSql::IN_USE_IDS,
             [],
-            'mediaManagerTypesInUse',
+            'connectionTypesInUse',
             LogCategory::forClass(self::class),
         );
 
