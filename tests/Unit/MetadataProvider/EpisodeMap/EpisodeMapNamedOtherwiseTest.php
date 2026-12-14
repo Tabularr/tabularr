@@ -96,8 +96,9 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
         $this->exec('UPDATE mediamanager_entries SET remote_file_id = NULL WHERE media_entry_id = 1020');
         $numbers = $this->main->getDb()->querySingle('SELECT mv.number || \'x\' || me.number FROM media_entries me JOIN media_volumes mv ON mv.id = me.media_volume_id WHERE me.id = 2010');
         [$season, $episode] = array_map(intval(...), explode('x', (string) $numbers));
-        $this->named(102, sprintf('Some Show - S%02dE%02d - Two.mkv', $season, $episode));
-        self::assertSame([], $this->files(), 'The name now numbers the episode Sonarr has the file on.');
+        $title = (string) $this->main->getDb()->querySingle('SELECT title FROM mediamanager_entries WHERE media_entry_id = 2010');
+        $this->named(102, sprintf('Some Show - S%02dE%02d - %s.mkv', $season, $episode, $title));
+        self::assertSame([], $this->files(), 'The name now numbers and titles the episode Sonarr has the file on.');
     }
 
     /** A file Sonarr does not manage keeps its own name as its evidence, and a file no longer on disk is none. */

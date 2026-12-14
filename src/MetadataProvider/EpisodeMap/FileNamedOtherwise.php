@@ -27,13 +27,17 @@ final readonly class FileNamedOtherwise
      * episode of one live file Sonarr manages, in the order the file holds its episodes:
      * `media_title_id`, `media_file_id`, `file_path`, `filename`, `sonarr_title`, Sonarr's title of
      * that episode, and `record`, the connection and the id of the file's Sonarr record. A file of
-     * several episodes is compared with Sonarr's titles of all of them. A file whose record `$records`
-     * names on episodes none of which the season and episode numbers in its name, such as S01E02,
-     * name is one too, whatever its title. A name with no such numbers is judged by its title alone.
+     * several episodes is compared with Sonarr's titles of all of them. Where Sonarr's rows name the
+     * file's record, the episodes they are on are the ones Sonarr has the file on, so the name's title
+     * is compared with their titles rather than the titles of the episodes the file's media item sits
+     * on, which a rename keeps, and a name whose season and episode numbers, such as S01E02, give none
+     * of those episodes is named for another episode whatever its title. A name with no such numbers
+     * is judged by its title alone.
      *
      * @param list<array<string, mixed>> $rows
-     * @param array<string, list<string>> $records The episodes whose Sonarr rows name each record, as
-     *                                             `<season>:<episode>`, by `<connection id>:<record id>`.
+     * @param array<string, array<string, string>> $records Sonarr's title of each episode whose row
+     *                                                       names a record, by `<season>:<episode>`,
+     *                                                       by `<connection id>:<record id>`.
      * @return array<int, list<self>>
      */
     public static function ofRows(array $rows, array $records = []): array
@@ -46,10 +50,10 @@ final readonly class FileNamedOtherwise
         foreach ($byFile as $fileId => $episodes) {
             $first = $episodes[0];
             $fileName = RowCast::string($first['filename'] ?? null);
-            $titles = array_map(static fn(array $episode): string => RowCast::string($episode['sonarr_title'] ?? null), $episodes);
             $placed = $records[RowCast::string($first['record'] ?? null)] ?? [];
+            $titles = $placed !== [] ? array_values($placed) : array_map(static fn(array $episode): string => RowCast::string($episode['sonarr_title'] ?? null), $episodes);
             $named = self::numbersIn($fileName);
-            $elsewhere = $placed !== [] && $named !== [] && array_intersect($placed, $named) === [];
+            $elsewhere = $placed !== [] && $named !== [] && array_intersect(array_map(strval(...), array_keys($placed)), $named) === [];
             if (!$elsewhere && !EpisodeTitleAgreement::differs(EpisodeMatchRun::titleText($fileName), $titles)) {
                 continue;
             }

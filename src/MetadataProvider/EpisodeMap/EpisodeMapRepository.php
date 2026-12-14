@@ -383,7 +383,7 @@ class EpisodeMapRepository
             }
             array_push($rows, ...$read->getValue());
             $named = $this->runner->fetchAll(
-                'SELECT mme.connection_id, mme.remote_file_id, mme.volume_number, mme.entry_number
+                'SELECT mme.connection_id, mme.remote_file_id, mme.volume_number, mme.entry_number, mme.title
                    FROM media_entries me
                   CROSS JOIN mediamanager_entries mme ON mme.media_entry_id = me.id
                   WHERE ' . $titles->sql . ' AND mme.remote_file_id IS NOT NULL',
@@ -395,7 +395,7 @@ class EpisodeMapRepository
                 return $named;
             }
             foreach ($named->getValue() as $row) {
-                $records[RowCast::int($row['connection_id'] ?? null) . ':' . RowCast::string($row['remote_file_id'] ?? null)][] = RowCast::int($row['volume_number'] ?? null) . ':' . RowCast::int($row['entry_number'] ?? null);
+                $records[RowCast::int($row['connection_id'] ?? null) . ':' . RowCast::string($row['remote_file_id'] ?? null)][RowCast::int($row['volume_number'] ?? null) . ':' . RowCast::int($row['entry_number'] ?? null)] = RowCast::string($row['title'] ?? null);
             }
         }
 
