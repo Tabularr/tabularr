@@ -379,7 +379,10 @@ its plan at launch, so its storm still collapses, into a job with the same plan.
 the existing job with `deduplicated => true`, and both run only when the new launch would
 have had to wait anyway, because a launch that can start now has nothing to collapse into. A
 delayed launch collapses only into a job that is itself delayed and may still wait long enough,
-and pushes that job's start out to cover both. A launch that declares a
+and pushes that job's start out to cover both. A person's or a schedule's launch with no wait
+collapses into no job whose `not_before` is still ahead, such as the run an update queues for
+after `SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS`, because joining it would hold their run
+until that time, so it queues a job of its own. A launch that declares a
 [writer handover](FILE_USE.md#writer-handover) collapses only into a job on the same files and
 renews that job's declaration, and queues its own when the job has just started. A retry or a Run for real that collapses names the run it repeats on the
 existing job, in `retry_of_job_id` or `real_run_of_job_id`, unless that job already names one.
