@@ -9,13 +9,13 @@ namespace App\Library\Statistics;
  *
  * The app's own `created_at` cannot say, because the database was rebuilt long after most
  * of the library arrived, so the sources' dates are stored instead. A title reads its
- * `media_titles.added_at`, which is its media managers' and media servers' earliest date, and
- * when none dates it, the oldest `file_mtime` of its files. A file reads its media servers'
- * date, then its `file_mtime` when no server dates it. A file a task rewrote, or one moved or
- * renamed, still counts toward its title's date with the modified time it had before, so a
- * rewrite never makes a title look newly added.
- * {@see \App\Core\Database\Schema\CurrentSchema::currentAddedDateStatements()} keeps the stored dates
- * and skips a placeholder before 1990.
+ * `media_titles.added_at`, which is the earliest date of its media managers and media servers
+ * whose connections are in use, and when none dates it, the oldest `file_mtime` of its files.
+ * A file reads its media servers' date, then its `file_mtime` when no server dates it. A file
+ * a task rewrote, or one moved or renamed, still counts toward its title's date with the
+ * modified time it had before, so a rewrite never makes a title look newly added.
+ * {@see \App\Core\Database\Schema\CurrentSchema::currentAddedDateStatements()} keeps the
+ * stored dates and skips a placeholder before 1990.
  *
  * The statistics run, the Title Added field, the title and file panels, the API's titles and
  * the calculated File Added field all read these, so a count on the library band and the table

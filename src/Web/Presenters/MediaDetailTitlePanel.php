@@ -18,7 +18,7 @@ use App\Web\ValueCatalogs\CountryCatalog;
  * The title's details at the foot of the detail sheet's Overview: what the title is and what
  * the library holds of it on the left, and the format and language counts across its files
  * on the right. Added is Title Added, the date its sources first held it, or the oldest
- * modified date of its files when no source dates it. The library table names the folder a
+ * modified date of its files when no source whose connection is in use dates it. The library table names the folder a
  * media manager keeps this title's item at, when another title holds it, and the files a
  * media manager does not list, with the reason.
  *
