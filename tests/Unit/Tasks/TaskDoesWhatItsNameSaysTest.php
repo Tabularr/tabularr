@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks;
 
+use App\Core\Utils\Cast;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
 use App\Tasks\Contracts\Task;
@@ -62,9 +63,9 @@ final class TaskDoesWhatItsNameSaysTest extends TestCase
     {
         foreach ([ConvertAssToSrt::class, ConvertVttToSrt::class, FixSubtitleFiles::class, FixEmbeddedSubtitles::class] as $class) {
             $task = self::task($class);
-            foreach ($task->optionsSchema as $field) {
+            foreach (self::fields($task) as $field) {
                 if (($field['heading'] ?? '') === 'Cleaning') {
-                    self::assertTrue($field['folded'] ?? false, $task->label . ' shows ' . $field['key'] . ' in the Advanced section.');
+                    self::assertTrue($field['folded'] ?? false, $task->label . ' shows ' . Cast::toString($field['key'] ?? '') . ' in the Advanced section.');
                 }
             }
         }
@@ -103,10 +104,16 @@ final class TaskDoesWhatItsNameSaysTest extends TestCase
         return (new \ReflectionClass($class))->getAttributes(Task::class)[0]->newInstance();
     }
 
+    /** @return list<array<string, mixed>> */
+    private static function fields(Task $task): array
+    {
+        return array_values(array_map(static fn(mixed $field): array => Cast::toStringKeyedArray($field), $task->optionsSchema));
+    }
+
     /** @return array<string, mixed> */
     private static function field(Task $task, string $option): array
     {
-        foreach ($task->optionsSchema as $field) {
+        foreach (self::fields($task) as $field) {
             if (($field['key'] ?? null) === $option) {
                 return $field;
             }

@@ -6,6 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\Migration\Steps\V324TaskDefaultsMatchTheirNames;
 use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Utils\RowCast;
 use App\Tasks\Contracts\Task;
 use App\Tasks\User\Check\CheckSubtitleLanguages;
 use App\Tasks\User\Convert\CleanTrackTitles;
@@ -103,18 +104,18 @@ final class V324TaskDefaultsMatchTheirNamesTest extends LibraryMutationDatabaseT
                 [$check, 'Copy Flagged to Trash', '{"backup_to_trash":true}'],
                 [$fix, 'Subtitle Cleaning and Advertisements (2)', '{"clean_first":true,"remove_advertisements":true}'],
             ],
-            array_map(fn(array $row): array => [$this->taskOf((int) $row['id']), $row['preset_name'], $row['options_json']], $made),
+            array_map(fn(array $row): array => [$this->taskOf(RowCast::int($row['id'] ?? null)), $row['preset_name'] ?? null, $row['options_json'] ?? null], $made),
             'One preset per task, named after its options with the first free name, holds the old defaults.',
         );
         self::assertSame(V324TaskDefaultsMatchTheirNames::PRESET_DESCRIPTION, $made[0]['description']);
         self::assertSame(
             [['1', '4'], ['2', '1'], ['4', '3']],
-            array_map(static fn(array $row): array => [(string) $row['schedule_id'], (string) $row['preset_id']], $this->rows('SELECT schedule_id, preset_id FROM schedule_task_presets ORDER BY schedule_id')),
+            array_map(static fn(array $row): array => [RowCast::string($row['schedule_id'] ?? null), RowCast::string($row['preset_id'] ?? null)], $this->rows('SELECT schedule_id, preset_id FROM schedule_task_presets ORDER BY schedule_id')),
             'A schedule with a preset keeps it, and a schedule of another task gets none.',
         );
         self::assertSame(
             [['1', '4']],
-            array_map(static fn(array $row): array => [(string) $row['trigger_id'], (string) $row['preset_id']], $this->rows('SELECT trigger_id, preset_id FROM trigger_task_presets')),
+            array_map(static fn(array $row): array => [RowCast::string($row['trigger_id'] ?? null), RowCast::string($row['preset_id'] ?? null)], $this->rows('SELECT trigger_id, preset_id FROM trigger_task_presets')),
             'The Fix trigger shares its task\'s preset, and a trigger of another task gets none.',
         );
     }
@@ -145,7 +146,7 @@ final class V324TaskDefaultsMatchTheirNamesTest extends LibraryMutationDatabaseT
 
     private function taskOf(int $presetId): string
     {
-        return (string) $this->rows("SELECT task_key FROM task_presets WHERE id = {$presetId}")[0]['task_key'];
+        return RowCast::string($this->rows("SELECT task_key FROM task_presets WHERE id = {$presetId}")[0]['task_key'] ?? null);
     }
 
     private function applyTwice(): void
