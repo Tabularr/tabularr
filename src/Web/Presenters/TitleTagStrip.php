@@ -12,6 +12,7 @@ use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Library\TitleTags\TitleTagRepository;
 use App\Web\Config\Icon;
 use App\Web\Http\Response;
+use App\Web\Query\TitleTagHistoryQuery;
 use App\Web\Security\CsrfService;
 use App\Web\Services\TitleModalArt;
 use App\Web\Templating\ViewRenderer;
@@ -36,6 +37,8 @@ final readonly class TitleTagStrip
         private ResultHandler $resultHandler,
         private TitleAppTagEditor $appEditor,
         private TitleModalArt $titleArt,
+        private TitleTagChangeText $changeText,
+        private TitleTagHistoryQuery $history,
     ) {}
 
     /**
@@ -75,6 +78,16 @@ final readonly class TitleTagStrip
                 return self::failure(ReaderMessage::of($apps));
             }
             $data['appEditor'] = $apps->getValue();
+            $history = $this->history->forTitle($mediaTitleId)->log($this->resultHandler, __METHOD__);
+            if ($history->isFailure()) {
+                return self::failure(ReaderMessage::of($history));
+            }
+            $lines = [];
+            foreach (array_slice($history->getValue(), 0, TitleTagHistoryQuery::SHOWN) as $entry) {
+                $lines[] = ['day' => $this->changeText->day($entry->at), 'text' => $this->changeText->historyLine($entry)];
+            }
+            $data['tagHistory'] = $lines;
+            $data['tagHistoryMore'] = count($history->getValue()) > TitleTagHistoryQuery::SHOWN;
         }
 
         return Response::html($this->render($mediaTitleId, $fileView, $data));
@@ -99,13 +112,32 @@ final readonly class TitleTagStrip
         return Response::html($this->viewRenderer->render('partials/media-detail/tags.php', [
             'groups' => TitleTagGroups::build($effective->getValue(), $apps->getValue()['connections']),
             'mediaTitleId' => $mediaTitleId,
+            'tagTooltips' => $this->tooltips($effective->getValue()),
         ]));
+    }
+
+    /**
+     * Each tag's tooltip, its last change, by tag id.
+     *
+     * @param list<\App\Library\TitleTags\Models\EffectiveTitleTag> $effective
+     * @return array<int, string>
+     */
+    private function tooltips(array $effective): array
+    {
+        $out = [];
+        foreach ($effective as $tag) {
+            $out[$tag->tag->id] = $this->changeText->lastChange($tag);
+        }
+
+        return $out;
     }
 
     /** @param array<string, mixed> $data */
     private function render(int $mediaTitleId, bool $fileView, array $data): string
     {
         $editing = ($data['editing'] ?? false) === true;
+        /** @var list<\App\Library\TitleTags\Models\EffectiveTitleTag> $effective */
+        $effective = $data['effectiveTags'] ?? [];
 
         return $this->viewRenderer->render('partials/tags/title-strip.php', $data + [
             'mediaTitleId' => $mediaTitleId,
@@ -117,6 +149,9 @@ final readonly class TitleTagStrip
             'art' => $editing ? $this->titleArt->forTitle($mediaTitleId) : null,
             'laneError' => '',
             'appEditor' => ['connections' => [], 'results' => [], 'mapping_ids' => []],
+            'tagTooltips' => $this->tooltips($effective),
+            'tagHistory' => [],
+            'tagHistoryMore' => false,
             'displayMode' => $this->config->settingString('ui.title_tags_in_detail'),
             'tagOrder' => $this->config->settingString('ui.title_tags_order_in_detail'),
             'compactChips' => $this->config->settingBool('ui.title_tags_compact_in_detail'),

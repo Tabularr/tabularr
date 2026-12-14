@@ -13,13 +13,16 @@ use App\Web\Presenters\ViewEscape;
 /**
  * The sheet's Tags pane, fetched on its first open: the title's tags in one group per source.
  *
- * Your Tags lead, with Edit, which opens the title tag editor. A connection's group shows the
- * app tags its links bring in as chips, each a filter on the table as on the band, and its own
- * tags that no link maps as plain badges. Each group's note says how its tags change.
+ * Your Tags lead, the tags a person gave last, with Edit, which opens the title tag editor. A
+ * connection's group shows the app tags its links bring in as chips, each a filter on the table as
+ * on the band, and its own tags that no link maps as plain badges. Each chip's tooltip names the
+ * tag's last change, and each group's note says where its tags come from.
  *
  * @var TitleTagGroups $groups
  * @var int $mediaTitleId
+ * @var array<int, string> $tagTooltips each tag's last change, by tag id
  */
+$tagTooltips = $tagTooltips ?? [];
 ?>
 <div class="media-detail__tag-groups">
     <?php foreach ($groups->groups as $group): ?>
@@ -42,8 +45,8 @@ use App\Web\Presenters\ViewEscape;
                         <?= TitleTagChip::render(
                             $effective->tag,
                             href: TitleTag::filterUrl($effective->tag->tagKey),
-                            automatic: !$effective->hasManualAssignment,
-                            tooltip: implode(', ', $effective->sourceLabels),
+                            automatic: !$effective->givenByAPerson(),
+                            tooltip: $tagTooltips[$effective->tag->id] ?? '',
                         ) ?>
                     <?php endforeach; ?>
                     <?php foreach ($group['plain'] as $label): ?>

@@ -36,7 +36,7 @@ final class DeletedMediaServerConnectionPurgeTest extends TestCase
     private const array KEPT_TABLES = [
         'media_titles', 'media_volumes', 'media_entries', 'media_items', 'media_entry_items', 'media_files',
         'tags', 'tag_mappings', 'tag_sync_connections', 'tag_remote_skips', 'tag_former_links',
-        'media_title_tags', 'tag_owed_pushes', 'tag_mapping_exclusions', 'library_path_media_servers', 'connection_versions',
+        'media_title_tags', 'tag_mapping_titles', 'tag_mapping_exclusions', 'library_path_media_servers', 'connection_versions',
         'media_file_unmonitored_items', 'runtime.connection_health_states',
     ];
 
@@ -214,8 +214,8 @@ final class DeletedMediaServerConnectionPurgeTest extends TestCase
             self::assertSame([['connection_id' => 2]], $this->rows('SELECT connection_id FROM ' . $table), $table);
         }
         self::assertSame([['connection_id' => 3]], $this->rows('SELECT connection_id FROM mediamanager_titles'));
-        self::assertSame([], $this->rows('SELECT * FROM tag_owed_pushes'));
-        self::assertSame([], $this->rows('SELECT * FROM media_title_tags'));
+        self::assertSame([], $this->rows('SELECT * FROM tag_mapping_titles'));
+        self::assertSame([['media_title_id' => 10, 'tag_id' => 1]], $this->rows('SELECT media_title_id, tag_id FROM media_title_tags'), 'The title keeps its tag, as unlinking leaves it.');
         self::assertSame($runtime, $this->snapshot(self::RUNTIME_TABLES));
         self::assertCount(1, $this->rows('SELECT * FROM tags'));
         self::assertCount(1, $this->rows('SELECT * FROM library_path_media_servers'));
@@ -307,11 +307,11 @@ final class DeletedMediaServerConnectionPurgeTest extends TestCase
             "INSERT INTO media_file_unmonitored_items (media_file_id, connection_id, target, remote_id, unmonitored_at) VALUES (40, 3, 'episode', 58, :now)",
             "INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at, archive_connection_id, created_by_sync_connection_id) VALUES (1, 'keep', 'Keep', 'keep', :now, :now, 1, 1)",
             "INSERT INTO tag_mappings (id, connection_id, remote_key, direction, tag_id, created_at, updated_at) VALUES (1, 1, 'old', 'inbound', 1, :now, :now)",
-            "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, available_at, created_at, updated_at) VALUES (1, 10, 'add', :now, :now, :now)",
+            "INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, send_operation, send_state, available_at) VALUES (1, 10, 0, 'add', 'waiting', :now)",
             "INSERT INTO tag_mapping_exclusions (mapping_id, media_title_id, created_at) VALUES (1, 10, :now)",
             "INSERT INTO tag_remote_skips (connection_id, remote_key, skip_kind, created_at) VALUES (1, 'skip', 'skipped', :now)",
             "INSERT INTO tag_former_links (connection_id, remote_name, tag_id, created_at) VALUES (1, 'former', 1, :now)",
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES (10, 1, 'integration', 'mapping:1', :now, :now)",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (10, 1, 'connection', '1', :now)",
             "INSERT INTO tag_sync_connections (connection_id, sync_kind, direction_kind, schedule_kind, scope_kind, filters_json, clean_separators, smart_case, keep_short_upper, random_colors, random_icons, link_same_names, remote_delete_kind, created_at, updated_at) VALUES (1, 'review', 'pull', 'with_app', 'all', '[]', 0, 0, 0, 0, 0, 0, 'keep', :now, :now)",
             "INSERT INTO libraries (id, config_key, name, kind) VALUES (1, 'fixture', 'Fixture', 'library')",
             "INSERT INTO library_paths (id, library_id, path) VALUES (1, 1, '/media')",

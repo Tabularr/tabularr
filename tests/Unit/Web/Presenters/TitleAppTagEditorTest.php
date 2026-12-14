@@ -16,13 +16,13 @@ use App\Library\TitleTags\Models\AppTagWrite;
 use App\Library\TitleTags\Models\AppTagWriteStatus;
 use App\Library\TitleTags\Models\TitleAppTagEditOutcome;
 use App\Library\TitleTags\Remote\RemoteTagOperation;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Web\Presenters\TitleAppTagEditor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\TitleAppTagEditorFactory;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * Pins the editor payload, title-specific warnings and saved result lines against real SQLite.
@@ -48,7 +48,7 @@ final class TitleAppTagEditorTest extends TestCase
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
         $factory = new SqliteRunnerFactory();
         $this->editor = TitleAppTagEditorFactory::create($main, $logger, $factory);
-        $this->assignments = new TitleTagAssignmentRepository($main, $logger, $factory);
+        $this->assignments = new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStackFactory::over($main, $logger, $factory)->changes);
         $this->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
             VALUES (7, 'Show', 'show', '/show', 'series', '', ''), (8, 'Other', 'other', '/other', 'series', '', '')");
         $this->exec("INSERT INTO tags (id, tag_key, label, label_normalized, color, icon, created_at, updated_at)
@@ -98,7 +98,7 @@ final class TitleAppTagEditorTest extends TestCase
     {
         $this->sonarr();
         $this->plex();
-        $this->owner('manual', 'manual');
+        $this->on('person', '');
 
         $sections = $this->config()['connections'];
 
@@ -143,7 +143,7 @@ final class TitleAppTagEditorTest extends TestCase
     {
         $this->sonarr();
         $this->plex();
-        $this->owner('manual', 'manual');
+        $this->on('person', '');
         $this->exec("UPDATE mediaserver_titles SET labels_json = '[]'");
         self::assertSame([], $this->config()['connections'][0]['options'][0]['remove_warnings']);
     }
@@ -168,12 +168,11 @@ final class TitleAppTagEditorTest extends TestCase
         $this->sonarr();
         $this->exec("UPDATE mediamanager_titles SET tags_json = '[]'");
         $this->exec("INSERT INTO mediamanager_tags (connection_id, service, remote_tag_id, name) VALUES (1, 'sonarr', '33', 'anime-remote')");
-        $attempts = TitleTagOwedPushRepository::REFUSED_ATTEMPTS;
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, attempts, available_at, created_at, updated_at)
-            VALUES (10, 7, 'add', {$attempts}, '', '', '')");
+        $this->exec("INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, send_operation, send_state, attempts)
+            VALUES (10, 7, 0, 'add', 'refused', 2)");
         $section = $this->config()['connections'][0];
         self::assertSame('add', $section['refused_pushes'][0]['operation']);
-        self::assertStringContainsString('Sonarr Main removed Anime again after the sync sent it.', $section['refused_pushes'][0]['message']);
+        self::assertSame('Sonarr Main removed Anime again each time it was sent. Tabularr sends it again once it changes here.', $section['refused_pushes'][0]['message']);
         self::assertFalse($section['options'][0]['current']);
     }
 
@@ -181,66 +180,70 @@ final class TitleAppTagEditorTest extends TestCase
     public function testARefusedPushOfACopyShowsItsStoredReason(): void
     {
         $this->sonarr();
-        $attempts = TitleTagOwedPushRepository::COPY_ATTEMPTS;
         $reason = 'Adding tag anime was not sent to Sonarr Main, because Show is a copy. Sonarr holds series 5 at "/tv/ANIME/Show", which is another folder than "/media/ANIME-DUB/Show". Only the title in that folder sends tags to it.';
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, attempts, last_error, available_at, created_at, updated_at)
-            VALUES (10, 7, 'add', {$attempts}, '{$reason}', '', '', '')");
+        $this->exec("INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, send_operation, send_state, attempts, last_error)
+            VALUES (10, 7, 0, 'add', 'copy', 0, '{$reason}')");
 
         $refused = $this->config()['connections'][0]['refused_pushes'][0];
 
         self::assertSame([true, $reason], [$refused['copy'], $refused['message']]);
     }
 
-    public function testRemovalWarnsWhenAManualOwnerAlsoFeedsPlex(): void
+    /**
+     * A removal in a connection's section is a person's change, so the tag comes off the title here
+     * and Plex, whose link sends the tag and holds it, loses it too, whatever turned the tag on.
+     */
+    #[DataProvider('turnedOnBy')]
+    public function testARemovalWarnsThatAConnectionHoldingTheTagLosesItToo(string $kind, string $key): void
     {
         $this->sonarr();
         $this->plex();
-        $this->owner('manual', 'manual');
+        $this->on($kind, $key);
         $option = $this->config()['connections'][0]['options'][0];
-        self::assertSame(['Plex Main loses this label too, because nothing else here gives this title the tag.'], $option['remove_warnings']);
-        self::assertSame([['mapping_id' => 10, 'warnings' => []]], $option['hide']);
+        self::assertSame(['Plex Main loses this label too, because the tag comes off this title here.'], $option['remove_warnings']);
     }
 
-    public function testHideWarnsWhenTheHiddenLinkIsPlexsOnlyOwner(): void
+    /** @return iterable<string, array{string, string}> */
+    public static function turnedOnBy(): iterable
     {
-        $this->sonarr();
-        $this->plex();
-        $this->owner('integration', 'mapping:10');
-        $option = $this->config()['connections'][0]['options'][0];
-        self::assertSame([['mapping_id' => 10, 'warnings' => ['Plex Main loses this label too, because nothing else here gives this title the tag.']]], $option['hide']);
+        yield 'a person' => ['person', ''];
+        yield 'Sonarr' => ['connection', '1'];
+        yield 'Plex' => ['connection', '2'];
+        yield 'a rule' => ['rule', '4'];
     }
 
-    public function testAnotherAppsImportedOwnerWarnsThatTheTagComesBack(): void
+    /** Hide on This Title changes no tag here, so it warns of no other connection. */
+    public function testAHideWarnsOfNothing(): void
     {
         $this->sonarr();
         $this->plex();
-        $this->owner('integration', 'mapping:20');
-        $option = $this->config()['connections'][0]['options'][0];
-        self::assertSame(['Plex Main also gives this title the tag, so the link adds it back to Sonarr Main. Remove it there too.'], $option['remove_warnings']);
-        self::assertSame([['mapping_id' => 10, 'warnings' => []]], $option['hide']);
+        $this->on('connection', '1');
+        self::assertSame([['mapping_id' => 10, 'warnings' => []]], $this->config()['connections'][0]['options'][0]['hide']);
     }
 
-    public function testAPullOrHiddenLinkDoesNotRemoveTheOwnersHere(): void
+    /**
+     * A pull-only link brings a removal made in its connection here (decision 5 A), so it warns as
+     * a Both Ways link does. A hidden link is not read, so its removal changes nothing here.
+     */
+    public function testAPullLinkWarnsAndAHiddenLinkDoesNot(): void
     {
         $this->sonarr();
         $this->plex();
-        $this->owner('manual', 'manual');
+        $this->on('person', '');
         $this->exec("UPDATE tag_mappings SET direction = 'inbound' WHERE id = 10");
-        self::assertSame([], $this->config()['connections'][0]['options'][0]['remove_warnings']);
+        self::assertSame(['Plex Main loses this label too, because the tag comes off this title here.'], $this->config()['connections'][0]['options'][0]['remove_warnings']);
         $this->exec("UPDATE tag_mappings SET direction = 'bidirectional' WHERE id = 10");
         $this->exec("INSERT INTO tag_mapping_exclusions (mapping_id, media_title_id, created_at) VALUES (10, 7, '')");
         self::assertSame([], $this->config()['connections'][0]['options'][0]['remove_warnings']);
     }
 
-    public function testAPullLinkRemovalWarnsWhenItsImportedOwnerIsPlexsOnlyOwner(): void
+    /** A Plex link that only pulls sends nothing, so it loses nothing when the tag comes off here. */
+    public function testAConnectionWhoseLinkOnlyPullsIsNotWarned(): void
     {
         $this->sonarr();
         $this->plex();
-        $this->owner('integration', 'mapping:10');
-        $this->exec("UPDATE tag_mappings SET direction = 'inbound' WHERE id = 10");
-        $option = $this->config()['connections'][0]['options'][0];
-        self::assertSame(['Plex Main loses this label too, because nothing else here gives this title the tag.'], $option['remove_warnings']);
-        $this->owner('manual', 'manual');
+        $this->on('person', '');
+        $this->exec("UPDATE tag_mappings SET direction = 'inbound' WHERE id = 20");
         self::assertSame([], $this->config()['connections'][0]['options'][0]['remove_warnings']);
     }
 
@@ -319,7 +322,7 @@ final class TitleAppTagEditorTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function failedTables(): iterable
     {
-        foreach (['mediamanager_titles', 'tag_mappings', 'tag_mapping_exclusions', 'tag_owed_pushes', 'mediamanager_auto_tag_rules'] as $table) {
+        foreach (['mediamanager_titles', 'tag_mappings', 'tag_mapping_exclusions', 'tag_mapping_titles', 'mediamanager_auto_tag_rules'] as $table) {
             yield $table => [$table];
         }
     }
@@ -370,9 +373,10 @@ final class TitleAppTagEditorTest extends TestCase
             VALUES (20, 2, 1, 'anime', 'Anime', 'outbound', '', '')");
     }
 
-    private function owner(string $kind, string $key): void
+    /** Turns tag 1 on for title 7, as a change of `$kind` and `$key` last did. */
+    private function on(string $kind, string $key): void
     {
-        $stmt = $this->db->prepare("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES (7, 1, :kind, :key, '', '')");
+        $stmt = $this->db->prepare("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (7, 1, :kind, :key, '')");
         self::assertNotFalse($stmt);
         $stmt->bindValue(':kind', $kind, SQLITE3_TEXT);
         $stmt->bindValue(':key', $key, SQLITE3_TEXT);

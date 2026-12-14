@@ -561,6 +561,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::titleTagChangeStatements() as $sql) {
+            /* sql-identifier: titleTagChangeStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         foreach (self::sharedQuerySetStatements() as $sql) {
             /* sql-identifier: sharedQuerySetStatements() returns only literal DDL */
             $main->exec($sql);
@@ -2027,6 +2032,35 @@ final class RuntimeSchema
                 artist_list_microseconds INTEGER NOT NULL,
                 measured_at              INTEGER NOT NULL
             ) WITHOUT ROWID',
+        ];
+    }
+
+    /**
+     * `runtime.title_tag_changes`, one row for each change of a tag on a title: `change_kind` is
+     * `added` or `removed`, and the source is a person, a connection, a rule, or Tabularr itself,
+     * as `media_title_tags` names it. `conflict_with` is the change a read found opposite to it
+     * between two syncs, which it won or lost against. The history is something Tabularr can lose
+     * without losing a tag, so it lives here, and it keeps a year of changes and always the latest
+     * change of each title and tag. {@see \App\Library\TitleTags\State\TitleTagChanges} writes it.
+     *
+     * @return list<string>
+     */
+    public static function titleTagChangeStatements(): array
+    {
+        return [
+            "CREATE TABLE IF NOT EXISTS \"runtime\".\"title_tag_changes\" (
+                id                INTEGER PRIMARY KEY,
+                media_title_id    INTEGER NOT NULL,
+                tag_id            INTEGER NOT NULL,
+                change_kind       TEXT NOT NULL CHECK (change_kind IN ('added', 'removed')),
+                source_kind       TEXT NOT NULL,
+                source_key        TEXT NOT NULL DEFAULT '',
+                via_connection_id INTEGER,
+                conflict_with     INTEGER,
+                at                TEXT NOT NULL
+            )",
+            'CREATE INDEX IF NOT EXISTS runtime.idx_title_tag_changes_title ON title_tag_changes(media_title_id, at)',
+            'CREATE INDEX IF NOT EXISTS runtime.idx_title_tag_changes_at ON title_tag_changes(at)',
         ];
     }
 }

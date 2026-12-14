@@ -120,7 +120,7 @@ final class LibraryDefinitions
             // skips an optional parameter, so it is named here.
             \App\Library\TitleTags\Sync\TagSyncRunner::class => autowire()
                 ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class)),
-            \App\Library\TitleTags\Remote\TitleTagPushDrainer::class => autowire()
+            \App\Library\TitleTags\State\TitleTagSender::class => autowire()
                 ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class)),
             // Every move into the trash is recorded before it, in the main database.
             \App\Library\Files\TrashMoveRecords::class => get(\App\Library\Files\OwedTrashRecords::class),
@@ -340,7 +340,10 @@ final class LibraryDefinitions
             TitleTagTaskScope::class         => autowire(),
             TitleTagPolicyService::class     => autowire(),
             TitleTagIntegrationService::class => autowire(),
-            TitleTagInboundSync::class    => get(TitleTagIntegrationService::class),
+            TitleTagInboundSync::class    => get(\App\Library\TitleTags\State\TitleTagReads::class),
+            \App\Library\TitleTags\State\TitleTagReads::class => autowire(),
+            \App\Library\TitleTags\State\TitleTagChanges::class => autowire(),
+            \App\Library\TitleTags\State\TitleTagSends::class => autowire(),
             TitleTagConfigurationTransfer::class => autowire(),
             \App\Library\TitleTags\TitleTagStarterCopies::class => get(\App\Web\Services\StarterRuleCopyUpgrade::class),
             TitleTagRuleConditionValidator::class => autowire(),

@@ -90,6 +90,7 @@ final class WaveTwoPassTest extends TestCase
             'paused' => 'the server asked Tabularr to wait',
             'stoppedEarly' => true,
             'touchedTitleIds' => [3, 4],
+            'tagsReadTitleIds' => [4],
             'goneTitleIds' => [[5, ['r1', '22']]],
             'renumberedAlbumIds' => [6],
             'failedFolders' => ['/media/Music'],

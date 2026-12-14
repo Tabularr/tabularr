@@ -158,6 +158,7 @@ export function initTitleTagEditorPicker() {
             ? {host: sourcesHost, after: laterSourcesHost instanceof HTMLElement ? laterSourcesHost : undefined}
             : undefined,
         placeholder: "Search tags to add…",
+        sectionTitle: typeof config.section_title === "string" ? config.section_title : undefined,
         onChange: () => {
             const picked = picker.getSelected().filter((id) => !previous.includes(id) && !saved.includes(id));
             const moved = moveToApps(picked, sections);

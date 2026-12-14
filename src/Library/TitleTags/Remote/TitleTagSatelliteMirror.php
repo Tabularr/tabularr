@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Remote;
 
-use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -23,13 +22,13 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 
 /**
- * Keeps the local copy of a remote tag column in step with what the app just did or
- * just read.
+ * Writes what a connection answered about its items' tags into the satellite columns, and finds
+ * the items a send addresses.
  *
  * `mediamanager_titles.tags_json` holds numeric tag ids and `mediaserver_titles.labels_json` holds
- * label names, so a value written here is a `RemoteTagIdentity::$key` and the bind
- * type follows the column. A push that is not mirrored leaves the next inbound sweep
- * reading the state from before the push and undoing the change the user just made.
+ * label names. Only a read and an answer write them, never a request, so the satellite says what
+ * the connection held when it last answered, which the read rule of {@see
+ * \App\Library\TitleTags\State\TitleTagReads} compares with what each link confirmed.
  */
 final class TitleTagSatelliteMirror
 {
@@ -48,109 +47,136 @@ final class TitleTagSatelliteMirror
     }
 
     /**
-     * Writes what one push left on the remote into the satellite rows it reached.
+     * Writes the tags a Sonarr, Radarr, or Lidarr answer reported for each item into the
+     * satellite, which is a read of those items, and names every title whose row it wrote: for a
+     * Lidarr artist, every album of the artist.
      *
-     * A `mediamanager_titles` row the remote answered for takes the reported tags whole. Every
-     * other accepted title takes the requested change, because Plex answers no state.
-     *
-     * @return Result<int> rows changed
+     * @param list<RemoteTagItemState> $reported
+     * @return Result<list<int>>
      */
-    public function mirrorOutcome(
-        bool $isMediaManager,
-        int $connectionId,
-        RemoteTagApplyOutcome $outcome,
-        string $tagKey,
-        RemoteTagOperation $operation,
-    ): Result {
-        $reportedTags = [];
-        $reportedTitles = [];
-        if ($isMediaManager) {
-            foreach ($outcome->reported as $state) {
-                $reportedTags[$state->remoteId] = array_map(Cast::toInt(...), $state->tagKeys);
-                $reportedTitles[$state->mediaTitleId] = true;
-            }
+    public function writeReportedMediaManagerTags(int $connectionId, array $reported): Result
+    {
+        $tagsByRemoteId = [];
+        foreach ($reported as $state) {
+            $tagsByRemoteId[$state->remoteId] = array_map(Cast::toInt(...), $state->tagKeys);
         }
-
-        $written = $this->writeMediaManagerTags($connectionId, $reportedTags);
+        $written = $this->writeMediaManagerTags($connectionId, $tagsByRemoteId);
         if ($written->isFailure()) {
             return $written;
         }
-        $requested = $this->mirrorPush(
-            $isMediaManager,
-            $connectionId,
-            array_values(array_filter(
-                $outcome->acceptedTitleIds,
-                static fn(int $id): bool => !isset($reportedTitles[$id]),
-            )),
-            $tagKey,
-            $operation,
+        $column = $this->itemIdColumn($connectionId);
+        if ($column->isFailure()) {
+            return $column;
+        }
+        $itemId = $column->getValue();
+        /* sql-identifier: itemIdColumn() names one of two literal columns */
+        $titles = $this->runner->fetchAll(
+            "SELECT DISTINCT media_title_id FROM mediamanager_titles
+              WHERE connection_id = :connection_id AND media_title_id IS NOT NULL
+                AND {$itemId} IN (SELECT value FROM json_each(:ids))",
+            [
+                ':connection_id' => [$connectionId, SQLITE3_INTEGER],
+                ':ids' => [Json::encodeValue(array_map('strval', array_keys($tagsByRemoteId))) ?? '[]', SQLITE3_TEXT],
+            ],
+            'titles of the answered items',
+            LogCategory::forClass(self::class),
         );
-        if ($requested->isFailure()) {
-            return $requested;
+        if ($titles->isFailure()) {
+            return $titles;
         }
 
-        $changed = $written->getValue() + $requested->getValue();
-
-        return Result::successWithInt($changed, sprintf('%s satellite row(s) mirrored.', CountFormatter::format($changed)), LogLevel::Debug);
+        return Result::successWithArray(array_map(static fn(array $row): int => RowCast::int($row['media_title_id'] ?? null), $titles->getValue()));
     }
 
     /**
-     * Adds or removes one remote tag on the satellite rows of the pushed titles.
+     * Writes the tags a Jellyfin or Emby read after a write reported for each item into the
+     * satellite, which is a read of those items, and names the titles of the items.
      *
-     * @param list<int> $mediaTitleIds
-     * @return Result<int> rows changed
+     * @param list<RemoteTagItemState> $reported
+     * @return Result<list<int>>
      */
-    public function mirrorPush(
-        bool $isMediaManager,
-        int $connectionId,
-        array $mediaTitleIds,
-        string $tagKey,
-        RemoteTagOperation $operation,
-    ): Result {
-        $mediaTitleIds = array_values(array_unique(array_filter(
-            $mediaTitleIds,
-            static fn(int $id): bool => $id > 0,
-        )));
-        if ($mediaTitleIds === [] || trim($tagKey) === '') {
-            return Result::successWithInt(0, 'Nothing to mirror.', LogLevel::Debug);
+    public function writeReportedLabels(int $connectionId, array $reported): Result
+    {
+        $now = DbClock::now();
+        $titles = [];
+        foreach ($reported as $state) {
+            $labels = Json::encodeValue(array_values($state->tagKeys));
+            if ($labels === null) {
+                return Result::invalidJsonFailure('Could not encode mediaserver_titles.labels_json as JSON: ' . json_last_error_msg());
+            }
+            $written = $this->runner->execute(
+                'UPDATE mediaserver_titles SET labels_json = :labels, updated_at = :now
+                  WHERE connection_id = :connection_id AND remote_id = :remote_id',
+                [
+                    ':labels' => [$labels, SQLITE3_TEXT],
+                    ':now' => [$now, SQLITE3_TEXT],
+                    ':connection_id' => [$connectionId, SQLITE3_INTEGER],
+                    ':remote_id' => [$state->remoteId, SQLITE3_TEXT],
+                ],
+                'write the answered labels',
+                LogCategory::forClass(self::class),
+            );
+            if ($written->isFailure()) {
+                return $written;
+            }
+            $titles[$state->mediaTitleId] = $state->mediaTitleId;
         }
 
-        $values = $isMediaManager
-            ? Result::successWithArray([$tagKey])
-            : TitleTagRemoteMatchesFactory::create($this->runner)->values($connectionId, true, $tagKey);
+        return Result::successWithArray(array_values($titles));
+    }
+
+    /**
+     * Writes what a read-back of one label said each item holds into the satellite: the label is
+     * added to the items that hold it and taken off those that do not, and nothing else of an item
+     * changes, because a read-back answers that one label.
+     *
+     * @param array<array-key, bool> $holds remote item id to whether it holds the label, the id an
+     *                                       integer key when it is digits alone, as PHP keeps it
+     * @return Result<int> rows changed
+     */
+    public function writeReadBackLabel(int $connectionId, string $label, array $holds): Result
+    {
+        if ($holds === [] || trim($label) === '') {
+            return Result::successWithInt(0, 'Nothing read back.', LogLevel::Debug);
+        }
+        $values = TitleTagRemoteMatchesFactory::create($this->runner)->values($connectionId, true, $label);
         if ($values->isFailure()) {
             return $values;
         }
-        $match = SqlFragment::inList('CAST(je.value AS TEXT)', $values->getValue(), new SqlPlaceholderAllocator());
         $changed = 0;
-        foreach (array_chunk($mediaTitleIds, SettingsRegistry::TITLE_TAG_SELECTION_CHUNK_SIZE) as $chunk) {
-            $placeholders = [];
-            $bindings = [
-                ':typed_key' => $isMediaManager ? [Cast::toInt($tagKey), SQLITE3_INTEGER] : [$tagKey, SQLITE3_TEXT],
-                ':now' => [DbClock::now(), SQLITE3_TEXT],
-                ':connection_id' => [$connectionId, SQLITE3_INTEGER],
-            ] + $match->bindings;
-            foreach ($chunk as $index => $id) {
-                $placeholder = ':title' . $index;
-                $placeholders[] = $placeholder;
-                $bindings[$placeholder] = [$id, SQLITE3_INTEGER];
+        foreach ([true, false] as $held) {
+            $ids = array_keys(array_filter($holds, static fn(bool $holds): bool => $holds === $held));
+            if ($ids === []) {
+                continue;
             }
-
-            /* sql-identifier: updateSql() picks one of this class's literal statements, over a run of named placeholders, one per bound id */
-            $result = $this->runner->execute(
-                $this->updateSql($isMediaManager, $operation, $match)
-                . ' AND media_title_id IN (' . implode(', ', $placeholders) . ')',
-                $bindings,
-                'mirror tag push',
+            $match = SqlFragment::inList('CAST(je.value AS TEXT)', $values->getValue(), new SqlPlaceholderAllocator());
+            $kept = "SELECT je.value AS v FROM json_each(COALESCE(mediaserver_titles.labels_json, '[]')) je WHERE NOT ({$match->sql})";
+            $expression = $held
+                ? "(SELECT json_group_array(v) FROM ({$kept} UNION ALL SELECT :label))"
+                : "(SELECT json_group_array(v) FROM ({$kept}))";
+            $test = $held
+                ? "NOT EXISTS (SELECT 1 FROM json_each(COALESCE(mediaserver_titles.labels_json, '[]')) je WHERE {$match->sql})"
+                : "EXISTS (SELECT 1 FROM json_each(COALESCE(mediaserver_titles.labels_json, '[]')) je WHERE {$match->sql})";
+            /* sql-identifier: the expression and the test are literals of this method over SqlFragment's bound placeholders */
+            $written = $this->runner->execute(
+                "UPDATE mediaserver_titles SET labels_json = {$expression}, updated_at = :now
+                  WHERE connection_id = :connection_id AND remote_id IN (SELECT value FROM json_each(:ids)) AND {$test}",
+                [
+                    ':label' => [$label, SQLITE3_TEXT],
+                    ':now' => [DbClock::now(), SQLITE3_TEXT],
+                    ':connection_id' => [$connectionId, SQLITE3_INTEGER],
+                    ':ids' => [Json::encodeValue(array_map('strval', $ids)) ?? '[]', SQLITE3_TEXT],
+                ] + $match->bindings,
+                'write a read-back label',
                 LogCategory::forClass(self::class),
             );
-            if ($result->isFailure()) {
-                return $result;
+            if ($written->isFailure()) {
+                return $written;
             }
-            $changed += $result->getValue();
+            $changed += $written->getValue();
         }
 
-        return Result::successWithInt($changed, sprintf('%s satellite row(s) mirrored.', CountFormatter::format($changed)), LogLevel::Debug);
+        return Result::successWithInt($changed, sprintf('%s satellite row(s) read back.', CountFormatter::format($changed)), LogLevel::Debug);
     }
 
     /**
@@ -372,27 +398,5 @@ final class TitleTagSatelliteMirror
         $column = $artists->getValue() ? 'artist_remote_id' : 'remote_id';
 
         return Result::successWithString($column, 'Tag items are read from ' . $column . '.', LogLevel::Debug);
-    }
-
-    /**
-     * The UPDATE that adds or removes one value from a JSON array column.
-     *
-     * An add filters the value out first and appends it once, so a repeated push cannot store
-     * it twice. A remove filters it out and leaves an empty array rather than null. Servarr
-     * matches exactly because its values are ids, and the media servers match
-     * case-insensitively because Plex and Emby both fold case on a label.
-     */
-    private function updateSql(bool $isMediaManager, RemoteTagOperation $operation, SqlFragment $match): string
-    {
-        $table = $isMediaManager ? 'mediamanager_titles' : 'mediaserver_titles';
-        $column = $isMediaManager ? 'tags_json' : 'labels_json';
-        $kept = "SELECT je.value AS v FROM json_each(COALESCE({$table}.{$column}, '[]')) je WHERE NOT ({$match->sql})";
-        $expression = $operation === RemoteTagOperation::Add
-            ? "(SELECT json_group_array(v) FROM ({$kept} UNION ALL SELECT :typed_key))"
-            : "(SELECT json_group_array(v) FROM ({$kept}))";
-
-        return "UPDATE {$table}
-                   SET {$column} = {$expression}, updated_at = :now
-                 WHERE connection_id = :connection_id";
     }
 }

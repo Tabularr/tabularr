@@ -420,6 +420,31 @@
     font-size: var(--text-caption);
 }
 
+/* The title's tag changes, newest first, folded under History. */
+.title-tag-editor-history > summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.title-tag-editor-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-caption);
+}
+
+.title-tag-editor-history-day {
+    color: var(--text-muted);
+}
+
+/* A send that waits for its connection, or was sent and is not confirmed yet. */
+.title-tag-editor-waiting {
+    font-size: var(--text-caption);
+}
+
 /* A push the app undid, and Add again when it was an add. */
 .title-tag-editor-refused {
     display: flex;

@@ -75,8 +75,8 @@ final class TitleTagDeleteServiceTest extends TestCase
     {
         $kids = $this->tag('Kids');
         $other = $this->tag('Other');
-        $this->assign(10, $kids->id, 'manual', 'manual');
-        $this->assign(11, $kids->id, 'manual', 'manual');
+        $this->assign(10, $kids->id, 'person', '');
+        $this->assign(11, $kids->id, 'person', '');
         $onlyKids = $this->rule('Only kids', [$kids->id]);
         $this->assign(12, $kids->id, 'rule', (string) $onlyKids);
         $both = $this->rule('Kids and other', [$kids->id, $other->id]);
@@ -125,7 +125,7 @@ final class TitleTagDeleteServiceTest extends TestCase
     public function testAFilterStyleRuleConditionOrPolicyThatMatchesOnTheTagRefusesTheDelete(): void
     {
         $kids = $this->tag('Kids');
-        $this->assign(10, $kids->id, 'manual', 'manual');
+        $this->assign(10, $kids->id, 'person', '');
         $condition = ['source' => 'title', 'field' => 'title_tags', 'operator' => 'has_any', 'values' => [$kids->tagKey]];
         $this->preset('filter', 'Kids 4K', [$condition]);
         $this->preset('style', 'Kid rows', ['rules' => [['conditions' => [$condition], 'style' => 'accent']]]);
@@ -200,7 +200,7 @@ final class TitleTagDeleteServiceTest extends TestCase
         self::assertStringContainsString('did not reach the linked connection, so the tag was kept', $both->getMessage());
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tags'));
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
-        self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_remote_skips'));
     }
 
@@ -218,7 +218,7 @@ final class TitleTagDeleteServiceTest extends TestCase
 
         self::assertTrue($deleted->isSuccess(), $deleted->getMessage());
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tags'));
-        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /** A refused delete never reaches the app, even with its titles chosen for clearing. */
@@ -237,7 +237,7 @@ final class TitleTagDeleteServiceTest extends TestCase
 
         self::assertTrue($deleted->isFailure());
         self::assertSame('anime is used by the saved filter Anime. Edit it or merge the tag into another.', $deleted->getMessage());
-        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
     }
 
@@ -252,13 +252,12 @@ final class TitleTagDeleteServiceTest extends TestCase
     private function assign(int $titleId, int $tagId, string $sourceKind, string $sourceKey): void
     {
         $this->exec(sprintf(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES (%d, %d, '%s', '%s', '%s', '%s')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (%d, %d, '%s', '%s', '%s')",
             $titleId,
             $tagId,
             $sourceKind,
             $sourceKey,
-            self::NOW,
             self::NOW,
         ));
     }

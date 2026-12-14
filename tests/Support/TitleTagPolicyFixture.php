@@ -106,8 +106,8 @@ final class TitleTagPolicyFixture
             "INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at)
              VALUES ({$n}, 'Title {$n}', '" . SqliteConnection::escapeString($titlePath ?? "/title-{$n}") . "', 'movie', '{$now}', '{$now}')",
             "INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES ({$n}, {$n}, '{$now}', '{$now}')",
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES ({$n}, {$n}, 'manual', 'manual', '{$now}', '{$now}')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES ({$n}, {$n}, 'person', '', '{$now}')",
         ];
         foreach ($statements as $sql) {
             Assert::assertTrue($this->db->exec($sql), $this->db->lastErrorMsg());

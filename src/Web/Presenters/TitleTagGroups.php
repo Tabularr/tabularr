@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Connections\Registry\ConnectionTypes;
 use App\Library\TitleTags\Models\EffectiveTitleTag;
+use App\Library\TitleTags\State\TitleTagSourceKind;
 
 /**
  * A title's tags grouped by where they come from, for the media panel's Tags pane.
@@ -38,15 +39,15 @@ final readonly class TitleTagGroups
             $byTagId[$tag->tag->id] = $tag;
         }
 
-        $manual = array_values(array_filter($effective, static fn(EffectiveTitleTag $tag): bool => $tag->hasManualAssignment));
+        $manual = array_values(array_filter($effective, static fn(EffectiveTitleTag $tag): bool
+            => in_array($tag->sourceKind, [TitleTagSourceKind::Person, TitleTagSourceKind::Tabularr], true)));
         $groups = [self::group('manual', 'Your Tags', '', $manual, [], $manual === []
-            ? 'No tags added here by hand.'
-            : 'Added here by hand. They change only here.', true)];
+            ? 'No tags added by a person.'
+            : 'Added by a person. Each linked connection gets them too.', true)];
 
-        $ruled = array_values(array_filter($effective, static fn(EffectiveTitleTag $tag): bool => !$tag->hasManualAssignment
-            && array_filter($tag->sources, static fn(string $source): bool => str_starts_with($source, 'rule:')) !== []));
+        $ruled = array_values(array_filter($effective, static fn(EffectiveTitleTag $tag): bool => $tag->sourceKind === TitleTagSourceKind::Rule));
         if ($ruled !== []) {
-            $groups[] = self::group('rule', 'From Tag Rules', '', $ruled, [], 'Added while the title matches a rule.', false);
+            $groups[] = self::group('rule', 'From Tag Rules', '', $ruled, [], 'Added by an Auto Tagging rule.', false);
         }
 
         $placed = [];
@@ -86,9 +87,8 @@ final readonly class TitleTagGroups
 
         // An app tag a link brought in from a connection that no longer holds the title still
         // shows, so no tag on the title goes missing from the pane.
-        $unplaced = array_values(array_filter($effective, static fn(EffectiveTitleTag $tag): bool => !$tag->hasManualAssignment
-            && !isset($placed[$tag->tag->id])
-            && array_filter($tag->sources, static fn(string $source): bool => str_starts_with($source, 'integration:')) !== []));
+        $unplaced = array_values(array_filter($effective, static fn(EffectiveTitleTag $tag): bool => $tag->sourceKind === TitleTagSourceKind::Connection
+            && !isset($placed[$tag->tag->id])));
         if ($unplaced !== []) {
             $groups[] = self::group('synced', 'Synced Tags', '', $unplaced, [], 'Brought in by a tag link.', false);
         }
@@ -115,8 +115,8 @@ final readonly class TitleTagGroups
             return $plainNote;
         }
         $linkedNote = match (true) {
-            in_array('bidirectional', $directions, true) => 'Synced both ways. ' . $name . ' gets a tag added here, and its changes come here when it syncs.',
-            in_array('inbound', $directions, true) => 'Synced as automatic tags. They change in ' . $name . '.',
+            in_array('bidirectional', $directions, true) => 'Synced both ways. A change here reaches ' . $name . ', and a change made there comes here.',
+            in_array('inbound', $directions, true) => 'Pulled from ' . $name . '. A change made there comes here, and nothing here is sent there.',
             default => 'Sent to ' . $name . ' from here.',
         };
 

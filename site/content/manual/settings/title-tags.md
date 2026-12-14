@@ -69,7 +69,11 @@ In a window narrower than 960 pixels, a button showing the open view replaces th
 
 *Edit Title Tags* opens from *Title Tags…* under *Edit* in the title commands of the [media panel](/manual/media-table/the-detail-panel), and changes the tags of the whole title in any view. The dialog lists the tags set here first, then a section for each connection that has the title, named after that connection.
 
+A tag is either on or off for a title, whoever turned it on, so you can remove any tag in the list. Each tag's tooltip says what changed it last and when, such as "Added in Plex, Dec 12, 2026" or "Added by the rule 4K". The *History* section at the bottom of the dialog lists the title's tag changes, newest first, with who made each one.
+
 *Save Tags* writes the changes to those connections in one go, whatever the connection's sync settings say. Until then, a removed tag is shown with a dashed edge, and *Cancel* throws away all the pending changes.
+
+Removing a linked tag in a connection's section takes it off the title here too, and off every other connection the tag is sent to.
 
 A connection can undo a change. Its own auto tagging rules may add a removed tag back or take an added one off, and the dialog then stays open and says what happened. *Open tag settings in Sonarr*, or in Radarr or Lidarr, under the section opens that connection's own tag settings, except for Plex, Jellyfin, and Emby, which have none. The dialog never changes a connection's rules.
 
@@ -114,11 +118,13 @@ A tag belongs to one group or none, and *Edit Group* sets the group's *Name*, *C
 
 ## Links to connection tags
 
-A link connects a tag here to one tag on one connection, and several connections can link to the same tag. *Pull* copies the linked connection's tag assignments here. *Both Ways* also adds the tag in the linked connection to each of its titles that has it here, whether from you, a rule, or another connection. A connection tag that doesn't exist yet is created along with the first one.
+A link connects a tag here to one tag on one connection, and several connections can link to the same tag. *Pull* brings each change made in the linked connection here and sends nothing back, so a tag you remove here stays removed. *Both Ways* also sends each change made here, by you, a rule, or another connection, to the linked connection. A connection tag that doesn't exist yet is created along with the first one.
+
+When a tag is added on one side and removed on the other between two syncs, the addition wins, and the title's *History* says so.
 
 *To review* lists the new tags of every connection whose *Mode* is *Review*, and with *All* chosen, its *Connection* column says which connection each tag comes from. *Link to a tag here* opens from a row waiting for review under a connection, and links that connection tag to a tag you choose. It says so when the connection tag is no longer waiting for review.
 
-*Unlink from* a connection removes the link and the assignments it pulled in. The tag here stays, with its other links. The next sync skips that connection tag until you restore it from the connection's *Skipped* list.
+*Unlink from* a connection removes the link. The titles keep the tag, and the tag here stays, with its other links. The next sync skips that connection tag until you restore it from the connection's *Skipped* list.
 
 *Also remove it from the titles in*, with the connection's name, appears when the link sends tags to the linked connection, and it first takes the tag off every title there that is also in your library. The tag itself stays in the linked connection.
 
@@ -204,7 +210,7 @@ The field takes the same extensions and groups as the extension fields of {page:
 
 *Preview Matches*, in the bar under the conditions, lists the titles the rule would tag, and skips any condition you haven't given a value yet. The bar keeps the last count, and once you change the sentence or a condition, it says that the count is from before the change until you press *Preview Matches* again. Nothing in the preview is saved. The line under the count names the files the rule looks at, such as "among the @video files". *Edit as JSON* shows the conditions as text. *Save Rule* saves it. *Save Rule* refuses a condition with no value, and one that compares two fields, which only a filter can do.
 
-A tag you remove from a title by hand stays off, because that title is then excluded from the rule. When you delete a rule, the tags it gave come off their titles. If the rule's tag is sent to a connection, the next {task:15411cb5} run takes it off there too, and it does the same for a tag you take off the rule's *Output Tags* and for a title you exclude. A tag that you gave the title yourself, in Tabularr or in the connection, stays.
+A tag you remove from a title stays off, because that title is then excluded from the rule, and so does a rule's tag that is removed in a connection. Excluding a title from a rule takes the rule's tags off it, here and in every connection the tags are sent to. When you delete a rule, or take a tag off its *Output Tags*, the tags it gave stay on their titles. Remove them from the titles if you want them gone.
 
 With *no file*, a title waits as undecided while MediaInfo hasn't read one of the files the rule looks at, because that file may be the one that meets the conditions.
 
@@ -414,7 +420,7 @@ Each connection has its own *Sync Settings*, which apply to the connection tags 
 | *New Tag Color* and *New Tag Icon* | *None*, *Random*, *Follow Group*, or the one you select. Selecting a color or an icon in the grid chooses *Color* or *Icon*, and choosing *None*, *Random*, or *Follow Group* clears the grid's selection. |
 | *Media Panel* | Whether new tags are *Shown* or *Hidden*. Existing tags keep their setting. |
 | *Link Same-Named Tags* | A new tag is linked to the tag another connection links to, or used to, under the same name, or else to an unlinked tag here with that name. Names must match exactly, apart from capitals. |
-| *Deleted in*, with the connection's name | *Archive the Tag*, *Keep the Tag*, or *Delete the Tag*. The link is removed, and titles lose the tag unless you, a rule, or another connection also gives it to them. A tag that another link still uses is kept, and *Delete the Tag* archives one that something else still uses. In Sonarr, Radarr, and Lidarr this applies when a tag was deleted and a tag of the same name was made again under a new number. A number that is simply gone stops its link instead, as [A link that stops](#a-link-that-stops) says. |
+| *Deleted in*, with the connection's name | *Archive the Tag*, *Keep the Tag*, or *Delete the Tag*. The link is removed, and the titles keep the tag. A tag that another link still uses is kept, and *Delete the Tag* archives one that something else still uses. In Sonarr, Radarr, and Lidarr this applies when a tag was deleted and a tag of the same name was made again under a new number. A number that is simply gone stops its link instead, as [A link that stops](#a-link-that-stops) says. |
 
 *Name Preview* shows three of the linked connection's tags with the options above applied. These naming options only apply once, when a tag is created, so your later edits stay until you reapply the options.
 
@@ -427,7 +433,7 @@ On a new install, before the first library scan or the first sync, Tabularr has 
 - the new tags
 - the tags linked by name
 - the skipped tags
-- the assignments the tags would make
+- the titles the new tags would be turned on for
 
 Its lists show the tags themselves. *Back* returns to the settings, and nothing changes until you save.
 

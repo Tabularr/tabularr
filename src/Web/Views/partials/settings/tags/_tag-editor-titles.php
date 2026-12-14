@@ -9,8 +9,9 @@ use App\Web\Presenters\ViewEscape;
 use App\Web\Query\TagEditorTag;
 
 /**
- * The tag editor's Titles line: how many titles carry the tag and where they come from. A
- * link action answers with it out of band, because linking and unlinking change it.
+ * The tag editor's Titles line: how many titles carry the tag, and for each connection how many
+ * titles it holds the tag on and how many sends wait to reach it. A link action answers with it
+ * out of band, because linking and unlinking change it.
  *
  * @param TagEditorTag $editor
  * @param bool $outOfBand whether it rides a link action's answer
@@ -20,19 +21,16 @@ use App\Web\Query\TagEditorTag;
 $outOfBand = (bool) ($outOfBand ?? false);
 $byConnection = [];
 foreach ($editor->links as $link) {
-    $byConnection[$link->connectionName] = ($byConnection[$link->connectionName] ?? 0) + $link->titleCount;
+    $byConnection[$link->connectionName]['holds'] = ($byConnection[$link->connectionName]['holds'] ?? 0) + $link->titleCount;
+    $byConnection[$link->connectionName]['waits'] = ($byConnection[$link->connectionName]['waits'] ?? 0) + $link->waitingSends;
 }
 $sources = [];
 foreach ($byConnection as $connectionName => $count) {
-    if ($count > 0) {
-        $sources[] = CountFormatter::format($count) . ' from ' . $connectionName;
+    if ($count['holds'] === 0 && $count['waits'] === 0) {
+        continue;
     }
-}
-if ($editor->ruleTitleCount > 0) {
-    $sources[] = CountFormatter::format($editor->ruleTitleCount) . ' from rules';
-}
-if ($editor->manualTitleCount > 0) {
-    $sources[] = CountFormatter::format($editor->manualTitleCount) . ' added by hand';
+    $sources[] = $connectionName . ' holds ' . CountFormatter::format($count['holds'])
+        . ($count['waits'] > 0 ? ', and ' . CountFormatter::format($count['waits']) . ($count['waits'] === 1 ? ' waits' : ' wait') . ' to be sent' : '');
 }
 ?>
 <div id="ttag-editor-titles" class="modal-form-wide ttag-editor-titles"<?= $outOfBand ? ' hx-swap-oob="true"' : '' ?>>

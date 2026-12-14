@@ -45,6 +45,7 @@ final class TagSyncEngine
         private readonly TitleTagIntegrationService $integration,
         private readonly MediaWriteTransaction $mediaWriteTransaction,
         private readonly TagSkipRepository $skips,
+        private readonly \App\Library\TitleTags\TitleTagInboundSync $reads,
     ) {}
 
     /**
@@ -167,7 +168,7 @@ final class TagSyncEngine
         $added = 0;
         $removed = 0;
         if ($linkIds !== []) {
-            $pulled = $this->integration->syncInbound(null, $linkIds);
+            $pulled = $this->reads->readTags(null, $linkIds);
             if ($pulled->isFailure()) {
                 return $pulled;
             }

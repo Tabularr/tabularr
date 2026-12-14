@@ -12,12 +12,15 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
+use App\Library\TitleTags\State\TitleTagChange;
+use App\Library\TitleTags\State\TitleTagSource;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Library\TitleTags\TitleTagRepository;
 use App\Web\Presenters\TitleTagStrip;
 use App\Web\Security\CsrfService;
 use App\Web\Services\TitleModalArt;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\TitleTagStackFactory;
 use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins the lane the detail panel renders inline and the tags endpoint's answers. */
@@ -25,6 +28,7 @@ final class TitleTagStripTest extends TestCase
 {
     private SqliteConnection $db;
     private TitleTagStrip $strip;
+    private TitleTagStackFactory $stack;
 
     protected function setUp(): void
     {
@@ -43,8 +47,9 @@ final class TitleTagStripTest extends TestCase
             ['ui.title_tags_in_detail', 'fit'],
             ['ui.title_tags_order_in_detail', 'manual_first'],
         ]);
+        $this->stack = TitleTagStackFactory::over($main, $logger, $factory);
         $this->strip = new TitleTagStrip(
-            new TitleTagAssignmentRepository($main, $logger, $factory),
+            new TitleTagAssignmentRepository($main, $logger, $factory, $this->stack->changes),
             new TitleTagRepository($main, $logger, $factory),
             $csrf,
             $config,
@@ -52,6 +57,8 @@ final class TitleTagStripTest extends TestCase
             new ResultHandler($logger),
             \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory),
             self::createStub(TitleModalArt::class),
+            new \App\Web\Presenters\TitleTagChangeText(new \App\Core\Utils\DateFormatter()),
+            new \App\Web\Query\TitleTagHistoryQuery($main, $logger, $factory),
         );
         $now = '2026-10-08 00:00:00';
         self::assertTrue($this->db->exec(
@@ -59,14 +66,35 @@ final class TitleTagStripTest extends TestCase
              VALUES (1, 'anime', 'Anime', 'anime', '{$now}', '{$now}')",
         ));
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES (7, 1, 'manual', 'manual', '{$now}', '{$now}')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (7, 1, 'person', '', '{$now}')",
         ));
     }
 
     protected function tearDown(): void
     {
         $this->db->close();
+    }
+
+    /**
+     * Decision 2 A: Edit Title Tags gives each tag a tooltip naming its last change, and a History
+     * section listing the title's tag changes, newest first, with who made each one.
+     */
+    public function testDecision2TheEditorNamesEachTagsLastChangeAndListsTheHistory(): void
+    {
+        $now = '2026-10-08 00:00:00';
+        self::assertTrue($this->db->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at) VALUES (7, 'Show', 'show', '/show', 'series', '{$now}', '{$now}')"));
+        self::assertTrue($this->db->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (2, 'kids', 'Kids', 'kids', '{$now}', '{$now}')"));
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'plex', 'Lab Plex', 'plex')"));
+        self::assertTrue($this->stack->changes->apply([
+            TitleTagChange::add(7, 2, TitleTagSource::connection(3)),
+            TitleTagChange::remove(7, 1, TitleTagSource::person()),
+        ])->isSuccess());
+
+        $html = $this->strip->response(7, false, true)->getBody();
+
+        self::assertStringContainsString('Added in Lab Plex, ', $html);
+        self::assertMatchesRegularExpression('/<summary>History<\/summary>.*Anime removed here\..*Kids added in Lab Plex\./s', $html);
     }
 
     public function testTheLaneCarriesTheChipsOnTheRootALiveUpdateFinds(): void
@@ -159,7 +187,7 @@ final class TitleTagStripTest extends TestCase
     public function testLaneUsesConfiguredOrderingAndChipSize(): void
     {
         self::assertTrue($this->db->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (2, 'zulu', 'Zulu', 'zulu', '', '')"));
-        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES (7, 2, 'manual', 'manual', '', '')"));
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (7, 2, 'person', '', '')"));
         self::assertTrue($this->db->exec("UPDATE media_title_tags SET source_kind = 'rule', source_key = '1' WHERE tag_id = 1"));
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($this->db);
@@ -168,7 +196,7 @@ final class TitleTagStripTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('settingString')->willReturnMap([['ui.title_tags_in_detail', 'fit'], ['ui.title_tags_order_in_detail', 'alphabetical']]);
         $config->method('settingBool')->willReturn(false);
-        $strip = new TitleTagStrip(new TitleTagAssignmentRepository($main, $logger, $factory), new TitleTagRepository($main, $logger, $factory), self::createStub(CsrfService::class), $config, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory), self::createStub(TitleModalArt::class));
+        $strip = new TitleTagStrip(new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStackFactory::over($main, $logger, $factory)->changes), new TitleTagRepository($main, $logger, $factory), self::createStub(CsrfService::class), $config, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory), self::createStub(TitleModalArt::class), new \App\Web\Presenters\TitleTagChangeText(new \App\Core\Utils\DateFormatter()), new \App\Web\Query\TitleTagHistoryQuery($main, $logger, $factory));
         $html = $strip->laneHtml(7, false);
         self::assertMatchesRegularExpression('/title-tag-chip-label"><bdi>Anime.*title-tag-chip-label"><bdi>Zulu/s', $html);
         self::assertStringNotContainsString('title-tag-lane--sm', $html);

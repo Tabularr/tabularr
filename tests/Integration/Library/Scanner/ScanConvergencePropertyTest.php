@@ -528,7 +528,7 @@ final class ScanConvergencePropertyTest extends TestCase
         }
         foreach ($new as $id) {
             self::assertTrue($database->exec(
-                "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES ({$id}, 1, 'manual', 'user', '{$now}', '{$now}')",
+                "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES ({$id}, 1, 'person', '', '{$now}')",
             ), $database->lastErrorMsg());
             self::assertTrue($database->exec(
                 "INSERT INTO media_title_metadata_choices (media_title_id, first_source, chosen_at) VALUES ({$id}, 'tmdb', '{$now}')",
