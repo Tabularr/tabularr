@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
 use App\Core\Utils\ResultHandler;
-use App\Library\EpisodeGuard\HeldEpisodeRepository;
-use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MediaServer\EpisodeOrders\OrderFollowUp;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\EpisodeOrders\SameShowCheck;
