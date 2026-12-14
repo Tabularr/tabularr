@@ -18,8 +18,8 @@ use App\Web\Presenters\TitleTagStrip;
 use App\Web\Security\CsrfService;
 use App\Web\Services\TitleModalArt;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Web\CheckedViewRenderer;
 use Tests\Support\TitleTagStack;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins the lane the detail panel renders inline and the tags endpoint's answers. */
 final class TitleTagStripTest extends TestCase

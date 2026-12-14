@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\State;
 
-use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
@@ -299,7 +298,7 @@ final class TitleTagReads implements TitleTagInboundSync
         if ($links->isFailure()) {
             return $links;
         }
-        $linkIds = $this->runner->fetchAll('SELECT mapping_id FROM temp.read_links', [], 'link ids', $category);
+        $linkIds = $this->runner->fetchAll('SELECT mapping_id FROM temp.read_links', [], 'link IDs', $category);
         if ($linkIds->isFailure()) {
             return $linkIds;
         }

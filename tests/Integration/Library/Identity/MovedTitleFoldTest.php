@@ -61,8 +61,8 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\MigrationStates;
-use Tests\Support\TitleTagStack;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\TitleTagStack;
 
 /**
  * A move done as a copy then a delete leaves two titles, and Metadata Matches offers them as one.

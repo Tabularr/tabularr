@@ -40,13 +40,13 @@ use App\Web\Services\MediaFilterRuleResolver;
 use App\Web\Services\MediaServerGroupVisibility;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
-use Tests\Support\TitleTagStack;
 use Tests\Support\InMemoryTitleTagPinStore;
 use Tests\Support\ProvidesDefaultExtensionGroups;
 use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\TitleTagConfigurationTransferFixture;
 use Tests\Support\TitleTagPolicyFixture;
+use Tests\Support\TitleTagStack;
 
 /** End-to-end rule persistence, matching, provenance, safety, and cycle coverage. */
 final class TitleTagRuleServiceTest extends TestCase

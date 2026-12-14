@@ -13,6 +13,10 @@ use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Identity\MediaTitleMovePairRepository;
+use App\Library\TitleTags\State\TitleTagChange;
+use App\Library\TitleTags\State\TitleTagChanges;
+use App\Library\TitleTags\State\TitleTagSendStatus;
+use App\Library\TitleTags\State\TitleTagSource;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckStore;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileStore;
@@ -26,6 +30,7 @@ use App\Web\Models\MediaQueryState;
 use App\Web\Query\FolderGroupQueryBuilder;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\SharedTitleSets;
+use App\Web\Query\TitleTagHistoryQuery;
 use App\Web\Repositories\CompareProvidersRepository;
 use App\Web\Repositories\CompareSites;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -409,6 +414,61 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         return $state;
     }
 
+    /**
+     * TITLE-TAG-SYNC-REDESIGN 7: the History section of Edit Title Tags reads the title's newest
+     * changes through the history's title index, never every change runtime.db keeps.
+     */
+    public function testTheTagHistoryOfATitleSeeksItsTitle(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(TitleTagHistoryQuery::class)->forTitle(7)->isSuccess());
+
+        self::assertStringContainsString('USING INDEX idx_title_tag_changes_title (media_title_id=?)', $this->naming($plans, 'title_tag_changes'));
+    }
+
+    /**
+     * TITLE-TAG-SYNC-REDESIGN 7: Edit Title Tags reads what each link owes the title through the
+     * link records' title index, never every record of every link.
+     */
+    public function testTheSendsOfATitleSeekItsTitle(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(TitleTagSendStatus::class)->sendsForTitle(7)->isSuccess());
+
+        self::assertStringContainsString('USING INDEX idx_tag_mapping_titles_title (media_title_id=?)', $this->naming($plans, 'tag_mapping_titles'));
+    }
+
+    /**
+     * TITLE-TAG-SYNC-REDESIGN 3: a change a person makes reads the state, the removals, and the
+     * history of each pair it names by the pair's key, never the whole of a table, so a change
+     * costs the same on a library of 200,000 tags as on an empty one.
+     */
+    public function testAChangeSeeksThePairsItNames(): void
+    {
+        $db = $this->appDb();
+        $db->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at) VALUES (7, 'T', 't', '/t', 'movie', '', '')");
+        $db->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (3, 'kids', 'Kids', 'kids', '', '')");
+        $change = [TitleTagChange::add(7, 3, TitleTagSource::person())];
+        [$ran, $texts] = $db->recordingStatements(fn(): bool => $this->service(TitleTagChanges::class)->apply($change)->isSuccess());
+        self::assertTrue($ran, $db->lastErrorMsg());
+        // The statements read a temporary table the change drops when it ends, so it is made again to plan them.
+        foreach ((new \ReflectionClassConstant(TitleTagChanges::class, 'SETUP'))->getValue() as $setup) {
+            self::assertIsString($setup);
+            self::assertTrue($db->exec($setup), $db->lastErrorMsg());
+        }
+        $plans = [];
+        foreach ($texts as $sql) {
+            // The plan auditor's own EXPLAIN statements run on the connection too, and are left out.
+            if (str_contains($sql, 'temp.tag_changes_in') && !str_starts_with(ltrim($sql), 'EXPLAIN')
+                && preg_match('/\b(media_title_tags|title_tag_removals|title_tag_changes)\b/', $sql) === 1) {
+                $plans[$sql] = $this->explainWrite($db, $sql);
+            }
+        }
+
+        foreach (['media_title_tags', 'title_tag_removals', 'title_tag_changes'] as $table) {
+            $plan = $this->naming($plans, $table);
+            self::assertDoesNotMatchRegularExpression('/SCAN (t|r|h|' . $table . ')\b(?! USING)/', $plan, $table);
+        }
+    }
+
     private function planOf(BuiltQuery $query): string
     {
         return $this->explain($this->appDb(), $query->sql);
@@ -446,6 +506,22 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         self::assertNotSame([], $found, 'No statement read ' . $table . '. It ran: ' . implode("\n", array_keys($plans)));
 
         return implode("\n", $found);
+    }
+
+    /** The plan of a statement that writes, which the connection prepares rather than runs as a query. */
+    private function explainWrite(SqliteConnection $db, string $sql): string
+    {
+        $statement = $db->prepare('EXPLAIN QUERY PLAN ' . $sql);
+        self::assertNotFalse($statement, $db->lastErrorMsg() . ' in ' . $sql);
+        $rows = $statement->execute();
+        self::assertNotFalse($rows, $db->lastErrorMsg() . ' in ' . $sql);
+        $plan = [];
+        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $plan[] = RowCast::string($row['detail'] ?? null);
+        }
+        $statement->close();
+
+        return implode(' | ', $plan);
     }
 
     private function explain(SqliteConnection $db, string $sql): string

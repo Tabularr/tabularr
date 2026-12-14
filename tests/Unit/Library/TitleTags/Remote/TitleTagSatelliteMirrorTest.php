@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\TitleTags\Remote;
 
-use App\Library\TitleTags\Remote\RemoteTagApplyOutcome;
 use App\Library\TitleTags\Remote\RemoteTagItem;
 use App\Library\TitleTags\Remote\RemoteTagItemState;
-use App\Library\TitleTags\Remote\RemoteTagOperation;
 use App\Library\TitleTags\Remote\TitleTagSatelliteMirror;
 use Tests\Support\TitleTagStorageTest;
 

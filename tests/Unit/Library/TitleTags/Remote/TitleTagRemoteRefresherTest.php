@@ -28,10 +28,10 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaServer\Repositories\MediaServerTagRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
-use Tests\Support\TitleTagStack;
 use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\TitleTagStack;
 
 /**
  * The read side: what a snapshot does to the local copy of a remote tag column.

@@ -21,8 +21,8 @@ use App\Web\Presenters\TitleAppTagEditor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
-use Tests\Support\TitleTagStack;
 use Tests\Support\TitleAppTagEditorFactory;
+use Tests\Support\TitleTagStack;
 
 /**
  * Pins the editor payload, title-specific warnings and saved result lines against real SQLite.

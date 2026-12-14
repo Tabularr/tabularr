@@ -27,8 +27,8 @@ use App\Library\ValueObjects\TitleMetadata;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
-use Tests\Support\TitleTagStack;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\TitleTagStack;
 
 /**
  * A library added inside a removed library's folder at another title depth relinks every file of

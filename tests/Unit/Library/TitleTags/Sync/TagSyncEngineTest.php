@@ -15,7 +15,6 @@ use App\Core\Models\ResultSubtype;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\Sync\TagAppearancePicker;
 use App\Library\TitleTags\Sync\TagNameResolver;
 use App\Library\TitleTags\Sync\TagNameSmartCaseConverter;
@@ -45,8 +44,8 @@ use App\Scheduling\TitleTagSyncSchedules;
 use App\Tasks\Execution\TaskRegistry;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryTitleTagPinStore;
-use Tests\Support\TitleTagStack;
 use Tests\Support\RemoteTagPushFixture;
+use Tests\Support\TitleTagStack;
 
 /**
  * The sync engine on the production schema: the preview and the apply agree row by row, and

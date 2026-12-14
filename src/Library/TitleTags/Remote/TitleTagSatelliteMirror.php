@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Remote;
 
-use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;

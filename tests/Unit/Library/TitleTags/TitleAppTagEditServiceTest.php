@@ -17,7 +17,6 @@ use App\Library\TitleTags\Models\AppTagChange;
 use App\Library\TitleTags\Models\AppTagWrite;
 use App\Library\TitleTags\Models\AppTagWriteStatus;
 use App\Library\TitleTags\Models\TitleAppTagEditOutcome;
-use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\TitleAppTagEditService;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\RecordingRemoteTagGateway;

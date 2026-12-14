@@ -13,8 +13,6 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\State\TitleTagSends;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\Sync\TagAppearancePicker;
 use App\Library\TitleTags\Sync\TagNameResolver;
 use App\Library\TitleTags\Sync\TagNameSmartCaseConverter;
@@ -31,7 +29,6 @@ use App\Library\TitleTags\TagGroupService;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Library\TitleTags\TitleTagIntegrationService;
 use App\Library\TitleTags\TitleTagRepository;
-use App\Library\TitleTags\TitleTagService;
 use App\MediaTable\Presets\UiPresetRepository;
 use App\Scheduling\ScheduleRepository;
 use App\Scheduling\TitleTagSyncSchedules;
@@ -42,8 +39,8 @@ use App\Web\Query\TagViewRemoteRow;
 use App\Web\Query\TagViewTagRow;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryTitleTagPinStore;
-use Tests\Support\TitleTagStack;
 use Tests\Support\RemoteTagPushFixture;
+use Tests\Support\TitleTagStack;
 
 /** Runs every tag view against the production schema. */
 final class TagViewQueryTest extends TestCase

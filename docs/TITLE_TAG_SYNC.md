@@ -28,7 +28,7 @@ connection is a removal like any other.
 | Table | Holds |
 |---|---|
 | `tags` | The catalog. `id` is what every other table references. `tag_key` is the stable public name in saved presets, URLs, and exports, a slug of the first label with a numeric suffix on a collision, minted once and never derived again, so a rename breaks no consumer. `label_normalized` keeps labels unique without case. |
-| `media_title_tags` | One row for each tag that is on for a title, with its last change: `source_kind` is `person`, `connection`, `rule`, or `tabularr`, `source_key` the user, connection, or rule id, `via_connection_id` the connection whose section of Edit Title Tags a person used, and `changed_at`. |
+| `media_title_tags` | One row for each tag that is on for a title, with its last change: `source_kind` is `person`, `connection`, `rule`, or `tabularr`, `source_key` the user, connection, or rule ID, `via_connection_id` the connection whose section of Edit Title Tags a person used, and `changed_at`. |
 | `title_tag_removals` | One row for each tag that was on for a title and is off now, with its removal in the same columns. A tag with neither row was never on. |
 | `tag_mapping_titles` | One row for each link and title Tabularr confirmed or owes something: what the connection held at its last read (`confirmed`) and the send the link owes, with its state. |
 | `tag_connection_items` | Each item a connection answered for a title, with the time a read last answered its tags. |

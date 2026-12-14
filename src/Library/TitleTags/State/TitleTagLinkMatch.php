@@ -127,7 +127,7 @@ final class TitleTagLinkMatch
                 }
             }
         } else {
-            $inserted = $runner->execute(self::VALUES_MEDIA_MANAGER, [...$connection, ':mapping_ids' => [$mappingJson, SQLITE3_TEXT]], 'link tag ids', $category);
+            $inserted = $runner->execute(self::VALUES_MEDIA_MANAGER, [...$connection, ':mapping_ids' => [$mappingJson, SQLITE3_TEXT]], 'link tag IDs', $category);
             if ($inserted->isFailure()) {
                 return $inserted;
             }
