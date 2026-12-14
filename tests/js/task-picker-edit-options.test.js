@@ -178,7 +178,7 @@ describe('Edit Options', () => {
         expect(document.getElementById('task-picker-saved-banner')?.textContent).toBe('Filled from dry run #7');
     });
 
-    it('resets the form to the defaults with Reset All and keeps the options remembered from the last run', async () => {
+    it('resets the form to the defaults with Reset All, keeps Dry Run on, and keeps the options remembered from the last run', async () => {
         const remembered = JSON.stringify({version: 3, options: {crf: 30}});
         localStorage.setItem('media_ui_task_options_convert', remembered);
         await openDryRunOptions('7');
@@ -187,6 +187,7 @@ describe('Edit Options', () => {
 
         expect(field('crf').value).toBe('20');
         expect(localStorage.getItem('media_ui_task_options_convert')).toBe(remembered);
+        expect(/** @type {HTMLInputElement} */ (document.querySelector('[data-run-mode]')).checked).toBe(true);
     });
 
     it('takes the dry run\'s files and folders as the target, not the table selection, and shows its lines', async () => {

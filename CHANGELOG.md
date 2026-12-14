@@ -14,8 +14,8 @@ All notable changes to this project are documented here. The format follows
   The new dry run has its own row and its own Run for Real, and the first one stays as it was. A
   file or folder gone since the dry run is left out, and Run Task says how many. A file on a drive
   or network share that does not answer is left out too, and Run Task says so rather than call it
-  gone. Reset All there resets the form alone and keeps the options Run Task remembers from your
-  last run, and Dry Run goes back to the first dry run's task monitor with Edit Options… in focus.
+  gone. Reset All there keeps Dry Run on, resets the form alone, and keeps the options Run Task
+  remembers from your last run, and Dry Run goes back to the first dry run's task monitor with Edit Options… in focus.
   Edit Tracks chooses the presets the dry run used again, and a dry run a schedule, a
   trigger, or a script started has Edit Options too.
 - **Connections — A rule's tags reach Plex, Jellyfin, and Emby too.** Send to Connections in an Auto

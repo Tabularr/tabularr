@@ -1958,7 +1958,10 @@ function resetPickerToDefaults() {
     if (!def) {
         return;
     }
-    const defaults = /** @type {Record<string, unknown>} */ ((typeof def.default_options === "object" && def.default_options !== null) ? def.default_options : {});
+    const taskDefaults = /** @type {Record<string, unknown>} */ ((typeof def.default_options === "object" && def.default_options !== null) ? def.default_options : {});
+    // Edit Options starts a new dry run, so its Reset All keeps Dry Run on, and Live stays a
+    // switch the person turns themselves.
+    const defaults = _edit === null ? taskDefaults : {...taskDefaults, dry_run: true};
     renderPickerOptionFields(def, defaults);
     // The fields hold the defaults rather than any preset's options, so no preset is selected.
     void pickerEditor(def)?.loadPresets();
