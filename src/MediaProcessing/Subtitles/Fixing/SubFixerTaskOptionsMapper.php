@@ -108,14 +108,13 @@ final class SubFixerTaskOptionsMapper
     /** The task option that runs the app's cleaner first. Not a pipeline flag. */
     public const string CLEAN_FIRST_OPTION = 'clean_first';
 
-    /** The cleaner runs unless a run turns it off. */
-    public const bool CLEAN_FIRST_DEFAULT = true;
+    /** Cleaning is what the Clean tasks are named for, so a fix runs the cleaner only when a person turns it on. */
+    public const bool CLEAN_FIRST_DEFAULT = false;
 
     /**
      * The cleaning categories whose fix default differs from the Clean tasks' default. A
      * subtitle from a disc or a streaming service credits its makers as a fan subtitle does,
-     * so a fix keeps every credit unless the run turns credit removal on, and it still removes
-     * advertisements.
+     * so a fix that cleans keeps every credit unless the run turns credit removal on.
      *
      * @var array<string, bool>
      */
@@ -193,7 +192,7 @@ final class SubFixerTaskOptionsMapper
      * @var array<string, bool>
      */
     public const array TASK_DEFAULTS = [
-        'clean_first'               => true,
+        'clean_first'               => false,
         'only_merge_duplicate'      => false,
         'modify_lines'              => false,
         'normalize_text'            => true,

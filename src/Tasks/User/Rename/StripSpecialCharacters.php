@@ -47,7 +47,7 @@ use App\Tasks\User\Manage\MovedAlong;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     renamesOnly  : true,
-    description  : 'Symbols in filenames are replaced, accented letters become plain ones, and invisible characters are removed.',
+    description  : 'Symbols in filenames are replaced, and invisible characters are removed.',
     changeVerb   : 'renamed',
     icon         : 'fa-spell-check',
     category     : 'rename',
@@ -68,7 +68,8 @@ use App\Tasks\User\Manage\MovedAlong;
             'key'         => 'transliterate_accents',
             'type'        => 'checkbox',
             'label'       => 'Replace Accented Letters',
-            'description' => 'Accented letters become plain ones, so é becomes e and ñ becomes n. When this is off, accented letters stay in the name.',
+            'description' => 'Accented letters become plain ones too, so é becomes e and ñ becomes n. When this is off, accented letters stay in the name.',
+            'folded'      => true,
         ],
         [
             'key'         => 'extra_characters',
@@ -93,7 +94,8 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
     #[SkipReason(when: 'The new name is longer than the folder allows, and once shortened it is the name the file already has.')]
     private const string ALREADY_SHORTENED = 'The file already has the shortened new name';
 
-    public const bool DEFAULT_TRANSLITERATE_ACCENTS = true;
+    /** An accented letter is a letter, not a special character, so a run keeps it unless a person turns this on. */
+    public const bool DEFAULT_TRANSLITERATE_ACCENTS = false;
 
     /** @var list<string> */
     public const array DEFAULT_EXTRA_CHARACTERS = [];

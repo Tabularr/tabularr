@@ -70,7 +70,7 @@ use App\Tasks\Execution\TaskRunOptions;
     writesFiles  : false,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
-    description  : 'Lists subtitles whose text reads as a different language from their tag, and can copy the flagged tracks to the trash.',
+    description  : 'Lists subtitles whose text reads as a different language from their tag.',
     icon         : 'fa-language',
     category     : 'check',
     defaults     : [
@@ -114,7 +114,8 @@ use App\Tasks\Execution\TaskRunOptions;
             'key'         => 'backup_to_trash',
             'type'        => 'checkbox',
             'label'       => 'Copy Flagged to Trash',
-            'description' => 'Each flagged embedded track is copied to the trash, so it can be read, and no file in a library changes. A dry run copies none.',
+            'description' => 'Each flagged embedded track is also copied to the trash as a subtitle file of its own, so you can read it. No file in a library changes, and a dry run copies none.',
+            'folded'      => true,
         ],
         [
             'key'         => 'preview_lines',
@@ -158,7 +159,8 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
     /** @var list<string> */
     public const array DEFAULT_SUBTITLE_FORMATS = ['srt', 'ass', 'ssa', 'vtt'];
 
-    public const bool DEFAULT_BACKUP_TO_TRASH = true;
+    /** Copying is more than a check, so a run copies only when a person turns it on. */
+    public const bool DEFAULT_BACKUP_TO_TRASH = false;
     public const int DEFAULT_PREVIEW_LINES = 5;
 
     #[SkipReason(when: 'A subtitle file is selected on its own and *Subtitle Sources* is Embedded.')]
