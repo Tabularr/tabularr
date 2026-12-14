@@ -65,7 +65,7 @@ final class ShownTitleIdentity
      * IFNULL reads the title's own date first and asks no provider for a title that has one, so a
      * library whose titles hold their own dates pays what a read of the stored date costs, which is
      * what a sort or a filter over every file is. The merge stores no empty date, so an empty string
-     * needs no test of its own, and a test for it cost about 15 ms on a sort of 690,000 files.
+     * needs no test of its own, and a test for it made a sort of every file on a large library slower.
      */
     public static function dateSql(string $titleIdExpr, string $storedDateExpr, string $storedYearExpr): string
     {

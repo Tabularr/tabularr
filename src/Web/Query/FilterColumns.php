@@ -125,11 +125,11 @@ final class FilterColumns
      * The date a person sees is the title's own, else a provider's, {@see ShownTitleIdentity::dateSql()}.
      * The statement reads `media_title_details` alone, as every other title field's semi-join does,
      * and asks a provider only for a row with no date of its own, so a library whose titles hold
-     * their own dates pays what it paid for the stored date: about 13 ms for a year on a library of
-     * about 69,000 titles. Every title has a details row, which a new title gets with its title row
-     * and the schema step of this change gave every older one, so no title whose date only a provider gives is
-     * left out. Reading `media_titles` beside the details to find a title without one cost about
-     * 60 ms more.
+     * their own dates pays what it paid for the stored date: about 3 ms for a year on a library of
+     * about 13,800 titles. Every title has a details row, which a new title gets with its title row
+     * and the update's schema step gave every older one, so no title whose date only a provider
+     * gives is left out. Reading `media_titles` beside the details to find a title without one cost
+     * about 12 ms more there.
      *
      * @param \Closure(string): ?SqlFragment $condition
      */

@@ -2862,9 +2862,9 @@ and only for a title with none of its own, because COALESCE and IFNULL stop at t
 a library whose apps date every title pays almost nothing for them. A Release Date rule keeps
 SQLite filtering the titles' details before it joins the files, as a rule on a stored column does:
 a positive rule tests the stored date as a column, asks a provider only for a title with no date,
-and names the details row as required, and a filter's set reads `media_title_details` alone. On the
-lab copy of a large library a year's range took about 117 ms a request this way, against 470 ms
-for the stored date alone and 580 ms with the provider read beside it, and
+and names the details row as required, and a filter's set reads `media_title_details` alone. On a
+large library, a year's range took about 25 ms a request this way, against about
+95 ms for the stored date alone and about 115 ms with the provider read beside it, and
 `HotQueryPlansOnLiveStatisticsTest` holds the plan.
 
 ## What a provider is asked in

@@ -398,8 +398,8 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
      * A Release Date range, on the date a person sees, filters the titles' details before it joins
      * the files, as a rule on the stored date did, because the rule tests the stored date as a column
      * and names the details row as required. Read with a provider's date beside it, the same range
-     * took 575 ms a request against 475 ms on the lab copy of a large library, and with the details
-     * filtered first it took about 117 ms.
+     * took about 115 ms a request against about 95 ms on a large library, and with the
+     * details filtered first it took about 25 ms.
      */
     public function testAReleaseDateRangeFiltersTheTitlesDetailsFirst(): void
     {
