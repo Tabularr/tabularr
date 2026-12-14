@@ -12,6 +12,7 @@ use App\Core\Database\PathScopeColumn;
 use App\Core\Database\PathScopeCondition;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 use App\Web\Config\GeneralSearchTypeCatalog;
 
 /**
@@ -42,7 +43,7 @@ final class GeneralSearchRows
             }
         }
         if ($year !== null) {
-            $conditions[] = self::year('mt.release_year', 'mt.title_normalized', $year, $allocator);
+            $conditions[] = self::year(ShownTitleIdentity::titleYearSql(), 'mt.title_normalized', $year, $allocator);
         }
         $untyped = $allocator->next();
         $where = SqlFragment::merge(' AND ', ...$conditions);
@@ -50,7 +51,7 @@ final class GeneralSearchRows
         return new BuiltQuery(
             "SELECT COALESCE(mt.kind, {$untyped}) AS entity_type, mt.id AS entity_id, mt.id AS media_title_id,
                     COALESCE(NULLIF(mt.title, ''), '-') AS title, NULL AS parent_title, mt.artist, mt.title_path,
-                    mt.release_year, CAST(mt.tvdb_id AS TEXT) AS tvdb_id, CAST(mt.tmdb_id AS TEXT) AS tmdb_id,
+                    " . ShownTitleIdentity::titleYearSql() . " AS release_year, CAST(mt.tvdb_id AS TEXT) AS tvdb_id, CAST(mt.tmdb_id AS TEXT) AS tmdb_id,
                     mt.imdb_id, NULL AS volume_number, NULL AS entry_number, " . self::NO_FILE . "
                FROM media_titles mt
               WHERE {$where->sql}",
@@ -78,7 +79,7 @@ final class GeneralSearchRows
             SqlFragment::inList('me.id', $ids, $allocator),
             SqlFragment::inList('mt.kind', array_map(static fn(MediaKind $kind): string => $kind->titleKind(), $kinds), $allocator),
         ];
-        $released = 'COALESCE(CAST(substr(me.release_date, 1, 4) AS INTEGER), mt.release_year)';
+        $released = 'COALESCE(CAST(substr(me.release_date, 1, 4) AS INTEGER), ' . ShownTitleIdentity::titleYearSql() . ')';
         if ($year !== null) {
             $conditions[] = self::year($released, 'me.name', $year, $allocator);
         }
@@ -130,7 +131,7 @@ final class GeneralSearchRows
 
         return new BuiltQuery(
             "SELECT '" . GeneralSearchTypeCatalog::FILE . "' AS entity_type, mf.id AS entity_id, mt.id AS media_title_id,
-                    mf.filename AS title, mt.title AS parent_title, mt.artist, mt.title_path, mt.release_year,
+                    mf.filename AS title, mt.title AS parent_title, mt.artist, mt.title_path, " . ShownTitleIdentity::titleYearSql() . " AS release_year,
                     NULL AS tvdb_id, NULL AS tmdb_id, NULL AS imdb_id, NULL AS volume_number, NULL AS entry_number,
                     mt.kind AS title_kind, mf.id AS library_file_id, mf.file_path AS library_file_path
                FROM media_files mf

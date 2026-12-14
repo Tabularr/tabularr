@@ -25,6 +25,7 @@ use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\MetadataProvider\Support\MetadataProviderDetailFields;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 use App\Nfo\Source\NfoColumnGroups;
 
 class MediaColumnReferenceCatalog
@@ -463,6 +464,12 @@ class MediaColumnReferenceCatalog
             // The library folder that holds the file, by its id, as the file's library is found.
             return LibraryOfPathSql::libraryFolderIdOf($columnSql);
         }
+        if ($group === 'title' && $field === 'release_year') {
+            // The Year a person sees is the title's own year, else its provider's, so the cell,
+            // a filter, a sort, and a comparison agree with the title page. See ShownTitleIdentity.
+            $titleId = self::titleIdBeside($columnSql, 'release_year');
+            return $titleId === null ? $columnSql : ShownTitleIdentity::yearSql($titleId, $columnSql);
+        }
         if ($group === 'file' && in_array($field, ['folder_path', 'folder_name', 'root_dir'], true)) {
             // The folder fields read parts of the file path, which is the column they name, and
             // the file name beside it. See FilePathParts.
@@ -476,6 +483,19 @@ class MediaColumnReferenceCatalog
         }
 
         return self::readsSharedString($group, $field) ? SharedStrings::valueSql($columnSql) : $columnSql;
+    }
+
+    /**
+     * The id of the title whose `$column` `$columnSql` reads, when `$columnSql` is that column of
+     * a table alias or of the table named in quotes, such as `mt."release_year"` or
+     * `"media_titles"."release_year"`, which the Year filter's list of values reads, or null for
+     * any other expression.
+     */
+    private static function titleIdBeside(string $columnSql, string $column): ?string
+    {
+        return preg_match('/^("?)([A-Za-z_][A-Za-z0-9_]*)\1\."?' . $column . '"?$/', $columnSql, $matches) === 1
+            ? $matches[1] . $matches[2] . $matches[1] . '.id'
+            : null;
     }
 
     /**

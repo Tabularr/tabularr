@@ -8,6 +8,8 @@ use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\TitleNormalizer;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 
 /**
  * Compiles the table's free-text search into a condition on the title, the other names a source
@@ -35,7 +37,8 @@ final class MediaTableSearchCondition
      * parsed query. Each free-text term is LIKE-matched against the diacritic-
      * folded `mt.title_normalized` (using the identically folded term) and
      * against every raw column in `$rawColumns` (using the term's spellings), and equals
-     * a whole id of the title, OR'd together; all terms are AND'd. The year is an exact `release_year` match OR
+     * a whole id of the title, OR'd together; all terms are AND'd. The year is an exact match of the year a person
+     * sees, as {@see ShownTitleIdentity} reads it, OR
      * a LIKE fallback on `$yearFallbackColumn`, so a year that only appears in
      * that column (e.g. a filename) is not lost. Id operators become exact
      * equality clauses.
@@ -64,7 +67,7 @@ final class MediaTableSearchCondition
             $yearName = $alloc->next();
             $fallbackName = $alloc->next();
             $clauses[] = new SqlFragment(
-                "(mt.release_year = {$yearName} OR {$yearFallbackColumn} LIKE {$fallbackName} ESCAPE '\\')",
+                '(' . ShownTitleIdentity::titleYearSql() . " = {$yearName} OR {$yearFallbackColumn} LIKE {$fallbackName} ESCAPE '\\')",
                 [
                     $yearName     => [(int) $parsed->year, SQLITE3_INTEGER],
                     $fallbackName => ['%' . self::escapeLike((string) $parsed->year) . '%', SQLITE3_TEXT],
@@ -78,19 +81,17 @@ final class MediaTableSearchCondition
             $ttName = $alloc->next();
             $digitsName = $alloc->next();
             $clauses[] = new SqlFragment(
-                "(mt.imdb_id = {$ttName} OR mt.imdb_id = {$digitsName})",
+                "(mt.imdb_id = {$ttName} OR mt.imdb_id = {$digitsName} OR mt.id IN (" . ShownTitleIdentity::providerTitleIdsSql(ExternalIdScheme::Imdb, $ttName) . '))',
                 [$ttName => [$tt, SQLITE3_TEXT], $digitsName => [$digits, SQLITE3_TEXT]],
             );
         }
         if ($parsed->tvdbId !== null) {
             $digits = preg_replace('/\D/', '', $parsed->tvdbId) ?? '';
-            $name = $alloc->next();
-            $clauses[] = new SqlFragment("CAST(mt.tvdb_id AS TEXT) = {$name}", [$name => [$digits, SQLITE3_TEXT]]);
+            $clauses[] = self::idOperatorClause(ExternalIdScheme::Tvdb, $digits, $alloc);
         }
         if ($parsed->tmdbId !== null) {
             $digits = preg_replace('/\D/', '', $parsed->tmdbId) ?? '';
-            $name = $alloc->next();
-            $clauses[] = new SqlFragment("CAST(mt.tmdb_id AS TEXT) = {$name}", [$name => [$digits, SQLITE3_TEXT]]);
+            $clauses[] = self::idOperatorClause(ExternalIdScheme::Tmdb, $digits, $alloc);
         }
 
         if ($clauses === []) {
@@ -99,6 +100,27 @@ final class MediaTableSearchCondition
 
         $merged = SqlFragment::merge(' AND ', ...$clauses);
         return new SqlFragment('(' . $merged->sql . ')', $merged->bindings);
+    }
+
+    /**
+     * The test that a title on `mt` has `$digits` as its TVDB or TMDB id, its own or its provider's
+     * as {@see ShownTitleIdentity} reads them. The title's own id compares as text, so `0123` finds
+     * no title, and the provider's as the integer, through its index, only where the digits are
+     * that integer's text.
+     */
+    private static function idOperatorClause(ExternalIdScheme $scheme, string $digits, SqlPlaceholderAllocator $alloc): SqlFragment
+    {
+        $name = $alloc->next();
+        $column = 'mt.' . $scheme->value . '_id';
+        if (preg_match('/^[1-9][0-9]{0,17}$/', $digits) !== 1) {
+            return new SqlFragment("CAST({$column} AS TEXT) = {$name}", [$name => [$digits, SQLITE3_TEXT]]);
+        }
+        $number = $alloc->next();
+
+        return new SqlFragment(
+            "(CAST({$column} AS TEXT) = {$name} OR mt.id IN (" . ShownTitleIdentity::providerTitleIdsSql($scheme, $number) . '))',
+            [$name => [$digits, SQLITE3_TEXT], $number => [(int) $digits, SQLITE3_INTEGER]],
+        );
     }
 
     /**
@@ -175,7 +197,8 @@ final class MediaTableSearchCondition
 
     /**
      * The test that a title on `mt` has $term as its whole TVDB, TMDB or IMDb id, or null when
-     * $term is spelled like none of them. An IMDb id counts with and without its `tt`.
+     * $term is spelled like none of them. An IMDb id counts with and without its `tt`. The title's
+     * id is its own or its provider's, as {@see ShownTitleIdentity} reads them.
      */
     public static function wholeIdFragment(string $term, SqlPlaceholderAllocator $alloc): ?SqlFragment
     {
@@ -185,13 +208,13 @@ final class MediaTableSearchCondition
         if (preg_match('/^[0-9]{1,18}$/', $term) === 1) {
             $number = $alloc->next();
             $bindings[$number] = [(int) $term, SQLITE3_INTEGER];
-            $ors[] = "mt.tvdb_id = {$number}";
-            $ors[] = "mt.tmdb_id = {$number}";
+            $ors[] = ShownTitleIdentity::idMatchSql(ExternalIdScheme::Tvdb, $number);
+            $ors[] = ShownTitleIdentity::idMatchSql(ExternalIdScheme::Tmdb, $number);
         }
         if (preg_match('/^(?:tt)?([0-9]{1,18})$/i', $term, $matches) === 1) {
             $imdb = $alloc->next();
             $bindings[$imdb] = ['tt' . $matches[1], SQLITE3_TEXT];
-            $ors[] = "mt.imdb_id = {$imdb}";
+            $ors[] = ShownTitleIdentity::idMatchSql(ExternalIdScheme::Imdb, $imdb);
         }
 
         return $ors === [] ? null : new SqlFragment('(' . implode(' OR ', $ors) . ')', $bindings);
