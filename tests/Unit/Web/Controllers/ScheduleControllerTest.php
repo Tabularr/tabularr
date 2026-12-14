@@ -385,7 +385,8 @@ final class ScheduleControllerTest extends TestCase
 
         $this->controller()->listPartial(new Request('GET', '/settings/system-schedules/list'));
 
-        self::assertSame([41 => 'Needs a media manager or media server'], $this->listData['skipNotes'] ?? null);
+        self::assertSame([41 => 'Needs a media manager or media server'], $this->listData['needNotes'] ?? null);
+        self::assertSame([], $this->listData['skipNotes'] ?? null, 'The need is said once, from needNotes.');
     }
 
     public function testAddScheduleOffersOnlyTheTasksAScheduleMayRun(): void

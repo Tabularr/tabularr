@@ -90,6 +90,13 @@ $accessNote = static fn(Schedule $s): string => $readOnlyNow && (bool) ($writing
 $skipNotes = is_array($skipNotes ?? null) ? $skipNotes : [];
 $skipNote = static fn(Schedule $s): string => $s->enabled ? Cast::toString($skipNotes[$s->id] ?? '') : '';
 
+// A schedule whose task needs a connection that no usable one serves says what it needs, as
+// ProviderAvailability::unmetSentence() words it, and waits like a skipped one. Its menu offers no
+// Run Now, because a run would only fail with the same need, and it runs on its own once one is added.
+/** @var array<int, string> $needNotes */
+$needNotes = is_array($needNotes ?? null) ? $needNotes : [];
+$needNote = static fn(Schedule $s): string => $s->enabled ? Cast::toString($needNotes[$s->id] ?? '') : '';
+
 // The CSRF token is read client-side from <meta name="csrf-token"> by
 // settings-schedules.js, whose kebab actions POST through htmx.ajax, so the injected
 // $csrfToken is not rendered here.
@@ -106,13 +113,15 @@ require __DIR__ . ($system ? '/../system-schedules/_sections.php' : '/_sections.
  *
  * @return list<array{value: string, label: string, optClass?: string, icon?: string, separator?: bool}>
  */
-$schedComboOptions = static function (Schedule $s, bool $isSystem, bool $cannotRun = false): array {
+$schedComboOptions = static function (Schedule $s, bool $isSystem, bool $cannotRun = false, bool $needsConnection = false): array {
     $toggleLabel = $s->enabled ? 'Disable' : 'Enable';
     $toggleIcon = $s->enabled ? Icon::TransportPause->glyph() : Icon::TransportPlay->glyph();
     $options = [['value' => 'edit', 'label' => 'Edit', 'icon' => Icon::EditItem->classes()]];
     if (!$cannotRun) {
         $options[] = ['value' => 'toggle', 'label' => $toggleLabel, 'icon' => 'fa-solid ' . $toggleIcon];
-        $options[] = ['value' => 'run', 'label' => 'Run Now', 'icon' => Icon::RunTask->classes()];
+        if (!$needsConnection) {
+            $options[] = ['value' => 'run', 'label' => 'Run Now', 'icon' => Icon::RunTask->classes()];
+        }
     }
     if (!$isSystem) {
         $options[] = ['value' => 'delete', 'label' => 'Delete', 'optClass' => 'menu-item--danger', 'icon' => Icon::DeleteItem->classes()];
@@ -127,7 +136,7 @@ $runNotes = ScheduleRunNotes::of($schedules, $scheduleNow, $runMissedOnStartup, 
 $missedNote = static fn(Schedule $s): string => $runNotes[$s->id] ?? '';
 
 /** One table row. The attribute order is pinned: id before name, and interval-value present. */
-$scheduleRow = static function (Schedule $s, bool $isSystem) use ($schedComboOptions, $dateFormatter, $missedNote, $accessNote, $skipNote, $offNote, $taskLabels, $automaticIntervals): void {
+$scheduleRow = static function (Schedule $s, bool $isSystem) use ($schedComboOptions, $dateFormatter, $missedNote, $accessNote, $skipNote, $needNote, $offNote, $taskLabels, $automaticIntervals): void {
     $eligible = array_key_exists($s->id, $automaticIntervals);
     $automatic = $automaticIntervals[$s->id] ?? null;
     // An automatic row describes the interval the resolver derives now. The stored interval
@@ -142,9 +151,10 @@ $scheduleRow = static function (Schedule $s, bool $isSystem) use ($schedComboOpt
     $enabled = $s->enabled && $off === '';
     $access = $accessNote($s);
     $skip = $skipNote($s);
+    $need = $off === '' ? $needNote($s) : '';
     // A row that will not run shows a dash, as a paused row does, because the scheduler skips its
     // due time, and it keeps its On state, because it runs again once the reason goes.
-    $nextRun = $enabled && $access === '' && $skip === ''
+    $nextRun = $enabled && $access === '' && $skip === '' && $need === ''
         ? ($dateFormatter !== null ? $dateFormatter->weekdayDateHtml($s->nextDueAt) : ViewEscape::escape($s->nextDueAt) . ' UTC')
         : '<span class="data-table__none">—</span>';
     $lastRun = $s->lastRunAt !== null
@@ -162,7 +172,7 @@ $scheduleRow = static function (Schedule $s, bool $isSystem) use ($schedComboOpt
         'placeholder'   => '',
         'closeOnSelect' => true,
         'checkmark'     => false,
-        'options'       => $schedComboOptions($s, $isSystem, $off !== ''),
+        'options'       => $schedComboOptions($s, $isSystem, $off !== '', $need !== ''),
     ];
     $comboJson = ViewEscape::jsonAttribute($comboConfig);
 
@@ -192,6 +202,7 @@ $scheduleRow = static function (Schedule $s, bool $isSystem) use ($schedComboOpt
         . ($missed !== '' ? '<span class="sched-missed-note">' . ViewEscape::escape($missed) . '</span>' : '')
         . ($access !== '' ? '<span class="sched-missed-note">' . ViewEscape::escape($access) . '</span>' : '')
         . ($skip !== '' ? '<span class="sched-missed-note">' . ViewEscape::escape($skip) . '</span>' : '')
+        . ($need !== '' ? '<span class="sched-missed-note">' . ViewEscape::escape($need) . '</span>' : '')
         . ($off !== '' ? '<span class="sched-missed-note">' . ViewEscape::escape($off) . '</span>' : '')
         . ($stayedOff !== '' ? '<span class="sched-missed-note">' . ViewEscape::escape($stayedOff) . '</span>' : '')
         . '</td>';
