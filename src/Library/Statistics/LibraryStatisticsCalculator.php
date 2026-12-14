@@ -470,7 +470,7 @@ final class LibraryStatisticsCalculator
      *     title_stats: array<string, list<array{label: string, value: string, count: int}>>,
      *     media_server_coverage: array<string, array{total: int, linked: int}>,
      *     media_manager_coverage: array<string, array{kind: string, total: int, linked: int}>,
-     *     metadata_provider_coverage: array<string, array{kinds: list<string>, total: int, linked: int}>
+     *     metadata_provider_coverage: array<string, array<string, array{total: int, linked: int}>>
      * }
      */
     private function queryTitleAggregates(string $libCond, array $params): array
@@ -631,25 +631,24 @@ final class LibraryStatisticsCalculator
             $mediaManagerCoverage[$type] = ['kind' => $kind] + $byKind[$kind];
         }
 
-        // A metadata provider covers the titles of every kind it holds records of, so TMDB and
-        // TheTVDB each count the movies and the series of the scope and no album. It joins only
-        // while a connection of it is in use, as a media manager does, and only when the scope
-        // holds a title of a kind it covers, so a music library gets no provider row.
+        // A metadata provider is counted for each kind it holds records of that the scope holds,
+        // movies and series for TMDB and TheTVDB and never albums, so a music library gets no
+        // provider entry. Which of those kinds Explore Library shows is the Movie Matching and
+        // Series Matching settings' choice, made when the panel draws, so saving either setting
+        // changes the rows without counting again. A provider joins only while a connection of
+        // it is in use, as a media manager does.
         $metadataProviderCoverage = [];
         foreach (MetadataProviderColumnGroups::types() as $type) {
             if (!in_array($type, $typesInUse, true)) {
                 continue;
             }
-            $coverage = ['kinds' => [], 'total' => 0, 'linked' => 0];
+            $coverage = [];
             foreach (MetadataProviderColumnGroups::titleKinds($type) as $kind) {
-                if (!isset($byKind[$kind])) {
-                    continue;
+                if (isset($byKind[$kind])) {
+                    $coverage[$kind] = ['total' => $byKind[$kind]['total'], 'linked' => $providerLinked[$type][$kind] ?? 0];
                 }
-                $coverage['kinds'][] = $kind;
-                $coverage['total'] += $byKind[$kind]['total'];
-                $coverage['linked'] += $providerLinked[$type][$kind] ?? 0;
             }
-            if ($coverage['kinds'] !== []) {
+            if ($coverage !== []) {
                 $metadataProviderCoverage[$type] = $coverage;
             }
         }

@@ -400,23 +400,22 @@ final class LibraryStatisticsServiceAggregationTest extends TestCase
     }
 
     /**
-     * A metadata provider's coverage sums as the others do and joins the kinds each library
-     * reports, so TMDB over a Movies and a Series library covers both kinds and its link of
-     * every library lists the movies and the series it has not matched.
+     * A metadata provider's coverage sums each kind across the libraries, so TMDB over a Movies
+     * and a Series library holds both kinds and the panel picks those the settings name.
      */
-    public function testAProvidersKindsJoinAcrossLibraries(): void
+    public function testAProvidersKindsSumAcrossLibraries(): void
     {
         $stats = $this->aggregateOf(
-            ['metadata_provider_coverage' => ['themoviedb' => ['kinds' => ['movie'], 'total' => 10, 'linked' => 8]]],
+            ['metadata_provider_coverage' => ['themoviedb' => ['movie' => ['total' => 10, 'linked' => 8]]]],
             ['metadata_provider_coverage' => [
-                'themoviedb' => ['kinds' => ['series'], 'total' => 6, 'linked' => 5],
-                'thetvdb'    => ['kinds' => ['series'], 'total' => 6, 'linked' => 6],
+                'themoviedb' => ['movie' => ['total' => 2, 'linked' => 2], 'series' => ['total' => 6, 'linked' => 5]],
+                'thetvdb'    => ['series' => ['total' => 6, 'linked' => 6]],
             ]],
         );
 
         self::assertSame([
-            'themoviedb' => ['kinds' => ['movie', 'series'], 'total' => 16, 'linked' => 13],
-            'thetvdb'    => ['kinds' => ['series'], 'total' => 6, 'linked' => 6],
+            'themoviedb' => ['movie' => ['total' => 12, 'linked' => 10], 'series' => ['total' => 6, 'linked' => 5]],
+            'thetvdb'    => ['series' => ['total' => 6, 'linked' => 6]],
         ], $stats['metadata_provider_coverage']);
     }
 

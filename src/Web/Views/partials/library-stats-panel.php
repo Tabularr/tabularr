@@ -21,6 +21,7 @@ use App\Web\Presenters\LibraryBandSets;
 use App\Web\Presenters\LibraryGrowth;
 use App\Web\Presenters\LibraryStatsFilterLinks;
 use App\Web\Presenters\LineParts;
+use App\Web\Presenters\MetadataProviderSourceRows;
 use App\Web\Presenters\PosterInitials;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\StateDot;
@@ -57,6 +58,8 @@ use App\Web\Templating\AssetVersionStamp;
  * @param string $headerBackground `fanart`, `banner` or `none`, the detail panel's setting.
  * @param string $recentHref The table filtered to the titles added in the last 30 days, or ''.
  * @param array<int, string> $libraryNames Every library's name by its id, for All Libraries.
+ * @param array<string, list<string>> $provider_required_kinds The title kinds each metadata provider
+ *                             type is required for, which its Sources row counts.
  */
 
 $libraryId = Cast::toPositiveIntOrNull($libraryId ?? null);
@@ -95,7 +98,7 @@ $subtitleCoveragePct = Cast::toInt($stats['subtitle_coverage_pct'] ?? 0);
 $missingMediaManagerTitleCount = Cast::toInt($stats['missing_media_manager_title_count'] ?? 0);
 $mediaServerCoverage = is_array($stats['media_server_coverage'] ?? null) ? $stats['media_server_coverage'] : [];
 $mediaManagerCoverage = is_array($stats['media_manager_coverage'] ?? null) ? $stats['media_manager_coverage'] : [];
-$metadataProviderCoverage = is_array($stats['metadata_provider_coverage'] ?? null) ? $stats['metadata_provider_coverage'] : [];
+$metadataProviderCoverage = $stats['metadata_provider_coverage'] ?? null;
 $titleStats = is_array($stats['title_stats'] ?? null) ? $stats['title_stats'] : [];
 $trackStats = is_array($stats['track_stats'] ?? null) ? $stats['track_stats'] : [];
 $categoryStats = is_array($stats['category_stats'] ?? null) ? $stats['category_stats'] : [];
@@ -109,6 +112,18 @@ $categoryStats = is_array($stats['category_stats'] ?? null) ? $stats['category_s
 $enabledProviderServices = is_array($enabled_provider_services ?? null)
     ? array_values(array_filter($enabled_provider_services, 'is_string'))
     : [];
+/**
+ * The `media_titles.kind` values each metadata provider type is required for under the Movie
+ * Matching and Series Matching settings, which choose the kinds a provider's Sources row counts.
+ *
+ * @var array<string, list<string>> $providerRequiredKinds
+ */
+$providerRequiredKinds = [];
+foreach (is_array($provider_required_kinds ?? null) ? $provider_required_kinds : [] as $providerType => $requiredKinds) {
+    if (is_string($providerType) && is_array($requiredKinds)) {
+        $providerRequiredKinds[$providerType] = array_values(array_filter($requiredKinds, 'is_string'));
+    }
+}
 
 // The header's artwork: the first title of the pool that has any, which is shuffled on every
 // render, so each visit opens on a different title. TitleBackdrop orders each title's images
@@ -287,24 +302,17 @@ foreach ($mediaServerCoverage as $serviceKey => $serviceCoverage) {
         'noun' => ['title not linked', 'titles not linked'],
     ];
 }
-// A metadata provider joins while a connection of it is in use and the library holds a title
-// of a kind it covers, so a music library gets no provider row. Its share is of the movies and
-// the series it covers, and its link lists those it has not matched. A provider Tabularr cannot
-// ask, such as one with no API key, gets no row either, because the media table says it is not
-// connected and its link would list no title.
+// A metadata provider's row counts the kinds the Movie Matching and Series Matching settings
+// require it for, as Metadata Matches asks about them, and lists those it has not matched. A
+// provider Tabularr cannot ask gets no row. MetadataProviderSourceRows says why.
 $providerRows = [];
-foreach ($metadataProviderCoverage as $providerType => $providerCoverage) {
-    if (!is_array($providerCoverage) || Cast::toInt($providerCoverage['total'] ?? 0) <= 0
-        || !in_array((string) $providerType, $enabledProviderServices, true)) {
-        continue;
-    }
-    $providerKinds = Cast::toNonEmptyStringList($providerCoverage['kinds'] ?? []);
-    $onlyKind = count($providerKinds) === 1 ? MediaKind::fromTitleKind($providerKinds[0]) : null;
+foreach (MetadataProviderSourceRows::rows($metadataProviderCoverage, $providerRequiredKinds, $enabledProviderServices) as $providerRow) {
+    $onlyKind = count($providerRow['kinds']) === 1 ? MediaKind::fromTitleKind($providerRow['kinds'][0]) : null;
     $providerRows[] = [
-        'group' => 'Metadata Providers', 'label' => MetadataProviderColumnGroups::typeLabel((string) $providerType),
-        'color' => MetadataProviderColumnGroups::logo((string) $providerType), 'complete' => 'Every one matched',
-        'total' => Cast::toInt($providerCoverage['total'] ?? 0), 'linked' => Cast::toInt($providerCoverage['linked'] ?? 0),
-        'rules' => LibraryStatsFilterLinks::coverageRules(MetadataProviderColumnGroups::groupKey((string) $providerType, 'title'), false, $providerKinds),
+        'group' => 'Metadata Providers', 'label' => MetadataProviderColumnGroups::typeLabel($providerRow['type']),
+        'color' => MetadataProviderColumnGroups::logo($providerRow['type']), 'complete' => 'Every one matched',
+        'total' => $providerRow['total'], 'linked' => $providerRow['linked'],
+        'rules' => LibraryStatsFilterLinks::coverageRules(MetadataProviderColumnGroups::groupKey($providerRow['type'], 'title'), false, $providerRow['kinds']),
         'noun' => $onlyKind === null
             ? ['title not matched', 'titles not matched']
             : [strtolower($onlyKind->titleLabel()) . ' not matched', strtolower($onlyKind->titlePluralLabel()) . ' not matched'],

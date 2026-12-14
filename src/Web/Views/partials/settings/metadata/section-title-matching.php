@@ -79,7 +79,7 @@ $requiredChoice = static function (string $name, string $label, string $noun) us
             <div class="settings-row-key">
                 <strong>Movie Matching</strong>
                 <span class="settings-row-desc">
-                    The <?= AppLink::html(AppDestination::ReviewMatches) ?> page asks you about a movie that has no ID on the provider chosen here, or on either provider when Both is chosen, and a saved change shows there at once.
+                    The <?= AppLink::html(AppDestination::ReviewMatches) ?> page asks you about a movie that has no ID on the provider chosen here, or on either provider when Both is chosen. The Sources section of Explore Library counts the movies each of those providers has not matched, and a saved change shows in both at once.
                 </span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
@@ -90,7 +90,7 @@ $requiredChoice = static function (string $name, string $label, string $noun) us
             <div class="settings-row-key">
                 <strong>Series Matching</strong>
                 <span class="settings-row-desc">
-                    The <?= AppLink::html(AppDestination::ReviewMatches) ?> page asks you about a series that has no ID on the provider chosen here, or on either provider when Both is chosen, and a saved change shows there at once.
+                    The <?= AppLink::html(AppDestination::ReviewMatches) ?> page asks you about a series that has no ID on the provider chosen here, or on either provider when Both is chosen. The Sources section of Explore Library counts the series each of those providers has not matched, and a saved change shows in both at once.
                 </span>
             </div>
             <div class="settings-row-value settings-row-value--stack">

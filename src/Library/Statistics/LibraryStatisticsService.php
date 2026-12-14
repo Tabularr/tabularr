@@ -234,7 +234,7 @@ class LibraryStatisticsService
         $mediaServerCoverage = [];
         /** @var array<string, array<string, mixed>> $mediaManagerCoverage */
         $mediaManagerCoverage = [];
-        /** @var array<string, array<string, mixed>> $metadataProviderCoverage */
+        /** @var array<string, array<string, array<string, mixed>>> $metadataProviderCoverage */
         $metadataProviderCoverage = [];
         $titlesWithSubs = 0;
         $categoryStats = [];
@@ -287,7 +287,7 @@ class LibraryStatisticsService
             // view from growing an all-zero Sonarr row.
             $this->mergeCoverage($mediaServerCoverage, $s['media_server_coverage'] ?? null);
             $this->mergeCoverage($mediaManagerCoverage, $s['media_manager_coverage'] ?? null);
-            $this->mergeCoverage($metadataProviderCoverage, $s['metadata_provider_coverage'] ?? null);
+            $this->mergeProviderCoverage($metadataProviderCoverage, $s['metadata_provider_coverage'] ?? null);
 
             $libTitleStats = is_array($s['title_stats'] ?? null) ? $s['title_stats'] : [];
             foreach (self::TITLE_LIST_KEYS as $listKey) {
@@ -497,10 +497,8 @@ class LibraryStatisticsService
 
     /**
      * Accumulates one library's `{service|type: {total, linked, …}}` coverage map into the
-     * running all-libraries map, summing `total` and `linked`, joining a list such as a
-     * metadata provider's `kinds`, because a provider covers the movies of one library and
-     * the series of another, and carrying any other key such as `kind` through from the first
-     * library that reports the entry.
+     * running all-libraries map, summing `total` and `linked` and carrying any other key
+     * such as `kind` through from the first library that reports the entry.
      *
      * `$source` comes out of a cached payload, so it is `mixed` until proven otherwise. A
      * blob written before these keys existed contributes nothing, and the panel falls back
@@ -529,14 +527,32 @@ class LibraryStatisticsService
                     $merged[$field] = $value;
                 }
             }
-            foreach ($entry as $field => $value) {
-                if (is_string($field) && is_array($value) && array_is_list($value)) {
-                    $merged[$field] = array_values(array_unique([...(is_array($merged[$field] ?? null) ? $merged[$field] : []), ...$value], SORT_REGULAR));
-                }
-            }
             $merged['total'] = Cast::toInt($existing['total'] ?? 0) + Cast::toInt($entry['total'] ?? 0);
             $merged['linked'] = Cast::toInt($existing['linked'] ?? 0) + Cast::toInt($entry['linked'] ?? 0);
             $target[$key] = $merged;
+        }
+    }
+
+    /**
+     * Accumulates one library's `{type: {kind: {total, linked}}}` metadata provider coverage into
+     * the running all-libraries map, summing each kind of each provider type, so TMDB over a
+     * Movies and a Series library holds both kinds and the panel picks those the settings name.
+     *
+     * @param array<string, array<string, array<string, mixed>>> $target modified in place
+     */
+    private function mergeProviderCoverage(array &$target, mixed $source): void
+    {
+        if (!is_array($source)) {
+            return;
+        }
+
+        foreach ($source as $type => $byKind) {
+            if (!is_string($type)) {
+                continue;
+            }
+            $merged = $target[$type] ?? [];
+            $this->mergeCoverage($merged, $byKind);
+            $target[$type] = $merged;
         }
     }
 

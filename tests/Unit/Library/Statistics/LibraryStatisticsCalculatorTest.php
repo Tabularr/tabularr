@@ -1134,16 +1134,18 @@ final class LibraryStatisticsCalculatorTest extends TestCase
     }
 
     /**
-     * Each metadata provider in use counts the movies and the series of the scope it matched, a
-     * row whose fetch answered, so TheTVDB's row that never answered leaves its series unmatched.
+     * Each metadata provider in use counts, by kind, the movies and the series of the scope it
+     * matched, a row whose fetch answered, so TheTVDB's row that never answered leaves its series
+     * unmatched. The counts are kept by kind because the Movie Matching and Series Matching
+     * settings choose the kinds a row shows when the panel draws.
      */
-    public function testAMetadataProviderCountsTheMoviesAndSeriesItMatched(): void
+    public function testAMetadataProviderCountsTheMoviesAndSeriesItMatchedByKind(): void
     {
         $lib = $this->seedProviderLibrary();
 
         self::assertSame([
-            'thetvdb'    => ['kinds' => ['movie', 'series'], 'total' => 3, 'linked' => 1],
-            'themoviedb' => ['kinds' => ['movie', 'series'], 'total' => 3, 'linked' => 2],
+            'thetvdb'    => ['movie' => ['total' => 2, 'linked' => 1], 'series' => ['total' => 1, 'linked' => 0]],
+            'themoviedb' => ['movie' => ['total' => 2, 'linked' => 1], 'series' => ['total' => 1, 'linked' => 1]],
         ], $this->providerCoverage($lib));
     }
 
@@ -1170,13 +1172,14 @@ final class LibraryStatisticsCalculatorTest extends TestCase
         self::assertSame([], $this->providerCoverage($music));
 
         $all = $this->providerCoverage(null);
-        self::assertSame(3, $all['themoviedb']['total'] ?? null, 'Every library together still leaves the album out.');
+        self::assertSame(['movie', 'series'], array_keys($all['themoviedb'] ?? []), 'Every library together still leaves the album out.');
     }
 
     /**
      * The link of a provider row, compiled by the media table's own filter, lists exactly the
-     * titles the row counts as not matched, in one library and in every library together where
-     * an album sits beside the movies and the series.
+     * titles the row counts as not matched, for each set of kinds the two matching settings can
+     * require, in one library and in every library together where an album sits beside the
+     * movies and the series.
      */
     public function testAProviderRowsLinkListsTheTitlesItCountsAsNotMatched(): void
     {
@@ -1186,11 +1189,14 @@ final class LibraryStatisticsCalculatorTest extends TestCase
         $this->db->exec("UPDATE media_titles SET kind = 'album' WHERE id = {$album['title']}");
 
         foreach ([$lib, null] as $scope) {
-            foreach ($this->providerCoverage($scope) as $type => $coverage) {
-                $rules = LibraryStatsFilterLinks::coverageRules($type . '_title', false, $coverage['kinds']);
-                $notMatched = $this->titlesMatching($rules, $scope);
-                self::assertCount($coverage['total'] - $coverage['linked'], $notMatched, $type . ' in ' . ($scope === null ? 'every library' : 'one library'));
-                self::assertNotContains($album['title'], $notMatched);
+            foreach ($this->providerCoverage($scope) as $type => $byKind) {
+                foreach ([['movie'], ['series'], ['movie', 'series']] as $kinds) {
+                    $rules = LibraryStatsFilterLinks::coverageRules($type . '_title', false, $kinds);
+                    $notMatched = $this->titlesMatching($rules, $scope);
+                    $counted = array_sum(array_map(static fn(string $kind): int => $byKind[$kind]['total'] - $byKind[$kind]['linked'], $kinds));
+                    self::assertCount($counted, $notMatched, $type . ' for ' . implode(' and ', $kinds) . ' in ' . ($scope === null ? 'every library' : 'one library'));
+                    self::assertNotContains($album['title'], $notMatched);
+                }
             }
         }
     }
@@ -1228,10 +1234,10 @@ final class LibraryStatisticsCalculatorTest extends TestCase
     }
 
     /**
-     * The payload's provider coverage, computed now, each entry asserted to be the three
+     * The payload's provider coverage, computed now, each kind's entry asserted to be the two
      * values an entry holds.
      *
-     * @return array<string, array{kinds: list<string>, total: int, linked: int}>
+     * @return array<string, array<string, array{total: int, linked: int}>>
      *
      * @phpstan-impure
      */
@@ -1240,14 +1246,13 @@ final class LibraryStatisticsCalculatorTest extends TestCase
         $coverage = $this->calculator->computeStats($libraryId)['metadata_provider_coverage'];
         self::assertIsArray($coverage);
         $typed = [];
-        foreach ($coverage as $type => $entry) {
-            self::assertIsArray($entry);
-            self::assertSame(['kinds', 'total', 'linked'], array_keys($entry));
-            $typed[(string) $type] = [
-                'kinds'  => Cast::toNonEmptyStringList($entry['kinds']),
-                'total'  => Cast::toInt($entry['total']),
-                'linked' => Cast::toInt($entry['linked']),
-            ];
+        foreach ($coverage as $type => $byKind) {
+            self::assertIsArray($byKind);
+            foreach ($byKind as $kind => $entry) {
+                self::assertIsArray($entry);
+                self::assertSame(['total', 'linked'], array_keys($entry));
+                $typed[(string) $type][(string) $kind] = ['total' => Cast::toInt($entry['total']), 'linked' => Cast::toInt($entry['linked'])];
+            }
         }
 
         return $typed;
