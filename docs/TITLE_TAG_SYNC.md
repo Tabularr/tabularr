@@ -153,6 +153,7 @@ adds to the owed operation.
 | A person removes the tag from one album in a media server, while another album of the artist carries it | That album loses it here unless another owner holds it on that album, and Lidarr keeps it on the artist. |
 | A person removes the tag from the artist in Lidarr, while a media server holds it on an album | The pull forgets the artist, the albums keep the tag through the media servers, and Lidarr's push gives it back to the artist, as a removal in one app does while another holds the tag. |
 | A tag linked to Lidarr and to no media server that pulls it | Every album of the artist carries it, because Lidarr tags artists. |
+| A person turns off the connection of a media server that holds the albums apart | The albums keep the tags they have, and nothing is queued, because the memory stays until the connection is on again. Only an album of an artist whose tag is Lidarr's own gets the tag from Lidarr while that connection is the one that has it. |
 | A person unlinks the tag's last media server link that pulls it | The pull forgets the artist, every album of the artist gets the tag from Lidarr, as a tag linked only to Lidarr does, and Lidarr keeps it on the artist. |
 
 ## Connection settings

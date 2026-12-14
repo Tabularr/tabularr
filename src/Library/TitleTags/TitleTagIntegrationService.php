@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
@@ -950,7 +951,8 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
                 return $split;
             }
             // A remembered artist's album takes the tag only when the tag is Lidarr's own and no
-            // media server link that pulls the tag has the album, so nothing else decides for it.
+            // media server link that pulls the tag has the album on a connection in use, so
+            // nothing else decides for it.
             $splitArtist = "
                 AND NOT EXISTS (
                     SELECT 1 FROM tag_mapping_split_artists split
@@ -958,7 +960,8 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
                        AND (split.from_lidarr = 0 OR EXISTS (
                             SELECT 1 FROM mediaserver_titles served
                              CROSS JOIN tag_mappings server ON server.connection_id = served.connection_id AND server.tag_id = l.tag_id
-                             WHERE served.media_title_id = s.media_title_id AND " . self::pullingMediaServerLinkSql('server') . ')))';
+                             WHERE served.media_title_id = s.media_title_id AND " . ConnectionInUseSql::predicate('served.connection_id') . '
+                               AND ' . self::pullingMediaServerLinkSql('server') . ')))';
         }
         /* sql-identifier: the satellite, its column, the scope join and the split artist test are literals chosen above */
         $matched = $this->runner->execute(
@@ -1156,7 +1159,10 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
 
     /**
      * Matches when the link under `$alias` is an enabled link of Plex, Jellyfin, or Emby that
-     * pulls its tag, which is a link that holds the tag album by album.
+     * pulls its tag, which is a link that holds the tag album by album. A link of a connection that
+     * is turned off still counts, so the artists it holds apart stay as they are until the
+     * connection is turned on again, rather than taking Lidarr's tag on every album and queueing
+     * its adds for the connection.
      *
      * @param literal-string $alias the caller's alias of `tag_mappings`
      */

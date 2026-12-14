@@ -295,6 +295,53 @@ final class LidarrAlbumTagsStayOnTheirAlbumTest extends TitleTagStorageTest
         }
     }
 
+    /**
+     * A media server connection that is turned off keeps the albums it holds apart as they are, so
+     * Lidarr's tag reaches no other album while it is off, nothing is queued for it, and nothing
+     * changes when it is turned on again. Forgetting the artist would give every album the tag and
+     * queue adds that the media server would take once it is on.
+     */
+    public function testAMediaServerTurnedOffKeepsTheAlbumsApart(): void
+    {
+        $this->plexLabels(100, ['Road Trip']);
+        $this->lidarrTags('5', [7]);
+        $this->sync();
+
+        foreach (['turned off' => 0, 'turned on again' => 1] as $state => $enabled) {
+            $this->exec("UPDATE connections SET enabled = {$enabled} WHERE id = 3");
+            $this->sync();
+
+            self::assertSame(['100 Road Trip mapping:20'], $this->carried(), "Plex {$state}.");
+            self::assertSame([], $this->owed(), "Plex {$state}: nothing is queued.");
+            self::assertSame(['10 5'], $this->splitArtists(), "Plex {$state}.");
+        }
+    }
+
+    /**
+     * A tag added in Lidarr reaches the albums of a media server connection that is turned off, and
+     * those albums keep it through the other owners once it is on again.
+     */
+    public function testATagAddedInLidarrReachesTheAlbumsOfAMediaServerTurnedOff(): void
+    {
+        $this->lidarrTags('6', [7]);
+        $this->sync();
+        $this->plexReceived(110);
+        $this->plexReceived(111);
+        $this->sync();
+        self::assertSame(['10 6'], $this->splitArtists());
+
+        $this->exec('UPDATE connections SET enabled = 0 WHERE id = 3');
+        $this->sync();
+
+        self::assertSame([
+            '110 Road Trip mapping:10',
+            '110 Road Trip mapping:20',
+            '111 Road Trip mapping:10',
+            '111 Road Trip mapping:20',
+        ], $this->carried(), 'The tag is Lidarr\'s own, and no media server in use holds the albums apart.');
+        self::assertSame([], $this->owed());
+    }
+
     /** Unlinking the Lidarr tag forgets its artists with it. */
     public function testDeletingALinkForgetsItsArtists(): void
     {
