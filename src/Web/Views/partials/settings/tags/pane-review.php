@@ -10,6 +10,7 @@ use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\TagRemoteName;
 use App\Web\Presenters\TitleTagChip;
 use App\Web\Presenters\ViewEscape;
+use App\Web\Query\TagPageSummary;
 use App\Web\Query\TagViewPage;
 use App\Web\Query\TagViewRemoteRow;
 
@@ -33,11 +34,16 @@ use App\Web\Query\TagViewRemoteRow;
  * @param string $activeSort
  * @param string $activeDir
  * @param bool $sortChanged
+ * @param TagPageSummary|null $summary the page's counts, which name the connection chosen
  */
 
 /** @var TagViewPage<TagViewRemoteRow> $rows */
 $search = is_string($q ?? null) ? $q : '';
 $everyApp = !is_array($query ?? null) || ($query['app'] ?? '') === '';
+// The connection the switch chooses, which the empty list names once its last row is gone.
+$chosenApp = !$everyApp && is_array($query ?? null) && ($summary ?? null) instanceof TagPageSummary
+    ? $summary->connection(is_numeric($query['app'] ?? null) ? (int) $query['app'] : 0)
+    : null;
 require __DIR__ . '/_pane-sort.php';
 /** @var callable(string, string, string, string=): string $sortHeader */
 
@@ -97,7 +103,8 @@ $headHtml = $sortHeader('New connection tag', 'remote', 'asc', 'data-table__fit'
 <?php endif; ?>
 <div class="ttag-table-wrap" data-table-scroll>
     <?php if ($rows->rows === [] && $rows->failures === []): ?>
-        <p class="data-table-caption"><?= ViewEscape::escape($search !== '' ? 'No new connection tag matches the search.' : 'No connection tag waits for review.') ?></p>
+        <p class="data-table-caption"><?= $search !== '' ? ViewEscape::escape('No new connection tag matches the search.')
+            : ($chosenApp !== null ? 'No tag of ' . ViewEscape::name($chosenApp->name) . ' waits for review.' : ViewEscape::escape('No connection tag waits for review.')) ?></p>
     <?php else: ?>
         <div class="data-table-stack"><table class="data-table data-table--share data-table--lg data-table--inset data-table--stack ttag-list">
             <thead>
