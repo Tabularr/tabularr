@@ -70,6 +70,9 @@ use Tests\Support\Tasks\TaskKeys;
  */
 final class SyncTitleTagsSystemTaskTest extends TestCase
 {
+    /** @var list<string> The types of the usable connections, which decide whether the run asks any app. */
+    private array $usableTypes = ['sonarr'];
+
     private const string NOW = '2026-01-01 00:00:00';
 
     private const int EXTRA_TITLES = 12;
@@ -249,6 +252,10 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             $resultHandler,
             deadline: $this->deadline,
             reach: $reach,
+            providerAvailability: \Tests\Support\StubConnectionRegistry::ofCallback(fn(): array => array_map(
+                static fn(string $type): \App\Connections\Registry\Connection => \Tests\Support\StubConnectionRegistry::connection($type),
+                $this->usableTypes,
+            ))->providers(),
         );
     }
 
@@ -542,6 +549,25 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     }
 
     /** A disabled connection still leaves the global queued push visible in the result. */
+    /**
+     * With only TMDB and TheTVDB, the run applies the Auto Tagging rules and asks no app: the
+     * steps that would are skipped with what they need, and the run says nothing about tag
+     * mappings or connections.
+     */
+    public function testWithNoMediaManagerOrServerTheRunAppliesTheRulesAlone(): void
+    {
+        $this->usableTypes = ['tmdb', 'tvdb'];
+
+        $executed = $this->task->execute($this->context(), $this->reporter());
+
+        self::assertTrue($executed->isSuccess(), $executed->getMessage());
+        self::assertSame([], $this->gateway->reads);
+        self::assertStringNotContainsString('tag mapping', $executed->getMessage());
+        $summary = $executed->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $summary);
+        self::assertSame('Title tag sync completed.', $summary->terminalMessage());
+    }
+
     public function testARunScopedToADisabledConnectionSaysWhyNothingSynced(): void
     {
         self::assertTrue($this->db->exec('UPDATE connections SET enabled = 0 WHERE id = 1'));

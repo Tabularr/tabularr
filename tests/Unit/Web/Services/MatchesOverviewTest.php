@@ -106,7 +106,7 @@ final class MatchesOverviewTest extends TestCase
         $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));
         $wrong->method('servers')->willReturn(Result::successWithArray([]));
         $wrong->method('counts')->willReturn(Result::successWithArray([]));
-        $figures = static fn(StubConnectionRegistry $connections): bool => (new MatchesOverview(self::titlesWithNothingWaiting(), $orders, $wrong, self::noCompare(), new ResultHandler(self::createStub(LoggerInterface::class)), $connections, new MediaServerShowOrdersRegistry(['plex' => self::createStub(MediaServerShowOrders::class)])))->figures()->getValue()->plexConnected;
+        $figures = static fn(StubConnectionRegistry $connections): bool => (new MatchesOverview(self::titlesWithNothingWaiting(), $orders, $wrong, self::noCompare(), new ResultHandler(self::createStub(LoggerInterface::class)), $connections, new MediaServerShowOrdersRegistry(['plex' => self::createStub(MediaServerShowOrders::class)]), $connections->providers()))->figures()->getValue()->plexConnected;
 
         self::assertTrue($figures(StubConnectionRegistry::of([StubConnectionRegistry::connection('plex'), StubConnectionRegistry::connection('jellyfin')])));
         self::assertFalse($figures(StubConnectionRegistry::of([StubConnectionRegistry::connection('jellyfin')])), 'Jellyfin alone is no Plex.');
@@ -261,7 +261,9 @@ final class MatchesOverviewTest extends TestCase
     {
         $compare ??= self::noCompare();
 
-        return new MatchesOverview($titles, $orders, $wrong, $compare, new ResultHandler(self::createStub(LoggerInterface::class)), $connections ?? StubConnectionRegistry::empty(), new MediaServerShowOrdersRegistry([]));
+        $connections ??= StubConnectionRegistry::empty();
+
+        return new MatchesOverview($titles, $orders, $wrong, $compare, new ResultHandler(self::createStub(LoggerInterface::class)), $connections, new MediaServerShowOrdersRegistry([]), new \App\Config\Registry\ProviderAvailability($connections));
     }
 
     private static function noCompare(): CompareProviders

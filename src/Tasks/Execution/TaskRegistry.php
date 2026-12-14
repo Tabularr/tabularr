@@ -1315,6 +1315,10 @@ class TaskRegistry implements TaskLabels
             writesFiles: false,
             schedulable: Schedulable::Yes,
             conflictsWith: self::scanFamilyKeys($definitions),
+            // With no media manager or media server there is nothing to ask, so its schedule
+            // says so on System Schedules and runs nothing until one is added.
+            requiredConnections: [ConnectionRole::MediaManager, ConnectionRole::MediaServer],
+            anyRequiredConnection: true,
         );
 
         $definitions[] = new TaskDefinition(

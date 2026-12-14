@@ -1649,6 +1649,13 @@ services:
             - phpstan.rules.rule
 
     -
+        # No string in App\ or in a view template says by hand what connection a piece of work
+        # needs, outside ConnectionNeed. See CODING_STANDARDS.md "Work that needs a connection".
+        class: Tests\PHPStan\Rules\ConnectionNeedMustUseAuthorityRule
+        tags:
+            - phpstan.rules.rule
+
+    -
         # No noun chosen by a count outside CountFormatter in src/, whether the two forms are
         # literals or the caller's. See CODING_STANDARDS.md "Displaying counts".
         class: Tests\PHPStan\Rules\CountNounMustUseFormatterRule

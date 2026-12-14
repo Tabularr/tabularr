@@ -37,9 +37,14 @@ use App\Web\Setup\SetupStep;
  * suggestion is an unsaved change until the save creates it. Suggestions start checked on a
  * first run only, so a setup opened again loads with nothing to save.
  *
+ * With no media manager or media server, no app has folders to suggest, so Add Library leads
+ * the step and the list below it shows only the libraries already there.
+ *
  * @var SetupStep $step
  * @var bool $firstRun
+ * @var string $appsNeeded What the work of an app needs while no media manager or media server is connected, or ''
  */
+$appsNeeded ??= '';
 $suggestionsUrl = '/setup/libraries/suggestions' . ($firstRun ? '?' . SetupStep::FIRST_RUN_QUERY . '=' . SetupStep::FIRST_RUN_VALUE : '');
 ?>
 <form class="setup-stack" data-setup-form data-save-url="/setup/libraries/create" data-setup-baseline="" data-suggestions-url="<?= ViewEscape::escape($suggestionsUrl) ?>">
@@ -50,17 +55,25 @@ $suggestionsUrl = '/setup/libraries/suggestions' . ($firstRun ? '?' . SetupStep:
             <p id="setup-libraries-lead"><?= $step->stepLeadHtml() ?></p>
         </div>
     </div>
+    <?php if ($appsNeeded !== ''): ?>
+        <div class="setup-add-more">
+            <button type="button" class="btn btn--secondary" data-action="setup.add-library" aria-haspopup="dialog" aria-controls="setup-library-modal"><?= Icon::AddItem->html() ?> Add Library</button>
+            <span>Choose a folder that holds movies, series, or music. A library can be renamed or split later.</span>
+        </div>
+    <?php endif; ?>
     <div class="setup-libs" id="setup-libraries-list" hx-get="<?= ViewEscape::escape($suggestionsUrl) ?>" hx-trigger="load" hx-swap="outerHTML">
-        <?= EmptyState::loading('Asking your apps for their folders…') ?>
+        <?= EmptyState::loading($appsNeeded === '' ? 'Asking your apps for their folders…' : 'Reading your libraries…') ?>
     </div>
     <section class="setup-section" data-setup-added hidden>
         <h3 class="setup-section__title">Added by You</h3>
         <div class="setup-libs__list" data-setup-added-list></div>
     </section>
-    <div class="setup-add-more">
-        <button type="button" class="btn btn--ghost" data-action="setup.add-library" aria-haspopup="dialog" aria-controls="setup-library-modal"><?= Icon::AddItem->html() ?> Add Library</button>
-        <span>A folder that no app reported. A library can be renamed or split later.</span>
-    </div>
+    <?php if ($appsNeeded === ''): ?>
+        <div class="setup-add-more">
+            <button type="button" class="btn btn--ghost" data-action="setup.add-library" aria-haspopup="dialog" aria-controls="setup-library-modal"><?= Icon::AddItem->html() ?> Add Library</button>
+            <span>A folder that no app reported. A library can be renamed or split later.</span>
+        </div>
+    <?php endif; ?>
     <?php include __DIR__ . '/later.php'; ?>
 </form>
 <?php

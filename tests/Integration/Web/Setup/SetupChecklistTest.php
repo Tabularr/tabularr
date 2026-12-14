@@ -54,7 +54,8 @@ final class SetupChecklistTest extends SettingsControllerFixture
         self::assertLine($lines['Libraries'], SetupMark::Todo, 'None added', 'Each library is a set of folders Tabularr scans');
         self::assertLine($lines['Sign-In'], SetupMark::Todo, 'Off, Local Network Only', 'No password set, so anyone who can reach Tabularr opens it');
         self::assertLine($lines['Changes to Files'], SetupMark::Done, 'Read Only', 'Tasks Outside Libraries Refused');
-        self::assertLine($lines['Library Scan'], SetupMark::Done, 'Daily at 02:00', 'Folder watching off, Get Recent Changes from Managers and Servers every 15 minutes');
+        // With no media manager or media server, Get Recent Changes from Managers and Servers has nothing to ask, so the line leaves it out.
+        self::assertLine($lines['Library Scan'], SetupMark::Done, 'Daily at 02:00', 'Folder watching off');
         self::assertLine($lines['Triggers'], SetupMark::Done, 'None needed', 'Sonarr, Radarr, and Lidarr call a trigger, and none is connected and on');
         self::assertLine($lines['Backups and Updates'], SetupMark::Done, 'Backups every 3 days, update check daily', 'Newest 4 backups kept');
         self::assertLine($lines['New Subtitles'], SetupMark::Done, 'On', 'The New Subtitles page lists each subtitle that arrives, so that you can check that it is in sync with its video before you watch');
@@ -95,7 +96,7 @@ final class SetupChecklistTest extends SettingsControllerFixture
         $watcher->method('isSupported')->willReturn(false);
         $this->replace(WatcherCapability::class, $watcher);
 
-        self::assertStringStartsWith('Folder watching not available here, ', $this->lines()['Library Scan']->detail);
+        self::assertStringStartsWith('Folder watching not available here', $this->lines()['Library Scan']->detail);
     }
 
     public function testEachLineFollowsTheSettingsItReads(): void

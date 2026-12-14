@@ -80,6 +80,7 @@ final class MatchesOverviewModelTest extends TestCase
         ?array $servers = null,
         ?CompareFigures $compare = null,
         ?bool $tmdbOn = null,
+        string $serversNeeded = '',
     ): MatchesFigures {
         $all = self::all();
 
@@ -101,6 +102,7 @@ final class MatchesOverviewModelTest extends TestCase
             servers: $servers ?? $all->servers,
             compare: $compare ?? $all->compare,
             tmdbOn: $tmdbOn ?? $all->tmdbOn,
+            serversNeeded: $serversNeeded,
         );
     }
 
@@ -190,17 +192,18 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertSame(['Title: Missing TMDB' => MatchesTone::Wait, 'Title: Missing TheTVDB' => MatchesTone::Quiet], self::tones($menu, ['Title: Missing TMDB', 'Title: Missing TheTVDB']), 'A Missing view waits while matching is off only when a kind needs its provider.');
     }
 
-    public function testWithoutAMediaServerTheThirdCardSaysWhereToConnectOne(): void
+    /** Without a media server the third card says once what it needs, as ProviderAvailability::unmetSentence() words it, and no note asks to connect one. */
+    public function testWithoutAMediaServerTheThirdCardSaysWhatItNeeds(): void
     {
-        $model = MatchesOverviewModel::of(self::with(...['serversOn' => false, 'servers' => [], 'serverGroups' => []]));
+        $model = MatchesOverviewModel::of(self::with(...['serversOn' => false, 'servers' => [], 'serverGroups' => [], 'serversNeeded' => 'Needs a media server']));
         $servers = $model->step(MatchesArea::Servers);
 
-        self::assertSame([MatchesNote::NoServer], $servers->notes);
+        self::assertSame('Needs a media server', $servers->needs);
+        self::assertSame([], $servers->notes);
         self::assertSame([], $servers->counts);
         self::assertSame([], $servers->progress);
         self::assertSame('Tabularr checks every episode a media server shows after each sync.', $servers->progressText);
         self::assertSame([MatchesNote::EpisodesWithoutServer], $model->step(MatchesArea::Episodes)->notes);
-        self::assertSame('/settings/connections', MatchesNote::NoServer->linkUrl());
     }
 
     /**

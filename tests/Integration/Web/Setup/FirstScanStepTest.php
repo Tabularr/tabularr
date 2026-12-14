@@ -24,7 +24,10 @@ use App\Web\Presenters\OptionName;
 use App\Web\Services\LibraryScanService;
 use App\Web\Setup\FirstScanEstimate;
 use App\Web\Setup\FirstScanEstimator;
+use App\Web\Setup\FolderCheck;
+use App\Web\Setup\FolderState;
 use App\Web\Setup\SetupChecklist;
+use App\Web\Setup\SetupFolderCheck;
 use App\Web\Setup\SetupMark;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Support\Web\SettingsControllerFixture;
@@ -160,17 +163,26 @@ final class FirstScanStepTest extends SettingsControllerFixture
         $this->db->exec('ALTER TABLE library_paths_gone RENAME TO library_paths');
     }
 
-    public function testNoMediaServerLeavesTheFilesUncountedAndGivesTheTimeFor1000Files(): void
+    /** With no media server to ask, the step counts the files in the folders, as the Libraries step a step before did. */
+    public function testNoMediaServerCountsTheFilesInTheFoldersAsTheLibrariesStepDid(): void
     {
-        $this->seedLibrary('tv', 'TV Shows', ['/srv/tv']);
+        $this->seedLibrary('tv', 'TV Shows', ['/srv/tv', '/srv/gone']);
         $this->counters([]);
+        $folders = self::createStub(SetupFolderCheck::class);
+        $folders->method('check')->willReturnCallback(static fn(string $path): FolderCheck => str_ends_with($path, 'tv')
+            ? new FolderCheck(FolderState::Found, 160)
+            : new FolderCheck(FolderState::Missing));
+        $this->replace(SetupFolderCheck::class, $folders);
 
         $estimate = $this->service(FirstScanEstimator::class)->estimate();
 
         self::assertSame(1, $estimate->libraries);
-        self::assertSame(0, $estimate->countedFolders);
-        self::assertSame('Not counted', $estimate->filesValue());
-        self::assertSame('Needs a media server', $estimate->filesCaption());
+        self::assertSame(2, $estimate->folders);
+        self::assertSame(1, $estimate->countedFolders);
+        self::assertSame(160, $estimate->files);
+        self::assertSame([], $estimate->asked);
+        self::assertSame('160', $estimate->filesValue());
+        self::assertSame('1 folder not counted', $estimate->filesCaption());
     }
 
     public function testTheEstimateFragmentShowsTheLibrariesAndTheFilesAndNoTime(): void
@@ -266,7 +278,14 @@ final class FirstScanStepTest extends SettingsControllerFixture
         self::assertStringNotContainsString('…', $inner);
         self::assertSame(2, substr_count($inner, '<div class="stat-tile stat-tile--loading" role="status"><span class="stat-tile__value"><span class="spinner spinner--lg" aria-hidden="true">'));
         self::assertStringContainsString('Counting the new libraries and their folders', $inner);
-        self::assertStringContainsString('Asking your media servers for their file counts', $inner);
+        self::assertStringContainsString('Counting the files in the new folders', $inner, 'With no app connected, the files are counted in the folders.');
+        self::assertStringContainsString('TVDB and TMDB send titles and posters meanwhile', $html);
+        self::assertStringNotContainsString('your apps', $html);
+
+        $this->connect();
+        $connected = $this->page(new Request('GET', '/setup/first-scan', ['run' => 'first'], [], [], ['step' => 'first-scan']));
+        self::assertStringContainsString('Asking your media servers for their file counts', $connected);
+        self::assertStringContainsString('your apps send titles and posters meanwhile', $connected);
     }
 
     /** The page names its step, so a question about leaving it can. */

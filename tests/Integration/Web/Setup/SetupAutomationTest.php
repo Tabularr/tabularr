@@ -231,6 +231,36 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertStringContainsString('<h3 class="setup-section__title">Schedules</h3>', $page);
     }
 
+    /**
+     * With no media manager or media server, as with only TMDB and TheTVDB, Get Recent Changes
+     * from Managers and Servers has nothing to ask, so its row says once what it needs in place of
+     * its interval and posts nothing, and a save keeps its interval for the day an app is added.
+     * With an app, the row offers its intervals.
+     */
+    public function testRecentChangesSaysWhatItNeedsWithoutAManagerOrServer(): void
+    {
+        $row = static function (string $page): string {
+            self::assertSame(1, preg_match('~<span class="setup-row__label">Get Recent Changes from Managers and Servers</span>.*?</div>\s*</div>~s', $page, $match));
+
+            return $match[0] ?? '';
+        };
+        self::assertStringContainsString('id="setup-recent_changes"', $row($this->automationPage()), 'With Sonarr, the row offers its intervals.');
+        $this->changeConfig(static function (array $document): array {
+            $document['connections'] = [];
+
+            return $document;
+        });
+
+        $without = $row($this->automationPage());
+
+        self::assertStringContainsString('<span class="setup-row__needs" data-setup-needs>Needs a media manager or media server</span>', $without);
+        self::assertStringNotContainsString('id="setup-recent_changes"', $without);
+        self::assertStringNotContainsString('your apps', $without);
+        $saved = $this->service(SetupSchedules::class)->save(['library_scan' => SetupSchedules::DAILY, 'library_scan_time' => '02:00']);
+        self::assertTrue($saved->isSuccess(), $saved->getMessage());
+        self::assertSame('15-minutes', $this->service(SetupSchedules::class)->view()['recentChanges']['value'], 'A row that posts nothing keeps its interval.');
+    }
+
     public function testSaveWritesOnlyTheSchedulesThatChanged(): void
     {
         $saved = $this->service(SetupSchedules::class)->save([
