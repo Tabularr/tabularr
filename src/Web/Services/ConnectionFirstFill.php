@@ -14,6 +14,7 @@ use App\Library\Libraries\LibraryConnectionServing;
 use App\Library\Libraries\ServedConnection;
 use App\Library\ValueObjects\ScanGates;
 use App\MetadataProvider\ProvidersTurnedOn;
+use App\Tasks\System\RebuildFileAddedDatesLauncher;
 
 /**
  * Starts a connection's own Update the moment it starts serving its first library, and Get Latest
@@ -33,8 +34,9 @@ use App\MetadataProvider\ProvidersTurnedOn;
  * names.
  *
  * A save that turned a connection on or off, or that a restore brought, left the titles that
- * connection holds waiting for a merge, so the bracket also queues Rebuild Title Metadata over those
- * titles alone when it closes, whichever way the save came.
+ * connection holds waiting for a merge, and the files of a media server so changed waiting for their
+ * File Added date, so the bracket also queues Rebuild File Added Dates and then Rebuild Title
+ * Metadata over those titles alone when it closes, whichever way the save came.
  */
 class ConnectionFirstFill implements ConnectionServingSave
 {
@@ -46,6 +48,7 @@ class ConnectionFirstFill implements ConnectionServingSave
         private readonly RebuildTitleMetadataTaskLauncher $rebuildTitleMetadata,
         private readonly ProvidersTurnedOn        $providersTurnedOn,
         private readonly MetadataProviderBackfill $metadataProviderBackfill,
+        private readonly RebuildFileAddedDatesLauncher $rebuildFileAddedDates,
     ) {}
 
     /**
@@ -62,18 +65,21 @@ class ConnectionFirstFill implements ConnectionServingSave
     }
 
     /**
-     * Queues the merge of the titles a save left waiting, as {@see afterSave()} does at its end.
+     * Queues the dating of the files and the merge of the titles a save left waiting, as
+     * {@see afterSave()} does at its end. The dating is queued first, and the merge waits for it,
+     * because the two tasks conflict.
      */
-    public function mergeTitlesWaiting(): void
+    public function queueConnectionUseRuns(): void
     {
+        $this->rebuildFileAddedDates->launchWhenOwed()->log($this->resultHandler, __METHOD__);
         $this->rebuildTitleMetadata->launchForTitlesWaiting()->log($this->resultHandler, __METHOD__);
     }
 
     /**
      * Starts each connection unfilled on the libraries the save made it serve, queues the Update
      * of each connection that served no library before, owes each metadata provider the save turned
-     * on its unanswered titles and queues Get Latest from it, and queues the merge of the titles the
-     * save left waiting.
+     * on its unanswered titles and queues Get Latest from it, and queues the dating of the files and
+     * the merge of the titles the save left waiting.
      *
      * @param list<ServedConnection>|null $before
      * @return list<string> the names of the queued tasks
@@ -84,7 +90,7 @@ class ConnectionFirstFill implements ConnectionServingSave
         foreach ($before === null ? [] : $this->providersTurnedOn->oweTurnedOn($before) as $type) {
             $queued[] = $this->metadataProviderBackfill->queue($type);
         }
-        $this->mergeTitlesWaiting();
+        $this->queueConnectionUseRuns();
 
         return $queued;
     }

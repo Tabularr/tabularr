@@ -51,6 +51,11 @@ All notable changes to this project are documented here. The format follows
 - **UI — Each title in Title Matching links to it in Sonarr, Radarr, or Lidarr.** A title that one
   of them holds has the manager's name with its colored dot on the line under the title, before
   the TMDB, TVDB, and IMDb IDs, and a click opens the title there in a new tab.
+- **Tasks — Rebuild File Added Dates.** When a Plex, Jellyfin, or Emby server is turned on or off,
+  deleted, marked missing, or brought back, this system task gives each of its files the File Added
+  date of the media servers still turned on. Tabularr starts it by itself, before Rebuild Title
+  Metadata for the server's titles, and a run that stops goes on from where it stopped. You can also
+  start it from Run Task.
 
 - **Connections — Edit Title Tags shows what changed each tag, and the title's History.** Each
   tag's tooltip says what changed it last and when, such as "Added by a change in Plex, Dec 12,
@@ -314,7 +319,7 @@ All notable changes to this project are documented here. The format follows
   which the file panel, the File Added column and its filter, and the API show, still counted the
   date of a Plex, Jellyfin, or Emby server that was turned off or deleted, while the file's title
   already left such a server out. It now counts only the media servers that are turned on. Turning
-  a media server off or on, or deleting it, dates its files again in Rebuild Title Metadata, which
+  a media server off or on, or deleting it, dates its files again in Rebuild File Added Dates, which
   the save starts in the background, and until that run reaches a file the file shows the date it
   had. The update dates again the files of a media server that is already off.
 - **Settings — Turning a connection on or off no longer makes the save wait on a large library.**

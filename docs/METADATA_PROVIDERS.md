@@ -843,10 +843,12 @@ through a title, a season, or an episode, in short writes outside the save. The 
 source anything, because it reads the rows that are already stored. Every save that can turn a connection
 on or off, on the Connections page, in Setup, from an imported settings file, or from a restored
 backup, closes through `ConnectionServingSave::afterSave()`, which `ConnectionFirstFill` implements,
-and a restore that brings no settings calls `mergeTitlesWaiting()` alone. Both start Rebuild Title
+and a restore that brings no settings calls `queueConnectionUseRuns()` alone. Both start Rebuild Title
 Metadata with its option `owed_only` when a title or a recorded connection waits, so the run merges
 only the titles that wait and nothing else, once, and `ConnectionUseOwedDuty` starts that run when
-a record outlives a run that stopped. Runtime step 73 owes the same merge once for every title that a provider
+a record outlives a run that stopped. They queue Rebuild File Added Dates first, for the files of a
+media server so changed, which [DATABASE.md](DATABASE.md) describes under
+`V330FileAddedDatesFromServersInUse`. Runtime step 73 owes the same merge once for every title that a provider
 connection which is off or deleted already held when it ran, and runtime step 75 does the same for
 the media managers and the media servers.
 
