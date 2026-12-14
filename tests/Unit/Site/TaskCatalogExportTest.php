@@ -89,11 +89,11 @@ final class TaskCatalogExportTest extends TestCase
         self::assertSame(['srt'], self::at($catalog, 'tasks', 'dca621c0', 'needs', 'file_types'));
         self::assertTrue(self::at($catalog, 'tasks', 'dca621c0', 'changes', 'resolves_sidecars'));
         self::assertSame(
-            ['repair_timing' => false, 'break_long_lines' => false, 'merge_overlapping' => false, 'remove_advertisements' => false],
+            ['clean_first' => true, 'repair_timing' => false, 'break_long_lines' => false, 'merge_overlapping' => false],
             self::at($catalog, 'tasks', 'dca621c0', 'presets', 0, 'changes'),
             'A preset lists only the options it changes.',
         );
-        self::assertSame([], self::at($catalog, 'tasks', 'dca621c0', 'presets', 1, 'changes'), 'Standard Fix is the defaults, so it changes no option.');
+        self::assertSame(['clean_first' => true, 'remove_advertisements' => true], self::at($catalog, 'tasks', 'dca621c0', 'presets', 1, 'changes'), 'Standard Fix is the defaults with Subtitle Cleaning and Advertisements on, so it changes those two.');
 
         self::assertSame('system', self::at($catalog, 'tasks', 'bb3ab062', 'scope'));
         self::assertSame([], self::at($catalog, 'tasks', 'bb3ab062', 'skips'), 'A system task passes through no per-file skip.');
