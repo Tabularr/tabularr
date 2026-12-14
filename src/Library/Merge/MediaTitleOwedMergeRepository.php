@@ -150,10 +150,12 @@ class MediaTitleOwedMergeRepository
      * Records that these connections were turned on or off, deleted, marked missing, or brought
      * back, which moves which metadata provider, media manager, or media server row their titles
      * read, so every title they hold a row of owes a plain merge. It runs inside the transaction
-     * of the change and writes one row for each connection rather than one for each title,
-     * because reading a media server's titles took over 4 seconds on a large library, and
-     * {@see oweRecordedConnections()} owes the titles later. A connection recorded again gets a
-     * new `id`, so a run that is owing its titles from the earlier record leaves the new one.
+     * of the change and writes one row for each connection rather than one for each title, because
+     * reading a media server's titles took over 4 seconds on a large library, and
+     * {@see oweRecordedConnections()} owes the titles later. A connection that holds no title row,
+     * which one seek of each source tells, such as one the save adds, gets no row, so it leaves
+     * nothing waiting and asks for no run. A connection recorded again gets a new `id`, so a run
+     * that is owing its titles from the earlier record leaves the new one.
      *
      * @param non-empty-list<int> $connectionIds
      * @return Result<null>
@@ -170,16 +172,16 @@ class MediaTitleOwedMergeRepository
         if ($cleared->isFailure()) {
             return $cleared;
         }
-        $values = [];
-        $bindings = [];
-        foreach (array_values(array_unique($connectionIds)) as $index => $connectionId) {
-            $values[] = '(:c' . $index . ')';
-            $bindings[':c' . $index] = [$connectionId, SQLITE3_INTEGER];
-        }
+        $in = SqlFragment::inList('c.id', $connectionIds, new SqlPlaceholderAllocator());
+        $holds = implode(' OR ', array_map(
+            static fn(string $source): string => 'EXISTS (' . sprintf($source, 's.connection_id = c.id') . ')',
+            self::CONNECTION_TITLE_SOURCES,
+        ));
         $recorded = $this->runner->execute(
-            /* sql-identifier: the VALUES list is placeholders built above */
-            'INSERT INTO connection_owed_title_merges (connection_id) VALUES ' . implode(', ', $values),
-            $bindings,
+            /* sql-identifier: the sources are the constant's literal SQL, and the list is placeholders */
+            'INSERT INTO connection_owed_title_merges (connection_id)
+             SELECT c.id FROM connections c WHERE ' . $in->sql . ' AND (' . $holds . ') ORDER BY c.id',
+            $in->bindings,
             'record connections turned on or off',
             LogCategory::forClass(self::class),
         );

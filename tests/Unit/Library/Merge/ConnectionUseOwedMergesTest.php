@@ -180,7 +180,21 @@ final class ConnectionUseOwedMergesTest extends SeriesTextDatabaseTest
         self::assertSame([3], $this->recorded(), 'The record of the second change stays for the next repayment.');
     }
 
-    /** A connection that holds no title row is settled with nothing owed. */
+    /**
+     * A connection that holds no title row, such as one a save adds, is not recorded, so the save
+     * leaves nothing waiting and queues no run.
+     */
+    public function testAConnectionThatHoldsNoTitleIsNotRecorded(): void
+    {
+        $this->exec('DELETE FROM mediamanager_titles WHERE connection_id = 7');
+
+        $this->sync(lowerOn: true, sonarrOn: false);
+
+        self::assertSame([], $this->recorded());
+        self::assertFalse($this->owed->anyOwed()->getValue(), 'Nothing waits, so the save asks for no run.');
+    }
+
+    /** A connection recorded while it held titles, which it no longer holds, is settled with nothing owed. */
     public function testAConnectionThatHoldsNothingIsSettledWithNothingOwed(): void
     {
         $this->exec("INSERT INTO connection_owed_title_merges (connection_id) VALUES (4)");
