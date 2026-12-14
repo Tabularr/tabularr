@@ -3246,7 +3246,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertSame([301], $this->answeredEntries(), 'Only the other series keeps its answer.');
         self::assertSame(
             ['24:0', '24:0'],
-            array_map(static fn(array $row): string => $row['action'] . ':' . $row['actor'], $this->rows("SELECT action, actor FROM media_title_events WHERE id > $before ORDER BY id")),
+            array_map(static fn(array $row): string => RowCast::string($row['action'] ?? null) . ':' . RowCast::string($row['actor'] ?? null), $this->rows("SELECT action, actor FROM media_title_events WHERE id > $before ORDER BY id")),
             'The Title History says Tabularr took the answers back, not a person.',
         );
     }

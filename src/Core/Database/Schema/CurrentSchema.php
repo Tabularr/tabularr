@@ -3390,6 +3390,11 @@ SQL;
         // A row deleted with its title, as a purge's foreign keys delete it, writes nothing, because
         // the title it would name is gone.
         $titleExists = static fn(string $row): string => "EXISTS (SELECT 1 FROM media_titles WHERE id = $row.media_title_id)";
+        // A provider choice row that holds no choice, as hiding a title and showing it again leaves
+        // one, is no change of the title, so adding or deleting it writes nothing.
+        $holdsAChoice = static fn(string $row): string => "($row.provider_id IS NOT NULL OR $row.confirmed_at IS NOT NULL OR $row.episode_order IS NOT NULL
+            OR $row.episode_order_name IS NOT NULL OR $row.not_on_provider_at IS NOT NULL OR $row.hidden_at IS NOT NULL
+            OR $row.episode_orders_hidden_at IS NOT NULL OR $row.next_episode_hidden_at IS NOT NULL)";
         // An episode's title, which is NULL once the episode is gone, so its triggers write nothing then.
         $titleOfEntry = static fn(string $row): string => "(SELECT media_title_id FROM media_entries WHERE id = $row.media_entry_id)";
 
@@ -3466,7 +3471,7 @@ SQL;
                 'provider_choice_added',
                 'INSERT',
                 'metadataprovider_title_choices',
-                '',
+                $holdsAChoice('NEW'),
                 $event('NEW.media_title_id', 20, '1', "json_object('s', NEW.service, 'o', NULL, 'n', json(" . $providerChoice('NEW') . '))'),
             ),
             $trigger(
@@ -3484,7 +3489,7 @@ SQL;
                 'provider_choice_removed',
                 'DELETE',
                 'metadataprovider_title_choices',
-                $titleExists('OLD'),
+                $titleExists('OLD') . ' AND ' . $holdsAChoice('OLD'),
                 $event('OLD.media_title_id', 20, '1', "json_object('s', OLD.service, 'o', json(" . $providerChoice('OLD') . "), 'n', NULL)"),
             ),
             // 21, the metadata choices.
@@ -3511,20 +3516,21 @@ SQL;
                 $titleExists('OLD'),
                 $event('OLD.media_title_id', 21, '1', "json_object('o', json(" . $metadataChoice('OLD') . "), 'n', NULL)"),
             ),
-            // 22, the folder name kept on purpose.
+            // 22, the folder name kept on purpose, with the reason Shorten Long Paths for Windows gives
+            // a name it shortened.
             $trigger(
                 'folder_name_kept',
                 'INSERT',
                 'media_title_folder_choices',
                 '',
-                $event('NEW.media_title_id', 22, '1', "json_object('o', NULL, 'n', NEW.folder_name)"),
+                $event('NEW.media_title_id', 22, '1', "json_object('o', NULL, 'n', NEW.folder_name, 'r', NEW.reason)"),
             ),
             $trigger(
                 'folder_name_changed',
                 'UPDATE',
                 'media_title_folder_choices',
                 'OLD.folder_name IS NOT NEW.folder_name',
-                $event('NEW.media_title_id', 22, '1', "json_object('o', OLD.folder_name, 'n', NEW.folder_name)"),
+                $event('NEW.media_title_id', 22, '1', "json_object('o', OLD.folder_name, 'n', NEW.folder_name, 'r', NEW.reason)"),
             ),
             $trigger(
                 'folder_name_released',

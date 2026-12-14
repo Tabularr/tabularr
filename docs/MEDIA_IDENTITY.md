@@ -582,7 +582,12 @@ with the change, every writer is covered, a schema step and a bulk rewrite of fo
 and none can forget it. A trigger cannot know who acted, so a folder, merge, or split row says
 Tabularr and a choice row says a person, and a tag row says what its source says.
 `TitleHistory::record()` runs a write and names the cause on the rows it added, as the merge and
-the emptied-title hand-over do. `TitleChangeWritersRule` lists the classes that may write each
+the emptied-title hand-over do, and `TitleHistory::recordOn()` does the same on a repository's
+own runner inside its transaction, which names Tabularr on the choices that Shorten Long Paths
+for Windows keeps, on the episode matches Rename Episodes carries to a file's new episodes, on
+the answers a provider fetch takes back when a series' record changes, and on the match of an
+episode a purge removes. A provider choice row that holds no choice, as hiding a title and
+showing it again leaves one, writes no row when it is added or deleted. `TitleChangeWritersRule` lists the classes that may write each
 recorded table or column, so a new writer decides its cause where it is added. A row is about 146
 bytes with its index, and a trigger costs about 1 µs for each folder it records, measured by
 changing all 69,613 folders of a copy of the live library at once. A sync's tag writes pay

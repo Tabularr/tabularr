@@ -100,7 +100,7 @@ final class TitleHistoryTriggersTest extends LibraryMutationDatabaseTest
     {
         $this->entries();
         $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, joined, created_at, updated_at) VALUES (11, 'themoviedb', 'person', '41', 1, 'now', 'now')");
-        $start = (int) $this->rows('SELECT COALESCE(MAX(id), 0) AS id FROM media_title_events')[0]['id'];
+        $start = RowCast::int($this->rows('SELECT COALESCE(MAX(id), 0) AS id FROM media_title_events')[0]['id'] ?? null);
         $map = new EpisodeMapRepository($this->main, $this->logger, new SqliteRunnerFactory());
         $rows = $map->storedMatches(1);
         self::assertTrue($rows->isSuccess());
@@ -115,13 +115,30 @@ final class TitleHistoryTriggersTest extends LibraryMutationDatabaseTest
     {
         $this->entries();
         $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, joined, created_at, updated_at) VALUES (11, 'themoviedb', 'person', '41', 1, 'now', 'now')");
-        $start = (int) $this->rows('SELECT COALESCE(MAX(id), 0) AS id FROM media_title_events')[0]['id'];
+        $start = RowCast::int($this->rows('SELECT COALESCE(MAX(id), 0) AS id FROM media_title_events')[0]['id'] ?? null);
         $purge = new MediaIdentityPurgeRepository($this->main, $this->logger, new SqliteRunnerFactory());
 
         self::assertTrue($purge->deleteOrphanedMediaEntries([11])->isSuccess());
 
-        self::assertSame(0, (int) $this->rows('SELECT COUNT(*) AS n FROM media_entries WHERE id = 11')[0]['n']);
+        self::assertSame(0, RowCast::int($this->rows('SELECT COUNT(*) AS n FROM media_entries WHERE id = 11')[0]['n'] ?? null));
         self::assertSame(['24:0'], $this->column("SELECT action || ':' || actor FROM media_title_events WHERE id > $start ORDER BY id"));
+    }
+
+    /**
+     * A provider choice row that holds no choice, as hiding a title and showing it again leaves
+     * one, is not a change of the title, so adding or deleting one writes nothing, while a row
+     * with a choice still does.
+     */
+    public function testAProviderChoiceRowThatHoldsNoChoiceWritesNothing(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'A', '/m/A', 'series', 'now', 'now')");
+        $this->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service) VALUES (1, 'themoviedb')");
+        $this->exec("DELETE FROM metadataprovider_title_choices WHERE media_title_id = 1");
+        self::assertSame([], $this->column('SELECT action FROM media_title_events'));
+
+        $this->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service, hidden_at) VALUES (1, 'themoviedb', 'now')");
+        $this->exec("DELETE FROM metadataprovider_title_choices WHERE media_title_id = 1");
+        self::assertSame(['20', '20'], $this->column('SELECT action FROM media_title_events ORDER BY id'));
     }
 
     /** One series with two episodes and no items, so neither holds a file. */

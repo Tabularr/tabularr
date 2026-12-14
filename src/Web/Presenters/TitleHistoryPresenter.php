@@ -17,6 +17,7 @@ use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleEvent;
 use App\Library\TitleHistory\TitleEventAction;
 use App\Library\TitleHistory\TitleHistoryRepository;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\Tasks\Execution\TaskRegistry;
 
 /**
@@ -203,9 +204,11 @@ final class TitleHistoryPresenter
             TitleEventAction::TagOff     => 'Tag “' . ($labels['tags'][(int) $event->value] ?? 'a tag since deleted') . '” turned off.',
             TitleEventAction::ProviderChoice => self::providerSentence($value),
             TitleEventAction::MetadataChoice => self::metadataSentence($value),
-            TitleEventAction::FolderNameKept => is_string($value['n'] ?? null)
-                ? 'Folder name “' . $value['n'] . '” kept on purpose.'
-                : 'Folder name no longer kept on purpose.',
+            TitleEventAction::FolderNameKept => match (true) {
+                !is_string($value['n'] ?? null) => 'Folder name no longer kept on purpose.',
+                ($value['r'] ?? null) === MediaTitleFolderChoice::REASON_SHORTENED => 'Folder name shortened to “' . $value['n'] . '” by Shorten Long Paths for Windows, which keeps it.',
+                default => 'Folder name “' . $value['n'] . '” kept on purpose.',
+            },
             TitleEventAction::TagLinkHidden => (RowCast::int($value['h'] ?? null) === 1 ? 'App tag link “' : 'App tag link shown again: “')
                 . ($labels['links'][RowCast::int($value['m'] ?? null)] ?? 'a link since deleted')
                 . (RowCast::int($value['h'] ?? null) === 1 ? '” hidden on this title.' : '”.'),
