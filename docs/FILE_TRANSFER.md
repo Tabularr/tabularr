@@ -382,8 +382,11 @@ file name is the output name of a file in the folder that holds the `.tmp/`, as
 characters the way an output is named stays when no file beside the folder has its name. A
 browser upload's staging files, named `upload-<16 hex>-<index>.upload` with a `.complete` marker
 beside a finished one, are taken by that name instead, and only once every file of the same
-upload is older than a day, because a running upload writes to one of them at least once in its
-idle timeout. A row
+upload is older than a day and the upload's task has ended, which `UnfinishedUploads` answers
+from the queue. A running upload writes to one of its files at least once in its idle timeout,
+but the browser sends every byte while the task still waits in the queue, so an upload that
+fully arrived can sit unwritten for longer than a day, and a queue that cannot be read keeps
+every upload. A row
 and the walk both name a file by the path the app stores, so both sweepers ask about it through
 `WindowsLongPath::forPhp()`, because Windows finds nothing at a share path past `MAX_PATH` in the
 stored spelling and the sweeper would then drop the row and leave the file. A

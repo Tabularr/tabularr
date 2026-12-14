@@ -985,6 +985,22 @@ class TaskJobRepository
     }
 
     /**
+     * Every run of a task that has not ended, queued ones included, with no limit, because a
+     * caller keeps the files each one still waits for.
+     *
+     * @return Result<list<TaskJob>>
+     */
+    public function unfinishedOf(string $taskKey): Result
+    {
+        /* sql-identifier: lifecycle values come from JobLifecycle enum cases */
+        return $this->fetchJobs(
+            'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs" WHERE task_key = :task_key AND status IN (' . JobLifecycle::activeSqlList(includeQueued: true) . ') ORDER BY id',
+            [':task_key' => [$taskKey, SQLITE3_TEXT]],
+            'unfinishedOf',
+        );
+    }
+
+    /**
      * Whether the newest run of a task that has ended failed. A task with no ended run has not
      * failed.
      *

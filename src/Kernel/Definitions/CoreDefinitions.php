@@ -66,6 +66,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\FolderAccessAdvice;
 use App\Core\Files\HeldFileProbe;
 use App\Core\Files\HeldOutputTemps;
+use App\Core\Files\UnfinishedUploads;
 use App\Core\Files\InheritedPermissions;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\MacMountListing;
@@ -145,6 +146,7 @@ use App\Scheduling\SchedulingDuty;
 use App\Tasks\Execution\FailedTaskHealthCheck;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\StagedOutputRepository;
+use App\Tasks\User\Manage\UnfinishedUploadRuns;
 use App\Tools\Provisioning\ArchiveExtractor;
 use App\Tools\Provisioning\CatalogManagedToolLocations;
 use App\Tools\Provisioning\CurlToolDownloader;
@@ -324,6 +326,9 @@ final class CoreDefinitions
             // The temp files a staged output holds, which both sweepers leave alone. The
             // port lives in Core and the `staged_outputs` table in the task domain.
             HeldOutputTemps::class => \DI\get(StagedOutputRepository::class),
+            // The uploads whose task has not ended, which the orphan sweeper keeps whatever their
+            // age. The port lives in Core and the `jobs` table in the task domain.
+            UnfinishedUploads::class => \DI\get(UnfinishedUploadRuns::class),
             // The bound on filesystem probes. Its marks are per instance, and every
             // consumer has to share one or a page that met a dead share pays another
             // timeout in the next class that probes, so this entry says the container's

@@ -42,9 +42,11 @@ use App\Core\Utils\ResultHandler;
  *
  * A browser upload's staging files are named by {@see UploadStaging} rather than after a file
  * beside the `.tmp/`, so they are taken by that name, and only once every file of the same upload
- * has been left unwritten for a day. A running upload writes to one of its files at least once in
- * {@see SettingsRegistry::UPLOAD_IDLE_TIMEOUT_SECONDS} or gives up, so a file of it that finished
- * or waits its turn stays as long as the upload runs.
+ * has been left unwritten for a day and the upload's task has ended, which a crash ends at the
+ * next start. A running upload writes to one of its files at least once in
+ * {@see SettingsRegistry::UPLOAD_IDLE_TIMEOUT_SECONDS} or gives up, but the browser sends every
+ * byte while the task still waits in the queue, so an upload that fully arrived can wait unwritten
+ * for longer than a day, and {@see UnfinishedUploads} names those.
  *
  * A staged output has no process and outlives the age guard by design, because it waits for
  * the user. {@see HeldOutputTemps} names those files, and a sweep that cannot read it
@@ -55,6 +57,7 @@ class OrphanedOutputTempSweeper
     public function __construct(
         private readonly TempFileRegistry $registry,
         private readonly HeldOutputTemps  $heldOutputTemps,
+        private readonly UnfinishedUploads $unfinishedUploads,
         private readonly WritePolicy      $writePolicy,
         private readonly ResultHandler    $resultHandler,
         private readonly LoggerInterface  $logger,
@@ -169,8 +172,17 @@ class OrphanedOutputTempSweeper
             }
         }
 
-        foreach ($uploads as $upload) {
-            if ($upload['newest'] >= $cutoff) {
+        // The queue is read only when the folder holds an upload's files, and a read that fails
+        // keeps every upload, because a finished upload whose task still waits cannot be told
+        // apart from one a crash left.
+        $unfinished = [];
+        if ($uploads !== []) {
+            $read = $this->unfinishedUploads->stagingIds()->log($this->resultHandler, __METHOD__);
+            $unfinished = $read->isFailure() ? null : $read->getValue();
+        }
+
+        foreach ($uploads as $stagingId => $upload) {
+            if ($unfinished === null || isset($unfinished[$stagingId]) || $upload['newest'] >= $cutoff) {
                 continue;
             }
             foreach ($upload['paths'] as $path) {
