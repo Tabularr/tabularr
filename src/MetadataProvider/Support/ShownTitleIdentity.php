@@ -115,9 +115,18 @@ final class ShownTitleIdentity
      */
     public static function detailsDateSql(string $detailsExpr): string
     {
+        return 'IFNULL(' . $detailsExpr . '.release_date, ' . self::detailsProviderDateSql($detailsExpr) . ')';
+    }
+
+    /**
+     * {@see providerDateSql()} of the title whose details row `$detailsExpr` names, for a test that
+     * reads the title's own date apart, such as a filter that compares the stored date first.
+     */
+    public static function detailsProviderDateSql(string $detailsExpr): string
+    {
         $titleId = $detailsExpr . '.media_title_id';
 
-        return self::dateSql($titleId, $detailsExpr . '.release_date', '(SELECT _sdy.release_year FROM media_titles _sdy WHERE _sdy.id = ' . $titleId . ')');
+        return self::providerDateSql($titleId, '(SELECT _sdy.release_year FROM media_titles _sdy WHERE _sdy.id = ' . $titleId . ')');
     }
 
     /**

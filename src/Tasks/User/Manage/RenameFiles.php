@@ -573,6 +573,13 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             return ItemResult::skippedReason(TaskSkip::of(self::SOURCE_MISSING))->withCategory($logCategory);
         }
 
+        // A template names the file from its title's data, which a search match nobody confirmed
+        // must not reach. The log line carries where to confirm it. See SearchMatchHold.
+        $held = $plan->mode === RenamePlan::MODE_TEMPLATE ? $this->searchMatchFileSkip($this->searchMatchHolds, $entry->mediaFileId) : null;
+        if ($held !== null) {
+            return ItemResult::skipped($held)->withCategory($logCategory);
+        }
+
         $resolved = $this->resolveNewName($plan, $entry, $realPath);
         if ($resolved['error'] !== null) {
             return Result::invalidArgumentFailure("Could not plan the new filename\n" . $resolved['error'], LogLevel::Error)->withCategory($logCategory);
@@ -1135,12 +1142,6 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         $context = $this->templateContexts[$entry->mediaFileId] ?? null;
         if ($context === null) {
             return ['name' => null, 'skip' => TaskSkip::of(self::NO_LIBRARY_RECORD), 'error' => null];
-        }
-        // A template names the file from its title's data, which a search match nobody confirmed
-        // must not reach. See SearchMatchHold.
-        $held = $this->searchMatchFileSkip($this->searchMatchHolds, $entry->mediaFileId);
-        if ($held !== null) {
-            return ['name' => null, 'skip' => $held, 'error' => null];
         }
 
         $template = $plan->templateFor($context->scope);

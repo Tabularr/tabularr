@@ -18,8 +18,10 @@ use App\MediaTable\Fields\FilterValueParser;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\MediaTable\Fields\TaskResultFields;
+use App\MediaTable\Fields\TitleDetailFields;
 use App\MediaTable\Fields\TrackPosition;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 use App\Nfo\Source\NfoColumnGroups;
 
 /**
@@ -742,6 +744,26 @@ class FilterConditionBuilder
             $byExtension = self::buildFileTypeIsCondition($alias, $values, $fieldMeta, $alloc);
             if ($byExtension !== null) {
                 return $byExtension;
+            }
+        }
+
+        // A positive rule on the Release Date a person sees tests the title's own date as a stored
+        // column and asks a provider only for a title with none. Naming the details row as required
+        // lets SQLite filter the titles first, as it does for a rule on a stored column, so a
+        // library whose titles hold their own dates pays about what it paid for the stored date.
+        // Every title has a details row, and a file with none has no date. `neq`, `not_contains`,
+        // and `is_null` keep the plain form, because they match a file with no title too.
+        if ($source === 'title' && $field === 'release_date' && $operator !== 'is_null' && !FilterValueConditions::isNegativeOperator($operator)) {
+            $side = TitleDetailFields::sideAlias($alias);
+            $own = FilterValueConditions::buildColumnCondition($side . '.release_date', $operator, $values, $fieldMeta, $alloc);
+            $provider = FilterValueConditions::buildColumnCondition(ShownTitleIdentity::detailsProviderDateSql($side), $operator, $values, $fieldMeta, $alloc);
+            if ($own !== null && $provider !== null) {
+                $none = $side . '.release_date IS NULL';
+
+                return new SqlFragment(
+                    '(' . $side . '.media_title_id IS NOT NULL AND (' . $own->sql . ' OR ' . $none . ') AND (' . $own->sql . ' OR (' . $none . ' AND ' . $provider->sql . ')))',
+                    $own->bindings + $provider->bindings,
+                );
             }
         }
 
