@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
@@ -20,28 +21,18 @@ use App\Tasks\SubtitleApply\SubtitleApplyGates;
  */
 final class SubtitleActionRules
 {
-    /** The containers Edit Tracks writes, matching its `include_extensions`. */
-    private const array TRACK_EDIT_CONTAINERS = ['mkv', 'mp4', 'm4v'];
-
-    /** The external extensions Clean Subtitle Files reads, matching its `include_extensions`. */
-    private const array CLEAN_EXTERNAL_FORMATS = [SubtitleFormat::Srt, SubtitleFormat::Ass];
-
     private const array CLEAN_EMBEDDED_FORMATS = [SubtitleFormat::Srt, SubtitleFormat::Ass, SubtitleFormat::Ssa, SubtitleFormat::TimedText];
 
     private const array FIX_FORMATS = [SubtitleFormat::Srt, SubtitleFormat::TimedText];
 
-    /** The external formats Retime Subtitle Files retimes, matching its `include_extensions`. */
-    private const array SYNC_EXTERNAL_FORMATS = [SubtitleFormat::Srt, SubtitleFormat::WebVtt, SubtitleFormat::Ass, SubtitleFormat::Ssa];
 
-    /** The external extensions Convert Subtitle Files reads, matching its `include_extensions`. */
-    private const array CONVERT_EXTERNAL_FORMATS = [SubtitleFormat::Srt, SubtitleFormat::Ass, SubtitleFormat::WebVtt];
 
     private const array CONVERT_EMBEDDED_FORMATS = [SubtitleFormat::Ass, SubtitleFormat::Ssa, SubtitleFormat::WebVtt];
 
     /** The same sentence step 2 gives, from the gates the Apply asks. */
     public const string IMAGE_BASED = SubtitleApplyGates::IMAGE_BASED;
 
-    public const string CONTAINER_NOT_REWRITABLE = 'Its video is not MKV or MP4, so its tracks cannot be rewritten.';
+    public const string CONTAINER_NOT_REWRITABLE = 'Its video is not MKV, MP4, M4V, or MOV, so its tracks cannot be rewritten.';
 
     public const string TRACK_EDIT_CONTAINER = SubtitleApplyGates::TRACK_EDIT_CONTAINER;
 
@@ -71,14 +62,7 @@ final class SubtitleActionRules
 
     public const string EMBED_CONTAINER = 'Its video is not MKV or MP4, so nothing can be embedded into it.';
 
-    /** The embedded formats Extract writes to a file. */
-    private const array EXTRACT_FORMATS = [SubtitleFormat::Srt, SubtitleFormat::Ass, SubtitleFormat::Ssa, SubtitleFormat::WebVtt, SubtitleFormat::Pgs, SubtitleFormat::VobSub];
 
-    /** The external formats Embed Subtitles muxes, matching its `EMBEDDABLE_EXTS`. */
-    private const array EMBED_FORMATS = [SubtitleFormat::Srt, SubtitleFormat::Ass, SubtitleFormat::Ssa, SubtitleFormat::WebVtt, SubtitleFormat::Pgs, SubtitleFormat::VobSub];
-
-    /** The containers Embed Subtitles writes, matching its `include_extensions`. */
-    private const array EMBED_CONTAINERS = ['mkv', 'mp4'];
 
     /**
      * Why `$action` cannot process `$source`, or an empty string when it can. A refused
@@ -93,10 +77,10 @@ final class SubtitleActionRules
 
         return match ($action) {
             SubtitleAction::Label, SubtitleAction::Trash => $this->nameAndLanguage($source),
-            SubtitleAction::Clean => $this->textAction($source, self::CLEAN_EXTERNAL_FORMATS, self::CLEAN_EMBEDDED_FORMATS, self::CLEAN_FORMAT),
+            SubtitleAction::Clean => $this->textAction($source, self::formats(static fn(SubtitleFormat $format): bool => $format->canClean()), self::CLEAN_EMBEDDED_FORMATS, self::CLEAN_FORMAT),
             SubtitleAction::Fix => $this->textAction($source, self::FIX_FORMATS, self::FIX_FORMATS, self::FIX_FORMAT),
-            SubtitleAction::Sync => $this->textAction($source, self::SYNC_EXTERNAL_FORMATS, self::FIX_FORMATS, self::SYNC_FORMAT),
-            SubtitleAction::SpeechSync => $this->textAction($source, self::SYNC_EXTERNAL_FORMATS, self::FIX_FORMATS, self::SPEECH_SYNC_FORMAT),
+            SubtitleAction::Sync => $this->textAction($source, self::formats(static fn(SubtitleFormat $format): bool => $format->canRetime()), self::FIX_FORMATS, self::SYNC_FORMAT),
+            SubtitleAction::SpeechSync => $this->textAction($source, self::formats(static fn(SubtitleFormat $format): bool => $format->canRetime()), self::FIX_FORMATS, self::SPEECH_SYNC_FORMAT),
             SubtitleAction::Convert => $this->convert($source),
             SubtitleAction::Cover => $this->cover($source),
             SubtitleAction::Extract => $this->extract($source),
@@ -124,8 +108,8 @@ final class SubtitleActionRules
     {
         return match (true) {
             $source->isExternal() => self::EXTRACT_EXTERNAL,
-            self::videoExtension($source) !== 'mkv' => self::EXTRACT_CONTAINER,
-            !in_array($source->format, self::EXTRACT_FORMATS, true) => self::EXTRACT_FORMAT,
+            !VideoContainers::has(VideoContainers::EXTRACT_FROM, self::videoExtension($source)) => self::EXTRACT_CONTAINER,
+            !$source->format->canExtract() => self::EXTRACT_FORMAT,
             default => '',
         };
     }
@@ -135,8 +119,8 @@ final class SubtitleActionRules
     {
         return match (true) {
             !$source->isExternal() => self::EMBED_EMBEDDED,
-            !in_array($source->format, self::EMBED_FORMATS, true) => self::EMBED_FORMAT,
-            !in_array(strtolower(pathinfo($videoPath, PATHINFO_EXTENSION)), self::EMBED_CONTAINERS, true) => self::EMBED_CONTAINER,
+            !$source->format->canEmbed() => self::EMBED_FORMAT,
+            !VideoContainers::has(VideoContainers::EMBED_INTO, pathinfo($videoPath, PATHINFO_EXTENSION)) => self::EMBED_CONTAINER,
             default => '',
         };
     }
@@ -148,7 +132,7 @@ final class SubtitleActionRules
             return '';
         }
 
-        return in_array(self::videoExtension($source), self::TRACK_EDIT_CONTAINERS, true) ? '' : self::TRACK_EDIT_CONTAINER;
+        return VideoContainers::has(VideoContainers::EDIT_TRACKS, self::videoExtension($source)) ? '' : self::TRACK_EDIT_CONTAINER;
     }
 
     /**
@@ -178,6 +162,17 @@ final class SubtitleActionRules
         };
     }
 
+    /**
+     * The formats `$capable` holds for, which the capability methods of {@see SubtitleFormat} name.
+     *
+     * @param callable(SubtitleFormat): bool $capable
+     * @return list<SubtitleFormat>
+     */
+    private static function formats(callable $capable): array
+    {
+        return array_values(array_filter(SubtitleFormat::cases(), $capable));
+    }
+
     private function convert(SubtitleSource $source): string
     {
         if (!$source->isExternal() && !$source->isImageBased()
@@ -185,7 +180,7 @@ final class SubtitleActionRules
             return self::CONVERT_EMBEDDED_SRT;
         }
 
-        return $this->textAction($source, self::CONVERT_EXTERNAL_FORMATS, self::CONVERT_EMBEDDED_FORMATS, self::CONVERT_FORMAT);
+        return $this->textAction($source, self::formats(static fn(SubtitleFormat $format): bool => $format->convertsTo() !== []), self::CONVERT_EMBEDDED_FORMATS, self::CONVERT_FORMAT);
     }
 
     private static function videoExtension(SubtitleSource $source): string

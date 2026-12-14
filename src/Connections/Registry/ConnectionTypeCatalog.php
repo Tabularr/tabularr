@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Registry;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 
 /**
@@ -340,6 +341,6 @@ final class ConnectionTypeCatalog
     {
         $noun = ConnectionTypes::find($type)->tagNoun ?? 'tag';
 
-        return $noun . ($count === 1 ? '' : 's');
+        return CountFormatter::noun($count, $noun, $noun . 's');
     }
 }

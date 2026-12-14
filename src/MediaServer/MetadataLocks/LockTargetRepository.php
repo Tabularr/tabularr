@@ -6,6 +6,7 @@ namespace App\MediaServer\MetadataLocks;
 
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
@@ -46,6 +47,7 @@ class LockTargetRepository
             $allocator = new SqlPlaceholderAllocator();
             $in = SqlBoundList::in('mf.file_path', $chunk, $allocator);
             $of = SqlFragment::inList('c.type', $types, $allocator);
+            /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
             $rows = $this->runner->fetchAll(
                 'SELECT DISTINCT c.id AS connection_id, c.config_key, mf.file_path, s.remote_id, s.guid, s.title, s.volume_number, s.entry_number, s.shown_episode,
                         EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = mt.id AND t.connection_id = s.connection_id
@@ -55,7 +57,7 @@ class LockTargetRepository
                    JOIN media_titles mt ON mt.id = mi.media_title_id AND mt.kind = :kind
                    JOIN media_entry_items mei ON mei.media_item_id = mi.id
                    JOIN mediaserver_entries s ON s.media_entry_id = mei.media_entry_id
-                   JOIN connections c ON c.id = s.connection_id AND c.enabled = 1 AND c.deleted_at IS NULL
+                   JOIN connections c ON c.id = s.connection_id AND ' . ConnectionInUseSql::row('c') . '
                   WHERE ' . $in->sql . ' AND mf.deleted_at IS NULL AND ' . $of->sql . "
                     AND s.remote_id IS NOT NULL AND s.remote_id <> ''
                   UNION ALL
@@ -64,7 +66,7 @@ class LockTargetRepository
                    JOIN media_items mi ON mi.id = mf.media_item_id
                    JOIN media_titles mt ON mt.id = mi.media_title_id AND mt.kind = :movie
                    JOIN mediaserver_titles s ON s.media_title_id = mt.id
-                   JOIN connections c ON c.id = s.connection_id AND c.enabled = 1 AND c.deleted_at IS NULL
+                   JOIN connections c ON c.id = s.connection_id AND " . ConnectionInUseSql::row('c') . "
                   WHERE " . $in->sql . ' AND mf.deleted_at IS NULL AND ' . $of->sql . "
                     AND s.remote_id IS NOT NULL AND s.remote_id <> ''
                   ORDER BY connection_id, file_path, remote_id",
@@ -108,6 +110,7 @@ class LockTargetRepository
             return Result::successWithArray([], '', LogLevel::Debug);
         }
         $of = SqlFragment::inList('c.type', $types, new SqlPlaceholderAllocator());
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $rows = $this->runner->fetchAll(
             "SELECT c.id AS connection_id, c.config_key, s.remote_id
                FROM (SELECT t.connection_id, t.remote_id
@@ -121,7 +124,7 @@ class LockTargetRepository
                        JOIN mediaserver_entries e ON e.media_entry_id = me.id
                        JOIN mediaserver_field_locks k ON k.connection_id = e.connection_id AND k.remote_id = e.remote_id
                       WHERE mt.title_path = :title_path AND mt.kind = :kind) s
-               JOIN connections c ON c.id = s.connection_id AND c.enabled = 1 AND c.deleted_at IS NULL
+               JOIN connections c ON c.id = s.connection_id AND " . ConnectionInUseSql::row('c') . "
               WHERE " . $of->sql . '
               ORDER BY c.id, s.remote_id',
             $of->bindings + [':title_path' => [$titlePath, SQLITE3_TEXT], ':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT], ':movie' => [MediaKind::Movie->titleKind(), SQLITE3_TEXT]],

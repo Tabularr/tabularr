@@ -19,6 +19,7 @@
  */
 
 import {registerActions} from "app/actions";
+import {countText} from "app/count-formatter";
 import {postForm} from "app/csrf";
 import {openModal, closeModal} from "app/settings-editor-core";
 import {setInlineStatus} from "app/inline-status";
@@ -33,7 +34,7 @@ export function commitLabel(count) {
     if (count === 0) {
         return "Next";
     }
-    return count === 1 ? "Add 1 Library" : "Add " + String(count) + " Libraries";
+    return "Add " + countText(count, "Library", "Libraries");
 }
 
 /**

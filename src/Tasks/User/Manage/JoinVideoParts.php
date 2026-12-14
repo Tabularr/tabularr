@@ -18,9 +18,9 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\PathNormalizer;
-use App\Core\Utils\PlaybackClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Cleanup\TrashPathProvider;
@@ -621,7 +621,7 @@ class JoinVideoParts extends AbstractBatchProcessor
         foreach ($parts as $index => $part) {
             $items[] = [
                 'text'  => basename($part),
-                'title' => sprintf('Starts at %s, %s long', PlaybackClock::format($joined->starts[$index] ?? 0.0), PlaybackClock::format($joined->lengthOf($index))),
+                'title' => sprintf('Starts at %s, %s long', DurationFormatter::position($joined->starts[$index] ?? 0.0), DurationFormatter::position($joined->lengthOf($index))),
             ];
         }
 

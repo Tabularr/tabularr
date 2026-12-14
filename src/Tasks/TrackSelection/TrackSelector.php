@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackSelection;
 
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
@@ -90,7 +91,7 @@ final class TrackSelector
     {
         $unknown = array_values(array_filter([...$rule->requiredRoles, ...$rule->excludedRoles], static fn(string $role): bool => !isset(self::ROLES[$role])));
         if ($unknown !== []) {
-            return new TrackSelectionMatch(false, 'Unknown track role: ' . implode(', ', $unknown), 'Tabularr does not know the track ' . (count($unknown) === 1 ? 'role ' : 'roles ') . ListWords::joined($unknown));
+            return new TrackSelectionMatch(false, 'Unknown track role: ' . implode(', ', $unknown), 'Tabularr does not know the track ' . CountFormatter::noun(count($unknown), 'role ', 'roles ') . ListWords::joined($unknown));
         }
         $matched = [];
         $because = [];

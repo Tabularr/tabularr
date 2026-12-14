@@ -16,7 +16,7 @@ use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\LogLevel;
 use App\Core\Progress\ProgressCount;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
@@ -2228,7 +2228,7 @@ class ScanEnrichmentRunner
         $this->recordEnrichmentShape(sprintf(
             'Merged %s title(s) the connection lanes finished in %s, before media info ended. The final merge covers them again.',
             CountFormatter::format(count($titleIds)),
-            DurationWords::measured($this->monotonicClock->now() - $startedAt),
+            DurationFormatter::measuredWords($this->monotonicClock->now() - $startedAt),
         ));
         // Published apart from the run's own set, which holds titles media info owes the final merge.
         $this->publishRowUpdates($changedRows, $heldIds);
@@ -2289,7 +2289,7 @@ class ScanEnrichmentRunner
                 $line = sprintf(
                     '%s lane finished after %s. %s',
                     $outcome['lane']->label(),
-                    DurationWords::measured((float) $outcome['seconds']),
+                    DurationFormatter::measuredWords((float) $outcome['seconds']),
                     $counts === [] ? 'No counts reported.' : implode(' ', $counts),
                 );
                 $this->logger->verbose($line, LogChannel::PARALLEL_ENRICHMENT);

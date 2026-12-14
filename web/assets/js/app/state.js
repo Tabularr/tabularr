@@ -18,6 +18,13 @@ const _fallback = {
     columnMetadata: [],
     columnBuilderGroups: [],
     /**
+     * The extensions the preview renders, by family, as `App\Web\Presenters\PreviewableMedia`
+     * states them on the page, so the preview offers what the server offers and holds no copy.
+     *
+     * @type {{image: string[], video: string[], audio: string[], text: string[]}}
+     */
+    previewFormats: {image: [], video: [], audio: [], text: []},
+    /**
      * The metadata sources this install can reach, as the server states them in
      * App\Config\Registry\ProviderAvailability. The scan menus filter their
      * provider entries on it.

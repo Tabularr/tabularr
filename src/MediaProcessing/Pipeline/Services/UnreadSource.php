@@ -8,7 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\Result;
 use App\Core\Process\UnreadInput;
 use App\Core\Utils\Cast;
-use App\Core\Utils\PlaybackClock;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
@@ -191,6 +191,6 @@ class UnreadSource
 
         return $kept === null || $length - $kept <= max(self::AVI_SECONDS, $length * self::AVI_SHARE)
             ? null
-            : sprintf('The output has %s of the %s of video', PlaybackClock::format($kept), PlaybackClock::format($length));
+            : sprintf('The output has %s of the %s of video', DurationFormatter::position($kept), DurationFormatter::position($length));
     }
 }

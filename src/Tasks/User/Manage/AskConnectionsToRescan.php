@@ -16,7 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatterFactory;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -456,7 +456,7 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
                 'Rescanned %s although %s is in use, because its rescan had been held for %s.',
                 LogText::path($titlePath),
                 $busy,
-                DurationWords::format($heldFor),
+                DurationFormatter::words($heldFor),
             ), LogCategory::forClass(self::class));
         }
         $this->rescanLauncher->sentPastLimit($titlePath, $this->asks(), $done);

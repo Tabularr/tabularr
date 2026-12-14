@@ -18,7 +18,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
@@ -164,7 +164,7 @@ final class TaskStallDuty implements BackgroundDuty
                     $job->id,
                     $this->taskRegistry->get($job->taskKey)?->getLabel() ?? $job->taskKey,
                     $folder,
-                    DurationWords::format((int) $silent[$folder]),
+                    DurationFormatter::words((int) $silent[$folder]),
                     PathAnswerWait::promptSuffix($folder),
                 ));
             }

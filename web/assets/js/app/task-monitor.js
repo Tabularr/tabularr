@@ -14,7 +14,7 @@
 import {queueAffectedRowsForTask} from "app/row-status";
 import {parsePayload} from "app/json-payload";
 import {extractErrorMessage} from "app/core";
-import {countText} from "app/count-formatter";
+import {countText, remaining} from "app/count-formatter";
 import {registerActions} from "app/actions";
 import {dom} from "app/dom";
 import {createLogger, debugChannelOverride, disableDebugChannel, enableDebugChannel} from "app/debug";
@@ -162,14 +162,7 @@ function computeEta(percent, status, startedAtIso) {
         return "";
     }
     const elapsedSec = Math.max(1, Math.round((Date.now() - startMs) / 1000));
-    const remainingSec = Math.round((elapsedSec / percent) * (100 - percent));
-    if (remainingSec < 60) {
-        return "~" + remainingSec + "s left";
-    }
-    if (remainingSec < 3600) {
-        return "~" + Math.floor(remainingSec / 60) + "m left";
-    }
-    return "~" + Math.floor(remainingSec / 3600) + "h left";
+    return remaining(Math.round((elapsedSec / percent) * (100 - percent)));
 }
 
 /**

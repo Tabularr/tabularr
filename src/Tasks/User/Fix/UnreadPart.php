@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Fix;
 
-use App\Core\Utils\PlaybackClock;
+use App\Core\Utils\DurationFormatter;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 
@@ -30,6 +30,6 @@ final class UnreadPart
 
         return $stated === null || $kept === null || $stated - $kept < 1.0
             ? $said
-            : $said->withDetail(FileReportDetail::text(sprintf('The source is %s long and the new file %s', PlaybackClock::format($stated), PlaybackClock::format($kept))));
+            : $said->withDetail(FileReportDetail::text(sprintf('The source is %s long and the new file %s', DurationFormatter::position($stated), DurationFormatter::position($kept))));
     }
 }

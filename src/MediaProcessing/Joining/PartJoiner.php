@@ -19,7 +19,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
-use App\Core\Utils\PlaybackClock;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -288,8 +288,8 @@ class PartJoiner
         if ($output === null || abs($duration - $expected) > self::SECONDS_OFF_PER_PART * count($paths)) {
             return Result::logicFailure(sprintf(
                 'The joined file is %s long and the parts are %s together',
-                PlaybackClock::format($duration),
-                PlaybackClock::format($expected),
+                DurationFormatter::position($duration),
+                DurationFormatter::position($expected),
             ))->withCategory(LogCategory::forClass(self::class));
         }
 

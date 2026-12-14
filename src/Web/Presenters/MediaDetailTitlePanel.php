@@ -7,6 +7,7 @@ namespace App\Web\Presenters;
 use App\Config\Model\MediaKind;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\MediaManager\MediaManagerUnlistedFileReason;
 use App\MediaTable\Fields\FieldValueNames;
@@ -61,7 +62,7 @@ final readonly class MediaDetailTitlePanel
             ['label' => 'Runtime', 'value' => self::duration($summary->runtime)],
             ['label' => 'Certification', 'value' => $summary->certification],
             ['label' => 'Original Language', 'value' => $languages->displayName($summary->originalLanguage)],
-            ['label' => count($summary->countries) > 1 ? 'Countries' : 'Country', 'value' => implode(', ', array_map(static fn(string $code): string => new CountryCatalog()->name($code) ?? $code, $summary->countries))],
+            ['label' => CountFormatter::noun(max(1, count($summary->countries)), 'Country', 'Countries'), 'value' => implode(', ', array_map(static fn(string $code): string => new CountryCatalog()->name($code) ?? $code, $summary->countries))],
             ['label' => 'Collection', 'value' => $summary->collection],
         ]);
         $library = self::rows([
@@ -194,13 +195,6 @@ final readonly class MediaDetailTitlePanel
     /** `2h 55m`, `29m` or '' for none, the header's own duration style. */
     public static function duration(float $seconds): string
     {
-        $minutes = (int) round($seconds / 60);
-        if ($minutes <= 0) {
-            return '';
-        }
-        $hours = intdiv($minutes, 60);
-        $rest = $minutes % 60;
-
-        return trim(($hours > 0 ? $hours . 'h ' : '') . ($rest > 0 || $hours === 0 ? $rest . 'm' : ''));
+        return DurationFormatter::runtime($seconds);
     }
 }

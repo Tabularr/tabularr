@@ -1639,3 +1639,40 @@ services:
         class: Tests\PHPStan\Rules\ScriptTaskApiOnlyRule
         tags:
             - phpstan.rules.rule
+
+    -
+        # No SQL in App\ spells whether a connection is in use, or whether Tabularr can ask it,
+        # outside ConnectionInUseSql. The migration steps keep their SQL. See CODING_STANDARDS.md
+        # "Connections in use — `ConnectionInUseSql` is the single authority".
+        class: Tests\PHPStan\Rules\ConnectionInUseMustUseAuthorityRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # No noun chosen by a count outside CountFormatter in src/, whether the two forms are
+        # literals or the caller's. See CODING_STANDARDS.md "Displaying counts".
+        class: Tests\PHPStan\Rules\CountNounMustUseFormatterRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # No span of time a person reads written by hand in src/ outside DurationFormatter, apart
+        # from the file formats on the rule's list. See CODING_STANDARDS.md "Displaying spans of time".
+        class: Tests\PHPStan\Rules\DurationTextMustUseFormatterRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # No episode code built by hand in src/ outside EpisodeCode, apart from EpisodeParser's
+        # own lines about what it read. See CODING_STANDARDS.md "Episode codes".
+        class: Tests\PHPStan\Rules\EpisodeCodeMustUseAuthorityRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # No hand-written list in src/ of the file types a feature takes outside VideoContainers and
+        # SubtitleFormat, apart from task defaults and the classes the rule names with their reasons.
+        # See CODING_STANDARDS.md "File types a feature takes".
+        class: Tests\PHPStan\Rules\FileFormatListMustUseCatalogRule
+        tags:
+            - phpstan.rules.rule

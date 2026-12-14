@@ -23,10 +23,13 @@ final class TrackLanguageNormalizer
 
     public function __construct(private readonly LanguageUtils $languageUtils) {}
 
-    /** Preserves explicit script and region subtags for diagnostic comparisons. */
+    /**
+     * Preserves explicit script and region subtags for diagnostic comparisons. An underscore
+     * separates a region as a hyphen does, so `en_US` keeps its region as `en-US` does.
+     */
     public function comparisonTag(?string $value): ?string
     {
-        $tag = strtolower(trim((string) $value));
+        $tag = str_replace('_', '-', strtolower(trim((string) $value)));
         $normalized = $this->normalize($tag);
         if ($normalized === null) {
             return null;

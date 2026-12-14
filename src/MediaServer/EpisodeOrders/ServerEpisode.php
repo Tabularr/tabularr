@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
+use App\Core\Utils\EpisodeCode;
 use App\Library\EpisodeGuard\ShownEpisode;
 use App\MetadataProvider\EpisodeMap\EpisodeName;
 
@@ -189,7 +190,7 @@ final readonly class ServerEpisode
     /** Its number, such as "S02E01". */
     public function code(): string
     {
-        return sprintf('S%02dE%02d', $this->season, $this->number);
+        return EpisodeCode::episode($this->season, $this->number);
     }
 
     /**
@@ -216,7 +217,7 @@ final readonly class ServerEpisode
     public static function codeInFileName(string $path): string
     {
         return preg_match('/(?<![a-z\d])s(\d{1,4})e(\d{1,4})(?!\d)/i', basename(str_replace('\\', '/', $path)), $match) === 1
-            ? sprintf('S%02dE%02d', (int) $match[1], (int) $match[2])
+            ? EpisodeCode::episode((int) $match[1], (int) $match[2])
             : '';
     }
 }

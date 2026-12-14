@@ -21,6 +21,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\TrackRemovalWriter;
@@ -105,14 +106,6 @@ class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
     public const bool DEFAULT_KEEP_FORCED = false;
 
     public const bool DEFAULT_REMOVE_UNTAGGED = false;
-
-    /**
-     * Containers FFmpeg rewrites in place. mkvmerge handles MKV, and every other format is
-     * skipped because mkvmerge would convert it to MKV.
-     *
-     * @var list<string>
-     */
-    private const array FFMPEG_CONTAINERS = ['mp4', 'm4v', 'mov'];
 
     #[SkipReason(when: 'Every subtitle track is in a language of *Subtitle Languages to Keep*.')]
     private const string NOTHING_TO_REMOVE = 'Every subtitle track is in {languages}';
@@ -243,7 +236,7 @@ class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
         $this->logger->verbose(['Removing... Non-English language found: ' . implode(' ', $non_english_subtitles)]);
 
         $container = strtolower($taskRunFile->getExtension());
-        if ($container !== 'mkv' && !in_array($container, self::FFMPEG_CONTAINERS, true)) {
+        if (!VideoContainers::has(VideoContainers::REWRITE_TRACKS, $container)) {
             return $this->skippedItem(TaskSkip::of(self::UNSUPPORTED_CONTAINER), LogCategory::forClass(self::class));
         }
 

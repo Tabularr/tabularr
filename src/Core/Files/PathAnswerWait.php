@@ -8,7 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Platform\HostPlatform;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathReachability;
 
@@ -186,7 +186,7 @@ final class PathAnswerWait
                 $this->logger->notice(sprintf(
                     'Waiting for %s to answer. It has been silent for %s, and the %s goes on when it answers.%s',
                     LogText::path($path),
-                    DurationWords::format((int) $silentSeconds),
+                    DurationFormatter::words((int) $silentSeconds),
                     $work,
                     self::promptSuffix($path),
                 ), $category);
@@ -215,15 +215,15 @@ final class PathAnswerWait
             'The process that asks whether %s %s did not start within %s, so the %s goes on without asking first.',
             ListWords::firstAndMore($answers->unchecked),
             count($answers->unchecked) === 1 ? 'answers' : 'answer',
-            DurationWords::format((int) SettingsRegistry::CHILD_START_SECONDS),
+            DurationFormatter::words((int) SettingsRegistry::CHILD_START_SECONDS),
             $work,
         ), $category);
     }
 
-    /** A duration as the waiting line words it, see {@see DurationWords::whileWaiting()}. */
+    /** A duration as the waiting line words it, see {@see DurationFormatter::waitingWords()}. */
     public static function elapsed(float $seconds): string
     {
-        return DurationWords::whileWaiting($seconds);
+        return DurationFormatter::waitingWords($seconds);
     }
 
     /**

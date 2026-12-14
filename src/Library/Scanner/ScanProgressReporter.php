@@ -15,7 +15,7 @@ use App\Core\Progress\StageSnapshot;
 use App\Core\Progress\StageState;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
 use App\Library\Contracts\ScanProgressListener;
@@ -3332,7 +3332,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
     {
         $whole = max(0, (int) round($seconds));
 
-        return DurationWords::format($whole < 3600 ? $whole : $whole - $whole % 60);
+        return DurationFormatter::words($whole < 3600 ? $whole : $whole - $whole % 60);
     }
 
     private function count(int $value): string

@@ -919,7 +919,7 @@ final readonly class EpisodeOrderReviewRow
                 [$score->toReview(), 'is to review', 'are to review'],
                 [$score->missing, 'matches no episode', 'match no episode'],
             ], static fn(array $kind): bool => $kind[0] > 0));
-            $parts = array_map(static fn(array $kind, int $index): string => CountFormatter::format($kind[0]) . ($index === 0 ? ($kind[0] === 1 ? ' file ' : ' files ') : ' ') . ($kind[0] === 1 ? $kind[1] : $kind[2]), $kinds, array_keys($kinds));
+            $parts = array_map(static fn(array $kind, int $index): string => ($index === 0 ? CountFormatter::withNoun($kind[0], 'file', 'files') : CountFormatter::format($kind[0])) . ' ' . CountFormatter::noun($kind[0], $kind[1], $kind[2]), $kinds, array_keys($kinds));
 
             return OrderNamedText::of('No order has every file at the same episode number. In the closest, ', OrderNamedText::name($best->name()), ', ' . ListWords::joined($parts) . '.');
         }

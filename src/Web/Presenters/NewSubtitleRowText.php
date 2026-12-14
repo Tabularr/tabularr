@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\TitleYear;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
@@ -71,7 +72,7 @@ final class NewSubtitleRowText
             return '';
         }
 
-        return sprintf('S%02dE%02d', $row->season, $row->episode);
+        return EpisodeCode::episode($row->season, $row->episode);
     }
 
     /**

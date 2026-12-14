@@ -419,10 +419,10 @@ class FileRestoreService
 
         $said = [];
         if ($back !== []) {
-            $said[] = (count($back) === 1 ? 'The subtitle file ' : 'The subtitle files ') . ListWords::joined($back) . ' came back from the trash with it.';
+            $said[] = CountFormatter::noun(count($back), 'The subtitle file ', 'The subtitle files ') . ListWords::joined($back) . ' came back from the trash with it.';
         }
         if ($othersBack !== []) {
-            $said[] = (count($othersBack) === 1 ? 'The file named after it, ' : 'The files named after it, ') . ListWords::joined($othersBack) . ', came back from the trash too.';
+            $said[] = CountFormatter::noun(count($othersBack), 'The file named after it, ', 'The files named after it, ') . ListWords::joined($othersBack) . ', came back from the trash too.';
         }
         $said = [...$said, ...$left];
         if ($left !== []) {

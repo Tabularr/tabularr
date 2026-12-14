@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Query;
 
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -100,10 +101,11 @@ final class TagPageSummaryQuery
         if ($links->isFailure()) {
             return $links;
         }
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $unlinked = $this->runner->fetchOne(
             'SELECT COUNT(*) AS total FROM tag_remote_skips k
                JOIN connections c ON c.id = k.connection_id
-              WHERE c.deleted_at IS NULL AND c.enabled = 1 AND k.skip_kind = :kind',
+              WHERE ' . ConnectionInUseSql::row('c') . ' AND k.skip_kind = :kind',
             [':kind' => ['unlinked', SQLITE3_TEXT]],
             'unlinked connection tag count',
             LogCategory::forClass(self::CATEGORY),

@@ -126,24 +126,6 @@ final class SubtitleComparisonTest extends TestCase
         self::assertNull(SubtitleComparison::of(new SubtitleTimingMatch(false, SubtitleTimingMethod::Text, -5000, SubtitleSpeed::None, 30, 450, 400, 0.2), self::ENGLISH, 'k', 5)->basicSync());
     }
 
-    /**
-     * @return iterable<string, array{int, string}>
-     */
-    public static function offsets(): iterable
-    {
-        yield 'a tenth' => [140, '0.1 seconds'];
-        yield 'one' => [-1000, '1 second'];
-        yield 'one and a half' => [1460, '1.5 seconds'];
-        yield 'whole' => [-12_000, '12 seconds'];
-        yield 'a minute and more' => [61_400, '1 minute 1 second'];
-    }
-
-    #[DataProvider('offsets')]
-    public function testAnOffsetIsWordedToATenthOfASecond(int $ms, string $words): void
-    {
-        self::assertSame($words, SubtitleComparison::seconds($ms));
-    }
-
     public function testOnlyASettledAnswerIsKept(): void
     {
         self::assertTrue(SubtitleComparisonStatus::Found->isSettled());

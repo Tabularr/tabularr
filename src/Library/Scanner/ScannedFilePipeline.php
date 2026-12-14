@@ -21,7 +21,7 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
@@ -2288,7 +2288,7 @@ class ScannedFilePipeline
             'Files missing under %s sit in folders that list nothing, which a silent share also shows.'
             . ' Asking the library folder again for up to %s before marking them missing.',
             ListWords::firstAndMore($watched),
-            DurationWords::format((int) VolumeSettleWait::PATIENCE_SECONDS),
+            DurationFormatter::words((int) VolumeSettleWait::PATIENCE_SECONDS),
         ), LogChannel::LIBRARY_SCAN);
 
         return $this->volumeSettleWait->stoppedListing($watched);

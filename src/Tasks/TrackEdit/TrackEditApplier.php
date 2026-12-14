@@ -13,6 +13,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Display\ServiceKind;
 use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
@@ -78,7 +79,7 @@ final class TrackEditApplier
     public function apply(TaskRunFile $item, TrackEditEntry $entry, MediaInfoRecord $record, bool $dryRun): Result
     {
         $container = strtolower($item->getExtension());
-        if (!in_array($container, ['mkv', 'mp4', 'm4v'], true)) {
+        if (!VideoContainers::has(VideoContainers::EDIT_TRACKS, $container)) {
             return Result::successWithObject(TrackEditDisposition::Skipped, 'Track edits skip the "' . $container . '" container. Convert to MKV first.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
         $safety = $this->validateSourceInventory($item, $entry, $record)->log($this->resultHandler, __METHOD__);

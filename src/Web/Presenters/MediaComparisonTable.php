@@ -9,6 +9,8 @@ use App\Core\Utils\BitrateFormatter;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\EpisodeCode;
 use App\Web\Repositories\MediaComparisonFile;
 use App\Web\Repositories\MediaComparisonTrack;
 
@@ -220,18 +222,7 @@ final readonly class MediaComparisonTable
     /** `57m`, `1h 2m` or `2h`, for a whole number of minutes. */
     public static function runtime(?float $seconds): string
     {
-        if ($seconds === null || $seconds <= 0) {
-            return '';
-        }
-        $minutes = (int) round($seconds / 60);
-        $hours = intdiv($minutes, 60);
-        $rest = $minutes % 60;
-
-        return match (true) {
-            $hours > 0 && $rest > 0 => $hours . 'h ' . $rest . 'm',
-            $hours > 0 => $hours . 'h',
-            default => $rest . 'm',
-        };
+        return DurationFormatter::runtime($seconds);
     }
 
     /**
@@ -325,9 +316,7 @@ final readonly class MediaComparisonTable
         if ($kind === MediaKind::Music) {
             return (string) $first;
         }
-        $code = sprintf('E%02d', $first) . ($last !== $first ? sprintf('-E%02d', $last) : '');
-
-        return $withVolume && $file->volume !== null ? sprintf('S%02d', $file->volume) . $code : $code;
+        return EpisodeCode::range($withVolume ? $file->volume : null, $first, $last);
     }
 
     private static function title(MediaComparisonFile $file): string

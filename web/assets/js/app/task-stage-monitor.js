@@ -1,5 +1,5 @@
 import {parsePayload} from "app/json-payload";
-import {formatCount} from "app/count-formatter";
+import {elapsedMs, formatCount} from "app/count-formatter";
 import {iconClasses} from "app/icons";
 import {addMercureTopicsFromUrl, isMercureLive, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
 import {setValueTitle} from "app/value-title";
@@ -139,35 +139,24 @@ function group(value) {
  * How long a step has been running, or ran for, written as `<1s`, `42s`, `3m 12s` or
  * `1h 04m`.
  *
- * It mirrors App\Core\Progress\Stage::elapsedLabel(), which paints the first version of the
- * same list on the server. The two agree, or a duration reformats itself the instant the
- * first live event arrives and implies the number changed where only the code that printed
- * it did.
+ * It writes through app/count-formatter, as App\Core\Progress\Stage::elapsedLabel(), which
+ * paints the first version of the same list on the server, writes through DurationFormatter. The
+ * two agree, or a duration reformats itself the instant the first live event arrives and implies
+ * the number changed where only the code that printed it did.
  *
- * @param {unknown} elapsedMs
+ * @param {unknown} value the milliseconds the step took
  * @returns {string} "" where the step was never timed
  */
-export function elapsedLabel(elapsedMs) {
-    if (elapsedMs === null || elapsedMs === undefined || elapsedMs === "") {
+export function elapsedLabel(value) {
+    if (value === null || value === undefined || value === "") {
         return "";
     }
-    const ms = Number(elapsedMs);
+    const ms = Number(value);
     if (!Number.isFinite(ms)) {
         return "";
     }
 
-    const seconds = Math.floor(Math.max(0, ms) / 1000);
-    if (seconds < 1) {
-        return "<1s";
-    }
-    if (seconds < 60) {
-        return `${seconds}s`;
-    }
-    if (seconds < 3600) {
-        return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-    }
-
-    return `${Math.floor(seconds / 3600)}h ${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}m`;
+    return elapsedMs(Math.max(0, ms));
 }
 
 /**

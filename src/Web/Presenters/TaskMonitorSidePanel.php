@@ -10,6 +10,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Library\References\ReferenceIndex;
 use App\Tasks\Execution\Models\MasterOptions;
@@ -294,14 +295,8 @@ final readonly class TaskMonitorSidePanel
             return '—';
         }
         $end = $job->finishedAt !== null ? DbClock::parse($job->finishedAt) : null;
-        $seconds = max(0, ($end ?? time()) - $start);
-        if ($seconds < 60) {
-            return $seconds . 's';
-        }
-        if ($seconds < 3600) {
-            return intdiv($seconds, 60) . 'm ' . ($seconds % 60) . 's';
-        }
-        return intdiv($seconds, 3600) . 'h ' . str_pad((string) (intdiv($seconds, 60) % 60), 2, '0', STR_PAD_LEFT) . 'm';
+
+        return DurationFormatter::elapsed(($end ?? time()) - $start);
     }
 
     /**

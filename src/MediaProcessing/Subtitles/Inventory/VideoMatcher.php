@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Inventory;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\ListWords;
 
 /**
@@ -160,7 +161,7 @@ final readonly class VideoMatcher
         foreach ($references as $reference) {
             $codes[] = $reference->season === null
                 ? 'episode ' . $reference->episode
-                : sprintf('S%02dE%02d', $reference->season, $reference->episode);
+                : EpisodeCode::episode($reference->season, $reference->episode);
         }
 
         return array_values(array_unique($codes));

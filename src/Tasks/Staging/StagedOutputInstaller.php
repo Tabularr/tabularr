@@ -16,6 +16,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -115,7 +116,7 @@ class StagedOutputInstaller
         if ($uncut !== []) {
             return Result::logicFailure(sprintf(
                 'The output was not installed, and the original stays where it is. %s of the original %s not cut with it, so no part would get %s. Reject the output and run the task again.',
-                (count($uncut) === 1 ? 'The subtitle file ' : 'The subtitle files ') . ListWords::joined($uncut),
+                CountFormatter::noun(count($uncut), 'The subtitle file ', 'The subtitle files ') . ListWords::joined($uncut),
                 count($uncut) === 1 ? 'was' : 'were',
                 count($uncut) === 1 ? 'it' : 'them',
             ))->withCategory(LogCategory::forClass(self::class));

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaServer\WatchHistory;
 
+use App\Core\Utils\EpisodeCode;
+
 /** One episode or movie of a media server, with what one account has watched of it. */
 final readonly class WatchItem
 {
@@ -31,7 +33,7 @@ final readonly class WatchItem
     /** The item as a person reads it, such as "Lanternfish S02E01 Deep Water". */
     public function label(): string
     {
-        $number = $this->season !== null && $this->episode !== null ? sprintf('S%02dE%02d', $this->season, $this->episode) : '';
+        $number = $this->season !== null && $this->episode !== null ? EpisodeCode::episode($this->season, $this->episode) : '';
 
         return implode(' ', array_filter([$this->title, $number, $this->name], static fn(string $part): bool => $part !== ''));
     }

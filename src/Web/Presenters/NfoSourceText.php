@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionTypes;
 use App\Core\TitlePage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
 use App\MetadataProvider\NfoIds\NfoAlbumIdConflicts;
@@ -193,7 +194,7 @@ final class NfoSourceText
     /** @param array<string, mixed> $file */
     private static function numbers(string $name, array $file): string
     {
-        $code = static fn(mixed $volume, mixed $entry): string => sprintf('S%02dE%02d', Cast::toInt($volume), Cast::toInt($entry));
+        $code = static fn(mixed $volume, mixed $entry): string => EpisodeCode::episode(Cast::toInt($volume), Cast::toInt($entry));
         if (!isset($file['volume_number'], $file['entry_number'], $file['video_volume'], $file['video_entry'])) {
             return $name . ' holds another episode number than its video\'s name, so it gives no values.';
         }

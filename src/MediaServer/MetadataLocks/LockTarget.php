@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\MetadataLocks;
 
+use App\Core\Utils\EpisodeCode;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 
 /** One episode of a chosen file, as the last sync of a media server read it. */
@@ -30,6 +31,6 @@ final readonly class LockTarget
     /** @return array{text: string, title: string} its number, and the title the server shows */
     public function shown(): array
     {
-        return ['text' => sprintf('S%02dE%02d', $this->season, $this->number), 'title' => $this->title];
+        return ['text' => EpisodeCode::episode($this->season, $this->number), 'title' => $this->title];
     }
 }

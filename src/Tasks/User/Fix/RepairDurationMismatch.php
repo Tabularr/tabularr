@@ -15,7 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\PlaybackClock;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -234,7 +234,7 @@ class RepairDurationMismatch extends AbstractBatchProcessor
             return Result::successWithObject(
                 (new ProcessOutcomeBuilder())
                     ->markWouldChange()
-                    ->report(FileReport::summary('Would trim the file to ' . PlaybackClock::format($videoDuration))->withDetail($pastTheVideo))
+                    ->report(FileReport::summary('Would trim the file to ' . DurationFormatter::position($videoDuration))->withDetail($pastTheVideo))
                     ->build(),
                 'Dry run: would trim automatically.',
             );
@@ -312,7 +312,7 @@ class RepairDurationMismatch extends AbstractBatchProcessor
         }
 
         ['seconds' => $cutAt, 'unread' => $unread, 'kept' => $kept] = $cut->getValue();
-        $trimmed = FileReport::summary('Trimmed the file to ' . PlaybackClock::format($kept ?? $cutAt));
+        $trimmed = FileReport::summary('Trimmed the file to ' . DurationFormatter::position($kept ?? $cutAt));
         $trimReport = UnreadPart::reported($trimmed, $unread, $cutAt, $kept)
             ->withDetail(FileReportDetail::text($subtitleAttempt->summary));
         foreach ($subtitleAttempt->details as $detail) {

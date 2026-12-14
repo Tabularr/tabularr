@@ -105,7 +105,7 @@ final class TaskDashboardRowPresenterTest extends TestCase
     /** @return iterable<string, array{?string, ?string, string}> */
     public static function durations(): iterable
     {
-        foreach ([0 => '0s', 1 => '1s', 59 => '59s', 60 => '1m 0s', 61 => '1m 1s', 3599 => '59m 59s', 3600 => '1h 0m', 3660 => '1h 1m', 7200 => '2h 0m'] as $seconds => $expected) {
+        foreach ([0 => '0s', 1 => '1s', 59 => '59s', 60 => '1m 0s', 61 => '1m 1s', 3599 => '59m 59s', 3600 => '1h 00m', 3660 => '1h 01m', 7200 => '2h 00m'] as $seconds => $expected) {
             yield $expected => ['2026-10-20 10:00:00', gmdate('Y-m-d H:i:s', (new \DateTimeImmutable('2026-10-20 10:00:00', new \DateTimeZone('UTC')))->getTimestamp() + $seconds), $expected];
         }
         yield 'missing start' => [null, '2026-10-20 10:00:00', '-'];
@@ -122,8 +122,8 @@ final class TaskDashboardRowPresenterTest extends TestCase
     {
         require dirname(__DIR__, 3) . '/Support/Web/Presenters/dashboard-clock.php';
         $presenter = new TaskDashboardRowPresenter();
-        self::assertSame('1h 0m', $presenter->duration('2026-10-20 09:00:00', null));
-        self::assertSame('1h 0m', $presenter->duration('2026-10-20 09:00:00', ''));
+        self::assertSame('1h 00m', $presenter->duration('2026-10-20 09:00:00', null));
+        self::assertSame('1h 00m', $presenter->duration('2026-10-20 09:00:00', ''));
     }
 
     public function testLogCleaning(): void

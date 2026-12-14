@@ -6,6 +6,8 @@ use App\Config\Model\MetadataSource;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\EpisodeCode;
 use App\Library\Merge\MetadataSourceCounts;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerCalendarDay;
@@ -116,15 +118,7 @@ $formatBytes = $byteFormatter !== null
 require __DIR__ . '/_path-display.php';
 /** @var callable(string): string $showPath */
 
-$formatDuration = static function (float $seconds): string {
-    if ($seconds <= 0) return '';
-    $totalMinutes = (int) round($seconds / 60);
-    $hours = intdiv($totalMinutes, 60);
-    $mins = $totalMinutes % 60;
-    if ($hours > 0 && $mins > 0) return $hours . 'h ' . $mins . 'm';
-    if ($hours > 0) return $hours . 'h';
-    return $mins . 'm';
-};
+$formatDuration = DurationFormatter::runtime(...);
 
 $rating = TitleSources::rating(...);
 $percent = static function (mixed $value) use ($rating): string {
@@ -280,11 +274,9 @@ $entries = is_array($detail['entries'] ?? null) ? array_values($detail['entries'
 $entry = $entries[0] ?? null;
 $code = '';
 if ($kind === MediaKind::Series && $entry !== null && ($entry['number'] ?? null) !== null) {
-    $code = sprintf('S%02dE%02d', Cast::toInt($entry['volume'] ?? 0), Cast::toInt($entry['number']));
     $last = $entries[count($entries) - 1];
-    if (count($entries) > 1 && ($last['number'] ?? null) !== null) {
-        $code .= sprintf('-E%02d', Cast::toInt($last['number']));
-    }
+    $lastNumber = count($entries) > 1 && ($last['number'] ?? null) !== null ? Cast::toInt($last['number']) : Cast::toInt($entry['number']);
+    $code = EpisodeCode::range(Cast::toInt($entry['volume'] ?? 0), Cast::toInt($entry['number']), $lastNumber);
 } elseif ($isAlbum) {
     $trackPos = Cast::toInt($detail['track_position'] ?? 0);
     $trackTotal = Cast::toInt($detail['track_total'] ?? 0);
@@ -295,7 +287,7 @@ if ($kind === MediaKind::Series && $entry !== null && ($entry['number'] ?? null)
 }
 if ($isVolumeFolder && $folderSummary !== null) {
     $code = $kind === MediaKind::Series
-        ? sprintf('S%02d', (int) $folderSummary->volume)
+        ? EpisodeCode::season((int) $folderSummary->volume)
         : trim($groupTerm . ' ' . (int) $folderSummary->volume);
 }
 

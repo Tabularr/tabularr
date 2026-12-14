@@ -22,7 +22,7 @@ use SplFileInfo;
  * four `mediaserver_` tables of the same grains, in a `FROM`, a `JOIN`, or a literal that starts with
  * the table's name, which is how a query built in parts names its source. Each read needs one call of
  * the rule in the same statement: {@see ConnectionInUseSql::predicate()}, {@see ConnectionInUseSql::IN_USE_IDS},
- * `MediaServerWinningRow::inUsePredicate()`, {@see ShownEpisodeRepository::JUDGED}, or one of the winning
+ * `MediaServerWinningRow::inUsePredicate()`, `ShownEpisodeRepository::judged()`, or one of the winning
  * row builders, which leave out a connection that is off unless the call passes `everyConnection`, and
  * such a call is not counted. A table whose name is passed as a value, such as the argument of a helper
  * that builds the FROM, is out of the scan's sight, so the tests of each reader hold those.
@@ -59,7 +59,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
     private const array READS_EVERY_CONNECTION = [
         'src/Config/Migration/LibraryMediaServersMigration.php' => [1, 'It moves an older config.json onto the libraries the stored media server rows name, whatever the connection is now.'],
         'src/Connections/Registry/ConnectionRepository.php' => [3, "It asks whether a connection holds rows, to tell that it answers as another server, which a connection that is off can be too."],
-        'src/Library/EpisodeGuard/ShownEpisodeRepository.php' => [6, 'Its reads tie each row to a row whose connection JUDGED keeps, built in another statement or on that row\'s own connection, as the name of the file a server plays for a row is, or serve the one connection their caller names.'],
+        'src/Library/EpisodeGuard/ShownEpisodeRepository.php' => [6, 'Its reads tie each row to a row whose connection judged() keeps, built in another statement or on that row\'s own connection, as the name of the file a server plays for a row is, or serve the one connection their caller names.'],
         'src/Library/Identity/MediaIdentityRepository.php' => [2, self::IDENTITY],
         'src/Library/Identity/MediaTitleMovePairRepository.php' => [1, self::IDENTITY],
         'src/Library/Identity/MusicTagIdentityRefiner.php' => [1, self::KEEPS_ROWS],
@@ -73,7 +73,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
         'src/MediaManager/Repositories/MediaManagerLibraryFillRepository.php' => [1, self::OWN_WORK],
         'src/MediaManager/Repositories/MediaManagerOwedReadRepository.php' => [3, self::OWN_WORK],
         'src/MediaManager/Repositories/MediaManagerSatelliteRepository.php' => [11, self::OWN_WORK],
-        'src/MediaManager/Repositories/MediaManagerTitleRepository.php' => [6, self::OWN_WORK],
+        'src/MediaManager/Repositories/MediaManagerTitleRepository.php' => [4, self::OWN_WORK],
         'src/MediaManager/Repositories/UpgradeReplacementRepository.php' => [1, "It follows the file a media manager's own webhook names, which only a connection in use sends."],
         'src/MediaProcessing/Subtitles/Downloads/SubtitleDownloadRepository.php' => [1, self::OWN_WORK],
         'src/MediaServer/EpisodeOrders/KeptOrderRepository.php' => [1, 'It reads when the one connection a card names last stored the series, to tell whether a kept read of Set Episode Order is newer, and the card asks only for a connection in use.'],
@@ -83,7 +83,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
         'src/MediaServer/MetadataLocks/LockTargetRepository.php' => [3, self::WRITE_BACK],
         'src/MediaServer/NfoReads/NfoReadServers.php' => [1, self::WRITE_BACK],
         'src/MediaServer/Plexmatch/PlexmatchNoLineRepository.php' => [1, 'It fingerprints the one Plex connection a remembered run without a line names, to tell whether that connection changed the series since the run.'],
-        'src/MediaServer/Plexmatch/PlexmatchSeriesRepository.php' => [5, 'It joins each row to its connection on enabled = 1 and deleted_at IS NULL, which is the rule written out, or reads only the one connection its caller names, a Plex server a run of Write .plexmatch Files asks about.'],
+        'src/MediaServer/Plexmatch/PlexmatchSeriesRepository.php' => [2, 'It reads only the one connection its caller names, a Plex server a run of Write .plexmatch Files asks about.'],
         'src/MediaServer/Repositories/MediaServerAnotherWorkRepository.php' => [1, self::OWN_WORK],
         'src/MediaServer/Repositories/MediaServerDataPurge.php' => [8, self::PURGE],
         'src/MediaServer/Repositories/MediaServerEntryRepository.php' => [2, self::OWN_WORK],
@@ -105,10 +105,10 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
 
     /** The names of the rule on the classes that apply it. */
     private const array RULE_NAMES = [
-        'ConnectionInUseSql' => ['predicate', 'IN_USE_IDS'],
+        'ConnectionInUseSql' => ['predicate', 'IN_USE_IDS', 'row', 'canBeAskedRow'],
         'MediaServerWinningRow' => ['inUsePredicate', 'titleWinningIdSubquery', 'titleWinningColumnSubquery', 'subRowWinningIdSubquery', 'linkedPredicate', 'titleLibrariesSubquery', 'fileLibrariesSubquery'],
         'MediaManagerWinningRow' => ['titleWinningIdSubquery', 'volumeWinningIdSubquery', 'entryWinningIdSubquery'],
-        'ShownEpisodeRepository' => ['JUDGED'],
+        'ShownEpisodeRepository' => ['judged'],
     ];
 
     /** The argument that makes a winning row builder read every connection. */
@@ -161,10 +161,12 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
         }
     }
 
-    /** `ShownEpisodeRepository::JUDGED` counts as the rule, so it must hold the rule's condition on its connection. */
+    /** `ShownEpisodeRepository::judged()` counts as the rule, so it must hold the rule's condition on its connection. */
     public function testJudgedHoldsTheRule(): void
     {
-        self::assertStringContainsString('c.enabled = 1 AND c.deleted_at IS NULL', ShownEpisodeRepository::JUDGED);
+        $source = (string) file_get_contents(dirname(__DIR__, 4) . '/src/Library/EpisodeGuard/ShownEpisodeRepository.php');
+
+        self::assertMatchesRegularExpression('/function judged\(\): string\s*\{\s*return ConnectionInUseSql::row\(\'c\'\)/', $source);
     }
 
     /** The scan finds a read, passes one that names the rule once for each read, and leaves a write out. */

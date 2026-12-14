@@ -650,9 +650,7 @@ async function importDropped(paths, target, {cut = false} = {}) {
 
     const answer = await confirmAsk({
         title: "Import Files",
-        message: files === 1
-            ? "Import 1 file into " + destination + "?"
-            : "Import " + files + " files into " + destination + "?",
+        message: "Import " + countText(files, "file", "files") + " into " + destination + "?",
         variant: "primary",
         detail: describeSources(paths, files) + (cut ? " " + CUT_HINT : ""),
         // Copy is the primary button and Move the alternative after a copy or a drop. Copy

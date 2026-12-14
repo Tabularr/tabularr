@@ -24,8 +24,11 @@ final class MediaTableSearchCondition
      * statement's rows, so SQLite builds it once a statement, and {@see FilterReach} lets a rule
      * wait for a search that holds it, as it waits for one that reads no table.
      */
-    public const string OTHER_NAME_SET_PATTERN = '/mt\.id IN \(SELECT mtn_search\.media_title_id FROM media_title_names mtn_search\s+WHERE mtn_search\.id IN \(SELECT rowid FROM fts5_search_title_names WHERE fts5_search_title_names MATCH :\w+\)'
-        . '\s+AND \(mtn_search\.connection_id IS NULL OR \+mtn_search\.connection_id IN \(SELECT id FROM connections WHERE enabled = 1 AND deleted_at IS NULL\)\)\)/';
+    public static function otherNameSetPattern(): string
+    {
+        return '/mt\.id IN \(SELECT mtn_search\.media_title_id FROM media_title_names mtn_search\s+WHERE mtn_search\.id IN \(SELECT rowid FROM fts5_search_title_names WHERE fts5_search_title_names MATCH :\w+\)'
+            . '\s+AND \(mtn_search\.connection_id IS NULL OR ' . ConnectionInUseSql::predicatePattern('mtn_search.connection_id') . '\)\)/';
+    }
 
     /**
      * Assemble the SQL search condition (a parenthesised AND-chain) from a
@@ -165,7 +168,7 @@ final class MediaTableSearchCondition
         return new SqlFragment(
             "mt.id IN (SELECT mtn_search.media_title_id FROM media_title_names mtn_search
                         WHERE mtn_search.id IN (SELECT rowid FROM fts5_search_title_names WHERE fts5_search_title_names MATCH {$match})
-                          AND (mtn_search.connection_id IS NULL OR +mtn_search.connection_id IN " . ConnectionInUseSql::IN_USE_IDS . '))',
+                          AND (mtn_search.connection_id IS NULL OR " . ConnectionInUseSql::predicate('mtn_search.connection_id') . '))',
             [$match => [$expression, SQLITE3_TEXT]],
         );
     }

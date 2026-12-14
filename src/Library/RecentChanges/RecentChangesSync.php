@@ -19,7 +19,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
@@ -399,8 +399,8 @@ class RecentChangesSync
                 $this->stopAtLimit($connection, $outcome, $progress, $began, sprintf(
                     'Tabularr read %s for %s, past its limit of %s for one run, and stopped while it read again the titles of the last part of its changes, so the next run reads that part again.',
                     $connection->name,
-                    DurationWords::format((int) round($this->clock->now() - $began)),
-                    DurationWords::format($limit),
+                    DurationFormatter::words((int) round($this->clock->now() - $began)),
+                    DurationFormatter::words($limit),
                 ));
 
                 return;
@@ -434,8 +434,8 @@ class RecentChangesSync
                 $this->stopAtLimit($connection, $outcome, $progress, $began, sprintf(
                     'Tabularr read %s for %s, past its limit of %s for one run, so it went on to the next connection, and the next run goes on from where this one stopped.',
                     $connection->name,
-                    DurationWords::format((int) round($this->clock->now() - $began)),
-                    DurationWords::format($limit),
+                    DurationFormatter::words((int) round($this->clock->now() - $began)),
+                    DurationFormatter::words($limit),
                 ));
 
                 return;
@@ -539,8 +539,8 @@ class RecentChangesSync
         $progress?->__invoke(sprintf(
             'Stopped reading %s after %s, past its limit of %s, and the next run goes on from there.',
             $connection->name,
-            DurationWords::format((int) round($this->clock->now() - $began)),
-            DurationWords::format(SettingsRegistry::RECENT_CHANGES_CONNECTION_READ_LIMIT_SECONDS),
+            DurationFormatter::words((int) round($this->clock->now() - $began)),
+            DurationFormatter::words(SettingsRegistry::RECENT_CHANGES_CONNECTION_READ_LIMIT_SECONDS),
         ), true);
     }
 
@@ -728,7 +728,7 @@ class RecentChangesSync
      */
     private function afterTimedOutRead(Connection $connection, ConnectionChangeCursor $cursor, int $count, int $now): string
     {
-        $limit = DurationWords::format(SettingsRegistry::RECENT_CHANGES_CONNECTION_READ_LIMIT_SECONDS);
+        $limit = DurationFormatter::words(SettingsRegistry::RECENT_CHANGES_CONNECTION_READ_LIMIT_SECONDS);
         if ($count < SettingsRegistry::RECENT_CHANGES_TIMED_OUT_READS_BEFORE_MOVE) {
             $this->cursors->save($connection->id, $cursor->withTimedOutReads($count))->log($this->resultHandler, __METHOD__);
 

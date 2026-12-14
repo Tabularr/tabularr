@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadAction;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadOutcome;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRecord;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleSyncShift;
-use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 
 /**
@@ -106,7 +106,7 @@ final readonly class NewSubtitleDownload
             return '';
         }
         $moved = abs($sync->offsetMs) >= SubtitleSyncShift::UNNOTICED_MS
-            ? 'moved it ' . SubtitleComparison::seconds($sync->offsetMs) . ($sync->offsetMs > 0 ? ' later' : ' earlier')
+            ? 'moved it ' . DurationFormatter::offsetWords($sync->offsetMs) . ($sync->offsetMs > 0 ? ' later' : ' earlier')
             : '';
         $sped = $sync->stretched() ? 'changed its speed ' . self::speedWords($sync->scale) : '';
 

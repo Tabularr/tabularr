@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaManager\Repositories;
 
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SharedStrings;
@@ -465,11 +466,12 @@ class MediaManagerTitleRepository
      */
     public function findEditTarget(int $mediaTitleId, int $connectionId): Result
     {
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $row = $this->sqliteStatementRunner->fetchOne(
             'SELECT mmt.media_title_id, mmt.connection_id, c.name AS connection_name, c.type,
                     mmt.remote_id, mmt.tags_json, mt.title_path
                FROM mediamanager_titles mmt
-               JOIN connections c ON c.id = mmt.connection_id AND c.enabled = 1 AND c.deleted_at IS NULL
+               JOIN connections c ON c.id = mmt.connection_id AND ' . ConnectionInUseSql::row('c') . '
                JOIN media_titles mt ON mt.id = mmt.media_title_id
               WHERE mmt.media_title_id = :media_title_id AND mmt.connection_id = :connection_id
                 AND mmt.remote_id IS NOT NULL',
@@ -501,10 +503,11 @@ class MediaManagerTitleRepository
      */
     public function findEditConnections(int $mediaTitleId): Result
     {
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $rows = $this->sqliteStatementRunner->fetchAll(
             'SELECT mmt.connection_id, c.name AS connection_name, c.type
                FROM mediamanager_titles mmt
-               JOIN connections c ON c.id = mmt.connection_id AND c.enabled = 1 AND c.deleted_at IS NULL
+               JOIN connections c ON c.id = mmt.connection_id AND ' . ConnectionInUseSql::row('c') . '
               WHERE mmt.media_title_id = :media_title_id AND mmt.remote_id IS NOT NULL
               ORDER BY c.name COLLATE NOCASE, mmt.connection_id',
             [':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER]],

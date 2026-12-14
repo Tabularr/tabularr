@@ -13,7 +13,7 @@
  */
 
 import {requestJson} from "app/json-request";
-import {countText, formatCount} from "app/count-formatter";
+import {countNoun, countText, formatCount} from "app/count-formatter";
 import {openMetadataChoices} from "app/metadata-choices";
 import {openMetadataMatches} from "app/metadata-matches";
 import {initReleaseInfoForm} from "app/release-info";
@@ -1688,8 +1688,8 @@ function ctxRunTaskSubmenu(chooseAction, scanAction, disabledClass, disabledTitl
         disabledClass,
         disabledTitle,
     );
-    const scanLabel = scanFolders > 1 ? "Scan Folders" : "Scan Folder";
-    const scanAndUpdateLabel = scanFolders > 1 ? "Scan & Update Folders" : "Scan & Update Folder";
+    const scanLabel = countNoun(Math.max(1, scanFolders), "Scan Folder", "Scan Folders");
+    const scanAndUpdateLabel = countNoun(Math.max(1, scanFolders), "Scan & Update Folder", "Scan & Update Folders");
     const scanClass = scanDisabledClass !== undefined ? scanDisabledClass : disabledClass;
     const scanTitle = scanDisabledTitle !== undefined ? scanDisabledTitle : disabledTitle;
     const scan = ctxItem(

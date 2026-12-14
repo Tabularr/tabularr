@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Checks;
 
+use App\Core\Utils\CountFormatter;
+
 /**
  * What List Existing Subtitles did with one library, or with every library when All Libraries
  * was chosen: the subtitles it listed, and the subtitles the New Subtitles settings left out, by
@@ -86,8 +88,8 @@ final readonly class ExistingSubtitlesListed
         }
 
         return $this->listedFiles > 0
-            ? self::counted($this->listedFiles, 'external subtitle', 'external subtitles')
-            : self::counted($this->listedTracks, 'embedded subtitle', 'embedded subtitles');
+            ? CountFormatter::withNoun($this->listedFiles, 'external subtitle', 'external subtitles')
+            : CountFormatter::withNoun($this->listedTracks, 'embedded subtitle', 'embedded subtitles');
     }
 
     /**
@@ -99,21 +101,16 @@ final readonly class ExistingSubtitlesListed
     {
         $words = [];
         if ($this->leftOutLanguage > 0) {
-            $words[] = self::counted($this->leftOutLanguage, 'subtitle in another language', 'subtitles in other languages');
+            $words[] = CountFormatter::withNoun($this->leftOutLanguage, 'subtitle in another language', 'subtitles in other languages');
         }
         if ($this->leftOutNoLanguage > 0) {
-            $words[] = self::counted($this->leftOutNoLanguage, 'subtitle that names no language', 'subtitles that name no language');
+            $words[] = CountFormatter::withNoun($this->leftOutNoLanguage, 'subtitle that names no language', 'subtitles that name no language');
         }
         if ($this->leftOutTracks > 0) {
-            $words[] = self::counted($this->leftOutTracks, 'embedded subtitle', 'embedded subtitles');
+            $words[] = CountFormatter::withNoun($this->leftOutTracks, 'embedded subtitle', 'embedded subtitles');
         }
 
         return $words;
-    }
-
-    private static function counted(int $count, string $one, string $many): string
-    {
-        return number_format($count) . ' ' . ($count === 1 ? $one : $many);
     }
 
     /** @param list<string> $words */

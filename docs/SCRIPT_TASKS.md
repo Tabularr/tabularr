@@ -302,6 +302,7 @@ to Failed with the reason.
 | `Core\Utils\Cast` | Reads a mixed option value into a type. |
 | `Core\Utils\CountFormatter` | The one way the app words a count. |
 | `Core\Utils\DisplayUtils` | Colors a task log line as the built-in tasks do. |
+| `Core\Utils\DurationFormatter` | The one way Tabularr words a span of time. |
 | `Core\Utils\LanguageMatcher` | The only correct way to match a track language against an option. |
 | `Core\Utils\LanguageUtils` | Language codes and names. |
 | `Core\Utils\PathNormalizer` | The single normalizer for paths. |

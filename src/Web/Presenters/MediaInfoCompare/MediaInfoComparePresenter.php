@@ -8,8 +8,8 @@ use App\Config\Config;
 use App\Core\Utils\BitrateFormatter;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\LanguageUtils;
-use App\Core\Utils\PlaybackClock;
 use App\Library\Rename\ArrMediaInfoFormatter;
 use App\MediaInfo\Compare\ComparedTrack;
 use App\MediaInfo\Compare\TrackKind;
@@ -224,7 +224,7 @@ final class MediaInfoComparePresenter
         $size = $general->fileSize ?? 0;
 
         return new CompareLine(trim((string) $general?->format), array_values(array_filter([
-            $general?->duration === null ? '' : PlaybackClock::format($general->duration),
+            $general?->duration === null ? '' : DurationFormatter::position($general->duration),
             $size > 0 ? $this->bytes->format($size) : '',
         ])));
     }

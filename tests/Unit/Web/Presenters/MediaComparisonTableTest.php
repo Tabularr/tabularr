@@ -247,7 +247,7 @@ final class MediaComparisonTableTest extends TestCase
     public function testRuntimeReadsInHoursAndMinutes(): void
     {
         self::assertSame('57m', MediaComparisonTable::runtime(57 * 60.0));
-        self::assertSame('1h 2m', MediaComparisonTable::runtime(62 * 60.0));
+        self::assertSame('1h 02m', MediaComparisonTable::runtime(62 * 60.0));
         self::assertSame('2h', MediaComparisonTable::runtime(7200.0));
         self::assertSame('', MediaComparisonTable::runtime(null));
         self::assertSame('', MediaComparisonTable::runtime(0.0));

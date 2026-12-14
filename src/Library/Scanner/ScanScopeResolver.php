@@ -19,7 +19,7 @@ use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
@@ -456,7 +456,7 @@ final class ScanScopeResolver
         $openWaits[$opening['path']] = ($openWaits[$opening['path']] ?? 0.0) + $pause;
         $this->logger->notice(sprintf(
             'The scan waited %s for %s to answer before it walked it, and went on once it did.',
-            DurationWords::format((int) round($pause)),
+            DurationFormatter::words((int) round($pause)),
             LogText::path($opening['path']),
         ), LogChannel::LIBRARY_SCAN);
     }

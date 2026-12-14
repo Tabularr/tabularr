@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Embedding\Rewrite;
 
+use App\MediaProcessing\Formats\VideoContainers;
+
 /**
  * A container whose subtitle tracks can be rewritten in place.
  *
@@ -21,7 +23,7 @@ enum ContainerFormat: string
      *
      * @var list<string>
      */
-    public const array EXTENSIONS = ['mkv', 'mp4', 'm4v', 'mov'];
+    public const array EXTENSIONS = VideoContainers::REWRITE_TRACKS;
 
     /** The format for a file extension, or null when the container cannot be rewritten. */
     public static function fromExtension(string $extension): ?self

@@ -118,7 +118,7 @@ final class TitleTagImportTally
         foreach (self::PHRASES as $section => [$one, $many]) {
             $count = $counts[$section] ?? 0;
             if ($count > 0) {
-                $parts[] = sprintf($count === 1 ? $one : $many, CountFormatter::format($count));
+                $parts[] = sprintf(CountFormatter::noun($count, $one, $many), CountFormatter::format($count));
             }
         }
 

@@ -259,9 +259,17 @@ Subtitling: Example Media Group
         self::assertSame('The cleaner would remove 1 cue as an advertisement, such as "www.opensubtitles.org". Clean in Edit Subtitles removes it.', $facts->cleanSentence());
     }
 
-    public function testASsaIsCleanedAsAss(): void
+    /**
+     * The count follows SubtitleFormat::canClean(), which Clean in Edit Subtitles and Clean Subtitle
+     * Files ask too, so a row never promises a clean that no Clean action runs on its subtitle.
+     */
+    public function testAnSsaHasNoCleanCountBecauseNoCleanTakesIt(): void
     {
-        self::assertSame(1, $this->reader()->read(self::ASS, 'ssa')->cleanRemovals);
+        $facts = $this->reader()->read(self::ASS, 'ssa');
+
+        self::assertSame(2, $facts->cueCount);
+        self::assertNull($facts->cleanRemovals);
+        self::assertSame('The cleaner works on SRT and ASS subtitles, so it was not run on this SSA subtitle.', $facts->cleanSentence());
     }
 
     public function testACleanSubtitleSaysNoCues(): void

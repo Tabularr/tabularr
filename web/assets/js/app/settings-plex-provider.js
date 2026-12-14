@@ -19,6 +19,7 @@
 import {registerActions} from "app/actions";
 import {copyText} from "app/clipboard";
 import {confirmDialog} from "app/confirm";
+import {countNoun} from "app/count-formatter";
 import {iconClasses} from "app/icons";
 import {setInlineStatus} from "app/inline-status";
 import {adoptNewFields} from "app/settings-defaults";
@@ -329,7 +330,7 @@ async function add(button) {
     // An agent an earlier Add to Plex named takes the name Add to Plex gives now, which is all that
     // happens when no library was checked and the address stayed the same.
     const renamed = /** @type {string[]} */ (response.data?.data?.renamed ?? []);
-    const names = renamed.length === 0 ? "" : "Plex now names the agent" + (renamed.length > 1 ? "s " : " ") + joinedList(renamed) + ".";
+    const names = renamed.length === 0 ? "" : "Plex now names the " + countNoun(renamed.length, "agent", "agents") + " " + joinedList(renamed) + ".";
     if (changed.length === 0) {
         toast.success(names === "" ? "Plex has the new address." : names);
         return;

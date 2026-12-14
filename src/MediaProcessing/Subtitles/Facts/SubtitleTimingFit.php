@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Facts;
 
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 
 /**
@@ -71,7 +71,7 @@ final class SubtitleTimingFit
             $speed = self::pairFor($last, $videoMs, $videoFps);
             $rates = $speed?->rates();
             if ($speed === null || $rates === null) {
-                return new SubtitleTimingReading(SubtitleTimingKind::EndsAfterVideo, 'Ends ' . AlertSpan::of($over) . ' late', $sentence . '.');
+                return new SubtitleTimingReading(SubtitleTimingKind::EndsAfterVideo, 'Ends ' . DurationFormatter::alertLabel($over) . ' late', $sentence . '.');
             }
             [$from, $to] = $rates;
 
@@ -140,6 +140,6 @@ final class SubtitleTimingFit
             return CountFormatter::withNoun((int) round($seconds / 60), 'minute', 'minutes');
         }
 
-        return DurationWords::format($seconds);
+        return DurationFormatter::words($seconds);
     }
 }

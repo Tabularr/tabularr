@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\TitleYear;
 use App\Web\Config\DetailPanelLink;
 use App\Web\Repositories\MediaCopyRow;
@@ -120,6 +121,6 @@ final class MediaCopyValues
         $first = $entries[0]['number'];
         $last = $entries[count($entries) - 1]['number'];
 
-        return sprintf('S%02dE%02d', $entries[0]['volume'], $first) . ($last !== $first ? sprintf('-E%02d', $last) : '');
+        return EpisodeCode::range($entries[0]['volume'], $first, $last);
     }
 }

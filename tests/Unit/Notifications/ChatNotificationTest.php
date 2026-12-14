@@ -204,7 +204,7 @@ final class ChatNotificationTest extends TestCase
         self::assertSame('Title Added: Lake George (2025)', $chat->title);
         self::assertSame([
             'Kind'    => 'Movie',
-            'Runtime' => '85 min',
+            'Runtime' => '1h 25m',
             'Rated'   => 'NR',
             'Genres'  => 'Action, Crime',
             'Ratings' => 'IMDb 8, TMDB 6.8, Rotten Tomatoes 96%',

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Subtitles;
 
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\PlaybackClock;
+use App\Core\Utils\DurationFormatter;
 use App\MediaProcessing\Subtitles\Trimming\SubtitleTrimOutcome;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -18,7 +18,7 @@ final class SubtitleTrimReport
     {
         $verb = $outcome->dryRun ? 'Would trim' : 'Trimmed';
         $summary = match (true) {
-            $outcome->trimmed !== [] => $verb . ' ' . CountFormatter::withNoun(count($outcome->trimmed), 'subtitle', 'subtitles') . ' to ' . PlaybackClock::format($duration),
+            $outcome->trimmed !== [] => $verb . ' ' . CountFormatter::withNoun(count($outcome->trimmed), 'subtitle', 'subtitles') . ' to ' . DurationFormatter::position($duration),
             $outcome->withinDuration !== [] => CountFormatter::withNoun(count($outcome->withinDuration), 'subtitle', 'subtitles') . ' already ' . (count($outcome->withinDuration) === 1 ? 'ends' : 'end') . ' before the video ends',
             $outcome->empty !== [] => CountFormatter::withNoun(count($outcome->empty), 'subtitle', 'subtitles') . (count($outcome->empty) === 1 ? ' is' : ' are') . ' empty',
             default => 'No ' . $scope . ' subtitle to trim',

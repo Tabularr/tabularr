@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\DurationFormatter;
 use App\MediaProcessing\Subtitles\Cues\Cue;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\Web\Services\Subtitles\LocatedSubtitleSource;
@@ -75,9 +76,7 @@ final class SubtitlePreviewPresenter
     /** A position in the runtime, such as `0:51:34`. */
     public static function runtimeTime(int $milliseconds): string
     {
-        $seconds = intdiv(max(0, $milliseconds), 1000);
-
-        return sprintf('%d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds, 60) % 60, $seconds % 60);
+        return DurationFormatter::position($milliseconds / 1000);
     }
 
     /** A cue's length in seconds with one decimal, such as `2.8s`. */

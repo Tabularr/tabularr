@@ -6,7 +6,8 @@ namespace App\Tasks\System;
 
 use App\Config\SettingsRegistry;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\DurationWords;
+use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Library\FileUse\FileUseCause;
@@ -157,7 +158,7 @@ final readonly class TitleWait
 
     private function folderPhrase(string $path, int $count): string
     {
-        $when = 'in the last ' . DurationWords::format(SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS);
+        $when = 'in the last ' . DurationFormatter::words(SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS);
         if ($count > 1) {
             return CountFormatter::format($count) . ' of its folders, where files were added or removed ' . $when;
         }
@@ -206,7 +207,7 @@ final readonly class TitleWait
     {
         $name = basename(str_replace('\\', '/', $path));
         if (preg_match('/(?<![A-Za-z0-9])S(\d{1,4})E(\d{1,4})(?![0-9])/i', $name, $match) === 1) {
-            return sprintf('S%02dE%02d', (int) $match[1], (int) $match[2]);
+            return EpisodeCode::episode((int) $match[1], (int) $match[2]);
         }
 
         return $name;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\DurationFormatter;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
@@ -97,11 +98,7 @@ if ($isActive && $job !== null && $job->startedAt !== null && $job->startedAt !=
     if ($startTs !== null) {
         $elapsed = max(1, time() - $startTs);
         $remaining = (int) round(($elapsed / $percent) * (100 - $percent));
-        $etaText = match (true) {
-            $remaining < 60   => '~' . $remaining . 's left',
-            $remaining < 3600 => '~' . floor($remaining / 60) . 'm left',
-            default           => '~' . floor($remaining / 3600) . 'h left',
-        };
+        $etaText = DurationFormatter::remaining($remaining);
     }
 }
 

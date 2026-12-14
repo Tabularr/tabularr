@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
-use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
+use App\Core\Utils\DurationFormatter;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -112,7 +112,7 @@ final readonly class NewSubtitleAlert
         if ($this->offsetMs === null && $this->speed !== null) {
             return 'Open Edit Subtitles on Basic Sync with the speed ' . $this->speed->label() . ' chosen.';
         }
-        $offset = $this->offsetMs === null || $this->offsetMs === 0 ? '' : 'the lines moved ' . SubtitleComparison::seconds($this->offsetMs) . ($this->offsetMs < 0 ? ' earlier' : ' later');
+        $offset = $this->offsetMs === null || $this->offsetMs === 0 ? '' : 'the lines moved ' . DurationFormatter::offsetWords($this->offsetMs) . ($this->offsetMs < 0 ? ' earlier' : ' later');
         $speed = $this->speed === null || $this->speed === SubtitleSpeed::None ? '' : 'the speed ' . $this->speed->label();
         $filled = implode(' and ', array_filter([$speed, $offset], static fn(string $part): bool => $part !== ''));
 

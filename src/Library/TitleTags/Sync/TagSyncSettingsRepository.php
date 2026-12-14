@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Sync;
 
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -231,14 +232,14 @@ final class TagSyncSettingsRepository
             $bindings[':connection_id'] = [$connectionId, SQLITE3_INTEGER];
         }
 
-        $enabledPredicate = $includeDisabled ? '' : 'c.enabled = 1 AND ';
+        $livePredicate = $includeDisabled ? 'c.deleted_at IS NULL' : ConnectionInUseSql::row('c');
 
         /* sql-identifier: runs of named placeholders, one per bound connection type, and literal id and enabled predicates */
         $rows = $this->runner->fetchAll(
             'SELECT c.id, c.name, c.type, s.*
                FROM connections c
                LEFT JOIN tag_sync_connections s ON s.connection_id = c.id
-              WHERE ' . $enabledPredicate . 'c.deleted_at IS NULL
+              WHERE ' . $livePredicate . '
                 AND c.type IN (' . implode(', ', $placeholders) . ')' . $idPredicate . '
               ORDER BY CASE c.type ' . implode(' ', $order) . ' END, c.name COLLATE NOCASE, c.id',
             $bindings,

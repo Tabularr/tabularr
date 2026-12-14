@@ -177,7 +177,7 @@ $previewChip = array_filter(['label' => $previewTagLabel, 'color' => $color, 'ic
                         <span class="modal-form-section-note">Deleting the group leaves its tags in no group, with the colors and icons they show now.</span>
                     </div>
                     <div class="modal-form-wide ttag-editor-titles">
-                        <span><b><?= ViewEscape::escape(CountFormatter::format($tagCount)) ?></b> <?= $tagCount === 1 ? 'tag' : 'tags' ?></span>
+                        <span><b><?= ViewEscape::escape(CountFormatter::format($tagCount)) ?></b> <?= ViewEscape::escape(CountFormatter::noun($tagCount, 'tag', 'tags')) ?></span>
                         <a class="ttag-editor-link" href="<?= ViewEscape::escape(AppLink::url(SettingsDestination::Tags, query: ['view' => 'group:' . $group->id])) ?>">Show them</a>
                     </div>
                 <?php endif; ?>

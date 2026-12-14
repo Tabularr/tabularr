@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Config\Deployment;
 
+use App\Core\Utils\CountFormatter;
+
 /**
  * The web workers and PHP threads the running web server was started with, and the sentence
  * that says when a restart changes them.
@@ -51,7 +53,7 @@ final readonly class StartedWebServerSize
             return null;
         }
 
-        return sprintf('Tabularr is running %d %s now, and runs %d after it restarts.', $running, $running === 1 ? $one : $many, $afterRestart);
+        return sprintf('Tabularr is running %d %s now, and runs %d after it restarts.', $running, CountFormatter::noun($running, $one, $many), $afterRestart);
     }
 
     private static function number(mixed $value): ?int

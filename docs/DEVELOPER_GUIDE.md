@@ -462,6 +462,11 @@ enforces.
   | Video resolutions | `App\MediaInfo\VideoResolution`, which turns a width and height into a resolution label in PHP and in SQL, and `MainVideoStream`, which tells the video from a cover image |
   | Version identity | `AppVersion` ([VERSIONING.md](VERSIONING.md)) |
   | Settings | `App\Config\SettingsRegistry` |
+  | Connections in use | `ConnectionInUseSql`, whether a connection is in use and whether Tabularr can ask it |
+  | Counted words | `CountFormatter` and `app/count-formatter` |
+  | Spans of time | `DurationFormatter` and `app/count-formatter` |
+  | Episode codes | `EpisodeCode` and `app/episode-ordinal` |
+  | File types a feature takes | `VideoContainers` and the capability methods of `SubtitleFormat` |
 
   A settings key has one store, `config.json` for deployment configuration and `app_settings`
   for preferences, and is never written or read in both. `SettingsRegistry` declares every
