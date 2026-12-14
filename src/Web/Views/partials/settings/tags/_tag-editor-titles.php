@@ -36,7 +36,7 @@ if ($editor->manualTitleCount > 0) {
 }
 ?>
 <div id="ttag-editor-titles" class="modal-form-wide ttag-editor-titles"<?= $outOfBand ? ' hx-swap-oob="true"' : '' ?>>
-    <span><b><?= ViewEscape::escape(CountFormatter::format($editor->titleCount)) ?></b> <?= CountFormatter::noun($editor->titleCount, 'title', 'titles') ?></span>
+    <span><b><?= ViewEscape::escape(CountFormatter::format($editor->titleCount)) ?></b> <?= ViewEscape::escape(CountFormatter::noun($editor->titleCount, 'title', 'titles')) ?></span>
     <?php foreach ($sources as $source): ?>
         <?= Badge::html($source) ?>
     <?php endforeach; ?>

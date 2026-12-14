@@ -7,7 +7,6 @@ namespace App\Scheduling;
 use App\Config\Automatic\AutomaticValue;
 use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
-use App\Core\Progress\Stage;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DurationFormatter;

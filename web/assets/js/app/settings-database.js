@@ -638,7 +638,7 @@ function orphanPurgeBreakdown(preview) {
     if (preview.orphaned > 0) {
         lines.push(formatCount(preview.orphaned) + " file records outside every library, live and deleted.");
     }
-    const onThem = " on the misfiled " + countNoun(preview.misfiled_titles, "title", "titles");
+    const onThem = countNoun(preview.misfiled_titles, " on the misfiled title", " on the misfiled titles");
     const libraryFiles = preview.misfiled_library_files;
     if (libraryFiles > 0) {
         const one = libraryFiles === 1;

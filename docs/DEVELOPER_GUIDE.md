@@ -464,7 +464,7 @@ enforces.
   | Settings | `App\Config\SettingsRegistry` |
   | Connections in use | `ConnectionInUseSql`, whether a connection is in use and whether Tabularr can ask it |
   | Counted words | `CountFormatter` and `app/count-formatter` |
-  | Spans of time | `DurationFormatter` and `app/duration-formatter` |
+  | Spans of time | `DurationFormatter` and `app/count-formatter` |
   | Episode codes | `EpisodeCode` and `app/episode-ordinal` |
   | File types a feature takes | `VideoContainers` and the capability methods of `SubtitleFormat` |
 

@@ -1,6 +1,5 @@
 import {parsePayload} from "app/json-payload";
-import {formatCount} from "app/count-formatter";
-import {elapsedMs} from "app/duration-formatter";
+import {elapsedMs, formatCount} from "app/count-formatter";
 import {iconClasses} from "app/icons";
 import {addMercureTopicsFromUrl, isMercureLive, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
 import {setValueTitle} from "app/value-title";
@@ -140,7 +139,7 @@ function group(value) {
  * How long a step has been running, or ran for, written as `<1s`, `42s`, `3m 12s` or
  * `1h 04m`.
  *
- * It writes through app/duration-formatter, as App\Core\Progress\Stage::elapsedLabel(), which
+ * It writes through app/count-formatter, as App\Core\Progress\Stage::elapsedLabel(), which
  * paints the first version of the same list on the server, writes through DurationFormatter. The
  * two agree, or a duration reformats itself the instant the first live event arrives and implies
  * the number changed where only the code that printed it did.

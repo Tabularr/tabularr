@@ -13,7 +13,7 @@
 
 import {registerActions} from "app/actions";
 import {dom} from "app/dom";
-import {elapsed} from "app/duration-formatter";
+import {elapsed} from "app/count-formatter";
 import {applySidePanelPreference, closeTaskMonitorModal, initTaskMonitor} from "app/task-monitor";
 import {initTaskStageMonitor, stopTaskStageMonitor} from "app/task-stage-monitor";
 

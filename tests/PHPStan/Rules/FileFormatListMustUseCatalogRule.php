@@ -52,7 +52,7 @@ final class FileFormatListMustUseCatalogRule implements Rule
         'App\Tasks\Extraction\TrackExtractionSelection' => 'The Matroska family, whose tracks mkvextract reads.',
         'App\Tasks\User\Fix\FixIsStreamable' => 'The Matroska family, whose index is its track list.',
         'App\Web\Controllers\FileSubtitleController' => 'The formats the player receives a track in, which the browser decides.',
-        'App\Tasks\User\Subtitles\ExtractSubtitles' => 'The extracted formats it cleans, WebVTT among them, which Clean Subtitle Files does not take. An OPEN_PICKS row of 616 asks which is right.',
+        'App\Tasks\User\Subtitles\ExtractSubtitles' => 'The extracted formats it cleans, WebVTT among them, which Clean Subtitle Files does not take, a disagreement that waits for a decision.',
     ];
 
     private const array CONTAINERS = ['mp4', 'm4v', 'mov', 'avi', 'webm'];

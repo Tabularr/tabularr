@@ -7,7 +7,7 @@ namespace App\Core\Utils;
 /**
  * The text of a span of time a person reads, in one named style for each kind of span, beside
  * {@see DateFormatter}, which writes the instants. JavaScript writes the same text through
- * `app/duration-formatter`, and both test suites read `tests/Fixtures/duration-formats.json`.
+ * `app/count-formatter`, and both test suites read `tests/Fixtures/duration-formats.json`.
  *
  * - {@see elapsed()} is how long a run or a stage took, as "45s", "3m 7s", or "1h 05m".
  * - {@see remaining()} is the rough time a run has left, as "~3m left".

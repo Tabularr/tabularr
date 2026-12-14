@@ -21,7 +21,6 @@ use App\Tasks\SubtitleApply\SubtitleApplyGates;
  */
 final class SubtitleActionRules
 {
-
     private const array CLEAN_EMBEDDED_FORMATS = [SubtitleFormat::Srt, SubtitleFormat::Ass, SubtitleFormat::Ssa, SubtitleFormat::TimedText];
 
     private const array FIX_FORMATS = [SubtitleFormat::Srt, SubtitleFormat::TimedText];

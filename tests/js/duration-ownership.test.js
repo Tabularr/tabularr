@@ -37,7 +37,7 @@ describe('duration ownership', () => {
         expect(handWrittenSpans('const minutes = Math.floor(total / 60);')).toEqual([]);
     });
 
-    it('keeps every span a person reads in duration-formatter', () => {
+    it('keeps every span a person reads in count-formatter', () => {
         const root = join(import.meta.dirname, '../../web/assets/js/app');
         const files = jsFiles(root);
         expect(files.length).toBeGreaterThan(200);
@@ -45,7 +45,7 @@ describe('duration ownership', () => {
         const formats = {};
         for (const path of files) {
             const file = relative(root, path).replaceAll('\\', '/');
-            if (file === 'duration-formatter.js') {
+            if (file === 'count-formatter.js') {
                 continue;
             }
             const lines = handWrittenSpans(readFileSync(path, 'utf8'));

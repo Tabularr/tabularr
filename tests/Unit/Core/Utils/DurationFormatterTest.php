@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Every named style of {@see DurationFormatter}. The elapsed and position styles read the cases
- * JavaScript's `app/duration-formatter` reads, so the two languages write the same text.
+ * JavaScript's `app/count-formatter` reads, so the two languages write the same text.
  */
 final class DurationFormatterTest extends TestCase
 {

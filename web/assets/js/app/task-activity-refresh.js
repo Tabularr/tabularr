@@ -1,5 +1,4 @@
-import {countText} from "app/count-formatter";
-import {elapsed} from "app/duration-formatter";
+import {countText, elapsed} from "app/count-formatter";
 import {onMercureOpen} from "app/mercure-stream";
 import {appState} from "app/state";
 import {setValueTitle} from "app/value-title";

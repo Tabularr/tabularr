@@ -14,8 +14,7 @@
 import {queueAffectedRowsForTask} from "app/row-status";
 import {parsePayload} from "app/json-payload";
 import {extractErrorMessage} from "app/core";
-import {countText} from "app/count-formatter";
-import {remaining} from "app/duration-formatter";
+import {countText, remaining} from "app/count-formatter";
 import {registerActions} from "app/actions";
 import {dom} from "app/dom";
 import {createLogger, debugChannelOverride, disableDebugChannel, enableDebugChannel} from "app/debug";

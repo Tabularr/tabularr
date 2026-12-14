@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import cases from '../Fixtures/duration-formats.json';
-import {elapsed, elapsedMs, position, remaining} from '../../web/assets/js/app/duration-formatter.js';
+import {elapsed, elapsedMs, position, remaining} from '../../web/assets/js/app/count-formatter.js';
 
 describe('duration formatter', () => {
     it.each(cases.elapsed)('writes %s seconds elapsed as %s', (seconds, text) => {

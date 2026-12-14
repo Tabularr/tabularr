@@ -1171,7 +1171,7 @@ A call site names its intent rather than a format:
 ## Displaying spans of time — `DurationFormatter` is the single authority
 
 Every span of time a person reads goes through `App\Core\Utils\DurationFormatter` on the server
-and `app/duration-formatter` in the browser, which write the same text for the same span. Both
+and `app/count-formatter` in the browser, which write the same text for the same span. Both
 test suites read `tests/Fixtures/duration-formats.json`. A call site names the kind of span
 rather than a format:
 
@@ -1210,7 +1210,7 @@ task takes, and the browser reads the preview's lists from the page, which
 
 - A list says what Tabularr's own tool path does with the type, checked on real files with the
   tools a feature runs. A type a tool handles that no feature offers yet is named on its list's
-  docblock, because offering it widens what a task does, which the owner decides.
+  docblock, because offering it widens what a task does, which is a decision of its own.
 - A task's default, a value under `include_extensions` or `exclude_extensions` or a `DEFAULT_`
   constant, is an option a person changes. It names a catalog list when it is one, and it never
   widens what a task does by default.
@@ -1286,7 +1286,7 @@ connection's rows asks. A connection is in use when it is turned on and not dele
 connection that is turned off keeps its rows and gives a title nothing until it is on again.
 Tabularr can ask a connection when it is in use and holds an API key, which is a condition of its
 own, because the rows a keyless connection stored stay true while a call to it fails. A read of
-stored rows asks `predicate()` for a connection id, or `row()` for a joined `connections` row, and
+stored rows asks `predicate()` for a connection's ID, or `row()` for a joined `connections` row, and
 only work that calls the service, such as a media manager's library binding or fill, asks
 `canBeAskedRow()`.
 

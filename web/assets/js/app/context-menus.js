@@ -1688,8 +1688,8 @@ function ctxRunTaskSubmenu(chooseAction, scanAction, disabledClass, disabledTitl
         disabledClass,
         disabledTitle,
     );
-    const scanLabel = "Scan " + countNoun(Math.max(1, scanFolders), "Folder", "Folders");
-    const scanAndUpdateLabel = "Scan & Update " + countNoun(Math.max(1, scanFolders), "Folder", "Folders");
+    const scanLabel = countNoun(Math.max(1, scanFolders), "Scan Folder", "Scan Folders");
+    const scanAndUpdateLabel = countNoun(Math.max(1, scanFolders), "Scan & Update Folder", "Scan & Update Folders");
     const scanClass = scanDisabledClass !== undefined ? scanDisabledClass : disabledClass;
     const scanTitle = scanDisabledTitle !== undefined ? scanDisabledTitle : disabledTitle;
     const scan = ctxItem(

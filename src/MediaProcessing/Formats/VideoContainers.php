@@ -15,7 +15,7 @@ use App\Core\Utils\ListWords;
  * Each list is what Tabularr's own tool path does with the container, checked on real files with
  * the tools a feature runs: mkvpropedit and mkvmerge for Matroska, and an ffmpeg stream copy for
  * the MP4 family. A container a tool handles but no feature offers yet is named on its list's
- * docblock, because offering it widens what a task does and is the owner's decision.
+ * docblock, because offering it widens what a task does, which is a decision of its own.
  * `FileFormatListMustUseCatalogRule` refuses a list of containers anywhere else.
  */
 final class VideoContainers

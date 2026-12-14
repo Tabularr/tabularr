@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
  * `tests/Fixtures/language-code-table.json` records them, so a change to any of them shows as a
  * changed cell of the table rather than as a filter that quietly stops finding a track.
  *
- * The table holds the disagreements a person can see, which stand until the owner picks how to
+ * The table holds the disagreements a person can see, which stand until someone decides how to
  * settle them: a selection of `no` misses a track tagged `nb` or `nn`, which Edit Tracks counts as
  * Norwegian, a selection of `pt-BR` misses a track tagged `pob`, and a subtitle file named with
  * `pob` reads as `pt` and one named with `enm` as no language. A cell that changes on purpose

@@ -6,7 +6,6 @@ namespace App\MediaProcessing\Pipeline\Models;
 
 use App\Core\Utils\DurationFormatter;
 
-
 /**
  * A container's stated duration, the worst timestamp break in its video and audio tracks, and
  * the video or audio track that ends furthest before that duration.

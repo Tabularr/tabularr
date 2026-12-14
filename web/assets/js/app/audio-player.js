@@ -17,7 +17,7 @@
 import {badgeClass} from "app/badge";
 import {emptyLineClass} from "app/empty-state";
 import {escapeHtml, setParts} from "app/core";
-import {position} from "app/duration-formatter";
+import {position} from "app/count-formatter";
 import {iconClasses, iconGlyph, iconHtml} from "app/icons";
 import {readStoredVolume, storeVolume} from "app/player-volume";
 import {setValueTitle} from "app/value-title";
