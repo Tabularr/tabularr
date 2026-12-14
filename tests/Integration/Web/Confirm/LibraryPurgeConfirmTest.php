@@ -32,6 +32,9 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
         'nfo_people.person_id' => 'a foreign key clears the link to a person the purge deletes, and no scan writes one',
     ];
 
+    /** A title the purge keeps that its files dated, which a trigger dates again from the files it keeps. */
+    private const string DATED_AGAIN = 'a title dated by its files is dated again by the files it keeps, and the files come back with their date';
+
     /** @return iterable<string, array{string}> */
     public static function purges(): iterable
     {
@@ -62,7 +65,10 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
 
         $writes = $this->writesOf(fn(): Result => $this->service(LibraryDataPurger::class)->purgeOrphanedFiles());
 
-        self::assertConfirmListsTheWrites(ScannedData::ofFiles(), $writes, array_diff_key(self::PURGE_UNLISTED, ['media_titles.added_at' => true, 'nfo_entries.media_entry_id' => true, 'nfo_people.person_id' => true]));
+        self::assertConfirmListsTheWrites(ScannedData::ofFiles(), $writes, [
+            ...array_diff_key(self::PURGE_UNLISTED, ['nfo_entries.media_entry_id' => true, 'nfo_people.person_id' => true]),
+            'media_titles.added_at' => self::DATED_AGAIN,
+        ]);
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'));
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_title_tags'));
     }
@@ -116,6 +122,7 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
             'app_table_changes.changes' => 'a cache version',
             'cache_episode_order_groups' => 'a cache, which marks each series the write can move as owed a new grouping',
             'library_paths.updated_at' => 'a timestamp',
+            'media_titles.added_at' => self::DATED_AGAIN,
         ]);
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'), 'Titles stay.');
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_title_tags'), 'Tags stay.');
