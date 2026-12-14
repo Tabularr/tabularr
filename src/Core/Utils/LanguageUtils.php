@@ -157,6 +157,20 @@ class LanguageUtils
     ];
 
     /**
+     * ISO 639-2 codes of languages that have no ISO 639-1 code, with their names. They are named
+     * and offered by the language catalog, and stay out of {@see LANGUAGE_MAP}, so
+     * {@see normalizeToIso2()} never reads one as a wider language. Some release writers tag
+     * English tracks `enm`, the code of Middle English, and Tabularr keeps that tag as written and
+     * never reads it as `en`, so a filter, a column, or a rule on English never matches it and
+     * every default that keeps English lists `enm` beside `en`.
+     *
+     * @var array<string, string>
+     */
+    private const array UNMAPPED_LANGUAGES = [
+        'enm' => 'Middle English',
+    ];
+
+    /**
      * The metadata providers' original-language codes that the map would read otherwise, with
      * the name each stands for. TMDB's `cn` and TheTVDB's `yue` are Cantonese, which the map
      * folds into Chinese, `sh` is the retired Serbo-Croatian code, and `xx` means no language.
@@ -323,6 +337,39 @@ class LanguageUtils
     }
 
     /**
+     * The languages {@see UNMAPPED_LANGUAGES} holds, such as `enm` with Middle English.
+     *
+     * @return array<string, string>
+     */
+    public function unmappedLanguages(): array
+    {
+        return self::UNMAPPED_LANGUAGES;
+    }
+
+    /**
+     * The code of a language {@see UNMAPPED_LANGUAGES} holds that a value names by its code or its
+     * name, such as `enm` for `ENM` and for `Middle English`, or null for any other value.
+     */
+    public function unmappedLanguageCode(?string $value): ?string
+    {
+        $value = strtolower(trim((string) $value));
+        if (isset(self::UNMAPPED_LANGUAGES[$value])) {
+            return $value;
+        }
+        $code = array_search($value, array_map(strtolower(...), self::UNMAPPED_LANGUAGES), true);
+
+        return is_string($code) ? $code : null;
+    }
+
+    /** The name of a language {@see UNMAPPED_LANGUAGES} holds, such as Middle English for `enm`, or null. */
+    public function unmappedLanguageName(?string $value): ?string
+    {
+        $code = $this->unmappedLanguageCode($value);
+
+        return $code === null ? null : self::UNMAPPED_LANGUAGES[$code];
+    }
+
+    /**
      * Curated BCP-47 regional tags, such as en-US and pt-BR, offered verbatim in the Edit
      * Tracks language picker, for encoders that specify that detail.
      *
@@ -385,7 +432,8 @@ class LanguageUtils
      *
      * A regional override in {@see SettingsRegistry::REGIONAL_LANGUAGE_NAMES} wins, so
      * `es-419` reads "Spanish (Latin America)". Failing that it is the ISO2 name of the
-     * normalized code, and failing that the raw code verbatim. `und` and a blank code
+     * normalized code, then the name of a language {@see UNMAPPED_LANGUAGES} holds, such as
+     * Middle English for `enm`, and failing that the raw code verbatim. `und` and a blank code
      * answer '', and `mul` and `zxx` answer their names, such as "Multiple languages".
      *
      * It never truncates with `substr($code, 0, 2)`, because the normalizer preserves
@@ -408,12 +456,13 @@ class LanguageUtils
             }
         }
 
-        return $this->getNameFromIso2($value) ?? $value;
+        return $this->getNameFromIso2($value) ?? $this->unmappedLanguageName($value) ?? $value;
     }
 
     /**
      * The names Edit Tracks gives `{language_name}`, on the server and in the dialog alike: the
-     * ISO2 map, `MUL` and `ZXX` named as {@see displayName()} names them, and each regional tag
+     * ISO2 map, `MUL` and `ZXX` named as {@see displayName()} names them, each language of
+     * {@see UNMAPPED_LANGUAGES}, such as `ENM` named Middle English, and each regional tag
      * named with its region as {@see regionalTagNames()} names it, so a pt-BR track and a pt-PT
      * track get different titles. The keys are in capitals, such as `EN` and `PT-BR`, because a
      * track's tag is looked up in capitals when its own casing finds nothing. `und` keeps the
@@ -428,6 +477,9 @@ class LanguageUtils
             if ($code !== 'und') {
                 $map[strtoupper($code)] = $name;
             }
+        }
+        foreach (self::UNMAPPED_LANGUAGES as $code => $name) {
+            $map[strtoupper($code)] = $name;
         }
         foreach ($this->regionalTagNames() as $tag => $name) {
             $map[strtoupper($tag)] = $name;

@@ -41,10 +41,11 @@ use App\MediaProcessing\Subtitles\FixingPlugins\UnBreakLines;
 final class SubFixerPipelineFactory
 {
     /**
-     * The language whose subtitles get the English OCR repairs. `l'homme` is French, not a
-     * misread `I'm`.
+     * The languages whose subtitles get the English OCR repairs: English, and `enm`, Middle
+     * English, which some release writers tag English subtitles with and which `en` does not
+     * cover. `l'homme` is French, not a misread `I'm`.
      */
-    private const array ENGLISH_REPAIR_LANGUAGES = ['en'];
+    private const array ENGLISH_REPAIR_LANGUAGES = ['en', 'enm'];
 
     /** The tag a name that claims no language reads as. */
     private const array NO_LANGUAGE = ['und'];

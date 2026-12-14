@@ -67,7 +67,7 @@ use App\Tasks\User\Subtitles\SubtitleConversionReport;
             'type' => 'tag-input',
             'suggest' => ValueCatalog::AudioLanguage,
             'label' => 'Audio Languages to Keep',
-            'description' => 'Every audio track tagged with another language is removed. en covers every English track, en-US covers only US English, and a blank list means the default of en and mul.',
+            'description' => 'Every audio track tagged with another language is removed. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own. A blank list means the default of en, enm, and mul.',
         ],
         [
             'key' => 'remove_untagged',
@@ -93,7 +93,7 @@ class RemoveNonEnglishAudio extends AbstractBatchProcessor
      *
      * @var list<string>
      */
-    public const array DEFAULT_LANGUAGES_TO_KEEP = ['en', 'mul'];
+    public const array DEFAULT_LANGUAGES_TO_KEEP = ['en', 'enm', 'mul'];
 
     public const bool DEFAULT_REMOVE_UNTAGGED = false;
 
