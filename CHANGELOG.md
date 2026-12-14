@@ -174,7 +174,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Setup — An install with only TMDB and TheTVDB reads as finished.** Work that needs a media
+- **UI — An install with only TMDB and TheTVDB reads as finished.** Work that needs a media
   manager or a media server now says so once, where it lives, and does nothing until one is added.
   On System Schedules, Get Recent Changes from Managers and Servers says "Needs a media manager or
   media server" and runs nothing, and Sync Title Tags applies your Auto Tagging rules without a
