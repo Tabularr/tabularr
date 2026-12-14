@@ -216,7 +216,8 @@ final class TitleTagReads implements TitleTagInboundSync
             }
             $recorded = $this->runner->execute(
                 "UPDATE tag_mapping_titles
-                    SET confirmed = (SELECT b.any_hold FROM temp.read_back b WHERE b.media_title_id = tag_mapping_titles.media_title_id),
+                    SET confirmed = (SELECT CASE WHEN b.all_hold = 1 THEN 1 WHEN b.any_hold = 1 THEN 2 ELSE 0 END
+                                       FROM temp.read_back b WHERE b.media_title_id = tag_mapping_titles.media_title_id),
                         confirmed_at = :now
                   WHERE mapping_id = :mapping_id AND media_title_id IN (SELECT media_title_id FROM temp.read_back)",
                 [':mapping_id' => [$mappingId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]],
@@ -382,7 +383,7 @@ final class TitleTagReads implements TitleTagInboundSync
                  {$sentAction}
                  WHEN send_state IN ('waiting', 'sent') THEN 'record'
                  WHEN held_kept = 1 AND COALESCE(confirmed, 0) = 0 THEN 'added'
-                 WHEN held_kept = 0 AND COALESCE(confirmed, 0) = 1 THEN 'removed'
+                 WHEN held_kept = 0 AND COALESCE(confirmed, 0) IN (1, 2) THEN 'removed'
                  ELSE 'record'
              END",
             $lidarr ? $connectionBinding : [],
@@ -403,7 +404,7 @@ final class TitleTagReads implements TitleTagInboundSync
             // nothing held stays without one, which reads as not held.
             [
                 'INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, confirmed_at)
-                 SELECT mapping_id, media_title_id, held_now, :now FROM temp.read_pairs
+                 SELECT mapping_id, media_title_id, CASE WHEN all_hold = 1 THEN 1 WHEN held_now = 1 THEN 2 ELSE 0 END, :now FROM temp.read_pairs
                   WHERE record_id IS NOT NULL OR held_now = 1
                  ON CONFLICT (mapping_id, media_title_id) DO UPDATE SET confirmed = excluded.confirmed, confirmed_at = excluded.confirmed_at',
                 [':now' => [$now, SQLITE3_TEXT]],

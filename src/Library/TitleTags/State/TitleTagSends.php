@@ -31,9 +31,10 @@ use App\MediaServer\MediaServerService;
  * docs/TITLE_TAG_SYNC.md "The comparison and the send".
  *
  * {@see owe()} is the comparison: for each link that sends and each title it reaches, the
- * connection holds the tag if and only if the tag is on for the title. Where an item of the title
- * differs from the state, the link owes the send that ends the difference, and nothing where none
- * does. The rule is the same for every connection, with two holds: an Auto Tagging rule's tag is
+ * connection holds the tag if and only if the tag is on for the title. Where what the link last
+ * confirmed differs from the state, the link owes the send that ends the difference, and nothing
+ * where it does not: an addition while not every item of the title held the tag, a removal while
+ * any item did. The rule is the same for every connection, with two holds: an Auto Tagging rule's tag is
  * no reason to send while one of the app's own rules adds the tag, and a Lidarr artist holds a tag
  * while any of its albums is on, so every album of the artist owes the same send. A pair no read
  * answered since the update owes nothing new, so the update starts no sends of its own.
@@ -552,6 +553,9 @@ final class TitleTagSends
 
     /**
      * Compares the pairs in `temp.owe_pairs` for every link that sends and writes the result.
+     * The comparison reads what each link confirmed, never the satellite, because a sync writes
+     * the satellite before it records the read, and a change it found but has not recorded yet
+     * must not be sent over.
      *
      * @param list<int>|null $connectionIds
      * @return Result<int>
@@ -603,6 +607,10 @@ final class TitleTagSends
     }
 
     /**
+     * Compares the pairs of one connection's links with what each link confirmed. A pair whose
+     * title has no item the connection answered since the update owes nothing new, and neither
+     * does a hidden pair or a title the connection does not have.
+     *
      * @param list<int> $mappingIds
      * @return Result<int>
      */
@@ -611,30 +619,26 @@ final class TitleTagSends
         $category = LogCategory::forClass(self::class);
         $mediaServer = MediaServerService::tryFrom($type) !== null;
         $lidarr = $type === 'lidarr';
-        $connection = [':connection_id' => [$connectionId, SQLITE3_INTEGER]];
-        $mappingJson = [':mapping_ids' => [Json::encodeValue($mappingIds) ?? '[]', SQLITE3_TEXT]];
+        $bindings = [
+            ':connection_id' => [$connectionId, SQLITE3_INTEGER],
+            ':mapping_ids' => [Json::encodeValue($mappingIds) ?? '[]', SQLITE3_TEXT],
+        ];
 
         // A Lidarr artist holds a tag while any of its albums is on, so every album of an artist
-        // named owes the same send, and an answer for the artist confirms them all.
-        $titleSource = $lidarr
-            ? 'SELECT p.media_title_id FROM temp.owe_pairs p
-               UNION
-               SELECT sibling.media_title_id FROM temp.owe_pairs p
-                 JOIN mediamanager_titles own ON own.connection_id = :connection_id AND own.media_title_id = p.media_title_id
-                 JOIN mediamanager_titles sibling ON sibling.connection_id = own.connection_id AND sibling.artist_remote_id = own.artist_remote_id
-                WHERE own.artist_remote_id IS NOT NULL'
-            : 'SELECT DISTINCT media_title_id FROM temp.owe_pairs';
-        /* sql-identifier: the title source is one of two literals */
-        $titles = $this->runner->fetchAll($titleSource, $lidarr ? $connection : [], 'titles to compare', $category);
-        if ($titles->isFailure()) {
-            return $titles;
-        }
-        $titleIds = array_map(static fn(array $row): int => RowCast::int($row['media_title_id'] ?? null), $titles->getValue());
-        $matched = TitleTagLinkMatch::build($this->runner, $connectionId, $mediaServer, $mappingIds, $titleIds);
-        if ($matched->isFailure()) {
-            return $matched;
-        }
-
+        // named owes the same send, and the answer for the artist confirms them all.
+        $pairs = $lidarr
+            ? 'SELECT album.media_title_id, m.id AS mapping_id
+                 FROM (SELECT p.media_title_id FROM temp.owe_pairs p
+                       UNION
+                       SELECT sibling.media_title_id FROM temp.owe_pairs p
+                         JOIN mediamanager_titles own ON own.connection_id = :connection_id AND own.media_title_id = p.media_title_id
+                         JOIN mediamanager_titles sibling ON sibling.connection_id = own.connection_id
+                          AND sibling.artist_remote_id = own.artist_remote_id
+                        WHERE own.artist_remote_id IS NOT NULL) album
+                 CROSS JOIN tag_mappings m
+                WHERE m.id IN (SELECT value FROM json_each(:mapping_ids))'
+            : 'SELECT DISTINCT p.media_title_id, m.id AS mapping_id FROM temp.owe_pairs p
+                 JOIN tag_mappings m ON m.tag_id = p.tag_id AND m.id IN (SELECT value FROM json_each(:mapping_ids))';
         $on = $lidarr
             ? 'EXISTS (SELECT 1 FROM mediamanager_titles own
                          JOIN mediamanager_titles album ON album.connection_id = own.connection_id AND album.artist_remote_id = own.artist_remote_id
@@ -648,36 +652,26 @@ final class TitleTagSends
             ? '0'
             : "EXISTS (SELECT 1 FROM media_title_tags given WHERE given.media_title_id = i.media_title_id AND given.tag_id = m.tag_id
                                                           AND given.source_kind = 'rule') AND " . TitleTagMappingScopeSql::appRuleAddsTag();
-        $pairs = $lidarr
-            ? 'SELECT DISTINCT i.media_title_id, m.id AS mapping_id FROM temp.link_items i CROSS JOIN tag_mappings m
-                WHERE m.id IN (SELECT value FROM json_each(:mapping_ids))'
-            : 'SELECT DISTINCT i.media_title_id, m.id AS mapping_id FROM temp.link_items i
-                 JOIN tag_mappings m ON m.id IN (SELECT value FROM json_each(:mapping_ids))
-                 JOIN temp.owe_pairs p ON p.media_title_id = i.media_title_id AND p.tag_id = m.tag_id';
-        /* sql-identifier: the pair source, the on test, and the rule hold are literals chosen above */
+        /* sql-identifier: the pair source, the on test, and the rule hold are literals chosen above, and TitleTagMappingScopeSql builds the reach from a literal column */
         $result = $this->runner->execute(
             "INSERT OR REPLACE INTO temp.owe_result (mapping_id, media_title_id, operation, held)
              SELECT m.id, i.media_title_id,
                     CASE
                         WHEN {$ruleHold} THEN NULL
-                        WHEN {$on} AND EXISTS (SELECT 1 FROM temp.link_items lacking
-                                                WHERE lacking.media_title_id = i.media_title_id
-                                                  AND NOT EXISTS (SELECT 1 FROM temp.link_item_held h
-                                                                   WHERE h.mapping_id = m.id AND h.media_title_id = lacking.media_title_id
-                                                                     AND h.remote_item_id = lacking.remote_item_id)) THEN 'add'
-                        WHEN NOT {$on} AND EXISTS (SELECT 1 FROM temp.link_item_held h
-                                                    WHERE h.mapping_id = m.id AND h.media_title_id = i.media_title_id) THEN 'remove'
+                        WHEN {$on} AND COALESCE(r.confirmed, 0) <> 1 THEN 'add'
+                        WHEN NOT {$on} AND COALESCE(r.confirmed, 0) IN (1, 2) THEN 'remove'
                     END,
-                    EXISTS (SELECT 1 FROM temp.link_item_held h WHERE h.mapping_id = m.id AND h.media_title_id = i.media_title_id)
+                    COALESCE(r.confirmed, 0)
                FROM ({$pairs}) i
                JOIN tag_mappings m ON m.id = i.mapping_id
-              WHERE NOT EXISTS (SELECT 1 FROM tag_mapping_exclusions hidden
+               LEFT JOIN tag_mapping_titles r ON r.mapping_id = m.id AND r.media_title_id = i.media_title_id
+              WHERE " . TitleTagMappingScopeSql::reachesTitle('i.media_title_id') . "
+                AND NOT EXISTS (SELECT 1 FROM tag_mapping_exclusions hidden
                                  WHERE hidden.mapping_id = m.id AND hidden.media_title_id = i.media_title_id)
-                -- A pair no read answered since the update owes nothing new.
                 AND EXISTS (SELECT 1 FROM tag_connection_items k
                              WHERE k.connection_id = :connection_id AND k.media_title_id = i.media_title_id AND k.tags_read_at IS NOT NULL)",
-            [...$connection, ...$mappingJson],
-            'compare states with the connection',
+            $bindings,
+            'compare states with what each link confirmed',
             $category,
         );
         if ($result->isFailure()) {
@@ -711,13 +705,9 @@ final class TitleTagSends
         if ($cleared->isFailure()) {
             return $cleared;
         }
-        $drop = $this->runner->execute('DELETE FROM temp.owe_result', [], 'reset compare result', $category);
-        if ($drop->isFailure()) {
-            return $drop;
-        }
-        $linkMatch = TitleTagLinkMatch::drop($this->runner);
-        if ($linkMatch->isFailure()) {
-            return $linkMatch;
+        $reset = $this->runner->execute('DELETE FROM temp.owe_result', [], 'reset compare result', $category);
+        if ($reset->isFailure()) {
+            return $reset;
         }
 
         return Result::successWithInt($owed->getValue() + $cleared->getValue());

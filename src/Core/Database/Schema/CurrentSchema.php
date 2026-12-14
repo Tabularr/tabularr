@@ -3146,9 +3146,10 @@ SQL;
      * the removal's source as `media_title_tags` holds an addition's.
      *
      * `tag_mapping_titles` holds one row for each link and title that Tabularr confirmed or owes
-     * something. `confirmed` is 1 when the connection's last read held the link's tag on the
-     * title, 0 when it did not, and NULL until the first read after the update. A pair with no
-     * row reads as 0 once the title's items were read. `send_operation` and `send_state` are the
+     * something. `confirmed` is 1 when the connection's last read found the link's tag on every
+     * item of the title, 2 when on some of them, as when one Plex library section holds it and
+     * another does not, 0 when on none, and NULL until the first read after the update. A pair
+     * with no row reads as 0 once the title's items were read. `send_operation` and `send_state` are the
      * send the link owes: `waiting` to be sent, `sent` and not confirmed yet, `refused` after the
      * connection undid it on every attempt, and `copy` for a title the app holds at another folder,
      * which sends nothing. Only a read or an answer confirms a send.
@@ -3180,7 +3181,7 @@ SQL;
                 id INTEGER PRIMARY KEY,
                 mapping_id INTEGER NOT NULL,
                 media_title_id INTEGER NOT NULL,
-                confirmed INTEGER CHECK (confirmed IN (0, 1)),
+                confirmed INTEGER CHECK (confirmed IN (0, 1, 2)),
                 confirmed_at TEXT,
                 send_operation TEXT CHECK (send_operation IN ('add', 'remove')),
                 send_state TEXT CHECK (send_state IN ('waiting', 'sent', 'refused', 'copy')),
