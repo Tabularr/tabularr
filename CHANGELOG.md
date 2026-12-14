@@ -120,7 +120,9 @@ All notable changes to this project are documented here. The format follows
   being counted.** The path is in the Folder box the moment the folder picker closes, and a
   spinner says Tabularr is counting the files while it counts, such as while a network drive
   wakes up. Add Library no longer waits for the count: a folder still being counted goes on the
-  library's card, and its count arrives there.
+  library's card, and its count arrives there. A count that runs out of time before it reaches a
+  file says "Counting took too long" with a warning, where it said "More than 0 files" with a green
+  check.
 - **Security — The warning about plain HTTP names the devices it is about.** When you choose
   Anywhere in Setup or on the Security page, the warning says that Tabularr answers over plain
   HTTP, so a password typed on a device outside your network crosses the internet unencrypted.
