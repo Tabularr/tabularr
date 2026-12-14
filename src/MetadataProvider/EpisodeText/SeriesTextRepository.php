@@ -438,9 +438,10 @@ class SeriesTextRepository
     {
         $in = SqlFragment::inList('p.service', $services, new SqlPlaceholderAllocator());
 
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         return $this->runner->fetchScalarInt(
             'SELECT COUNT(*) FROM metadataprovider_titles p
-               JOIN connections c ON c.id = p.connection_id AND c.enabled = 1 AND c.deleted_at IS NULL
+               JOIN connections c ON c.id = p.connection_id AND ' . ConnectionInUseSql::row('c') . '
               WHERE ' . $in->sql . ' AND p.episodes_fetched_at IS NOT NULL AND p.episodes_own_key IS NOT 1',
             $in->bindings,
             'series text without the own key',

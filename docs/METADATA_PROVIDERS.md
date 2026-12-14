@@ -1898,7 +1898,7 @@ reads them through an index.
 
 Media Server Matching judges each media server alone, Plex, Jellyfin, and Emby alike. Its one page,
 Media Server: No Match, lists each series that a server whose rows Tabularr judges, as
-`ShownEpisodeRepository::JUDGED` says, shows with a file at the wrong episode or at none, of a kind
+`ShownEpisodeRepository::judged()` says, shows with a file at the wrong episode or at none, of a kind
 whose switch is on, and draws the series as its Episode Matching card, because fixing a server
 means finding the order the server should show the series in. The card's server columns count the
 wrong files, a click on a count opens the dialog of the files the server shows wrong, which lists them and changes

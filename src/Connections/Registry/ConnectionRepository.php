@@ -164,8 +164,9 @@ final class ConnectionRepository
      */
     private function inUse(): Result
     {
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $ids = $this->sqliteStatementRunner->fetchColumnList(
-            'SELECT id FROM connections WHERE enabled = 1 AND deleted_at IS NULL ORDER BY id',
+            'SELECT id FROM connections WHERE ' . ConnectionInUseSql::row('connections') . ' ORDER BY id',
             [],
             'connections in use',
             LogCategory::forClass(self::class),

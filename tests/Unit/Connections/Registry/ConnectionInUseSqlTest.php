@@ -37,4 +37,38 @@ final class ConnectionInUseSqlTest extends TestCase
         self::assertSame(1, substr_count($rule, 'FROM app_settings'), 'The rule reads the saved Metadata Priority once, rather than in each lookup of a provider\'s place.');
         self::assertStringContainsString("setting_key = 'metadata.source_precedence'", $rule);
     }
+
+    /**
+     * The three conditions agree on a real `connections` table: in use is on and not deleted, and
+     * can be asked adds an API key.
+     */
+    public function testInUseAndCanBeAskedSelectTheRightConnections(): void
+    {
+        $db = new \SQLite3(':memory:');
+        $db->exec("CREATE TABLE connections (id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL, deleted_at TEXT, api_key TEXT NOT NULL DEFAULT '')");
+        $db->exec("INSERT INTO connections (id, enabled, deleted_at, api_key) VALUES (1, 1, NULL, 'key'), (2, 1, NULL, ''), (3, 0, NULL, 'key'), (4, 1, '2026-01-01', 'key')");
+
+        $ids = static function (string $sql) use ($db): array {
+            $result = $db->query($sql);
+            self::assertNotFalse($result);
+            $found = [];
+            while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
+                $found[] = (int) $row[0];
+            }
+            return $found;
+        };
+
+        self::assertSame([1, 2], $ids('SELECT id FROM connections c WHERE ' . ConnectionInUseSql::row('c') . ' ORDER BY id'));
+        self::assertSame([1, 2], $ids('SELECT id FROM connections WHERE ' . ConnectionInUseSql::row('connections') . ' ORDER BY id'));
+        self::assertSame([1, 2], $ids('SELECT id FROM connections x WHERE ' . ConnectionInUseSql::predicate('x.id') . ' ORDER BY id'));
+        self::assertSame([1], $ids('SELECT id FROM connections c WHERE ' . ConnectionInUseSql::canBeAskedRow('c') . ' ORDER BY id'));
+    }
+
+    public function testThePredicatePatternFindsThePredicateInBuiltSql(): void
+    {
+        $sql = 'a.id IS NULL OR ' . ConnectionInUseSql::predicate('a.connection_id') . ')';
+
+        self::assertSame(1, preg_match('/' . ConnectionInUseSql::predicatePattern('a.connection_id') . '/', $sql));
+        self::assertSame(0, preg_match('/' . ConnectionInUseSql::predicatePattern('b.connection_id') . '/', $sql));
+    }
 }

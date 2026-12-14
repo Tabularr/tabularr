@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Database\Schema;
 
+use App\Connections\Registry\ConnectionInUseSql;
+
 /**
  * The seeds a fresh runtime.db over an existing library writes into the library fill tables.
  *
@@ -21,7 +23,7 @@ final class LibraryFillSeeds
               FROM "main"."library_paths" lp
               JOIN "main"."libraries" l ON l.id = lp.library_id AND l.deleted_at IS NULL AND l.kind = \'library\'
               JOIN "main"."library_path_media_servers" lpms ON lpms.library_path_id = lp.id
-              JOIN "main"."connections" c ON c.id = lpms.connection_id AND c.deleted_at IS NULL AND c.enabled = 1
+              JOIN "main"."connections" c ON c.id = lpms.connection_id AND ' . ConnectionInUseSql::row('c') . '
              WHERE lp.deleted_at IS NULL
                AND EXISTS (SELECT 1
                      FROM "main"."media_titles" t
@@ -36,7 +38,7 @@ final class LibraryFillSeeds
             SELECT DISTINCT lp.library_id, lp.media_manager_connection_id, strftime(\'%Y-%m-%d %H:%M:%S\', \'now\')
               FROM "main"."library_paths" lp
               JOIN "main"."libraries" l ON l.id = lp.library_id AND l.deleted_at IS NULL AND l.kind = \'library\'
-              JOIN "main"."connections" c ON c.id = lp.media_manager_connection_id AND c.deleted_at IS NULL AND c.enabled = 1 AND c.api_key <> \'\'
+              JOIN "main"."connections" c ON c.id = lp.media_manager_connection_id AND ' . ConnectionInUseSql::canBeAskedRow('c') . '
              WHERE lp.deleted_at IS NULL
                AND EXISTS (SELECT 1
                      FROM "main"."media_titles" t

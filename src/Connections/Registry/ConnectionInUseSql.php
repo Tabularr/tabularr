@@ -10,6 +10,14 @@ use App\Config\Model\MetadataSource;
  * The SQL condition that a connection is in use: turned on, and not deleted. A connection missing
  * from config.json is marked deleted, so it is not in use either.
  *
+ * A second condition, that Tabularr can ask the connection, adds that it holds an API key, which
+ * {@see canBeAskedRow()} gives. It is a condition of its own rather than part of "in use", because
+ * the rows a connection in use stored stay true without a key, while a call to it fails, so a
+ * read of stored rows asks {@see predicate()} or {@see row()} and only the work that calls the
+ * service, such as a media manager's library binding, asks {@see canBeAskedRow()}. Nothing outside
+ * this class and the migration steps spells either condition, which
+ * `ConnectionInUseMustUseAuthorityRule` enforces.
+ *
  * The merge of a title's values, a filter's suggested values, a column's population, and a title's
  * people read a source's rows only from connections in use, so a connection that is turned off
  * keeps its rows and gives a title nothing until it is turned on again. Every such read builds its
@@ -34,6 +42,31 @@ final class ConnectionInUseSql
     public static function predicate(string $connectionIdExpr): string
     {
         return '+' . $connectionIdExpr . ' IN ' . self::IN_USE_IDS;
+    }
+
+    /**
+     * Whether the `connections` row `$alias` names is in use, for SQL that reads the row itself,
+     * such as a join of `connections`. `$alias` is the row's alias, or the table name where the
+     * statement gives it none.
+     */
+    public static function row(string $alias): string
+    {
+        return '(' . $alias . '.enabled = 1 AND ' . $alias . '.deleted_at IS NULL)';
+    }
+
+    /**
+     * Whether Tabularr can ask the connection the `connections` row `$alias` names: it is in use
+     * and holds an API key.
+     */
+    public static function canBeAskedRow(string $alias): string
+    {
+        return '(' . self::row($alias) . ' AND ' . $alias . ".api_key <> '')";
+    }
+
+    /** A regular expression that matches {@see predicate()} over `$connectionIdExpr`, for code that finds the condition in built SQL. */
+    public static function predicatePattern(string $connectionIdExpr, string $delimiter = '/'): string
+    {
+        return preg_quote(self::predicate($connectionIdExpr), $delimiter);
     }
 
     /** The setting that ranks the metadata sources, which {@see providerTypeRank()} reads the providers' order from. */

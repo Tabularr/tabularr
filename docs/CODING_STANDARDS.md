@@ -92,6 +92,7 @@ These rules hold for every change.
 - [Displaying dates & times — `DateFormatter` is the single authority](#displaying-dates--times--dateformatter-is-the-single-authority)
 - [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
 - [Video resolutions — `VideoResolution` is the single authority](#video-resolutions--videoresolution-is-the-single-authority)
+- [Connections in use — `ConnectionInUseSql` is the single authority](#connections-in-use--connectioninusesql-is-the-single-authority)
 - [Displaying counts](#displaying-counts)
 - [Mercure (Real-Time Push)](#mercure-real-time-push)
 - [HTMX/API Error Responses Must Be Logged](#htmxapi-error-responses-must-be-logged)
@@ -1201,6 +1202,27 @@ form, and a test proves the two equal over a grid of sizes.
 - Reading a resolution word out of a file or release name (`TitleMetadataParser`,
   `ReleaseFactsParser`) and the player's streaming qualities (`HlsVideoMode`) are other questions
   and keep their own words.
+
+---
+
+## Connections in use — `ConnectionInUseSql` is the single authority
+
+`App\Connections\Registry\ConnectionInUseSql` writes the two SQL conditions a read of a
+connection's rows asks. A connection is in use when it is turned on and not deleted, so a
+connection that is turned off keeps its rows and gives a title nothing until it is on again.
+Tabularr can ask a connection when it is in use and holds an API key, which is a condition of its
+own, because the rows a keyless connection stored stay true while a call to it fails. A read of
+stored rows asks `predicate()` for a connection id, or `row()` for a joined `connections` row, and
+only work that calls the service, such as a media manager's library binding or fill, asks
+`canBeAskedRow()`.
+
+- No SQL in `App\` spells either condition, `enabled = 1` beside `deleted_at IS NULL` or
+  `api_key <> ''`, outside `ConnectionInUseSql`. The migration steps keep the SQL they shipped
+  with. Enforced: `ConnectionInUseMustUseAuthorityRule`.
+- A read that wants every connection that is not deleted, turned on or off, asks for
+  `deleted_at IS NULL` alone, because that is another question.
+- `Connection::isUsable()` is the PHP answer for one loaded connection, which also asks for an
+  address.
 
 ---
 
@@ -3195,7 +3217,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (72 as of 2026-11; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (73 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3273,4 +3295,5 @@ other in both directions, plus the count above.
 | `RequestInputMustUseRequestJsonRule` | JSON read from a request is decoded only by `RequestJson`, under the limits of a request body, wherever the value is handed |
 | `TaskKeyMustNotBeSpelledRule` | No issued task key in a string in `src/` or `bin/` outside its `#[Task]`, system `TaskDefinition`, or media server descriptor, apart from the migration steps and the schema |
 | `ScanWorkStaysInsideItsPathsRule` | Scan code hands a media server, a media manager, a metadata provider, or the change feed only the scan's `ScanFence` or the `ScanPaths` it selected, never plain paths, and only scan code builds a fence over selected paths |
+| `ConnectionInUseMustUseAuthorityRule` | No SQL in `App\` spells whether a connection is in use or can be asked outside `ConnectionInUseSql`, apart from the migration steps |
 | `ScriptTaskApiOnlyRule` | A file in a listed folder, starting with `examples/script-tasks`, names only PHP built-ins, classes marked `#[ScriptTaskApi]`, and classes in its own folder |

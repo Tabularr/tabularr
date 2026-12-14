@@ -37,8 +37,11 @@ use App\MetadataProvider\Models\ExternalIdScheme;
  */
 class ShownEpisodeRepository
 {
-    /** The connection `c` is on and its rows are what it shows now. */
-    public const string JUDGED = 'c.enabled = 1 AND c.deleted_at IS NULL AND c.episodes_unread_since IS NULL';
+    /** The connection `c` is in use and its rows are what it shows now. */
+    public static function judged(): string
+    {
+        return ConnectionInUseSql::row('c') . ' AND c.episodes_unread_since IS NULL';
+    }
 
     /** The row `ix` holds an ID of the episode it shows, which tells which episode that is. */
     private const string NAMES_AN_EPISODE = '(ix.tmdb_id IS NOT NULL OR ix.tvdb_id IS NOT NULL OR ix.imdb_id IS NOT NULL)';
@@ -148,7 +151,7 @@ class ShownEpisodeRepository
                     EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE ' . $sure . " AND instr(COALESCE(m.proofs_json, ''), :sonarr_differs) > 0) AS sonarr_differs
                FROM media_entries me" . '
               CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
-               JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+               JOIN connections c ON c.id = s.connection_id AND ' . self::judged() . '
                JOIN media_volumes mv ON mv.id = me.media_volume_id
                LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
               WHERE ' . $in->sql . ' AND (s.shown_episode IS NOT NULL OR id_contradicts = 1 OR unidentified = 1)',
@@ -259,9 +262,9 @@ class ShownEpisodeRepository
             default => 'idx_mediaserver_entries_shown_episode CROSS JOIN media_entries me ON me.id = s.media_entry_id',
         };
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: JUDGED is a literal constant of this class, the index and the episodes are literal SQL, and the search's and the series' conditions are literal SQL over bound values */
+            /* sql-identifier: judged() gives static SQL over a literal alias, the index and the episodes are literal SQL, and the search's and the series' conditions are literal SQL over bound values */
             'SELECT s.shown_episode AS kind, COUNT(*) AS files FROM ' . $episodesFirst . 'mediaserver_entries s INDEXED BY ' . $index
-                . ' CROSS JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED
+                . ' CROSS JOIN connections c ON c.id = s.connection_id AND ' . self::judged()
                 . ($among === null ? '' : ' AND ' . $among->sql)
                 . ($searched === null ? '' : ' CROSS JOIN media_titles mt ON mt.id = me.media_title_id AND ' . $searched->sql)
                 . ' WHERE s.shown_episode IS NOT NULL AND ' . self::hiddenCondition($hidden) . ' GROUP BY s.shown_episode LIMIT 10',
@@ -299,10 +302,10 @@ class ShownEpisodeRepository
         $in = SqlFragment::inList('s.shown_episode', self::values($kinds), $allocator);
         $of = SqlBoundList::in('me.media_title_id', array_values(array_unique($titleIds)), $allocator);
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: JUDGED is a literal constant of this class, and the fragments are bound lists */
+            /* sql-identifier: judged() gives static SQL over a literal alias, and the fragments are bound lists */
             'SELECT me.media_title_id AS title_id, COUNT(*) AS files FROM media_entries me
                JOIN mediaserver_entries s ON s.media_entry_id = me.id
-               JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+               JOIN connections c ON c.id = s.connection_id AND ' . self::judged() . '
               WHERE ' . $of->sql . ' AND s.shown_episode IS NOT NULL AND ' . $in->sql . ' AND ' . self::hiddenCondition($hidden) . '
               GROUP BY me.media_title_id',
             $of->bindings + $in->bindings,
@@ -361,7 +364,7 @@ class ShownEpisodeRepository
                  CROSS JOIN media_entries me ON me.id = s.media_entry_id
                   JOIN media_volumes mv ON mv.id = me.media_volume_id
                   JOIN media_titles mt ON mt.id = me.media_title_id
-                  JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+                  JOIN connections c ON c.id = s.connection_id AND ' . self::judged() . '
                  WHERE s.shown_episode IS NOT NULL AND ' . $in->sql . ' AND ' . self::hiddenCondition($hidden)
                 . ($titleId === null ? '' : ' AND mt.id = :media_title_id')
                 . ($eventId === null ? '' : ' AND s.shown_episode_event_id = :event_id AND s.shown_episode_notified_at IS NULL')
@@ -423,8 +426,8 @@ class ShownEpisodeRepository
         $in = SqlFragment::inList('shown_episode', self::values($kinds), new SqlPlaceholderAllocator());
 
         return $this->runner->execute(
-            /* sql-identifier: JUDGED is a literal constant of this class */
-            'UPDATE mediaserver_entries SET shown_episode_hidden_at = :now WHERE ' . $in->sql . ' AND shown_episode_hidden_at IS NULL AND connection_id IN (SELECT c.id FROM connections c WHERE ' . self::JUDGED . ') AND '
+            /* sql-identifier: judged() gives static SQL over a literal alias */
+            'UPDATE mediaserver_entries SET shown_episode_hidden_at = :now WHERE ' . $in->sql . ' AND shown_episode_hidden_at IS NULL AND connection_id IN (SELECT c.id FROM connections c WHERE ' . self::judged() . ') AND '
                 . ($rowId !== null ? 'id = :id' : 'media_entry_id IN (SELECT id FROM media_entries WHERE media_title_id = :id)'),
             $in->bindings + [':now' => [DbClock::now(), SQLITE3_TEXT], ':id' => [$rowId ?? (int) $titleId, SQLITE3_INTEGER]],
             'wrong media server episode hide',
@@ -458,7 +461,7 @@ class ShownEpisodeRepository
     public function assignEvents(array $kinds, string $markedBy, callable $newId): Result
     {
         $in = SqlFragment::inList('shown_episode', self::values($kinds), new SqlPlaceholderAllocator());
-        $open = $in->sql . ' AND shown_episode_hidden_at IS NULL AND shown_episode_notified_at IS NULL AND shown_episode_event_id IS NULL AND shown_episode_since <= :marked_by AND connection_id IN (SELECT c.id FROM connections c WHERE ' . self::JUDGED . ')';
+        $open = $in->sql . ' AND shown_episode_hidden_at IS NULL AND shown_episode_notified_at IS NULL AND shown_episode_event_id IS NULL AND shown_episode_since <= :marked_by AND connection_id IN (SELECT c.id FROM connections c WHERE ' . self::judged() . ')';
         $bindings = $in->bindings + [':marked_by' => [$markedBy, SQLITE3_TEXT]];
         /* sql-identifier: $open is literal SQL of this method and a bound list */
         $servers = $this->runner->fetchColumnList(
@@ -497,11 +500,12 @@ class ShownEpisodeRepository
     public function unannounced(array $kinds): Result
     {
         $in = SqlFragment::inList('s.shown_episode', self::values($kinds), new SqlPlaceholderAllocator());
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $rows = $this->runner->fetchAll(
             "SELECT /* bulk-read-allow: one row per wrong-episode event not announced yet, which each pass announces */ s.shown_episode_event_id AS event_id, c.name, SUM(s.shown_episode = 'another') AS another, SUM(s.shown_episode = 'unmatched') AS unmatched, COUNT(DISTINCT me.media_title_id) AS titles
                FROM mediaserver_entries s
               CROSS JOIN media_entries me ON me.id = s.media_entry_id
-               JOIN connections c ON c.id = s.connection_id AND " . self::JUDGED . "
+               JOIN connections c ON c.id = s.connection_id AND " . self::judged() . "
               WHERE " . $in->sql . ' AND s.shown_episode_hidden_at IS NULL AND s.shown_episode_notified_at IS NULL AND s.shown_episode_event_id IS NOT NULL
               GROUP BY s.shown_episode_event_id
               ORDER BY s.shown_episode_event_id',
@@ -550,8 +554,9 @@ class ShownEpisodeRepository
      */
     public function unreadServers(): Result
     {
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $rows = $this->runner->fetchAll(
-            'SELECT id, config_key, episodes_unread_since FROM connections WHERE enabled = 1 AND deleted_at IS NULL AND episodes_unread_since IS NOT NULL ORDER BY id LIMIT 100',
+            'SELECT id, config_key, episodes_unread_since FROM connections WHERE ' . ConnectionInUseSql::row('connections') . ' AND episodes_unread_since IS NOT NULL ORDER BY id LIMIT 100',
             [],
             'media servers turned on and not read',
             LogCategory::forClass(self::class),
@@ -608,11 +613,11 @@ class ShownEpisodeRepository
     public function seriesWithSpecialsShown(): Result
     {
         $rows = $this->runner->fetchColumnList(
-            /* sql-identifier: JUDGED is a literal constant of this class */
+            /* sql-identifier: judged() gives static SQL over a literal alias */
             'SELECT /* bulk-read-allow: one int per series that has specials on a media server */ DISTINCT mv.media_title_id FROM media_volumes mv
               WHERE mv.number = 0
                 AND EXISTS (SELECT 1 FROM media_entries me CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
-                    JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . ' WHERE me.media_volume_id = mv.id)
+                    JOIN connections c ON c.id = s.connection_id AND ' . self::judged() . ' WHERE me.media_volume_id = mv.id)
               ORDER BY mv.media_title_id',
             [],
             'series with specials on a media server',
@@ -639,9 +644,10 @@ class ShownEpisodeRepository
      */
     public function servers(array $kinds): Result
     {
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $shown = $this->runner->fetchAll(
             /* plan-audit-allow: one pass over the series rows of mediaserver_titles, about 25,000 on the reference library, for the overview of Metadata Matches, which keeps the answer until the database changes */
-            'SELECT c.id, c.name, SUM(x.leaf_count) AS shown FROM mediaserver_titles x JOIN connections c ON c.id = x.connection_id AND ' . self::JUDGED . '
+            'SELECT c.id, c.name, SUM(x.leaf_count) AS shown FROM mediaserver_titles x JOIN connections c ON c.id = x.connection_id AND ' . self::judged() . '
               WHERE x.library_type = :series GROUP BY c.id, c.name ORDER BY c.name COLLATE NOCASE, c.id LIMIT 100',
             [':series' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],
             'episodes media servers show',
@@ -652,9 +658,9 @@ class ShownEpisodeRepository
         }
         $in = SqlFragment::inList('s.shown_episode', self::values($kinds), new SqlPlaceholderAllocator());
         $wrong = $this->runner->fetchAll(
-            /* sql-identifier: JUDGED is a literal constant of this class, and the kinds are a bound list */
+            /* sql-identifier: judged() gives static SQL over a literal alias, and the kinds are a bound list */
             'SELECT s.connection_id, COUNT(*) AS files FROM mediaserver_entries s INDEXED BY idx_mediaserver_entries_shown_episode
-               JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+               JOIN connections c ON c.id = s.connection_id AND ' . self::judged() . '
               WHERE s.shown_episode IS NOT NULL AND ' . $in->sql . ' GROUP BY s.connection_id LIMIT 100',
             $in->bindings,
             'wrong episodes by media server',
@@ -713,7 +719,7 @@ class ShownEpisodeRepository
         $in = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
         $known = $this->shownKnown($allocator);
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: JUDGED is a literal constant of this class, shownKnown() is literal SQL over bound lists, and the series are bound lists */
+            /* sql-identifier: judged() gives static SQL over a literal alias, shownKnown() is literal SQL over bound lists, and the series are bound lists */
             /* bulk-read-allow: one row per series and media server, a page of series at a time */
             'SELECT me.media_title_id, c.id AS connection_id, c.name, c.type, COUNT(DISTINCT CASE WHEN mv.number <> 0 THEN me.id END) AS files,
                     COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode = :another THEN me.id END) AS another,
@@ -722,7 +728,7 @@ class ShownEpisodeRepository
                     COUNT(DISTINCT CASE WHEN mv.number <> 0 AND s.shown_episode IS NULL AND NOT ' . $known->sql . ' THEN me.id END) AS unknown
                FROM media_entries me
               CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
-               JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+               JOIN connections c ON c.id = s.connection_id AND ' . self::judged() . '
                JOIN media_volumes mv ON mv.id = me.media_volume_id
               WHERE ' . $in->sql . '
                 AND EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = c.id AND t.matched_another_work = 0)
@@ -777,7 +783,7 @@ class ShownEpisodeRepository
         $in = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
         $known = $this->shownKnown($allocator);
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: JUDGED is a literal constant of this class, shownKnown(), listsFile(), and the in-use predicate are literal SQL over bound lists, and the series are bound lists */
+            /* sql-identifier: judged() gives static SQL over a literal alias, shownKnown(), listsFile(), and the in-use predicate are literal SQL over bound lists, and the series are bound lists */
             /* bulk-read-allow: the rows a page of series' servers count as not known */
             'SELECT me.media_title_id, c.id AS connection_id, me.id AS entry_id, s.title, mme.title AS sonarr_title,
                     (s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL)
@@ -785,7 +791,7 @@ class ShownEpisodeRepository
                                  WHERE lei.media_entry_id = me.id AND ' . MediaManagerWinningRow::listsFile('lmf.id') . ') AS placed
                FROM media_entries me
               CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
-               JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+               JOIN connections c ON c.id = s.connection_id AND ' . self::judged() . '
                JOIN media_volumes mv ON mv.id = me.media_volume_id
                LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
               WHERE ' . $in->sql . ' AND mv.number <> 0 AND s.shown_episode IS NULL AND NOT ' . $known->sql . '

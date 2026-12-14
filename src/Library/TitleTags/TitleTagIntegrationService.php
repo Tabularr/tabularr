@@ -213,7 +213,7 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
         /* sql-identifier: placeholders are generated from the provider count and every type is bound */
         return $this->runner->fetchAll(
             'SELECT id, name, type FROM connections
-              WHERE enabled = 1 AND deleted_at IS NULL AND type IN (' . implode(', ', $placeholders) . ')
+              WHERE ' . ConnectionInUseSql::row('connections') . ' AND type IN (' . implode(', ', $placeholders) . ')
               ORDER BY type, name',
             $bindings,
             'listConnections',

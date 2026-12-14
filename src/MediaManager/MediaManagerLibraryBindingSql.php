@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaManager;
 
 use App\Config\Model\LibraryKind;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\SqlFragment;
 
 /** Resolves the enabled media manager binding with the longest matching library path. */
@@ -20,8 +21,7 @@ final class MediaManagerLibraryBindingSql
                 JOIN connections binding_connection ON binding_connection.id = binding_path.media_manager_connection_id
                WHERE binding_path.deleted_at IS NULL
                  AND binding_library.kind = :binding_library_kind
-                 AND binding_connection.deleted_at IS NULL AND binding_connection.enabled = 1
-                 AND binding_connection.api_key <> \'\'
+                 AND ' . ConnectionInUseSql::canBeAskedRow('binding_connection') . '
                  AND (' . $titlePathExpression . ' = binding_path.path
                       OR (' . $titlePathExpression . ' >= binding_path.path || \'/\'
                           AND ' . $titlePathExpression . ' < binding_path.path || \'0\'))

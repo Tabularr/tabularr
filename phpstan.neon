@@ -1628,3 +1628,11 @@ services:
         class: Tests\PHPStan\Rules\ScriptTaskApiOnlyRule
         tags:
             - phpstan.rules.rule
+
+    -
+        # No SQL in App\ spells whether a connection is in use, or whether Tabularr can ask it,
+        # outside ConnectionInUseSql. The migration steps keep their SQL. See CODING_STANDARDS.md
+        # "Connections in use — `ConnectionInUseSql` is the single authority".
+        class: Tests\PHPStan\Rules\ConnectionInUseMustUseAuthorityRule
+        tags:
+            - phpstan.rules.rule
