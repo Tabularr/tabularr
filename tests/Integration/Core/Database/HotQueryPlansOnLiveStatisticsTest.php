@@ -12,7 +12,6 @@ use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
-use App\Library\Identity\MediaTitleMovePairRepository;
 use App\Library\TitleTags\State\TitleTagChange;
 use App\Library\TitleTags\State\TitleTagChanges;
 use App\Library\TitleTags\State\TitleTagSends;
@@ -294,22 +293,6 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(CompareProvidersRepository::class)->seasonsCounts(new CompareSites('tvdb', 1, 'tmdb', 2))->isSuccess());
 
         self::assertStringContainsString('idx_metadataprovider_volumes_seasons', $this->naming($plans, 'metadataprovider_volumes'));
-    }
-
-    /**
-     * IDLE-SLOWNESS-FIX: the count of moved titles in the top bar reads the open pairs through
-     * their own index, one entry for each open pair. A library with no pair has no statistics for
-     * the table, and without the index named SQLite read every title and looked for its pairs.
-     */
-    public function testTheMovedTitleCountReadsTheOpenPairsIndex(): void
-    {
-        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(MediaTitleMovePairRepository::class)->countOpen()->isSuccess());
-
-        // The index is partial, holding only the open pairs, so reading it whole is one entry
-        // for each open pair. Reading every title and looking for its pairs is what it replaced.
-        $plan = $this->naming($plans, 'media_title_move_pairs');
-        self::assertStringContainsString('p USING INDEX idx_media_title_move_pairs_open', $plan);
-        self::assertStringNotContainsString('SCAN o', $plan);
     }
 
     /**

@@ -37,8 +37,7 @@ final class MatchesMenuStartMarkViewTest extends TestCase
             MatchesArea::Servers->label()  => ['No Match'],
             MatchesArea::Compare->label()  => [],
         ], self::marked($html));
-        self::assertSame(['No Match', 'Moved', 'Missing TMDB', 'Set by You'], array_column($menu->areas[0]['views'], 'label'), 'Moved stays a plain row under No Match.');
-        self::assertSame(MatchesTone::Wait, $menu->areas[0]['views'][1]['tone'], 'Moved keeps its teal count while it holds titles.');
+        self::assertSame(['No Match', 'Missing TMDB', 'Set by You'], array_column($menu->areas[0]['views'], 'label'), 'Missing stays a plain row under No Match.');
         self::assertDoesNotMatchRegularExpression('~\n\.pm-nav__divider \{|\n\.pm-switcher__divider \{~', (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/provider-match.css'), 'The divider and its space are gone from the stylesheet.');
     }
 
@@ -59,7 +58,6 @@ final class MatchesMenuStartMarkViewTest extends TestCase
         return new MatchesFigures(
             toDecide: 2,
             notFound: ['TMDB' => 1],
-            moved: 1,
             missing: [['service' => 'themoviedb', 'label' => 'TMDB', 'count' => 40, 'needed' => 30, 'unneeded' => [], 'fetchFailed' => 0]],
             orderGroups: [EpisodeOrderGroup::Switch->value => 4, EpisodeOrderGroup::Needs->value => 5, EpisodeOrderGroup::NoEpisodeNumber->value => 1, EpisodeOrderGroup::Fits->value => 90],
             serverGroups: [EpisodeOrderGroup::Switch->value => 2, EpisodeOrderGroup::Needs->value => 3],

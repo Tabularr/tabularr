@@ -19,7 +19,6 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\ImageCache\ArtworkCacheStore;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
-use App\Library\Identity\MediaTitleMovePairRepository;
 use App\Library\Identity\PeopleRepository;
 use App\Library\Libraries\LibraryAffinityRefresh;
 use App\Library\Libraries\LibraryRepository;
@@ -43,14 +42,12 @@ use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 use App\MetadataProvider\RequiredProviders;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
-use App\Tasks\System\KeepAsOneTitleLauncher;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\LibraryScanService;
-use App\Web\Services\MovedTitleReview;
 use App\Web\Services\ProviderMatchReview;
 use App\Web\Services\WrongEpisodeReview;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -300,38 +297,8 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * A pair a copy then a delete left is listed on Moved under its type, counted on the
-     * top bar, and leaves the list once its old title holds a file again.
-     */
-    public function testAMovedPairIsListedOnMovedTitlesAndCountedOnTheTopBar(): void
-    {
-        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, tvdb_id, created_at, updated_at) VALUES
-                     (20, 'Lab Show', '/media/ANIME/Lab Show (2020)', 'series', 424242, 'now', 'now'),
-                     (21, 'Lab Show', '/media/ANIME-DUB/Lab Show (2020)', 'series', 424242, 'now', 'now')");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (20, 20, 'title', 'now', 'now'), (21, 21, 'title', 'now', 'now')");
-        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at, deleted_reason) VALUES
-                     (20, 20, '/media/ANIME/Lab Show (2020)/a.mkv', 'a.mkv', 'mkv', 1, 1, 'now', 'now', 'missing'),
-                     (21, 21, '/media/ANIME-DUB/Lab Show (2020)/a.mkv', 'a.mkv', 'mkv', 1, 1, 'now', NULL, NULL)");
-        $this->exec("INSERT INTO media_title_move_pairs (media_title_id, new_media_title_id, found_at) VALUES (20, 21, 'now')");
-        $before = $this->waiting();
-
-        $page = $this->review()->page(new ReviewMatchesQuery(ReviewMatchesQuery::MOVED, 'series', 1, 20))->getValue();
-
-        self::assertSame(ReviewMatchesQuery::MOVED, (new ReviewMatchesQuery(ReviewMatchesQuery::MOVED))->view);
-        self::assertSame(1, $page['total']);
-        self::assertCount(1, $page['pairs']);
-        self::assertSame([20, 21], [$page['pairs'][0]->pair->titleId, $page['pairs'][0]->pair->newTitleId]);
-        self::assertSame(0, $this->review()->page(new ReviewMatchesQuery(ReviewMatchesQuery::MOVED, 'movie', 1, 20))->getValue()['total']);
-        $this->assertAgreement();
-
-        $this->exec("UPDATE media_files SET deleted_at = NULL, deleted_reason = NULL WHERE id = 20");
-
-        self::assertSame($before - 1, $this->waiting());
-    }
-
-    /**
      * Every view of every type lists as many rows as it counts, the types add up to All, and To
-     * Decide, Not Found, and Moved under All are what waits under Title Matching.
+     * Decide and Not Found under All are what waits under Title Matching.
      */
     private function assertAgreement(): void
     {
@@ -340,8 +307,8 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $figures = $review->titleFigures()->getValue();
         // While matching is off, the titles that lack a match their kind needs wait in place of No Match's two halves.
         $lacking = $this->matching ? 0 : array_sum(array_column($figures['missing'], 'needed'));
-        self::assertSame($this->waiting(), $all[self::CANDIDATES] + $all[ReviewMatchesQuery::NOT_FOUND] + $all[ReviewMatchesQuery::MOVED] + $lacking);
-        self::assertSame([$all[self::CANDIDATES], $all[ReviewMatchesQuery::NOT_FOUND], $all[ReviewMatchesQuery::MOVED], $all[ReviewMatchesQuery::HIDDEN]], [$figures['toDecide'], array_sum($figures['notFound']), $figures['moved'], $figures['hidden']], 'The overview counts what the views list.');
+        self::assertSame($this->waiting(), $all[self::CANDIDATES] + $all[ReviewMatchesQuery::NOT_FOUND] + $lacking);
+        self::assertSame([$all[self::CANDIDATES], $all[ReviewMatchesQuery::NOT_FOUND], $all[ReviewMatchesQuery::HIDDEN]], [$figures['toDecide'], array_sum($figures['notFound']), $figures['hidden']], 'The overview counts what the views list.');
         foreach ($figures['missing'] as $missing) {
             self::assertSame($all[ReviewMatchesQuery::MISSING_PREFIX . $missing['service']], $missing['count'], $missing['service'] . ': the overview counts what Missing lists.');
             self::assertSame($missing['count'], $missing['needed'] + array_sum($missing['unneeded']));
@@ -358,7 +325,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
             foreach ($this->counts($type) as $view => $count) {
                 $page = $review->page(self::viewQuery($view, $type, $review->missingProviders()))->getValue();
                 self::assertSame($count, $page['total'], "$view, $type: the total is the switch's count.");
-                self::assertSame($count, count($page['rows']) + count($page['pairs']), "$view, $type: the view lists every title it counts.");
+                self::assertSame($count, count($page['rows']), "$view, $type: the view lists every title it counts.");
             }
         }
     }
@@ -372,7 +339,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         foreach ($review->missingProviders() as $service) {
             $views[] = ReviewMatchesQuery::MISSING_PREFIX . $service;
         }
-        foreach ([...$views, ReviewMatchesQuery::MOVED, ReviewMatchesQuery::HIDDEN] as $view) {
+        foreach ([...$views, ReviewMatchesQuery::HIDDEN] as $view) {
             $counts[$view] = $review->page(self::viewQuery($view, $type, $review->missingProviders()))->getValue()['total'];
         }
 
@@ -399,7 +366,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     {
         $figures = $this->review()->titleFigures(false)->getValue();
 
-        return $figures['toDecide'] + array_sum($figures['notFound']) + $figures['moved'] + array_sum(array_column($figures['missing'], 'needed'));
+        return $figures['toDecide'] + array_sum($figures['notFound']) + array_sum(array_column($figures['missing'], 'needed'));
     }
 
     /** @return array<string, list<array{int, string}>> Each view's rows under All as title and service, or title and state. */
@@ -722,14 +689,6 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
             $this->artwork ?? \Tests\Support\Web\TitleArtworkUrlsFactory::over($this->main, self::createStub(\App\Connections\Registry\ConnectionRegistry::class)),
             $config,
             new ResultHandler($this->logger),
-            new MovedTitleReview(
-                new MediaTitleMovePairRepository($this->main, $this->logger, $this->factory),
-                // Page and count fold nothing, so the launcher is never reached here.
-                (new ReflectionClass(KeepAsOneTitleLauncher::class))->newInstanceWithoutConstructor(),
-                $this->artwork ?? \Tests\Support\Web\TitleArtworkUrlsFactory::over($this->main, self::createStub(\App\Connections\Registry\ConnectionRegistry::class)),
-                new ResultHandler($this->logger),
-                $this->sharedCounts($this->main, $this->logger),
-            ),
             $orders ?? $this->orders(),
             $wrong,
             new MetadataProviderMatching($config),
@@ -1006,7 +965,6 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     {
         $this->exec("UPDATE media_titles SET release_year = 1990 + id");
         $this->exec("UPDATE media_titles SET title_path = '/media/Other Folder' WHERE id = 3");
-        $this->movedPair();
         $review = $this->review();
         $titles = [];
         foreach ($this->rows('SELECT id, title, release_year, title_path FROM media_titles') as $row) {
@@ -1025,11 +983,9 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
                 $searched = $review->page(self::viewQuery($view, $type, $review->missingProviders(), $text))->getValue();
                 $expected = array_values(array_filter([
                     ...array_map(static fn(ReviewMatchRow $row): int => $row->titleId, $whole['rows']),
-                    ...array_map(static fn($pair): int => $pair->pair->titleId, $whole['pairs']),
-                ], static fn(int $id): bool => $holds($id) || ($id === 20 && $holds(21))));
+                ], static fn(int $id): bool => $holds($id)));
                 $kept = [
                     ...array_map(static fn(ReviewMatchRow $row): int => $row->titleId, $searched['rows']),
-                    ...array_map(static fn($pair): int => $pair->pair->titleId, $searched['pairs']),
                 ];
 
                 self::assertSame($expected, $kept, "$view, $type: the search keeps the rows the simple answer keeps.");
@@ -1050,19 +1006,6 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(4, $first['total']);
         self::assertSame([1, 1, 1], [$beyond['total'], $beyond['page'], $beyond['pages']], 'A page past the last reads as the last.');
         self::assertSame([7], array_map(static fn(ReviewMatchRow $row): int => $row->titleId, $beyond['rows']));
-    }
-
-    /** A pair a copy then a delete left: title 20 had its files at ANIME and title 21 holds them at ANIME-DUB. */
-    private function movedPair(): void
-    {
-        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, tvdb_id, created_at, updated_at) VALUES
-                     (20, 'Lab Show', '/media/ANIME/Lab Show (2020)', 'series', 424242, 'now', 'now'),
-                     (21, 'Lab Show', '/media/ANIME-DUB/Lab Show (2020)', 'series', 424242, 'now', 'now')");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (20, 20, 'title', 'now', 'now'), (21, 21, 'title', 'now', 'now')");
-        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at, deleted_reason) VALUES
-                     (20, 20, '/media/ANIME/Lab Show (2020)/a.mkv', 'a.mkv', 'mkv', 1, 1, 'now', 'now', 'missing'),
-                     (21, 21, '/media/ANIME-DUB/Lab Show (2020)/a.mkv', 'a.mkv', 'mkv', 1, 1, 'now', NULL, NULL)");
-        $this->exec("INSERT INTO media_title_move_pairs (media_title_id, new_media_title_id, found_at) VALUES (20, 21, 'now')");
     }
 
     private function decisions(): MetadataProviderMatchDecisions

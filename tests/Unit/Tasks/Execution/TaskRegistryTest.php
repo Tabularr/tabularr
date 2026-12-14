@@ -19,7 +19,6 @@ use App\Tasks\System\FinishMediaServerReadsSystemTask;
 use App\Tasks\System\FinishRestoresSystemTask;
 use App\Tasks\System\InstallExternalToolsSystemTask;
 use App\Tasks\System\InstallUpdateSystemTask;
-use App\Tasks\System\KeepAsOneTitleSystemTask;
 use App\Tasks\System\LibraryListExportSystemTask;
 use App\Tasks\System\LibraryScanSystemTask;
 use App\Tasks\System\MeasureFolderSizesSystemTask;
@@ -158,7 +157,6 @@ final class TaskRegistryTest extends TestCase
             TaskKeys::of(InstallExternalToolsSystemTask::class) => ['package' => 'text'],
             TaskKeys::of(FinishRestoresSystemTask::class) => ['restored_media_file_id' => 'number'],
             TaskKeys::of(FileRestoreSystemTask::class) => ['restore_media_file_id' => 'number'],
-            TaskKeys::of(KeepAsOneTitleSystemTask::class) => ['moved_title_pair_id' => 'number'],
             TaskKeys::of(\App\Tasks\System\PurgeScannedDataSystemTask::class) => ['purge_library_id' => 'number', 'purge_path' => 'text', 'purge_orphaned_files' => 'checkbox', 'purge_titles' => 'select', 'purge_title_ids' => 'text', 'then_remove' => 'select', 'remove_key' => 'text'],
             TaskKeys::of(\App\Tasks\System\MarkNewSubtitlesCheckedSystemTask::class) => ['filter' => 'text'],
             TaskKeys::of(\App\Tasks\System\AskSubtitleManagerSystemTask::class) => ['requests' => 'text'],
@@ -343,8 +341,6 @@ final class TaskRegistryTest extends TestCase
             TaskKeys::of(\App\Tasks\System\RecentChangesSyncSystemTask::class),
             TaskKeys::of(\App\Tasks\System\CleanUpAfterUpgradesSystemTask::class),
             TaskKeys::of(FinishRestoresSystemTask::class),
-            // Keep as One Title on Metadata Matches, which names the pair.
-            TaskKeys::of(KeepAsOneTitleSystemTask::class),
             // Purge Scanned Data, which Settings, Libraries and Settings, Database start once a
             // person confirms a purge. Out of pickerSystemKeys(): its scope is the library, the
             // path, or the orphaned files the page names.
@@ -812,23 +808,6 @@ final class TaskRegistryTest extends TestCase
             $unlimited = in_array($key, [TaskKeys::of(\App\Tasks\System\ConnectionDataClearSystemTask::class), TaskKeys::of(\App\Tasks\System\DeleteProviderDetailsSystemTask::class), TaskKeys::scan('scan'), TaskKeys::scan('scan-and-update'), TaskKeys::scan('deep-scan-and-update'), TaskKeys::scan('force-populate-servarr'), TaskKeys::scan('force-read-nfo'), TaskKeys::scan('force-absolute-numbers'), TaskKeys::scan('force-populate-plex'), TaskKeys::scan('force-populate-jellyfin'), TaskKeys::scan('force-populate-emby'), TaskKeys::scan('force-populate-thetvdb'), TaskKeys::scan('force-populate-themoviedb'), TaskKeys::scan('refresh-metadata-providers'), TaskKeys::of(MediaInfoSyncSystemTask::class), TaskKeys::of(RereadMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ChangeMediaLocationSystemTask::class), TaskKeys::of(FileRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\MarkNewSubtitlesCheckedSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class), TaskKeys::of(\App\Tasks\System\AskSubtitleManagerSystemTask::class), TaskKeys::of(\App\Tasks\System\BackupCopyRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\TrashEmptySystemTask::class), TaskKeys::of(\App\Tasks\System\FindTrashFoldersSystemTask::class), TaskKeys::of(\App\Tasks\System\MatcherCalibrationSystemTask::class), TaskKeys::of(\App\Tasks\System\PurgeScannedDataSystemTask::class)], true);
             self::assertSame($unlimited, Cast::toInt($defaults['run_time_limit_seconds']) === 0, $key);
             self::assertGreaterThanOrEqual(0, Cast::toInt($defaults['run_time_limit_seconds']));
-        }
-    }
-
-    /**
-     * Keep as One Title removes a title a running scan may hold the id of, so it waits for every
-     * scan-family task, and none of them starts while it runs.
-     */
-    public function testKeepAsOneTitleConflictsWithEveryScanFamilyTask(): void
-    {
-        $all = $this->registry->all();
-        $fold = TaskKeys::of(KeepAsOneTitleSystemTask::class);
-        $scans = array_keys(array_filter($all, static fn($definition): bool => $definition->getScanPreset() !== null));
-        self::assertContains(TaskKeys::scan('scan-and-update'), $scans);
-
-        foreach ($scans as $scan) {
-            self::assertContains($scan, $this->registry->conflictingTaskKeys($all[$fold]), $scan);
-            self::assertContains($fold, $this->registry->conflictingTaskKeys($all[$scan]), $scan);
         }
     }
 

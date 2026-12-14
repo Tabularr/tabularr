@@ -3323,6 +3323,9 @@ SQL;
             'oh', $row.episode_orders_hidden_at IS NOT NULL, 'nh', $row.next_episode_hidden_at IS NOT NULL)";
         $metadataChoice = static fn(string $row): string => "json_object('fs', $row.first_source, 'pl', $row.provider_language,
             'cc', $row.certification_country, 'ot', $row.use_original_title)";
+        // A row deleted with its title, as a purge's foreign keys delete it, writes nothing, because
+        // the title it would name is gone.
+        $titleExists = static fn(string $row): string => "EXISTS (SELECT 1 FROM media_titles WHERE id = $row.media_title_id)";
         // An episode's title, which is NULL once the episode is gone, so its triggers write nothing then.
         $titleOfEntry = static fn(string $row): string => "(SELECT media_title_id FROM media_entries WHERE id = $row.media_entry_id)";
 
@@ -3373,7 +3376,7 @@ SQL;
                 OR (OLD.hidden_at IS NULL) <> (NEW.hidden_at IS NULL) OR (OLD.episode_orders_hidden_at IS NULL) <> (NEW.episode_orders_hidden_at IS NULL)
                 OR (OLD.next_episode_hidden_at IS NULL) <> (NEW.next_episode_hidden_at IS NULL)',
                 $event('NEW.media_title_id', 20, '1', "json_object('s', NEW.service, 'o', json(" . $providerChoice('OLD') . "), 'n', json(" . $providerChoice('NEW') . '))')),
-            $trigger('provider_choice_removed', 'DELETE', 'metadataprovider_title_choices', '',
+            $trigger('provider_choice_removed', 'DELETE', 'metadataprovider_title_choices', $titleExists('OLD'),
                 $event('OLD.media_title_id', 20, '1', "json_object('s', OLD.service, 'o', json(" . $providerChoice('OLD') . "), 'n', NULL)")),
             // 21, the metadata choices.
             $trigger('metadata_choice_added', 'INSERT', 'media_title_metadata_choices', '',
@@ -3382,19 +3385,19 @@ SQL;
                 OR OLD.provider_language IS NOT NEW.provider_language OR OLD.certification_country IS NOT NEW.certification_country
                 OR OLD.use_original_title IS NOT NEW.use_original_title',
                 $event('NEW.media_title_id', 21, '1', "json_object('o', json(" . $metadataChoice('OLD') . "), 'n', json(" . $metadataChoice('NEW') . '))')),
-            $trigger('metadata_choice_removed', 'DELETE', 'media_title_metadata_choices', '',
+            $trigger('metadata_choice_removed', 'DELETE', 'media_title_metadata_choices', $titleExists('OLD'),
                 $event('OLD.media_title_id', 21, '1', "json_object('o', json(" . $metadataChoice('OLD') . "), 'n', NULL)")),
             // 22, the folder name kept on purpose.
             $trigger('folder_name_kept', 'INSERT', 'media_title_folder_choices', '',
                 $event('NEW.media_title_id', 22, '1', "json_object('o', NULL, 'n', NEW.folder_name)")),
             $trigger('folder_name_changed', 'UPDATE', 'media_title_folder_choices', 'OLD.folder_name IS NOT NEW.folder_name',
                 $event('NEW.media_title_id', 22, '1', "json_object('o', OLD.folder_name, 'n', NEW.folder_name)")),
-            $trigger('folder_name_released', 'DELETE', 'media_title_folder_choices', '',
+            $trigger('folder_name_released', 'DELETE', 'media_title_folder_choices', $titleExists('OLD'),
                 $event('OLD.media_title_id', 22, '1', "json_object('o', OLD.folder_name, 'n', NULL)")),
             // 23, an app tag link hidden on the title or shown again: the link id.
             $trigger('tag_link_hidden', 'INSERT', 'tag_mapping_exclusions', '',
                 $event('NEW.media_title_id', 23, '1', "json_object('m', NEW.mapping_id, 'h', 1)")),
-            $trigger('tag_link_shown', 'DELETE', 'tag_mapping_exclusions', '',
+            $trigger('tag_link_shown', 'DELETE', 'tag_mapping_exclusions', $titleExists('OLD'),
                 $event('OLD.media_title_id', 23, '1', "json_object('m', OLD.mapping_id, 'h', 0)")),
             // 24, an episode matched by hand, or the match cleared: the episode and the provider's ids.
             $trigger('episode_matched', 'INSERT', 'metadataprovider_entry_matches', "NEW.state = 'person' AND " . $titleOfEntry('NEW') . ' IS NOT NULL',

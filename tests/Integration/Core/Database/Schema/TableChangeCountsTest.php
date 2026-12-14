@@ -276,6 +276,7 @@ final class TableChangeCountsTest extends TestCase
     public static function tablesCountedSinceV280(): iterable
     {
         $v279 = ['connections', 'media_files', 'media_items', 'media_title_move_pairs', 'media_titles', 'metadataprovider_title_choices', 'metadataprovider_titles', 'media_entries', 'media_title_details', 'mediaserver_entries', 'mediaserver_order_changes', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_episode_orders', 'metadataprovider_volumes'];
+        // V330 dropped media_title_move_pairs, which V279 counted.
         foreach (array_diff(array_keys(TableChangeCounts::MAIN), $v279) as $table) {
             yield 'main.' . $table => ['main.' . $table];
         }

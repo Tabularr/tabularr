@@ -53,7 +53,6 @@ final class ReviewMatchesContentViewTest extends TestCase
             ReviewMatchesQuery::NOT_FOUND => ['No Match', 'Each title here has more than one candidate'],
             ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb' => ['Missing TMDB', 'The mark above each title says why it has no TMDB match'],
             ReviewMatchesQuery::MISSING_PREFIX . 'thetvdb' => ['Missing TVDB', 'The mark above each title says why it has no TVDB match'],
-            ReviewMatchesQuery::MOVED => ['Moved', 'Keep as One Title moves the title to the new folder'],
             ReviewMatchesQuery::WRONG => ['No Match', 'Each series listed here has files that a media server shows as the wrong episode'],
             ReviewMatchesQuery::HIDDEN => ['Hidden Titles', 'A title you unhide goes back to'],
         ];
@@ -1152,7 +1151,7 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     public function testEveryViewDrawsTheSearchFieldWithTheViewItAsksAbout(): void
     {
-        foreach ([ReviewMatchesQuery::NOT_FOUND, ReviewMatchesQuery::MOVED, 'missing-themoviedb', 'missing-thetvdb', ReviewMatchesQuery::ORDERS, ReviewMatchesQuery::WRONG, ReviewMatchesQuery::HIDDEN] as $view) {
+        foreach ([ReviewMatchesQuery::NOT_FOUND, 'missing-themoviedb', 'missing-thetvdb', ReviewMatchesQuery::ORDERS, ReviewMatchesQuery::WRONG, ReviewMatchesQuery::HIDDEN] as $view) {
             $html = $this->render(new ReviewMatchesQuery($view, 'all', 1, 50, self::PROVIDERS, search: 'Alien & "Co"'), [], 0);
 
             self::assertSame(1, preg_match('~<input type="search" id="review-matches-search"[^>]*>~', $html, $field), $view);
@@ -1549,7 +1548,6 @@ final class ReviewMatchesContentViewTest extends TestCase
             'matched' => [ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb', '', []],
             'hidden titles' => [ReviewMatchesQuery::HIDDEN, ReviewMatchesQuery::HIDDEN_TITLES, ['groups' => [ReviewMatchesQuery::HIDDEN_FILES => 3]]],
             'hidden files' => [ReviewMatchesQuery::HIDDEN, ReviewMatchesQuery::HIDDEN_FILES, []],
-            'moved' => [ReviewMatchesQuery::MOVED, '', []],
             'wrong' => [ReviewMatchesQuery::WRONG, '', []],
             'wrong needs' => [ReviewMatchesQuery::WRONG, 'needs', ['groups' => ['switch' => 0, 'needs' => 0]]],
             'yours' => [ReviewMatchesQuery::YOURS, '', []],

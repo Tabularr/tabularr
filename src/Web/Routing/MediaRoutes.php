@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Routing;
 
 use App\Web\Controllers\FolderEventsController;
+use App\Web\Controllers\TitleHistoryController;
 use App\Web\Controllers\LibraryMaintenanceController;
 use App\Web\Controllers\MediaDetailController;
 use App\Web\Controllers\MediaTableController;
@@ -33,6 +34,7 @@ final class MediaRoutes
         ValueCatalogController $valueCatalogController,
         StyleRangeController $styleRangeController,
         FolderEventsController $folderEventsController,
+        TitleHistoryController $titleHistoryController,
         OnlinePresetController $onlinePresetController,
         PresetBrowserController $presetBrowserController,
         PresetFlowController $presetFlowController,
@@ -55,6 +57,10 @@ final class MediaRoutes
         $router->get('/partials/history/folder', fn(Request $request): Response => $mediaDetailController->folderHistory($request));
         $router->get('/partials/history/folder/events', fn(Request $request): Response => $folderEventsController->events($request));
         $router->get('/partials/history/folder/events/files', fn(Request $request): Response => $folderEventsController->files($request));
+        $router->get('/partials/history/title', fn(Request $request): Response => $titleHistoryController->titleAt($request));
+        $router->get('/partials/history/title/{id}', fn(Request $request): Response => $titleHistoryController->title($request));
+        $router->post('/ui/title/{id}/split-apart', fn(Request $request): Response => $titleHistoryController->splitApart($request));
+        $router->post('/ui/title/{id}/merge-again', fn(Request $request): Response => $titleHistoryController->mergeAgain($request));
         $router->post('/ui/media/scan-path', fn(Request $request): Response => $libraryMaintenanceController->scanPath($request));
         $router->post('/ui/media/ask-connections-to-rescan', fn(Request $request): Response => $libraryMaintenanceController->askConnectionsToRescan($request));
         $router->post('/ui/media/remembered-state', fn(Request $request): Response => $controller->rememberedState($request));

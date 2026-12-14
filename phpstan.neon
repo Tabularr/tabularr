@@ -1433,6 +1433,61 @@ services:
         tags:
             - phpstan.rules.rule
     -
+        # The writers of what the Title History records. Triggers write each change's row, and a
+        # writer whose change is not the one its trigger names, Tabularr for a folder and a person
+        # for a choice, names its cause through TitleHistory::record(). See docs/MEDIA_IDENTITY.md
+        # "Title History".
+        class: Tests\PHPStan\Rules\TitleChangeWritersRule
+        arguments:
+            tables:
+                metadataprovider_title_choices:
+                    - App\Library\Identity\TitleFoldRepository
+                    - App\MetadataProvider\NextEpisode\NextEpisodeRepository
+                    - App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository
+                    - App\Web\Repositories\EpisodeOrderReviewRepository
+                media_title_metadata_choices:
+                    - App\Library\Identity\TitleFoldRepository
+                    - App\Library\MetadataChoices\TitleMetadataChoiceRepository
+                media_title_folder_choices:
+                    - App\Library\Identity\TitleFoldRepository
+                    - App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository
+                tag_mapping_exclusions:
+                    - App\Library\Identity\TitleFoldRepository
+                    - App\Library\TitleTags\TitleTagMappingExclusionRepository
+                metadataprovider_entry_matches:
+                    - App\Library\Identity\TitleFoldRepository
+                    - App\MetadataProvider\EpisodeMap\EpisodeMapRepository
+                    - App\MetadataProvider\Repositories\MetadataProviderTitleRepository
+                media_title_tags:
+                    - App\Library\TitleTags\State\TitleTagChanges
+                title_tag_removals:
+                    - App\Library\TitleTags\State\TitleTagChanges
+                media_title_events:
+                    - App\Library\Identity\MediaIdentityPurgeRepository
+                    - App\Library\Identity\TitleMergeRepository
+                    - App\Library\TitleHistory\TitleHistory
+                media_title_kept_apart:
+                    - App\Library\Identity\MediaIdentityPurgeRepository
+                    - App\Library\Identity\TitleMergeRepository
+            columns:
+                media_titles:
+                    columns:
+                        - title_path
+                        - merged_into_id
+                    classes:
+                        - App\Library\Identity\MediaIdentityRepository
+                        - App\Library\Identity\MediaIdentityPurgeRepository
+                        - App\Library\Identity\TitleMergeRepository
+                        - App\MediaManager\Repositories\MediaManagerSatelliteRepository
+            allowlistedPrefixes:
+                # A schema step and the fresh schema write rows the triggers record or create.
+                - App\Core\Database\Migration\Steps\
+                - App\Core\Database\Schema\
+                # Fixtures seed rows in every shape a test needs.
+                - Tests\
+        tags:
+            - phpstan.rules.rule
+    -
         # FrankenPHP worker mode: the container is built once per process and then serves
         # thousands of requests, so anything written onto $this outlives the request that
         # produced it. The first request through each worker would pin its answer for every

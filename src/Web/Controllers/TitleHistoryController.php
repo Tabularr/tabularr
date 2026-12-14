@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controllers;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\PathNormalizer;
+use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Identity\TitleMerge;
+use App\Library\Identity\TitleMergeRepository;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Web\Http\Request;
+use App\Web\Http\Response;
+use App\Web\Presenters\TitleHistoryPresenter;
+use App\Web\Templating\ViewRenderer;
+
+/**
+ * The Title History dialog of one title, and its two actions: Split Apart, which gives a merged
+ * title back as it was, and Merge Again, which undoes a split a person made. Each action answers
+ * with the dialog drawn again in place, and queues a Scan & Update of the folder that holds the
+ * files, so its sources are read again with the choices it holds now. See docs/MEDIA_IDENTITY.md
+ * "Title History".
+ */
+final class TitleHistoryController
+{
+    public function __construct(
+        private readonly TitleHistoryPresenter $presenter,
+        private readonly TitleMerge            $merge,
+        private readonly TitleMergeRepository  $merges,
+        private readonly TaskHandler           $taskHandler,
+        private readonly TaskRegistry          $taskRegistry,
+        private readonly ViewRenderer          $viewRenderer,
+        private readonly ResultHandler         $resultHandler,
+        private readonly LoggerInterface       $logger,
+        private readonly MediaIdentityRepository $identity,
+    ) {}
+
+    /** GET /partials/history/title/{id}, the dialog's body. */
+    public function title(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html($this->error('A title is required.'), 400);
+        }
+
+        return $this->body($titleId, '', false);
+    }
+
+    /** GET /partials/history/title?path=, the dialog's body for the title at a title folder. */
+    public function titleAt(Request $request): Response
+    {
+        $path = PathNormalizer::normalize($request->getDecodedStringQuery('path'));
+        $found = $path === '' ? null : $this->identity->findTitleIdentitiesByPaths([$path])->log($this->resultHandler, __METHOD__);
+        $titleId = $found !== null && $found->isSuccess() ? ($found->getValue()[$path]['id'] ?? null) : null;
+        if ($titleId === null) {
+            return Response::html($this->error('No title holds this folder.'), 404);
+        }
+
+        return $this->body($titleId, '', false);
+    }
+
+    /** POST /ui/title/{id}/split-apart, splitting `merged_title_id` apart from title `{id}`. */
+    public function splitApart(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        $mergedId = $request->getIntInput('merged_title_id');
+        if ($titleId === null || $mergedId < 1) {
+            return Response::html($this->error('A title and the title merged into it are required.'), 400);
+        }
+        $facts = $this->merges->findFacts([$mergedId])->log($this->resultHandler, __METHOD__);
+        if (!$facts->isSuccess() || ($facts->getValue()[$mergedId]['merged_into'] ?? null) !== $titleId) {
+            return $this->body($titleId, 'This merge was split apart already.', true);
+        }
+        $split = $this->merge->split($mergedId, TitleChangeCause::person(), true, DbClock::now())->log($this->resultHandler, __METHOD__);
+        if ($split->isFailure()) {
+            return $this->body($titleId, ReaderMessage::of($split), true);
+        }
+
+        return $this->body($titleId, 'Split apart. ' . $this->readAgain($titleId), false);
+    }
+
+    /** POST /ui/title/{id}/merge-again, merging `other_title_id` into title `{id}` again after a person split them. */
+    public function mergeAgain(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        $otherId = $request->getIntInput('other_title_id');
+        if ($titleId === null || $otherId < 1) {
+            return Response::html($this->error('A title and the title split from it are required.'), 400);
+        }
+        $forgot = $this->merges->forgetKeptApart($titleId, $otherId)->log($this->resultHandler, __METHOD__);
+        $merged = $forgot->isFailure()
+            ? $forgot
+            : $this->merge->merge($otherId, $titleId, TitleChangeCause::person(), 'person', DbClock::now())->log($this->resultHandler, __METHOD__);
+        if ($merged->isFailure()) {
+            return $this->body($titleId, ReaderMessage::of($merged), true);
+        }
+
+        return $this->body($titleId, 'Merged again. ' . $this->readAgain($titleId), false);
+    }
+
+    /** Queues a Scan & Update of the title's folder, and says so. */
+    private function readAgain(int $titleId): string
+    {
+        $facts = $this->merges->findFacts([$titleId])->log($this->resultHandler, __METHOD__);
+        $path = $facts->isSuccess() ? ($facts->getValue()[$titleId]['path'] ?? '') : '';
+        if ($path === '') {
+            return '';
+        }
+        $scan = $this->taskHandler->launch([
+            'task_key'       => $this->taskRegistry->scanKeyFor('scan-and-update'),
+            'target_paths'   => [$path],
+            'trigger_source' => 'manual',
+            'scan_gates'     => 'scan-and-update',
+        ])->log($this->resultHandler, __METHOD__);
+        if ($scan->isFailure()) {
+            $this->logger->notice('Scan & Update was not queued after a title change: ' . $scan->getMessage(), LogCategory::forClass(self::class));
+
+            return 'Scan & Update could not be queued: ' . rtrim(ReaderMessage::of($scan), '.') . '.';
+        }
+
+        return 'Scan & Update reads the title again next.';
+    }
+
+    private function body(int $titleId, string $notice, bool $failed): Response
+    {
+        $model = $this->presenter->model($titleId)->log($this->resultHandler, __METHOD__);
+        if ($model->isFailure()) {
+            return Response::html($this->error(ReaderMessage::of($model)), 404);
+        }
+
+        return Response::html($this->viewRenderer->render('partials/history-title.php', [
+            'model'  => $model->getValue(),
+            'notice' => $notice,
+            'failed' => $failed,
+        ]));
+    }
+
+    private function error(string $message): string
+    {
+        return $this->viewRenderer->render('partials/history-title.php', ['model' => null, 'notice' => $message, 'failed' => true]);
+    }
+}

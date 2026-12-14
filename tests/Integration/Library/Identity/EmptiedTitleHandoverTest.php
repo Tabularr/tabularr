@@ -197,6 +197,9 @@ final class EmptiedTitleHandoverTest extends TestCase
         self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
 
         self::assertSame($this->choiceRows($artist), $this->choiceRows($album));
+        // The copy is Tabularr's change, so the Title History names Tabularr and not a person.
+        self::assertSame(0, $this->db()->querySingle("SELECT COUNT(*) FROM media_title_events WHERE media_title_id = $album AND actor = 1"));
+        self::assertGreaterThan(0, $this->db()->querySingle("SELECT COUNT(*) FROM media_title_events WHERE media_title_id = $album AND action = 20 AND actor = 0"));
     }
 
     /**
@@ -676,6 +679,7 @@ final class EmptiedTitleHandoverTest extends TestCase
             (new TitleTagStackFactory($main, $logger, $factory, new MediaWriteTransaction($main, $logger, $factory)))->changes,
             new OwedHandoverRepository($main, $logger, $factory),
             $logger,
+            new \App\Library\TitleHistory\TitleHistory($main, $logger, $factory),
         );
     }
 

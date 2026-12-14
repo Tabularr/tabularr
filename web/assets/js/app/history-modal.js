@@ -7,8 +7,8 @@ import {followRestoreJob, restoreJobId} from "app/restore-job";
 import {toast} from "app/toast";
 
 /**
- * The file and folder history modal: opening it on a file's versions or a folder's growth
- * chart, showing a folder's chart or its events, reading the timeline again after a restore, and closing it.
+ * The file, folder, and title history modal: opening it on a file's versions, a folder's growth
+ * chart, or a title's history, showing a folder's chart or its events, reading the timeline again after a restore, and closing it.
  *
  * The context menu and the media page open it, and the timeline's controls act through the
  * `history.*` actions registered here.
@@ -22,7 +22,7 @@ import {toast} from "app/toast";
 let escapeLayer = null;
 
 /**
- * @param {"file"|"folder"} mode
+ * @param {"file"|"folder"|"title"} mode
  * @param {Record<string, unknown>|null} [params]
  */
 function openHistoryModal(mode, params) {
@@ -44,6 +44,17 @@ function openHistoryModal(mode, params) {
         title.textContent = "File History";
         if (subtitle) {
             subtitle.textContent = "Versions and task history";
+        }
+    } else if (mode === "title") {
+        const titleId = Number(params?.titleId || 0);
+        const path = String(params?.path || "");
+        if (!titleId && !path) {
+            return;
+        }
+        url = titleId ? "/partials/history/title/" + titleId : "/partials/history/title?path=" + encodeURIComponent(path);
+        title.textContent = "Title History";
+        if (subtitle) {
+            subtitle.textContent = String(params?.name || "What happened to this title");
         }
     } else {
         const path = String(params?.path || "");

@@ -1,0 +1,114 @@
+<?php
+declare(strict_types=1);
+
+use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
+use App\Web\Config\Icon;
+use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\StatusTone;
+use App\Web\Presenters\ViewEscape;
+
+/**
+ * The body of the Title History dialog: what happened to one title and when, newest first.
+ *
+ * Each line is one sentence with who made the change and when. A merge or a split lists the
+ * changes it made under "What came along". A merge whose other title is still merged into this
+ * one offers Split Apart, which asks first, and a split a person made offers Merge Again. The
+ * file changes are not repeated here: Show File Changes for This Title loads the Events list of
+ * the title's folder in place, which reads every file the title holds, the merged ones included.
+ * An action answers with this body drawn again in place. See docs/MEDIA_IDENTITY.md "Title History".
+ *
+ * @param array{titleId: int, name: string, path: string, found: string, firstFolder: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string}>}|null $model
+ * @param string $notice A line saying what an action did, or why it did not.
+ * @param bool $failed Whether the notice says an action failed.
+ */
+
+/** @var array{titleId: int, name: string, path: string, found: string, firstFolder: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string}>}|null $model */
+$model = $model ?? null;
+$notice = Cast::toString($notice ?? '');
+$failed = (bool) ($failed ?? false);
+?>
+<?php if ($notice !== ''): ?>
+    <?= InlineStatus::html($notice, $failed ? StatusTone::Error : StatusTone::Success) ?>
+<?php endif; ?>
+<?php if ($model === null): ?>
+    <?= EmptyState::html('This title has no history to show.', icon: Icon::History) ?>
+<?php else: ?>
+    <?php $titleId = $model['titleId']; ?>
+    <div class="history-file-head">
+        <div class="history-file-crumb">
+            <i class="<?= Icon::History->classes() ?>" aria-hidden="true"></i>
+            <span class="history-crumb-part history-crumb-part--current"><?= ViewEscape::escape($model['name']) ?></span>
+        </div>
+        <div class="history-file-head-meta">
+            <span>Found on <?= ViewEscape::escape($model['found']) ?> at <?= ViewEscape::shownPath($model['firstFolder']) ?></span>
+        </div>
+    </div>
+    <?php if ($model['lines'] === []): ?>
+        <?= EmptyState::html('Nothing has changed since Tabularr found this title.', icon: Icon::History) ?>
+    <?php endif; ?>
+    <div class="history-events">
+        <?php foreach ($model['lines'] as $line): ?>
+            <?php $grouped = $line['details'] !== []; ?>
+            <?php if ($grouped): ?>
+            <details class="history-event history-v--moved">
+                <summary class="history-event-head">
+            <?php else: ?>
+            <div class="history-event history-v--moved">
+                <div class="history-event-head">
+            <?php endif; ?>
+                    <span class="history-v-node"><i class="<?= Icon::History->classes() ?>" aria-hidden="true"></i></span>
+                    <span class="history-event-body">
+                        <span class="history-event-top"><span><?= ViewEscape::escape($line['sentence']) ?></span></span>
+                        <span class="history-event-line">
+                            <span class="history-event-name history-event-name--old"><?= ViewEscape::escape($line['who']) ?></span>
+                            <?php if ($grouped): ?>
+                                <span class="history-event-name history-event-name--old"><?= ViewEscape::escape($line['detailsLabel']) ?></span>
+                            <?php endif; ?>
+                        </span>
+                    </span>
+                    <span class="history-event-side">
+                        <?php if ($line['split'] > 0): ?>
+                            <button type="button" class="btn btn--xs"
+                                    hx-post="/ui/title/<?= $titleId ?>/split-apart"
+                                    hx-vals="<?= ViewEscape::escape(Json::encodeValue(['merged_title_id' => $line['split']]) ?? '{}') ?>"
+                                    hx-target="#history-modal-body" hx-swap="innerHTML"
+                                    hx-confirm="The other title comes back as it was before the merge, with its tags, matches, and choices. The files stay with this title, because its folder holds them."
+                                    data-confirm-title="Split Apart" data-confirm-ok="Split Apart">Split Apart</button>
+                        <?php elseif ($line['blocked'] !== ''): ?>
+                            <button type="button" class="btn btn--xs" disabled data-tooltip="<?= ViewEscape::escape($line['blocked']) ?>">Split Apart</button>
+                        <?php endif; ?>
+                        <?php if ($line['mergeAgain'] > 0): ?>
+                            <button type="button" class="btn btn--xs"
+                                    hx-post="/ui/title/<?= $titleId ?>/merge-again"
+                                    hx-vals="<?= ViewEscape::escape(Json::encodeValue(['other_title_id' => $line['mergeAgain']]) ?? '{}') ?>"
+                                    hx-target="#history-modal-body" hx-swap="innerHTML"
+                                    hx-confirm="The other title is merged into this one again, with its tags, matches, and choices."
+                                    data-confirm-title="Merge Again" data-confirm-ok="Merge Again">Merge Again</button>
+                        <?php endif; ?>
+                        <span class="history-event-time"><?= ViewEscape::escape($line['when']) ?></span>
+                        <?php if ($grouped): ?><i class="fa-solid fa-chevron-down history-event-chevron" aria-hidden="true"></i><?php endif; ?>
+                    </span>
+            <?php if ($grouped): ?>
+                </summary>
+                <ul class="history-event-files">
+                    <?php foreach ($line['details'] as $detail): ?>
+                        <li><?= ViewEscape::escape($detail) ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            </details>
+            <?php else: ?>
+                </div>
+            </div>
+            <?php endif; ?>
+        <?php endforeach; ?>
+    </div>
+    <div class="history-events" id="history-title-files">
+        <div class="history-events-foot">
+            <button type="button" class="btn"
+                    hx-get="/partials/history/folder/events?path=<?= rawurlencode($model['path']) ?>"
+                    hx-target="#history-title-files" hx-swap="innerHTML">Show File Changes for This Title</button>
+        </div>
+    </div>
+<?php endif; ?>

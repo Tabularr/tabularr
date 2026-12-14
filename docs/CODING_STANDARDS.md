@@ -244,6 +244,15 @@ has none, and a stored hash is never rewritten. Enforced:
 `MediaFilesVersionColumnsAreWriteOnceRule`, which allowlists V123's path repair and lets
 `MediaFileLifecycleRepository` fill the hash where it is NULL.
 
+A change to a title's folder, to the title it is merged into, or to a choice a person makes on
+it is recorded in its Title History by triggers, inside the writer's own transaction, so no
+writer can change a title without its record. A trigger cannot know who acted, so a folder row
+says Tabularr and a choice row says a person, and a writer whose change is another's, such as a
+merge that copies a person's choices, runs inside `TitleHistory::record()` with the cause.
+Enforced: `TitleChangeWritersRule`, which lists the classes that may write each recorded table
+or column, so a new writer decides its cause where it is added. See MEDIA_IDENTITY.md
+"Title History".
+
 A stored path changes in place in three cases, and each changes how the path is spelled
 rather than which file it names. V63 changed every separator to `/`, V123 repaired paths a
 trim had damaged, and `MediaLocationMover` moves every path under one location to another.
@@ -3388,7 +3397,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (81 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (82 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3449,6 +3458,7 @@ other in both directions, plus the count above.
 | `IdentityDeleteMustUsePurgerRule` | `MediaIdentityPurgeRepository`'s `deleteOrphaned*()` methods, and a raw `DELETE FROM` an identity table, are called only from `LibraryDataPurger` |
 | `MediaFilesBackboneMustNotGrowRule` | No `ALTER TABLE media_files ADD COLUMN` or `addColumnIfMissing('media_files', …)`, because new facts go in a side table |
 | `MediaFilesVersionColumnsAreWriteOnceRule` | No `UPDATE media_files` that sets a path, name, size, mtime, edge hash, or creation time, because a changed file gets a new row, except a fill of a NULL edge hash |
+| `TitleChangeWritersRule` | SQL that writes a title's folder, its merge, or a choice the Title History records appears only in the classes the rule lists, so each writer decides once who its change is from |
 | `NoRequestStateOnLongLivedServiceRule` | No `Request`, superglobal, or per-run option value written onto an instance property, while holding the per-run options object is required |
 | `NoDiagnosticOutputRule` | No `error_log()`, `trigger_error()`, `user_error()`, `var_dump()`, `debug_print_backtrace()`, or output-mode `print_r()` or `var_export()` |
 | `LayerDependencyMustPointDownRule` | A name in `App\` points at its own layer or a lower one, apart from the vocabulary types and allowed edges on the rule |

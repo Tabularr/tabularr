@@ -10,7 +10,8 @@ use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\OwedTrashRecords;
 use App\Library\Identity\MediaIdentityRepository;
-use App\Library\Identity\MediaTitleMovePairRepository;
+use App\Library\Identity\TitleMergeRepository;
+use App\Library\TitleHistory\TitleHistoryRepository;
 use App\Library\Identity\PeopleRepository;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\TitleNames\TitleNameRepository;
@@ -79,7 +80,9 @@ final class MediaIndexPlansTest extends TestCase
             'the trash records a run owes for a title' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(OwedTrashRecords::class)->releaseTitle(12, '/m/Series/Harbor')->isSuccess()), 'idx_media_owed_trash_records_job'],
             'the trash record of a trash path' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(OwedTrashRecords::class)->forget('/m/.trash/Harbor/S01E01.mkv')->isSuccess()), 'idx_media_owed_trash_records_path'],
             'the titles whose next episode aired' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(NextEpisodeRepository::class)->aired('2026-12-05')->isSuccess()), 'idx_media_title_details_next_episode'],
-            'the move pairs a title takes part in' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MediaTitleMovePairRepository::class)->forgetPairsOf(7)->isSuccess()), 'idx_media_title_move_pairs_new_title'],
+            'the Title History of a title' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleHistoryRepository::class)->events(7)->isSuccess()), 'idx_media_title_events_title'],
+            'the merged titles that hold a file again' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleMergeRepository::class)->findMergedHoldingFiles()->isSuccess()), 'idx_media_titles_merged_into'],
+            'the titles that emptied in the last days' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleMergeRepository::class)->findEmptiedSince('2026-12-07 00:00:00')->isSuccess()), 'idx_media_files_deleted_at'],
             'the other names a provider connection holds' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MetadataProviderDetailRepository::class)->countForConnection(2)->isSuccess()), 'idx_media_title_names_connection'],
             'the other names of a title from one connection' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleNameRepository::class)->namesFor(7, 2)->isSuccess()), 'idx_media_title_names_title'],
             'the Credit Count filter of people' => [static fn(self $test): string => $test->planOfRule('calc_people', 'credit_count', 'gt', ['5']), 'idx_media_title_people_server_credit'],

@@ -24,7 +24,6 @@ use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Security\CsrfService;
 use App\Web\Services\CompareProviders;
 use App\Web\Services\MatchesOverview;
-use App\Web\Services\MovedTitleReview;
 use App\Web\Services\ProviderMatchesNotifier;
 use App\Web\Services\ProviderMatchReview;
 use App\Web\Services\TitleModalArt;
@@ -460,7 +459,6 @@ final class CompareProvidersViewTest extends TestCase
             new MercureSettings('', null, null, false),
             new ResultHandler($logger),
             $logger,
-            self::createStub(MovedTitleReview::class),
             $overview,
             $compare ?? self::createStub(CompareProviders::class),
             self::createStub(TitleModalArt::class),
