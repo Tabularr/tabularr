@@ -37,6 +37,7 @@ use App\MediaInfo\DetailedMediaInfoNeed;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MediaServer\SeriesWriters\SeriesWriters;
+use App\MetadataProvider\SearchMatchHolds;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
@@ -53,6 +54,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\ShortenedNameReport;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsSearchMatchedTitles;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
@@ -124,6 +126,8 @@ use App\Tasks\User\Rename\RenameReport;
 )]
 class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, ProvidesOwnFilesInterface, UsesDetailedMediaInfoInterface
 {
+    use SkipsSearchMatchedTitles;
+
     /**
      * A template plan fills its tokens from the stored MediaInfo, so a file whose fast read can
      * hide a value one of the template's tokens reads is renamed only once its Detailed
@@ -315,6 +319,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         private readonly EpisodeRenameRunFactory $episodeRenameRuns,
         private readonly TitlePathResolver $titlePathResolver,
         private readonly FollowingSidecars $followingSidecars,
+        private readonly SearchMatchHolds $searchMatchHolds,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -1130,6 +1135,12 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         $context = $this->templateContexts[$entry->mediaFileId] ?? null;
         if ($context === null) {
             return ['name' => null, 'skip' => TaskSkip::of(self::NO_LIBRARY_RECORD), 'error' => null];
+        }
+        // A template names the file from its title's data, which a search match nobody confirmed
+        // must not reach. See SearchMatchHold.
+        $held = $this->searchMatchFileSkip($this->searchMatchHolds, $entry->mediaFileId);
+        if ($held !== null) {
+            return ['name' => null, 'skip' => $held, 'error' => null];
         }
 
         $template = $plan->templateFor($context->scope);

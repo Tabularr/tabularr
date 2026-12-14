@@ -65,6 +65,21 @@ final class V328SearchMatchDatesLeaveTheTitleTest extends TestCase
         self::assertSame([['2023-08-14'], ['2020-01-01'], [null], ['2019-02-02'], ['2018-03-03']], $this->rows('SELECT release_date FROM media_title_details ORDER BY media_title_id'), 'The step changes no date; the merge does.');
     }
 
+    /** A title with no details row gets an empty one, as a new title gets one, and a second run adds none. */
+    public function testGivesEveryTitleADetailsRow(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (6, '/m/6', 'now', 'now'), (7, '/m/7', 'now', 'now')");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, year, release_date, created_at, updated_at)
+            VALUES (6, 1, 'themoviedb', '6', 'search', 2011, '2011-03-01', 'now', 'now')");
+        $step = new V328SearchMatchDatesLeaveTheTitle();
+        foreach ([1, 2] as $run) {
+            $result = $step->apply($this->db, $this->ddl, $this->logger)->log(new ResultHandler($this->logger));
+            self::assertTrue($result->isSuccess(), "Run {$run}: " . $result->getMessage());
+            self::assertSame([[1], [2], [3], [4], [5], [6], [7]], $this->rows('SELECT media_title_id FROM media_title_details ORDER BY media_title_id'), "Run {$run}");
+        }
+        self::assertSame([[null], [null]], $this->rows('SELECT release_date FROM media_title_details WHERE media_title_id IN (6, 7) ORDER BY media_title_id'), 'An empty row holds no value.');
+    }
+
     public function testAFailureOwesNothing(): void
     {
         $this->db->failNext('exec', 'INSERT INTO media_title_owed_merges');

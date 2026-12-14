@@ -70,6 +70,9 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
         $this->title(7, 'Year Without Date');
         $this->provider(7, self::TVDB, ['year' => 2015, 'tvdb_id' => 477]);
         $this->provider(7, self::TMDB, ['year' => 2016, 'release_date' => '2016-07-07', 'tmdb_id' => 377]);
+        // Every title has a details row, as a new title gets one with its title row and the schema
+        // step gives every older title one. Each of these holds no date of its own.
+        $this->db->exec('INSERT INTO media_title_details (media_title_id) SELECT id FROM media_titles mt WHERE NOT EXISTS (SELECT 1 FROM media_title_details d WHERE d.media_title_id = mt.id)');
     }
 
     public function testTheYearIsTheTitlesOwnElseItsFirstProvidersThatHoldsOne(): void
@@ -246,14 +249,14 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
 
         $quoted = MediaColumnReferenceCatalog::fieldValueSql('title', 'release_date', '"media_title_details"."release_date"');
         $rows = $this->query('SELECT media_title_id, ' . $quoted . ' AS d FROM media_title_details ORDER BY media_title_id');
-        self::assertSame(['1999-05-01', null, '2010-02-02'], array_column($rows, 'd'), 'Titles 1, 4, and 5 have a details row.');
+        self::assertSame(['1999-05-01', '2022-03-01', '2011-03-01', null, '2010-02-02', null, null], array_column($rows, 'd'), 'Every title has a details row, read from the table alone.');
 
         self::assertSame('x.release_date', MediaColumnReferenceCatalog::fieldValueSql('title', 'release_date', 'x.release_date'), 'A column of no side alias reads as it is.');
         self::assertSame('mme.release_date', MediaColumnReferenceCatalog::fieldValueSql('entry', 'release_date', 'mme.release_date'), 'An episode\'s date is its own.');
     }
 
     /**
-     * A Release Date filter finds the date a person sees, a title with no details row included,
+     * A Release Date filter finds the date a person sees, a title whose details row holds no date included,
      * because the filter's search over titles joins the title beside its details.
      *
      * @param list<string> $values
@@ -280,7 +283,7 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
     public static function dateFilters(): iterable
     {
         yield 'a provider\'s date' => ['eq', ['2022-03-01'], [2]];
-        yield 'a provider\'s date for a title with no details row' => ['eq', ['2011-03-01'], [3]];
+        yield 'a provider\'s date for a title whose details row holds none' => ['eq', ['2011-03-01'], [3]];
         yield 'a date the year a person sees replaces' => ['eq', ['2023-03-01'], []];
         yield 'the date beside the title\'s own year' => ['eq', ['2010-02-02'], [5]];
         yield 'the title\'s own date' => ['eq', ['1999-05-01'], [1]];

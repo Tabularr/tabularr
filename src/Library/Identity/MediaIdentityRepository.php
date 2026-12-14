@@ -296,6 +296,18 @@ class MediaIdentityRepository
         }
 
         $id = (int) $this->db->lastInsertRowID();
+        // Every title has a details row from the start, so a filter on a detail field reads that
+        // table alone and still finds a title whose release date only a provider gives. See
+        // ShownTitleIdentity::detailsDateSql().
+        $details = $this->sqliteStatementRunner->execute(
+            'INSERT OR IGNORE INTO media_title_details (media_title_id) VALUES (:id)',
+            [':id' => [$id, SQLITE3_INTEGER]],
+            'createTitleDetails',
+            LogCategory::forClass(self::class),
+        );
+        if ($details->isFailure()) {
+            return $details;
+        }
         $this->logger->debug('Created media_title id=' . $id, LogCategory::forClass(self::class));
 
         return Result::successWithInt($id);

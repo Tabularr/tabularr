@@ -97,6 +97,30 @@ final class ExportArtworkTest extends ArtworkTest
         self::assertStringNotContainsString('background', $this->report($first));
     }
 
+    /**
+     * A title whose only match is one TMDB found by searching its name writes no image, asks no
+     * source for one, and says on every file that the match must be confirmed first and where.
+     */
+    public function testATitleMatchedOnlyBySearchWritesNoImage(): void
+    {
+        $this->seedTitle();
+        $this->link('plex', name: 'Living room');
+        $this->searchMatchHolds = new \Tests\Support\MetadataProvider\FixedSearchMatchHolds([1 => ['TMDB']]);
+        $a = $this->video('Part1.mkv');
+        $b = $this->video('Part2.mkv', 2);
+
+        [$first, $second] = $this->runTitle([$a, $b]);
+
+        foreach ([$first, $second] as $outcome) {
+            self::assertFalse($outcome->changed);
+            self::assertSame('The title\'s TMDB match must be confirmed first', $outcome->report?->summary);
+            self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, $outcome->report->details[0]->text ?? null);
+            self::assertSame([], $outcome->outputs);
+        }
+        self::assertFileDoesNotExist($this->title . '/poster.png');
+        self::assertSame([], $this->requests);
+    }
+
     /** @return iterable<string, array{string, string, string}> */
     public static function optionalKinds(): iterable
     {

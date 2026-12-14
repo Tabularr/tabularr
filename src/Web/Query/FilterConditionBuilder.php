@@ -712,6 +712,12 @@ class FilterConditionBuilder
         // every item of the matching titles. On the production copy `title.original_language eq`
         // in the 101 languages of a style's Only When took 279 to 588 ms per 200-row page as
         // semi-joins and 2 to 4 ms as joined rows.
+        if ($source === 'title' && $field === 'release_date' && $operator === 'eq' && !$onePage) {
+            $select = FilterColumns::shownDateSemiJoinSelect(static fn(string $column): ?SqlFragment => FilterValueConditions::buildColumnCondition($column, $operator, $values, $fieldMeta, $alloc));
+            if ($select !== null) {
+                return TitleRelationFilterConditions::buildMediaItemSemiJoin([$select->sql], $select->bindings);
+            }
+        }
         if ($source === 'title' && $operator === 'eq' && !$onePage) {
             $inner = FilterValueConditions::buildColumnCondition(FilterColumns::qualifiedColumn('_smt', $source, $field), $operator, $values, $fieldMeta, $alloc);
             if ($inner !== null) {

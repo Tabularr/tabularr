@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Query;
 
+use App\Core\Database\SqlFragment;
 use App\MediaServer\Support\MediaServerColumnGroups;
 use App\MediaServer\Support\MediaServerWinningRow;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
@@ -11,6 +12,7 @@ use App\MediaTable\Fields\MediaFieldColumns;
 use App\MediaTable\Fields\TitleDetailFields;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 use App\Nfo\Source\NfoColumnGroups;
 
 /**
@@ -100,17 +102,11 @@ final class FilterColumns
      *
      * A field in `media_title_details` reads that table alone. Joined from `media_titles`,
      * SQLite drives from the wider table and seeks every title's side row: 66 ms against
-     * 9.5 ms for `rating_metacritic IS NOT NULL` on the reference library. The release date is
-     * the exception, because the date a person sees is a provider's where the title has none of
-     * its own, which {@see MediaColumnReferenceCatalog::fieldValueSql()} reads beside `_smt`, so a
-     * title with no side row is found by it too.
+     * 9.5 ms for `rating_metacritic IS NOT NULL` on the reference library. The release date
+     * reads {@see shownDateSemiJoinSelect()} instead.
      */
     public static function titleSemiJoinSource(string $field): string
     {
-        if ($field === 'release_date') {
-            return 'media_titles _smt LEFT JOIN ' . TitleDetailFields::TABLE . ' ' . TitleDetailFields::sideAlias('_smt')
-                . ' ON ' . TitleDetailFields::sideAlias('_smt') . '.media_title_id = _smt.id JOIN media_items _smi ON _smi.media_title_id = _smt.id';
-        }
         if (TitleDetailFields::holds('title', $field)) {
             $side = TitleDetailFields::sideAlias('_smt');
 
@@ -119,6 +115,37 @@ final class FilterColumns
         }
 
         return 'media_titles _smt JOIN media_items _smi ON _smi.media_title_id = _smt.id';
+    }
+
+    /**
+     * The `media_items` ids of the titles whose release date a person sees passes `$condition`, a
+     * condition on a date expression, as one statement whose rows are named `id`, or null when
+     * `$condition` builds none.
+     *
+     * The date a person sees is the title's own, else a provider's, {@see ShownTitleIdentity::dateSql()}.
+     * The statement reads `media_title_details` alone, as every other title field's semi-join does,
+     * and asks a provider only for a row with no date of its own, so a library whose titles hold
+     * their own dates pays what it paid for the stored date: about 13 ms for a year on a library of
+     * about 69,000 titles. Every title has a details row, which a new title gets with its title row
+     * and the schema step of this change gave every older one, so no title whose date only a provider gives is
+     * left out. Reading `media_titles` beside the details to find a title without one cost about
+     * 60 ms more.
+     *
+     * @param \Closure(string): ?SqlFragment $condition
+     */
+    public static function shownDateSemiJoinSelect(\Closure $condition): ?SqlFragment
+    {
+        $side = TitleDetailFields::sideAlias('_smt');
+        $own = $condition(ShownTitleIdentity::detailsDateSql($side));
+        if ($own === null) {
+            return null;
+        }
+
+        return new SqlFragment(
+            'SELECT _smi.id AS id FROM ' . TitleDetailFields::TABLE . ' ' . $side . ' JOIN media_items _smi ON _smi.media_title_id = ' . $side . '.media_title_id'
+            . ' WHERE (' . $own->sql . ')',
+            $own->bindings,
+        );
     }
 
     /** True when `$source` is a media-server group of `$grain`. */

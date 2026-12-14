@@ -72,6 +72,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 #[AllowMockObjectsWithoutExpectations]
 final class FileDialogControllerTest extends TestCase
 {
+    /** The titles the test holds back as matched only by search, or null for none. */
+    private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
+
     use CreatesTemporaryDirectories;
     use UnreadableMediaFiles;
 
@@ -197,6 +200,7 @@ final class FileDialogControllerTest extends TestCase
             \Tests\Support\FileTransferFactory::sidecarFiles(),
             new TaskRegistry(),
             FileTransferFactory::renamedNameFitter(),
+            $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
         );
     }
 

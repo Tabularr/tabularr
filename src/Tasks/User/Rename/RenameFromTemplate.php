@@ -400,6 +400,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
                 TitleFolderTemplateState::Managed => 'The title folder keeps its name, because ' . $plan->manager . ' manages this title, so Rename Title Folders to Match Media Manager renames its folder.',
                 TitleFolderTemplateState::Kept, TitleFolderTemplateState::Shortened => 'The title folder keeps its name, which is kept on purpose.',
                 TitleFolderTemplateState::NotInLibrary => 'The title folder keeps its name, because the title is not in the library.',
+                TitleFolderTemplateState::MatchNotConfirmed => 'The title folder keeps its name, because the title\'s ' . $plan->detail . ' match must be confirmed first.',
                 default => 'The title folder keeps its name. ' . $plan->detail,
             };
         }

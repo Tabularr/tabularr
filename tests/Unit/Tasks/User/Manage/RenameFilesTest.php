@@ -67,6 +67,9 @@ use Tests\Support\Temp\ReachesLongSharePaths;
 
 final class RenameFilesTest extends TestCase
 {
+    /** The titles the test holds back as matched only by search, or null for none. */
+    private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
+
     use \Tests\Support\Logging\AssertsNormalLogs;
 
     use CreatesTemporaryDirectories;
@@ -917,6 +920,29 @@ final class RenameFilesTest extends TestCase
         self::assertFileDoesNotExist($this->tmp . '/' . '.mkv');
     }
 
+    /**
+     * A template names no file of a title whose only match is one TMDB found by searching its
+     * name, because a guess must not reach a file name, and the reason and the log line say that
+     * the match must be confirmed first and where.
+     */
+    public function testTemplateSkipsAFileWhoseTitlesOnlyMatchIsASearchMatch(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->contexts = [1 => TemplateContext::fromArray(['movietitle' => 'New Movie'])];
+        $this->searchMatchHolds = new \Tests\Support\MetadataProvider\FixedSearchMatchHolds([7 => ['TMDB']], [1 => 7]);
+        $this->seedTemplate('{Movie Title}', $src);
+
+        $result = $this->task()->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isSuccess());
+        self::assertTrue($result->getValue()->isSkipped());
+        self::assertSame('The title\'s TMDB match must be confirmed first', $result->getValue()->report?->summary);
+        self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, $result->getValue()->report->details[0]->text ?? null);
+        self::assertSame('Skipped: The title\'s TMDB match must be confirmed first.', $result->getMessage());
+        self::assertFileExists($src);
+        self::assertFileDoesNotExist($this->tmp . '/New Movie.mkv');
+    }
+
     public function testTemplateSkipsWhenEveryTokenRendersEmpty(): void
     {
         $src = $this->makeFile('old.mkv');
@@ -1170,6 +1196,7 @@ final class RenameFilesTest extends TestCase
             $this->episodeRenameRuns ?? self::createStub(EpisodeRenameRunFactory::class),
             $this->titlePaths(),
             new FollowingSidecars(new SidecarFiles($guarded, new ResultHandler(FileTransferFactory::silentLogger()), FixedLongNameConfig::policy($this->longNamesSetting), \Tests\Support\Library\OwedSidecarMovesFactory::repository()), $guarded, new ResultHandler(FileTransferFactory::silentLogger()), FixedLongNameConfig::policy($this->longNamesSetting)),
+            $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
         );
     }
 

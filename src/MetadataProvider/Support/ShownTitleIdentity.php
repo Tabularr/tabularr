@@ -59,7 +59,22 @@ final class ShownTitleIdentity
 
     /**
      * The release date a person sees on the title `$titleIdExpr` names: `$storedDateExpr`, the
-     * title's own date, else a provider's, or NULL. `$storedYearExpr` is the title's own year.
+     * title's own date, else a provider's, {@see providerDateSql()}, or NULL. `$storedYearExpr` is
+     * the title's own year.
+     *
+     * IFNULL reads the title's own date first and asks no provider for a title that has one, so a
+     * library whose titles hold their own dates pays what a read of the stored date costs, which is
+     * what a sort or a filter over every file is. The merge stores no empty date, so an empty string
+     * needs no test of its own, and a test for it cost about 15 ms on a sort of 690,000 files.
+     */
+    public static function dateSql(string $titleIdExpr, string $storedDateExpr, string $storedYearExpr): string
+    {
+        return 'IFNULL(' . $storedDateExpr . ', ' . self::providerDateSql($titleIdExpr, $storedYearExpr) . ')';
+    }
+
+    /**
+     * The release date a provider gives the title `$titleIdExpr` names, which has no date of its own,
+     * or NULL. `$storedYearExpr` is the title's own year.
      *
      * The providers are read in the order {@see yearSql()} reads them, and a provider gives its date
      * only beside a year that is the year the title shows, so the date and the year a person sees
@@ -70,9 +85,9 @@ final class ShownTitleIdentity
      * the first provider whose year is that year. A provider with no year, or another year, gives
      * NULL, so the next one answers.
      */
-    public static function dateSql(string $titleIdExpr, string $storedDateExpr, string $storedYearExpr): string
+    public static function providerDateSql(string $titleIdExpr, string $storedYearExpr): string
     {
-        $values = ["NULLIF({$storedDateExpr}, '')"];
+        $values = [];
         foreach (ConnectionRole::MetadataProvider->types() as $type) {
             $values[] = '(SELECT CASE WHEN _std.year IS NULL THEN NULL WHEN ' . $storedYearExpr . ' IS NULL OR _std.year = ' . $storedYearExpr
                 . " THEN COALESCE(_std.release_date, '') END FROM metadataprovider_titles _std WHERE _std.id = "

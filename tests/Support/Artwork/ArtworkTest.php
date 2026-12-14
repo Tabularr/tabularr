@@ -61,6 +61,9 @@ use Tests\Support\TitleTagPolicyFixture;
 /** Builds the real artwork walk and file writer over disposable SQLite and HTTP responses. */
 abstract class ArtworkTest extends TestCase
 {
+    /** The titles the test holds back as matched only by search, or null for none. */
+    protected ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
+
     use CreatesTemporaryDirectories;
 
     /** The safety policies of a test that has one, set before the subject is built. */
@@ -223,7 +226,7 @@ abstract class ArtworkTest extends TestCase
     {
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(RunOptionsFactory::with(['dry_run' => $dryRun]));
-        return new ExportArtwork($config, $this->logger, $this->results, $this->paths, $this->exporter($transfer, $trashFailure), $this->options);
+        return new ExportArtwork($config, $this->logger, $this->results, $this->paths, $this->exporter($transfer, $trashFailure), $this->options, $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none());
     }
 
     protected function video(string $name = 'Movie.mkv', int $id = 1): TaskRunFile

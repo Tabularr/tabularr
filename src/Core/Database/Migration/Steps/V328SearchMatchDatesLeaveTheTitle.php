@@ -24,6 +24,11 @@ use App\Core\Models\Result;
  * whose date an app, a media server, an NFO file, or a confirmed match gives keeps that date. A
  * title already owed keeps what it owes, and a second run owes nothing new. See
  * docs/METADATA_PROVIDERS.md "What a search match may give".
+ *
+ * The step also gives every title that has no `media_title_details` row an empty one, as a new
+ * title gets from the start, so a filter on the release date a person sees reads that table alone
+ * and still finds a title whose date only a provider gives. An empty row holds no value, so no page
+ * shows anything new.
  */
 final class V328SearchMatchDatesLeaveTheTitle implements MigrationStep
 {
@@ -55,6 +60,10 @@ final class V328SearchMatchDatesLeaveTheTitle implements MigrationStep
             return Result::databaseFailure('Could not owe the merges of the titles that hold a date a search match gave: ' . $db->lastErrorMsg())->withCategory($category);
         }
         $count = $db->changes();
+        $rows = $db->exec('INSERT INTO media_title_details (media_title_id) SELECT mt.id FROM media_titles mt WHERE NOT EXISTS (SELECT 1 FROM media_title_details d WHERE d.media_title_id = mt.id)');
+        if (!$rows) {
+            return Result::databaseFailure('Could not give every title a details row: ' . $db->lastErrorMsg())->withCategory($category);
+        }
         if ($count > 0) {
             $logger->info(sprintf('%d titles that hold a release date a search match gave are merged again by the next scan or by Prune History and Logs.', $count), $category);
         }
