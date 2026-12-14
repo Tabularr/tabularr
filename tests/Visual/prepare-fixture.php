@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use App\Config\AppDataRoot;
+use App\Config\SettingsRegistry;
 use App\Config\Writing\ConfigJsonStore;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionMonitoringDuty;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Database\DatabaseOpenedRecord;
@@ -14,8 +17,10 @@ use App\Core\Utils\ResultHandler;
 use App\Kernel\Bootstrap;
 use App\Library\Statistics\LibraryStatisticsCache;
 use App\Library\Statistics\LibraryStatisticsCalculator;
+use App\MediaTable\Presets\UiPresetRepository;
 use App\Scheduling\ScheduleSeeder;
 use App\Tasks\Execution\TaskPresetBuiltInSync;
+use App\Web\Services\StarterPresetSeeder;
 use Tests\Visual\VisualFixtureSeed;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
@@ -206,7 +211,11 @@ try {
 
         $renameFile->bindValue(':id', $fileId, SQLITE3_INTEGER);
         $renameFile->bindValue(':media_item_id', $mediaItemId, SQLITE3_INTEGER);
-        $renameFile->bindValue(':library_id', VisualFixtureSeed::LIBRARY_ID, SQLITE3_INTEGER);
+        // No library, because no library path holds the data root, and the library affinity
+        // recompute that a settings save starts gives these rows no library. Seeded in the
+        // library, they left it partway through a run, so a page that counts a library's files
+        // drew another count in each worker slot.
+        $renameFile->bindValue(':library_id', null, SQLITE3_NULL);
         $renameFile->bindValue(':file_path', $absolutePath, SQLITE3_TEXT);
         $renameFile->bindValue(':filename', basename($relativePath), SQLITE3_TEXT);
         $renameFile->execute();
@@ -337,6 +346,35 @@ if ($connectionsSynced->isFailure()) {
     exit(1);
 }
 
+// Each connection the monitor watches has answered once, which is the state every picture of
+// the Connections page shows. The fixture refuses every outbound request, and Setup's
+// connections step asks a connection the monitor has not asked yet, so without this two visits
+// to Setup in one worker slot held Sonarr and Radarr unavailable since that minute, and a later
+// page in that slot showed them as Unavailable with one more health warning.
+$healthLedger = $container->get(ConnectionHealthLedger::class);
+$monitor = $container->get(ConnectionMonitoringDuty::class);
+if (!$healthLedger instanceof ConnectionHealthLedger || !$monitor instanceof ConnectionMonitoringDuty) {
+    BootError::log('Could not resolve the connection health ledger; the connections cannot be marked as answering.', 'visual-fixture');
+    exit(1);
+}
+foreach ($connectionRegistry->getEnabledConnections() as $connection) {
+    if (!$monitor->watches($connection)) {
+        continue;
+    }
+    $answered = $healthLedger->observe(
+        $connection->id,
+        ConnectionHealthLedger::fingerprint($connection),
+        null,
+        '2026-01-15 12:00:00',
+        SettingsRegistry::CONNECTION_MONITOR_FAILURE_THRESHOLD,
+    );
+    $answered->log($fixtureResultHandler, 'visual-fixture');
+    if ($answered->isFailure()) {
+        fwrite(STDERR, "Could not mark the visual fixture's connections as answering.\n");
+        exit(1);
+    }
+}
+
 // The library panel on /media renders its stat chips only from a statistics payload the cache
 // accepts. The real calculator computes it once the seed has committed, through the
 // container's own connection, so it reads the rows the seed wrote.
@@ -372,10 +410,28 @@ if (!$builtInPresets instanceof TaskPresetBuiltInSync) {
 if ($builtInPresets->sync()->log($fixtureResultHandler, 'visual-fixture')->isFailure()) {
     exit(1);
 }
+// The built-in rename presets and then the starter presets, such as Edit Tracks' Anime Dual
+// Audio, written here in the order the web runtime's first boot writes them, so the date below
+// reaches them too and their ids stay as the boot gives them.
+$uiPresets = $container->get(UiPresetRepository::class);
+$starterPresets = $container->get(StarterPresetSeeder::class);
+if (!$uiPresets instanceof UiPresetRepository || !$starterPresets instanceof StarterPresetSeeder) {
+    BootError::log('Could not resolve the preset seeders; the install\'s own presets cannot be dated.', 'visual-fixture');
+    exit(1);
+}
+$uiPresets->seedSystemPresetsIfMissing('rename');
+if ($starterPresets->seedIfPending()->log($fixtureResultHandler, 'visual-fixture')->isFailure()) {
+    exit(1);
+}
 $presetDatabase = new SqliteConnection($databasePath);
 $presetDatabase->enableExceptions(true);
+// Every preset the install writes for itself, the built-in ones and the starter presets, takes
+// the fixture's one date, because Task Presets prints it.
 $presetDatabase->exec(
-    "UPDATE task_presets SET created_at = '2026-01-15 12:00:00', updated_at = '2026-01-15 12:00:00' WHERE builtin_key IS NOT NULL",
+    "UPDATE task_presets SET created_at = '2026-01-15 12:00:00', updated_at = '2026-01-15 12:00:00'",
+);
+$presetDatabase->exec(
+    "UPDATE ui_presets SET created_at = '2026-01-15 12:00:00', updated_at = '2026-01-15 12:00:00'",
 );
 $presetDatabase->close();
 

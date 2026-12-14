@@ -9,6 +9,7 @@ import {
     expectNoPageOverflow,
     expectStickyActionBar,
     expectStickyTopbar,
+    imagesLoaded,
     preparePage,
     themeOf,
     waitForHtmxQuiet,
@@ -117,6 +118,8 @@ for (const {slug, route, label} of pages) {
         // still scroll Save off the screen.
         await expectStickyActionBar(page);
 
+        // A page such as Connections draws each service's logo, which must have loaded.
+        await imagesLoaded(page.locator("body"));
         await expect(page, `settings page "${label}" (${route})`)
             .toHaveScreenshot(`settings-page-${slug}.png`, {fullPage: false});
     });
