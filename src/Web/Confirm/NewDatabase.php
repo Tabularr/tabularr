@@ -50,7 +50,7 @@ enum NewDatabase implements Consequence
             ],
             self::Tags => [
                 'media_title_tags', 'tags', 'tag_definition_tags', 'tag_definition_titles', 'tag_definitions', 'tag_former_links', 'tag_groups',
-                'tag_mapping_exclusions', 'tag_mappings', 'tag_owed_pushes', 'tag_remote_skips', 'tag_sync_connections',
+                'tag_mapping_exclusions', 'tag_mapping_split_artists', 'tag_mappings', 'tag_owed_pushes', 'tag_remote_skips', 'tag_sync_connections',
             ],
             self::Choices => ['media_file_unmonitored_items', 'media_title_metadata_choices', 'metadataprovider_entry_matches', 'metadataprovider_title_choices', 'media_title_move_pairs', 'notices', 'media_title_folder_choices', 'media_subtitle_checks', 'media_new_subtitles', 'media_file_shortened_names'],
             self::Settings => ['app_settings'],

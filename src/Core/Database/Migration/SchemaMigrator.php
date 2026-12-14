@@ -419,6 +419,7 @@ class SchemaMigrator
             new Steps\V322SetAsideEpisodeAnswers(),
             new Steps\V323JobReportUnits(),
             new Steps\V324EnglishDefaultsKeepEnm(),
+            new Steps\V325ArtistsTaggedAlbumByAlbum(),
             new Steps\V326TaskDefaultsMatchTheirNames(),
         ];
     }
