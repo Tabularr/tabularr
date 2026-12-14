@@ -27,7 +27,30 @@ class ProviderArtworkSources
     /** @return list<array{connection_id: int, config_key: string, type: string, poster_path: string, backdrop_path: string, banner_path: string}> */
     public function title(int $mediaTitleId): array
     {
-        return $this->ordered($mediaTitleId, $this->repository->resolveProviderSources($mediaTitleId));
+        return $this->titles([$mediaTitleId])[$mediaTitleId] ?? [];
+    }
+
+    /**
+     * {@see title()} of each title, in one read of the provider rows. A caller that has the titles'
+     * orders passes them, so they are not read again.
+     *
+     * @param list<int> $mediaTitleIds
+     * @param array<int, list<string>>|null $orders Each title's order, as {@see TitleSourceOrder::ofTitles()} gives it.
+     * @return array<int, list<array{connection_id: int, config_key: string, type: string, poster_path: string, backdrop_path: string, banner_path: string}>>
+     */
+    public function titles(array $mediaTitleIds, ?array $orders = null): array
+    {
+        $rows = $this->repository->providerSourcesOf($mediaTitleIds);
+        if ($rows === []) {
+            return [];
+        }
+        $orders ??= $this->titleOrder->ofTitles(array_keys($rows));
+        $ordered = [];
+        foreach ($rows as $id => $titleRows) {
+            $ordered[$id] = $this->inOrder($orders[$id] ?? [], $titleRows);
+        }
+
+        return $ordered;
     }
 
     /** @return list<array{connection_id: int, config_key: string, type: string, path: string}> */
@@ -51,10 +74,20 @@ class ProviderArtworkSources
      */
     private function ordered(int $mediaTitleId, array $rows): array
     {
-        if ($rows === []) {
-            return [];
-        }
-        $rank = array_flip($this->titleOrder->of($mediaTitleId));
+        return $rows === [] ? [] : $this->inOrder($this->titleOrder->of($mediaTitleId), $rows);
+    }
+
+    /**
+     * The rows of usable connections, by the rank of their type in the order and then by connection.
+     *
+     * @template T of array{connection_id: int, config_key: string, type: string}
+     * @param list<string> $order
+     * @param list<T> $rows
+     * @return list<T>
+     */
+    private function inOrder(array $order, array $rows): array
+    {
+        $rank = array_flip($order);
         $usable = array_values(array_filter(
             $rows,
             fn(array $row): bool => $this->connections->getConnection($row['config_key'])?->isUsable() === true,

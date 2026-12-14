@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services;
 
+use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Database\Changes\SharedCounts;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
@@ -13,12 +14,15 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaTitleMovePairRepository;
 use App\Tasks\System\KeepAsOneTitleLauncher;
-use App\Web\Services\ArtworkProxyUrlBuilder;
+use App\Web\Presenters\MovedTitleRow;
 use App\Web\Services\MovedTitleReview;
+use App\Web\Services\TitleArtworkUrls;
 use ReflectionClass;
+use Tests\Support\Artwork\ProvidersOnlyArtwork;
 use Tests\Support\Database\SharedCountsOnTheDatabase;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\TitleArtworkUrlsFactory;
 
 /**
  * Mirrors: src/Web/Services/MovedTitleReview.php
@@ -31,7 +35,11 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class MovedTitleReviewTest extends LibraryMutationDatabaseTest
 {
     use CreatesTemporaryDirectories;
+    use ProvidersOnlyArtwork;
     use SharedCountsOnTheDatabase;
+
+    /** The artwork authority a review asks, which the test of the posters replaces. */
+    private ?TitleArtworkUrls $artwork = null;
 
     private int $reads = 0;
 
@@ -74,6 +82,17 @@ final class MovedTitleReviewTest extends LibraryMutationDatabaseTest
             }
         };
         self::assertSucceeded($this->pairs->record([[20, 21]], 'now'));
+    }
+
+    /** On an install whose only artwork source is TMDB, every poster the Moved list shows answers an image. */
+    public function testEveryPosterOfTheListAnswersAnImageOnAProvidersOnlyInstall(): void
+    {
+        self::holdProviderImages($this->db, [20, 21]);
+        $this->artwork = $this->providersOnlyArtwork($this->main, dirname($this->path));
+
+        $rows = self::assertSucceeded($this->review()->page(null, 25, 0));
+
+        $this->assertEveryAddressAnswersAnImage(array_map(static fn(MovedTitleRow $row): string => $row->poster, $rows));
     }
 
     /** One worker counts, and every other worker reads the stored count without counting it. */
@@ -243,7 +262,7 @@ final class MovedTitleReviewTest extends LibraryMutationDatabaseTest
         return new MovedTitleReview(
             $pairs ?? $this->pairs,
             (new ReflectionClass(KeepAsOneTitleLauncher::class))->newInstanceWithoutConstructor(),
-            new ArtworkProxyUrlBuilder(),
+            $this->artwork ?? TitleArtworkUrlsFactory::over($this->main, self::createStub(ConnectionRegistry::class)),
             new ResultHandler($this->logger),
             $counts ?? $this->counts(),
         );

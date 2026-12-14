@@ -89,7 +89,7 @@ class ProviderMatchReview
         private readonly ArtworkCacheStore $artworkCache,
         private readonly MatchEvidenceRepository $evidence,
         private readonly TitleNameRepository $titleNames,
-        private readonly ArtworkProxyUrlBuilder $artworkUrls,
+        private readonly TitleArtworkUrls $artworkUrls,
         private readonly Config $config,
         private readonly ResultHandler $resultHandler,
         private readonly MovedTitleReview $moved,
@@ -231,12 +231,15 @@ class ProviderMatchReview
         if ($query->isOrders() && $query->orderGroup() === EpisodeOrderGroup::Chosen) {
             $chosen = $this->orders->chosen($query->pageSize, $offset, $search);
 
-            return $chosen->isFailure()
-                ? $chosen
-                : Result::successWithArray(['chosen' => array_map(
-                    fn(PersonOrderChoice $choice): array => ['choice' => $choice, 'provider' => self::label($choice->service), 'poster' => $this->artworkUrls->build($choice->titleId, ArtworkKind::Poster->value)],
-                    $chosen->getValue(),
-                )] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            if ($chosen->isFailure()) {
+                return $chosen;
+            }
+            $posters = $this->artworkUrls->posters(array_map(static fn(PersonOrderChoice $choice): int => $choice->titleId, $chosen->getValue()));
+
+            return Result::successWithArray(['chosen' => array_map(
+                fn(PersonOrderChoice $choice): array => ['choice' => $choice, 'provider' => self::label($choice->service), 'poster' => $posters[$choice->titleId] ?? ''],
+                $chosen->getValue(),
+            )] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($query->isOrders() && $query->orderGroup() === EpisodeOrderGroup::Changed) {
             $changes = $this->orders->changes($query->pageSize, $offset, $search);
@@ -282,12 +285,15 @@ class ProviderMatchReview
         if ($query->isYours()) {
             $decisions = $this->choices->decisionsPage(array_keys($services), $query->kinds(), $query->pageSize, $offset, $search);
 
-            return $decisions->isFailure()
-                ? $decisions
-                : Result::successWithArray(['yours' => array_map(
-                    fn(PersonDecision $decision): YourMatchRow => new YourMatchRow($decision, self::label($decision->service), $this->artworkUrls->build($decision->titleId, ArtworkKind::Poster->value)),
-                    $decisions->getValue(),
-                )] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            if ($decisions->isFailure()) {
+                return $decisions;
+            }
+            $posters = $this->artworkUrls->posters(array_map(static fn(PersonDecision $decision): int => $decision->titleId, $decisions->getValue()));
+
+            return Result::successWithArray(['yours' => array_map(
+                static fn(PersonDecision $decision): YourMatchRow => new YourMatchRow($decision, self::label($decision->service), $posters[$decision->titleId] ?? ''),
+                $decisions->getValue(),
+            )] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $missing = $query->missingProvider();
         $connectionIds = $missing === null ? null : ($services[$missing] ?? null);
@@ -1161,6 +1167,7 @@ class ProviderMatchReview
             }
         }
         $goneIds = $this->goneMatches->goneIds($held);
+        $posters = $this->artworkUrls->posters(array_values(array_map(static fn(array $row): int => $row['mediaTitleId'], $listed)));
         $rows = [];
         foreach ($listed as $index => $row) {
             $service = $serviceOf[$row['connectionId']] ?? null;
@@ -1176,7 +1183,7 @@ class ProviderMatchReview
                 folder: basename(PathNormalizer::normalize($row['titlePath'])),
                 kind: $row['kind'],
                 year: $row['year'],
-                poster: $this->artworkUrls->build($titleId, ArtworkKind::Poster->value),
+                poster: $posters[$titleId] ?? '',
                 evidence: $evidence->getValue()[$titleId] ?? new MatchEvidence(),
                 ids: $row['ids'],
                 otherNames: array_values(array_filter($names->getValue()[$titleId] ?? [], static fn(string $name): bool => $name !== $row['title'])),

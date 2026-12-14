@@ -123,6 +123,30 @@ final readonly class CompareSeasonsRow
         );
     }
 
+    /** The row with its series' poster, which is read only for the page on screen. */
+    public function withPoster(string $poster): self
+    {
+        return new self(
+            $this->titleId,
+            $this->title,
+            $this->year,
+            $poster,
+            $this->tmdbId,
+            $this->tmdbUrl,
+            $this->tvdbId,
+            $this->tvdbUrl,
+            $this->groupsUrl,
+            $this->seasonsUrl,
+            $this->onDisk,
+            $this->tmdb,
+            $this->tmdbOrder,
+            $this->tvdb,
+            $this->tvdbOrder,
+            $this->orders,
+            $this->place,
+        );
+    }
+
     /** The series with its year, as every row of Metadata Matches names it. */
     public function name(): string
     {

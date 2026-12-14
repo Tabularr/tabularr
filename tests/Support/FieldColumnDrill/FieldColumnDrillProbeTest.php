@@ -33,7 +33,6 @@ use App\Web\Repositories\DistinctFilterValueRepository;
 use App\Web\Repositories\FieldPopulationRepository;
 use App\Web\Repositories\MediaManagerLookupRepository;
 use App\Web\Repositories\MediaRowEnrichmentRepository;
-use App\Web\Services\ArtworkProxyUrlBuilder;
 use App\Web\Services\MediaRowEnricher;
 use App\Web\Services\MediaServerGroupVisibility;
 use App\Web\Services\StyleEvaluator;
@@ -290,7 +289,6 @@ final class FieldColumnDrillProbeTest extends TestCase
             new SqliteRunnerFactory(),
             self::createStub(LibraryRegistry::class),
             self::createStub(Config::class),
-            new ArtworkProxyUrlBuilder(),
             new MediaManagerDeepLinks([]),
             new MediaServerDeepLinks([]),
             self::createStub(\App\Web\Services\StyleWhenMatcher::class),

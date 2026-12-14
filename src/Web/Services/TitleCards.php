@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Config\SettingsRegistry;
-use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
-use App\Library\Artwork\CachedTitleArtwork;
 use App\Library\Libraries\LibraryRepository;
 use App\Web\Models\MediaQueryState;
 use App\Web\Models\TitleCard;
@@ -31,9 +29,7 @@ class TitleCards
     public function __construct(
         private readonly TitleCardRepository $cards,
         private readonly LibraryRepository $libraries,
-        private readonly ConnectionRegistry $connections,
-        private readonly ArtworkProxyUrlBuilder $urls,
-        private readonly CachedTitleArtwork $artwork,
+        private readonly TitleArtworkUrls $artwork,
         private readonly TitleSortValues $sortValues,
         private readonly ResultHandler $resultHandler,
     ) {}
@@ -95,19 +91,11 @@ class TitleCards
             return $read;
         }
         $page = $read->getValue();
-        $provided = $this->titlesWithAProviderPoster($page->cards);
+        $posters = $this->artwork->cardPosters(array_map(static fn(TitleCard $card): int => $card->id, $page->cards));
         $rows = [];
         foreach ($page->cards as $card) {
-            $fromProvider = !$card->sourceMayHoldPoster && isset($provided[$card->id]);
-            $poster = match (true) {
-                $card->sourceMayHoldPoster => $this->urls->build($card->id, 'poster'),
-                $fromProvider => $this->urls->buildProvider($card->id, 'poster'),
-                default => '',
-            };
-            $version = $poster === '' ? null : $this->artwork->posterVersion($card->id, $fromProvider);
-            // The address changes with the picture, so a browser keeps a copy until then. One whose
-            // source is to be asked has none, and reaches the app.
-            $rows[] = ['card' => $card, 'poster' => $version === null || $version === '' ? $poster : $poster . '&v=' . $version, 'poster_held' => $version !== null];
+            $poster = $posters[$card->id] ?? ['url' => '', 'held' => false];
+            $rows[] = ['card' => $card, 'poster' => $poster['url'], 'poster_held' => $poster['held']];
         }
 
         return Result::successWithArray(['page' => $page, 'rows' => $rows], 'Titles block prepared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -127,31 +115,6 @@ class TitleCards
         }
 
         return Result::successWithArray(array_filter($folders->getValue(), static fn(string $path): bool => mb_check_encoding($path, 'UTF-8')), '', LogLevel::Debug);
-    }
-
-    /**
-     * The titles no other source has a poster for and a usable provider does.
-     *
-     * @param list<TitleCard> $cards
-     * @return array<int, true>
-     */
-    private function titlesWithAProviderPoster(array $cards): array
-    {
-        $ids = array_map(
-            static fn(TitleCard $card): int => $card->id,
-            array_filter($cards, static fn(TitleCard $card): bool => !$card->sourceMayHoldPoster),
-        );
-        $keys = $this->cards->providerPosterConnections(array_values($ids))->log($this->resultHandler, __METHOD__);
-        $held = [];
-        foreach ($keys->isSuccess() ? $keys->getValue() : [] as $titleId => $connectionKeys) {
-            foreach ($connectionKeys as $key) {
-                if ($this->connections->getConnection($key)?->isUsable() === true) {
-                    $held[$titleId] = true;
-                }
-            }
-        }
-
-        return $held;
     }
 
     /** The card size the view draws at, one of the setting's values. */

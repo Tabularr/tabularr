@@ -92,6 +92,7 @@ These rules hold for every change.
 - [Displaying dates & times — `DateFormatter` is the single authority](#displaying-dates--times--dateformatter-is-the-single-authority)
 - [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
 - [Video resolutions — `VideoResolution` is the single authority](#video-resolutions--videoresolution-is-the-single-authority)
+- [Title artwork addresses](#title-artwork-addresses)
 - [Displaying counts](#displaying-counts)
 - [Mercure (Real-Time Push)](#mercure-real-time-push)
 - [HTMX/API Error Responses Must Be Logged](#htmxapi-error-responses-must-be-logged)
@@ -1201,6 +1202,35 @@ form, and a test proves the two equal over a grid of sizes.
 - Reading a resolution word out of a file or release name (`TitleMetadataParser`,
   `ReleaseFactsParser`) and the player's streaming qualities (`HlsVideoMode`) are other questions
   and keep their own words.
+
+---
+
+## Title artwork addresses
+
+`App\Web\Services\TitleArtworkUrls` gives the address of every image of a title a page shows:
+a title's poster, banner, and fanart, a season's poster, and an episode's still. A page,
+presenter, or dialog names the titles and the kinds it shows, and the authority reads every
+source fact itself and answers each kind's address and the source it comes from, or none, which
+the page draws as the empty frame. It answers a list of titles in a fixed number of queries, so a
+page of 100 titles costs the same queries as a page of one. docs/METADATA_PROVIDERS.md
+[Provider artwork and credits](METADATA_PROVIDERS.md#provider-artwork-and-credits) says which
+source each image comes from.
+
+- The rule of which source may hold an image is `App\Library\Artwork\TitleArtworkFacts::from()`,
+  with `ArtworkFlags::mediaManagerMayHold()` and `ArtworkFlags::mediaServerMayHold()`, which the
+  artwork route's walk asks too. Nothing else repeats it in PHP or in SQL.
+- `ArtworkProxyUrlBuilder` writes the addresses, and only the authority and the artwork route use
+  it. A caller never passes a source fact, never builds an address, and never adds to one.
+- The artwork route answers a plain address that no media manager or media server gives an image
+  for with the metadata provider's image, so an address the authority gave shows an image while
+  any source holds one. Exporting artwork and a chat message's poster never read a provider's image.
+- Enforced: `TitleArtworkAddressMustUseAuthorityRule`, which refuses a name of
+  `ArtworkProxyUrlBuilder`, a string holding the route's path, and a concatenation whose written
+  parts together write a title's artwork address in `src/` outside the authority, the builder, and
+  the route, and `TitleArtworkAddressesComeFromTheAuthorityTest`, which refuses the path written
+  as text anywhere else in `src/`, the views included, and in the browser scripts of
+  `web/assets/js/app/`, where only the two scripts that match an address a page was given may
+  name it.
 
 ---
 
@@ -3195,7 +3225,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (72 as of 2026-11; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (73 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3268,6 +3298,7 @@ other in both directions, plus the count above.
 | `ConstructorOnlyPropertyMustBeReadonlyRule` | A typed instance property written only in `__construct()` is `readonly` |
 | `LogCategoryMustBeDeclaredRule` | Log categories derive from class identity or use the central channel catalog |
 | `WallClockElapsedRule` | Wall-clock subtraction appears only in reasoned shared-timestamp and calendar cases |
+| `TitleArtworkAddressMustUseAuthorityRule` | A title's image address is built only by `TitleArtworkUrls`, the builder it uses, and the artwork route |
 | `JsonEncodeMustUseJsonRule` | Source JSON encoding uses `Json`, apart from reasoned adapter boundaries and an immutable migration |
 | `JsonDecodeMustUseJsonRule` | Source JSON decoding uses `Json`, apart from named HTTP adapters and frozen migration steps |
 | `RequestInputMustUseRequestJsonRule` | JSON read from a request is decoded only by `RequestJson`, under the limits of a request body, wherever the value is handed |
