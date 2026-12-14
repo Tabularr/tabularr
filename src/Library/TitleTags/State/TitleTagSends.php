@@ -357,6 +357,23 @@ final class TitleTagSends
     }
 
     /**
+     * Puts sends that were sent and not confirmed back to wait, so the next drain sends them
+     * again; their attempt is counted already.
+     *
+     * @param list<int> $ids
+     * @return Result<int>
+     */
+    public function sendAgain(array $ids): Result
+    {
+        return $this->byIds(
+            $ids,
+            "UPDATE tag_mapping_titles SET send_state = 'waiting', available_at = :now WHERE send_state = 'sent' AND id IN (%s)",
+            [':now' => [DbClock::now(), SQLITE3_TEXT]],
+            'send again',
+        );
+    }
+
+    /**
      * Records an attempt that could not be made, and puts the next one off: the delay grows with
      * the attempts, so a connection that is down is tried a few times over half an hour.
      *
@@ -400,6 +417,27 @@ final class TitleTagSends
                 ':backoff' => [SettingsRegistry::TITLE_TAG_PUSH_RETRY_SECONDS, SQLITE3_INTEGER],
             ],
             'postpone sends',
+        );
+    }
+
+    /**
+     * Refuses the send one link owes one title, with the reason, which a direct write the app
+     * undid does at once, because the person saw the app undo it.
+     *
+     * @return Result<int>
+     */
+    public function refusePair(int $mappingId, int $mediaTitleId, string $reason): Result
+    {
+        return $this->runner->execute(
+            "UPDATE tag_mapping_titles SET send_state = 'refused', last_error = :reason
+              WHERE mapping_id = :mapping_id AND media_title_id = :title_id AND send_state IN ('waiting', 'sent')",
+            [
+                ':reason' => [mb_substr($reason, 0, 500), SQLITE3_TEXT],
+                ':mapping_id' => [$mappingId, SQLITE3_INTEGER],
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+            ],
+            'refuse an undone send',
+            LogCategory::forClass(self::class),
         );
     }
 
@@ -646,7 +684,11 @@ final class TitleTagSends
     {
         $category = LogCategory::forClass(self::class);
         $mediaServer = MediaServerService::tryFrom($type) !== null;
-        $lidarr = $type === 'lidarr';
+        $artists = $mediaServer ? Result::successWithBool(false) : TitleTagLinkMatch::tagsArtists($this->runner, $connectionId);
+        if ($artists->isFailure()) {
+            return $artists;
+        }
+        $lidarr = $artists->getValue();
         $bindings = [
             ':connection_id' => [$connectionId, SQLITE3_INTEGER],
             ':mapping_ids' => [Json::encodeValue($mappingIds) ?? '[]', SQLITE3_TEXT],

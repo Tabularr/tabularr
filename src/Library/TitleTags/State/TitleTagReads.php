@@ -137,6 +137,44 @@ final class TitleTagReads implements TitleTagInboundSync
     }
 
     /**
+     * @param list<string> $before
+     * @param list<string> $after
+     * @return Result<array{mappings: int, added: int, removed: int}>
+     */
+    public function recordEditThere(int $connectionId, int $mediaTitleId, array $before, array $after, ?int $userId = null): Result
+    {
+        $added = array_values(array_diff($after, $before));
+        $removed = array_values(array_diff($before, $after));
+        $links = $this->runner->fetchAll(
+            "SELECT tag_id, remote_key FROM tag_mappings
+              WHERE connection_id = :connection_id AND enabled = 1 AND direction IN ('inbound', 'bidirectional')",
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'links of the edited connection',
+            LogCategory::forClass(self::class),
+        );
+        if ($links->isFailure()) {
+            return $links;
+        }
+        $source = TitleTagSource::person($userId, $connectionId);
+        $changes = [];
+        foreach ($links->getValue() as $link) {
+            $key = RowCast::string($link['remote_key'] ?? null);
+            $tagId = RowCast::int($link['tag_id'] ?? null);
+            if (in_array($key, $added, true)) {
+                $changes[] = TitleTagChange::add($mediaTitleId, $tagId, $source);
+            } elseif (in_array($key, $removed, true)) {
+                $changes[] = TitleTagChange::remove($mediaTitleId, $tagId, $source);
+            }
+        }
+        $applied = $this->changes->apply($changes);
+        if ($applied->isFailure()) {
+            return $applied;
+        }
+
+        return $this->readTags([$mediaTitleId], null, [$connectionId], true);
+    }
+
+    /**
      * Records one connection's read of the titles named, or of every title it has.
      *
      * @param list<int>|null $mediaTitleIds
@@ -147,8 +185,11 @@ final class TitleTagReads implements TitleTagInboundSync
     {
         $outcome = $this->mediaWriteTransaction->run(fn(): Result => $this->recordInTransaction($connectionId, $mediaTitleIds, $fresh, $mappingIds))
             ?? Result::databaseFailure('The tag read transaction failed.');
+        if ($outcome->isFailure()) {
+            return $outcome->withCategory(LogCategory::forClass(self::class));
+        }
 
-        return $outcome->withCategory(LogCategory::forClass(self::class));
+        return $outcome;
     }
 
     /**
@@ -167,9 +208,6 @@ final class TitleTagReads implements TitleTagInboundSync
         $rows = [];
         foreach ($heldByTitle as $titleId => $held) {
             $rows[] = ['t' => $titleId, 'all' => $held['all'] ? 1 : 0, 'any' => $held['any'] ? 1 : 0];
-        }
-        if ($rows === []) {
-            return Result::successWithArray(['applied' => 0, 'unconfirmed' => 0, 'refused' => 0]);
         }
         $json = Json::encodeValue($rows) ?? '[]';
         $now = DbClock::now();
@@ -235,8 +273,11 @@ final class TitleTagReads implements TitleTagInboundSync
             return $this->runner->execute('DROP TABLE IF EXISTS temp.read_back', [], 'read-back teardown', LogCategory::forClass(self::class))
                 ->isFailure() ? Result::databaseFailure('The read-back table could not be dropped.') : $applied;
         }) ?? Result::databaseFailure('The read-back transaction failed.');
+        if ($outcome->isFailure()) {
+            return $outcome->withCategory(LogCategory::forClass(self::class));
+        }
 
-        return $outcome->withCategory(LogCategory::forClass(self::class));
+        return $outcome;
     }
 
     /**
@@ -247,6 +288,7 @@ final class TitleTagReads implements TitleTagInboundSync
     private function recordInTransaction(int $connectionId, ?array $mediaTitleIds, bool $fresh, ?array $mappingIds): Result
     {
         $category = LogCategory::forClass(self::class);
+        /* sql-identifier: ConnectionInUseSql builds the test from a literal column */
         $connection = $this->runner->fetchOne(
             'SELECT type FROM connections c WHERE c.id = :id AND ' . ConnectionInUseSql::predicate('c.id'),
             [':id' => [$connectionId, SQLITE3_INTEGER]],
@@ -261,7 +303,11 @@ final class TitleTagReads implements TitleTagInboundSync
             return Result::successWithObject(new TitleTagReadOutcome(), 'The connection is turned off, so its read records nothing.', LogLevel::Debug);
         }
         $mediaServer = MediaServerService::tryFrom($type) !== null;
-        $lidarr = $type === 'lidarr';
+        $artists = $mediaServer ? Result::successWithBool(false) : TitleTagLinkMatch::tagsArtists($this->runner, $connectionId);
+        if ($artists->isFailure()) {
+            return $artists;
+        }
+        $lidarr = $artists->getValue();
 
         foreach (self::SETUP as $sql) {
             /* sql-identifier: every statement is a literal of this class */

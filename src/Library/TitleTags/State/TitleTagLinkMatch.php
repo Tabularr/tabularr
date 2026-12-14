@@ -61,10 +61,20 @@ final class TitleTagLinkMatch
          WHERE m.id IN (SELECT value FROM json_each(:mapping_ids))";
 
     /**
-     * The item of a `mediamanager_titles` row under `s`: the artist of a Lidarr album, which Lidarr
-     * tags, and the series or movie otherwise.
+     * Whether a connection's items are artists, as Lidarr's are: its rows name the artist of each
+     * album, which Lidarr tags, so a row of it with no artist has no item.
+     *
+     * @return Result<bool>
      */
-    public const string MEDIA_MANAGER_ITEM = "CASE WHEN s.service = 'lidarr' THEN s.artist_remote_id ELSE s.remote_id END";
+    public static function tagsArtists(SqliteStatementRunner $runner, int $connectionId): Result
+    {
+        return $runner->exists(
+            'SELECT 1 FROM mediamanager_titles WHERE connection_id = :connection_id AND artist_remote_id IS NOT NULL',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'a connection that tags artists',
+            LogCategory::forClass(self::class),
+        );
+    }
 
     /**
      * Fills the three tables for the links `$mappingIds` of one connection, over the titles
@@ -135,9 +145,13 @@ final class TitleTagLinkMatch
             }
         }
         $scope = $titleIds === null ? '' : ' AND s.media_title_id IN (SELECT media_title_id FROM temp.link_scope)';
+        $artists = $mediaServer ? Result::successWithBool(false) : self::tagsArtists($runner, $connectionId);
+        if ($artists->isFailure()) {
+            return $artists;
+        }
         [$table, $item, $column, $labeled] = $mediaServer
             ? ['mediaserver_titles', 's.remote_id', 'labels_json', ' AND ' . TitleTagMappingScopeSql::takesLabels('s')]
-            : ['mediamanager_titles', self::MEDIA_MANAGER_ITEM, 'tags_json', ''];
+            : ['mediamanager_titles', $artists->getValue() ? 's.artist_remote_id' : 's.remote_id', 'tags_json', ''];
 
         /* sql-identifier: the table, item, and test are literals chosen above */
         $items = $runner->execute(
@@ -172,7 +186,11 @@ final class TitleTagLinkMatch
         return Result::successWithInt($items->getValue(), 'Link items matched.', LogLevel::Debug);
     }
 
-    /** Drops the tables, which the caller does once it has read them. @return Result<int> */
+    /**
+     * Drops the tables, which the caller does once it has read them.
+     *
+     * @return Result<int>
+     */
     public static function drop(SqliteStatementRunner $runner): Result
     {
         foreach (self::DROPS as $sql) {

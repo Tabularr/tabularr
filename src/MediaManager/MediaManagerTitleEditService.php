@@ -174,8 +174,8 @@ final readonly class MediaManagerTitleEditService
     }
 
     /**
-     * Writes the answered state onto the satellite rows, then mirrors and pulls the tags when
-     * they differ from the stored ones. Each step logs its own failure and never fails the Save,
+     * Writes the answered state onto the satellite rows, then writes the tags the app answered
+     * and records the person's edit there when they differ from the stored ones. Each step logs its own failure and never fails the Save,
      * because the media manager already stored it and the next sync repairs the rows.
      */
     private function updateLocal(MediaManagerTitleEditTarget $target, MediaManagerTitleState $state): void
@@ -198,8 +198,14 @@ final readonly class MediaManagerTitleEditService
             return;
         }
 
-        $this->inboundSync->syncInbound([$target->mediaTitleId], null, [$target->connectionId])
-            ->log($this->resultHandler, __METHOD__);
+        // The person changed the tags there, so a linked tag's change is theirs, made through
+        // that connection, and the app's answer is a read that agrees with it.
+        $this->inboundSync->recordEditThere(
+            $target->connectionId,
+            $target->mediaTitleId,
+            array_map('strval', $target->tagIds),
+            array_map('strval', $state->tagIds),
+        )->log($this->resultHandler, __METHOD__);
     }
 
     /**

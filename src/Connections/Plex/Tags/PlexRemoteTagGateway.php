@@ -102,7 +102,6 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
         $holds = [];
         $errors = [];
         foreach ($groups as $group) {
-            /** @var list<string> $keys */
             $keys = $group['keys'];
             if ($labelKey === null) {
                 foreach ($keys as $key) {

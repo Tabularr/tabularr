@@ -351,6 +351,29 @@ final class TitleTagService
         return Result::successWithInt($outcome->changed(), 'Title tags saved.');
     }
 
+    /**
+     * The tags that are on for a title whose last change was not a person's: a rule's, a
+     * connection's, or Tabularr's own. The API's tag set names a person's tags alone, so these
+     * stay through it.
+     *
+     * @return Result<list<int>>
+     */
+    public function tagsNotGivenByAPerson(int $mediaTitleId): Result
+    {
+        $effective = $this->assignmentRepository->listEffectiveForTitle($mediaTitleId);
+        if ($effective->isFailure()) {
+            return $effective;
+        }
+        $ids = [];
+        foreach ($effective->getValue() as $tag) {
+            if (!$tag->givenByAPerson()) {
+                $ids[] = $tag->tag->id;
+            }
+        }
+
+        return Result::successWithArray($ids, 'Tags no person gave the title last.', LogLevel::Debug);
+    }
+
     public static function normalizeLabel(string $label): string
     {
         $collapsed = preg_replace('/\s+/u', ' ', trim($label)) ?? trim($label);

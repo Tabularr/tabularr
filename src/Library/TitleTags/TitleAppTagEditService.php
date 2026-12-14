@@ -8,11 +8,9 @@ use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
-use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -37,28 +35,34 @@ use App\Library\TitleTags\Remote\RemoteTagIdentity;
 use App\Library\TitleTags\Remote\RemoteTagItem;
 use App\Library\TitleTags\Remote\RemoteTagOperation;
 use App\Library\TitleTags\Remote\ServarrTagKey;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushDrainer;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\Remote\TitleTagRemoteMatches;
 use App\Library\TitleTags\Remote\TitleTagRemoteMatchesFactory;
 use App\Library\TitleTags\Remote\TitleTagSatelliteMirror;
+use App\Library\TitleTags\State\TitleTagChange;
+use App\Library\TitleTags\State\TitleTagChangeOutcome;
+use App\Library\TitleTags\State\TitleTagChanges;
+use App\Library\TitleTags\State\TitleTagSender;
+use App\Library\TitleTags\State\TitleTagSends;
+use App\Library\TitleTags\State\TitleTagSendStatus;
+use App\Library\TitleTags\State\TitleTagSource;
 use App\Library\TitleTags\Sync\ServarrTagName;
 use App\Library\TitleTags\Sync\TagLinkService;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 
 /**
- * Saves Edit Title Tags: the manual tags here and the app tags the person added, removed,
- * created, or sent on one title.
+ * Saves Edit Title Tags: the tags here and the app tags the person added, removed, created, or
+ * sent on one title. See docs/TITLE_TAG_SYNC.md "Editing an app's tags on one title".
  *
- * An app write goes to the app inside the request, whatever the connection's sync mode or
- * link direction, and reads back what the app kept. The order is:
- * app writes, removes before adds, then the links a send or a created app tag makes, then the
- * scoped pull, then one transaction for the tags here, the ownership cleanup and the owed
- * pushes, then the inline drain. A tag here sent to an app it had no link to is linked Both
- * Ways, and a created app tag gets a tag here of the name the person typed, linked the same way,
- * so nothing Save makes sits outside the tagging system. TITLE_TAG_SYNC.md "Ownership cleanup"
- * says what the cleanup removes, and "Created tags" what a send and a create link.
+ * The person's changes are made first, in one transaction through {@see TitleTagChanges}: the
+ * tags of This library, and each linked tag an app section added or removed, as a change made
+ * through that connection. So every link then owes what changed. Each app section's write then
+ * goes to its app inside the request, whatever the connection's sync mode or link direction,
+ * removes before adds, and its answer is what the app holds: Sonarr's, Radarr's, Lidarr's,
+ * Jellyfin's, and Emby's answer carries the item's tags, and a Plex write is read back. That
+ * answer is recorded as a read of the title on the connection, which confirms the send the
+ * change owed it. A tag here sent to an app it had no link to is linked Both Ways, and a created
+ * app tag gets a tag here of the name the person typed, linked the same way, so nothing Save
+ * makes sits outside the tagging system. The other connections' sends go in the inline drain.
  */
 final class TitleAppTagEditService
 {
@@ -70,15 +74,15 @@ final class TitleAppTagEditService
         SqliteRunnerFactory $sqliteRunnerFactory,
         private readonly TitleTagService $titleTagService,
         private readonly TitleTagAssignmentRepository $assignmentRepository,
-        private readonly TitleTagRuleRepository $ruleRepository,
         private readonly RemoteTagGatewayRegistry $gateways,
         private readonly RemoteTagConnectionResolver $connections,
         private readonly TitleTagSatelliteMirror $mirror,
         private readonly MediaManagerSatelliteRepository $mediaManagerSatelliteRepository,
         private readonly TitleTagInboundSync $inboundSync,
-        private readonly TitleTagPushEnqueuer $pushEnqueuer,
-        private readonly TitleTagOwedPushRepository $owedPushes,
-        private readonly TitleTagPushDrainer $pushDrainer,
+        private readonly TitleTagChanges $changes,
+        private readonly TitleTagSends $sends,
+        private readonly TitleTagSendStatus $sendStatus,
+        private readonly TitleTagSender $sender,
         private readonly MediaWriteTransaction $mediaWriteTransaction,
         private readonly ResultHandler $resultHandler,
         private readonly TagLinkService $links,
@@ -93,19 +97,20 @@ final class TitleAppTagEditService
     /**
      * Applies one Save of Edit Title Tags.
      *
-     * `$manualTagIds` replaces the title's manual tags, as the editor has always posted them.
-     * With no app change the save is exactly {@see TitleTagService::saveManualForTitle()}. A
-     * request naming a connection that cannot hold this title's tags is refused before
-     * anything is written. An app that cannot be reached fails alone and its cleanup is skipped.
+     * `$tagIds` is every tag of This library, which the title is left with: every tag is one
+     * state that a person can remove here. With no app change the save is exactly
+     * {@see TitleTagService::saveForTitle()}. A request naming a connection that cannot hold this
+     * title's tags is refused before anything is written. An app that cannot be reached fails
+     * alone, and its link owes the change until a later send reaches it.
      *
-     * @param list<int> $manualTagIds
+     * @param list<int> $tagIds
      * @param list<AppTagChange> $changes
      * @return Result<TitleAppTagEditOutcome>
      */
-    public function save(int $mediaTitleId, array $manualTagIds, array $changes, ?int $userId = null): Result
+    public function save(int $mediaTitleId, array $tagIds, array $changes, ?int $userId = null): Result
     {
-        // A title purged while its dialog was open takes no tag, because the insert takes only
-        // titles that still exist, so the save says the title is gone rather than that it saved.
+        // A title purged while its dialog was open takes no tag, so the save says the title is
+        // gone rather than that it saved.
         if ($mediaTitleId > 0) {
             $present = $this->titleIsInTheLibrary($mediaTitleId);
             if ($present->isFailure()) {
@@ -114,7 +119,7 @@ final class TitleAppTagEditService
         }
         $changes = array_values(array_filter($changes, static fn(AppTagChange $change): bool => !$change->isEmpty()));
         if ($changes === []) {
-            $saved = $this->titleTagService->saveManualForTitle($mediaTitleId, $manualTagIds, $userId);
+            $saved = $this->titleTagService->saveForTitle($mediaTitleId, $tagIds, $userId);
             if ($saved->isFailure()) {
                 return $saved;
             }
@@ -134,6 +139,11 @@ final class TitleAppTagEditService
             return $targets;
         }
 
+        $personal = $this->applyPersonChanges($mediaTitleId, $tagIds, $targets->getValue(), $userId);
+        if ($personal->isFailure()) {
+            return $personal;
+        }
+
         $writes = [];
         foreach ($targets->getValue() as $target) {
             foreach ($this->writeConnection($mediaTitleId, $target) as $write) {
@@ -141,47 +151,35 @@ final class TitleAppTagEditService
             }
         }
 
-        // The links go before the pull, so the pull of this title finds the tag through them.
         $linked = $this->linkWrittenTags($writes, $targets->getValue());
         if ($linked->isFailure()) {
             return $linked;
         }
         $writes = $linked->getValue()['writes'];
 
-        // The queued pushes the direct writes superseded go before the pull, because the pull
-        // leaves out a tag whose removal is still queued, and the app now holds what the person
-        // just gave it.
-        $superseded = $this->deleteSupersededPushes($mediaTitleId, $writes, $targets->getValue());
-        if ($superseded->isFailure()) {
-            return $superseded;
+        // Each app's answer is a read of the title there, which confirms the send the person's
+        // change owed it. A write the app undid is refused at once, because the person sees it.
+        $answered = $this->recordAnswers($mediaTitleId, $writes, $targets->getValue());
+        if ($answered->isFailure()) {
+            return $answered;
         }
 
-        // Every connection's stored tags of the title are pulled, not only those the Save wrote
-        // to, because the cleanup below asks every link of the title what it owes, and a tag a
-        // person gave the title in another app, which no pull has read yet, has no owner here
-        // and would be taken off there.
-        $pulled = $this->inboundSync->syncInbound([$mediaTitleId])->log($this->resultHandler, __METHOD__);
-        if ($pulled->isFailure()) {
-            return $pulled;
-        }
-
-        $local = $this->applyLocal($mediaTitleId, $manualTagIds, $writes, $targets->getValue(), $userId, $linked->getValue()['tag_ids']);
-        if ($local->isFailure()) {
-            return $local;
-        }
         // Each section's note says Save sends its new link's tag to this title and up to the
         // inline limit of others, so each link this save made gets a drain of its own, which
-        // takes that link's pushes before any other, however many older pushes wait in the
-        // queue. A save that made no link drains once, as every other change here does.
+        // takes that link's sends before any other. A save that made no link drains once.
         $mappingIds = array_values(array_unique($linked->getValue()['mapping_ids']));
         foreach ($mappingIds === [] ? [null] : $mappingIds as $mappingId) {
-            $this->pushDrainer->drain(SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT, $mappingId === null ? [] : [$mappingId])
+            $this->sender->drain(SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT, $mappingId === null ? [] : [$mappingId])
                 ->log($this->resultHandler, __METHOD__);
         }
 
-        /** @var array{changed: int, writes: list<AppTagWrite>} $value */
-        $value = $local->getValue();
-        $outcome = new TitleAppTagEditOutcome($mediaTitleId, $value['writes'], $value['changed']);
+        $final = $this->undoneByLinks($mediaTitleId, $writes, $targets->getValue());
+        if ($final->isFailure()) {
+            return $final;
+        }
+        /** @var TitleTagChangeOutcome $changed */
+        $changed = $personal->getValue();
+        $outcome = new TitleAppTagEditOutcome($mediaTitleId, $final->getValue(), $changed->changed());
 
         return Result::successWithObject(
             $outcome,
@@ -354,17 +352,11 @@ final class TitleAppTagEditService
 
             return $request->failed($reason);
         }
-        if ($outcome->acceptedTitleIds !== []) {
-            $mirrored = $this->mediaWriteTransaction->run(
-                fn(): Result => $this->mirror->mirrorOutcome(
-                    $target['media_manager'],
-                    $connection->connectionId,
-                    $outcome,
-                    $tag->key,
-                    $request->operation,
-                ),
-            ) ?? Result::databaseFailure('The satellite mirror transaction failed.');
-            $mirrored->log($this->resultHandler, __METHOD__);
+        if (in_array($mediaTitleId, $outcome->acceptedTitleIds, true)) {
+            $kept = $this->writeAnswer($target, $connection, $tag, $request->operation, $outcome);
+            if ($kept === false) {
+                return $request->failed(sprintf('%s accepted the change and did not keep it when it was read back.', $target['name']));
+            }
         }
 
         if (in_array($mediaTitleId, $outcome->revertedTitleIds, true)) {
@@ -625,34 +617,6 @@ final class TitleAppTagEditService
     }
 
     /**
-     * Queues what the links this save made owe on every title that has their tags, so the inline
-     * drain sends them with the save rather than waiting for the next Sync Title Tags run.
-     *
-     * @param list<int> $tagIds
-     * @return Result<int>
-     */
-    private function enqueueLinkedTags(array $tagIds): Result
-    {
-        if ($tagIds === []) {
-            return Result::successWithInt(0, 'No tag was linked.', LogLevel::Debug);
-        }
-        $allocator = new SqlPlaceholderAllocator();
-        $tags = SqlFragment::inList('tag_id', $tagIds, $allocator);
-        /* sql-identifier: a placeholder list from SqlFragment::inList, every value bound */
-        $titles = $this->runner->fetchColumnList(
-            'SELECT DISTINCT media_title_id FROM media_title_tags WHERE ' . $tags->sql,
-            $tags->bindings,
-            'titles of the linked tags',
-            LogCategory::forClass(self::class),
-        );
-        if ($titles->isFailure()) {
-            return $titles;
-        }
-
-        return $this->pushEnqueuer->enqueueForTitles(array_map(RowCast::int(...), $titles->getValue()), $tagIds);
-    }
-
-    /**
      * Records a tag Save created in a Sonarr, Radarr or Lidarr catalog, so the modal can name
      * it before the next tag refresh.
      */
@@ -685,269 +649,212 @@ final class TitleAppTagEditService
     }
 
     /**
-     * The tags here, the cleanup of other owners and the owed pushes, in one transaction.
+     * The person's changes, in one transaction: This library's tags, which the title is left
+     * with, and each linked tag an app section added, removed, or sent, as a change made through
+     * that connection. A pair hidden on the title has no link here, so its tag does not change.
      *
-     * A removal the app answered drops the manual and rule owners that a pushing link would
-     * send back. An add the app kept gains a manual owner when a pushing link would otherwise
-     * send a removal, which an outbound link does because it pulls nothing. A queued repeat of a
-     * write the app reverted is refused, and a queued opposite marks the write as undone by a link.
-     * The queued rows the direct writes superseded are gone already, see {@see deleteSupersededPushes()}.
-     * A tag this save linked queues what its new link owes on every title that has it.
-     *
-     * @param list<int> $manualTagIds
-     * @param list<AppTagWrite> $writes
+     * @param list<int> $tagIds
      * @param list<array{change: AppTagChange, name: string, type: string, media_manager: bool,
      *     gateway: RemoteTagGateway, items: list<RemoteTagItem>, sends: list<array{tag_id: int, linked: bool, key: string, name: string}>}> $targets
-     * @param list<int> $linkedTagIds
-     * @return Result<array{changed: int, writes: list<AppTagWrite>}>
+     * @return Result<TitleTagChangeOutcome>
      */
-    private function applyLocal(int $mediaTitleId, array $manualTagIds, array $writes, array $targets, ?int $userId, array $linkedTagIds): Result
+    private function applyPersonChanges(int $mediaTitleId, array $tagIds, array $targets, ?int $userId): Result
     {
-        $mediaManagerBy = [];
-        foreach ($targets as $target) {
-            $mediaManagerBy[$target['change']->connectionId] = $target['media_manager'];
+        $on = $this->assignmentRepository->onTagIds($mediaTitleId);
+        if ($on->isFailure()) {
+            return $on;
         }
-        $titleName = $this->titleName($mediaTitleId);
-
-        $outcome = $this->mediaWriteTransaction->run(function () use ($mediaTitleId, $manualTagIds, $writes, $mediaManagerBy, $titleName, $userId, $linkedTagIds): Result {
-            $applied = $this->assignmentRepository->applyManualOperation([$mediaTitleId], $manualTagIds, 'replace', $userId);
-            if ($applied->isFailure()) {
-                return $applied;
-            }
-            $changed = $applied->getValue();
-            $matches = TitleTagRemoteMatchesFactory::create($this->runner);
-
-            $mappingsByWrite = [];
-            foreach ($writes as $index => $write) {
-                if (!$write->reachedApp()) {
-                    continue;
+        $here = TitleTagSource::person($userId);
+        $changes = [];
+        foreach (array_diff($on->getValue(), $tagIds) as $tagId) {
+            $changes[] = TitleTagChange::remove($mediaTitleId, $tagId, $here);
+        }
+        foreach (array_diff($tagIds, $on->getValue()) as $tagId) {
+            $changes[] = TitleTagChange::add($mediaTitleId, $tagId, $here);
+        }
+        $matches = TitleTagRemoteMatchesFactory::create($this->runner);
+        foreach ($targets as $target) {
+            $change = $target['change'];
+            $through = TitleTagSource::person($userId, $change->connectionId);
+            foreach ([[$change->remove, false], [$change->add, true]] as [$keys, $turnOn]) {
+                foreach ($keys as $key) {
+                    $mappings = $this->mappingsNaming($mediaTitleId, $change->connectionId, $target['media_manager'], $key, $matches);
+                    if ($mappings->isFailure()) {
+                        return $mappings;
+                    }
+                    foreach ($mappings->getValue() as $mapping) {
+                        if ($mapping['enabled']) {
+                            $changes[] = new TitleTagChange($mediaTitleId, $mapping['tag_id'], $turnOn, $through);
+                        }
+                    }
                 }
-                $mappings = $this->mappingsNaming($mediaTitleId, $write->connectionId, $mediaManagerBy[$write->connectionId] ?? true, $write->tagKey, $matches);
-                if ($mappings->isFailure()) {
-                    return $mappings;
-                }
-                $mappingsByWrite[$index] = $mappings->getValue();
-
-                $owners = $this->settleOwners($mediaTitleId, $write, $mappings->getValue(), $userId);
-                if ($owners->isFailure()) {
-                    return $owners;
-                }
-                $changed += $owners->getValue();
             }
-
-            $enqueued = $this->pushEnqueuer->enqueueForTitles([$mediaTitleId]);
-            if ($enqueued->isFailure()) {
-                return $enqueued;
+            foreach ($target['sends'] as $send) {
+                $changes[] = TitleTagChange::add($mediaTitleId, $send['tag_id'], $through);
             }
-            $sent = $this->enqueueLinkedTags($linkedTagIds);
-            if ($sent->isFailure()) {
-                return $sent;
-            }
+        }
 
-            $final = $writes;
-            foreach ($mappingsByWrite as $index => $mappings) {
-                $settled = $this->settleQueued($mediaTitleId, $writes[$index], $mappings, $titleName);
-                if ($settled->isFailure()) {
-                    return $settled;
-                }
-                $final[$index] = $settled->getValue();
-            }
-
-            return Result::successWithArray(['changed' => $changed, 'writes' => array_values($final)]);
-        });
-
-        return $outcome instanceof Result
-            ? $outcome
-            : Result::databaseFailure('The title tag save transaction could not be completed.');
+        return $this->changes->apply($changes);
     }
 
     /**
-     * Deletes the queued pushes of every link that names a tag the app answered a direct write for,
-     * because the app already holds what the person chose, and a stale queued removal would keep
-     * the pull from taking the tag the person just gave the app as the app's own.
+     * Writes what an app answered a write into the satellite, which only an answer or a read
+     * does: the tags Sonarr, Radarr, Lidarr, Jellyfin, or Emby reported for each item, or what a
+     * read-back of a Plex label says. Answers false when the read-back found the change not kept.
+     *
+     * @param array{change: AppTagChange, name: string, type: string, media_manager: bool,
+     *     gateway: RemoteTagGateway, items: list<RemoteTagItem>, sends: list<array{tag_id: int, linked: bool, key: string, name: string}>} $target
+     */
+    private function writeAnswer(array $target, RemoteTagConnection $connection, RemoteTagIdentity $tag, RemoteTagOperation $operation, RemoteTagApplyOutcome $outcome): bool
+    {
+        if ($outcome->reported !== []) {
+            $written = $this->mediaWriteTransaction->run(
+                fn(): Result => $target['media_manager']
+                    ? $this->mirror->writeReportedMediaManagerTags($connection->connectionId, $outcome->reported)
+                    : $this->mirror->writeReportedLabels($connection->connectionId, $outcome->reported),
+            ) ?? Result::databaseFailure('The answer could not be written into the satellite.');
+            $written->log($this->resultHandler, __METHOD__);
+
+            return true;
+        }
+        if ($target['gateway']->confirmsWrites()) {
+            return true;
+        }
+        $readBack = $target['gateway']->readBack($connection, $tag, $target['items'])->log($this->resultHandler, __METHOD__);
+        if ($readBack->isFailure()) {
+            // Unread, not undone: the next sync confirms it.
+            return true;
+        }
+        /** @var array<string, bool> $holds */
+        $holds = $readBack->getValue();
+        $written = $this->mediaWriteTransaction->run(
+            fn(): Result => $this->mirror->writeReadBackLabel($connection->connectionId, $tag->key, $holds),
+        ) ?? Result::databaseFailure('The read-back could not be written into the satellite.');
+        $written->log($this->resultHandler, __METHOD__);
+        foreach ($holds as $held) {
+            if ($held !== ($operation === RemoteTagOperation::Add)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Records each written connection's answer as a read of the title there, and refuses at once
+     * the send of a tag the app undid, which the result names.
      *
      * @param list<AppTagWrite> $writes
      * @param list<array{change: AppTagChange, name: string, type: string, media_manager: bool,
      *     gateway: RemoteTagGateway, items: list<RemoteTagItem>, sends: list<array{tag_id: int, linked: bool, key: string, name: string}>}> $targets
-     * @return Result<null>
+     * @return Result<int>
      */
-    private function deleteSupersededPushes(int $mediaTitleId, array $writes, array $targets): Result
+    private function recordAnswers(int $mediaTitleId, array $writes, array $targets): Result
     {
         $mediaManagerBy = [];
         foreach ($targets as $target) {
             $mediaManagerBy[$target['change']->connectionId] = $target['media_manager'];
         }
+        $answered = [];
+        foreach ($writes as $write) {
+            if ($write->reachedApp()) {
+                $answered[$write->connectionId] = true;
+            }
+        }
+        foreach (array_keys($answered) as $connectionId) {
+            // A Lidarr answer is about the artist, so it is a read of every album of the artist.
+            $titles = $this->runner->fetchColumnList(
+                'SELECT DISTINCT sibling.media_title_id FROM mediamanager_titles own
+                   JOIN mediamanager_titles sibling ON sibling.connection_id = own.connection_id
+                    AND sibling.artist_remote_id = own.artist_remote_id
+                  WHERE own.connection_id = :connection_id AND own.media_title_id = :title_id AND own.artist_remote_id IS NOT NULL',
+                [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':title_id' => [$mediaTitleId, SQLITE3_INTEGER]],
+                'albums of the answered artist',
+                LogCategory::forClass(self::class),
+            );
+            if ($titles->isFailure()) {
+                return $titles;
+            }
+            $read = $this->inboundSync->readTags(
+                array_values(array_unique([$mediaTitleId, ...array_map(RowCast::int(...), $titles->getValue())])),
+                null,
+                [$connectionId],
+                true,
+            );
+            if ($read->isFailure()) {
+                return $read;
+            }
+        }
+        $titleName = $this->titleName($mediaTitleId);
         $matches = TitleTagRemoteMatchesFactory::create($this->runner);
         foreach ($writes as $write) {
-            if (!$write->reachedApp()) {
+            if ($write->status !== AppTagWriteStatus::Reverted) {
                 continue;
             }
             $mappings = $this->mappingsNaming($mediaTitleId, $write->connectionId, $mediaManagerBy[$write->connectionId] ?? true, $write->tagKey, $matches);
             if ($mappings->isFailure()) {
                 return $mappings;
             }
-            $queued = $this->owedPushes->queuedForTitle($mediaTitleId, array_column($mappings->getValue(), 'id'));
-            if ($queued->isFailure()) {
-                return $queued;
-            }
-            $deleted = $this->owedPushes->delete(array_column($queued->getValue(), 'id'));
-            if ($deleted->isFailure()) {
-                return $deleted;
-            }
-        }
-
-        /** @var Result<null> */
-        return Result::success('', LogLevel::Debug);
-    }
-
-    /**
-     * Makes the owners here agree with one write the app answered, for every link that pushes.
-     *
-     * @param list<array{id: int, tag_id: int, direction: string, enabled: bool}> $mappings
-     * @return Result<int> assignment rows changed
-     */
-    private function settleOwners(int $mediaTitleId, AppTagWrite $write, array $mappings, ?int $userId): Result
-    {
-        $changed = 0;
-        foreach ($mappings as $mapping) {
-            if (!$mapping['enabled'] || $mapping['direction'] === 'inbound') {
-                continue;
-            }
-            $settled = $write->operation === RemoteTagOperation::Remove
-                ? $this->removeOwners($mediaTitleId, $mapping['tag_id'], $write->connectionName)
-                : $this->keepAddOwned($mediaTitleId, $mapping['tag_id'], $write, $userId);
-            if ($settled->isFailure()) {
-                return $settled;
-            }
-            $changed += $settled->getValue();
-        }
-
-        return Result::successWithInt($changed);
-    }
-
-    /**
-     * Deletes the manual owner and excludes each rule owner of one tag on one title.
-     *
-     * A rule exclusion removes every tag the rule gives the title, as the rule's remove
-     * control in the editor does.
-     *
-     * @return Result<int>
-     */
-    private function removeOwners(int $mediaTitleId, int $tagId, string $connectionName): Result
-    {
-        $manual = $this->assignmentRepository->applyManualOperation([$mediaTitleId], [$tagId], 'remove');
-        if ($manual->isFailure()) {
-            return $manual;
-        }
-        $changed = $manual->getValue();
-
-        $ruleIds = $this->runner->fetchColumnList(
-            "SELECT DISTINCT source_key FROM media_title_tags
-              WHERE media_title_id = :media_title_id AND tag_id = :tag_id AND source_kind = 'rule'",
-            [
-                ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
-                ':tag_id' => [$tagId, SQLITE3_INTEGER],
-            ],
-            'rule owners of a tag',
-            LogCategory::forClass(self::class),
-        );
-        if ($ruleIds->isFailure()) {
-            return $ruleIds;
-        }
-        foreach ($ruleIds->getValue() as $ruleKey) {
-            $ruleId = RowCast::int($ruleKey);
-            $excluded = $this->ruleRepository->setExclusion($ruleId, $mediaTitleId, true, sprintf('Removed from %s in Edit Title Tags', $connectionName));
-            if ($excluded->isFailure()) {
-                return $excluded;
-            }
-            $rule = $this->ruleRepository->findById($ruleId);
-            if ($rule->isFailure()) {
-                return $rule;
-            }
-            if ($rule->getValue() === null) {
-                continue;
-            }
-            $removed = $this->ruleRepository->removeAssignmentsForRule($rule->getValue(), [$mediaTitleId]);
-            if ($removed->isFailure()) {
-                return $removed;
-            }
-            $changed += $removed->getValue();
-        }
-
-        return Result::successWithInt($changed);
-    }
-
-    /**
-     * Gives one tag a manual owner on one title when an add the app kept has none here, so a
-     * pushing link does not send a removal.
-     *
-     * @return Result<int>
-     */
-    private function keepAddOwned(int $mediaTitleId, int $tagId, AppTagWrite $write, ?int $userId): Result
-    {
-        if ($write->status !== AppTagWriteStatus::Kept) {
-            return Result::successWithInt(0);
-        }
-        $owned = $this->runner->fetchOne(
-            'SELECT 1 AS owned FROM media_title_tags WHERE media_title_id = :media_title_id AND tag_id = :tag_id',
-            [
-                ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
-                ':tag_id' => [$tagId, SQLITE3_INTEGER],
-            ],
-            'owner of an added tag',
-            LogCategory::forClass(self::class),
-        );
-        if ($owned->isFailure()) {
-            return $owned;
-        }
-        if ($owned->getValue() !== null) {
-            return Result::successWithInt(0);
-        }
-
-        return $this->assignmentRepository->applyManualOperation([$mediaTitleId], [$tagId], 'add', $userId);
-    }
-
-    /**
-     * Reconciles what the enqueue queued for one written tag with what the app answered.
-     *
-     * A queued repeat of a kept write is deleted, because the app already holds it. A queued
-     * repeat of a reverted write is refused, because the app took it back. A queued opposite
-     * of a kept write stays and marks the write undone by a link.
-     *
-     * @param list<array{id: int, tag_id: int, direction: string, enabled: bool}> $mappings
-     * @return Result<AppTagWrite>
-     */
-    private function settleQueued(int $mediaTitleId, AppTagWrite $write, array $mappings, string $titleName): Result
-    {
-        $queued = $this->owedPushes->queuedForTitle($mediaTitleId, array_column($mappings, 'id'));
-        if ($queued->isFailure()) {
-            return $queued;
-        }
-
-        $settled = $write;
-        foreach ($queued->getValue() as $row) {
-            if ($row['operation'] !== $write->operation->value) {
-                if ($write->status === AppTagWriteStatus::Kept) {
-                    $settled = $write->withStatus(AppTagWriteStatus::UndoneByLink);
-                }
-                continue;
-            }
-            if ($write->status === AppTagWriteStatus::Reverted) {
-                $reason = TitleTagPushDrainer::refusalReason($write->connectionName, $write->tagLabel, $titleName, $write->operation);
-                $refused = $this->owedPushes->markRefused([$row['id']], $reason);
+            foreach ($mappings->getValue() as $mapping) {
+                $reason = TitleTagSends::refusalReason($write->connectionName, $write->tagLabel, $titleName, $write->operation);
+                $refused = $this->mediaWriteTransaction->run(fn(): Result => $this->sends->refusePair($mapping['id'], $mediaTitleId, $reason))
+                    ?? Result::databaseFailure('The undone send could not be refused.');
                 if ($refused->isFailure()) {
                     return $refused;
                 }
-                $this->logger->warning($reason, LogCategory::forClass(self::class));
-                continue;
-            }
-            $deleted = $this->owedPushes->delete([$row['id']]);
-            if ($deleted->isFailure()) {
-                return $deleted;
+                if ($refused->getValue() > 0) {
+                    $this->logger->warning($reason, LogCategory::forClass(self::class));
+                }
             }
         }
 
-        return Result::successWithObject($settled);
+        return Result::successWithInt(count($answered));
+    }
+
+    /**
+     * Marks a kept write that a link of its connection owes the opposite of, as a Lidarr artist
+     * does when another album of the artist still carries the tag a section removed.
+     *
+     * @param list<AppTagWrite> $writes
+     * @param list<array{change: AppTagChange, name: string, type: string, media_manager: bool,
+     *     gateway: RemoteTagGateway, items: list<RemoteTagItem>, sends: list<array{tag_id: int, linked: bool, key: string, name: string}>}> $targets
+     * @return Result<list<AppTagWrite>>
+     */
+    private function undoneByLinks(int $mediaTitleId, array $writes, array $targets): Result
+    {
+        $mediaManagerBy = [];
+        foreach ($targets as $target) {
+            $mediaManagerBy[$target['change']->connectionId] = $target['media_manager'];
+        }
+        $sends = $this->sendStatus->sendsForTitle($mediaTitleId);
+        if ($sends->isFailure()) {
+            return $sends;
+        }
+        $owed = [];
+        foreach ($sends->getValue() as $send) {
+            if (in_array($send['state'], ['waiting', 'sent'], true)) {
+                $owed[$send['mapping_id']] = $send['operation'];
+            }
+        }
+        $matches = TitleTagRemoteMatchesFactory::create($this->runner);
+        $final = [];
+        foreach ($writes as $write) {
+            if ($write->status === AppTagWriteStatus::Kept) {
+                $mappings = $this->mappingsNaming($mediaTitleId, $write->connectionId, $mediaManagerBy[$write->connectionId] ?? true, $write->tagKey, $matches);
+                if ($mappings->isFailure()) {
+                    return $mappings;
+                }
+                foreach ($mappings->getValue() as $mapping) {
+                    $operation = $owed[$mapping['id']] ?? null;
+                    if ($operation !== null && $operation !== $write->operation->value) {
+                        $write = $write->withStatus(AppTagWriteStatus::UndoneByLink);
+                    }
+                }
+            }
+            $final[] = $write;
+        }
+
+        return Result::successWithArray($final);
     }
 
     /**

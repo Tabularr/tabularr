@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
 
@@ -97,8 +98,11 @@ final class TitleTagChanges
 
         $outcome = $this->mediaWriteTransaction->run(fn(): Result => $this->applyInTransaction($changes))
             ?? Result::databaseFailure('The tag change transaction failed.');
+        if ($outcome->isFailure()) {
+            return $outcome->withCategory(LogCategory::forClass(self::class));
+        }
 
-        return $outcome->withCategory(LogCategory::forClass(self::class));
+        return $outcome;
     }
 
     /**
@@ -325,7 +329,7 @@ final class TitleTagChanges
     {
         $deleted = 0;
         foreach (array_chunk(array_values(array_unique($titleIds)), SettingsRegistry::TITLE_TAG_SELECTION_CHUNK_SIZE) as $chunk) {
-            $json = json_encode($chunk);
+            $json = Json::encodeValue($chunk) ?? '[]';
             foreach ([
                 'DELETE FROM media_title_tags WHERE media_title_id IN (SELECT value FROM json_each(:ids))',
                 'DELETE FROM title_tag_removals WHERE media_title_id IN (SELECT value FROM json_each(:ids))',
@@ -334,7 +338,7 @@ final class TitleTagChanges
                 'DELETE FROM tag_connection_items WHERE media_title_id IN (SELECT value FROM json_each(:ids))',
             ] as $sql) {
                 /* sql-identifier: every statement is a literal of this list */
-                $ran = $this->runner->execute($sql, [':ids' => [(string) $json, SQLITE3_TEXT]], 'forget titles', LogCategory::forClass(self::class));
+                $ran = $this->runner->execute($sql, [':ids' => [$json, SQLITE3_TEXT]], 'forget titles', LogCategory::forClass(self::class));
                 if ($ran->isFailure()) {
                     return $ran;
                 }

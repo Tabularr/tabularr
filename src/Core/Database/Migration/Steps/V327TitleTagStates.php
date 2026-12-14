@@ -108,7 +108,7 @@ final class V327TitleTagStates implements MigrationStep
 
             return Result::databaseFailure('Could not commit the tag states: ' . $error)->withCategory($category);
         }
-        if ($done->getValue() !== []) {
+        if ($done->getValue()['folded']) {
             $logger->info(sprintf(
                 'Each tag of a title is one state now: %s tag assignments became %s tags that are on, %s sends moved to their links, and %s connection items wait for their first read.',
                 CountFormatter::format($done->getValue()['owners']),
@@ -121,7 +121,7 @@ final class V327TitleTagStates implements MigrationStep
         return Result::success('Each tag of a title is one on or off state.', LogLevel::Debug)->withCategory($category);
     }
 
-    /** @return Result<array{owners?: int, states?: int, sends?: int, items?: int}> */
+    /** @return Result<array{folded: bool, owners: int, states: int, sends: int, items: int}> */
     private function applyInTransaction(SqliteConnection $db, SchemaDdlOperations $ddl): Result
     {
         $category = LogCategory::forClass(self::class);
@@ -132,7 +132,7 @@ final class V327TitleTagStates implements MigrationStep
             }
         }
         if ($ddl->columnExists('media_title_tags', 'changed_at')) {
-            return Result::successWithArray([]);
+            return Result::successWithArray(['folded' => false, 'owners' => 0, 'states' => 0, 'sends' => 0, 'items' => 0]);
         }
 
         $owners = (int) $db->querySingle('SELECT COUNT(*) FROM media_title_tags');
@@ -226,6 +226,6 @@ final class V327TitleTagStates implements MigrationStep
             }
         }
 
-        return Result::successWithArray(['owners' => $owners, 'states' => $states, 'sends' => $sends, 'items' => $itemCount]);
+        return Result::successWithArray(['folded' => true, 'owners' => $owners, 'states' => $states, 'sends' => $sends, 'items' => $itemCount]);
     }
 }

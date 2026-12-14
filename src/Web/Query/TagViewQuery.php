@@ -113,7 +113,7 @@ final class TagViewQuery
         $rows = $this->runner->fetchAll(
             "WITH usage AS (
                 SELECT tag_id, COUNT(DISTINCT media_title_id) AS title_count,
-                       SUM(source_kind = 'manual') AS manual_assignment_count,
+                       SUM(source_kind = 'person') AS manual_assignment_count,
                        SUM(source_kind = 'rule') AS rule_assignment_count
                   FROM media_title_tags GROUP BY tag_id
              )
@@ -423,10 +423,9 @@ final class TagViewQuery
     }
 
     /**
-     * One link of a connection with how many titles its pulls tagged here, which the Unlink
-     * dialog states before it removes them.
+     * One link of a connection, which the Unlink dialog names.
      *
-     * @return Result<array{row: TagViewRemoteRow, assignments: int}>
+     * @return Result<TagViewRemoteRow>
      */
     public function importedLink(int $connectionId, string $remoteKey): Result
     {
@@ -438,30 +437,17 @@ final class TagViewQuery
         if ($row === null) {
             return Result::invalidArgumentFailure('This connection tag is not linked.');
         }
-        $count = $this->runner->fetchOne(
-            "SELECT COUNT(*) AS total FROM media_title_tags WHERE source_kind = 'integration' AND source_key = :source_key",
-            [':source_key' => ['mapping:' . $row->mappingId, SQLITE3_TEXT]],
-            'link assignment count',
-            LogCategory::forClass(self::CATEGORY),
-        );
-        if ($count->isFailure()) {
-            return $count;
-        }
 
-        return Result::successWithArray(
-            ['row' => $row, 'assignments' => RowCast::int($count->getValue()['total'] ?? null)],
-            'Connection tag link loaded.',
-            LogLevel::Debug,
-        );
+        return Result::successWithObject($row, 'Connection tag link loaded.', LogLevel::Debug);
     }
 
     /**
-     * The links of one connection that `$mappingIds` names, in the order they were made, with
-     * how many titles their pulls tagged here, which the Unlink dialog of a selection states.
-     * An id that names no link of this connection is left out.
+     * The links of one connection that `$mappingIds` names, in the order they were made, which
+     * the Unlink dialog of a selection names. An id that names no link of this connection is left
+     * out.
      *
      * @param list<int> $mappingIds
-     * @return Result<array{rows: non-empty-list<TagViewRemoteRow>, assignments: int}>
+     * @return Result<non-empty-list<TagViewRemoteRow>>
      */
     public function importedLinks(int $connectionId, array $mappingIds): Result
     {
@@ -474,26 +460,8 @@ final class TagViewQuery
         if ($chosen === []) {
             return Result::invalidArgumentFailure('None of the selected links is linked to this connection any longer.');
         }
-        $keys = SqlFragment::placeholders(
-            array_map(static fn(TagViewRemoteRow $row): string => 'mapping:' . $row->mappingId, $chosen),
-            new SqlPlaceholderAllocator(),
-            SQLITE3_TEXT,
-        );
-        $count = $this->runner->fetchOne(
-            "SELECT COUNT(*) AS total FROM media_title_tags WHERE source_kind = 'integration' AND source_key IN ({$keys->sql})",
-            $keys->bindings,
-            'selected links assignment count',
-            LogCategory::forClass(self::CATEGORY),
-        );
-        if ($count->isFailure()) {
-            return $count;
-        }
 
-        return Result::successWithArray(
-            ['rows' => $chosen, 'assignments' => RowCast::int($count->getValue()['total'] ?? null)],
-            'Selected links loaded.',
-            LogLevel::Debug,
-        );
+        return Result::successWithArray($chosen, 'Selected links loaded.', LogLevel::Debug);
     }
 
     /**

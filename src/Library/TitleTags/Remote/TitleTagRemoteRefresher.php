@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Remote;
 
+use App\Library\TitleTags\State\TitleTagReads;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Database\MainDatabase;
@@ -54,6 +55,7 @@ final class TitleTagRemoteRefresher
         private readonly MediaServerTagRepository $tagRepository,
         private readonly MediaWriteTransaction $mediaWriteTransaction,
         private readonly MediaServerPause $pause,
+        private readonly TitleTagReads $reads,
     ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner(
             $mainDatabase->getDb(),
@@ -183,6 +185,15 @@ final class TitleTagRemoteRefresher
                 : Result::successWithInt(0, 'Tabularr\'s own sync writes the satellite column.', LogLevel::Debug);
             if ($rows->isFailure()) {
                 return $rows;
+            }
+
+            // A complete snapshot read every item's tags, so it is a read of the whole connection,
+            // recorded in the same transaction as the column it wrote.
+            if ($snapshot->complete) {
+                $read = $this->reads->record($target->connectionId, null, true);
+                if ($read->isFailure()) {
+                    return $read;
+                }
             }
 
             $counted = $mediaManager

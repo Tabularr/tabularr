@@ -184,4 +184,26 @@ final class TitleTagSendStatus
 
         return Result::successWithArray($out);
     }
+
+    /**
+     * How many titles Keep New Name would add to the app tag a held link's number names now: the
+     * titles the tag is on for here that the link reaches and that it did not confirm holding the
+     * tag on every item, as the comparison would owe once the link is kept.
+     *
+     * @return Result<int>
+     */
+    public static function addsOnceKept(SqliteStatementRunner $runner, int $mappingId): Result
+    {
+        /* sql-identifier: TitleTagMappingScopeSql builds the reach from a literal column */
+        return $runner->fetchScalarInt(
+            'SELECT COUNT(*) FROM tag_mappings m
+               JOIN media_title_tags t ON t.tag_id = m.tag_id
+              WHERE m.id = :mapping_id AND ' . \App\Library\TitleTags\Remote\TitleTagMappingScopeSql::reachesTitle('t.media_title_id') . '
+                AND NOT EXISTS (SELECT 1 FROM tag_mapping_exclusions hidden WHERE hidden.mapping_id = m.id AND hidden.media_title_id = t.media_title_id)
+                AND NOT EXISTS (SELECT 1 FROM tag_mapping_titles r WHERE r.mapping_id = m.id AND r.media_title_id = t.media_title_id AND r.confirmed = 1)',
+            [':mapping_id' => [$mappingId, SQLITE3_INTEGER]],
+            'adds once a link is kept',
+            LogCategory::forClass(self::class),
+        );
+    }
 }

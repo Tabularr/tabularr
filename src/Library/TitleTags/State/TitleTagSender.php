@@ -19,6 +19,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\UnicodeLower;
@@ -147,6 +148,71 @@ final class TitleTagSender
         }
 
         return $this->send($ready->getValue());
+    }
+
+    /**
+     * Settles the sends left sent and not confirmed, which Sync Title Tags does after its reads,
+     * because a read-back that failed is never retried at once (easy decision E7). A Plex send is
+     * read back now; a send to a connection whose answer confirms goes again, since the write is
+     * the same and its answer settles it.
+     *
+     * @param list<int>|null $connectionIds
+     * @return Result<int> the sends settled or sent again
+     */
+    public function settleSent(?array $connectionIds = null): Result
+    {
+        $mappings = $this->mappingsById();
+        if ($mappings->isFailure()) {
+            return $mappings;
+        }
+        $rows = $this->runner->fetchAll(
+            "SELECT r.id, r.mapping_id, r.media_title_id, r.send_operation FROM tag_mapping_titles r
+               JOIN tag_mappings m ON m.id = r.mapping_id
+              WHERE r.send_state = 'sent'
+                AND (:connections IS NULL OR m.connection_id IN (SELECT value FROM json_each(:connections)))
+              ORDER BY r.mapping_id",
+            [':connections' => $connectionIds === null ? [null, SQLITE3_NULL] : [Json::encodeValue(array_values($connectionIds)) ?? '[]', SQLITE3_TEXT]],
+            'sends left sent',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $grouped = [];
+        foreach ($rows->getValue() as $row) {
+            $grouped[RowCast::int($row['mapping_id'] ?? null)][RowCast::int($row['media_title_id'] ?? null)] = RowCast::int($row['id'] ?? null);
+        }
+        $settled = 0;
+        foreach ($grouped as $mappingId => $titles) {
+            $mapping = $mappings->getValue()[$mappingId] ?? null;
+            if ($mapping === null || HeldTagLink::isHeldRow($mapping)) {
+                continue;
+            }
+            $gateway = $this->gateways->forProvider(RowCast::string($mapping['provider'] ?? null));
+            $target = $this->connections->forMapping(RowCast::int($mapping['connection_id'] ?? null));
+            if ($gateway === null || $target === null) {
+                continue;
+            }
+            if ($gateway->confirmsWrites()) {
+                $again = $this->sends->sendAgain(array_values($titles));
+                $again->log($this->resultHandler, __METHOD__);
+                $settled += $again->isSuccess() ? $again->getValue() : 0;
+                continue;
+            }
+            $items = $this->mirror->itemsFor($target->connectionId, false, array_keys($titles));
+            if ($items->isFailure()) {
+                continue;
+            }
+            $byTitle = [];
+            foreach ($items->getValue() as $item) {
+                $byTitle[$item->mediaTitleId][] = $item;
+            }
+            $tag = new RemoteTagIdentity(RowCast::string($mapping['remote_key'] ?? null), RowCast::string($mapping['remote_key'] ?? null));
+            $this->confirmByReadBack($gateway, $target, $tag, $mappingId, $byTitle, array_keys($titles));
+            $settled += count($titles);
+        }
+
+        return Result::successWithInt($settled, sprintf('%s send(s) left sent were settled.', CountFormatter::format($settled)), $settled === 0 ? LogLevel::Debug : LogLevel::Info);
     }
 
     /**
@@ -453,7 +519,11 @@ final class TitleTagSender
         );
     }
 
-    /** Whether the app answered another name for a link's tag id than the one the link was made on. @param array<string, mixed> $mapping */
+    /**
+     * Whether the app answered another name for a link's tag id than the one the link was made on.
+     *
+     * @param array<string, mixed> $mapping
+     */
     private static function namesAnotherTag(array $mapping, RemoteTagIdentity $tag): bool
     {
         $kept = RowCast::string($mapping['remote_name'] ?? null);
@@ -559,7 +629,7 @@ final class TitleTagSender
     {
         $fetched = $this->runner->fetchAll(
             'SELECT id, COALESCE(title, artist) AS title FROM media_titles WHERE id IN (SELECT value FROM json_each(:ids))',
-            [':ids' => [(string) json_encode(array_values($mediaTitleIds)), SQLITE3_TEXT]],
+            [':ids' => [Json::encodeValue(array_values($mediaTitleIds)) ?? '[]', SQLITE3_TEXT]],
             'titles of copies',
             LogCategory::forClass(self::class),
         );
