@@ -36,8 +36,8 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
-use Tests\Support\Files\InProcessDiskQuestions;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Files\InProcessDiskQuestions;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Tasks\BuildsStoppedRunLogs;
 use Tests\Support\Tasks\TaskKeys;
@@ -453,23 +453,29 @@ final class EditDryRunOptionsTest extends TestCase
      */
     private function guard(): UnreachableRootGuard
     {
-        $silent = $this->silentRoot;
-        if ($silent === '') {
-            return new UnreachableRootGuard(new SpyLogger(), new SettableMonotonicClock(), new InProcessDiskQuestions(), new MountTable(sys_get_temp_dir() . '/tabularr-no-such-mounts-file'));
+        $mounts = new MountTable(sys_get_temp_dir() . '/tabularr-no-such-mounts-file');
+        if ($this->silentRoot === '') {
+            return new UnreachableRootGuard(new SpyLogger(), new SettableMonotonicClock(), new InProcessDiskQuestions(), $mounts);
         }
-        $guard = self::createStub(UnreachableRootGuard::class);
-        $guard->method('ask')->willReturnCallback(static function (array $questions) use ($silent): array {
-            $answers = [];
-            foreach ($questions as $index => $question) {
-                if (!str_starts_with((string) $question[1], $silent . '/')) {
-                    $answers[$index] = DiskOps::answer((string) $question[0], (string) $question[1], 0);
-                }
+
+        return new class ($this->silentRoot, $mounts) extends UnreachableRootGuard {
+            public function __construct(private readonly string $silent, MountTable $mounts)
+            {
+                parent::__construct(new SpyLogger(), new SettableMonotonicClock(), new InProcessDiskQuestions(), $mounts);
             }
 
-            return $answers;
-        });
+            public function ask(array $questions, ?float $patienceSeconds = null): array
+            {
+                $answers = [];
+                foreach ($questions as $index => $question) {
+                    if (!str_starts_with($question[1], $this->silent . '/')) {
+                        $answers[$index] = DiskOps::answer($question[0], $question[1]);
+                    }
+                }
 
-        return $guard;
+                return $answers;
+            }
+        };
     }
 
     /** @return array<string, mixed> the options the last launch asked for */
