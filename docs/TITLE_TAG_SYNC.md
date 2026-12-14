@@ -419,7 +419,7 @@ If the rows changed, it writes nothing, including the settings, and returns an u
 preview. A matching confirm saves the settings, applies the rows, pulls assignments for
 the new links, and queues a reconcile scoped to the connection for outbound work. The
 ordinary Automatic run plans and applies the same row types. To review is derived from
-current Review plans, so it has no separate saved queue. With All chosen, its App column names
+current Review plans, so it has no separate saved queue. With All chosen, its Connection column names
 each row's connection, because two connections can offer a tag of one name, and with one connection
 chosen the switch names it.
 

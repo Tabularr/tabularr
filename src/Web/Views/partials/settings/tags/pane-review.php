@@ -20,10 +20,10 @@ use App\Web\Query\TagViewRemoteRow;
  *
  * Import All and Skip All act on every row the switch and the search list, on all pages,
  * which is why they sit here, where the search swaps them, rather than beside the search.
- * Each row imports, links to a tag of the user's choice, or skips. With All chosen, the App
- * column names each row's connection, because two connections can offer a tag of one name, and
- * with one connection chosen the switch names it. A Review connection whose list could not load
- * is a row with its reason. `$becomesHtml` is `TitleTagChip::render()`'s
+ * Each row imports, links to a tag of the user's choice, or skips. With All chosen, the
+ * Connection column names each row's connection, because two connections can offer a tag of one
+ * name, and with one connection chosen the switch names it. A Review connection whose list could
+ * not load is a row with its reason. `$becomesHtml` is `TitleTagChip::render()`'s
  * markup with a pill of escaped text, `$actionsHtml` is built here from escaped values, and
  * `$headHtml` holds the sort buttons of `_pane-sort.php`.
  *
@@ -80,7 +80,7 @@ $actions = static function (TagViewRemoteRow $row): string {
 $total = $rows->total;
 /** @var string $headHtml the sortable header cells, the sort buttons of `_pane-sort.php` */
 $headHtml = $sortHeader('New connection tag', 'remote', 'asc', 'data-table__fit')
-    . ($everyApp ? $sortHeader('App', 'app', 'asc', 'data-table__fit') : '')
+    . ($everyApp ? $sortHeader('Connection', 'app', 'asc', 'data-table__fit') : '')
     . $sortHeader('Titles', 'titles', 'desc', 'data-table__num');
 ?>
 <?php if ($total > 0): ?>
@@ -122,7 +122,7 @@ $headHtml = $sortHeader('New connection tag', 'remote', 'asc', 'data-table__fit'
                 <tr>
                     <?php if ($everyApp): ?>
                         <td class="data-table__fit data-table__main"><?= TagRemoteName::html($row->remoteName) ?></td>
-                        <td class="data-table__fit" data-label="App"><span class="ttag-app-link"><?= ServiceMark::html($row->connectionType, 'sm') ?><?= ViewEscape::name($row->connectionName) ?></span></td>
+                        <td class="data-table__fit" data-label="Connection"><span class="ttag-app-link"><?= ServiceMark::html($row->connectionType, 'sm') ?><?= ViewEscape::name($row->connectionName) ?></span></td>
                     <?php else: ?>
                         <td class="data-table__fit data-table__main"><span class="ttag-app-link" data-tooltip="<?= ViewEscape::escape($row->connectionName) ?>"><?= ServiceMark::html($row->connectionType, 'sm') ?><?= TagRemoteName::html($row->remoteName) ?></span></td>
                     <?php endif; ?>

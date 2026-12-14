@@ -92,8 +92,8 @@ All notable changes to this project are documented here. The format follows
   title and up to 500 others, and the waiting changes follow.
 - **Settings — To review on the Tags page says which connection each new tag comes from.** With
   All chosen, two connections that offer a tag of one name, such as Jellyfin and Emby, showed two
-  rows that read the same, so you could not tell which one Import or Skip acted on. An App column
-  now names each row's connection.
+  rows that read the same, so you could not tell which one Import or Skip acted on. A Connection
+  column now names each row's connection.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
   title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
   listed the file's old record as skipped and the file again at the end of the list with its

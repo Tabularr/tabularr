@@ -9,6 +9,7 @@ use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -44,7 +45,7 @@ final class V324ArtistsTaggedAlbumByAlbum implements MigrationStep
             'idx_mediamanager_titles_artist' => CurrentSchema::MEDIAMANAGER_TITLES_ARTIST_INDEX,
         ] as $name => $sql) {
             if ($db->exec($sql) === false) {
-                return Result::databaseFailure('Could not create ' . $name . ': ' . $db->lastErrorMsg())
+                return Result::databaseFailure('Could not create ' . LogText::name($name) . ': ' . $db->lastErrorMsg())
                     ->withCategory(LogCategory::forClass(self::class));
             }
         }
