@@ -9,6 +9,7 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\Connection;
 use App\Connections\Tmdb\TmdbModule;
 use App\Connections\Tvdb\TvdbModule;
+use App\Core\Models\LogLevel;
 use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\PosterFetchLane;
 use App\Library\Artwork\ArtworkFrom;
@@ -195,6 +196,24 @@ final class TitleArtworkUrlsTest extends ArtworkTest
         $runs = $this->ffmpegRuns;
         self::assertCount(1, $runs);
         self::assertStringContainsString('02 - Two.flac', implode("\n", $runs));
+    }
+
+    /**
+     * MediaInfo records a cover for some MP3 files whose tags hold no picture, which ffmpeg then
+     * refuses. The album shows no cover, and nothing is logged above debug, because each warning would
+     * be an Events row every time the cover is asked about again.
+     */
+    public function testAnEmbeddedCoverFfmpegFindsNoPictureInIsNoFault(): void
+    {
+        $this->arrange('an album with only an embedded cover');
+        $this->embeddedCover = null;
+
+        self::assertSame(404, $this->answer('/media/1/artwork?type=poster&source=folder'));
+        self::assertCount(1, $this->ffmpegRuns);
+        $after = $this->urls->forTitle(1, [ArtworkKind::Poster]);
+        self::assertSame(['poster' => ''], $after->urls, 'Once the folder gave no picture, the page draws the empty frame.');
+        self::assertSame(['url' => '', 'held' => false], $this->urls->cardPosters([1])[1]);
+        self::assertSame([], [...$this->logger->messagesAt(LogLevel::Warning), ...$this->logger->messagesAt(LogLevel::Error)]);
     }
 
     /**

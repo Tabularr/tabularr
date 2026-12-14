@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
@@ -64,7 +65,10 @@ class FolderCoverReader
 
     /**
      * The picture embedded in a music file, which is its first video stream, copied out as it is
-     * stored.
+     * stored. A file whose MediaInfo records a cover that holds no picture, as some MP3 files' tags
+     * do, has no such stream, so ffmpeg refuses it and the album has no cover. That is no fault, and
+     * neither is a file ffmpeg cannot read, so neither is logged above debug, because a warning would
+     * become an Events row for every such album each time its cover is asked about again.
      */
     private function embedded(string $path): ?string
     {
@@ -80,7 +84,7 @@ class FolderCoverReader
             logDebug: false,
             timeoutSeconds: SettingsRegistry::ALBUM_COVER_READ_TIMEOUT_SECONDS,
             maxOutputBytes: SettingsRegistry::MEDIA_ARTWORK_FETCH_MAX_BYTES,
-        )->log($this->resultHandler, __METHOD__);
+        )->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
         if ($run->isFailureOrNoOp()) {
             return null;
         }

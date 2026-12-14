@@ -158,7 +158,8 @@ class TitleArtworkUrls
      * Each kind's address and source for one title. A kind the media managers and media servers may
      * hold, but which the cache records they answered none of, comes from a provider that holds it,
      * or else from the album's own folder, because the route would serve that image anyway, and the
-     * address then names the picture it shows.
+     * address then names the picture it shows. An album whose folder was asked and gave no picture
+     * gets no address, so the page draws the empty frame as for an album with no cover.
      *
      * @param list<ArtworkKind> $kinds
      */
@@ -172,6 +173,9 @@ class TitleArtworkUrls
             if ($source === ArtworkFrom::Sources && $facts !== null && ($facts->providerHolds($kind) || $facts->folderHolds($kind))
                 && $this->cache->sourcesHoldNone($id, $kind, $origin ??= $facts->origin())) {
                 $source = $facts->providerHolds($kind) ? ArtworkFrom::Provider : ArtworkFrom::Folder;
+            }
+            if ($source === ArtworkFrom::Folder && $facts !== null && $this->cache->folderHoldsNone($id, $facts->folderOrigin())) {
+                $source = ArtworkFrom::Nothing;
             }
             $urls[$kind->value] = match ($source) {
                 ArtworkFrom::Sources  => $this->urls->build($id, $kind->value),

@@ -94,6 +94,15 @@ final class CachedTitleArtwork implements NotificationPosters
     }
 
     /**
+     * Whether an album's own folder was asked and gave no picture, as when MediaInfo records a cover
+     * its file holds no picture of, as a miss the cache still records for the cover it has now.
+     */
+    public function folderHoldsNone(int $mediaTitleId, string $origin): bool
+    {
+        return $this->artworkCacheStore->holdsMiss(self::folderKey($mediaTitleId), '', $origin);
+    }
+
+    /**
      * Makes the pictures of the titles asked about at their next look, as a Get Latest of them does.
      *
      * @param list<int> $mediaTitleIds
