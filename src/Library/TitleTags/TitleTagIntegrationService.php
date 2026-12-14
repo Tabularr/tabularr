@@ -957,7 +957,7 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
                 AND NOT EXISTS (
                     SELECT 1 FROM tag_mapping_split_artists split
                      WHERE split.mapping_id = l.mapping_id AND split.artist_remote_id = s.artist_remote_id
-                       AND (split.from_lidarr = 0 OR EXISTS (
+                       AND (split.is_artist_tag = 0 OR EXISTS (
                             SELECT 1 FROM mediaserver_titles served
                              CROSS JOIN tag_mappings server ON server.connection_id = served.connection_id AND server.tag_id = l.tag_id
                              WHERE served.media_title_id = s.media_title_id AND " . ConnectionInUseSql::predicate('served.connection_id') . '
@@ -1063,7 +1063,7 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
      * album that carries it only through this Lidarr link, because that album keeps the tag through
      * Lidarr until the add reaches the server. A tag a person adds to an artist in Lidarr reaches
      * every album, the media servers' links send it on, and the artist is remembered once they hold
-     * it, with `from_lidarr` set, because this link had given the albums the tag. The albums of
+     * it, with `is_artist_tag` set, because this link had given the albums the tag. The albums of
      * such an artist that no media server link of the tag has keep the tag from Lidarr, and those
      * of an artist whose albums were tagged one by one here or in a media server do not.
      *
@@ -1110,7 +1110,7 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
 
         /* sql-identifier: the scope walk is one of two literals, and the media server link test is a literal built from the MediaServerService cases and HeldTagLink's test */
         return $this->runner->execute(
-            "INSERT OR IGNORE INTO tag_mapping_split_artists (mapping_id, artist_remote_id, from_lidarr, created_at)
+            "INSERT OR IGNORE INTO tag_mapping_split_artists (mapping_id, artist_remote_id, is_artist_tag, created_at)
              SELECT DISTINCT l.mapping_id, s.artist_remote_id,
                     EXISTS (
                         SELECT 1 FROM mediamanager_titles album

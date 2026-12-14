@@ -68,7 +68,7 @@ SQL));
 
         self::assertTrue($this->db->exec('DELETE FROM tag_mappings WHERE id = 5'));
 
-        self::assertSame('6:12:0', $this->db->querySingle("SELECT group_concat(mapping_id || ':' || artist_remote_id || ':' || from_lidarr) FROM tag_mapping_split_artists"));
+        self::assertSame('6:12:0', $this->db->querySingle("SELECT group_concat(mapping_id || ':' || artist_remote_id || ':' || is_artist_tag) FROM tag_mapping_split_artists"));
     }
 
     private function apply(): void
