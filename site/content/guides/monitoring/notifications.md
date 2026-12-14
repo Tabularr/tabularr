@@ -41,7 +41,7 @@ A target is a place Tabularr sends its events, such as a Discord channel or your
 | *Title Added* | A scan finds a new movie, series, or artist, up to 100 a scan, from a library's second scan on |
 | *Scan Finished* | A library scan completes |
 | *Health Alert* | {page:Settings.Status} lists a problem, once for each, within about a minute. A reminder, such as no password set, is never sent |
-| *Media Server Shows the Wrong Episode* | A media server has shown files as another episode or with no match for an hour, at the end of a scan or a sync, once for each file. With no media server connected, it says *Needs a media server* and cannot be checked |
+| *Media Server Shows the Wrong Episode* | A media server has shown files as another episode or with no match for an hour, at the end of a scan or a sync, once for each file. With no media server connected, it says “Needs a media server” and cannot be checked |
 | *Update Available* | *Check for Updates* finds a newer release |
 
 Each event carries one sentence, such as "'Convert to MP4' finished with 1 file failed; 4 of 5 files converted." Discord, ntfy, and Apprise show it under a title that names the event and what it is about, such as "Task Failed: Convert to MP4", followed by the event's facts:
