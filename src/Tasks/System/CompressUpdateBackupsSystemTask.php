@@ -63,7 +63,6 @@ final class CompressUpdateBackupsSystemTask implements ExecutableTask
         if ($compressed->isFailure()) {
             return $compressed;
         }
-        /** @var PreUpdateCompressionOutcome $outcome */
         $outcome = $compressed->getValue();
         $message = $this->sentence($outcome);
 
