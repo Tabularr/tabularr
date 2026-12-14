@@ -491,8 +491,8 @@ date leaves out the dates of a connection that is off too, and a trigger works i
 title the connection holds a row of when the connection is turned off, turned on, or deleted, which
 [DATABASE.md](DATABASE.md) describes under `V327TitleAddedDatesFromFiles`. A file's stored added
 date, the File Added field, leaves out a media server that is off as well, and its files are dated
-again in Rebuild Title Metadata after such a change, which DATABASE.md describes under
-`V330FileAddedDatesFromServersInUse`.
+again by the system task Rebuild File Added Dates after such a change, which DATABASE.md describes
+under `V330FileAddedDatesFromServersInUse`.
 
 A read of a connection's own rows passes `everyConnection` to a winning row builder, as the Sources tab
 and the Overview in the Media Table do, so they show what a connection that is off holds and say that

@@ -34,8 +34,7 @@ use App\Core\Utils\RowCast;
  * latest change. Until the run passes a file, the file keeps the date it had, while its title's
  * date is already right.
  *
- * Rebuild Title Metadata runs it before it merges, see
- * {@see \App\Tasks\System\RebuildTitleMetadataSystemTask}.
+ * Rebuild File Added Dates runs it, see {@see \App\Tasks\System\RebuildFileAddedDatesSystemTask}.
  */
 class FileAddedDatesOwed
 {
@@ -77,7 +76,7 @@ class FileAddedDatesOwed
      * line with the count when any connection owed them. It stops at the first failure, or when
      * `$onBatch` returns false, and leaves the place it reached for the next run.
      *
-     * @param (callable(int): bool)|null $onBatch Called after each batch with the files dated again so far. False stops.
+     * @param (callable(int, float): bool)|null $onBatch Called after each batch with the files whose date changed so far and the share of the owed connections' files passed, from 0 to 1. False stops.
      * @return Result<int> The files whose date changed.
      */
     public function repay(?callable $onBatch = null): Result
@@ -87,7 +86,12 @@ class FileAddedDatesOwed
         if ($lastFile->isFailure()) {
             return $lastFile;
         }
+        $owedAtStart = $this->runner->fetchScalarInt('SELECT COUNT(*) FROM connection_owed_file_dates', [], 'the connections that owe file dates', LogCategory::forClass(self::class));
+        if ($owedAtStart->isFailure()) {
+            return $owedAtStart;
+        }
         $changed = 0;
+        $settled = 0;
         $connections = [];
         while (true) {
             $batch = null;
@@ -105,7 +109,9 @@ class FileAddedDatesOwed
             }
             $connections[$batch['connection']] = true;
             $changed += $batch['changed'];
-            if ($onBatch !== null && !$onBatch($changed)) {
+            $settled += $batch['settled'] ? 1 : 0;
+            $passed = $batch['settled'] ? 0.0 : min(1.0, $batch['to'] / max(1, $lastFile->getValue()));
+            if ($onBatch !== null && !$onBatch($changed, min(1.0, ($settled + $passed) / max(1, $owedAtStart->getValue(), count($connections))))) {
                 break;
             }
         }
@@ -125,7 +131,7 @@ class FileAddedDatesOwed
      * Dates again one range of one owed connection's files and moves its place on, or settles it
      * once the range passes `$lastFile`. Runs inside the batch's transaction.
      *
-     * @return array{connection: int|null, changed: int}|null Null when a statement failed.
+     * @return array{connection: int|null, changed: int, to: int, settled: bool}|null Null when a statement failed.
      */
     private function batch(int $lastFile): ?array
     {
@@ -140,7 +146,7 @@ class FileAddedDatesOwed
         }
         $row = $owed->getValue();
         if ($row === null) {
-            return ['connection' => null, 'changed' => 0];
+            return ['connection' => null, 'changed' => 0, 'to' => 0, 'settled' => false];
         }
         $connection = RowCast::int($row['connection_id'] ?? null);
         $from = RowCast::int($row['after_file_id'] ?? null) + 1;
@@ -185,6 +191,6 @@ class FileAddedDatesOwed
             return null;
         }
 
-        return ['connection' => $connection, 'changed' => $dated->getValue() + $undated->getValue()];
+        return ['connection' => $connection, 'changed' => $dated->getValue() + $undated->getValue(), 'to' => $to, 'settled' => $to >= $lastFile];
     }
 }

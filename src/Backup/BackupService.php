@@ -1717,11 +1717,11 @@ class BackupService
         // As a settings page save does, each connection the restore made serve a library
         // starts it unfilled, and one that serves its first library queues its Update. The sync
         // turned on or off each connection the restored table held otherwise than config.json, and
-        // the titles it left waiting are merged either way.
+        // the files it left waiting are dated and the titles merged either way.
         if ($bringsSettings) {
             $this->connectionServing->afterSave($servingBefore);
         } else {
-            $this->connectionServing->mergeTitlesWaiting();
+            $this->connectionServing->queueConnectionUseRuns();
         }
         $configSummary = $configApplied->isSuccess()
             ? $configApplied->getValue()

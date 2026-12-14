@@ -104,11 +104,11 @@ class PendingConfigRestore
             $servingBefore = $parkedServing[0] ? $parkedServing[1] : $this->connectionServing->beforeSave();
         }
         $applied = $this->configRestoreSection->apply($snapshot, $notes);
-        // The titles of each connection the sync turned on or off are merged either way.
+        // The files of each connection the sync turned on or off are dated and its titles merged either way.
         if ($brings) {
             $this->connectionServing->afterSave($servingBefore);
         } else {
-            $this->connectionServing->mergeTitlesWaiting();
+            $this->connectionServing->queueConnectionUseRuns();
         }
         foreach ($notes as $note) {
             $this->logger->warning($note, LogCategory::forClass(self::class));

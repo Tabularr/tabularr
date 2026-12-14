@@ -126,6 +126,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Read Missing MediaInfo'                       => Schedulable::Yes,
         'Read New Subtitles'                           => Schedulable::StartedByTabularr,
         'Rebuild Episode Matches'                      => Schedulable::StartedByTabularr,
+        'Rebuild File Added Dates'                     => Schedulable::StartedByTabularr,
         'Rebuild Frame Count Metadata'                 => Schedulable::Yes,
         'Rebuild Music Credits'                        => Schedulable::RepairAfterAChange,
         'Rebuild Title Metadata'                       => Schedulable::RepairAfterAChange,
