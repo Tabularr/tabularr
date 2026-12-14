@@ -9,13 +9,13 @@ use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\Cast;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MetadataProvider\Support\ShownTitleIdentity;
+use App\Web\Config\GeneralSearchTypeCatalog;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\MediaTableSearchCandidates;
 use App\Web\Query\MediaTableSearchCondition;
 use App\Web\Query\SearchQueryParser;
 use App\Web\Query\TitleColumnValues;
-use App\Web\Config\GeneralSearchTypeCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Web\SearchDatabaseTest;
 
