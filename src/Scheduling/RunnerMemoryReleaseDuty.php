@@ -24,9 +24,10 @@ use Override;
  * idle window, and whenever a person presses Release Cached Memory.
  *
  * {@see IdleMemoryReleaser} reaches the web workers only, and the runner is a process of its
- * own. It keeps the SQLite pages its duties read and the PHP heap they grew until it recycles at
- * its memory cap or after a day, which on a large library held about twice its usual memory
- * while it had nothing to do.
+ * own, which keeps the SQLite pages its duties read until it recycles at its memory cap or after
+ * a day. This gives back those pages and what the allocator trim reaches, about 10 MB on a large
+ * library, and the runner's next passes read most of it back. The PHP heap its code holds stays
+ * until a recycle, so this is not what made an idle runner hold about twice its usual memory.
  *
  * The runner is idle while no job runs or waits in the queue, which covers every library scan,
  * and no duty that works inside the runner has work in hand, which each such duty answers
