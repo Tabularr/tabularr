@@ -70,6 +70,29 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
     #[Override]
     public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result
     {
+        $read = $this->readBackTags($target, [$tag], $items);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $holds = $read->getValue()[$tag->key] ?? [];
+
+        return Result::successWithArray($holds, sprintf('%s item(s) read back.', CountFormatter::format(count($holds))), LogLevel::Debug);
+    }
+
+    /**
+     * Reads the label catalog once, then for each tag one label query for each library section and
+     * type the items are in. A tag is found in the catalog by its name, or by the label's number
+     * when no label has that name, which is how a link made before the catalog listed its label
+     * can be keyed. A section whose query fails is left out of that tag's answer, and only when
+     * no query of any tag answered is the read a failure.
+     *
+     * @param list<RemoteTagIdentity> $tags
+     * @param list<RemoteTagItem> $items
+     * @return Result<array<string, array<array-key, bool>>>
+     */
+    #[Override]
+    public function readBackTags(RemoteTagConnection $target, array $tags, array $items): Result
+    {
         if ($target->baseUrl === '' || $target->credential === '') {
             return Result::commandFailure('No usable address or token for ' . LogText::name($target->name) . '.')
                 ->withCategory(LogCategory::forClass(self::class));
@@ -78,14 +101,38 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
         if ($catalog->isFailure()) {
             return $catalog;
         }
-        $labelKey = null;
+        $byName = [];
+        $byNumber = [];
         foreach ($catalog->getValue() as $label) {
-            if (UnicodeLower::lower($label['title']) === UnicodeLower::lower($tag->key)) {
-                $labelKey = $label['key'];
-                break;
-            }
+            $byName[UnicodeLower::lower($label['title'])] ??= $label['key'];
+            $byNumber[$label['key']] = $label['key'];
         }
 
+        $out = [];
+        $answered = false;
+        $errors = [];
+        foreach ($tags as $tag) {
+            $labelKey = $byName[UnicodeLower::lower($tag->key)] ?? $byNumber[$tag->key] ?? null;
+            $read = $this->readOneLabel($target, $labelKey, $items);
+            $out[$tag->key] = $read['holds'];
+            $answered = $answered || $read['answered'];
+            array_push($errors, ...$read['errors']);
+        }
+        if (!$answered && $errors !== []) {
+            return Result::runtimeFailure(implode(' ', array_unique($errors)), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray($out, sprintf('%s label(s) read back.', CountFormatter::format(count($out))), LogLevel::Debug);
+    }
+
+    /**
+     * Which items hold one label, by one label query for each section and type the items are in.
+     *
+     * @param list<RemoteTagItem> $items
+     * @return array{holds: array<array-key, bool>, answered: bool, errors: list<string>}
+     */
+    private function readOneLabel(RemoteTagConnection $target, ?string $labelKey, array $items): array
+    {
         $groups = [];
         foreach ($items as $item) {
             $type = self::sectionType($item->libraryType);
@@ -101,12 +148,14 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
 
         $holds = [];
         $errors = [];
+        $answered = false;
         foreach ($groups as $group) {
             $keys = $group['keys'];
             if ($labelKey === null) {
                 foreach ($keys as $key) {
                     $holds[$key] = false;
                 }
+                $answered = true;
                 continue;
             }
             $listed = $this->plexApiClient->getSectionKeysWithLabel($target->baseUrl, $target->credential, Cast::toString($group['section']), Cast::toInt($group['type']), $labelKey);
@@ -114,16 +163,14 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
                 $errors[] = $listed->getMessage();
                 continue;
             }
+            $answered = true;
             $holding = array_flip($listed->getValue());
             foreach ($keys as $key) {
                 $holds[$key] = isset($holding[$key]);
             }
         }
-        if ($holds === [] && $errors !== []) {
-            return Result::runtimeFailure(implode(' ', $errors), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
-        }
 
-        return Result::successWithArray($holds, sprintf('%s item(s) read back.', CountFormatter::format(count($holds))), LogLevel::Debug);
+        return ['holds' => $holds, 'answered' => $answered, 'errors' => $errors];
     }
 
     /** @return Result<RemoteTagIdentity> */

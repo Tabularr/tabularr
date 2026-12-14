@@ -293,4 +293,27 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
 
         return Result::successWithArray($out);
     }
+
+    /**
+     * Each tag read back by {@see readBack()}, so every tag's read is recorded and a read-back
+     * that fails fails them all.
+     *
+     * @param list<RemoteTagIdentity> $tags
+     * @param list<\App\Library\TitleTags\Remote\RemoteTagItem> $items
+     * @return Result<array<string, array<array-key, bool>>>
+     */
+    #[Override]
+    public function readBackTags(RemoteTagConnection $target, array $tags, array $items): Result
+    {
+        $out = [];
+        foreach ($tags as $tag) {
+            $read = $this->readBack($target, $tag, $items);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $out[$tag->key] = $read->getValue();
+        }
+
+        return Result::successWithArray($out);
+    }
 }

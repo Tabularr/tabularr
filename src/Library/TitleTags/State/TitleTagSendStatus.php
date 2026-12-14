@@ -147,45 +147,6 @@ final class TitleTagSendStatus
     }
 
     /**
-     * What each link of one connection holds and owes, for the tag editor's count line: the
-     * titles it confirmed holding the tag on, and the sends that wait or were sent and are not
-     * confirmed, keyed by link.
-     *
-     * @param list<int> $mappingIds
-     * @return Result<array<int, array{holds: int, waits: int, refused: int}>>
-     */
-    public function countsByMapping(array $mappingIds): Result
-    {
-        if ($mappingIds === []) {
-            return Result::successWithArray([]);
-        }
-        $fetched = $this->runner->fetchAll(
-            "SELECT mapping_id,
-                    SUM(CASE WHEN confirmed IN (1, 2) THEN 1 ELSE 0 END) AS holds,
-                    SUM(CASE WHEN send_state IN ('waiting', 'sent') THEN 1 ELSE 0 END) AS waits,
-                    SUM(CASE WHEN send_state IN ('refused', 'copy') THEN 1 ELSE 0 END) AS refused
-               FROM tag_mapping_titles WHERE mapping_id IN (SELECT value FROM json_each(:ids))
-              GROUP BY mapping_id",
-            [':ids' => [Json::encodeValue(array_values($mappingIds)) ?? '[]', SQLITE3_TEXT]],
-            'counts by link',
-            LogCategory::forClass(self::class),
-        );
-        if ($fetched->isFailure()) {
-            return $fetched;
-        }
-        $out = [];
-        foreach ($fetched->getValue() as $row) {
-            $out[RowCast::int($row['mapping_id'] ?? null)] = [
-                'holds' => RowCast::int($row['holds'] ?? null),
-                'waits' => RowCast::int($row['waits'] ?? null),
-                'refused' => RowCast::int($row['refused'] ?? null),
-            ];
-        }
-
-        return Result::successWithArray($out);
-    }
-
-    /**
      * How many titles Keep New Name would add to the app tag a held link's number names now: the
      * titles the tag is on for here that the link reaches and that it did not confirm holding the
      * tag on any item, as the comparison would owe once the link is kept. A link that is off or

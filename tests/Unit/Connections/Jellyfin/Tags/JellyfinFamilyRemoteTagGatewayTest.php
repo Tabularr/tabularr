@@ -98,6 +98,25 @@ final class JellyfinFamilyRemoteTagGatewayTest extends TestCase
         self::assertTrue((new JellyfinFamilyRemoteTagGateway($failing))->readBack(self::target('emby'), new RemoteTagIdentity('Road Trip', 'Road Trip'), $items)->isFailure());
     }
 
+    /** A read-back of several tags reads each item once and answers every tag from what it holds. */
+    public function testAReadBackOfSeveralTagsReadsEachItemOnce(): void
+    {
+        $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getAdministratorUserId')->willReturn(Result::successWithString('u1'));
+        $asked = [];
+        $api->method('getItemsByIds')->willReturnCallback(static function (string $b, string $t, array $ids) use (&$asked): Result {
+            $asked[] = $ids;
+
+            return Result::successWithArray([['Id' => 'a', 'Tags' => ['Road Trip', 'Kids']], ['Id' => 'b', 'Tags' => ['kids']]]);
+        });
+        $items = [new RemoteTagItem(1, 'a', 'lib', 'movie'), new RemoteTagItem(2, 'b', 'lib', 'movie')];
+
+        $holds = (new JellyfinFamilyRemoteTagGateway($api))->readBackTags(self::target('emby'), [new RemoteTagIdentity('Road Trip', 'Road Trip'), new RemoteTagIdentity('Kids', 'Kids')], $items);
+
+        self::assertSame(['Road Trip' => ['a' => true, 'b' => false], 'Kids' => ['a' => true, 'b' => true]], $holds->getValue());
+        self::assertSame([['a', 'b']], $asked);
+    }
+
     public function testATagIsNotResolvedWhenTheCatalogCannotBeRead(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);

@@ -360,6 +360,95 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         self::assertSame(0, self::assertSucceeded($sender->readUnreadServers()), 'nothing is left unread');
     }
 
+    /**
+     * The first read asks each linked tag once for each library section, however many titles the
+     * section holds, because reading every link once for each batch of titles made the first
+     * Sync Title Tags after the update take hours on a library of tens of thousands of titles.
+     */
+    public function testTheFirstReadAsksEachLinkOnceForEachLibrarySection(): void
+    {
+        $this->plexWithUnreadTitles(['1' => range(100, 399), '2' => range(400, 699)]);
+        $this->exec("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at) VALUES (4, 'bidirectional', 2, 'Teens', 'Teens', 2, '2026-01-01', '2026-01-01')");
+        $this->gateway->readBackHolds = array_fill_keys(array_map(static fn(int $id): string => 'rk-' . $id, range(100, 699)), false);
+        $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
+
+        self::assertSame(600, self::assertSucceeded($sender->readUnreadServers()));
+
+        self::assertSame([300, 300, 300, 300], array_map(count(...), $this->gateway->readBacks), 'two links, two sections, one read each');
+        self::assertSame([['n' => 0]], $this->rows('SELECT COUNT(*) AS n FROM tag_connection_items WHERE connection_id = 2 AND tags_read_at IS NULL'));
+    }
+
+    /**
+     * The first read stops between library sections when Sync Title Tags is stopped or reaches its
+     * time limit, keeps the sections it read, and the next run reads the rest.
+     */
+    public function testTheFirstReadStopsBetweenSectionsAndTheNextRunReadsTheRest(): void
+    {
+        $this->plexWithUnreadTitles(['1' => [100, 101], '2' => [200, 201]]);
+        $this->gateway->readBackHolds = ['rk-100' => false, 'rk-101' => false, 'rk-200' => false, 'rk-201' => false];
+        $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
+
+        // Asked once for the connection and once before each section: the second section is not read.
+        $asked = 0;
+        self::assertSame(2, self::assertSucceeded($sender->readUnreadServers(null, static function () use (&$asked): bool {
+            return $asked++ < 2;
+        })));
+        self::assertSame(
+            [['media_title_id' => 200], ['media_title_id' => 201]],
+            $this->rows('SELECT media_title_id FROM tag_connection_items WHERE connection_id = 2 AND tags_read_at IS NULL ORDER BY media_title_id'),
+        );
+
+        self::assertSame(2, self::assertSucceeded($sender->readUnreadServers()));
+        self::assertSame([['n' => 0]], $this->rows('SELECT COUNT(*) AS n FROM tag_connection_items WHERE connection_id = 2 AND tags_read_at IS NULL'));
+    }
+
+    /**
+     * A Plex link keyed by the number of a label in the server's catalog reads, sends, and writes
+     * the label's name, because Plex takes the text it is sent as the label: a link keyed by 77
+     * would otherwise give every title a new label called 77.
+     */
+    public function testAPlexLinkKeyedByALabelNumberSendsAndReadsTheLabelsName(): void
+    {
+        $this->plexWithUnreadTitles(['1' => [100]]);
+        $this->exec("UPDATE tag_mappings SET remote_key = '77' WHERE id = 3");
+        $this->exec("INSERT INTO mediaserver_labels (connection_id, service, remote_tag_id, name) VALUES (2, 'plex', '77', 'Kids')");
+        $this->gateway->readBackHolds = ['rk-100' => true];
+        $sender = $this->stackWith(StubConnectionRegistry::withTypes('sonarr', 'plex'))->sender;
+
+        self::assertSame(1, self::assertSucceeded($sender->readUnreadServers()));
+        self::assertSame([['labels_json' => '["Kids"]']], $this->rows("SELECT labels_json FROM mediaserver_titles WHERE remote_id = 'rk-100'"), 'the satellite holds the label as Plex names it');
+
+        $this->exec("UPDATE tag_mapping_titles SET send_operation = 'remove', send_state = 'waiting', available_at = '2000-01-01' WHERE mapping_id = 3 AND media_title_id = 100");
+        $this->gateway->ensured = [];
+        self::assertSucceeded($sender->drainAll());
+        self::assertSame([['Kids', 'Kids']], array_values(array_filter($this->gateway->ensured, static fn(array $call): bool => $call[0] !== '1' && $call[0] !== '2')));
+        self::assertSame(['remove', 'Kids'], [$this->gateway->applied[array_key_last($this->gateway->applied)]['operation'], $this->gateway->applied[array_key_last($this->gateway->applied)]['tag']]);
+    }
+
+    /**
+     * A Plex connection with link 3 for tag 1 keyed by the label Kids, and one unread item for each
+     * title named, in the library section it is listed under.
+     *
+     * @param array<string, list<int>> $titlesBySection
+     */
+    private function plexWithUnreadTitles(array $titlesBySection): void
+    {
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (2, 'plex', 'Plex', 'plex')");
+        $this->exec("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at) VALUES (3, 'bidirectional', 2, 'Kids', 'Kids', 1, '2026-01-01', '2026-01-01')");
+        foreach ($titlesBySection as $section => $titleIds) {
+            foreach ($titleIds as $id) {
+                $this->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
+                    VALUES ({$id}, 'Title {$id}', 'title {$id}', '/media/{$id}', 'movie', '2026-01-01', '2026-01-01')");
+                $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, remote_library_id, library_type, labels_json, created_at, updated_at)
+                    VALUES ({$id}, 2, 'plex', 'rk-{$id}', '{$section}', 'movie', '[]', '2026-01-01', '2026-01-01')");
+                $this->exec("INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at) VALUES (2, {$id}, 'rk-{$id}', NULL)");
+            }
+        }
+        $this->gateway->holdsByItem = null;
+        $this->gateway->confirms = false;
+        $this->gateway->readBacks = [];
+    }
+
     /** The drain's closing sentence counts what it sent, what waits after a failure, and what a held link keeps. */
     public function testTheDrainSentenceCountsEachKind(): void
     {

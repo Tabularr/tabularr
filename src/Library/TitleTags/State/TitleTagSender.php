@@ -35,6 +35,7 @@ use App\Library\TitleTags\Remote\RemoteTagIdentity;
 use App\Library\TitleTags\Remote\RemoteTagItem;
 use App\Library\TitleTags\Remote\RemoteTagOperation;
 use App\Library\TitleTags\Remote\ServarrTagKey;
+use App\Library\TitleTags\Remote\TitleTagRemoteMatchesFactory;
 use App\Library\TitleTags\Remote\TitleTagSatelliteMirror;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaServer\MediaServerPause;
@@ -223,7 +224,11 @@ final class TitleTagSender
             foreach ($items->getValue() as $item) {
                 $byTitle[$item->mediaTitleId][] = $item;
             }
-            $tag = new RemoteTagIdentity(RowCast::string($mapping['remote_key'] ?? null), RowCast::string($mapping['remote_key'] ?? null));
+            $label = $this->linkLabel($target->connectionId, $target->type, RowCast::string($mapping['remote_key'] ?? null));
+            if ($label->isFailure()) {
+                continue;
+            }
+            $tag = new RemoteTagIdentity($label->getValue(), $label->getValue());
             $this->confirmByReadBack($gateway, $target, $tag, $mappingId, $byTitle, array_keys($titles));
             $settled += count($titles);
         }
@@ -245,10 +250,15 @@ final class TitleTagSender
      * connection any of whose links could not be read is left for the next run, and a title an
      * answer left out stays unread.
      *
+     * The read goes one library section at a time and records each section's titles as soon as
+     * every link of them is read, so a run that is stopped, or that reaches its time limit, keeps
+     * what it read, and the next run reads the rest. `$keepGoing` is asked before each section.
+     *
      * @param list<int>|null $connectionIds
+     * @param (callable(): bool)|null $keepGoing
      * @return Result<int> the titles read
      */
-    public function readUnreadServers(?array $connectionIds = null): Result
+    public function readUnreadServers(?array $connectionIds = null, ?callable $keepGoing = null): Result
     {
         $category = LogCategory::forClass(self::class);
         /* sql-identifier: ConnectionInUseSql builds the test from a literal column */
@@ -278,7 +288,10 @@ final class TitleTagSender
 
         $read = 0;
         foreach ($byConnection as $connectionId => $titleIds) {
-            $done = $this->readUnreadTitles($connectionId, $titleIds);
+            if ($keepGoing !== null && !$keepGoing()) {
+                break;
+            }
+            $done = $this->readUnreadTitles($connectionId, $titleIds, $keepGoing);
             if ($done->isFailure()) {
                 $this->logger->info(sprintf('The first read of connection %d since the update waits for the next sync: %s', $connectionId, $done->getMessage()), $category);
                 continue;
@@ -290,13 +303,17 @@ final class TitleTagSender
     }
 
     /**
-     * Reads every linked tag of one media server on the titles named, writes it into the
-     * satellite, and records it as a fresh read of the titles every answer covered.
+     * Reads every linked tag of one media server on the titles named, one library section at a
+     * time: one read of all the links for each section, written into the satellite, and a fresh
+     * read recorded for the titles each of whose items every link's answer covered. A section
+     * whose read fails ends the connection's read for this run, and what earlier sections read
+     * stays recorded.
      *
      * @param list<int> $titleIds
+     * @param (callable(): bool)|null $keepGoing
      * @return Result<int> the titles read
      */
-    private function readUnreadTitles(int $connectionId, array $titleIds): Result
+    private function readUnreadTitles(int $connectionId, array $titleIds, ?callable $keepGoing): Result
     {
         $target = $this->connections->forMapping($connectionId);
         if ($target === null) {
@@ -322,40 +339,92 @@ final class TitleTagSender
         if ($links->isFailure()) {
             return $links;
         }
-        $read = 0;
+        $tags = [];
+        foreach ($links->getValue() as $link) {
+            $label = $this->linkLabel($connectionId, $target->type, RowCast::string($link['remote_key'] ?? null));
+            if ($label->isFailure()) {
+                return $label;
+            }
+            $tags[$label->getValue()] = new RemoteTagIdentity($label->getValue(), $label->getValue());
+        }
+
+        $sections = [];
+        $itemsOfTitle = [];
         foreach (array_chunk($titleIds, SettingsRegistry::TITLE_TAG_PUSH_CHUNK_SIZE) as $chunk) {
             $items = $this->mirror->itemsFor($connectionId, false, $chunk);
             if ($items->isFailure()) {
                 return $items;
             }
-            $answered = array_fill_keys($chunk, true);
-            foreach ($links->getValue() as $link) {
-                $key = RowCast::string($link['remote_key'] ?? null);
-                $holds = $gateway->readBack($target, new RemoteTagIdentity($key, $key), $items->getValue());
-                if ($holds->isFailure()) {
-                    return $holds;
-                }
-                /** @var array<array-key, bool> $held */
-                $held = $holds->getValue();
-                $written = $this->mediaWriteTransaction->run(fn(): Result => $this->mirror->writeReadBackLabel($connectionId, $key, $held))
-                    ?? Result::databaseFailure('The read could not be written into the satellite.');
-                if ($written->isFailure()) {
-                    return $written;
-                }
-                foreach ($items->getValue() as $item) {
-                    if (!array_key_exists($item->remoteId, $held)) {
-                        unset($answered[$item->mediaTitleId]);
-                    }
-                }
+            foreach ($items->getValue() as $item) {
+                $sections[$item->libraryId . '|' . $item->libraryType][] = $item;
+                $itemsOfTitle[$item->mediaTitleId] = ($itemsOfTitle[$item->mediaTitleId] ?? 0) + 1;
             }
-            $recorded = $this->reads->record($connectionId, array_keys($answered), true);
+        }
+        // A title with no item there has nothing to read, so it is read at once.
+        $read = 0;
+        $noItem = array_values(array_diff($titleIds, array_keys($itemsOfTitle)));
+        if ($noItem !== []) {
+            $recorded = $this->reads->record($connectionId, $noItem, true);
             if ($recorded->isFailure()) {
                 return $recorded;
             }
-            $read += count($answered);
+            $read += count($noItem);
+        }
+
+        $answeredItems = [];
+        foreach ($sections as $items) {
+            if ($keepGoing !== null && !$keepGoing()) {
+                break;
+            }
+            $holds = $gateway->readBackTags($target, array_values($tags), $items);
+            if ($holds->isFailure()) {
+                return $holds;
+            }
+            /** @var array<array-key, array<array-key, bool>> $byLabel */
+            $byLabel = $holds->getValue();
+            $written = $this->mediaWriteTransaction->run(fn(): Result => $this->mirror->writeReadBackLabels($connectionId, $byLabel))
+                ?? Result::databaseFailure('The read could not be written into the satellite.');
+            if ($written->isFailure()) {
+                return $written;
+            }
+            $complete = [];
+            foreach ($items as $item) {
+                foreach (array_keys($tags) as $label) {
+                    if (!array_key_exists($item->remoteId, $byLabel[$label] ?? [])) {
+                        continue 2;
+                    }
+                }
+                $answeredItems[$item->mediaTitleId] = ($answeredItems[$item->mediaTitleId] ?? 0) + 1;
+                if ($answeredItems[$item->mediaTitleId] === $itemsOfTitle[$item->mediaTitleId]) {
+                    $complete[] = $item->mediaTitleId;
+                }
+            }
+            if ($complete !== []) {
+                $recorded = $this->reads->record($connectionId, $complete, true);
+                if ($recorded->isFailure()) {
+                    return $recorded;
+                }
+                $read += count($complete);
+            }
         }
 
         return Result::successWithInt($read);
+    }
+
+    /**
+     * The key a link's sends and reads name its tag by: a media server's label as its catalog
+     * spells it, which for a link keyed by a label's number is the label's name, and a Sonarr,
+     * Radarr, or Lidarr link's own key.
+     *
+     * @return Result<string>
+     */
+    private function linkLabel(int $connectionId, string $provider, string $remoteKey): Result
+    {
+        if (ConnectionRole::forType($provider) !== ConnectionRole::MediaServer) {
+            return Result::successWithString($remoteKey);
+        }
+
+        return TitleTagRemoteMatchesFactory::create($this->runner)->serverLabel($connectionId, $remoteKey);
     }
 
     /**
@@ -450,7 +519,13 @@ final class TitleTagSender
         }
 
         $isMediaManager = ConnectionRole::forType($provider) === ConnectionRole::MediaManager;
-        $remoteKey = RowCast::string($mapping['remote_key'] ?? null);
+        $remoteKey = $this->linkLabel($target->connectionId, $provider, RowCast::string($mapping['remote_key'] ?? null));
+        if ($remoteKey->isFailure()) {
+            $this->sends->markFailed(array_values($rows), ReaderMessage::of($remoteKey))->log($this->resultHandler, __METHOD__);
+
+            return ['sent' => 0, 'failed' => count($rows), 'held' => 0];
+        }
+        $remoteKey = $remoteKey->getValue();
         $proposedName = $isMediaManager ? ServarrTagKey::nameOf($remoteKey) : null;
         $identity = $gateway->ensureRemoteTag(
             $target,

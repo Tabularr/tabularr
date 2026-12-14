@@ -96,6 +96,17 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
         return Result::invalidArgumentFailure('The answer to the write confirms it, so nothing is read back.', LogLevel::Debug);
     }
 
+    /**
+     * @param list<RemoteTagIdentity> $tags
+     * @param list<RemoteTagItem> $items
+     * @return Result<array<string, array<array-key, bool>>>
+     */
+    #[Override]
+    public function readBackTags(RemoteTagConnection $target, array $tags, array $items): Result
+    {
+        return Result::invalidArgumentFailure('The answer to the write confirms it, so nothing is read back.', LogLevel::Debug);
+    }
+
     #[Override]
     public function membershipComesFromLibrarySync(): bool
     {

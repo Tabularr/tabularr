@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace App\Library\TitleTags\Remote;
 
 use App\Core\Database\MainDatabase;
-use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
-use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -136,44 +134,96 @@ final class TitleTagSatelliteMirror
      */
     public function writeReadBackLabel(int $connectionId, string $label, array $holds): Result
     {
-        if ($holds === [] || trim($label) === '') {
-            return Result::successWithInt(0, 'Nothing read back.', LogLevel::Debug);
-        }
-        $values = TitleTagRemoteMatchesFactory::create($this->runner)->values($connectionId, true, $label);
-        if ($values->isFailure()) {
-            return $values;
-        }
-        $changed = 0;
-        foreach ([true, false] as $held) {
-            $ids = array_keys(array_filter($holds, static fn(bool $holds): bool => $holds === $held));
-            if ($ids === []) {
+        return $this->writeReadBackLabels($connectionId, [$label => $holds]);
+    }
+
+    /**
+     * Writes what a read-back of several labels said each item holds into the satellite, reading
+     * each item's labels once and writing only the items whose labels change. For each label an
+     * item holds, every spelling of it the item carries stays and the label is added when it
+     * carries none, spelled as the server's catalog spells it, which for a link keyed by a label's
+     * number is the label's name. For each label an item lacks, every spelling of it goes.
+     *
+     * @param array<array-key, array<array-key, bool>> $holdsByLabel each link key, then each remote
+     *        item id to whether it holds that label, an id an integer key when it is digits alone
+     * @return Result<int> rows changed
+     */
+    public function writeReadBackLabels(int $connectionId, array $holdsByLabel): Result
+    {
+        $matches = TitleTagRemoteMatchesFactory::create($this->runner);
+        $labels = [];
+        $ids = [];
+        foreach ($holdsByLabel as $key => $holds) {
+            $key = (string) $key;
+            if ($holds === [] || trim($key) === '') {
                 continue;
             }
-            $match = SqlFragment::inList('CAST(je.value AS TEXT)', $values->getValue(), new SqlPlaceholderAllocator());
-            $kept = "SELECT je.value AS v FROM json_each(COALESCE(mediaserver_titles.labels_json, '[]')) je WHERE NOT ({$match->sql})";
-            $expression = $held
-                ? "(SELECT json_group_array(v) FROM ({$kept} UNION ALL SELECT :label))"
-                : "(SELECT json_group_array(v) FROM ({$kept}))";
-            $test = $held
-                ? "NOT EXISTS (SELECT 1 FROM json_each(COALESCE(mediaserver_titles.labels_json, '[]')) je WHERE {$match->sql})"
-                : "EXISTS (SELECT 1 FROM json_each(COALESCE(mediaserver_titles.labels_json, '[]')) je WHERE {$match->sql})";
-            /* sql-identifier: the expression and the test are literals of this method over SqlFragment's bound placeholders */
+            $values = $matches->values($connectionId, true, $key);
+            if ($values->isFailure()) {
+                return $values;
+            }
+            $written = $matches->serverLabel($connectionId, $key);
+            if ($written->isFailure()) {
+                return $written;
+            }
+            $labels[$key] = ['spellings' => array_fill_keys($values->getValue(), true), 'label' => $written->getValue(), 'holds' => $holds];
+            foreach (array_keys($holds) as $id) {
+                $ids[(string) $id] = true;
+            }
+        }
+        if ($ids === []) {
+            return Result::successWithInt(0, 'Nothing read back.', LogLevel::Debug);
+        }
+        $rows = $this->runner->fetchAll(
+            "SELECT id, remote_id, COALESCE(labels_json, '[]') AS labels_json FROM mediaserver_titles
+              WHERE connection_id = :connection_id AND remote_id IN (SELECT value FROM json_each(:ids))",
+            [
+                ':connection_id' => [$connectionId, SQLITE3_INTEGER],
+                ':ids' => [Json::encodeValue(array_map('strval', array_keys($ids))) ?? '[]', SQLITE3_TEXT],
+            ],
+            'labels to read back',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $now = DbClock::now();
+        $changed = 0;
+        foreach ($rows->getValue() as $row) {
+            $remoteId = RowCast::string($row['remote_id'] ?? null);
+            $decoded = json_decode(RowCast::string($row['labels_json'] ?? null), true);
+            $current = is_array($decoded) ? array_values(array_map(static fn(mixed $value): string => is_scalar($value) ? (string) $value : '', $decoded)) : [];
+            $next = $current;
+            foreach ($labels as $label) {
+                if (!array_key_exists($remoteId, $label['holds'])) {
+                    continue;
+                }
+                $carried = array_values(array_filter($next, static fn(string $value): bool => isset($label['spellings'][$value])));
+                if ($label['holds'][$remoteId]) {
+                    if ($carried === []) {
+                        $next[] = $label['label'];
+                    }
+                } elseif ($carried !== []) {
+                    $next = array_values(array_filter($next, static fn(string $value): bool => !isset($label['spellings'][$value])));
+                }
+            }
+            if ($next === $current) {
+                continue;
+            }
             $written = $this->runner->execute(
-                "UPDATE mediaserver_titles SET labels_json = {$expression}, updated_at = :now
-                  WHERE connection_id = :connection_id AND remote_id IN (SELECT value FROM json_each(:ids)) AND {$test}",
+                'UPDATE mediaserver_titles SET labels_json = :labels, updated_at = :now WHERE id = :id',
                 [
-                    ':label' => [$label, SQLITE3_TEXT],
-                    ':now' => [DbClock::now(), SQLITE3_TEXT],
-                    ':connection_id' => [$connectionId, SQLITE3_INTEGER],
-                    ':ids' => [Json::encodeValue(array_map('strval', $ids)) ?? '[]', SQLITE3_TEXT],
-                ] + $match->bindings,
+                    ':labels' => [Json::encodeValue($next) ?? '[]', SQLITE3_TEXT],
+                    ':now' => [$now, SQLITE3_TEXT],
+                    ':id' => [RowCast::int($row['id'] ?? null), SQLITE3_INTEGER],
+                ],
                 'write a read-back label',
                 LogCategory::forClass(self::class),
             );
             if ($written->isFailure()) {
                 return $written;
             }
-            $changed += $written->getValue();
+            $changed++;
         }
 
         return Result::successWithInt($changed, sprintf('%s satellite row(s) read back.', CountFormatter::format($changed)), LogLevel::Debug);

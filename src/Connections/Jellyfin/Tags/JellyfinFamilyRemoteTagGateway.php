@@ -76,6 +76,26 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
     #[Override]
     public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result
     {
+        $read = $this->readBackTags($target, [$tag], $items);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $holds = $read->getValue()[$tag->key] ?? [];
+
+        return Result::successWithArray($holds, sprintf('Read the tag of %s item(s) back.', CountFormatter::format(count($holds))), LogLevel::Debug);
+    }
+
+    /**
+     * Reads each item once by its ID, 200 a request, and answers every tag from the tags the item
+     * holds, so reading many tags costs no more requests than reading one.
+     *
+     * @param list<RemoteTagIdentity> $tags
+     * @param list<RemoteTagItem> $items
+     * @return Result<array<string, array<array-key, bool>>>
+     */
+    #[Override]
+    public function readBackTags(RemoteTagConnection $target, array $tags, array $items): Result
+    {
         $user = $this->administrator($target);
         if ($user->isFailure()) {
             return $user;
@@ -87,8 +107,12 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
                 $ids[$id] = true;
             }
         }
-        $wanted = UnicodeLower::lower($tag->key);
-        $holds = [];
+        $wanted = [];
+        $out = [];
+        foreach ($tags as $tag) {
+            $wanted[$tag->key] = UnicodeLower::lower($tag->key);
+            $out[$tag->key] = [];
+        }
         foreach (array_chunk(array_map(strval(...), array_keys($ids)), self::READ_BACK_IDS) as $chunk) {
             $read = $this->apiClient->getItemsByIds($target->baseUrl, $target->credential, $chunk, true, $user->getValue());
             if ($read->isFailure()) {
@@ -99,11 +123,14 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
                 if ($id === '' || !isset($ids[$id])) {
                     continue;
                 }
-                $holds[$id] = in_array($wanted, array_map(UnicodeLower::lower(...), JellyfinFamilyItemMapper::labels($row)), true);
+                $held = array_flip(array_map(UnicodeLower::lower(...), JellyfinFamilyItemMapper::labels($row)));
+                foreach ($wanted as $key => $lower) {
+                    $out[$key][$id] = isset($held[$lower]);
+                }
             }
         }
 
-        return Result::successWithArray($holds, sprintf('Read the tag of %s item(s) back.', CountFormatter::format(count($holds))), LogLevel::Debug);
+        return Result::successWithArray($out, sprintf('Read the tags of %s item(s) back.', CountFormatter::format(count($ids))), LogLevel::Debug);
     }
 
     #[Override]
