@@ -5614,9 +5614,11 @@ final class SettingsRegistry
 
     /**
      * How long ffmpeg may take to copy the cover embedded in an album's music file, which takes well
-     * under a second from a local disk and a few seconds from a slow share.
+     * under a second from a local disk and a few seconds from a slow share. The artwork route waits
+     * for it while it holds the lane every card's first image takes, so a share that answers the
+     * stat before the read and then holds the read costs one request this long and no more.
      */
-    public const int ALBUM_COVER_READ_TIMEOUT_SECONDS = 30;
+    public const int ALBUM_COVER_READ_TIMEOUT_SECONDS = 10;
 
     /**
      * The width of a poster a source with sizes is asked for, and the width a wider one is written

@@ -2608,7 +2608,8 @@ a title's name and its poster come from the same provider where both answer.
 - `MetadataProviderArtwork` fetches the image at the size the page needs from the provider's
   image host, with no key. TMDB serves a poster at `w500`, a backdrop and a still at `w1280`, and
   a photo at `w185`, and an original, which Write Artwork Files saves, at `original`. TheTVDB
-  serves each image at its one size from `artworks.thetvdb.com`.
+  serves each image at its one size from `artworks.thetvdb.com`. An image a page shows may be 5 MiB
+  at most, and an original may be 32 MiB, as a media server's original may.
   An answer is kept only when its bytes are a JPEG, PNG, or WebP image, and it is served with
   the type its bytes have, whatever type the host wrote.
 - `MetadataProviderArtwork::publicAddress()` gives the address of a stored image on that host,
@@ -2621,8 +2622,10 @@ a title's name and its poster come from the same provider where both answer.
 - Write Artwork Files asks the providers itself, after every media manager and media server, in
   the order the pages use, and fetches each image at its original size. With Automatic it takes a
   title's poster, background, and banner, and a season's poster, from the first source that has
-  it. Its Artwork Source option names each provider type, and a named provider is the only source
-  asked. Run Task offers only the sources that are connected, and a schedule or a preset that names
+  it. When a media manager or media server does not answer, no provider and no album folder is
+  asked in its place, because a lower source's image written into the folder would stay there as
+  the title's own. Its Artwork Source option names each provider type, and a named provider is the
+  only source asked. Run Task offers only the sources that are connected, and a schedule or a preset that names
   another runs and reports that the source has no image.
 - An album, which no provider holds, takes its own folder's cover art as its poster when no media
   manager or media server gives one, which `TitleArtworkFacts::from()` answers as `Folder`, and the
@@ -2632,7 +2635,11 @@ a title's name and its poster come from the same provider where both answer.
   finds it in the library's rows, so a page opens no folder and no file. The artwork route reads it
   once, the image file as it is and an embedded cover through ffmpeg, which copies the picture out
   without converting it, and keeps it under `folder_` in the artwork cache, named by the file and its
-  edge hash, size, and modified time, so a changed cover is read again. A movie and a series never
+  edge hash, size, and modified time, so a changed cover is read again. Every question about the file
+  goes through `UnreachableRootGuard`, and ffmpeg runs only on a file the share has just answered
+  for, within 10 seconds, so an album folder on a share that does not answer holds no request. A
+  music file that holds no picture is no fault and is logged at debug, while a file ffmpeg cannot
+  read and an ffmpeg that cannot run are warned about once in each process. A movie and a series never
   read their folder's images, and nothing is written into the album folder. Write Artwork Files
   writes an album's embedded cover as its cover file, but never copies a cover image the folder
   already holds.
