@@ -103,7 +103,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         self::assertSame($before, $this->onDisk());
         $first = $outcomes['Show - S02E01 - Title 21.mkv'];
         self::assertSame('The title\'s TMDB match must be confirmed first', $first->report?->summary);
-        self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, $first->report->details[0]->text ?? null);
+        self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, ($first->report->details[0] ?? null)?->text);
         self::assertFalse($first->changed);
     }
 

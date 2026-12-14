@@ -936,7 +936,7 @@ final class RenameFilesTest extends TestCase
         self::assertTrue($result->isSuccess());
         self::assertTrue($result->getValue()->isSkipped());
         self::assertSame('The title\'s TMDB match must be confirmed first', $result->getValue()->report?->summary);
-        self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, $result->getValue()->report->details[0]->text ?? null);
+        self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, ($result->getValue()->report->details[0] ?? null)?->text);
         self::assertSame('Skipped: The title\'s TMDB match must be confirmed first (' . \App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE . ').', $result->getMessage());
         self::assertFileExists($src);
         self::assertFileDoesNotExist($this->tmp . '/New Movie.mkv');

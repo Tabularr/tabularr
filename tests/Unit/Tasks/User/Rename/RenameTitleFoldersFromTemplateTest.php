@@ -133,7 +133,7 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         $outcome = $batch->getOutcome($file);
         self::assertFalse($outcome?->changed);
         self::assertSame('The title\'s TMDB match must be confirmed first', $outcome->report?->summary);
-        self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, $outcome->report->details[0]->text ?? null);
+        self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, ($outcome->report->details[0] ?? null)?->text);
         self::assertDirectoryExists($this->title . '/Season 1');
         self::assertSame([], $this->storedMoves);
     }

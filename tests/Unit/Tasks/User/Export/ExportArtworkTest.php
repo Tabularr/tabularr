@@ -114,7 +114,7 @@ final class ExportArtworkTest extends ArtworkTest
         foreach ([$first, $second] as $outcome) {
             self::assertFalse($outcome->changed);
             self::assertSame('The title\'s TMDB match must be confirmed first', $outcome->report?->summary);
-            self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, $outcome->report->details[0]->text ?? null);
+            self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, ($outcome->report->details[0] ?? null)?->text);
             self::assertSame([], $outcome->outputs);
         }
         self::assertFileDoesNotExist($this->title . '/poster.png');
