@@ -232,6 +232,10 @@ final class ScheduleListMissedNoteTest extends TestCase
         self::assertStringContainsString('&quot;Disable&quot;', $html);
         self::assertStringNotContainsString('Run Now', $html);
         self::assertStringContainsString('<span class="data-table__none">—</span>', $html);
+
+        $missed = $this->render($this->schedule(dueSecondsAgo: 86400), runMissedOnStartup: true, needNotes: [1 => 'Needs a media manager or media server']);
+        self::assertStringNotContainsString(self::ON_NOTE, $missed, 'A missed run that waits for a connection does not run after Tabularr starts, so the row does not say it will.');
+        self::assertStringContainsString('Needs a media manager or media server', $missed);
     }
 
     /**

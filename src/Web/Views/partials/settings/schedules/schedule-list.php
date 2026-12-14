@@ -160,7 +160,9 @@ $scheduleRow = static function (Schedule $s, bool $isSystem) use ($schedComboOpt
     $lastRun = $s->lastRunAt !== null
         ? ($dateFormatter !== null ? $dateFormatter->eventHtml($s->lastRunAt) : ViewEscape::escape($s->lastRunAt))
         : '<span class="data-table__none">never</span>';
-    $missed = $missedNote($s);
+    // A run missed while Tabularr was down does not run after it starts while the schedule waits
+    // for a connection, so the row says only what it needs.
+    $missed = $need === '' ? $missedNote($s) : '';
     // A schedule Tabularr turned off says why until a person turns it on, which clears the sentence.
     $stayedOff = !$s->enabled && $off === '' ? trim($s->offReason ?? '') : '';
     // The menu is an icon, so it is named after its schedule. The name is in the kebab's own
