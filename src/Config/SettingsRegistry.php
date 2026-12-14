@@ -4654,6 +4654,13 @@ final class SettingsRegistry
     public const int PLEX_ALBUMS_PER_REQUEST = 200;
 
     /**
+     * The label keys one request of {@see \App\Connections\Plex\Clients\PlexApiClient::getLabeledAlbumKeys()}
+     * names, because the keys travel in the address and a server can hold thousands of labels.
+     * A hundred keys of six digits make an address of about 750 characters.
+     */
+    public const int PLEX_LABEL_FILTER_KEYS_PER_REQUEST = 100;
+
+    /**
      * The waits, in seconds, before each read of a title whose changed file a media server
      * had not listed yet. The first follows the scan that found the file, and each later one
      * follows a read that still did not list it, so the reads come 1, 5, and 15 minutes after the

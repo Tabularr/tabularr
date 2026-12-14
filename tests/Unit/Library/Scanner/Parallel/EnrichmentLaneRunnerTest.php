@@ -310,6 +310,24 @@ final class EnrichmentLaneRunnerTest extends TestCase
         ]], [$exit, $events]);
     }
 
+    /**
+     * A media server lane whose read left a page unanswered says how many in its counts, so the
+     * scanning process's outcome, and the run's closing sentence, say that part of the library
+     * was not read.
+     */
+    public function testAMediaServerLaneCountsThePagesItsServerDidNotAnswer(): void
+    {
+        $read = \App\MediaServer\Support\MediaServerSyncStats::fromSummary(['counts' => ['titles' => 3, 'files' => 4, 'pagesFailed' => 1]]);
+        $plex = self::createStub(PlexScanCalls::class);
+        $plex->method('syncScopedForPaths')->willReturn(['plex_main' => $read]);
+        $scope = $this->scope(ScanPhases::lane('plex'), scanDirectories: ['/media/Music'], force: true);
+
+        self::assertSame(0, $this->runLane($scope, plex: $plex));
+
+        $events = $this->events($scope->progressFile);
+        self::assertSame(['titles' => 3, 'files' => 4, 'pagesFailed' => 1], $events[count($events) - 1]['counts'] ?? null);
+    }
+
     /** @return iterable<string, array{EnrichmentLane}> */
     public static function quickLanes(): iterable
     {

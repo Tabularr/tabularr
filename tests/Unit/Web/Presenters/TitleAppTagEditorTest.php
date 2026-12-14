@@ -282,11 +282,17 @@ final class TitleAppTagEditorTest extends TestCase
         self::assertSame([], self::assertSucceeded($this->editor->config(8, []))['connections']);
     }
 
-    public function testAPlexMusicAlbumHasNoSection(): void
+    /**
+     * Plex labels a music album as it labels a movie or a series, so an album has a Plex section,
+     * and a row whose kind Plex does not name has none, because no label write could reach it.
+     */
+    public function testAPlexMusicAlbumHasASectionAndARowWithNoKindHasNone(): void
     {
         $this->sonarr();
         $this->plex();
         $this->exec("UPDATE mediaserver_titles SET library_type = 'album'");
+        self::assertSame(['sonarr', 'plex'], array_column($this->config()['connections'], 'type'));
+        $this->exec('UPDATE mediaserver_titles SET library_type = NULL');
         self::assertSame(['sonarr'], array_column($this->config()['connections'], 'type'));
     }
 

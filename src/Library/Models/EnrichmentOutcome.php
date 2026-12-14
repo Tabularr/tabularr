@@ -15,6 +15,9 @@ use App\MetadataProvider\MetadataProviderSyncStats;
  * the subset whose values differed, and it is null for a phase that does not report a change.
  * `$failed` counts the ones it tried and could not refresh. `$endedBy` says why a metadata provider
  * stopped before it had asked about every title in scope, and is null for a pass that ran to its end.
+ * `$unreadPages` counts the requests of a media server read that went unanswered, each of which
+ * leaves the rows it would have refreshed as they were and its library for the next run to read
+ * again, see {@see \App\MediaServer\Support\MediaServerSyncStats::failedRead()}.
  */
 final readonly class EnrichmentOutcome
 {
@@ -24,6 +27,7 @@ final readonly class EnrichmentOutcome
         public int       $failed = 0,
         public ?int      $changed = null,
         public ?MetadataProviderFailure $endedBy = null,
+        public int       $unreadPages = 0,
     ) {}
 
     /**
@@ -40,7 +44,7 @@ final readonly class EnrichmentOutcome
     /**
      * The outcome of an enrichment lane, from the counts its closing summary reports. A media
      * manager lane reports `updated`, `unchanged` and `failed`, and a media server lane
-     * reports `titles`. See `EnrichmentLaneRunner`.
+     * reports `titles` and `pagesFailed`. See `EnrichmentLaneRunner`.
      *
      * @param array<string, int> $counts
      */
@@ -61,7 +65,7 @@ final readonly class EnrichmentOutcome
             return new self($phase, $checked, $counts['failed'] ?? 0, $counts['changed'] ?? 0, $endedBy);
         }
         if ($phase->mediaManagerType() === null) {
-            return new self($phase, $counts['titles'] ?? 0);
+            return new self($phase, $counts['titles'] ?? 0, unreadPages: $counts['pagesFailed'] ?? 0);
         }
 
         $updated = $counts['updated'] ?? 0;
@@ -80,12 +84,13 @@ final readonly class EnrichmentOutcome
                 ? null
                 : ($this->changed ?? 0) + ($other->changed ?? 0),
             $this->endedBy ?? $other->endedBy,
+            $this->unreadPages + $other->unreadPages,
         );
     }
 
     /** Whether the phase touched anything in its scope. */
     public function touchedAnything(): bool
     {
-        return $this->refreshed > 0 || $this->failed > 0;
+        return $this->refreshed > 0 || $this->failed > 0 || $this->unreadPages > 0;
     }
 }
