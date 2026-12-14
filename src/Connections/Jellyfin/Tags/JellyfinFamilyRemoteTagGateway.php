@@ -65,7 +65,7 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
     }
 
     /**
-     * Reads which items hold the tag, by their ids, 200 items a request. A write needs no
+     * Reads which items hold the tag, by their IDs, 200 items a request. A write needs no
      * read-back, because the write reads each item back and its answer carries the item's tags,
      * but the first read of the server after the update reads the items it has not read since.
      * An item missing from the answer is unread, not untagged, so it is left out.

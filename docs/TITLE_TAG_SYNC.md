@@ -75,7 +75,7 @@ on again. No server tells when a tag changed, so a change is timed by the read t
 A sync of Plex, Jellyfin, or Emby reads an item again only when the item changed there, so after
 the update Sync Title Tags reads every item of those servers that no read answered since, before
 it records its reads: each linked tag, as a send's read-back reads it, Plex by one label query for
-each library section and Jellyfin and Emby by the items' ids. That is the first read of those items,
+each library section and Jellyfin and Emby by the items' IDs. That is the first read of those items,
 which records what they hold and changes no title, so a change a person makes in the server
 afterwards is read as that server's change. A connection whose read fails is read at the next run.
 
@@ -106,7 +106,7 @@ or an answer confirms it:
 | Connection | Confirmed by |
 |---|---|
 | Plex | A read-back: the label catalog for the label's key, then one label query for each library section, `GET /library/sections/{s}/all?type={t}&label={key}`, which lists every item holding it. Plex answers a label edit with no state, and answers 200 to an edit with a wrong section type that changes nothing. |
-| Jellyfin, Emby | The gateway's read of each item after its write, which carries the item's tags. A read-back by the items' ids, 200 a request, serves the first read after the update. |
+| Jellyfin, Emby | The gateway's read of each item after its write, which carries the item's tags. A read-back by the items' IDs, 200 a request, serves the first read after the update. |
 | Sonarr, Radarr, Lidarr | The editor's answer, which carries each item's tags. |
 
 A send the connection did not keep counts an attempt and goes again after a backoff, and after

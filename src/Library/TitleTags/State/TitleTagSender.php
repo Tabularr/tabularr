@@ -241,7 +241,7 @@ final class TitleTagSender
      * first change a person made to it in the server would be recorded with no change, as the
      * first read after the update is. So each linked tag is read on those items as a send's
      * read-back reads it: Plex by one label query for each library section, Jellyfin and Emby by
-     * the items' ids. What it read is written into the satellite and recorded as a fresh read. A
+     * the items' IDs. What it read is written into the satellite and recorded as a fresh read. A
      * connection any of whose links could not be read is left for the next run, and a title an
      * answer left out stays unread.
      *
