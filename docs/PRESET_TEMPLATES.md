@@ -489,7 +489,8 @@ The Tracks Preset Builder is server rendered, so its Templates view has a module
   through `TrackPresetTemplates`, with each recipe and whether it removes tracks.
 - *Language* names the language the templates are written for, English unless the reader chose
   another, and the browser remembers it. `TrackTemplateLanguage` swaps it for English in the name,
-  the description, the keywords, and every language of the recipe. A template that names no English
+  the description, the keywords, and every language of the recipe. `enm`, which a template lists
+  beside `en`, takes the chosen language too, and a list keeps that language once. A template that names no English
   stays as it is, and so does one that already names the chosen language, because it has no place
   for it twice.
 - The form posts the chosen template in `_template` and `_template_language`. The endpoint answers
@@ -516,6 +517,8 @@ The Tracks Preset Builder is server rendered, so its Templates view has a module
   run would remove one of two it named alike.
 - The name and the description say English where the recipe does, with no article before it, and no
   name holds a parenthesis.
+- A template that keeps or orders English lists `enm` beside `en`, and the form written for another
+  language keeps that language alone.
 
 A person who imported a template holds a copy of the form shipped then, and the copy stays a
 preset of their own. `RetiredTrackTemplateForms` keeps each form a changed template had before, and
