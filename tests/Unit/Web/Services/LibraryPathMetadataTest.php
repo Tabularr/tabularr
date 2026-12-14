@@ -411,7 +411,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
                 new LibraryScanService($repository, $affinity, $tasks, $handler, $this->logger, $registry),
             ),
             new CachedTitleArtwork($this->logger, (new \ReflectionClass(TitleArtworkResolver::class))->newInstanceWithoutConstructor(), new ArtworkCacheStore($this->config(), $this->logger)),
-            new RebuildTitleMetadataTaskLauncher($tasks, $registry, self::createStub(MediaTitleOwedMergeRepository::class), self::createStub(ShownEpisodeRepository::class)),
+            new RebuildTitleMetadataTaskLauncher($tasks, $registry, self::createStub(MediaTitleOwedMergeRepository::class), self::createStub(ShownEpisodeRepository::class), self::createConfiguredStub(\App\Library\Statistics\FileAddedDatesOwed::class, ['anyOwed' => \App\Core\Models\Result::successWithBool(false), 'repay' => \App\Core\Models\Result::successWithInt(0)])),
             $handler,
         );
     }
