@@ -91,7 +91,9 @@ class RebuildFileAddedDatesSystemTask implements ExecutableTask
 
             return Result::noOp('Canceled by user.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
-        $message = sprintf('The File Added date of %s changed, so each one comes from the media servers in use.', $files);
+        $message = $dated->getValue() > 0
+            ? sprintf('The File Added date of %s changed.', $files)
+            : 'Every file of the media servers turned on or off kept its File Added date.';
 
         return Result::successWithObject(new SystemTaskOutcome($message, $dated->getValue() > 0), $message, $dated->getValue() > 0 ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));

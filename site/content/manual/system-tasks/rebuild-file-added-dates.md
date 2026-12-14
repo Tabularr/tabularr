@@ -74,6 +74,6 @@ After a media server is turned off, a title already leaves that server's date ou
 
 | Moment | The closing line |
 |---|---|
-| A run after a Jellyfin server was turned off | "The File Added date of 1,299 files changed, so each one comes from the media servers in use." |
+| A run after a Jellyfin server was turned off | "The File Added date of 1,299 files changed." |
 | A run that was stopped | "Rebuild File Added Dates was stopped after the File Added date of 5,000 files changed, and the next run goes on from there." |
 | A run with nothing left to do | "No file was waiting for its File Added date, so none changed." |

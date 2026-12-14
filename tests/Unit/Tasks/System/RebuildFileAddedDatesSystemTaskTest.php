@@ -64,7 +64,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
 
         $result = $this->runTask(self::reporter(static fn(): bool => false));
 
-        self::assertSame('The File Added date of 3 files changed, so each one comes from the media servers in use.', self::closingLine($result));
+        self::assertSame('The File Added date of 3 files changed.', self::closingLine($result));
         self::assertSame($this->fresh(), $this->stored());
         self::assertSame([], $this->owed());
         self::assertSame('running', $this->events[0][0]);
@@ -85,7 +85,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
 
         $finished = $this->runTask(self::reporter(static fn(): bool => false));
 
-        self::assertSame('The File Added date of 2 files changed, so each one comes from the media servers in use.', self::closingLine($finished));
+        self::assertSame('The File Added date of 2 files changed.', self::closingLine($finished));
         self::assertSame($this->fresh(), $this->stored());
         self::assertSame([], $this->owed());
     }
@@ -102,6 +102,23 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
 
         self::assertSame($this->fresh(), $this->stored());
         self::assertSame($this->epoch('2023-01-01'), $this->stored()[1]);
+    }
+
+    /** Plex is never the earliest here, so turning it off leaves every date as it was, and the run says so. */
+    public function testARunWhoseFilesKeepTheirDatesSaysSo(): void
+    {
+        $this->exec('UPDATE connections SET enabled = 0 WHERE id = 1');
+        $before = $this->stored();
+
+        $result = $this->runTask(self::reporter(static fn(): bool => false));
+
+        self::assertSame('Every file of the media servers turned on or off kept its File Added date.', self::closingLine($result));
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertFalse($outcome->notable());
+        self::assertSame($before, $this->stored());
+        self::assertSame([], $this->owed());
     }
 
     public function testARunWithNoFileWaitingSaysSoAndChangesNothing(): void
