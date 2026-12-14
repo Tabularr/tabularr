@@ -57,6 +57,7 @@ The new dry run gets its own row on the {page:Tasks} and its own *Run for Real*.
 
 - A dry run that a schedule, a trigger, or a script started has *Edit Options…* too, and the new run is yours.
 - A file or folder that is gone since the dry run is left out, and *Run Task* says how many.
+- A file or folder on a drive or network share that does not answer is left out too, and *Run Task* says so. Open *Edit Options…* again once the share is back.
 - For {task:c89a360c}, the presets the dry run used are chosen again. When one of them was changed or deleted since, *Run Task* says so and leaves it out.
 - While the dry run still waits or works, the new run stops it when it starts, and *Run Task* says so first.
 
