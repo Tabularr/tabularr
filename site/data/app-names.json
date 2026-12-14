@@ -1594,7 +1594,7 @@
         },
         "1a61c5be": {
             "label": "Check Actual Subtitle Language",
-            "description": "Lists subtitles whose text reads as a different language from their tag, and can copy the flagged tracks to the trash.",
+            "description": "Lists subtitles whose text reads as a different language from their tag.",
             "icon": "fa-language"
         },
         "1d5e6e3f": {
@@ -1624,7 +1624,7 @@
         },
         "247a092a": {
             "label": "Remove Words from Track Titles",
-            "description": "Chosen keywords are removed from the container and track titles of video files.",
+            "description": "Chosen keywords are removed from the track titles of video files.",
             "icon": "fa-delete-left"
         },
         "2522e26c": {
@@ -2099,7 +2099,7 @@
         },
         "d40f1014": {
             "label": "Replace Special Characters in Filenames",
-            "description": "Symbols in filenames are replaced, accented letters become plain ones, and invisible characters are removed.",
+            "description": "Symbols in filenames are replaced, and invisible characters are removed.",
             "icon": "fa-spell-check"
         },
         "d6082dac": {
