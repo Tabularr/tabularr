@@ -169,8 +169,15 @@ final class TitleAppTagEditService
         if ($local->isFailure()) {
             return $local;
         }
-        $this->pushDrainer->drain(SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT)
-            ->log($this->resultHandler, __METHOD__);
+        // Each section's note says Save sends its new link's tag to this title and up to the
+        // inline limit of others, so each link this save made gets a drain of its own, which
+        // takes that link's pushes before any other, however many older pushes wait in the
+        // queue. A save that made no link drains once, as every other change here does.
+        $mappingIds = array_values(array_unique($linked->getValue()['mapping_ids']));
+        foreach ($mappingIds === [] ? [null] : $mappingIds as $mappingId) {
+            $this->pushDrainer->drain(SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT, $mappingId === null ? [] : [$mappingId])
+                ->log($this->resultHandler, __METHOD__);
+        }
 
         /** @var array{changed: int, writes: list<AppTagWrite>} $value */
         $value = $local->getValue();
@@ -515,7 +522,7 @@ final class TitleAppTagEditService
      * @param list<AppTagWrite> $writes
      * @param list<array{change: AppTagChange, name: string, type: string, media_manager: bool,
      *     gateway: RemoteTagGateway, items: list<RemoteTagItem>, sends: list<array{tag_id: int, linked: bool, key: string, name: string}>}> $targets
-     * @return Result<array{writes: list<AppTagWrite>, tag_ids: list<int>}>
+     * @return Result<array{writes: list<AppTagWrite>, tag_ids: list<int>, mapping_ids: list<int>}>
      */
     private function linkWrittenTags(array $writes, array $targets): Result
     {
@@ -528,6 +535,7 @@ final class TitleAppTagEditService
             }
         }
         $tagIds = [];
+        $mappingIds = [];
         foreach ($writes as $index => $write) {
             if (!$write->reachedApp() || $write->operation !== RemoteTagOperation::Add) {
                 continue;
@@ -564,9 +572,10 @@ final class TitleAppTagEditService
                 continue;
             }
             $tagIds[] = $tagId;
+            $mappingIds[] = $link->getValue()['mapping_id'];
         }
 
-        return Result::successWithArray(['writes' => $writes, 'tag_ids' => array_values(array_unique($tagIds))]);
+        return Result::successWithArray(['writes' => $writes, 'tag_ids' => array_values(array_unique($tagIds)), 'mapping_ids' => $mappingIds]);
     }
 
     /**

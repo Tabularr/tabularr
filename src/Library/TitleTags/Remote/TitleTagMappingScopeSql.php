@@ -51,15 +51,16 @@ final class TitleTagMappingScopeSql
     /**
      * Matches when the `mediaserver_titles` row under `$alias` describes an item that takes labels.
      *
-     * Plex labels movies and series. Its music albums carry no labels and take no label write,
-     * so a link never reaches them, the mirror offers them to no push, and the app tag editor
-     * shows no media server section for them.
+     * Plex, Jellyfin, and Emby each label a movie, a series, and a music album, so a row of every
+     * media kind takes one. A row whose `library_type` names no kind takes none, because no write
+     * could address it, so a link never reaches it, the mirror offers it to no push, and the app
+     * tag editor shows no media server section for it.
      */
     public static function takesLabels(string $alias): string
     {
         $kinds = implode(', ', array_map(
             static fn(MediaKind $kind): string => "'" . $kind->titleKind() . "'",
-            [MediaKind::Movie, MediaKind::Series],
+            MediaKind::cases(),
         ));
 
         return "{$alias}.library_type IN ({$kinds})";

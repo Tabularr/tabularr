@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Edit Options in a dry run's Task Monitor.** When a dry run's list is not what you
+  wanted, Edit Options… opens Run Task on the same task, with the dry run's options, files, and
+  folders and Dry Run on, on the page you are on, so you change an option and start a new dry run.
+  The new dry run has its own row and its own Run for Real, and the first one stays as it was. A
+  file or folder gone since the dry run is left out, and Run Task says how many. A file on a drive
+  or network share that does not answer is left out too, and Run Task says so rather than call it
+  gone. Reset All there keeps Dry Run on, resets the form alone, and keeps the options Run Task
+  remembers from your last run, and Dry Run goes back to the first dry run's task monitor with Edit
+  Options… in focus. Edit Tracks chooses the presets the dry run used again, and a dry run a
+  schedule, a trigger, or a script started has Edit Options too.
 - **Connections — A rule's tags reach Plex, Jellyfin, and Emby too.** Send to Connections in an Auto
   Tagging rule lists every Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection that is on,
   the same connections a tag's own Link a Connection Tag lists. A checked Plex, Jellyfin, or Emby
@@ -21,6 +31,16 @@ All notable changes to this project are documented here. The format follows
   linked to it. A tag you pick in Search tags to add now reaches a Plex, Jellyfin, or Emby link at
   Save even when no title there has the label yet. When the tag is on more than 500 other titles,
   the line says that Save adds it to 500 of them and the next Sync Title Tags run to the rest.
+- **Connections — Plex, Jellyfin, and Emby get the tags of your music albums.** A rule's tag, a tag
+  you add in Edit Title Tags, and a link's tags now reach the album in Plex, Jellyfin, and Emby, as
+  they reach a movie or a series, and a label or tag you give an album there comes back here after
+  Sync Title Tags. The album itself carries the tag, so two albums of one artist can carry
+  different tags there, unless the tag is also linked to Lidarr, which tags the artist and so
+  gives the tag to every album of that artist. Edit Title Tags on an album shows a section for
+  each of those servers, and a connection that serves only a music library, such as a separate
+  Plex for music, syncs and counts its albums' tags on the Tags page. When Plex does not answer which albums carry a label,
+  the albums keep the tags they have here, and the sync says that a read failed and reads the
+  library again next time.
 
 ### Changed
 
@@ -80,6 +100,15 @@ All notable changes to this project are documented here. The format follows
   needs, until it restarted itself once a day. With Idle Memory Release on, it now gives that
   memory back once it has gone the time set in Idle Timeout without a task or other work, and
   Release Cached Memory reaches it too.
+- **Library — A scan or Get Latest says when Plex, Jellyfin, or Emby did not answer part of its
+  read.** The run kept what that part held and read the library again next time, but its result
+  said only how many titles it refreshed, and the Task Monitor showed it as a clean run. The result
+  now says how many pages the server did not answer, and the run ends with a warning.
+- **Connections — Edit Title Tags' Save sends a newly linked tag to as many titles as its line
+  says.** When other tag changes were already waiting to be sent, Save sent those first, so fewer
+  titles got the newly linked tag at once than the line under the section promised, and when one
+  Save linked two tags, the second got none. Save now sends each newly linked tag first, to this
+  title and up to 500 others, and the waiting changes follow.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
   title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
   listed the file's old record as skipped and the file again at the end of the list with its

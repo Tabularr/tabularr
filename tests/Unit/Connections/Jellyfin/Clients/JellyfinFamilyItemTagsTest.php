@@ -22,7 +22,7 @@ final class JellyfinFamilyItemTagsTest extends TestCase
     {
         $http = $this->createMock(HttpClient::class);
         $http->expects(self::once())->method('get')
-            ->with(self::stringStartsWith('http://jf:8096/Items/Filters?Recursive=true&IncludeItemTypes=Movie%2CSeries&UserId=u1'))
+            ->with(self::stringStartsWith('http://jf:8096/Items/Filters?Recursive=true&IncludeItemTypes=Movie%2CSeries%2CMusicAlbum&UserId=u1'))
             ->willReturn(self::json(['Genres' => ['Drama'], 'Tags' => ['family', ' Family Night ', 'family'], 'Years' => [2020]]));
 
         $names = (new JellyfinFamilyApiClient(self::createStub(LoggerInterface::class), $http))->getTagNames('http://jf:8096', 'key', false, 'u1');
@@ -35,7 +35,7 @@ final class JellyfinFamilyItemTagsTest extends TestCase
     {
         $http = $this->createMock(HttpClient::class);
         $http->expects(self::once())->method('get')
-            ->with(self::stringStartsWith('http://emby:8097/emby/Tags?Recursive=true&IncludeItemTypes=Movie%2CSeries&UserId=u2'))
+            ->with(self::stringStartsWith('http://emby:8097/emby/Tags?Recursive=true&IncludeItemTypes=Movie%2CSeries%2CMusicAlbum&UserId=u2'))
             ->willReturn(self::json(['Items' => [['Name' => 'Tabularr Probe', 'Id' => '7707']], 'TotalRecordCount' => 1]));
 
         $names = (new JellyfinFamilyApiClient(self::createStub(LoggerInterface::class), $http))->getTagNames('http://emby:8097/emby', 'key', true, 'u2');

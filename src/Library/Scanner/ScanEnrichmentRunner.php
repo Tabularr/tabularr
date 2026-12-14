@@ -1296,7 +1296,7 @@ class ScanEnrichmentRunner
             $laneOutcome = EnrichmentOutcome::fromLaneCounts($outcome['lane']->phase(), $outcome['counts']);
             // A media server lane counts what it read, so a recheck counts what it corrected here.
             if ($this->recheck && $outcome['lane']->phase()->mediaServerType() !== null) {
-                $laneOutcome = new EnrichmentOutcome($laneOutcome->phase, $laneOutcome->refreshed, $laneOutcome->failed, $this->correctedTitles($outcome['changedRows']));
+                $laneOutcome = new EnrichmentOutcome($laneOutcome->phase, $laneOutcome->refreshed, $laneOutcome->failed, $this->correctedTitles($outcome['changedRows']), unreadPages: $laneOutcome->unreadPages);
             }
             $this->addOutcome($laneOutcome);
             $this->deferredMerge->owe($outcome['mergeTitleIds']);
@@ -3243,14 +3243,16 @@ class ScanEnrichmentRunner
     {
         $titles = 0;
         $files = 0;
+        $unreadPages = 0;
         $changed = new ChangedRows();
         foreach ($statsByConnection as $stats) {
             $titles += $stats->getTitles();
             $files += $stats->getFiles();
+            $unreadPages += $stats->getPagesFailed();
             $this->changedRows->absorb($stats->changedRows());
             $changed->absorb($stats->changedRows());
         }
-        $this->addOutcome(new EnrichmentOutcome($phase, refreshed: $titles, changed: $this->recheck ? $this->correctedTitles($changed) : null));
+        $this->addOutcome(new EnrichmentOutcome($phase, refreshed: $titles, changed: $this->recheck ? $this->correctedTitles($changed) : null, unreadPages: $unreadPages));
         $this->progress->recordRead($phase, $titles, $files);
     }
 

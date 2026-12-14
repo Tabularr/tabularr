@@ -333,6 +333,11 @@ final class StandInMediaWorld
         if ($path === '/:/prefs') {
             return StandInServicesHttpClient::json(['MediaContainer' => ['size' => 0, 'Setting' => []]]);
         }
+        // The server's label catalog, which a walk of a music section reads for the albums'
+        // labels, as a real Plex answers it. No item of this world carries a label.
+        if ($path === '/library/tags') {
+            return StandInServicesHttpClient::json(['MediaContainer' => ['size' => 0, 'Directory' => []]]);
+        }
         if ($path === '/library/sections') {
             $directories = [];
             foreach (self::LIBRARIES as $library => $meta) {
