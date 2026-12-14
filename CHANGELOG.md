@@ -231,6 +231,10 @@ All notable changes to this project are documented here. The format follows
   so a slow network share no longer holds the step for minutes. A new install with no library no
   longer adds a warning to the Events page for each scheduled scan.
 
+- **Connections — A tag Plex, Jellyfin, or Emby does not keep names a cause those servers have.**
+  When a media server answers a tag change five times without keeping it, the Events line said an
+  auto tagging rule there undid it, which only Sonarr, Radarr, and Lidarr have. It now says the
+  title usually moved to another library section there since Tabularr last read it.
 - **UI — A refusal in Edit Subtitles names every container its task takes.** Edit Subtitles said
   Edit Tracks changes MKV and MP4 files only, and that an embedded track's video must be MKV or MP4,
   while Edit Tracks also changes M4V files and the other track tasks also rewrite M4V and MOV files.

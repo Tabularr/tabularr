@@ -6,6 +6,7 @@ namespace App\Library\TitleTags\State;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
+use App\Connections\Registry\ConnectionRole;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -242,7 +243,7 @@ final class TitleTagSends
         }
         /* sql-identifier: the table is one of two literal constants of this class */
         $refusing = $this->runner->fetchAll(
-            "SELECT r.mapping_id, r.media_title_id, r.send_operation, c.name AS connection_name, t.label AS tag_label,
+            "SELECT r.mapping_id, r.media_title_id, r.send_operation, c.name AS connection_name, c.type AS connection_type, t.label AS tag_label,
                     COALESCE(mt.title, mt.artist, 'title ' || r.media_title_id) AS title
                FROM tag_mapping_titles r
                JOIN tag_mappings m ON m.id = r.mapping_id
@@ -264,6 +265,7 @@ final class TitleTagSends
                 RowCast::string($row['tag_label'] ?? null),
                 RowCast::string($row['title'] ?? null),
                 RemoteTagOperation::tryFrom(RowCast::string($row['send_operation'] ?? null)) ?? RemoteTagOperation::Add,
+                ConnectionRole::forType(RowCast::string($row['connection_type'] ?? null)) === ConnectionRole::MediaServer,
             );
             $refused = $this->runner->execute(
                 "UPDATE tag_mapping_titles SET send_state = 'refused', last_error = :reason
@@ -630,12 +632,21 @@ final class TitleTagSends
         );
     }
 
-    /** The reason a refused send stores and its Events warning reads. */
-    public static function refusalReason(string $connectionName, string $tagLabel, string $titleName, RemoteTagOperation $operation): string
+    /**
+     * The reason a refused send stores and its Events warning reads, with the usual cause: an auto
+     * tagging rule of Sonarr, Radarr, or Lidarr, and for a media server, which has none, a title
+     * that moved to another library section there, because a send into the section Tabularr read
+     * last is answered and not kept.
+     */
+    public static function refusalReason(string $connectionName, string $tagLabel, string $titleName, RemoteTagOperation $operation, bool $mediaServer = false): string
     {
+        $cause = $mediaServer
+            ? 'usually because the title moved to another library section there since Tabularr last read it'
+            : ($operation === RemoteTagOperation::Add ? 'usually because an auto tagging rule there removes it' : 'usually because an auto tagging rule there adds it');
+
         return $operation === RemoteTagOperation::Add
-            ? sprintf('%s did not keep tag %s on %s after %d attempts, usually because an auto tagging rule there removes it. The tag is not sent again until it changes on this title.', $connectionName, $tagLabel, $titleName, SettingsRegistry::TITLE_TAG_PUSH_MAX_ATTEMPTS)
-            : sprintf('%s kept tag %s on %s after %d attempts to remove it, usually because an auto tagging rule there adds it. The removal is not sent again until the tag changes on this title.', $connectionName, $tagLabel, $titleName, SettingsRegistry::TITLE_TAG_PUSH_MAX_ATTEMPTS);
+            ? sprintf('%s did not keep tag %s on %s after %d attempts, %s. The tag is not sent again until it changes on this title.', $connectionName, $tagLabel, $titleName, SettingsRegistry::TITLE_TAG_PUSH_MAX_ATTEMPTS, $cause)
+            : sprintf('%s kept tag %s on %s after %d attempts to remove it, %s. The removal is not sent again until the tag changes on this title.', $connectionName, $tagLabel, $titleName, SettingsRegistry::TITLE_TAG_PUSH_MAX_ATTEMPTS, $cause);
     }
 
     /** @return Result<int> */

@@ -197,6 +197,14 @@ final class TitleTagSendsTest extends TitleTagStorageTest
     {
         self::assertStringStartsWith('Sonarr did not keep tag Kids on Bluey after', TitleTagSends::refusalReason('Sonarr', 'Kids', 'Bluey', RemoteTagOperation::Add));
         self::assertStringStartsWith('Sonarr kept tag Kids on Bluey after', TitleTagSends::refusalReason('Sonarr', 'Kids', 'Bluey', RemoteTagOperation::Remove));
+        self::assertStringContainsString('auto tagging rule', TitleTagSends::refusalReason('Sonarr', 'Kids', 'Bluey', RemoteTagOperation::Add));
+        // A media server has no auto tagging rule, and answers a send into a section the title left
+        // without keeping it, as Plex was measured to do.
+        foreach ([RemoteTagOperation::Add, RemoteTagOperation::Remove] as $operation) {
+            $plex = TitleTagSends::refusalReason('Plex', 'Kids', 'Bluey', $operation, true);
+            self::assertStringNotContainsString('auto tagging rule', $plex);
+            self::assertStringContainsString('another library section', $plex);
+        }
     }
 
     public function testATableOtherThanAJudgedOneIsRefused(): void

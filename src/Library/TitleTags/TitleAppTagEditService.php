@@ -803,7 +803,7 @@ final class TitleAppTagEditService
                 return $mappings;
             }
             foreach ($mappings->getValue() as $mapping) {
-                $reason = TitleTagSends::refusalReason($write->connectionName, $write->tagLabel, $titleName, $write->operation);
+                $reason = TitleTagSends::refusalReason($write->connectionName, $write->tagLabel, $titleName, $write->operation, !($mediaManagerBy[$write->connectionId] ?? true));
                 $refused = $this->mediaWriteTransaction->run(fn(): Result => $this->sends->refusePair($mapping['id'], $mediaTitleId, $reason))
                     ?? Result::databaseFailure('The undone send could not be refused.');
                 if ($refused->isFailure()) {
