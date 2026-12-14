@@ -8,13 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
-- **Processing — Saved language lists at an English default gain `enm`.** The update adds `enm` beside
-  `en` to every preset, schedule, and waiting run whose language list was exactly the old default
-  of a task that keeps or works on English tracks, Subtitle Languages to Clean of every task that
-  cleans subtitles included, and every other list stays as it was. A
-  subtitle file named `.enm.srt` and an embedded subtitle tagged `enm` now count as Middle English
-  rather than as undetermined, so a Subtitle Languages to Clean list of your own that holds `und`
-  but not `enm` no longer cleans them: add `enm` to such a list to keep cleaning them.
+- **Processing — Saved language lists at an English default gain `enm`.** The update adds `enm`
+  beside `en` to every preset, schedule, and waiting run whose language list was exactly the old
+  default of a task that keeps or works on English tracks, Subtitle Languages to Clean of every task
+  that cleans subtitles included, and every other list stays as it was. A subtitle file named
+  `.enm.srt` and an embedded subtitle tagged `enm` now count as Middle English rather than as
+  undetermined, so a Subtitle Languages to Clean list of your own that holds `und` but not `enm` no
+  longer cleans them: add `enm` to such a list to keep cleaning them.
 
 ### Added
 
