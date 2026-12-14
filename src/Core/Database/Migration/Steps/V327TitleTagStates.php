@@ -54,18 +54,29 @@ final class V327TitleTagStates implements MigrationStep
      * link's tag: a media server's label of the link's name, matched without letter case, or the
      * name the label catalog holds under the link's key, and a Servarr tag of the link's number,
      * or of the number the tag catalog holds under a link keyed by a name.
+     *
+     * A media server's links first list every spelling they match, so the labels of each title
+     * are read once for all the links of its connection, because reading them once for each link
+     * took minutes on a server with hundreds of links.
      */
     private const array HELD_PAIRS = [
+        'DROP TABLE IF EXISTS temp.v327_link_labels',
+        'CREATE TEMP TABLE v327_link_labels (connection_id INTEGER NOT NULL, label TEXT NOT NULL, mapping_id INTEGER NOT NULL,
+            PRIMARY KEY (connection_id, label, mapping_id)) WITHOUT ROWID',
+        "INSERT OR IGNORE INTO temp.v327_link_labels (connection_id, label, mapping_id)
+         SELECT m.connection_id, lower(m.remote_key), m.id
+           FROM tag_mappings m JOIN connections c ON c.id = m.connection_id AND c.type IN ('plex', 'jellyfin', 'emby')
+         UNION ALL
+         SELECT m.connection_id, lower(ml.name), m.id
+           FROM tag_mappings m JOIN connections c ON c.id = m.connection_id AND c.type IN ('plex', 'jellyfin', 'emby')
+           JOIN mediaserver_labels ml ON ml.connection_id = m.connection_id AND ml.remote_tag_id = m.remote_key",
         "INSERT OR IGNORE INTO tag_mapping_titles (mapping_id, media_title_id, confirmed)
-         SELECT DISTINCT m.id, s.media_title_id, NULL
-           FROM tag_mappings m
-           JOIN connections c ON c.id = m.connection_id AND c.type IN ('plex', 'jellyfin', 'emby')
-           JOIN mediaserver_titles s ON s.connection_id = m.connection_id
+         SELECT DISTINCT v.mapping_id, s.media_title_id, NULL
+           FROM mediaserver_titles s
            JOIN media_titles mt ON mt.id = s.media_title_id
            CROSS JOIN json_each(CASE WHEN json_valid(s.labels_json) THEN s.labels_json ELSE '[]' END) j
-          WHERE lower(CAST(j.value AS TEXT)) = lower(m.remote_key)
-             OR lower(CAST(j.value AS TEXT)) IN (SELECT lower(ml.name) FROM mediaserver_labels ml
-                                                  WHERE ml.connection_id = m.connection_id AND ml.remote_tag_id = m.remote_key)",
+           JOIN temp.v327_link_labels v ON v.connection_id = s.connection_id AND v.label = lower(CAST(j.value AS TEXT))",
+        'DROP TABLE temp.v327_link_labels',
         "INSERT OR IGNORE INTO tag_mapping_titles (mapping_id, media_title_id, confirmed)
          SELECT DISTINCT m.id, s.media_title_id, NULL
            FROM tag_mappings m
@@ -110,11 +121,11 @@ final class V327TitleTagStates implements MigrationStep
         }
         if ($done->getValue()['folded']) {
             $logger->info(sprintf(
-                'Each tag of a title is one state now: %s tag assignments became %s tags that are on, %s sends moved to their links, and %s connection items wait for their first read.',
-                CountFormatter::format($done->getValue()['owners']),
-                CountFormatter::format($done->getValue()['states']),
-                CountFormatter::format($done->getValue()['sends']),
-                CountFormatter::format($done->getValue()['items']),
+                'Each tag of a title is one state now: %s became %s on titles, %s moved to the links, and the first read of each connection will cover %s.',
+                CountFormatter::withNoun($done->getValue()['owners'], 'tag assignment', 'tag assignments'),
+                CountFormatter::withNoun($done->getValue()['states'], 'tag', 'tags'),
+                CountFormatter::withNoun($done->getValue()['sends'], 'queued send', 'queued sends'),
+                CountFormatter::withNoun($done->getValue()['items'], 'item', 'items'),
             ), $category);
         }
 
@@ -171,7 +182,7 @@ final class V327TitleTagStates implements MigrationStep
         $states = (int) $db->querySingle('SELECT COUNT(*) FROM media_title_tags');
 
         foreach (self::HELD_PAIRS as $sql) {
-            /* sql-identifier: both statements are literals of this class */
+            /* sql-identifier: every statement is a literal of this class */
             if ($db->exec($sql) === false) {
                 return Result::databaseFailure('Could not record what each link held: ' . $db->lastErrorMsg())->withCategory($category);
             }

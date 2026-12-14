@@ -59,7 +59,12 @@ INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name,
 INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, tags_json, created_at, updated_at) VALUES
     (10, 1, 'sonarr', '110', '[7]', '', ''), (11, 1, 'sonarr', '111', '[]', '', '');
 INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, library_type, labels_json, created_at, updated_at) VALUES
-    (10, 2, 'plex', 'rk-10', 'movie', '["kids"]', '', '');
+    (10, 2, 'plex', 'rk-10', 'movie', '["kids"]', '', ''),
+    (11, 2, 'plex', 'rk-11', 'movie', '["FAMILY", "Other"]', '', ''),
+    (11, 2, 'plex', 'rk-11b', 'movie', 'not json', '', '');
+INSERT INTO mediaserver_labels (connection_id, service, remote_tag_id, name) VALUES (2, 'plex', '55', 'Family');
+INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at) VALUES
+    (7, 'bidirectional', 2, '55', 'Family', 3, '', '');
 INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES
     (10, 1, 'integration', 'mapping:5', '2026-01-01', '2026-01-01'),
     (10, 1, 'manual', 'manual', '2026-01-02', '2026-01-02'),
@@ -100,13 +105,41 @@ SQL);
                 [5, 11, null, 'add', 'waiting', 0],
                 [6, 10, null, null, null, 0],
                 [6, 11, null, 'remove', 'refused', 5],
+                [7, 11, null, null, null, 0],
             ],
             $first['records'],
             'The satellite\'s pairs are unknown until the first read, and a refused send stays refused.',
         );
-        self::assertSame([[1, 10, '110'], [1, 11, '111'], [2, 10, 'rk-10']], $first['items']);
+        self::assertSame([[1, 10, '110'], [1, 11, '111'], [2, 10, 'rk-10'], [2, 11, 'rk-11'], [2, 11, 'rk-11b']], $first['items']);
         self::assertSame([], $first['queue']);
         self::assertSame($first, $this->snapshot(), 'A second run changes nothing.');
+    }
+
+    /**
+     * A library's labels are read once for all its links, not once for each link: a server with
+     * hundreds of links and tens of thousands of titles, as the live server's Plex has 487 links
+     * and 178,758 titles, records what each link holds in seconds rather than minutes.
+     */
+    public function testTheLabelsOfAServerWithManyLinksAreReadOnce(): void
+    {
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'plex-3', 'Big Plex', 'plex')");
+        $this->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at)
+            SELECT 100 + value, 'tag-' || value, 'Tag ' || value, 'tag ' || value, '', '' FROM (WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < 300) SELECT value FROM n)");
+        $this->exec("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at)
+            SELECT 100 + value, 'bidirectional', 3, 'Label ' || value, 'Label ' || value, 100 + value, '', '' FROM (WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < 300) SELECT value FROM n)");
+        $this->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
+            SELECT 1000 + value, 'T' || value, 't' || value, '/m/t' || value, 'movie', '', '' FROM (WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < 40000) SELECT value FROM n)");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, library_type, labels_json, created_at, updated_at)
+            SELECT 1000 + value, 3, 'plex', 'big-' || value, 'movie',
+                   json_array('Label ' || (value % 300 + 1), 'label ' || ((value * 7 + 1) % 300 + 1), 'Unlinked'), '', ''
+              FROM (WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < 40000) SELECT value FROM n)");
+
+        $started = microtime(true);
+        $this->apply();
+        $seconds = microtime(true) - $started;
+
+        self::assertSame([[80000]], $this->rows('SELECT COUNT(*) FROM tag_mapping_titles WHERE mapping_id > 100'));
+        self::assertLessThan(5.0, $seconds, 'the step read every row of the server once for each link');
     }
 
     private function apply(): void
@@ -120,7 +153,7 @@ SQL);
         return [
             'states' => $this->rows('SELECT media_title_id, tag_id, source_kind, source_key, changed_at FROM media_title_tags ORDER BY 1, 2'),
             'records' => $this->rows('SELECT mapping_id, media_title_id, confirmed, send_operation, send_state, attempts FROM tag_mapping_titles ORDER BY 1, 2'),
-            'items' => $this->rows('SELECT connection_id, media_title_id, remote_item_id FROM tag_connection_items ORDER BY 1, 2'),
+            'items' => $this->rows('SELECT connection_id, media_title_id, remote_item_id FROM tag_connection_items ORDER BY 1, 2, 3'),
             'queue' => $this->rows("SELECT name FROM sqlite_master WHERE name IN ('tag_owed_pushes', 'tag_mapping_split_artists')"),
         ];
     }
