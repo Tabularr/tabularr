@@ -13,6 +13,7 @@ use App\MediaTable\Fields\CalculatedFieldCatalog;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\PageResolvedFields;
 use App\MediaTable\Fields\TaskResultFields;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 
 /**
  * The one value a column gives a title, which the Posters view sorts by.
@@ -64,7 +65,6 @@ final class TitleColumnValues
 
     /** The title's own columns that one row of a table holds, which need no file read. */
     private const array TITLE_ROWS = [
-        'title.release_year' => 'SELECT id, release_year AS v FROM media_titles',
         'title.added_at' => 'SELECT id, added_at AS v FROM media_titles',
         'title.title_path' => 'SELECT id, title_path AS v FROM media_titles',
         'title.rating_imdb' => 'SELECT media_title_id AS id, rating_imdb AS v FROM media_title_details',
@@ -177,7 +177,18 @@ final class TitleColumnValues
     /** A SELECT of each title's `id` and value `v` that reads one row of a title, or null for another column. */
     public static function rowsSql(string $columnKey): ?string
     {
-        return self::TITLE_ROWS[$columnKey] ?? null;
+        return self::titleRows()[$columnKey] ?? null;
+    }
+
+    /**
+     * {@see TITLE_ROWS} and the Year, which reads the year a person sees through
+     * {@see ShownTitleIdentity}.
+     *
+     * @return array<string, string>
+     */
+    private static function titleRows(): array
+    {
+        return ['title.release_year' => 'SELECT mt.id AS id, ' . ShownTitleIdentity::titleYearSql() . ' AS v FROM media_titles mt', ...self::TITLE_ROWS];
     }
 
     /**
@@ -291,7 +302,7 @@ final class TitleColumnValues
         return match (true) {
             isset(self::TITLE_TOTALS[$columnKey]) => self::TITLE_TOTALS[$columnKey],
             isset(self::TITLE_AGGREGATES[$columnKey]) => self::titleAggregateSql(self::TITLE_AGGREGATES[$columnKey]),
-            isset(self::TITLE_ROWS[$columnKey]) => self::TITLE_ROWS[$columnKey],
+            isset(self::titleRows()[$columnKey]) => self::titleRows()[$columnKey],
             in_array($columnKey, self::NEWEST, true) => 'SELECT t AS id, MAX(v) AS v FROM (' . self::perFileSql($columnKey, $column, $titles) . ') GROUP BY t',
             self::isTitleColumn($group) => self::perTitleSql($columnKey, $column, $titles),
             in_array($group, ['video', 'audio', 'text'], true) => self::sharedSql(self::perFileTracksSql($columnKey, $titles), $countedTable),

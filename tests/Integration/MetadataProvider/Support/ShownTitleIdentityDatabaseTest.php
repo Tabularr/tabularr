@@ -1,0 +1,218 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\MetadataProvider\Support;
+
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Utils\Cast;
+use App\MediaTable\Fields\MediaColumnReferenceCatalog;
+use App\MetadataProvider\Support\ShownTitleIdentity;
+use App\Web\Config\GeneralSearchTypeCatalog;
+use App\Web\Models\MediaQueryState;
+use App\Web\Query\MediaTableQueryBuilder;
+use App\Web\Query\MediaTableSearchCandidates;
+use App\Web\Query\MediaTableSearchCondition;
+use App\Web\Query\SearchQueryParser;
+use App\Web\Query\TitleColumnValues;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\Web\SearchDatabaseTest;
+
+/**
+ * Pins the year a person sees and the IDs a search finds a title by, over the migrated schema:
+ * the title's own year and IDs, else its winning provider row's, as a match TMDB or TheTVDB found
+ * by searching the title's name holds them before a person confirms it.
+ */
+final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
+{
+    private const int TMDB = 1;
+    private const int TVDB = 2;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->insert('connections', ['id' => self::TMDB, 'config_key' => 'tmdb', 'name' => 'TMDB', 'type' => 'themoviedb', 'enabled' => 1]);
+        $this->insert('connections', ['id' => self::TVDB, 'config_key' => 'tvdb', 'name' => 'TVDB', 'type' => 'thetvdb', 'enabled' => 1]);
+
+        // A title Sonarr dates keeps its own year and IDs, whatever a provider guessed.
+        $this->title(1, 'Own Year', ['release_year' => 1999, 'tmdb_id' => 111, 'tvdb_id' => 211, 'imdb_id' => 'tt0000111']);
+        $this->provider(1, self::TMDB, ['year' => 2005, 'tmdb_id' => 9111]);
+        // Both providers matched by search: TheTVDB's row answers first, in the catalog's order.
+        $this->title(2, 'Both Providers');
+        $this->provider(2, self::TMDB, ['year' => 2023, 'tmdb_id' => 230272, 'tvdb_id' => 437130, 'imdb_id' => 'tt28304310']);
+        $this->provider(2, self::TVDB, ['year' => 2022, 'tmdb_id' => 230272, 'tvdb_id' => 437130, 'imdb_id' => 'tt28304310']);
+        // Only TheTVDB knows the year.
+        $this->title(3, 'TVDB Only');
+        $this->provider(3, self::TMDB, ['year' => null, 'tmdb_id' => 333]);
+        $this->provider(3, self::TVDB, ['year' => 2011, 'tvdb_id' => 433]);
+        // No source knows a year.
+        $this->title(4, 'No Year');
+    }
+
+    public function testTheYearIsTheTitlesOwnElseItsFirstProvidersThatHoldsOne(): void
+    {
+        self::assertSame([1 => 1999, 2 => 2022, 3 => 2011, 4 => null], $this->years());
+    }
+
+    /** A connection that is off gives the title nothing, so the next provider's year answers. */
+    public function testAConnectionThatIsOffGivesNoYear(): void
+    {
+        $this->db->exec('UPDATE connections SET enabled = 0 WHERE id = ' . self::TVDB);
+
+        self::assertSame([1 => 1999, 2 => 2023, 3 => null, 4 => null], $this->years());
+    }
+
+    /** The Year column, its filters, sorts and comparisons read the field through the catalog. */
+    public function testTheYearColumnReadsTheYearAPersonSees(): void
+    {
+        $sql = MediaColumnReferenceCatalog::fieldValueSql('title', 'release_year', 'mt."release_year"');
+        $rows = $this->query('SELECT mt.id, ' . $sql . ' AS y FROM media_titles mt ORDER BY mt.id');
+
+        self::assertSame([1999, 2022, 2011, null], array_column($rows, 'y'));
+        self::assertSame('(SELECT 1)', MediaColumnReferenceCatalog::fieldValueSql('title', 'release_year', '(SELECT 1)'), 'An expression that is no column of a table reads as it is.');
+    }
+
+    /**
+     * A Year filter binds its value as text, as a person typed it, and finds a title whose year
+     * only a provider holds, as the column's own integer affinity would compare it.
+     *
+     * @param list<int> $expected
+     */
+    #[DataProvider('yearFilters')]
+    public function testAYearFilterFindsTheYearAPersonSees(string $operator, string $value, array $expected): void
+    {
+        $state = MediaQueryState::forFilterRules([['source' => 'title', 'field' => 'release_year', 'operator' => $operator, 'values' => [$value], 'enabled' => true]]);
+        $state->perPage = 100;
+        $state->mode = 'virtual';
+        $state->view = 'flat';
+        $state->sort = 'title.release_year';
+        $state->dir = 'asc';
+        $query = (new MediaTableQueryBuilder())->buildAllIdsQuery($state);
+
+        $found = array_map(Cast::toInt(...), array_column($this->rows(new SqlFragment($query->sql, $query->bindings)), 'id'));
+        sort($found);
+
+        self::assertSame($expected, $found);
+    }
+
+    /** @return iterable<string, array{string, string, list<int>}> */
+    public static function yearFilters(): iterable
+    {
+        yield 'a provider\'s year' => ['eq', '2022', [2]];
+        yield 'the title\'s own year' => ['eq', '1999', [1]];
+        yield 'a year the title\'s own replaces' => ['eq', '2005', []];
+        yield 'a range' => ['gte', '2000', [2, 3]];
+    }
+
+    /** The Posters view sorts by the value the Year column gives each title. */
+    public function testThePostersViewSortsByTheYearAPersonSees(): void
+    {
+        $sql = TitleColumnValues::rowsSql('title.release_year');
+        self::assertIsString($sql);
+        $rows = $this->query($sql . ' ORDER BY 1');
+
+        self::assertSame([1999, 2022, 2011, null], array_map(static fn(array $row): mixed => $row['v'], $rows));
+    }
+
+    /**
+     * @param list<int> $expected the titles the media table's search finds
+     */
+    #[DataProvider('searches')]
+    public function testTheMediaTablesSearchFindsATitleByItsProvidersYearAndIds(string $raw, array $expected): void
+    {
+        $parsed = (new SearchQueryParser())->parse($raw);
+        $alloc = new SqlPlaceholderAllocator();
+        $condition = MediaTableSearchCondition::buildParsedSearchCondition($parsed, $raw, ['mf.filename'], 'mf.filename', $alloc);
+        $candidates = MediaTableSearchCandidates::of($parsed, $raw, $alloc);
+
+        self::assertSame($expected, array_map(Cast::toInt(...), array_column($this->rows($condition, true), 'id')));
+        self::assertSame($expected, array_map(Cast::toInt(...), array_column($this->rows(SqlFragment::merge(' AND ', $condition, ...$candidates), true), 'id')));
+    }
+
+    /** @return iterable<string, array{string, list<int>}> */
+    public static function searches(): iterable
+    {
+        yield 'the first provider\'s year' => ['both 2022', [2]];
+        yield 'a later provider\'s year the first replaces' => ['both 2023', []];
+        yield 'the only provider\'s year' => ['tvdb 2011', [3]];
+        yield 'a provider\'s year the title\'s own replaces' => ['own 2005', []];
+        yield 'the title\'s own year' => ['own 1999', [1]];
+        yield 'a TMDB ID a provider holds' => ['230272', [2]];
+        yield 'a TheTVDB ID a provider holds' => ['437130', [2]];
+        yield 'a TMDB operator' => ['tmdb:230272', [2]];
+        yield 'a TheTVDB operator' => ['tvdb:433', [3]];
+        yield 'an IMDb ID' => ['tt28304310', [2]];
+        yield 'an IMDb operator' => ['imdb:tt28304310', [2]];
+        yield 'the title\'s own TMDB ID' => ['tmdb:111', [1]];
+        yield 'a provider ID the title\'s own replaces is still the provider\'s' => ['tmdb:9111', [1]];
+    }
+
+    /** The top search finds a title by a TMDB, TheTVDB, or IMDb ID only its provider holds. */
+    #[DataProvider('topSearches')]
+    public function testTheTopSearchFindsATitleByItsProvidersIds(string $query): void
+    {
+        $found = $this->searchRepository()->search($query, GeneralSearchTypeCatalog::all(), 20);
+        self::assertTrue($found->isSuccess(), $found->getMessage());
+
+        self::assertContains('movie:2', self::keys($found->getValue()['items']));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function topSearches(): iterable
+    {
+        yield 'a bare TMDB ID' => ['230272'];
+        yield 'a TMDB operator' => ['tmdb:230272'];
+        yield 'a TheTVDB operator' => ['tvdb:437130'];
+        yield 'an IMDb ID' => ['tt28304310'];
+    }
+
+    /** The top search shows a title's year and finds it by the year a person sees. */
+    public function testTheTopSearchShowsAndFiltersByTheYearAPersonSees(): void
+    {
+        $found = $this->searchRepository()->search('both 2022', GeneralSearchTypeCatalog::all(), 20);
+        self::assertTrue($found->isSuccess(), $found->getMessage());
+        $hits = array_values(array_filter($found->getValue()['items'], static fn($hit): bool => $hit->entityId === 2));
+
+        self::assertCount(1, $hits);
+        self::assertSame(2022, $hits[0]->releaseYear);
+    }
+
+    /** @return array<int, int|null> */
+    private function years(): array
+    {
+        $years = [];
+        foreach ($this->query('SELECT mt.id, ' . ShownTitleIdentity::titleYearSql() . ' AS y FROM media_titles mt ORDER BY mt.id') as $row) {
+            $years[Cast::toInt($row['id'])] = $row['y'] === null ? null : Cast::toInt($row['y']);
+        }
+
+        return $years;
+    }
+
+    /** @param array<string, int|string|null> $values */
+    private function provider(int $titleId, int $connectionId, array $values): void
+    {
+        $this->insert('metadataprovider_titles', $values + [
+            'media_title_id' => $titleId,
+            'connection_id' => $connectionId,
+            'service' => $connectionId === self::TMDB ? 'themoviedb' : 'thetvdb',
+            'provider_id' => (string) ($values[$connectionId === self::TMDB ? 'tmdb_id' : 'tvdb_id'] ?? $titleId),
+            'match_kind' => 'search',
+            'created_at' => '2026-01-01 00:00:00',
+            'updated_at' => '2026-01-01 00:00:00',
+        ]);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function query(string $sql): array
+    {
+        $result = $this->db->query($sql);
+        self::assertNotFalse($result, $this->db->lastErrorMsg());
+        $rows = [];
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[] = $row;
+        }
+
+        return $rows;
+    }
+}
