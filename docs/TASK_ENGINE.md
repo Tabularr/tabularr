@@ -1444,7 +1444,7 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 | `OwedTrashRecordDuty` | Record Trash Moves | No, it reads only the database and records the moves of a stopped run |
 | `ConnectionDataClearDuty` | Clear Connection Data | No, it finishes a person's removal of a connection, whose data the pages show until it ends |
 | `FinishMediaServerReadsDuty` | Finish Media Server Reads | Yes for a run of files alone, because the files a scan left waiting can be most of a library after its first scan and a restart finds every read that fell due while Tabularr was down; no for a series read, which falls due at the time a person's Set Episode Order set |
-| `SchedulingDuty` | A schedule's task | A missed schedule waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour, and one due after the start runs on time |
+| `SchedulingDuty` | A schedule's task | No, a schedule's time is a person's choice: a schedule missed while Tabularr was down waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour, but one due after the runner started, or in the `SCHEDULE_MISSED_GRACE_SECONDS` before it, fifteen minutes, runs at once, so a restart just after a schedule's time starts its task in the first minutes |
 | `ScanFeedFollowUpDuty` | Get Recent Changes from Managers and Servers | No, it follows a scan within minutes and reads only the feeds |
 | `RefusedShareScanDuty` | A library scan of the folders a share kept from a scan | No, it follows a share that answers again |
 | `WatchDuty` | A watch scan of a changed folder | No, it follows a change on disk |
