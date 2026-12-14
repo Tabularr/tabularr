@@ -114,6 +114,24 @@ final class TitleTagSyncCasesTest extends TitleTagStateDatabaseTest
         self::assertSame([1, 2], $this->on(10));
     }
 
+    /** A link turned off is neither read nor sent: a removal there changes nothing here, and one here is not sent there. */
+    public function testALinkTurnedOffIsNeitherReadNorSent(): void
+    {
+        $this->heldByEveryServer();
+        $this->tag(2);
+        $this->exec('UPDATE tag_mappings SET enabled = 0 WHERE connection_id = ' . self::JELLYFIN);
+
+        $this->holds(self::JELLYFIN, 10, []);
+        $this->read(self::JELLYFIN);
+        self::assertSame([1], $this->on(10), 'a removal through a link that is off changes nothing');
+
+        $this->addHere(10, 2);
+        $this->removeHere(10, 1);
+        self::assertSame([null, null], $this->owed(self::JELLYFIN, 10, 1));
+        self::assertSame([null, null], $this->owed(self::JELLYFIN, 10, 2));
+        self::assertSame(['remove', 'waiting'], $this->owed(self::PLEX, 10, 1));
+    }
+
     public function testAServerTurnedOffGetsWhatItLacksAndAChangeThereWhileOffIsItsChange(): void
     {
         $this->heldByEveryServer();

@@ -36,6 +36,30 @@ final class LidarrAlbumTagsTest extends TitleTagStateDatabaseTest
         }
     }
 
+    /**
+     * A tag Lidarr holds on the artist is on for every album, and a person who removes it from one
+     * album in Plex takes it off that album alone: the other albums keep it, and Lidarr keeps it on
+     * the artist while any album is on.
+     */
+    public function testATagRemovedFromOneAlbumInPlexLeavesTheOtherAlbums(): void
+    {
+        $this->threeAlbums(1);
+        $this->artistHolds('artist-1', [1]);
+        for ($round = 0; $round < 2; $round++) {
+            $this->round();
+        }
+        self::assertSame([[1], [1], [1]], [$this->on(40), $this->on(41), $this->on(42)]);
+
+        $this->holds(self::PLEX, 40, []);
+        for ($round = 0; $round < 3; $round++) {
+            $this->round();
+        }
+
+        self::assertSame([[], [1], [1]], [$this->on(40), $this->on(41), $this->on(42)]);
+        self::assertSame([1], $this->itemsOf(self::LIDARR, 41)[0][1], 'Lidarr keeps the tag on the artist');
+        self::assertSame([[], [1], [1]], [$this->itemsOf(self::PLEX, 40)[0][1], $this->itemsOf(self::PLEX, 41)[0][1], $this->itemsOf(self::PLEX, 42)[0][1]]);
+    }
+
     public function testTwoAlbumsOfOneArtistKeepTheirOwnTags(): void
     {
         $this->threeAlbums(1, 2);
