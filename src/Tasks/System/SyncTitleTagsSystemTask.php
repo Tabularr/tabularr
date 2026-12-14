@@ -57,8 +57,9 @@ use Override;
  * need one task run per batch to clear them.
  *
  * With no media manager or media server, which {@see ProviderAvailability::meets()} answers, the run applies
- * the Auto Tagging rules alone and skips steps 2 to 5 with no word about connections, because
- * Auto Tagging needs no connection and an install of providers alone is not at fault.
+ * the Auto Tagging rules alone and skips steps 2 to 5, each with what it needs, and its closing
+ * line speaks of the rules alone, because Auto Tagging needs no connection, an install of
+ * providers alone is not at fault, and that line is on the Task Dashboard every day.
  *
  * A dry run changes no tag, here or in a connected application. Step 3 still reads the apps,
  * because the local copy of the remote tag state is a cache of the remote and not user data,
@@ -323,7 +324,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
 
         return Result::successWithObject(
             new SystemTaskOutcome(
-                message: !$dryRun && $titleCount === 0 && $ruleFailures === [] ? self::nothingSynced(null) : self::closingSentence([], $dryRun, $ruleCount, $titleCount, 0, 0, $ruleFailures),
+                message: !$dryRun && $titleCount === 0 && $ruleFailures === [] ? 'Completed: no Auto Tagging rule changed a title.' : self::closingSentence([], $dryRun, $ruleCount, $titleCount, 0, 0, $ruleFailures),
                 notable: $ruleCount + count($ruleFailures) > 0,
                 withErrors: $ruleFailures !== [],
             ),

@@ -548,11 +548,10 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame([[2]], $this->rows('SELECT connection_id FROM tag_sync_connections WHERE last_run_at IS NOT NULL'));
     }
 
-    /** A disabled connection still leaves the global queued push visible in the result. */
     /**
      * With only TMDB and TheTVDB, the run applies the Auto Tagging rules and asks no app: the
-     * steps that would are skipped with what they need, and the run says nothing about tag
-     * mappings or connections.
+     * steps that would are skipped with what they need, and the run's closing line speaks of the
+     * rules alone, because it is on the Task Dashboard every day of an install that has no app.
      */
     public function testWithNoMediaManagerOrServerTheRunAppliesTheRulesAlone(): void
     {
@@ -565,9 +564,10 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertStringNotContainsString('tag mapping', $executed->getMessage());
         $summary = $executed->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $summary);
-        self::assertSame('Completed: no connection syncs tags, because no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection is turned on.', $summary->terminalMessage());
+        self::assertSame('Completed: no Auto Tagging rule changed a title.', $summary->terminalMessage());
     }
 
+    /** A disabled connection still leaves the global queued push visible in the result. */
     public function testARunScopedToADisabledConnectionSaysWhyNothingSynced(): void
     {
         self::assertTrue($this->db->exec('UPDATE connections SET enabled = 0 WHERE id = 1'));
