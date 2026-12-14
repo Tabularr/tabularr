@@ -414,8 +414,14 @@ chat message's poster and an export, which read that key, never get a provider's
 the media sources carry `CachedTitleArtwork::SOURCE_POLICY_VERSION`, which went to 4 when the route
 began to answer that way, so a browser that kept the 404 of a recorded miss asks again.
 
-A 404 whose address names the miss is kept by a browser for the six hours the server remembers the
-miss, because that address changes when the miss ends. A 404 for any other address without a
+A miss lasts six hours when every source answered that it holds no image. When no source answered,
+it ends an hour later, as a held image whose source did not answer is asked about again then, so a
+picture shows an hour after a source that was down answers again rather than six. A metadata
+provider's path that fetches no image counts as one that did not answer, because the provider named
+the path and its artwork port cannot tell a missing image from a failed request.
+
+A 404 whose address names the miss is kept by a browser for six hours, the longest the server
+remembers a miss, because that address changes when the miss ends. A 404 for any other address without a
 version, as a detail panel's backdrop, a file's cover, or a cast photo, is kept for
 `SettingsRegistry::MEDIA_ARTWORK_MISS_BROWSER_SECONDS`, one minute. Get Latest clears the server's
 record of a miss and cannot clear a browser's, so a longer time hid artwork that had just arrived.
