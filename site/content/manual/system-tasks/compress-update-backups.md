@@ -1,7 +1,7 @@
 ---
 title: Compress Update Backups
 description: Compress Update Backups compresses the backup Tabularr makes before an update changes the database, once the update has finished, so the update page does not wait for it.
-order: 44
+order: 45
 covers:
   - task:54e25720
   - src/Tasks/System/CompressUpdateBackupsSystemTask.php
@@ -72,6 +72,6 @@ When the disk is full, the backup stays uncompressed and the run ends with error
 
 | Run | Closing line |
 |---|---|
-| After an update of a large library | Compress Update Backups compressed 1 backup from before an update from 1.40 GB to 312.50 MB. |
+| After an update of a large library | *Compress Update Backups* compressed 1 backup from before an update from 1.40 GB to 312.50 MB. |
 | With nothing to compress | No backup from before an update was waiting to be compressed. |
-| With Compress Backups off | Compress Update Backups compressed nothing, because Compress Backups is off on the Settings → Backups page. |
+| With *Compress Backups* off | *Compress Update Backups* compressed nothing, because *Compress Backups* is off on the *Settings → Backups* page. |

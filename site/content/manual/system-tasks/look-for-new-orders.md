@@ -1,7 +1,7 @@
 ---
 title: Look for New Orders
 description: Look for New Orders fetches the episode orders of series from TMDB and TVDB again and asks the media server, Plex, Jellyfin, or Emby, to refresh each one, which is when Plex adds an order that TMDB offers.
-order: 58
+order: 59
 covers:
   - task:bc2eaf70
   - src/Tasks/System/LookForNewOrdersSystemTask.php
