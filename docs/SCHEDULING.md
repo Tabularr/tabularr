@@ -319,7 +319,7 @@ It conflicts with every other task, built-in or script, through
 `TaskRegistry::conflictingTaskKeys()`, because no other process may write a database while the
 vacuum holds it. A task that started during a vacuum on 2026-11-27 never moved again, and the
 scans behind it waited. A conflicting job that is starting or running holds the other in the
-queue with "Waiting for a conflicting task to finish.", and the worker that finishes it drains
+queue, and its card names the job it waits for, and the worker that finishes it drains
 the waiting job. A conflicting job that is only queued does not block, so two queued jobs
 never wait on each other. An optimize can therefore start late, after a long scan, and every
 task launched while it vacuums starts after it.

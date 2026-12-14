@@ -3485,7 +3485,7 @@ final class BackupServiceTest extends TestCase
      * serves, so the restore reads nothing and compares nothing. The restored `connections`
      * table can list a connection config.json has switched off until the resync, and a compare
      * would forget that connection's fill rows and queue an Update it refuses. The resync turns
-     * that connection off again, so the titles it left waiting for a merge are merged.
+     * that connection off again, so the files it left waiting are dated and the titles merged.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('snapshotsWithNoSettings')]
     public function testARestoreOfABackupWithNoSettingsComparesNoConnection(string $snapshot): void
@@ -3493,7 +3493,7 @@ final class BackupServiceTest extends TestCase
         [$events, $liveBytesAtSwap, $serving] = $this->restoreRecordingTheServingBracket($snapshot);
 
         self::assertSame(['SQLite format 3'], $liveBytesAtSwap);
-        self::assertSame(['swapped', 'apply', 'merge waiting'], $events);
+        self::assertSame(['swapped', 'apply', 'waiting runs'], $events);
         self::assertSame([], $serving->handedAfter);
     }
 

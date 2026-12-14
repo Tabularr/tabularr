@@ -17,7 +17,6 @@ use App\Library\Merge\MediaTitleOwedMerges;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\Merge\ScanOwedMergeRepository;
-use App\Library\Statistics\FileAddedDatesOwed;
 use App\Realtime\Mercure\Events\TitleTagsChangedEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
@@ -39,11 +38,10 @@ use Override;
  *
  * A connection turned on or off, on the Connections page, by Setup, by a settings file import, or by
  * a restore, owes a merge of only the titles it holds, so it launches a run with
- * {@see OWED_ONLY} on, which repays those merges once and merges no other title. A media server
- * turned on or off also owes its files their File Added date, which every run dates again first,
- * in small batches, through {@see FileAddedDatesOwed}, because it reads only the media servers in
- * use and needs no merge. On a library of
- * 46,578 such titles a whole run merged them twice and took 85 to 108 seconds. The merge is purely
+ * {@see OWED_ONLY} on, which repays those merges once and merges no other title. On a library of
+ * 46,578 such titles a whole run merged them twice and took 85 to 108 seconds. It dates no file:
+ * the files of a media server turned on or off take their File Added date from
+ * {@see RebuildFileAddedDatesSystemTask}, which the same change queues first. The merge is purely
  * local, makes no API calls and is idempotent, so it is safe to re-run and safe to skip
  * when one already waits in the queue. It walks the whole library, which is why it is a task rather
  * than a web request. See {@see \App\Web\Services\RebuildTitleMetadataTaskLauncher} for the
@@ -72,7 +70,6 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
         private readonly ResultHandler $resultHandler,
         private readonly NfoRowSweeper $nfoRowSweeper,
         private readonly MediaTitleOwedMerges $owedMerges,
-        private readonly FileAddedDatesOwed $fileDates,
     ) {}
 
     /** @return Result<null> */
@@ -90,15 +87,6 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
             static fn(MetadataSource $source): string => $source->label(),
             $this->precedence->resolve(),
         ));
-
-        $dated = $this->dateFilesAgain($reporter);
-        if ($dated->isFailure()) {
-            return $dated;
-        }
-        if ($reporter->isCancelRequested()) {
-            return Result::successWithObject(new SystemTaskOutcome('The run stopped while it dated files again, and the next run goes on from there.', $dated->getValue() > 0))
-                ->withCategory(LogCategory::forClass(self::class));
-        }
 
         if (Cast::toBool($context->getConfig()[self::OWED_ONLY] ?? SettingsRegistry::SYSTEM_REBUILD_TITLE_METADATA_OWED_ONLY)) {
             return $this->repayOwed($order, $reporter);
@@ -154,31 +142,6 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
             $message,
             $mergeResult->getValue() > 0 ? LogLevel::Info : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * Dates again the files of each media server turned on or off, or deleted, before the merge,
-     * and stops when the run is stopped, which leaves the place it reached for the next run.
-     *
-     * @return Result<int> The files whose date changed.
-     */
-    private function dateFilesAgain(TaskProgressReporter $reporter): Result
-    {
-        $owed = $this->fileDates->anyOwed();
-        if ($owed->isFailure() || !$owed->getValue()) {
-            return $owed->isFailure() ? $owed : Result::successWithInt(0, 'No file is owed a date.', LogLevel::Debug);
-        }
-        $reporter->emit('running', 2, 'Dating files again by the media servers in use.', null, 'info');
-        $dated = $this->fileDates->repay(static function (int $files) use ($reporter): bool {
-            $reporter->emit('running', 3, sprintf('Dating files again by the media servers in use: %s changed so far.', CountFormatter::withNoun($files, 'file', 'files')), null, 'info');
-
-            return !$reporter->isCancelRequested();
-        });
-        if ($dated->isFailure()) {
-            $reporter->emit('failed', 0, FailedRunLine::of('Dating files again by the media servers in use', 'some files keep the date they had', 'Rebuild Title Metadata', $dated), null, 'error');
-        }
-
-        return $dated;
     }
 
     /**

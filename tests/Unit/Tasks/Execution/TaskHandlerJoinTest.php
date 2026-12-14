@@ -40,6 +40,8 @@ use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\System\CompressUpdateBackupsSystemTask;
+use App\Tasks\System\RebuildFileAddedDatesLauncher;
+use App\Tasks\System\RebuildFileAddedDatesSystemTask;
 use App\Tasks\System\RebuildTitleMetadataSystemTask;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Web\Services\RebuildTitleMetadataTaskLauncher;
@@ -219,27 +221,55 @@ final class TaskHandlerJoinTest extends TestCase
 
     /**
      * A person who turns a media server on or off in the first minutes after startup waits for none
-     * of the startup wait: the merge the save queues starts the merge Tabularr queued for after the
-     * wait, as one run, rather than join it and wait with it.
+     * of the startup wait: the save's dating starts the run Tabularr queued for after the wait, as
+     * one run, rather than join it and wait with it.
      */
+    public function testASavesDatingStartsTheRunThatWaitsForTheStartupWait(): void
+    {
+        $waiting = $this->launchForAfterStartup(RebuildFileAddedDatesSystemTask::class, []);
+        $this->drains = 0;
+        $fileDates = self::createConfiguredStub(FileAddedDatesOwed::class, ['anyOwed' => Result::successWithBool(true)]);
+
+        $saved = self::jobIdOf((new RebuildFileAddedDatesLauncher($fileDates, $this->handler, new TaskRegistry()))->launchWhenOwed());
+
+        $this->assertStartsNow($waiting, $saved);
+    }
+
+    /** The merge the same save queues starts the waiting merge too, so it follows the dating at once. */
     public function testASavesMergeStartsTheMergeThatWaitsForTheStartupWait(): void
     {
+        $waiting = $this->launchForAfterStartup(RebuildTitleMetadataSystemTask::class, [RebuildTitleMetadataSystemTask::OWED_ONLY => true]);
+        $this->drains = 0;
+        $owed = self::createConfiguredStub(MediaTitleOwedMergeRepository::class, ['anyOwed' => Result::successWithBool(true)]);
+        $launcher = new RebuildTitleMetadataTaskLauncher($this->handler, new TaskRegistry(), $owed, self::createStub(ShownEpisodeRepository::class));
+
+        $this->assertStartsNow($waiting, self::jobIdOf($launcher->launchForTitlesWaiting()));
+    }
+
+    /**
+     * A run queued as {@see \App\Tasks\System\ConnectionUseOwedDuty} queues one right after startup.
+     *
+     * @param class-string $task
+     * @param array<string, mixed> $options
+     */
+    private function launchForAfterStartup(string $task, array $options): int
+    {
         $waiting = self::jobIdOf($this->handler->launchDelayed([
-            'task_key'       => TaskKeys::of(RebuildTitleMetadataSystemTask::class),
+            'task_key'       => TaskKeys::of($task),
             'target_paths'   => [],
             'trigger_source' => 'auto',
-            'options'        => [RebuildTitleMetadataSystemTask::OWED_ONLY => true],
+            ...($options === [] ? [] : ['options' => $options]),
             'target_summary' => 'What a stopped run or an update left waiting.',
         ], SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS));
         $startsAt = DbClock::parse(Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $waiting)));
         self::assertNotNull($startsAt);
         self::assertGreaterThan(time() + 60, $startsAt, 'The run waits for the startup wait.');
-        $this->drains = 0;
-        $owed = self::createConfiguredStub(MediaTitleOwedMergeRepository::class, ['anyOwed' => Result::successWithBool(true)]);
-        $launcher = new RebuildTitleMetadataTaskLauncher($this->handler, new TaskRegistry(), $owed, self::createStub(ShownEpisodeRepository::class), self::createStub(FileAddedDatesOwed::class));
 
-        $saved = self::jobIdOf($launcher->launchForTitlesWaiting());
+        return $waiting;
+    }
 
+    private function assertStartsNow(int $waiting, int $saved): void
+    {
         self::assertSame($waiting, $saved, 'The save\'s launch queued a second run.');
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM jobs'));
         $startsAt = DbClock::parse(Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $waiting)));
@@ -256,13 +286,8 @@ final class TaskHandlerJoinTest extends TestCase
      */
     public function testAWholeMergeASaveQueuesIsNotHeldByTheMergeThatWaitsForTheStartupWait(): void
     {
-        $waiting = self::jobIdOf($this->handler->launchDelayed([
-            'task_key'       => TaskKeys::of(RebuildTitleMetadataSystemTask::class),
-            'target_paths'   => [],
-            'trigger_source' => 'auto',
-            'options'        => [RebuildTitleMetadataSystemTask::OWED_ONLY => true],
-        ], SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS));
-        $launcher = new RebuildTitleMetadataTaskLauncher($this->handler, new TaskRegistry(), self::createStub(MediaTitleOwedMergeRepository::class), self::createStub(ShownEpisodeRepository::class), self::createStub(FileAddedDatesOwed::class));
+        $waiting = $this->launchForAfterStartup(RebuildTitleMetadataSystemTask::class, [RebuildTitleMetadataSystemTask::OWED_ONLY => true]);
+        $launcher = new RebuildTitleMetadataTaskLauncher($this->handler, new TaskRegistry(), self::createStub(MediaTitleOwedMergeRepository::class), self::createStub(ShownEpisodeRepository::class));
 
         $saved = self::jobIdOf($launcher->launch());
 

@@ -63,6 +63,7 @@ use App\Web\Models\TaskJobActions;
 use App\Web\Models\TaskMonitorMode;
 use App\Web\Models\TaskRunLinks;
 use App\Web\Presenters\ActiveNowCards;
+use App\Web\Presenters\QueuedRunWaits;
 use App\Web\Presenters\RenumberedNote;
 use App\Web\Presenters\ScanSources;
 use App\Web\Presenters\TaskDashboardRowPresenter;
@@ -306,6 +307,7 @@ class TaskPartialsController
             'activeNowOn'     => $activeNowOn,
             'scanIntake'      => $scanIntake,
             'scanSources'     => $scanSources,
+            'queuedWaits'     => QueuedRunWaits::of(array_values($activeJobs), $this->taskRegistry),
             'systemTasks'     => $systemTasks,
             'jobActions'      => $jobActions,
             'runLinks'        => $runLinks,
@@ -408,6 +410,7 @@ class TaskPartialsController
                 $activeByStatus[] = $listed;
             }
             $scanIntake = $this->runningScanIntake->read(array_merge(...$activeByStatus));
+            $queuedWaits = QueuedRunWaits::of(array_merge(...$activeByStatus), $this->taskRegistry);
             $titles = $this->activeTitles($activeByStatus);
             foreach ($activeByStatus as $activeJobs) {
                 foreach ($activeJobs as $job) {
@@ -422,7 +425,7 @@ class TaskPartialsController
                     $status = $job->status;
                     $percent = max(0, min(100, $job->percent));
                     $path = $job->targetPaths !== [] ? $job->targetPaths[0] : '';
-                    $logLine = $job->latestLogLine ?? '';
+                    $logLine = $queuedWaits->lineFor($job, $job->latestLogLine ?? '');
 
                     $title = $definition ? $definition->getLabel() : $this->taskRegistry->nameOf($taskKey);
 
@@ -491,6 +494,7 @@ class TaskPartialsController
                 $activeByStatus[] = $listed;
             }
             $scanIntake = $this->runningScanIntake->read(array_merge(...$activeByStatus));
+            $queuedWaits = QueuedRunWaits::of(array_merge(...$activeByStatus), $this->taskRegistry);
             $titles = $this->activeTitles($activeByStatus);
             foreach ($activeByStatus as $activeJobs) {
                 foreach ($activeJobs as $job) {
@@ -505,7 +509,7 @@ class TaskPartialsController
                     $status = $job->status;
                     $percent = max(0, min(100, $job->percent));
                     $path = $job->targetPaths !== [] ? $job->targetPaths[0] : '';
-                    $logLine = $job->latestLogLine ?? '';
+                    $logLine = $queuedWaits->lineFor($job, $job->latestLogLine ?? '');
 
                     $title = $definition ? $definition->getLabel() : $this->taskRegistry->nameOf($taskKey);
 
@@ -976,11 +980,13 @@ class TaskPartialsController
 
         $intakeLine = '';
         $intakeJobId = 0;
+        $waitLine = '';
         if ($job !== null && $job->status === 'queued') {
             $active = $this->taskJobRepository->listActiveJobs()->log($this->resultHandler, __METHOD__);
             $scanIntake = $active->isSuccess() ? $this->runningScanIntake->read(array_values($active->getValue())) : new RunningScanIntake();
             $intakeLine = $scanIntake->lineForQueuedJob($id);
             $intakeJobId = $scanIntake->runningJobOf($id);
+            $waitLine = $active->isSuccess() ? QueuedRunWaits::of(array_values($active->getValue()), $this->taskRegistry)->lineFor($job, '') : '';
         }
 
         $data = [
@@ -990,6 +996,7 @@ class TaskPartialsController
             'mode'         => $mode,
             'intakeLine'   => $intakeLine,
             'intakeJobId'  => $intakeJobId,
+            'waitLine'     => $waitLine,
             'snapshot'     => $snapshot,
             'startedAtIso' => $this->startedAtIso($job),
             'finishedAtIso' => $this->finishedAtIso($job),

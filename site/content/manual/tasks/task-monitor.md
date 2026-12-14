@@ -65,6 +65,8 @@ A task that is a single step, such as a database backup, has no list. Its monito
 
 The steps are known before the run starts, so they all show from the first second. A file list grows as the run reaches each file.
 
+A waiting run that another run holds back says which, as in "Waiting for Rebuild Title Metadata #6006 to finish.", and the line follows the queue, so it names the next run it waits for once that one ends.
+
 When *Monitor for Changes* queues a library scan while another scan of the same folders is running, the running scan takes those folders on and walks them before it finishes. Its monitor says so, as in "3 folders changed during the running scan. Task #41 walks them before it finishes, and this run then ends.", and the {page:Tasks} shows that line on the running scan's card rather than a second card. [Library Scan](../system-tasks/library-scan.md#a-change-made-during-a-long-scan-is-scanned-by-it) covers when a folder is left to the queued scan.
 
 ## Read the file list
