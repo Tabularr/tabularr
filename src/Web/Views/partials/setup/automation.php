@@ -99,7 +99,7 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
                         <?php else: ?>
                             Starts a scan of a title folder when something under it changes.
                             <?php if ($watch['onShares'] > 0): ?>
-                                <?= ViewEscape::escape($watch['shareNote']) ?> <?= ViewEscape::escape((string) $watch['onShares']) ?> of your <?= ViewEscape::escape((string) $watch['libraries']) ?> <?= $watch['libraries'] === 1 ? 'library has' : 'libraries have' ?> a folder on one, so keep <?= OptionName::html('Library Scan') ?> and <?= OptionName::html('Get Recent Changes from Managers and Servers') ?> on.
+                                <?= ViewEscape::escape($watch['shareNote']) ?> <?= ViewEscape::escape((string) $watch['onShares']) ?> of your <?= ViewEscape::escape((string) $watch['libraries']) ?> <?= $watch['libraries'] === 1 ? 'library has' : 'libraries have' ?> a folder on one, so keep <?= OptionName::html('Library Scan') ?><?= $schedules['recentChangesNeeds'] === '' ? ' and ' . OptionName::html('Get Recent Changes from Managers and Servers') : '' ?> on.
                             <?php endif; ?>
                             <?php if (!$watch['on'] && $watch['watched'] > 0): ?>
                                 Monitoring is on for <?= ViewEscape::escape((string) $watch['watched']) ?> of <?= ViewEscape::escape((string) $watch['paths']) ?> folders now.

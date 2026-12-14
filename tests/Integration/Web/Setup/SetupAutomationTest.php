@@ -256,6 +256,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertStringContainsString('<span class="setup-row__needs" data-setup-needs>Needs a media manager or media server</span>', $without);
         self::assertStringNotContainsString('id="setup-recent_changes"', $without);
         self::assertStringNotContainsString('your apps', $without);
+        self::assertStringNotContainsString('<span class="option-name">Get Recent Changes from Managers and Servers</span> on', $this->automationPage(), 'The folder watching line does not ask to keep on a schedule that runs nothing.');
         $saved = $this->service(SetupSchedules::class)->save(['library_scan' => SetupSchedules::DAILY, 'library_scan_time' => '02:00']);
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
         self::assertSame('15-minutes', $this->service(SetupSchedules::class)->view()['recentChanges']['value'], 'A row that posts nothing keeps its interval.');
