@@ -66,7 +66,7 @@ final readonly class TagSetFileReader
     private const array FORBIDDEN = [
         'A tag set never carries a connection.' => ['connections', 'connection', 'connection_key', 'connection_id', 'connection_type', 'config_key', 'tag_sync_connections', 'sync', 'sync_settings'],
         'A tag set never carries a link to a connection.' => ['links', 'link', 'tag_mappings', 'mappings', 'mapping', 'remote_key', 'remote_name', 'direction', 'former_links', 'tag_former_links', 'tag_remote_skips', 'skips', 'remote_tags'],
-        'A tag set never sends to a connection.' => ['sends', 'send', 'send_to', 'sends_to', 'push', 'pushes', 'owed_pushes', 'tag_owed_pushes'],
+        'A tag set never sends to a connection.' => ['sends', 'send', 'send_to', 'sends_to', 'push', 'pushes', 'owed_pushes', 'tag_mapping_titles'],
         'A tag set never carries a safety policy.' => ['policies', 'policy', 'safety_policies', 'safety_policy', 'kind', 'protect_destructive', 'block_mutation', 'require_dry_run', 'tag_definitions'],
         'Every rule of a tag set arrives turned off.' => ['enabled'],
         'A tag set never names a library.' => ['libraries', 'library', 'library_id', 'library_key', 'keys', 'by', 'paths', 'root_folder', 'exclusions', 'tag_definition_titles', 'titles', 'media_title_tags'],

@@ -6,18 +6,18 @@ namespace Tests\Integration\Core\Database;
 
 use App\Core\Database\SqliteConnection;
 use App\Core\Utils\RowCast;
-use App\Library\TitleTags\Remote\TitleTagMappingScopeSql;
+use App\Library\TitleTags\State\TitleTagSends;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Database\LiveLibraryStatistics;
 use Tests\Support\Library\BootsTheAppOnItsOwnRoot;
 
 /**
- * The push of a Lidarr link finds the other albums of one artist through
+ * The comparison of a Lidarr link finds the other albums of one artist through
  * `idx_mediamanager_titles_artist` on the statistics of a large library, whose
  * `mediamanager_titles` holds about 22,000 rows for each connection, so removing the index fails
- * here, see {@see EveryIndexIsNamedByAPlanTestTest}. The test plans the statement the owed
- * operation builds for one album with EXPLAIN QUERY PLAN, over one Lidarr link and one Plex link
- * to the same tag.
+ * here, see {@see EveryIndexIsNamedByAPlanTestTest}. The test plans the question the comparison
+ * asks for one album with EXPLAIN QUERY PLAN, over one Lidarr link and one Plex link to the same
+ * tag.
  */
 final class LidarrArtistIndexPlanTest extends TestCase
 {
@@ -46,13 +46,13 @@ final class LidarrArtistIndexPlanTest extends TestCase
     }
 
     /**
-     * The push's question for one album, whether another album of its artist carries the tag, as
-     * the owed operation of every Lidarr link asks it.
+     * The comparison's question for one album, whether any album of its artist has the tag on, as
+     * the comparison of every Lidarr link asks it.
      */
-    public function testThePushFindsTheOtherAlbumsOfTheArtistThroughTheIndex(): void
+    public function testTheComparisonFindsTheOtherAlbumsOfTheArtistThroughTheIndex(): void
     {
-        $sql = 'SELECT mt.id FROM tag_mappings m CROSS JOIN media_titles mt
-                 WHERE m.id = 61 AND mt.id = 9 AND ' . TitleTagMappingScopeSql::artistAlbumCarriesTag('mt.id');
+        $sql = 'SELECT i.media_title_id FROM tag_mappings m CROSS JOIN (SELECT 9 AS media_title_id) i
+                 WHERE m.id = 61 AND ' . TitleTagSends::ARTIST_ALBUM_ON;
 
         self::assertMatchesRegularExpression('/USING (COVERING )?INDEX idx_mediamanager_titles_artist\b/', $this->explain($this->appDb(), $sql));
     }

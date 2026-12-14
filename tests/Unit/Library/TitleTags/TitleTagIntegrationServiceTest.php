@@ -13,11 +13,10 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\Cast;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\TitleTagIntegrationService;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\RemoteTagPushFixture;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * Inbound mapping matching, remote tag import and link keys.
@@ -30,9 +29,11 @@ use Tests\Support\RemoteTagPushFixture;
  */
 final class TitleTagIntegrationServiceTest extends TestCase
 {
+    use \Tests\Support\AssertsResults;
+
     private SqliteConnection $db;
 
-    private TitleTagPushEnqueuer $pushEnqueuer;
+    private TitleTagStackFactory $stack;
     private TitleTagIntegrationService $service;
 
     protected function setUp(): void
@@ -51,14 +52,13 @@ final class TitleTagIntegrationServiceTest extends TestCase
         ))->create();
 
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $owedPushes = new TitleTagOwedPushRepository($mainDatabase, $logger, $factory);
-        $this->pushEnqueuer = new TitleTagPushEnqueuer($mainDatabase, $logger, $factory, $owedPushes);
+        $this->stack = new TitleTagStackFactory($mainDatabase, $logger, $factory, $transaction);
         $this->service = new TitleTagIntegrationService(
             $mainDatabase,
             $logger,
             $factory,
             $transaction,
-            $owedPushes,
+            $this->stack->sends,
             RemoteTagPushFixture::registry(),
         );
 
@@ -75,17 +75,17 @@ final class TitleTagIntegrationServiceTest extends TestCase
         $saved = $this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true);
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
 
-        $sync = $this->service->syncInbound();
+        $sync = $this->read();
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame(1, $sync->getValue()['added']);
         self::assertSame([10], $this->assignedTitleIds());
         self::assertSame(LogLevel::Info, $sync->getLogLevel());
-        self::assertSame('Synchronized 1 tag mapping(s), adding 1 and removing 0 assignments.', $sync->getMessage());
+        self::assertSame('Read 1 link(s): 1 tag(s) added and 0 removed in a connection.', $sync->getMessage());
 
-        $unchanged = $this->service->syncInbound();
+        $unchanged = $this->read();
         self::assertTrue($unchanged->isSuccess(), $unchanged->getMessage());
         self::assertSame(LogLevel::Debug, $unchanged->getLogLevel());
-        self::assertSame('Synchronized 1 tag mapping(s), adding 0 and removing 0 assignments.', $unchanged->getMessage());
+        self::assertSame('Read 1 link(s): 0 tag(s) added and 0 removed in a connection.', $unchanged->getMessage());
     }
 
     /**
@@ -98,7 +98,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
         $saved = $this->service->saveMapping(null, 'sonarr', 'inbound', 1, 'DONT-Encode', 1, true);
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
 
-        $sync = $this->service->syncInbound();
+        $sync = $this->read();
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame([10], $this->assignedTitleIds());
     }
@@ -113,7 +113,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
         // "Anime" on Jellyfin and Emby.
         $saved = $this->service->saveMapping(null, 'plex', 'inbound', 4, 'Anime', 1, true);
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
-        self::assertTrue($this->service->syncInbound()->isSuccess());
+        self::assertTrue($this->read()->isSuccess());
         self::assertSame([], $this->assignedTitleIds());
     }
 
@@ -159,7 +159,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
         $saved = $this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true);
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
 
-        $sync = $this->service->syncInbound();
+        $sync = $this->read();
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame([10], $this->assignedTitleIds());
     }
@@ -169,7 +169,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
         $saved = $this->service->saveMapping(null, 'radarr', 'inbound', 2, '208', 1, true);
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
 
-        $sync = $this->service->syncInbound();
+        $sync = $this->read();
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame([14], $this->assignedTitleIds());
     }
@@ -184,7 +184,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
         $saved = $this->service->saveMapping(null, 'sonarr', 'inbound', 1, 'kids', 1, true);
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
 
-        $sync = $this->service->syncInbound();
+        $sync = $this->read();
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         // "kids" is a Radarr tag. A Sonarr mapping for it matches nothing. Not
         // Radarr's title 14, and not Sonarr's title 10 which merely shares the id.
@@ -194,13 +194,13 @@ final class TitleTagIntegrationServiceTest extends TestCase
     public function testStaleAssignmentIsRemovedWhenTheScopedRowDropsTheTag(): void
     {
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true)->isSuccess());
-        self::assertTrue($this->service->syncInbound()->isSuccess());
+        self::assertTrue($this->read()->isSuccess());
         self::assertSame([10], $this->assignedTitleIds());
 
         // Sonarr dropped the tag from the series; the next sync must notice.
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[33]' WHERE media_title_id = 10"));
 
-        $sync = $this->service->syncInbound();
+        $sync = $this->read();
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame(1, $sync->getValue()['removed']);
         self::assertSame([], $this->assignedTitleIds());
@@ -213,12 +213,12 @@ final class TitleTagIntegrationServiceTest extends TestCase
     public function testALinkWhoseAppNameChangedPullsNothing(): void
     {
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true)->isSuccess());
-        self::assertTrue($this->service->syncInbound()->isSuccess());
+        self::assertTrue($this->read()->isSuccess());
         self::assertTrue($this->db->exec("UPDATE mediamanager_tags SET name = 'decoy' WHERE connection_id = 1 AND remote_tag_id = '208'"));
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[33]' WHERE media_title_id = 10"));
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[33,208]' WHERE media_title_id = 11"));
 
-        $sync = $this->service->syncInbound();
+        $sync = $this->read();
 
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame([['mappings' => 0, 'added' => 0, 'removed' => 0], [10]], [$sync->getValue(), $this->assignedTitleIds()]);
@@ -233,19 +233,19 @@ final class TitleTagIntegrationServiceTest extends TestCase
     {
         $saved = $this->service->saveMapping(null, 'sonarr', 'bidirectional', 1, '208', 1, true);
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
-        self::assertTrue($this->service->syncInbound()->isSuccess());
+        self::assertTrue($this->read()->isSuccess());
         self::assertTrue($this->db->exec("DELETE FROM mediamanager_tags WHERE connection_id = 1 AND remote_tag_id = '208'"));
         self::assertTrue($this->db->exec("INSERT OR IGNORE INTO mediamanager_tags (connection_id, service, remote_tag_id, name) VALUES (1, 'sonarr', '300', 'other')"));
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[33]' WHERE media_title_id = 10"));
 
-        $sync = $this->service->syncInbound();
-        $cleared = $this->service->queueRemoteClear($saved->getValue());
+        $sync = $this->read();
+        $cleared = $this->clear($saved->getValue());
 
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame([['mappings' => 0, 'added' => 0, 'removed' => 0], [10]], [$sync->getValue(), $this->assignedTitleIds()]);
         self::assertTrue($cleared->isFailure());
         self::assertStringContainsString('no longer has tag 208', $cleared->getMessage());
-        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /**
@@ -256,7 +256,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
     public function testALinkHeldWhileThePullWaitsForTheLockPullsNothing(): void
     {
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true)->isSuccess());
-        self::assertTrue($this->service->syncInbound()->isSuccess());
+        self::assertTrue($this->read()->isSuccess());
         $db = $this->db;
         $mainDatabase = self::createStub(MainDatabase::class);
         $mainDatabase->method('getDb')->willReturn($db);
@@ -281,16 +281,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
                 return parent::run($operation);
             }
         };
-        $service = new TitleTagIntegrationService(
-            $mainDatabase,
-            $logger,
-            $factory,
-            $refreshFirst,
-            new TitleTagOwedPushRepository($mainDatabase, $logger, $factory),
-            RemoteTagPushFixture::registry(),
-        );
-
-        $sync = $service->syncInbound();
+        $sync = (new TitleTagStackFactory($mainDatabase, $logger, $factory, $refreshFirst))->reads->readTags(null, null, null, true);
 
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame([0, 0, [10]], [$sync->getValue()['added'], $sync->getValue()['removed'], $this->assignedTitleIds()]);
@@ -303,10 +294,10 @@ final class TitleTagIntegrationServiceTest extends TestCase
     public function testOneEmptyTagAnswerIsNotPulled(): void
     {
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true)->isSuccess());
-        self::assertTrue($this->service->syncInbound()->isSuccess());
+        self::assertTrue($this->read()->isSuccess());
         $this->answerWithNoTags(1);
 
-        $sync = $this->service->syncInbound();
+        $sync = $this->read();
 
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame([0, [10]], [$sync->getValue()['removed'], $this->assignedTitleIds()]);
@@ -320,10 +311,10 @@ final class TitleTagIntegrationServiceTest extends TestCase
     public function testASecondEmptyTagAnswerInARowRemovesThePulledTag(): void
     {
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true)->isSuccess());
-        self::assertTrue($this->service->syncInbound()->isSuccess());
+        self::assertTrue($this->read()->isSuccess());
         $this->answerWithNoTags(2);
 
-        $sync = $this->service->syncInbound();
+        $sync = $this->read();
 
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame([1, []], [$sync->getValue()['removed'], $this->assignedTitleIds()]);
@@ -344,7 +335,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
         self::assertTrue($this->db->exec("UPDATE tag_mappings SET remote_name = ''"));
         self::assertTrue($this->db->exec("UPDATE mediamanager_tags SET name = 'decoy' WHERE connection_id = 1 AND remote_tag_id = '208'"));
 
-        self::assertTrue($this->service->syncInbound()->isSuccess());
+        self::assertTrue($this->read()->isSuccess());
 
         self::assertSame([10], $this->assignedTitleIds());
     }
@@ -356,13 +347,14 @@ final class TitleTagIntegrationServiceTest extends TestCase
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
         self::assertTrue($this->db->exec("UPDATE mediamanager_tags SET name = 'decoy' WHERE connection_id = 1 AND remote_tag_id = '208'"));
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, reason, created_at, updated_at)
-             VALUES (11, 1, 'manual', 'manual', '', '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (11, 1, 'person', '', '2026-01-01 00:00:00')",
         ));
 
-        self::assertTrue($this->pushEnqueuer->enqueueForTitles([10, 11])->isSuccess());
+        $this->itemsRead();
+        self::assertSucceeded($this->stack->sends->owe([[10, 1], [11, 1]]));
 
-        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /** Clearing a held link from the app would strip the other tag, so it is refused by name. */
@@ -372,11 +364,11 @@ final class TitleTagIntegrationServiceTest extends TestCase
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
         self::assertTrue($this->db->exec("UPDATE mediamanager_tags SET name = 'decoy' WHERE connection_id = 1 AND remote_tag_id = '208'"));
 
-        $queued = $this->service->queueRemoteClear($saved->getValue());
+        $queued = $this->clear($saved->getValue());
 
         self::assertTrue($queued->isFailure());
         self::assertStringContainsString('“decoy”', $queued->getMessage());
-        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /**
@@ -390,13 +382,11 @@ final class TitleTagIntegrationServiceTest extends TestCase
     {
         self::assertTrue($this->service->saveMapping(null, 'plex', 'inbound', 4, 'Anime', 1, true)->isSuccess());
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, reason,
-                                           created_at, updated_at)
-             VALUES (12, 1, 'integration', 'mapping:1', 'Mapped from plex',
-                     '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (12, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 1), ''), '2026-01-01 00:00:00')",
         ));
 
-        $sync = $this->service->syncInbound();
+        $sync = $this->read();
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame(0, $sync->getValue()['removed']);
         self::assertSame([12], $this->assignedTitleIds());
@@ -411,13 +401,11 @@ final class TitleTagIntegrationServiceTest extends TestCase
     {
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true)->isSuccess());
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, reason,
-                                           created_at, updated_at)
-             VALUES (14, 1, 'integration', 'mapping:1', 'Mapped from servarr',
-                     '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (14, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 1), ''), '2026-01-01 00:00:00')",
         ));
 
-        $sync = $this->service->syncInbound();
+        $sync = $this->read();
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame([10, 14], $this->assignedTitleIds());
     }
@@ -435,12 +423,12 @@ final class TitleTagIntegrationServiceTest extends TestCase
 
         // Title 10 is the match; title 11 carries an unrelated tag. Scoping to 11 must
         // not pull 10 in, even though a full sweep would.
-        $scoped = $this->service->syncInbound([11]);
+        $scoped = $this->read([11]);
         self::assertTrue($scoped->isSuccess(), $scoped->getMessage());
         self::assertSame(0, $scoped->getValue()['added']);
         self::assertSame([], $this->assignedTitleIds());
 
-        $inScope = $this->service->syncInbound([10]);
+        $inScope = $this->read([10]);
         self::assertTrue($inScope->isSuccess(), $inScope->getMessage());
         self::assertSame(['mappings' => 1, 'added' => 1, 'removed' => 0], $inScope->getValue());
         self::assertSame([10], $this->assignedTitleIds());
@@ -456,7 +444,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
     {
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true)->isSuccess());
 
-        $sync = $this->service->syncInbound([0, -3]);
+        $sync = $this->read([0, -3]);
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame(['mappings' => 0, 'added' => 0, 'removed' => 0], $sync->getValue());
         self::assertSame([], $this->assignedTitleIds());
@@ -471,7 +459,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
     {
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true)->isSuccess());
 
-        $sync = $this->service->syncInbound([]);
+        $sync = $this->read([]);
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame(['mappings' => 0, 'added' => 0, 'removed' => 0], $sync->getValue());
         self::assertSame([], $this->assignedTitleIds());
@@ -482,19 +470,19 @@ final class TitleTagIntegrationServiceTest extends TestCase
     {
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[33,208]' WHERE media_title_id = 11"));
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true)->isSuccess());
-        self::assertTrue($this->service->syncInbound()->isSuccess());
+        self::assertTrue($this->read()->isSuccess());
         self::assertSame([10, 11], $this->assignedTitleIds());
 
         // Sonarr drops the tag from both; only title 10 is reported as touched.
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[33]' WHERE media_title_id IN (10, 11)"));
 
-        $sync = $this->service->syncInbound([10]);
+        $sync = $this->read([10]);
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame(1, $sync->getValue()['removed']);
         // Title 11 keeps its assignment until a sync reports it, or the full sweep runs.
         self::assertSame([11], $this->assignedTitleIds());
 
-        self::assertTrue($this->service->syncInbound()->isSuccess());
+        self::assertTrue($this->read()->isSuccess());
         self::assertSame([], $this->assignedTitleIds());
     }
 
@@ -515,7 +503,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
         $scope = range(1000, 2600);
         $scope[] = 10;
 
-        $sync = $this->service->syncInbound($scope);
+        $sync = $this->read($scope);
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame(1, $sync->getValue()['added']);
         self::assertSame([10], $this->assignedTitleIds());
@@ -535,7 +523,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
         // Chunk size is 500: title 10 leads the first chunk, title 11 the second.
         $scope = array_merge([10], range(1000, 1498), [11], range(2000, 2100));
 
-        $added = $this->service->syncInbound($scope);
+        $added = $this->read($scope);
         self::assertTrue($added->isSuccess(), $added->getMessage());
         self::assertSame(2, $added->getValue()['added'], 'only one chunk\'s inserts were counted');
         self::assertSame([10, 11], $this->assignedTitleIds());
@@ -543,7 +531,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
         // And the same for removals: Sonarr drops the tag from both.
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[33]' WHERE media_title_id IN (10, 11)"));
 
-        $removed = $this->service->syncInbound($scope);
+        $removed = $this->read($scope);
         self::assertTrue($removed->isSuccess(), $removed->getMessage());
         self::assertSame(2, $removed->getValue()['removed'], 'only one chunk\'s deletes were counted');
         self::assertSame([], $this->assignedTitleIds());
@@ -576,41 +564,35 @@ final class TitleTagIntegrationServiceTest extends TestCase
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'outbound', 1, '208', 1, true)->isSuccess());
         self::assertTrue($this->service->saveMapping(null, 'radarr', 'outbound', 2, '208', 1, true)->isSuccess());
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, reason,
-                                           created_at, updated_at)
-             VALUES (10, 1, 'manual', 'user', '', '2026-01-01 00:00:00', '2026-01-01 00:00:00'),
-                    (14, 1, 'manual', 'user', '', '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (10, 1, 'person', '', '2026-01-01 00:00:00'),
+                    (14, 1, 'person', '', '2026-01-01 00:00:00')",
         ));
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[33]' WHERE media_title_id IN (10, 14)"));
 
-        $queued = $this->pushEnqueuer->enqueueForTitles([10, 14]);
+        $this->itemsRead();
+        $queued = $this->stack->sends->owe([[10, 1], [14, 1]]);
         self::assertTrue($queued->isSuccess(), $queued->getMessage());
 
         self::assertSame([1 => [10], 2 => [14]], $this->queuedAdds());
     }
 
-    /**
-     * Deleting a mapping that still has a queued push succeeds.
-     *
-     * `tag_owed_pushes` references `tag_mappings` with no ON DELETE clause. The service
-     * owns that cleanup rather than the controller, so any caller can delete a mapping
-     * without knowing the constraint exists.
-     */
-    public function testDeletingAMappingClearsItsOwnQueuedPushes(): void
+    /** Deleting a link that still owes a send succeeds and forgets what the link confirmed and owes. */
+    public function testDeletingAMappingForgetsItsOwnSends(): void
     {
         $saved = $this->service->saveMapping(null, 'sonarr', 'outbound', 1, '208', 1, true);
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
         $mappingId = $saved->getValue();
         self::assertTrue($this->db->exec(
-            "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, available_at, created_at, updated_at)
-             VALUES ({$mappingId}, 10, 'add', '2026-01-01 00:00:00', '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, send_operation, send_state, available_at)
+             VALUES ({$mappingId}, 10, 0, 'add', 'waiting', '2026-01-01 00:00:00')",
         ));
 
         $deleted = $this->service->deleteMapping($mappingId);
 
         self::assertTrue($deleted->isSuccess(), $deleted->getMessage());
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_mappings WHERE id = ' . $mappingId));
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /**
@@ -627,7 +609,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
         $mappingId = $saved->getValue();
 
-        $queued = $this->service->queueRemoteClear($mappingId);
+        $queued = $this->clear($mappingId);
 
         self::assertTrue($queued->isSuccess(), $queued->getMessage());
         // Title 10 carries Sonarr tag 208; title 11 carries an unrelated one.
@@ -646,7 +628,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
     private function queuedRemovals(): array
     {
         $rows = $this->db->query(
-            "SELECT media_title_id FROM tag_owed_pushes WHERE operation = 'remove' ORDER BY media_title_id",
+            "SELECT media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL AND send_operation = 'remove' ORDER BY media_title_id",
         );
         self::assertNotFalse($rows);
 
@@ -666,8 +648,8 @@ final class TitleTagIntegrationServiceTest extends TestCase
     private function queuedAdds(): array
     {
         $rows = $this->db->query(
-            "SELECT mapping_id, media_title_id FROM tag_owed_pushes
-              WHERE operation = 'add' ORDER BY mapping_id, media_title_id",
+            "SELECT mapping_id, media_title_id FROM tag_mapping_titles
+              WHERE send_state IS NOT NULL AND send_operation = 'add' ORDER BY mapping_id, media_title_id",
         );
         self::assertNotFalse($rows);
 
@@ -752,8 +734,8 @@ final class TitleTagIntegrationServiceTest extends TestCase
         $this->addConnection(9, 'sonarr');
         $now = '2026-01-01 00:00:00';
         self::assertTrue($this->db->exec(
-            "INSERT INTO mediamanager_titles (media_title_id, connection_id, tags_json, created_at, updated_at, service)
-             VALUES (12, 9, '[208]', '{$now}', '{$now}', 'sonarr')",
+            "INSERT INTO mediamanager_titles (media_title_id, connection_id, tags_json, created_at, updated_at, service, remote_id)
+             VALUES (12, 9, '[208]', '{$now}', '{$now}', 'sonarr', '912')",
         ));
         self::assertTrue($this->db->exec(
             "INSERT INTO mediamanager_tags (remote_tag_id, service, name, connection_id) VALUES ('208', 'sonarr', 'kids-tv', 9)",
@@ -765,7 +747,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
 
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'bidirectional', 1, '208', 1, true)->isSuccess());
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'bidirectional', 9, '208', 2, true)->isSuccess());
-        self::assertTrue($this->service->syncInbound()->isSuccess());
+        self::assertTrue($this->read()->isSuccess());
 
         self::assertSame(
             ['10:1', '12:2'],
@@ -777,8 +759,8 @@ final class TitleTagIntegrationServiceTest extends TestCase
         );
 
         $firstInstance = $this->scalar('SELECT id FROM tag_mappings WHERE connection_id = 1');
-        self::assertTrue($this->service->queueRemoteClear($firstInstance)->isSuccess());
-        self::assertSame(['10'], $this->column('SELECT media_title_id FROM tag_owed_pushes'));
+        self::assertTrue($this->clear($firstInstance)->isSuccess());
+        self::assertSame(['10'], $this->column('SELECT media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /** A pull scoped to one instance leaves the other instance's links as they were. */
@@ -787,13 +769,13 @@ final class TitleTagIntegrationServiceTest extends TestCase
         $this->addConnection(9, 'sonarr');
         $now = '2026-01-01 00:00:00';
         self::assertTrue($this->db->exec(
-            "INSERT INTO mediamanager_titles (media_title_id, connection_id, tags_json, created_at, updated_at, service)
-             VALUES (12, 9, '[208]', '{$now}', '{$now}', 'sonarr')",
+            "INSERT INTO mediamanager_titles (media_title_id, connection_id, tags_json, created_at, updated_at, service, remote_id)
+             VALUES (12, 9, '[208]', '{$now}', '{$now}', 'sonarr', '912')",
         ));
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '208', 1, true)->isSuccess());
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 9, '208', 1, true)->isSuccess());
 
-        $scoped = $this->service->syncInbound(null, null, [9]);
+        $scoped = $this->read(null, null, [9]);
 
         self::assertTrue($scoped->isSuccess(), $scoped->getMessage());
         self::assertSame(['mappings' => 1, 'added' => 1, 'removed' => 0], $scoped->getValue());
@@ -818,15 +800,15 @@ final class TitleTagIntegrationServiceTest extends TestCase
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '209', 2, true)->isSuccess());
         self::assertTrue($this->service->saveMapping(null, 'sonarr', 'inbound', 1, '210', 3, true)->isSuccess());
 
-        $first = $this->service->syncInbound();
+        $first = $this->read();
         self::assertTrue($first->isSuccess(), $first->getMessage());
         self::assertSame(['mappings' => 3, 'added' => 2, 'removed' => 0], $first->getValue());
 
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[209]' WHERE media_title_id = 10 AND connection_id = 1"));
-        $second = $this->service->syncInbound();
+        $second = $this->read();
         self::assertTrue($second->isSuccess(), $second->getMessage());
         self::assertSame(['mappings' => 3, 'added' => 0, 'removed' => 1], $second->getValue());
-        self::assertSame(['10:2'], $this->column("SELECT media_title_id || ':' || tag_id FROM media_title_tags WHERE source_kind = 'integration'"));
+        self::assertSame(['10:2'], $this->column("SELECT media_title_id || ':' || tag_id FROM media_title_tags WHERE source_kind = 'connection'"));
     }
 
     // Same name in two applications
@@ -840,7 +822,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
     {
         $ids = [];
         $result = $this->db->query(
-            "SELECT media_title_id FROM media_title_tags WHERE source_kind = 'integration' ORDER BY media_title_id",
+            "SELECT media_title_id FROM media_title_tags WHERE source_kind = 'connection' ORDER BY media_title_id",
         );
         self::assertNotFalse($result);
         while (is_array($row = $result->fetchArray(SQLITE3_ASSOC))) {
@@ -927,10 +909,10 @@ final class TitleTagIntegrationServiceTest extends TestCase
              VALUES (14, 'Title 14', 'title 14', '/media/title-14', 'movie', '{$now}', '{$now}')",
         ));
         self::assertTrue($this->db->exec(
-            "INSERT INTO mediamanager_titles (media_title_id, connection_id, tags_json, created_at, updated_at, service)
-             VALUES (10, 1, '[33,208]', '{$now}', '{$now}', (SELECT type FROM connections WHERE id = 1)),
-                    (11, 1, '[33]', '{$now}', '{$now}', (SELECT type FROM connections WHERE id = 1)),
-                    (14, 2, '[208]', '{$now}', '{$now}', (SELECT type FROM connections WHERE id = 2))",
+            "INSERT INTO mediamanager_titles (media_title_id, connection_id, tags_json, created_at, updated_at, service, remote_id)
+             VALUES (10, 1, '[33,208]', '{$now}', '{$now}', (SELECT type FROM connections WHERE id = 1), '110'),
+                    (11, 1, '[33]', '{$now}', '{$now}', (SELECT type FROM connections WHERE id = 1), '111'),
+                    (14, 2, '[208]', '{$now}', '{$now}', (SELECT type FROM connections WHERE id = 2), '214')",
         ));
         self::assertTrue($this->db->exec(
             "INSERT INTO mediamanager_tags (remote_tag_id, service, name, connection_id)
@@ -949,5 +931,36 @@ final class TitleTagIntegrationServiceTest extends TestCase
             "INSERT INTO mediaserver_labels (connection_id, service, remote_tag_id, name)
              VALUES (7, 'jellyfin', '4001', 'Anime')",
         ));
+    }
+
+    /**
+     * A fresh read of every connection with links, or of the titles named, as a sync makes it.
+     *
+     * @param list<int>|null $titleIds
+     * @param list<int>|null $mappingIds
+     * @param list<int>|null $connectionIds
+     * @return \App\Core\Models\Result<array{mappings: int, added: int, removed: int}>
+     */
+    private function read(?array $titleIds = null, ?array $mappingIds = null, ?array $connectionIds = null): \App\Core\Models\Result
+    {
+        return $this->stack->reads->readTags($titleIds, $mappingIds, $connectionIds, true);
+    }
+
+    /**
+     * Unlink and Clear's removals of one link, which the test's empty registry of connections
+     * leaves waiting.
+     *
+     * @return \App\Core\Models\Result<int>
+     */
+    private function clear(int $mappingId): \App\Core\Models\Result
+    {
+        return $this->stack->remoteClear->clear([$mappingId]);
+    }
+
+    /** Marks every item of every connection read since the update, so the comparison sends to it. */
+    private function itemsRead(): void
+    {
+        self::assertTrue($this->db->exec("INSERT OR IGNORE INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at)
+            SELECT connection_id, media_title_id, remote_id, '2026-01-01' FROM mediamanager_titles WHERE remote_id IS NOT NULL"));
     }
 }

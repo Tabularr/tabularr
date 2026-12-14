@@ -168,7 +168,7 @@ final class SchemaConvergenceTest extends TestCase
     /**
      * The tag tables V99 added or rebuilt carry the same CREATE TABLE text as a fresh build,
      * so their checks, the key's letter case rule and the foreign keys match too. The rebuilt
-     * `tag_mappings` still has `tag_owed_pushes` pointing at it.
+     * `tag_mappings` still has `tag_mapping_titles` pointing at it.
      */
     public function testTheV81FloorBuildsTheTagSyncTablesAsFreshDoes(): void
     {
@@ -180,7 +180,7 @@ final class SchemaConvergenceTest extends TestCase
         $this->createSchemaMigrator($migrated)->migrate();
 
         $sql = "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name IN (
-                 'tags', 'tag_groups', 'tag_mappings', 'tag_owed_pushes', 'tag_sync_connections',
+                 'tags', 'tag_groups', 'tag_mappings', 'tag_mapping_titles', 'tag_sync_connections',
                  'tag_remote_skips', 'tag_mapping_exclusions') ORDER BY name";
         $tables = ['fresh' => [], 'migrated' => []];
         foreach (['fresh' => $fresh, 'migrated' => $migrated] as $label => $library) {
@@ -195,7 +195,7 @@ final class SchemaConvergenceTest extends TestCase
 
         self::assertCount(7, $tables['fresh']);
         self::assertSame($tables['fresh'], $tables['migrated']);
-        self::assertStringContainsString('REFERENCES tag_mappings(id)', $tables['migrated']['tag_owed_pushes']);
+        self::assertStringContainsString('REFERENCES tag_mappings(id)', $tables['migrated']['tag_mapping_titles']);
     }
 
     /**

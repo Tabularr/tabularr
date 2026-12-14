@@ -33,11 +33,11 @@ use App\Core\Models\Result;
  * transaction covers the step, so a failure changes nothing, and a second run records the same
  * connections again.
  */
-final class V328FileAddedDatesFromServersInUse implements MigrationStep
+final class V330FileAddedDatesFromServersInUse implements MigrationStep
 {
     public function targetVersion(): int
     {
-        return 328;
+        return 330;
     }
 
     public function describe(): string

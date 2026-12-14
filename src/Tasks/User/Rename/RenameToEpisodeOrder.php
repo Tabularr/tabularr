@@ -36,6 +36,7 @@ use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameState;
 use App\MetadataProvider\EpisodeRename\SeriesRenamePlan;
 use App\MetadataProvider\EpisodeRename\SeriesRenameStop;
+use App\MetadataProvider\SearchMatchHolds;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
@@ -52,6 +53,7 @@ use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsSearchMatchedTitles;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
@@ -140,6 +142,8 @@ use App\Tasks\User\Manage\MovedAlong;
 )]
 class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSidecarsInterface, RunStartProcessorInterface, RunCompletionProcessorInterface, ClosingNoteInterface
 {
+    use SkipsSearchMatchedTitles;
+
     public const string ORDER = 'episode_order';
     public const string SEASON_FOLDERS = 'season_folders';
     public const string IN_PART = 'in_part';
@@ -278,6 +282,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         private readonly PlexmatchNumbers $plexmatchNumbers,
         private readonly MediaManagerPathContexts $managers,
         private readonly MediaManagerTitleListings $listings,
+        private readonly SearchMatchHolds $searchMatchHolds,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -425,6 +430,12 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         $plan = $this->plan;
         if ($plan === null) {
             return ItemResult::skipped(TaskSkip::of(self::NOT_READ));
+        }
+        // The order and the episode titles come from the series' match, which a search match
+        // nobody confirmed must not write into file names. See SearchMatchHold.
+        $held = $this->searchMatchSkip($this->searchMatchHolds, $plan->titleId);
+        if ($held !== null) {
+            return ItemResult::skipped($held);
         }
         if ($plan->stop !== null && $plan->stop->state === null) {
             return ItemResult::skipped(match (true) {

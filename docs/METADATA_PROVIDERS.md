@@ -215,7 +215,7 @@ its own answer. The media table's TVDB ID and TMDB ID columns, and the detail pa
 the ID a provider row stands on when a person confirmed it or its links confirm the manager's
 IDs, through `MetadataProviderWinningRow::shownIdSql()`. Filters and sorting read the stored ID,
 and the search box reads the stored ID or the winning provider row's, as
-[The year and IDs a person sees](#the-year-and-ids-a-person-sees) says. The provider block's ID Conflict line names the manager's ID when the row stands
+[The year, date, and IDs a person sees](#the-year-date-and-ids-a-person-sees) says. The provider block's ID Conflict line names the manager's ID when the row stands
 on another, as in "Sources disagree on the ID. Sonarr names 12549."
 
 ## A provider's lane in a scan
@@ -2797,27 +2797,80 @@ The media table's search finds a title by these names too, as docs/FILTERS.md "T
 
 ## What a search match may give
 
-A row whose `match_kind` is `search` gives the merge no title, original title, year, or external ID
-until a person confirms it. A wrong search match would otherwise reach a file name through Rename
-Files and Rename Title Folders to Match Media Manager. Its other fields merge as any source's do.
+A row whose `match_kind` is `search` gives the merge no title, original title, year, release date,
+or external ID until a person confirms it. A wrong search match would otherwise reach a file name
+through Rename Files and Rename Title Folders to Match Media Manager, and its date would reach
+Bulk Rename's `{title.release_date}` field and the `<premiered>` element of an NFO file. Its other
+fields merge as any source's do.
 
-### The year and IDs a person sees
+A database from before this rule holds the date a search match gave some titles. The update owes
+each title that holds a date and that a search match holds a date for a merge, in
+`media_title_owed_merges`, and the next scan of any kind, Clear Connection Data, or Prune History
+and Logs, which runs every day at 04:00, repays it with no request to a provider. The merge then
+takes the guessed date off the title, and a title whose date an app, a media server, an NFO file,
+or a confirmed match gives keeps that date. An NFO file Tabularr already wrote with such a date
+keeps it until Tabularr writes the file again, which it does only once the match is confirmed, as
+the next section says. The step also gives every title that has no `media_title_details` row an
+empty one, which a new title gets with its title row, so a Release Date filter reads that table
+alone and still finds a title whose date only a provider gives.
 
-A title whose only match is a search match has no year and no IDs of its own, but what a person
-sees still shows the provider's year. `ShownTitleIdentity::titleYearSql()` reads the title's own
-year, else the year of its winning TheTVDB row, else of its winning TMDB row, and the media
-table's Year column with its filters, sorts, and comparisons, the Posters view, the title page,
-the statistics, the New Subtitles page, the tag editor, the watch history, and both searches read
-it. A search by a TMDB, TheTVDB, or IMDb ID finds a title by its own ID or by
+### No file is written from a search match
+
+A search match fills what a person sees, the plot, the genres, the cast, the episode titles and air
+dates, and the rest, but no file Tabularr writes takes anything from it until a person confirms it,
+because a guess written into a file name, an NFO file, or an image beside the video reaches Plex,
+Jellyfin, Emby, and Kodi and stays there after the guess is corrected. `SearchMatchHold` is the rule:
+a title is held back when an enabled TMDB or TheTVDB connection holds a search match of it and
+nothing else identifies it, which means no other provider row (a confirmed match, an ID a source
+gave, an ID converted from another scheme, or the ID in the folder name), no media manager or media
+server row of an enabled connection, and no TMDB, TheTVDB, or IMDb ID of the title's own. A title
+nothing matched at all is written as before, from its folder and its files.
+
+Write NFO Files, Write Artwork Files, Rename from Template, Bulk Rename's Template mode, Rename Title
+Folders from Template, and Rename Files to Episode Order ask `SearchMatchHolds` before they write,
+and skip each file of a held title with the reason "The title's TMDB match must be confirmed first"
+and the instruction to confirm it in Metadata Matches, in the Edit menu of the title's right-click
+menu. The Bulk Rename dialog shows the same sentence on such a file in place of a new name. Write
+.plexmatch Files and Rename Temporary Episode Titles need a media server or a media manager, which
+identifies the title, so they never meet a held title. A file writer that takes a provider's image
+reads it through `TitleArtworkResolver::resolveFromProvidersForFiles()` or
+`resolveSeasonFromProvidersForFiles()`, which skip a provider whose match is a search match even
+for a title another provider identifies, while the pages show every provider's image.
+`SearchMatchFileWritersTest` fails for a class that hands a title's data to a file without
+classifying it, and for a call of the page's provider image methods outside the pages.
+
+### The year, date, and IDs a person sees
+
+A title whose only match is a search match has no year, no release date, and no IDs of its own,
+but what a person sees still shows the provider's. `ShownTitleIdentity::titleYearSql()` reads the
+title's own year, else the year of its winning TheTVDB row, else of its winning TMDB row, and the
+media table's Year column with its filters, sorts, and comparisons, the Posters view, the title
+page, the statistics, the New Subtitles page, the tag editor, the watch history, and both searches
+read it. A search by a TMDB, TheTVDB, or IMDb ID finds a title by its own ID or by
 its winning provider row's, through `ShownTitleIdentity::idMatchSql()` and
 `providerTitleIdsSql()`. A year from a confirmed match, an app, a media server, an NFO file, or
 the folder name is the title's own and wins over the provider's.
 
+`ShownTitleIdentity::titleDateSql()` reads the title's own release date, else the date of the
+provider whose year the title shows: for a title with no year of its own, the provider whose year
+it shows answers alone, and a title with a year of its own takes the date of the first provider
+whose year is that year. So the date and the year a person sees never come from two providers, and
+a title whose providers disagree, such as TheTVDB's 2017 and TMDB's 2018, shows TheTVDB's year
+beside TheTVDB's date. The media table's Release Date column with its filters, sorts, comparisons,
+and styles, the Posters, Tree, and Folder views, and the title page with the detail panel's title
+section read it.
+
 Nothing is stored, so a rename, a `.plexmatch` file, an NFO file, a tag sync, a send to an app,
 the History rows that tasks and the library list export read, a match, and the API still read
-only the title's own year and IDs. The provider's year is read at
-query time, and only for a title with no year of its own, because COALESCE stops at the first
-value, so a library whose apps date every title pays nothing for it.
+only the title's own year, date, and IDs. The provider's year and date are read at query time,
+and only for a title with none of its own, because COALESCE and IFNULL stop at the first value, so
+a library whose apps date every title pays almost nothing for them. A Release Date rule keeps
+SQLite filtering the titles' details before it joins the files, as a rule on a stored column does:
+a positive rule tests the stored date as a column, asks a provider only for a title with no date,
+and names the details row as required, and a filter's set reads `media_title_details` alone. On a
+large library, a year's range took about 25 ms a request this way, against about
+95 ms for the stored date alone and about 115 ms with the provider read beside it, and
+`HotQueryPlansOnLiveStatisticsTest` holds the plan.
 
 ## What a provider is asked in
 

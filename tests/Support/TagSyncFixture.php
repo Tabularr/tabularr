@@ -13,8 +13,6 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Remote\RemoteTagGatewayRegistry;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\Remote\TitleTagRemoteRefresher;
 use App\Library\TitleTags\Sync\RuleTagSendService;
 use App\Library\TitleTags\Sync\TagAppearancePicker;
@@ -71,7 +69,7 @@ final class TagSyncFixture
         private readonly SqliteRunnerFactory $factory,
         private readonly MediaWriteTransaction $transaction,
         private readonly TagGroupRepository $groupRepository,
-        private readonly TitleTagOwedPushRepository $owedPushes,
+        public readonly TitleTagStackFactory $stack,
         private readonly Config $config,
     ) {}
 
@@ -84,17 +82,18 @@ final class TagSyncFixture
         ?RemoteTagGatewayRegistry $gateways = null,
     ): self {
         (new SqliteConnectionFactory())->configure($mainDatabase->getDb(), $logger);
-        $owedPushes = new TitleTagOwedPushRepository($mainDatabase, $logger, $factory);
+        $stack = new TitleTagStackFactory($mainDatabase, $logger, $factory, $transaction);
         $tagRepository = new TitleTagRepository($mainDatabase, $logger, $factory);
         $presets = new UiPresetRepository($mainDatabase, $logger, new ResultHandler($logger), $factory);
         $tags = new TitleTagService(
             $tagRepository,
-            new TitleTagAssignmentRepository($mainDatabase, $logger, $factory),
+            new TitleTagAssignmentRepository($mainDatabase, $logger, $factory, $stack->changes),
             $presets,
             new InMemoryTitleTagPinStore(),
             $transaction,
-            new TitleTagPushEnqueuer($mainDatabase, $logger, $factory, $owedPushes),
-            RemoteTagPushFixture::drainer($mainDatabase, $logger, $factory, $transaction),
+            $stack->sender,
+            $stack->changes,
+            $stack->sends,
             new ResultHandler($logger),
         );
         $syncRepository = new TagSyncRepository($mainDatabase, $logger, $factory);
@@ -104,7 +103,7 @@ final class TagSyncFixture
             $logger,
             $factory,
             $transaction,
-            $owedPushes,
+            $stack->sends,
             $gateways ?? RemoteTagPushFixture::registry(),
         );
         $schedules = new TitleTagSyncSchedules(new ScheduleRepository($mainDatabase, $factory, $logger, resultHandler: new \App\Core\Utils\ResultHandler($logger), ), new TaskRegistry(), \Tests\Support\Clock\ZonedScheduleClock::in());
@@ -127,6 +126,7 @@ final class TagSyncFixture
                 $integration,
                 $transaction,
                 new TagSkipRepository($mainDatabase, $logger, $factory),
+                $stack->reads,
             ),
             $tags,
             $tagRepository,
@@ -135,7 +135,7 @@ final class TagSyncFixture
             $factory,
             $transaction,
             $groupRepository,
-            $owedPushes,
+            $stack,
             $config,
         );
     }
@@ -151,8 +151,8 @@ final class TagSyncFixture
             $this->tags,
             $this->groupRepository,
             $this->transaction,
-            RemoteTagPushFixture::drainer($this->mainDatabase, $this->logger, $this->factory, $this->transaction),
-            $this->owedPushes,
+            $this->stack->remoteClear,
+            $this->stack->reads,
             new ResultHandler($this->logger),
         );
     }
@@ -182,12 +182,13 @@ final class TagSyncFixture
             $this->integration,
             $this->tagRepository,
             new TagSkipRepository($this->mainDatabase, $this->logger, $this->factory),
-            $this->owedPushes,
+            $this->stack->sends,
             $this->transaction,
+            $this->stack->reads,
         );
     }
 
-    /** The tag delete, whose pushes go to `$gateway` and fail for a connection it cannot resolve. */
+    /** The tag delete, whose sends go to `$gateway` and fail for a connection it cannot resolve. */
     public function deleter(?RecordingRemoteTagGateway $gateway = null): TitleTagDeleteService
     {
         return new TitleTagDeleteService(
@@ -196,8 +197,8 @@ final class TagSyncFixture
             new UiPresetRepository($this->mainDatabase, $this->logger, new ResultHandler($this->logger), $this->factory),
             $this->integration,
             new TagSkipRepository($this->mainDatabase, $this->logger, $this->factory),
-            $this->owedPushes,
-            RemoteTagPushFixture::drainer($this->mainDatabase, $this->logger, $this->factory, $this->transaction, $this->owedPushes, $gateway),
+            ($gateway === null ? $this->stack : new TitleTagStackFactory($this->mainDatabase, $this->logger, $this->factory, $this->transaction, $gateway))->remoteClear,
+            $this->stack->changes,
             $this->transaction,
         );
     }

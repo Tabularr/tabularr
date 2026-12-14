@@ -31,6 +31,13 @@ enum TitleFolderTemplateState: string
     /** No file of the title has a library record, so the format has nothing to fill in. */
     case NotInLibrary = 'not_in_library';
 
+    /**
+     * The title's only match is one TMDB or TVDB found by searching its name, which a person has not
+     * confirmed, so no format names its folder from that guess. The plan's detail names the providers.
+     * See {@see \App\MetadataProvider\Support\SearchMatchHold}.
+     */
+    case MatchNotConfirmed = 'match_not_confirmed';
+
     /** The title is neither a series nor a movie, which no folder format names. */
     case NoFormat = 'no_format';
 

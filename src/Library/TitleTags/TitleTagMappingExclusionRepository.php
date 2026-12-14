@@ -61,22 +61,6 @@ final class TitleTagMappingExclusionRepository
         );
     }
 
-    /**
-     * Deletes only the assignment this link supplies to this title.
-     *
-     * @return Result<int>
-     */
-    public function removeIntegrationAssignment(int $mappingId, int $mediaTitleId): Result
-    {
-        return $this->runner->execute(
-            "DELETE FROM media_title_tags
-              WHERE media_title_id = :title_id AND source_kind = 'integration' AND source_key = :source_key",
-            [':title_id' => [$mediaTitleId, SQLITE3_INTEGER], ':source_key' => ['mapping:' . $mappingId, SQLITE3_TEXT]],
-            'remove hidden link assignment',
-            LogCategory::forClass(self::class),
-        );
-    }
-
     /** @return Result<list<int>> */
     public function mappingIdsForTitle(int $mediaTitleId): Result
     {

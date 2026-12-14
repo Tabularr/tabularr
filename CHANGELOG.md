@@ -27,7 +27,27 @@ All notable changes to this project are documented here. The format follows
   undetermined, so a Subtitle Languages to Clean list of your own that holds `und` but not `enm` no
   longer cleans them: add `enm` to such a list to keep cleaning them.
 
+- **Connections — After the update, the tags in Tabularr decide the tags of each linked connection.**
+  The update keeps every title's tags as they are. The first Sync Title Tags after it reads every
+  tag linked to Plex, Jellyfin, or Emby on every title there, which takes a minute or two on a
+  library of 50,000 titles, and then gives each linked connection the tags each title has here,
+  unless its link only pulls: a tag the connection lacks is added there, and a tag it holds that
+  the title does not have here is taken off there. On a large library this is a few dozen tags. A tag you add or remove in a
+  connection reaches Tabularr only through a sync, so if you changed tags in a connection since it
+  last synced, run Get Latest from Plex, Jellyfin, or Emby for a media server, and then Sync Title
+  Tags, before you update.
+- **Connections — Unlinking a connection tag and deleting a rule leave the titles their tags.**
+  Before the update, unlinking took off the tags the link had brought in, and deleting an Auto
+  Tagging rule took off the tags it had given. Now the titles keep them, so remove the tag from
+  the titles when you want it gone.
+
 ### Added
+
+- **Connections — Edit Title Tags shows what changed each tag, and the title's History.** Each
+  tag's tooltip says what changed it last and when, such as "Added by a change in Plex, Dec 12,
+  2026", and the History section of Edit Title Tags lists the title's tag changes, newest first,
+  each saying what changed, where, and by whom, such as "The tag “4K” was removed by you in
+  Tabularr." This library lists every tag that is on for the title, and you can remove any of them.
 
 - **Tasks — Edit Options in a dry run's Task Monitor.** When a dry run's list is not what you
   wanted, Edit Options… opens Run Task on the same task, with the dry run's options, files, and
@@ -95,6 +115,15 @@ All notable changes to this project are documented here. The format follows
   "95 min". The length of a file in its details reads "1h 02m 3s", the time a task run took at
   the end of its log reads "2m 5s" rather than "2.08 mins", and how far Sync to Audio moves the
   lines reads as New Subtitles says it, "1 minute" rather than "60 seconds".
+- **Connections — A tag is on or off for a title, and every connection follows its last change.**
+  A change made in Plex, Jellyfin, Emby, Sonarr, Radarr, or Lidarr since the last sync is brought
+  here and sent to every other connection the tag is linked to, and a change made here is sent to
+  each of them. When a tag is added on one side and removed on the other between two syncs, the
+  addition wins. A rule's tag removed in a connection stays removed on that title, as a removal
+  here does. A Pull link brings its connection's changes here and sends nothing back, so a tag you
+  remove here stays removed. A send counts as done only once the connection's answer or a read
+  shows it, so a change a server accepted and did not make is sent again rather than taken as a
+  removal.
 
 - **Tasks — A task does only what its name says unless you turn more on.** The option that does
   more sits in the Advanced section of the task's options and is off: Copy Flagged to Trash of
@@ -182,6 +211,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — A Plex link made from a label's number sends the label, not the number.** A link
+  to a Plex label can be keyed by the label's number when it was made before Plex listed the label,
+  such as from an imported settings file. Tabularr sent that number to Plex as the label's text, so
+  each title got a new label named after the number. It now sends and reads the label by its name.
 - **UI — An install with only TMDB and TheTVDB reads as finished.** Work that needs a media
   manager or a media server now says so once, where it lives, and does nothing until one is added.
   On System Schedules, Get Recent Changes from Managers and Servers says "Needs a media manager or
@@ -198,6 +231,10 @@ All notable changes to this project are documented here. The format follows
   so a slow network share no longer holds the step for minutes. A new install with no library no
   longer adds a warning to the Events page for each scheduled scan.
 
+- **Connections — A tag Plex, Jellyfin, or Emby does not keep names a cause those servers have.**
+  When a media server answers a tag change five times without keeping it, the Events line said an
+  auto tagging rule there undid it, which only Sonarr, Radarr, and Lidarr have. It now says the
+  title usually moved to another library section there since Tabularr last read it.
 - **UI — A refusal in Edit Subtitles names every container its task takes.** Edit Subtitles said
   Edit Tracks changes MKV and MP4 files only, and that an embedded track's video must be MKV or MP4,
   while Edit Tracks also changes M4V files and the other track tasks also rewrite M4V and MOV files.
@@ -244,6 +281,26 @@ All notable changes to this project are documented here. The format follows
   saved to the title until you confirm the match, so Bulk Rename, Rename Episodes, `.plexmatch`
   files, NFO files, and what Tabularr sends to your apps keep using only a year from a confirmed
   match, an app, or the folder name.
+- **Library — A release date TMDB or TheTVDB gives through a match on a title's name is not saved
+  to the title.** Such a match, which nobody confirmed, gave the title its release date while it gave
+  no year, so an NFO file got a `<premiered>` date with no year beside it, and Bulk Rename's
+  `{title.release_date}` field held a date while `{title.release_year}` was empty. A title whose
+  TMDB and TheTVDB years differ also showed TheTVDB's year beside TMDB's date. The date now stays
+  off the title until you confirm the match, as the year does, and the Release Date column with its
+  filters, sorting, and styles, the Posters, Tree, and Folder views, and the title page show the
+  date of the provider whose year they show. The update takes such a date off every title at the
+  next library scan or the next run of Prune History and Logs, while a date from a confirmed match,
+  an app, a media server, or an NFO file stays. An NFO file Tabularr wrote before the update keeps
+  the date until you confirm the match and Write NFO Files writes it again.
+- **Library — A title whose only match is one TMDB or TVDB found by searching its name gets no file
+  written from that guess.** Write NFO Files, Write Artwork Files, Rename from Template, Bulk
+  Rename's Template mode, Rename Title Folders from Template, and Rename Files to Episode Order
+  leave such a title's files as they are, because a wrong guess written into a file name or an NFO
+  file reaches Plex, Jellyfin, Emby, and Kodi. Each file's row says that the match must be
+  confirmed first, in Metadata Matches, in the Edit menu of the title's right-click menu, and the
+  Bulk Rename dialog shows the same on the file. The pages still show the plot, the genres, the
+  cast, the episode titles, and the artwork such a match gives, and a title an app, a media server,
+  an NFO file, a folder ID, or a confirmed match names is written as before.
 - **UI — Posters show on every page when TMDB or TheTVDB holds them.** On an install whose
   only artwork came from TMDB or TheTVDB, every poster on the Metadata Matches lists was a broken
   image, while the Posters view and the title page showed the same posters. Every page that shows
@@ -260,6 +317,11 @@ All notable changes to this project are documented here. The format follows
   Tabularr asked it for a title's poster, banner, or backdrop, a season's poster, or an episode's
   still, the picture stayed empty for six hours, even after the source answered again. Tabularr now
   asks again an hour later.
+- **Connections — A tag removed in Plex, Jellyfin, or Emby no longer comes back.** Removing a tag
+  in one media server took it off here and in the other servers, and the next sync put it back
+  in all three, because Tabularr could not tell who had removed it. The removal now stays, here and
+  in every server.
+
 - **Library — A library scan removes the files an upload left when Tabularr stopped during it.**
   An upload writes each file into the hidden `.tmp` folder of the destination first, and when the
   server or the upload's task stopped before the upload finished, those files stayed there, as

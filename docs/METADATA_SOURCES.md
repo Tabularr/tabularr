@@ -329,7 +329,7 @@ text the Tabularr Metadata Provider answers, and what a provider is asked in all
   `UntranslatedText` tells one by a title that is the original one in another language, and by an episode or
   season that is a word and a number with no summary beside it, as TMDB's `Folge 3`.
 - A first source with nothing for a field, or with no row at all, falls through.
-- A search match nobody confirmed still gives no title, year, or ID.
+- A search match nobody confirmed still gives no title, year, release date, or ID.
 - A match on an NFO file's ID gives a title and a year, but no ID.
 - A title no source gives an original title keeps its usual one. An album has none, because a source's
   original title there is a track's artist.
@@ -492,7 +492,7 @@ title the connection holds a row of when the connection is turned off, turned on
 [DATABASE.md](DATABASE.md) describes under `V327TitleAddedDatesFromFiles`. A file's stored added
 date, the File Added field, leaves out a media server that is off as well, and its files are dated
 again in Rebuild Title Metadata after such a change, which DATABASE.md describes under
-`V328FileAddedDatesFromServersInUse`.
+`V330FileAddedDatesFromServersInUse`.
 
 A read of a connection's own rows passes `everyConnection` to a winning row builder, as the Sources tab
 and the Overview in the Media Table do, so they show what a connection that is off holds and say that

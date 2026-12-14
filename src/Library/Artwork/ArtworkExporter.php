@@ -48,6 +48,12 @@ final readonly class ArtworkExporter
         private TitleTagPolicyService $titleTagPolicies,
     ) {}
 
+    /** The id of the library title whose folder or file is `$titlePath`, or 0 when no title has it. */
+    public function titleIdOf(string $titlePath): int
+    {
+        return $this->sources->resolveTitle($titlePath)['id'] ?? 0;
+    }
+
     /** @param array<int, string> $files File paths keyed by media file id. */
     public function export(string $titlePath, array $files, ArtworkExportOptions $options, bool $dryRun): ArtworkExportResult
     {

@@ -82,6 +82,10 @@ final class IdSequenceFloor
             'mediaserver_order_follow_ups'                    => ['media_title_id'],
             'mediaserver_plexmatch_no_lines'                  => ['media_title_id'],
             'cache_title_set_positions'                       => ['title_id'],
+            'title_tag_changes'                               => ['media_title_id'],
+        ],
+        'tags' => [
+            'title_tag_changes' => ['tag_id'],
         ],
         'libraries' => [
             'cache_library_statistics'   => ['library_id'],
@@ -90,6 +94,7 @@ final class IdSequenceFloor
             'mediaserver_library_fill_tries' => ['library_id'],
         ],
         'connections' => [
+            'title_tag_changes'                    => ['via_connection_id'],
             'mediamanager_artist_folders'          => ['connection_id'],
             'mediamanager_library_fills'           => ['connection_id'],
             'mediamanager_read_paces'              => ['connection_id'],

@@ -887,7 +887,7 @@ final class TitleTagPageControllerTest extends TestCase
 
         $confirm = $this->unlinkConfirm('1');
         self::assertSame('Unlink from Sonarr A', $confirm['title'] ?? null);
-        self::assertStringStartsWith('The 2 assignments Sonarr A gave it are removed', RowCast::string($confirm['detail'] ?? null));
+        self::assertSame('The next sync leaves “kids” out until you restore it under Sonarr A → Skipped.', $confirm['detail'] ?? null);
         self::assertSame(['unlink-tag', null], [$confirm['helpDialog'] ?? null, $confirm['checkbox'] ?? null]);
 
         $this->write("UPDATE tag_mappings SET direction = 'bidirectional' WHERE id = 10");
@@ -901,16 +901,17 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertSame([404, ['This connection tag is not linked.']], [$gone->getStatusCode(), $this->responseErrors($gone)]);
     }
 
-    /** A link that gave no title the tag, or one, says so in words rather than as a count. */
-    public function testTheUnlinkConfirmSaysNoAssignmentAndOneInWords(): void
+    /**
+     * Unlinking leaves the titles their tags (decision 4 A), so the confirm says only that the link
+     * is skipped, however many titles the link turned the tag on for.
+     */
+    public function testTheUnlinkConfirmSaysTheSameWhateverTheLinkTurnedOn(): void
     {
-        self::assertSame(
-            'No title has it from Sonarr A yet, and the next sync leaves “kids” out until you restore it under Sonarr A → Skipped.',
-            $this->unlinkConfirm('1')['detail'] ?? null,
-        );
-
+        $none = $this->unlinkConfirm('1');
         $this->pulledTitles(1);
-        self::assertStringStartsWith('The one assignment Sonarr A gave it is removed', RowCast::string($this->unlinkConfirm('1')['detail'] ?? null));
+
+        self::assertSame($none, $this->unlinkConfirm('1'));
+        self::assertSame('Kids stays on its titles here, with its other links.', $none['message'] ?? null);
     }
 
     /** @return array<array-key, mixed> the confirm options the unlink preview answers */
@@ -946,7 +947,8 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertStringContainsString('<span class="ttag-sync-app-count">2 tags</span>', $html);
         self::assertStringContainsString('<div id="ctx-dialog-anchor" hx-swap-oob="innerHTML"></div>', $html);
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
-        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM media_title_tags'));
+        // Unlinking leaves the titles their tags (decision 4 A).
+        self::assertSame(2, $this->scalarInt('SELECT COUNT(*) FROM media_title_tags'));
         self::assertSame(1, $this->scalarInt("SELECT COUNT(*) FROM tag_remote_skips WHERE skip_kind = 'unlinked'"));
         self::assertSame([['media_title_ids' => [], 'catalog_changed' => true]], $this->publishedPayloads());
     }
@@ -1135,8 +1137,8 @@ final class TitleTagPageControllerTest extends TestCase
         for ($id = 1; $id <= $count; $id++) {
             $this->write("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
                 VALUES ({$id}, 'T{$id}', 't{$id}', '/t{$id}', 'series', '{$now}', '{$now}')");
-            $this->write("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-                VALUES ({$id}, 1, 'integration', 'mapping:10', '{$now}', '{$now}')");
+            $this->write("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+                VALUES ({$id}, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 10), ''), '{$now}')");
         }
     }
 
@@ -1214,7 +1216,7 @@ final class TitleTagPageControllerTest extends TestCase
         ]))->getBody())['confirm'] ?? null;
         self::assertIsArray($many);
         self::assertSame('Unlink 2 Tags from Sonarr A', $many['title'] ?? null);
-        self::assertSame('Kids and Mine stay, with their other links.', $many['message'] ?? null);
+        self::assertSame('Kids and Mine stay on their titles here, with their other links.', $many['message'] ?? null);
         self::assertSame(['kids', '-rawr'], $many['list'] ?? null);
         self::assertSame('Also remove them from the titles in Sonarr', is_array($many['checkbox'] ?? null) ? ($many['checkbox']['label'] ?? null) : null);
 

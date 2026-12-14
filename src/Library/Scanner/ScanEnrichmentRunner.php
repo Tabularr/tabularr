@@ -1016,7 +1016,7 @@ class ScanEnrichmentRunner
         }
 
         // The pulled app tags first, because a rule can match on a tag an app gave the title.
-        $this->titleTagInboundSync?->syncInbound($titleIds)->log($this->resultHandler, __METHOD__);
+        $this->titleTagInboundSync?->readTags($titleIds)->log($this->resultHandler, __METHOD__);
         if ($queued->getValue()['rules'] > 0) {
             $this->changedTitleTagQueue->applyToChangedTitles($titleIds)->log($this->resultHandler, __METHOD__);
         }

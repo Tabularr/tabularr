@@ -12,9 +12,9 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\UnicodeLower;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushDrainer;
+use App\Library\TitleTags\State\TitleTagRemoteClear;
 use App\Library\TitleTags\TagGroupRepository;
+use App\Library\TitleTags\TitleTagInboundSync;
 use App\Library\TitleTags\TitleTagIntegrationService;
 use App\Library\TitleTags\TitleTagRepository;
 use App\Library\TitleTags\TitleTagService;
@@ -33,8 +33,8 @@ final readonly class TagReviewService
         private TitleTagService $tagService,
         private TagGroupRepository $groups,
         private MediaWriteTransaction $transaction,
-        private TitleTagPushDrainer $drainer,
-        private TitleTagOwedPushRepository $owedPushes,
+        private TitleTagRemoteClear $remoteClear,
+        private TitleTagInboundSync $reads,
         private ResultHandler $resultHandler,
     ) {}
 
@@ -186,15 +186,7 @@ final readonly class TagReviewService
                 return Result::invalidArgumentFailure('Only a link that pushes to the linked connection can clear its remote tags.')
                     ->withCategory(LogCategory::forClass(self::CATEGORY));
             }
-            $queued = $this->integration->queueRemoteClear($mappingId);
-            if ($queued->isFailure()) {
-                return $queued;
-            }
-            $drained = $this->drainer->drainAll();
-            if ($drained->isFailure()) {
-                return $drained;
-            }
-            $pending = $this->owedPushes->pendingForMapping($mappingId);
+            $pending = $this->remoteClear->clear([$mappingId]);
             if ($pending->isFailure()) {
                 return $pending;
             }
@@ -316,7 +308,7 @@ final readonly class TagReviewService
         $added = 0;
         $removed = 0;
         if ($linkIds !== []) {
-            $pulled = $this->integration->syncInbound(null, $linkIds);
+            $pulled = $this->reads->readTags(null, $linkIds);
             if ($pulled->isFailure()) {
                 return $pulled;
             }

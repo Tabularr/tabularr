@@ -20,8 +20,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TitleTag;
 use App\Library\TitleTags\Models\TitleTagRule;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Library\TitleTags\TitleTagConfigurationTransfer;
 use App\Library\TitleTags\TitleTagIntegrationService;
@@ -47,6 +46,7 @@ use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\TitleTagConfigurationTransferFixture;
 use Tests\Support\TitleTagPolicyFixture;
+use Tests\Support\TitleTagStackFactory;
 
 /** End-to-end rule persistence, matching, provenance, safety, and cycle coverage. */
 final class TitleTagRuleServiceTest extends TestCase
@@ -54,9 +54,10 @@ final class TitleTagRuleServiceTest extends TestCase
     use ProvidesDefaultExtensionGroups;
 
     private SqliteConnection $db;
-    private TitleTagOwedPushRepository $owedPushes;
+    private TitleTagSends $owedPushes;
 
-    private TitleTagPushEnqueuer $pushEnqueuer;
+    private TitleTagStackFactory $stack;
+
 
     private TitleTagService $tags;
     private TitleTagRuleService $rules;
@@ -85,31 +86,22 @@ final class TitleTagRuleServiceTest extends TestCase
         ))->create();
 
         $tagRepository = new TitleTagRepository($mainDatabase, $logger, $factory);
-        $assignmentRepository = new TitleTagAssignmentRepository($mainDatabase, $logger, $factory);
         $transaction = new MediaWriteTransaction(
             $mainDatabase,
             $logger,
             $factory,
         );
         $this->transaction = $transaction;
+        $this->stack = new TitleTagStackFactory($mainDatabase, $logger, $factory, $transaction);
+        $assignmentRepository = new TitleTagAssignmentRepository($mainDatabase, $logger, $factory, $this->stack->changes);
         $presets = new UiPresetRepository(
             $mainDatabase,
             $logger,
             new ResultHandler($logger),
             $factory,
         );
-        $this->owedPushes = new TitleTagOwedPushRepository($this->mainDatabase, $logger, $this->runnerFactory);
-        $this->pushEnqueuer = new TitleTagPushEnqueuer($this->mainDatabase, $logger, $this->runnerFactory, $this->owedPushes);
-        $this->tags = new TitleTagService(
-            $tagRepository,
-            $assignmentRepository,
-            $presets,
-            new InMemoryTitleTagPinStore(),
-            $transaction,
-            $this->pushEnqueuer,
-            RemoteTagPushFixture::drainer($mainDatabase, $logger, $factory, $transaction),
-            new ResultHandler($logger),
-        );
+        $this->owedPushes = $this->stack->sends;
+        $this->tags = $this->stack->tagService($tagRepository, $assignmentRepository, $presets, new InMemoryTitleTagPinStore());
         $servarrLookups = self::createStub(MediaManagerLookupRepository::class);
         $servarrLookups->method('loadTagMapsByType')->willReturn(Result::successWithArray([]));
         $servarrLookups->method('loadCustomFormatMapsByType')->willReturn(Result::successWithArray([]));
@@ -137,7 +129,7 @@ final class TitleTagRuleServiceTest extends TestCase
             $tagRepository,
             $matcher,
             $transaction,
-            $this->pushEnqueuer,
+            $this->stack->changes,
             $this->extensionGroups(),
         );
 
@@ -191,9 +183,9 @@ final class TitleTagRuleServiceTest extends TestCase
         $shrunk = $this->rules->run($saved->id);
 
         self::assertTrue($first->isSuccess() && $again->isSuccess() && $shrunk->isSuccess());
-        self::assertSame('The rule added 2 assignments and removed none.', $first->getMessage());
-        self::assertSame('The rule added none and removed none.', $again->getMessage());
-        self::assertSame('The rule added none and removed 1 assignment.', $shrunk->getMessage());
+        self::assertSame('The rule turned 2 tags on and no tags off.', $first->getMessage());
+        self::assertSame('The rule turned no tags on and no tags off.', $again->getMessage());
+        self::assertSame('The rule turned no tags on and 1 tag off.', $shrunk->getMessage());
         self::assertSame(LogLevel::Info, $first->getLogLevel());
         self::assertSame(LogLevel::Debug, $again->getLogLevel());
         self::assertSame(LogLevel::Info, $shrunk->getLogLevel());
@@ -329,8 +321,10 @@ final class TitleTagRuleServiceTest extends TestCase
         $saved = $this->saveRule('Maintain movies', [$tag->id], 'maintain', 'any_file', [
             $this->condition('title', 'kind', 'eq', ['movie']),
         ]);
+        // A person turned the tag on for title 1 before the rule ran, so the rule's run finds it
+        // on and the tag stays the person's.
+        self::assertTrue($this->tags->saveForTitle(1, [$tag->id])->isSuccess());
         self::assertTrue($this->rules->run($saved->id)->isSuccess());
-        self::assertTrue($this->tags->saveManualForTitle(1, [$tag->id])->isSuccess());
         self::assertTrue($this->db->exec("UPDATE media_titles SET kind = 'episode' WHERE id = 1"));
 
         $run = $this->rules->run($saved->id);
@@ -347,7 +341,7 @@ final class TitleTagRuleServiceTest extends TestCase
             1,
             (int) $this->db->querySingle(
                 "SELECT COUNT(*) FROM media_title_tags
-                  WHERE media_title_id = 1 AND source_kind = 'manual'",
+                  WHERE media_title_id = 1 AND source_kind = 'person'",
             ),
         );
     }
@@ -643,8 +637,8 @@ final class TitleTagRuleServiceTest extends TestCase
     {
         $required = $this->createTag('Run Me');
         $excluded = $this->createTag('Protected');
-        self::assertTrue($this->tags->saveManualForTitle(1, [$required->id])->isSuccess());
-        self::assertTrue($this->tags->saveManualForTitle(2, [$required->id, $excluded->id])->isSuccess());
+        self::assertTrue($this->tags->saveForTitle(1, [$required->id])->isSuccess());
+        self::assertTrue($this->tags->saveForTitle(2, [$required->id, $excluded->id])->isSuccess());
 
         $scope = new TitleTagTaskScope($this->mainDatabase, $this->logger, $this->runnerFactory);
         $result = $scope->resolve(
@@ -661,7 +655,7 @@ final class TitleTagRuleServiceTest extends TestCase
     public function testSafetyPolicyBlocksOnlyTaggedMutationTargets(): void
     {
         $protected = $this->createTag('Protected');
-        self::assertTrue($this->tags->saveManualForTitle(1, [$protected->id])->isSuccess());
+        self::assertTrue($this->tags->saveForTitle(1, [$protected->id])->isSuccess());
         $policies = new TitleTagPolicyService(
             $this->mainDatabase,
             $this->logger,
@@ -682,7 +676,7 @@ final class TitleTagRuleServiceTest extends TestCase
         self::assertNull($policies->guardLaunch($removal, ['/media/Show/S01E01.mkv'])->getValue());
     }
 
-    public function testInboundServarrMappingMaintainsIntegrationOwnedAssignment(): void
+    public function testAnInboundServarrLinkReadsAnAdditionAndARemovalThere(): void
     {
         $tag = $this->createTag('Servarr Anime');
         $now = '2026-07-29 00:00:00';
@@ -692,8 +686,8 @@ final class TitleTagRuleServiceTest extends TestCase
         ));
         self::assertTrue($this->db->exec(
             "INSERT INTO mediamanager_titles
-                (media_title_id, connection_id, title, tags_json, created_at, updated_at, service)
-             VALUES (1, 8, 'Movie', '[7]', '{$now}', '{$now}', (SELECT type FROM connections WHERE id = 8))",
+                (media_title_id, connection_id, remote_id, title, tags_json, created_at, updated_at, service)
+             VALUES (1, 8, '101', 'Movie', '[7]', '{$now}', '{$now}', (SELECT type FROM connections WHERE id = 8))",
         ));
         $integrations = new TitleTagIntegrationService(
             $this->mainDatabase,
@@ -713,19 +707,18 @@ final class TitleTagRuleServiceTest extends TestCase
             true,
         )->isSuccess());
 
-        $sync = $integrations->syncInbound();
+        $sync = $this->stack->reads->record(8, null, true);
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame(1, (int) $this->db->querySingle(
             "SELECT COUNT(*) FROM media_title_tags
-              WHERE media_title_id = 1 AND tag_id = {$tag->id} AND source_kind = 'integration'",
-        ));
+              WHERE media_title_id = 1 AND tag_id = {$tag->id} AND source_kind = 'connection' AND source_key = '8'",
+        ), 'The first read of the new link takes the tag Sonarr holds as added there.');
 
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[]' WHERE media_title_id = 1"));
-        self::assertTrue($integrations->syncInbound()->isSuccess());
+        self::assertTrue($this->stack->reads->record(8, null, true)->isSuccess());
         self::assertSame(0, (int) $this->db->querySingle(
-            "SELECT COUNT(*) FROM media_title_tags
-              WHERE media_title_id = 1 AND tag_id = {$tag->id} AND source_kind = 'integration'",
-        ));
+            "SELECT COUNT(*) FROM media_title_tags WHERE media_title_id = 1 AND tag_id = {$tag->id}",
+        ), 'A read that finds the tag gone takes it as removed in Sonarr.');
     }
 
     /** A description a tag set brought stays through an edit in the rule dialog, which has no field for it. */
@@ -748,7 +741,7 @@ final class TitleTagRuleServiceTest extends TestCase
         self::assertSame('Renamed', $saved->getValue()->name);
     }
 
-    public function testEditingRuleOutputsRemovesRetiredOwnershipAndAddsEveryCurrentOutput(): void
+    public function testEditingRuleOutputsKeepsATagTakenOffAndAddsEveryCurrentOutput(): void
     {
         $first = $this->createTag('First');
         $second = $this->createTag('Second');
@@ -774,11 +767,11 @@ final class TitleTagRuleServiceTest extends TestCase
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
         self::assertTrue($this->rules->run($rule->id, [1])->isSuccess());
 
-        self::assertSame(0, (int) $this->db->querySingle(
+        self::assertSame(1, (int) $this->db->querySingle(
             "SELECT COUNT(*) FROM media_title_tags
               WHERE media_title_id = 1 AND tag_id = {$first->id} AND source_key = '{$rule->id}'",
-        ));
-        self::assertSame(2, (int) $this->db->querySingle(
+        ), 'A tag taken off the rule stays on, as deleting the rule leaves it.');
+        self::assertSame(3, (int) $this->db->querySingle(
             "SELECT COUNT(*) FROM media_title_tags WHERE media_title_id = 1 AND source_key = '{$rule->id}'",
         ));
     }
@@ -821,7 +814,7 @@ final class TitleTagRuleServiceTest extends TestCase
         ));
     }
 
-    public function testEditingMappingIdentityRetiresItsPreviousAssignments(): void
+    public function testChangingALinksTagLeavesTheTitlesTheOldTagAndReadsTheNewOne(): void
     {
         $original = $this->createTag('Original Cohort');
         $replacement = $this->createTag('Replacement Cohort');
@@ -832,8 +825,8 @@ final class TitleTagRuleServiceTest extends TestCase
         ));
         self::assertTrue($this->db->exec(
             "INSERT INTO mediamanager_titles
-                (media_title_id, connection_id, title, tags_json, created_at, updated_at, service)
-             VALUES (1, 9, 'Movie', '[4]', '{$now}', '{$now}', (SELECT type FROM connections WHERE id = 9))",
+                (media_title_id, connection_id, remote_id, title, tags_json, created_at, updated_at, service)
+             VALUES (1, 9, '101', 'Movie', '[4]', '{$now}', '{$now}', (SELECT type FROM connections WHERE id = 9))",
         ));
         $integrations = new TitleTagIntegrationService(
             $this->mainDatabase,
@@ -852,11 +845,10 @@ final class TitleTagRuleServiceTest extends TestCase
             $original->id,
             true,
         )->isSuccess());
-        self::assertTrue($integrations->syncInbound()->isSuccess());
+        self::assertTrue($this->stack->reads->record(9, null, true)->isSuccess());
         $mappingId = (int) $this->db->querySingle('SELECT id FROM tag_mappings LIMIT 1');
         self::assertSame(1, (int) $this->db->querySingle(
-            "SELECT COUNT(*) FROM media_title_tags
-              WHERE tag_id = {$original->id} AND source_key = 'mapping:{$mappingId}'",
+            "SELECT COUNT(*) FROM media_title_tags WHERE tag_id = {$original->id} AND source_kind = 'connection' AND source_key = '9'",
         ));
 
         self::assertTrue($integrations->saveMapping(
@@ -870,18 +862,15 @@ final class TitleTagRuleServiceTest extends TestCase
         )->isSuccess());
 
         self::assertSame(
-            0,
-            (int) $this->db->querySingle(
-                "SELECT COUNT(*) FROM media_title_tags
-                  WHERE tag_id = {$original->id} AND source_key = 'mapping:{$mappingId}'",
-            ),
-            'Assignments minted under the old mapping identity must not outlive the edit.',
+            1,
+            (int) $this->db->querySingle("SELECT COUNT(*) FROM media_title_tags WHERE tag_id = {$original->id}"),
+            'The title keeps the tag the link gave it, as unlinking leaves it.',
         );
-        self::assertTrue($integrations->syncInbound()->isSuccess());
+        self::assertSame(0, (int) $this->db->querySingle("SELECT COUNT(*) FROM tag_mapping_titles WHERE mapping_id = {$mappingId}"), 'The link forgets what it confirmed under its old tag.');
+        self::assertTrue($this->stack->reads->record(9, null, true)->isSuccess());
         self::assertSame(1, (int) $this->db->querySingle(
-            "SELECT COUNT(*) FROM media_title_tags
-              WHERE tag_id = {$replacement->id} AND source_key = 'mapping:{$mappingId}'",
-        ));
+            "SELECT COUNT(*) FROM media_title_tags WHERE tag_id = {$replacement->id} AND source_kind = 'connection' AND source_key = '9'",
+        ), 'Its next read takes the tag Radarr holds as the new tag, added there.');
     }
 
     public function testConfigurationExportRestoresAnEmptyCatalog(): void
@@ -919,6 +908,8 @@ final class TitleTagRuleServiceTest extends TestCase
         $transfer = $this->transfer();
         $export = $transfer->export();
         self::assertTrue($this->rules->delete($rule->id)->isSuccess());
+        // The library the rule comes to has the tag on no title, as another install's has.
+        self::assertTrue($this->db->exec('DELETE FROM media_title_tags WHERE tag_id = ' . $tag->id));
         self::assertTrue($transfer->import($export->getValue())->isSuccess());
         $imported = (int) $this->db->querySingle("SELECT id FROM tag_definitions WHERE kind = 'rule'");
         $queued = "SELECT COUNT(*) FROM tag_definition_titles WHERE kind = 'queued'";
@@ -947,6 +938,8 @@ final class TitleTagRuleServiceTest extends TestCase
         $transfer = $this->transfer();
         $export = $transfer->export();
         self::assertTrue($this->rules->delete($rule->id)->isSuccess());
+        // The library the rule comes to has the tag on no title, as another install's has.
+        self::assertTrue($this->db->exec('DELETE FROM media_title_tags WHERE tag_id = ' . $tag->id));
 
         self::assertTrue($transfer->import($export->getValue(), true)->isSuccess());
         $imported = (int) $this->db->querySingle("SELECT id FROM tag_definitions WHERE kind = 'rule'");
@@ -994,20 +987,23 @@ final class TitleTagRuleServiceTest extends TestCase
                 (media_title_id, connection_id, service, remote_id, created_at, updated_at)
                 VALUES ({$titleId}, 1, 'sonarr', '{$titleId}', '2026-01-01', '2026-01-01')"));
         }
+        $this->itemsRead(1);
         $added = $this->rules->run($rule->id);
         self::assertTrue($added->isSuccess(), $added->getMessage());
         self::assertSame(4, $this->ruleRepository->findById($rule->id)->getValue()?->lastAddedCount);
         self::assertSame('1:add,3:add,1:add,3:add', $this->db->querySingle(
-            "SELECT GROUP_CONCAT(media_title_id || ':' || operation) FROM (SELECT * FROM tag_owed_pushes ORDER BY mapping_id, media_title_id)",
+            "SELECT GROUP_CONCAT(media_title_id || ':' || send_operation) FROM (SELECT * FROM tag_mapping_titles WHERE send_state IS NOT NULL ORDER BY mapping_id, media_title_id)",
         ));
-        self::assertTrue($this->db->exec('DELETE FROM tag_owed_pushes'));
+        // Sonarr took both tags, and its next read confirms the sends.
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[{$first->id},{$second->id}]'"));
+        self::assertTrue($this->stack->reads->record(1, null, true)->isSuccess());
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         self::assertTrue($this->db->exec("UPDATE media_titles SET kind = 'episode' WHERE id IN (1, 3)"));
         $removed = $this->rules->run($rule->id);
         self::assertTrue($removed->isSuccess(), $removed->getMessage());
         self::assertSame(4, $this->ruleRepository->findById($rule->id)->getValue()?->lastRemovedCount);
         self::assertSame('1:remove,3:remove,1:remove,3:remove', $this->db->querySingle(
-            "SELECT GROUP_CONCAT(media_title_id || ':' || operation) FROM (SELECT * FROM tag_owed_pushes ORDER BY mapping_id, media_title_id)",
+            "SELECT GROUP_CONCAT(media_title_id || ':' || send_operation) FROM (SELECT * FROM tag_mapping_titles WHERE send_state IS NOT NULL ORDER BY mapping_id, media_title_id)",
         ));
         self::assertSame(0, $this->countAssignments($rule->id));
     }
@@ -1037,37 +1033,37 @@ final class TitleTagRuleServiceTest extends TestCase
         self::assertSame([1, 3], $this->assignedTitles($rule->id));
         self::assertSame(
             0,
-            $this->db->querySingle("SELECT COUNT(*) FROM tag_owed_pushes WHERE operation = 'remove'"),
+            $this->db->querySingle("SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL AND send_operation = 'remove'"),
             'The run queued the removal of a tag the person gave the title in the app.',
         );
     }
 
-    /**
-     * A deleted rule lets go of its tag in the app too. The delete queues the removal itself,
-     * because no later run names a rule that is gone, and a pull that found the tag still in the
-     * app would take it for the app's own and keep it on the title for good.
-     */
-    public function testADeletedRuleTakesTheTagItSentOffInTheApp(): void
+    /** A deleted rule changes no title: its tag stays on its titles, here and in the app. */
+    public function testADeletedRuleLeavesItsTagOnItsTitles(): void
     {
         [$rule] = $this->ruleWhoseTagReachedTheApp();
+        $tagId = $rule->tagIds[0];
 
         $deleted = $this->rules->delete($rule->id);
 
         self::assertTrue($deleted->isSuccess(), $deleted->getMessage());
-        self::assertSame([1, 3], $this->integerColumn("SELECT media_title_id FROM tag_owed_pushes WHERE operation = 'remove' ORDER BY media_title_id"));
+        self::assertSame([1, 3], $this->integerColumn("SELECT media_title_id FROM media_title_tags WHERE tag_id = {$tagId} ORDER BY media_title_id"));
+        self::assertSame([], $this->integerColumn('SELECT media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
-    /** A save that takes a tag off a rule queues the removal of that tag where the rule sent it. */
-    public function testATagTakenOffARuleIsTakenOffInTheApp(): void
+    /** A save that takes a tag off a rule changes no title, as deleting the rule does. */
+    public function testATagTakenOffARuleStaysOnItsTitles(): void
     {
         [$rule, $condition] = $this->ruleWhoseTagReachedTheApp();
+        $tagId = $rule->tagIds[0];
         $other = $this->createTag('Another output');
 
         $saved = $this->rules->save($rule->id, $rule->name, true, 'maintain', 'any_file', '', $condition, [$other->id]);
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
         self::assertTrue($this->rules->run($rule->id)->isSuccess());
 
-        self::assertSame([1, 3], $this->integerColumn("SELECT media_title_id FROM tag_owed_pushes WHERE operation = 'remove' ORDER BY media_title_id"));
+        self::assertSame([1, 3], $this->integerColumn("SELECT media_title_id FROM media_title_tags WHERE tag_id = {$tagId} ORDER BY media_title_id"));
+        self::assertSame([], $this->integerColumn("SELECT media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL AND send_operation = 'remove'"));
     }
 
     /** A title a person excludes from a rule loses the rule's tag in the app too. */
@@ -1078,12 +1074,12 @@ final class TitleTagRuleServiceTest extends TestCase
         $excluded = $this->rules->setExclusion($rule->id, 1, true, 'Not this one');
 
         self::assertTrue($excluded->isSuccess(), $excluded->getMessage());
-        self::assertSame([1], $this->integerColumn("SELECT media_title_id FROM tag_owed_pushes WHERE operation = 'remove' ORDER BY media_title_id"));
+        self::assertSame([1], $this->integerColumn("SELECT media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL AND send_operation = 'remove' ORDER BY media_title_id"));
     }
 
     /**
      * A Maintain rule over the two movies whose tag is linked Both Ways to Radarr, after its
-     * pushes were sent and the next pull read the tag back as the app's own.
+     * sends went out and the next read of Radarr confirmed them.
      *
      * @return array{TitleTagRule, list<array<string, mixed>>}
      */
@@ -1097,14 +1093,14 @@ final class TitleTagRuleServiceTest extends TestCase
         self::assertTrue($this->db->exec("INSERT INTO mediamanager_titles
             (media_title_id, connection_id, service, remote_id, tags_json, created_at, updated_at)
             VALUES (1, 9, 'radarr', '77', '[]', '2026-01-01', '2026-01-01'), (3, 9, 'radarr', '78', '[]', '2026-01-01', '2026-01-01')"));
+        $this->itemsRead(9);
         $condition = [$this->condition('title', 'kind', 'eq', ['movie'])];
         $rule = $this->saveRule('Movie rule', [$tag->id], 'maintain', 'any_file', $condition);
         self::assertTrue($this->rules->run($rule->id)->isSuccess());
-        self::assertSame(2, $this->db->querySingle("SELECT COUNT(*) FROM tag_owed_pushes WHERE operation = 'add'"));
-        self::assertTrue($this->db->exec('DELETE FROM tag_owed_pushes'));
+        self::assertSame(2, $this->db->querySingle("SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL AND send_operation = 'add'"));
+        self::assertTrue($this->db->exec("UPDATE tag_mapping_titles SET send_state = 'sent'"));
         self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[5]'"));
-        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, reason, created_at, updated_at)
-            SELECT media_title_id, tag_id, 'integration', 'mapping:40', '', '2999-01-01', '2999-01-01' FROM media_title_tags WHERE source_kind = 'rule'"));
+        self::assertTrue($this->stack->reads->record(9, null, true)->isSuccess());
 
         return [$rule, $condition];
     }
@@ -1233,8 +1229,9 @@ final class TitleTagRuleServiceTest extends TestCase
         self::assertTrue($this->db->exec("INSERT INTO mediamanager_titles
             (media_title_id, connection_id, service, remote_id, created_at, updated_at)
             VALUES (1, 1, 'sonarr', '1', '2026-01-01', '2026-01-01')"));
+        $this->itemsRead(1);
         $before = $this->db->querySingle('SELECT stats_json FROM tag_definitions WHERE id = ' . $rule->id);
-        self::assertTrue($this->db->exec("CREATE TRIGGER refuse_rule_push BEFORE INSERT ON tag_owed_pushes
+        self::assertTrue($this->db->exec("CREATE TRIGGER refuse_rule_push BEFORE INSERT ON tag_mapping_titles
             BEGIN SELECT RAISE(ABORT, 'push refused'); END"));
 
         $result = $this->rules->run($rule->id);
@@ -1333,83 +1330,93 @@ final class TitleTagRuleServiceTest extends TestCase
     }
 
     /**
-     * A Maintain rule that lets go of a title also drops the pull that echoed the tag it sent, so
-     * the removal reaches the app. An app tag pulled before the rule gave the tag stays.
+     * A Maintain rule that lets go of a title takes off only the tag it turned on last. A tag the
+     * app turned on before the rule ran stays the app's, because the rule's run found it on and
+     * changed nothing.
      */
-    public function testMaintainDropsTheEchoOfTheTagItSentAndKeepsTheAppsOwn(): void
+    public function testMaintainLetsGoOnlyOfTheTagItTurnedOnLast(): void
     {
         $tag = $this->createTag('Movies');
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (9, 'radarr', 'Radarr', 'radarr')"));
+        self::assertTrue($this->db->exec("INSERT INTO tag_mappings (id, connection_id, remote_key, remote_name, direction, tag_id, enabled, created_at, updated_at)
+            VALUES (40, 9, '5', 'movies', 'bidirectional', {$tag->id}, 1, '2000-01-01', '2000-01-01')"));
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (3, {$tag->id}, 'connection', '9', '2026-11-26 10:00:00')"));
         $rule = $this->saveRule('Movie rule', [$tag->id], 'maintain', 'any_file', [
             $this->condition('title', 'kind', 'eq', ['movie']),
         ]);
         self::assertTrue($this->rules->run($rule->id)->isSuccess());
-        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (9, 'radarr', 'Radarr', 'radarr')"));
-        self::assertTrue($this->db->exec("INSERT INTO tag_mappings (id, connection_id, remote_key, remote_name, direction, tag_id, enabled, created_at, updated_at)
-            VALUES (40, 9, '5', 'movies', 'bidirectional', {$tag->id}, 1, '2000-01-01', '2000-01-01')"));
-        // Title 1's pull came after the rule's tag, as an echo of its push. Title 3's came first.
-        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (1, {$tag->id}, 'integration', 'mapping:40', '2999-01-01 00:00:00', '2999-01-01 00:00:00'),
-                   (3, {$tag->id}, 'integration', 'mapping:40', '2000-01-01 00:00:00', '2000-01-01 00:00:00')"));
+        self::assertSame([1], $this->assignedTitles($rule->id), 'The rule turned the tag on for title 1 only.');
         self::assertTrue($this->db->exec("UPDATE media_titles SET kind = 'episode' WHERE id IN (1, 3)"));
 
         self::assertTrue($this->rules->run($rule->id)->isSuccess());
 
         self::assertSame([], $this->assignedTitles($rule->id));
-        self::assertSame(
-            [3],
-            $this->integerColumn("SELECT media_title_id FROM media_title_tags WHERE source_kind = 'integration' ORDER BY media_title_id"),
-        );
+        self::assertSame([3], $this->integerColumn("SELECT media_title_id FROM media_title_tags WHERE tag_id = {$tag->id} AND source_kind = 'connection'"));
+        self::assertSame([], $this->integerColumn("SELECT media_title_id FROM media_title_tags WHERE tag_id = {$tag->id} AND media_title_id = 1"));
     }
 
     /**
-     * An app tag pulled in the same second as the rule's tag, before it, is the app's own, and one
-     * pulled after it is the echo. A scan pulls a new title's connection tags and runs the rules on it
-     * within one second.
+     * The app's read of the tag the rule sent confirms the send and is no change of the app's, so
+     * the tag stays the rule's, and the rule that lets go of the titles takes it off here and in
+     * the app.
      */
-    public function testAPullInTheSameSecondBeforeTheRulesTagIsTheAppsOwn(): void
+    public function testTheReadOfTheRulesOwnSendLeavesTheTagTheRules(): void
     {
         $tag = $this->createTag('Movies');
         self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (9, 'radarr', 'Radarr', 'radarr')"));
         self::assertTrue($this->db->exec("INSERT INTO tag_mappings (id, connection_id, remote_key, remote_name, direction, tag_id, enabled, created_at, updated_at)
             VALUES (40, 9, '5', 'movies', 'bidirectional', {$tag->id}, 1, '2000-01-01', '2000-01-01')"));
-        // The person's own app tag on title 1 is pulled first, then the rule gives the tag.
-        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (1, {$tag->id}, 'integration', 'mapping:40', '2026-11-26 10:00:00', '2026-11-26 10:00:00')"));
+        self::assertTrue($this->db->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, tags_json, created_at, updated_at)
+            VALUES (1, 9, 'radarr', '77', '[]', '2026-01-01', '2026-01-01'), (3, 9, 'radarr', '78', '[]', '2026-01-01', '2026-01-01')"));
+        $this->itemsRead(9);
         $rule = $this->saveRule('Movie rule', [$tag->id], 'maintain', 'any_file', [
             $this->condition('title', 'kind', 'eq', ['movie']),
         ]);
         self::assertTrue($this->rules->run($rule->id)->isSuccess());
-        // Title 3's pull echoes the rule's tag in that same second.
-        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (3, {$tag->id}, 'integration', 'mapping:40', '2026-11-26 10:00:00', '2026-11-26 10:00:00')"));
-        self::assertTrue($this->db->exec("UPDATE media_title_tags SET created_at = '2026-11-26 10:00:00' WHERE source_kind = 'rule'"));
+        self::assertSame([1, 3], $this->integerColumn("SELECT media_title_id FROM tag_mapping_titles WHERE send_operation = 'add' ORDER BY media_title_id"));
+        self::assertTrue($this->db->exec("UPDATE tag_mapping_titles SET send_state = 'sent'"));
+        self::assertTrue($this->db->exec("UPDATE mediamanager_titles SET tags_json = '[5]'"));
+        self::assertTrue($this->stack->reads->record(9, null, true)->isSuccess());
+        self::assertSame([1, 3], $this->assignedTitles($rule->id), 'The read confirmed the sends and changed no title.');
         self::assertTrue($this->db->exec("UPDATE media_titles SET kind = 'episode' WHERE id IN (1, 3)"));
 
         self::assertTrue($this->rules->run($rule->id)->isSuccess());
 
         self::assertSame([], $this->assignedTitles($rule->id));
-        self::assertSame([1], $this->integerColumn("SELECT media_title_id FROM media_title_tags WHERE source_kind = 'integration'"));
+        self::assertSame([1, 3], $this->integerColumn("SELECT media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL AND send_operation = 'remove' ORDER BY media_title_id"));
     }
 
-    /** A link the app's own rule stops never sent the tag, so its pull is the app's and stays. */
-    public function testAStoppedLinksPullStaysWhenTheRuleLetsGo(): void
+    /**
+     * A tag the app's own Auto Tagging rule turned on there, which a read took as the app's change,
+     * stays when a Maintain rule here lets go of the title, and no removal is sent.
+     */
+    public function testATagTheAppsRuleTurnedOnStaysWhenTheRuleLetsGo(): void
     {
         $tag = $this->createTag('Movies');
-        $rule = $this->saveRule('Movie rule', [$tag->id], 'maintain', 'any_file', [
-            $this->condition('title', 'kind', 'eq', ['movie']),
-        ]);
-        self::assertTrue($this->rules->run($rule->id)->isSuccess());
         self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (9, 'sonarr', 'Sonarr', 'sonarr')"));
         self::assertTrue($this->db->exec("INSERT INTO tag_mappings (id, connection_id, remote_key, remote_name, direction, tag_id, enabled, created_at, updated_at)
             VALUES (40, 9, '5', 'movies', 'bidirectional', {$tag->id}, 1, '2000-01-01', '2000-01-01')"));
         self::assertTrue($this->db->exec("INSERT INTO mediamanager_auto_tag_rules (connection_id, remote_rule_id, name, remove_automatically, tag_ids_json) VALUES (9, 1, 'Films', 0, '[5]')"));
-        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (1, {$tag->id}, 'integration', 'mapping:40', '2999-01-01 00:00:00', '2999-01-01 00:00:00')"));
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+            VALUES (1, {$tag->id}, 'connection', '9', '2026-11-26 10:00:00')"));
+        $rule = $this->saveRule('Movie rule', [$tag->id], 'maintain', 'any_file', [
+            $this->condition('title', 'kind', 'eq', ['movie']),
+        ]);
+        self::assertTrue($this->rules->run($rule->id)->isSuccess());
         self::assertTrue($this->db->exec("UPDATE media_titles SET kind = 'episode' WHERE id = 1"));
 
         self::assertTrue($this->rules->run($rule->id)->isSuccess());
 
-        self::assertSame([1], $this->integerColumn("SELECT media_title_id FROM media_title_tags WHERE source_kind = 'integration'"));
+        self::assertSame([1], $this->integerColumn("SELECT media_title_id FROM media_title_tags WHERE tag_id = {$tag->id} AND source_kind = 'connection'"));
+        self::assertSame([], $this->integerColumn("SELECT media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL"));
+    }
+
+    /** Marks every item of a connection read since the update, so the comparison sends to it. */
+    private function itemsRead(int $connectionId): void
+    {
+        self::assertTrue($this->db->exec("INSERT OR IGNORE INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at)
+            SELECT connection_id, media_title_id, COALESCE(remote_id, media_title_id), '2026-01-01' FROM mediamanager_titles WHERE connection_id = {$connectionId}"));
     }
 
     /** @return list<int> */

@@ -5603,6 +5603,14 @@
                 {
                     "reason": "The series could not be read",
                     "when": "The library could not be read, so no file of the series is renamed."
+                },
+                {
+                    "reason": "The title's {provider} match must be confirmed first",
+                    "when": "TMDB or TVDB found the title by searching its folder name, and no app, media server, NFO file, folder ID, or confirmed match names it, so the task writes no file from that guess. Confirm the match in the *Metadata Matches* dialog, which the *Edit* menu of the title's right-click menu opens, and run the task again."
+                },
+                {
+                    "reason": "Whether the title's match is confirmed could not be read",
+                    "when": "The library could not be read to learn whether the title's match is confirmed, so the task writes nothing for it. The cause is in the log."
                 }
             ]
         },
@@ -11393,6 +11401,14 @@
                 {
                     "reason": "Its NFO file's encoding cannot hold the tags",
                     "when": "*Fill Missing Tags* is on, and the file is in an encoding Tabularr does not write back, such as UTF-16, or a value holds a character its encoding cannot."
+                },
+                {
+                    "reason": "The title's {provider} match must be confirmed first",
+                    "when": "TMDB or TVDB found the title by searching its folder name, and no app, media server, NFO file, folder ID, or confirmed match names it, so the task writes no file from that guess. Confirm the match in the *Metadata Matches* dialog, which the *Edit* menu of the title's right-click menu opens, and run the task again."
+                },
+                {
+                    "reason": "Whether the title's match is confirmed could not be read",
+                    "when": "The library could not be read to learn whether the title's match is confirmed, so the task writes nothing for it. The cause is in the log."
                 }
             ]
         },
@@ -15127,6 +15143,14 @@
                 {
                     "reason": "The file is not inside a resolved title",
                     "when": "The file sits outside every library, so it belongs to no title."
+                },
+                {
+                    "reason": "The title's {provider} match must be confirmed first",
+                    "when": "TMDB or TVDB found the title by searching its folder name, and no app, media server, NFO file, folder ID, or confirmed match names it, so the task writes no file from that guess. Confirm the match in the *Metadata Matches* dialog, which the *Edit* menu of the title's right-click menu opens, and run the task again."
+                },
+                {
+                    "reason": "Whether the title's match is confirmed could not be read",
+                    "when": "The library could not be read to learn whether the title's match is confirmed, so the task writes nothing for it. The cause is in the log."
                 }
             ]
         },
@@ -17428,6 +17452,14 @@
                 {
                     "reason": "The folder already has the name of its folder format",
                     "when": "The title folder and its season folders already have the names the formats give."
+                },
+                {
+                    "reason": "The title's {provider} match must be confirmed first",
+                    "when": "TMDB or TVDB found the title by searching its folder name, and no app, media server, NFO file, folder ID, or confirmed match names it, so the task writes no file from that guess. Confirm the match in the *Metadata Matches* dialog, which the *Edit* menu of the title's right-click menu opens, and run the task again."
+                },
+                {
+                    "reason": "Whether the title's match is confirmed could not be read",
+                    "when": "The library could not be read to learn whether the title's match is confirmed, so the task writes nothing for it. The cause is in the log."
                 }
             ]
         },
@@ -20266,6 +20298,14 @@
                 {
                     "reason": "The file is not in the library",
                     "when": "The file has no library record, as when no library scan has found it yet, so the template has no title, season, or episode to fill in."
+                },
+                {
+                    "reason": "The title's {provider} match must be confirmed first",
+                    "when": "TMDB or TVDB found the title by searching its folder name, and no app, media server, NFO file, folder ID, or confirmed match names it, so the task writes no file from that guess. Confirm the match in the *Metadata Matches* dialog, which the *Edit* menu of the title's right-click menu opens, and run the task again."
+                },
+                {
+                    "reason": "Whether the title's match is confirmed could not be read",
+                    "when": "The library could not be read to learn whether the title's match is confirmed, so the task writes nothing for it. The cause is in the log."
                 }
             ]
         },
@@ -20480,6 +20520,14 @@
                 {
                     "reason": "The sidecar name {name} is taken",
                     "when": "A sidecar that moves with the file, such as a subtitle, would take a name another file already has."
+                },
+                {
+                    "reason": "The title's {provider} match must be confirmed first",
+                    "when": "TMDB or TVDB found the title by searching its folder name, and no app, media server, NFO file, folder ID, or confirmed match names it, so the task writes no file from that guess. Confirm the match in the *Metadata Matches* dialog, which the *Edit* menu of the title's right-click menu opens, and run the task again."
+                },
+                {
+                    "reason": "Whether the title's match is confirmed could not be read",
+                    "when": "The library could not be read to learn whether the title's match is confirmed, so the task writes nothing for it. The cause is in the log."
                 }
             ]
         },

@@ -325,6 +325,6 @@ final class MediaDetailControllerDatabaseTest extends ControllerDatabaseTest
     {
         $now = '2026-10-08 00:00:00';
         $this->insert('tags', ['id' => 1, 'tag_key' => 'anime', 'label' => $label, 'label_normalized' => strtolower($label), 'created_at' => $now, 'updated_at' => $now]);
-        $this->insert('media_title_tags', ['media_title_id' => $titleId, 'tag_id' => 1, 'source_kind' => 'manual', 'source_key' => 'manual', 'created_at' => $now, 'updated_at' => $now]);
+        $this->insert('media_title_tags', ['media_title_id' => $titleId, 'tag_id' => 1, 'source_kind' => 'person', 'source_key' => '', 'changed_at' => $now]);
     }
 }

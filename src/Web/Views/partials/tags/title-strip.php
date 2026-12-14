@@ -95,15 +95,18 @@ $tagOrder = (string) ($tagOrder ?? 'manual_first');
 /** Where a chip links to. The same builder the Tags column's chips use. */
 $tagFilterUrl = static fn(TitleTag $tag): string => TitleTag::filterUrl($tag->tagKey);
 
+/** @var array<int, string> $tagTooltips each tag's last change, by tag id */
+$tagTooltips = $tagTooltips ?? [];
+/** @var list<array{day: string, text: string}> $tagHistory the title's tag changes, newest first */
+$tagHistory = $tagHistory ?? [];
+$tagHistoryMore = (bool) ($tagHistoryMore ?? false);
+
 /**
- * The chip's title text, such as "Manual", "Rule: Anime titles" or
- * "Sonarr: anime".
- *
- * Resolved in SQL rather than composed here, so the text names the rule and the
- * connection instead of row ids that nothing in the UI shows.
+ * The chip's tooltip: the tag's last change, such as "Added by the rule 4K, Dec 12, 2026", which
+ * TitleTagChangeText words with the date format of Settings.
  */
 $sourceLabel = static fn(EffectiveTitleTag $effective): string
-    => implode(', ', $effective->sourceLabels);
+    => $tagTooltips[$effective->tag->id] ?? '';
 
 /**
  * A tag's chip, linked, tooltipped, and marked when nobody applied it by hand.
@@ -114,7 +117,7 @@ $chip = static fn(EffectiveTitleTag $effective, ?string $origin = null, bool $hi
     => TitleTagChip::render(
         $effective->tag,
         href: $tagFilterUrl($effective->tag),
-        automatic: !$effective->hasManualAssignment,
+        automatic: !$effective->givenByAPerson(),
         tooltip: $sourceLabel($effective),
         attributes: ($origin === null ? [] : ['data-title-tag-origin' => $origin]) + ($hidden ? ['hidden' => ''] : []),
     );
@@ -128,12 +131,6 @@ $hoverPanel = static function (string $chipHtml, string $heading): string {
         . '</span></span>';
 };
 
-$manualIds = [];
-foreach ($effectiveTags as $effectiveTag) {
-    if ($effectiveTag->hasManualAssignment) {
-        $manualIds[$effectiveTag->tag->id] = true;
-    }
-}
 ?>
 <?php if (!$editing): ?>
     <?php
@@ -150,7 +147,7 @@ foreach ($effectiveTags as $effectiveTag) {
         usort(
             $panelTags,
             static fn(EffectiveTitleTag $a, EffectiveTitleTag $b): int
-                => (int) $b->hasManualAssignment <=> (int) $a->hasManualAssignment,
+                => (int) $b->givenByAPerson() <=> (int) $a->givenByAPerson(),
         );
     }
     $mode = in_array($displayMode, ['fit', 'group', 'limited', 'count'], true) ? $displayMode : 'fit';
@@ -294,34 +291,9 @@ foreach ($effectiveTags as $effectiveTag) {
         ];
     }
     $offeredIds = array_column($editorOptions, 'id');
-    $editorLocked = [];
+    // This library lists every tag that is on, each removable, because a tag is one state with
+    // no owners. An archived tag on the title is offered as its own chip, so a save keeps it.
     foreach ($effectiveTags as $effectiveTag) {
-        if ($effectiveTag->hasManualAssignment) {
-            continue;
-        }
-        $ruleId = 0;
-        foreach ($effectiveTag->sources as $source) {
-            [$sourceType, $sourceKey] = array_pad(explode(':', $source, 2), 2, '');
-            if ($sourceType === 'rule' && (int) $sourceKey > 0) {
-                $ruleId = (int) $sourceKey;
-                break;
-            }
-        }
-        // A tag that only links of the app sections own shows there. Any other owner, such as
-        // a link of a connection with no section, keeps it here as a locked token.
-        $shownInApps = $ruleId === 0;
-        foreach ($effectiveTag->sources as $source) {
-            if (!str_starts_with($source, 'integration:mapping:')
-                || !in_array((int) substr($source, strlen('integration:mapping:')), $appEditor['mapping_ids'], true)) {
-                $shownInApps = false;
-            }
-        }
-        if ($shownInApps) {
-            continue;
-        }
-        // A locked token still has to render as its own chip, and an automatic tag
-        // is not necessarily assignable (it can be archived), so its appearance is
-        // carried alongside rather than looked up in the offer list.
         if (!in_array($effectiveTag->tag->id, $offeredIds, true)) {
             $editorOptions[] = [
                 'id' => $effectiveTag->tag->id,
@@ -330,23 +302,19 @@ foreach ($effectiveTags as $effectiveTag) {
                 'icon' => $effectiveTag->tag->icon ?? '',
             ];
         }
-        // The origin picks the token's section in the editor, and null puts a tag several
-        // sources assign in a section of its own.
-        $origin = $effectiveTag->automaticOrigin();
-        $editorLocked[] = [
-            'id' => $effectiveTag->tag->id,
-            'reason' => $sourceLabel($effectiveTag),
-            'rule_id' => $ruleId,
-            'origin' => $origin,
-            'origin_label' => $origin === null || $origin === 'rule' ? '' : ConnectionTypeCatalog::label($origin),
-        ];
+    }
+    foreach ($editorOptions as $index => $option) {
+        if (isset($tagTooltips[(int) $option['id']])) {
+            $editorOptions[$index]['tooltip'] = $tagTooltips[(int) $option['id']];
+        }
     }
     $art = ($art ?? null) instanceof ModalArt ? $art : null;
     $editorConfig = [
         'name' => 'tag_ids[]',
         'options' => $editorOptions,
-        'selected' => array_map('intval', array_keys($manualIds)),
-        'locked' => $editorLocked,
+        'selected' => array_map(static fn(EffectiveTitleTag $tag): int => $tag->tag->id, $effectiveTags),
+        'locked' => [],
+        'section_title' => 'This library',
         'exclude_url' => '/ui/title/' . $mediaTitleId . '/tags/exclude-rule' . ($fileView ? '?file_view=1' : ''),
         'target' => '#title-tags-' . $mediaTitleId,
         'csrf' => $csrfToken,
@@ -387,16 +355,6 @@ foreach ($effectiveTags as $effectiveTag) {
                   hx-swap="outerHTML"
                   method="post" data-commit-when-changed>
                 <input type="hidden" name="_csrf" value="<?= ViewEscape::escape($csrfToken) ?>">
-                <?php
-                // An archived tag can no longer be picked, but a title already
-                // carrying one keeps it, so it is re-posted and saving does not
-                // strip an assignment the editor never offered.
-                foreach ($effectiveTags as $effectiveTag):
-                    ?>
-                    <?php if ($effectiveTag->hasManualAssignment && $effectiveTag->tag->isArchived): ?>
-                        <input type="hidden" name="tag_ids[]" value="<?= (int) $effectiveTag->tag->id ?>">
-                    <?php endif; ?>
-                <?php endforeach; ?>
 
                 <div class="modal-body modal-form-grid">
                     <?php /* The plain header says it, and the artwork header has no line for it. */ ?>
@@ -434,7 +392,7 @@ foreach ($effectiveTags as $effectiveTag) {
                                 New Tag
                             </button>
                         </div>
-                        <?php if ($assignableTags === [] && $editorLocked === []): ?>
+                        <?php if ($assignableTags === [] && $effectiveTags === []): ?>
                             <?= EmptyState::html(
                                 'No tags yet',
                                 'Create one here, then it will be selected for this title automatically.',
@@ -457,6 +415,13 @@ foreach ($effectiveTags as $effectiveTag) {
                                 <div data-app-tag-picker="<?= ViewEscape::escape($appSection['connection_id']) ?>"></div>
                                 <div class="title-tag-editor-changes" data-app-tag-warnings></div>
                                 <?= InlineStatus::html('', small: true, attributes: ['role' => 'alert', 'data-app-tag-status' => true]) ?>
+                                <?php /** @var list<array{message: string}> $waitingSends */
+                                $waitingSends = $appSection['waiting_sends'] ?? []; ?>
+                                <?php foreach ($waitingSends as $waitingSend): ?>
+                                    <div class="title-tag-editor-waiting">
+                                        <?= InlineStatus::html($waitingSend['message'], StatusTone::Info, small: true) ?>
+                                    </div>
+                                <?php endforeach; ?>
                                 <?php /** @var list<array{operation: string, remote_key: string, message: string, copy?: bool}> $refusedPushes */
                                 $refusedPushes = $appSection['refused_pushes']; ?>
                                 <?php foreach ($refusedPushes as $refusedPush): ?>
@@ -478,6 +443,21 @@ foreach ($effectiveTags as $effectiveTag) {
                     <?php endforeach; ?>
                     <?php /* tag-token-picker.js draws an app's locked tags and the ones several sources assign here, after the app sections. */ ?>
                     <div class="modal-form-row modal-form-row--full title-tag-editor-later" data-title-tag-sources-after></div>
+                    <?php if ($tagHistory !== []): ?>
+                        <div class="modal-form-row modal-form-row--full">
+                            <details class="title-tag-editor-history" data-title-tag-history>
+                                <summary>History</summary>
+                                <?php if ($tagHistoryMore): ?>
+                                    <p class="title-tag-editor-note">The newest <?= count($tagHistory) ?> changes of this title's tags.</p>
+                                <?php endif; ?>
+                                <ol class="title-tag-editor-history-list">
+                                    <?php foreach ($tagHistory as $historyLine): ?>
+                                        <li><span class="title-tag-editor-history-day"><?= ViewEscape::escape($historyLine['day']) ?></span> <?= ViewEscape::escape($historyLine['text']) ?></li>
+                                    <?php endforeach; ?>
+                                </ol>
+                            </details>
+                        </div>
+                    <?php endif; ?>
                 </div>
                 <?php // Copied from the island feeds: all four JSON_HEX_* flags, so a
                       // tag label can never close this script block.?>

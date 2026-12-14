@@ -131,7 +131,7 @@ If you chose a first source for the title, the *Sources* tab marks it and says w
 
 The TVDB and TMDB switches on the *Overview* tab show *Matched* while that provider has a match for the movie or series, and *Metadata Matches…* beside them opens a dialog with each provider's match, where *Search Match* finds the right one for a wrong one. [Metadata Matches](metadata-matches.md#in-the-media-panel) covers it.
 
-On the *Tags* tab, *Edit* changes the tags you set by hand. Below your tags, each connection's group says how its tags sync with yours.
+On the *Tags* tab, *Your Tags* lists the tags a person added, and *Edit* opens [Edit Title Tags](../settings/title-tags.md#tags-on-one-title), where you can change any tag of the title. Below your tags, each connection's group says how its tags sync with yours, and each tag's tooltip says what changed it last.
 
 Clicking another row closes the sheet. The pin beside the sheet's close button keeps it open as the selection changes, on the tab you used last, and across page loads.
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V328FileAddedDatesFromServersInUse;
+use App\Core\Database\Migration\Steps\V330FileAddedDatesFromServersInUse;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Logging\LoggerInterface;
@@ -23,7 +23,7 @@ use Tests\Support\MigrationFailureConnection;
  *
  * Plex (1) and Jellyfin (2) both hold file 1, Plex alone holds file 2, and Sonarr (3) holds none.
  */
-final class V328FileAddedDatesFromServersInUseTest extends TestCase
+final class V330FileAddedDatesFromServersInUseTest extends TestCase
 {
     private MigrationFailureConnection $db;
     private SchemaDdlOperations $ddl;
@@ -98,8 +98,8 @@ final class V328FileAddedDatesFromServersInUseTest extends TestCase
             VALUES (5, 2, 4, 'emby', 'e5', '2018-01-01 00:00:00', 'now', 'now')");
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_file_server_added_dates WHERE media_file_id = 2 AND added_at = ' . $this->epoch('2018-01-01 00:00:00')), 'The old trigger counts a deleted Emby.');
 
-        $step = new V328FileAddedDatesFromServersInUse();
-        self::assertSame(328, $step->targetVersion());
+        $step = new V330FileAddedDatesFromServersInUse();
+        self::assertSame(330, $step->targetVersion());
         self::assertNotSame('', $step->describe());
         foreach ([1, 2] as $run) {
             $result = $step->apply($this->db, $this->ddl, $this->logger)->log(new ResultHandler($this->logger));
@@ -129,7 +129,7 @@ final class V328FileAddedDatesFromServersInUseTest extends TestCase
         $this->exec('UPDATE connections SET enabled = 0 WHERE id = 2');
         $this->db->failNext('exec', $needle);
 
-        $result = (new V328FileAddedDatesFromServersInUse())->apply($this->db, $this->ddl, $this->logger)->log(new ResultHandler($this->logger));
+        $result = (new V330FileAddedDatesFromServersInUse())->apply($this->db, $this->ddl, $this->logger)->log(new ResultHandler($this->logger));
 
         self::assertTrue($result->isFailure());
         self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('connection_owed_file_dates', 'connections_file_added_in_use', 'connection_owed_title_merges')"));

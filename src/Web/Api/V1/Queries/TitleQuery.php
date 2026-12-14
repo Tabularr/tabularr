@@ -249,10 +249,19 @@ final class TitleQuery extends KeysetQuery
         return Result::successWithArray($records, 'Title tags read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
+    /**
+     * The API names the source of a tag's last change with the words it has always used: `manual`
+     * for a person or Tabularr itself, `rule`, and `integration` for a connection.
+     */
+    private const array API_SOURCES = ['person' => 'manual', 'tabularr' => 'manual', 'rule' => 'rule', 'connection' => 'integration'];
+
     /** @param array<string, mixed> $row */
     private static function titleTag(array $row): TitleTagRecord
     {
-        $sources = array_values(array_filter(explode(',', RowCast::string($row['sources'] ?? '')), static fn(string $s): bool => $s !== ''));
+        $sources = array_values(array_unique(array_map(
+            static fn(string $kind): string => self::API_SOURCES[$kind] ?? $kind,
+            array_values(array_filter(explode(',', RowCast::string($row['sources'] ?? '')), static fn(string $s): bool => $s !== '')),
+        )));
         sort($sources);
 
         return new TitleTagRecord(

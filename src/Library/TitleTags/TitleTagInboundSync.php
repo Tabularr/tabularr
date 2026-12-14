@@ -10,18 +10,19 @@ use App\Core\Models\Result;
 interface TitleTagInboundSync
 {
     /**
-     * Reconciles inbound mappings, optionally confined to the titles a sync touched.
+     * Records what the connections hold, as docs/TITLE_TAG_SYNC.md "A read" says, optionally
+     * confined to the titles a read named.
      *
-     * A metadata sync passes its own touched-title set, the only titles whose remote tags and
-     * labels can have moved, so a routine sync never walks the whole catalog and a sync that
-     * changed nothing does no work. `null` is the full sweep the explicit Sync action and
-     * Sync Title Tags ask for. `$mappingIds` and `$connectionIds` confine it to
-     * those links, or to the links of those connections.
+     * A metadata sync passes the titles it wrote, the only titles whose tags it read, so a sync
+     * never walks the whole catalog and a sync that changed nothing does no work. `null` reads
+     * every title. `$mappingIds` and `$connectionIds` confine it to those links, or to the links of
+     * those connections. `$fresh` says the connections named were asked just now; a read of the
+     * satellite alone is not fresh, and skips every item no read answered since the update.
      *
      * @param list<int>|null $mediaTitleIds
      * @param list<int>|null $mappingIds
      * @param list<int>|null $connectionIds
      * @return Result<array{mappings: int, added: int, removed: int}>
      */
-    public function syncInbound(?array $mediaTitleIds = null, ?array $mappingIds = null, ?array $connectionIds = null): Result;
+    public function readTags(?array $mediaTitleIds = null, ?array $mappingIds = null, ?array $connectionIds = null, bool $fresh = false): Result;
 }

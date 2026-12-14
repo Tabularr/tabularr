@@ -1321,6 +1321,13 @@ function applyTemplateNames(root, rows, originals, skipReasons) {
             row.dataset.previewName = originals[index];
             return;
         }
+        // The server marks a file whose title's only match is a search match nobody confirmed, which
+        // the run leaves as it is, so the preview says why in place of a new name.
+        if (typeof blob.held === "string" && blob.held !== "") {
+            skipReasons[index] = blob.held;
+            delete row.dataset.previewName;
+            return;
+        }
         const rendered = renderFilenameTemplate(template, ctx, {required});
         if (rendered.skipReason) {
             skipReasons[index] = rendered.skipReason;

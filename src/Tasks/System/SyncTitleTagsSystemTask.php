@@ -15,9 +15,9 @@ use App\Core\Progress\SimpleStageReporter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
-use App\Library\TitleTags\Remote\TitleTagOutboundDiffer;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushDrainer;
+use App\Library\TitleTags\State\TitleTagSender;
+use App\Library\TitleTags\State\TitleTagSends;
+use App\Library\TitleTags\State\TitleTagSendStatus;
 use App\Library\TitleTags\Sync\TagSyncConnectionOutcome;
 use App\Library\TitleTags\Sync\TagSyncRunner;
 use App\Library\TitleTags\TitleTagInboundSync;
@@ -35,26 +35,29 @@ use App\Tasks\Execution\TaskDeadline;
 use Override;
 
 /**
- * The whole title-tag cycle: rules, then the remote applications, in one order.
+ * The whole title-tag cycle: rules, then the connections, in one order. See
+ * docs/TITLE_TAG_SYNC.md "Schedules and scans".
  *
- * Step 1 drains the queued Auto Tagging rules.
- * Step 2 sends whatever is already queued for an outbound mapping.
- * Step 3 reads each connection's tags and syncs its new ones: {@see TagSyncRunner}.
- * Step 4 pulls the inbound differences onto local titles.
- * Step 5 queues and sends the outbound differences that remain.
+ * Step 1 runs the queued Auto Tagging rules.
+ * Step 2 sends what already waits.
+ * Step 3 reads each connection's tag catalog and syncs its new tags: {@see TagSyncRunner}. The
+ * tag refresh of Sonarr, Radarr, and Lidarr is a read of every item's tags, which records what
+ * each holds as {@see \App\Library\TitleTags\State\TitleTagReads} says.
+ * Step 4 reads the satellite of every connection once more, which records what a library sync
+ * wrote and no read recorded yet, and settles the sends left sent and not confirmed: a Plex
+ * send is read back, and a send to another connection goes again, because its answer confirms.
+ * Step 5 compares every link with the state and sends what differs.
  *
- * The order carries the whole design. Step 4 runs before step 5 because a tag the remote
- * gained is a pull, and a difference pass that saw it before the pull would read it as the
- * remote holding a tag nothing here asks for and delete it there. Step 3 runs before both
- * because each compares against the copy it writes.
+ * A change is read against what each link confirmed, so the order does not decide what a
+ * person's change is; it decides only how soon a change made in one connection reaches the
+ * others.
  *
  * `connection_ids` scopes steps 3 to 5 to those connections, which is how a connection's own
  * schedule and its app's sync run it. Empty covers every connection, as the daily backstop
- * does. Steps 1 and 2 are whole-queue drains either way.
+ * does. Steps 1 and 2 cover every connection either way.
  *
- * Steps 2 and 5 drain until no owed push is left rather than once. A difference pass on
- * a large library queues tens of thousands of rows, and a single bounded drain would
- * need one task run per batch to clear them.
+ * Steps 2 and 5 send until nothing is left that may go now, rather than once, because a
+ * comparison of a large library can owe tens of thousands of sends.
  *
  * With no media manager or media server, which {@see ProviderAvailability::meets()} answers, the run applies
  * the Auto Tagging rules alone and skips steps 2 to 5, each with what it needs, and its closing
@@ -75,10 +78,10 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
     public function __construct(
         private readonly TitleTagRuleService $ruleService,
         private readonly TitleTagInboundSync $titleTagIntegrationSync,
-        private readonly TitleTagPushDrainer $pushDrainer,
+        private readonly TitleTagSender $sender,
         private readonly TagSyncRunner $tagSyncRunner,
-        private readonly TitleTagOutboundDiffer $outboundDiffer,
-        private readonly TitleTagOwedPushRepository $owedPushes,
+        private readonly TitleTagSends $sends,
+        private readonly TitleTagSendStatus $sendStatus,
         private readonly MercurePublisher $mercurePublisher,
         private readonly ResultHandler $resultHandler,
         private readonly TaskDeadline $deadline,
@@ -105,8 +108,8 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             ['id' => 'rules', 'label' => 'Auto Tagging'],
             ['id' => 'queued-push', 'label' => 'Send queued changes'],
             ['id' => 'remote-sync', 'label' => 'Read connected tags'],
-            ['id' => 'inbound', 'label' => 'Pull title assignments'],
-            ['id' => 'outbound', 'label' => 'Compare outbound mappings'],
+            ['id' => 'inbound', 'label' => 'Record connected tags'],
+            ['id' => 'outbound', 'label' => 'Compare with each connection'],
             ['id' => 'final-push', 'label' => 'Send remaining changes'],
         ]);
         $reporter->setStageSnapshotProvider(static fn() => $stages->snapshot());
@@ -204,13 +207,24 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             $stages->activate('inbound');
         }
         $reporter->forceNextStageFlush();
-        $reporter->emit('running', 60, $dryRun ? 'Skipping inbound assignments in the preview.' : 'Pulling inbound tag mappings.', null, 'info');
-        $mappingSync = $dryRun ? null : $this->titleTagIntegrationSync->syncInbound(null, null, $connectionIds);
+        $reporter->emit('running', 60, $dryRun ? 'Skipping the record of connected tags in the preview.' : 'Recording the tags of each connection.', null, 'info');
+        // A media server's items that no read answered since the update are read first, because
+        // its sync reads an item again only when the item changed there. The read stops between
+        // library sections at a Stop or the time limit, and the next run reads the rest.
+        if (!$dryRun) {
+            $this->sender->readUnreadServers(
+                $connectionIds,
+                fn(): bool => !$this->deadline->runLimitReached() && !$this->deadline->stopAsked(),
+            )->log($this->resultHandler, __METHOD__);
+        }
+        $mappingSync = $dryRun ? null : $this->titleTagIntegrationSync->readTags(null, null, $connectionIds);
         if ($mappingSync !== null && $mappingSync->isFailure()) {
             return $mappingSync;
         }
         if ($mappingSync !== null) {
             $sentences[] = ReaderMessage::of($mappingSync);
+            $settled = $this->sender->settleSent($connectionIds);
+            $settled->log($this->resultHandler, __METHOD__);
             $stages->complete('inbound');
         }
 
@@ -221,13 +235,19 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
 
         $stages->activate('outbound');
         $reporter->forceNextStageFlush();
-        $reporter->emit('running', 75, 'Comparing outbound mappings.', null, 'info');
-        $differences = $this->outboundDiffer->enqueueDifferences($dryRun, $connectionIds);
+        $reporter->emit('running', 75, 'Comparing each connection with the tags here.', null, 'info');
+        $differences = $dryRun
+            ? Result::successWithInt(0, 'A preview compares nothing.', LogLevel::Debug)
+            : $this->sends->oweAll($connectionIds);
         if ($differences->isFailure()) {
             return $differences;
         }
-        $sentences[] = ReaderMessage::of($differences);
-        $stages->complete('outbound');
+        if ($dryRun) {
+            $stages->skip('outbound');
+        } else {
+            $sentences[] = ReaderMessage::of($differences);
+            $stages->complete('outbound');
+        }
 
         $stopped = $this->deadline->runLimitFailure();
         if ($stopped !== null) {
@@ -241,18 +261,20 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             $reporter->emit('running', 85, 'Pushing tag changes to the connected applications.', null, 'info');
             $sentLater = $this->drainEverything($reporter, 85, 98);
             $sentLater->log($this->resultHandler, __METHOD__);
-            if ($sentLater->isSuccess()) {
-                $sentCount += $sentLater->getValue()['sent'];
-                $sentences[] = TitleTagPushDrainer::drainSentence($sentCount, $sentLater->getValue()['failed'], $sentLater->getValue()['held']);
-            } else {
-                $sentences[] = ReaderMessage::of($sentLater);
-            }
-            $status = $this->owedPushes->statusByMapping($connectionIds);
+            $status = $this->sendStatus->statusByMapping($connectionIds);
             $status->log($this->resultHandler, __METHOD__);
             if ($status->isFailure()) {
                 return $status;
             }
             $queuedCount = array_sum(array_column($status->getValue(), 'failed'));
+            // What waits after a failure is read once both drains are done, because a send that
+            // failed in the first drain waits for its backoff and the second drain does not try it.
+            if ($sentLater->isSuccess()) {
+                $sentCount += $sentLater->getValue()['sent'];
+                $sentences[] = TitleTagSender::drainSentence($sentCount, $queuedCount, $sentLater->getValue()['held']);
+            } else {
+                $sentences[] = ReaderMessage::of($sentLater);
+            }
             $waiting = array_values(array_filter(
                 array_map(static fn(array $mapping): array => ['count' => $mapping['waiting'], 'reason' => $mapping['waiting_reason']], $status->getValue()),
                 static fn(array $mapping): bool => $mapping['count'] > 0,
@@ -262,15 +284,15 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             $stages->skip('final-push');
         }
 
-        // A preview plans each connection's sync and compares the push side, but the pull has
-        // no counting mode, so it has no number to report.
+        // A preview plans each connection's sync and changes no tag, so it neither records the
+        // connections' tags nor compares them.
         if ($dryRun) {
-            $sentences[] = 'Preview covers the sync plans and the push side; the pull is reported when the sync runs.';
+            $sentences[] = 'The preview covers the sync plans; the tags of each connection are recorded and compared when the sync runs.';
         }
 
         $ruleCount = $rules === null ? 0 : $rules->getValue()['rules'];
         $titleCount = $rules === null ? 0 : $rules->getValue()['titles'];
-        $pushed = $differences->getValue()['add'] + $differences->getValue()['remove'];
+        $pushed = $differences->getValue();
         $synced = array_sum(array_map(static fn(TagSyncConnectionOutcome $outcome): int => $outcome->changed(), $outcomes));
         $ruleFailures = $rules === null ? [] : $rules->getValue()['failures'];
         $failed = $queuedCount + count($ruleFailures) + count(array_filter($outcomes, static fn(TagSyncConnectionOutcome $outcome): bool => $outcome->failed()));
@@ -432,7 +454,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         $sent = 0;
         $failed = 0;
 
-        return $this->pushDrainer->drainAll(
+        return $this->sender->drainAll(
             SettingsRegistry::TITLE_TAG_PUSH_TASK_BATCH_SIZE,
             function (int $batchSent, int $batchFailed) use ($reporter, $from, $to, &$batches, &$sent, &$failed): void {
                 $batches++;

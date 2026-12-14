@@ -15,8 +15,6 @@ use App\Core\Models\ResultSubtype;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\Sync\TagAppearancePicker;
 use App\Library\TitleTags\Sync\TagNameResolver;
 use App\Library\TitleTags\Sync\TagNameSmartCaseConverter;
@@ -41,6 +39,7 @@ use App\Tasks\Execution\TaskRegistry;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryTitleTagPinStore;
 use Tests\Support\RemoteTagPushFixture;
+use Tests\Support\TitleTagStackFactory;
 
 /** The review actions use the planner's rows and keep each app instance separate. */
 final class TagReviewServiceTest extends TestCase
@@ -67,18 +66,19 @@ final class TagReviewServiceTest extends TestCase
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
 
         $transaction = new MediaWriteTransaction($main, $logger, $factory);
-        $owedPushes = new TitleTagOwedPushRepository($main, $logger, $factory);
-        $drainer = RemoteTagPushFixture::drainer($main, $logger, $factory, $transaction);
+        $stack = new TitleTagStackFactory($main, $logger, $factory, $transaction);
+        $owedPushes = $stack->sends;
         $tagRepository = new TitleTagRepository($main, $logger, $factory);
         $presets = new UiPresetRepository($main, $logger, new ResultHandler($logger), $factory);
         $this->tags = new TitleTagService(
             $tagRepository,
-            new TitleTagAssignmentRepository($main, $logger, $factory),
+            new TitleTagAssignmentRepository($main, $logger, $factory, $stack->changes),
             $presets,
             new InMemoryTitleTagPinStore(),
             $transaction,
-            new TitleTagPushEnqueuer($main, $logger, $factory, $owedPushes),
-            $drainer,
+            $stack->sender,
+            $stack->changes,
+            $stack->sends,
             new ResultHandler($logger),
         );
         $syncRepository = new TagSyncRepository($main, $logger, $factory);
@@ -114,6 +114,7 @@ final class TagReviewServiceTest extends TestCase
             $integration,
             $transaction,
             new TagSkipRepository($main, $logger, $factory),
+            $stack->reads,
         );
         $this->service = new TagReviewService(
             $this->settings,
@@ -124,8 +125,8 @@ final class TagReviewServiceTest extends TestCase
             $this->tags,
             $groupRepository,
             $transaction,
-            $drainer,
-            $owedPushes,
+            $stack->remoteClear,
+            $stack->reads,
             new ResultHandler($logger),
         );
 
@@ -287,13 +288,13 @@ final class TagReviewServiceTest extends TestCase
         self::assertSame('Connection tag unlinked.', $unlinked->getMessage());
         self::assertSame(1, $unlinked->getValue());
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
-        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM media_title_tags'));
+        self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM media_title_tags'), 'Decision 4: unlinking leaves the title its tag.');
         self::assertSame(['unlinked'], $this->column('SELECT skip_kind FROM tag_remote_skips'));
         self::assertSame(0, $this->engine->apply(1)->getValue()->plan->counts()['created']);
 
         $restored = $this->service->restore(1, '5');
         self::assertTrue($restored->isSuccess(), $restored->getMessage());
-        self::assertSame(['imported' => 1, 'added' => 1, 'removed' => 0], array_diff_key($restored->getValue(), ['landings' => true]));
+        self::assertSame(['imported' => 1, 'added' => 0, 'removed' => 0], array_diff_key($restored->getValue(), ['landings' => true]), 'The title kept its tag, so the restore adds it to no title.');
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM media_title_tags'));
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_remote_skips'));
@@ -402,13 +403,13 @@ final class TagReviewServiceTest extends TestCase
         $pull = $this->service->unlink(1, '5', true);
         self::assertTrue($pull->isFailure());
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
-        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
 
         $this->exec("UPDATE tag_mappings SET direction = 'bidirectional'");
         $both = $this->service->unlink(1, '5', true);
         self::assertTrue($both->isFailure());
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
-        self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_remote_skips'));
     }
 
@@ -472,7 +473,7 @@ final class TagReviewServiceTest extends TestCase
         $before = $this->scalarInt('SELECT total_changes()');
         $review = $this->service->review(1);
         self::assertSame(
-            [true, 1, 1, 0, true, 1, ['accept|1|bidirectional|10|integration|mapping:1'], ['1|2|skipped'], true, ['3'], 0],
+            [true, 1, 1, 0, true, 1, ['accept|1|bidirectional|10|connection|1'], ['1|2|skipped'], true, ['3'], 0],
             [$accepted->isSuccess(), $accepted->getValue()['imported'], $accepted->getValue()['added'],
                 $accepted->getValue()['removed'], $rejected->isSuccess(), $rejected->getValue(), $ownership, $skips, $review->isSuccess(),
                 array_map(static fn(array $item): string => $item['row']->remoteKey, $review->getValue()->items),
@@ -602,7 +603,7 @@ final class TagReviewServiceTest extends TestCase
         self::assertTrue($unlinked->isSuccess(), $unlinked->getMessage());
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
         self::assertSame(['unlinked'], $this->column('SELECT skip_kind FROM tag_remote_skips'));
-        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /** A restored remote-deleted tag becomes active before it receives the new link. */

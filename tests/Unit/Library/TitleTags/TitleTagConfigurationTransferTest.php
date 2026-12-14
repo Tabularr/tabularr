@@ -16,7 +16,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Remote\HeldTagLink;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\TagSets\IncludedTagSets;
 use App\Library\TitleTags\TitleTagConfigurationTransfer;
 use App\Library\TitleTags\TitleTagFileScope;
@@ -1262,7 +1262,7 @@ final class TitleTagConfigurationTransferTest extends TestCase
         ));
 
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $owedPushes = new TitleTagOwedPushRepository($mainDatabase, $logger, $factory);
+        $owedPushes = new TitleTagSends($mainDatabase, $logger, $factory);
         $integrationService = new TitleTagIntegrationService(
             $mainDatabase,
             $logger,

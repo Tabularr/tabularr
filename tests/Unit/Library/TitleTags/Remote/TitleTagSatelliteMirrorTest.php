@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\TitleTags\Remote;
 
-use App\Library\TitleTags\Remote\RemoteTagApplyOutcome;
 use App\Library\TitleTags\Remote\RemoteTagItem;
 use App\Library\TitleTags\Remote\RemoteTagItemState;
-use App\Library\TitleTags\Remote\RemoteTagOperation;
 use App\Library\TitleTags\Remote\TitleTagSatelliteMirror;
 use Tests\Support\TitleTagStorageTest;
 
@@ -34,29 +32,29 @@ final class TitleTagSatelliteMirrorTest extends TitleTagStorageTest
         self::assertSame('111', $second[0]->remoteId);
     }
 
-    /** Empty titles and blank tag keys leave the satellite unchanged. */
-    public function testEmptyTitlesAndBlankKeysWriteNothing(): void
+    public function testEmptyAnswersAndBlankLabelsWriteNothing(): void
     {
-        self::assertSame(0, self::assertSucceeded($this->mirror->mirrorPush(true, 1, [], '2', RemoteTagOperation::Add)));
-        self::assertSame(0, self::assertSucceeded($this->mirror->mirrorPush(true, 1, [10], '   ', RemoteTagOperation::Add)));
+        self::assertSame([], self::assertSucceeded($this->mirror->writeReportedMediaManagerTags(1, [])));
+        self::assertSame(0, self::assertSucceeded($this->mirror->writeReadBackLabel(1, '   ', ['10' => true])));
+        self::assertSame(0, self::assertSucceeded($this->mirror->writeReadBackLabel(1, 'Keep', [])));
         self::assertSame(0, self::assertSucceeded($this->mirror->writeMediaManagerTags(1, [])));
         self::assertSame([['tags_json' => '[1]']], $this->rows('SELECT tags_json FROM mediamanager_titles WHERE media_title_id = 10'));
     }
 
-    /** Mirror counts accumulate across selection chunks without duplicate writes. */
-    public function testMirrorCountsAccumulateAcrossChunks(): void
+    /** An answer for many items writes each item's row and names each title, across the chunks of a large answer. */
+    public function testAnAnswerForManyItemsNamesEveryTitle(): void
     {
         $this->exec("WITH RECURSIVE ids(id) AS (SELECT 100 UNION ALL SELECT id + 1 FROM ids WHERE id < 600)
             INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
             SELECT id, 'Title ' || id, 'title ' || id, '/title/' || id, 'series', '2026-01-01', '2026-01-01' FROM ids");
         $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, tags_json, created_at, updated_at)
             SELECT id, 1, 'sonarr', id, '[1]', '2026-01-01', '2026-01-01' FROM media_titles WHERE id >= 100");
-        $ids = [...range(100, 600), 100, 0, -1];
+        $answer = array_map(static fn(int $id): RemoteTagItemState => new RemoteTagItemState($id, (string) $id, ['1', '2']), range(100, 600));
 
-        self::assertSame(501, self::assertSucceeded($this->mirror->mirrorPush(true, 1, $ids, '2', RemoteTagOperation::Add)));
+        $titles = self::assertSucceeded($this->mirror->writeReportedMediaManagerTags(1, $answer));
+
+        self::assertCount(501, $titles);
         self::assertSame([['changed' => 501]], $this->rows("SELECT COUNT(*) AS changed FROM mediamanager_titles WHERE tags_json = '[1,2]'"));
-        self::assertSame(501, self::assertSucceeded($this->mirror->mirrorPush(true, 1, $ids, '2', RemoteTagOperation::Remove)));
-        self::assertSame([['unchanged' => 504]], $this->rows("SELECT COUNT(*) AS unchanged FROM mediamanager_titles WHERE tags_json = '[1]'"));
     }
 
     /** Remote id one is readable and stored tags compare in numeric order. */
@@ -77,41 +75,47 @@ final class TitleTagSatelliteMirrorTest extends TitleTagStorageTest
         ], $this->rows('SELECT media_title_id, tags_json FROM mediamanager_titles ORDER BY media_title_id'));
     }
 
-    /** A reported state replaces the Servarr column, and an unreported accepted title takes the requested change. */
-    public function testAnOutcomeWritesTheReportedStateAndTheRequestedOneForUnreportedTitles(): void
+    /**
+     * An app's answer writes the tags it reported for each item and leaves an item it did not
+     * report as it is, because only an answer or a read says what an item holds.
+     */
+    public function testAnAnswerWritesOnlyWhatItReported(): void
     {
-        $outcome = new RemoteTagApplyOutcome([10, 11], null, [new RemoteTagItemState(10, '10', ['8', '1'])], [10]);
+        $titles = self::assertSucceeded($this->mirror->writeReportedMediaManagerTags(1, [new RemoteTagItemState(10, '10', ['8', '1'])]));
 
-        self::assertSame(2, self::assertSucceeded($this->mirror->mirrorOutcome(true, 1, $outcome, '2', RemoteTagOperation::Add)));
+        self::assertSame([10], $titles);
         self::assertSame([
             ['media_title_id' => 10, 'tags_json' => '[8,1]'],
-            ['media_title_id' => 11, 'tags_json' => '[1,2]'],
+            ['media_title_id' => 11, 'tags_json' => '[1]'],
             ['media_title_id' => 12, 'tags_json' => '[1]'],
         ], $this->rows('SELECT media_title_id, tags_json FROM mediamanager_titles ORDER BY media_title_id'));
     }
 
-    /** A media server outcome mirrors the requested change, whatever state it carries. */
-    public function testAMediaServerOutcomeMirrorsTheRequestedChange(): void
+    /** A Jellyfin or Emby answer writes the labels the item holds after the write. */
+    public function testAMediaServerAnswerWritesTheLabelsItReported(): void
     {
         $this->exec("INSERT INTO mediaserver_titles
             (media_title_id, connection_id, service, remote_id, labels_json, created_at, updated_at)
             VALUES (10, 1, 'plex', '10', '[\"Other\"]', '2026-01-01', '2026-01-01')");
-        $outcome = new RemoteTagApplyOutcome([10], null, [new RemoteTagItemState(10, '10', [])], [10]);
 
-        self::assertSame(1, self::assertSucceeded($this->mirror->mirrorOutcome(false, 1, $outcome, 'Keep', RemoteTagOperation::Add)));
+        $titles = self::assertSucceeded($this->mirror->writeReportedLabels(1, [new RemoteTagItemState(10, '10', ['Other', 'Keep'])]));
+
+        self::assertSame([10], $titles);
         self::assertSame([['labels_json' => '["Other","Keep"]']], $this->rows('SELECT labels_json FROM mediaserver_titles'));
     }
 
-    /** Plex adds and removes match labels without case and preserve other labels. */
+    /** A Plex read-back matches the label without case: a held spelling stays, and a gone label takes every spelling off. */
     public function testPlexLabelsMatchWithoutCase(): void
     {
         $this->exec("INSERT INTO mediaserver_titles
             (media_title_id, connection_id, service, remote_id, labels_json, created_at, updated_at)
             VALUES (10, 1, 'plex', '10', '[\"keep\",\"Other\",\"KEEP\"]', '2026-01-01', '2026-01-01')");
-        self::assertSame(1, self::assertSucceeded($this->mirror->mirrorPush(false, 1, [10], 'Keep', RemoteTagOperation::Add)));
-        self::assertSame([['labels_json' => '["Other","Keep"]']], $this->rows('SELECT labels_json FROM mediaserver_titles'));
-        self::assertSame(1, self::assertSucceeded($this->mirror->mirrorPush(false, 1, [10], 'kEeP', RemoteTagOperation::Remove)));
+        self::assertSame(0, self::assertSucceeded($this->mirror->writeReadBackLabel(1, 'Keep', ['10' => true])));
+        self::assertSame([['labels_json' => '["keep","Other","KEEP"]']], $this->rows('SELECT labels_json FROM mediaserver_titles'));
+        self::assertSame(1, self::assertSucceeded($this->mirror->writeReadBackLabel(1, 'kEeP', ['10' => false])));
         self::assertSame([['labels_json' => '["Other"]']], $this->rows('SELECT labels_json FROM mediaserver_titles'));
+        self::assertSame(1, self::assertSucceeded($this->mirror->writeReadBackLabel(1, 'Keep', ['10' => true])));
+        self::assertSame([['labels_json' => '["Other","Keep"]']], $this->rows('SELECT labels_json FROM mediaserver_titles'));
     }
 
     /** Items come from the connection's own satellite rows, one per Plex section, and skip a missing remote id and a row of no known kind. */

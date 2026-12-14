@@ -470,7 +470,7 @@ a table into place while a trigger names it. A step that rebuilds `media_items`,
 `connections` after this one drops the triggers `CurrentSchema::TITLE_ADDED_DATE_TRIGGERS` names
 first and creates them again from `CurrentSchema::currentAddedDateStatements()`.
 
-`V328FileAddedDatesFromServersInUse` makes a file's date in `media_file_server_added_dates` count
+`V330FileAddedDatesFromServersInUse` makes a file's date in `media_file_server_added_dates` count
 only the media servers in use, as a title's date does. It replaces the triggers on
 `mediaserver_files` that `CurrentSchema::FILE_ADDED_DATE_TRIGGERS` names, so a sync of a server
 that is off writes no file date, and adds `connections_file_added_in_use`, which records a media

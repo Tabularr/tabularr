@@ -36,6 +36,7 @@ import {createTokenField} from "app/token-field";
  * @property {string} [color]
  * @property {string} [icon]
  * @property {boolean} [archived]
+ * @property {string} [tooltip]   the chosen token's tooltip, such as the tag's last change
  */
 
 /**
@@ -67,6 +68,7 @@ import {createTokenField} from "app/token-field";
  * @property {boolean} [showPlaceholderWithTags]
  * @property {boolean} [separateSearch]        the search sits on its own line under the tokens
  * @property {TagTokenSections} [sections]     draws the tokens in one section per source, under the search
+ * @property {string} [sectionTitle]           the heading of the chosen tags' section, "Added by you" when absent
  * @property {() => void} [onChange]
  */
 
@@ -92,6 +94,7 @@ export function createTagTokenPicker(config) {
     const locked = Array.isArray(config.locked) ? config.locked.slice() : [];
     const separateSearch = config.separateSearch === true;
     const sections = config.sections || null;
+    const sectionTitle = typeof config.sectionTitle === "string" && config.sectionTitle !== "" ? config.sectionTitle : "Added by you";
 
     host.classList.add("ttag-token-picker");
 
@@ -178,6 +181,9 @@ export function createTagTokenPicker(config) {
         label.textContent = name;
         token.appendChild(label);
         decorateTagChip(token, option || {}, label);
+        if (typeof option?.tooltip === "string" && option.tooltip !== "") {
+            token.dataset.tooltip = option.tooltip;
+        }
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "token-field-remove";
@@ -252,7 +258,7 @@ export function createTagTokenPicker(config) {
         const first = [];
         const later = [];
         if (selected.length > 0) {
-            first.push(section({lead: glyph("manual-tags"), title: "Added by you", source: "manual"}, selected.map(chosenToken)));
+            first.push(section({lead: glyph("manual-tags"), title: sectionTitle, source: "manual"}, selected.map(chosenToken)));
         }
         const rule = locked.filter((lock) => lock.origin === "rule");
         if (rule.length > 0) {

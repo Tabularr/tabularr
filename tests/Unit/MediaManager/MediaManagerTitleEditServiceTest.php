@@ -154,13 +154,16 @@ final class MediaManagerTitleEditServiceTest extends TestCase
             $result->toArray()['tag_changes'],
         );
         self::assertSame('[33,44]', $this->satellite(self::SONARR)['tags_json']);
-        self::assertSame([['tag_id' => 2, 'source_kind' => 'integration']], $this->owners(), 'The scoped pull gave the title the linked tag.');
+        self::assertSame([['tag_id' => 2, 'source_kind' => 'connection']], $this->owners(), 'The answer is a read of Sonarr, which turned the linked tag on.');
     }
 
-    public function testARuleRemovedTagNamesOnlyTheRulesThatRemoveTagsAndDropsThePulledOwner(): void
+    public function testARuleRemovedTagNamesOnlyTheRulesThatRemoveTagsAndIsReadAsRemovedThere(): void
     {
         $this->link(1, self::SONARR, '33', 1, 'inbound');
-        $this->owner(1, 'integration', 'mapping:1');
+        $this->owner(1, 'connection', '1');
+        // Sonarr's last read held the tag on the series.
+        self::assertTrue($this->db->exec("INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, confirmed_at) VALUES (1, 10, 1, '" . self::NOW . "')"));
+        self::assertTrue($this->db->exec("INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at) VALUES (1, 10, '101', '" . self::NOW . "')"));
         $this->autoTagRule(self::SONARR, 1, 'Keeps it', false, '[33]');
         $this->autoTagRule(self::SONARR, 2, 'Takes it off', true, '[33]');
         $this->editor->answer = Result::successWithObject(MediaManagerTitleEditOutcome::accepted(
@@ -195,7 +198,7 @@ final class MediaManagerTitleEditServiceTest extends TestCase
     public function testAFailedWriteChangesNothingHere(): void
     {
         $this->link(1, self::SONARR, '33', 1, 'inbound');
-        $this->owner(1, 'integration', 'mapping:1');
+        $this->owner(1, 'connection', '1');
         $before = $this->satellite(self::SONARR);
         $this->editor->answer = Result::dependencyFailure('Sonarr Main could not be reached.');
 
@@ -204,7 +207,7 @@ final class MediaManagerTitleEditServiceTest extends TestCase
         self::assertTrue($saved->isFailure());
         self::assertSame('Sonarr Main could not be reached.', $saved->getMessage());
         self::assertSame($before, $this->satellite(self::SONARR));
-        self::assertSame([['tag_id' => 1, 'source_kind' => 'integration']], $this->owners());
+        self::assertSame([['tag_id' => 1, 'source_kind' => 'connection']], $this->owners());
     }
 
     public function testARefusedSaveCarriesTheFieldErrorsAndChangesNothingHere(): void
@@ -342,12 +345,11 @@ final class MediaManagerTitleEditServiceTest extends TestCase
     private function owner(int $tagId, string $kind, string $key): void
     {
         self::assertTrue($this->db->exec(sprintf(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES (10, %d, '%s', '%s', '%s', '%s')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (10, %d, '%s', '%s', '%s')",
             $tagId,
             $kind,
             $key,
-            self::NOW,
             self::NOW,
         )));
     }

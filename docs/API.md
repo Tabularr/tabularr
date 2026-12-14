@@ -504,6 +504,10 @@ write through the UI cannot behave differently.
 - `PATCH /titles/{id}/tags` takes `{"manualTagKeys": [...]}` and answers the title's tags. A
   merge patch can only replace a list, so the set is an object. The media manager's tags of a
   title stay out of the API, because changing them writes to Sonarr or Radarr.
+- A title tag's `sources` names what turned the tag on last, as one entry: `manual` for a
+  person or Tabularr, `rule`, or `integration` for a connection. A tag is one state for a title,
+  so the list never holds two entries, and its name stays a list so a client of version 1 reads
+  it as before.
 - A `color` or `icon` sent in a tag `PATCH` stops the tag following its group's, as setting
   either in the tag editor does.
 - An option the task does not declare is refused as `unknown_field` at `/options/<name>`, in a
