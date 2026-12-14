@@ -116,6 +116,8 @@ final class TitleTagOwedPushRepositoryTest extends TitleTagStorageTest
 
         self::assertSame([1, 3, 4], array_column(self::assertSucceeded($this->owedPushes->claimReady(3)), 'id'));
         self::assertSame([1], array_column(self::assertSucceeded($this->owedPushes->claimReady(0)), 'id'));
+        self::assertSame([2, 5, 1], array_column(self::assertSucceeded($this->owedPushes->claimReady(3, [2])), 'id'), 'The links named first go first, and the rest keep their order.');
+        self::assertSame([1, 3, 4, 2, 5], array_column(self::assertSucceeded($this->owedPushes->claimReady(9, [7])), 'id'));
     }
 
     /**

@@ -59,7 +59,8 @@ final class LibraryScanSummary
                 + $stats->getMissing(),
             closingSentence: ScanOutcomeSentence::forStats($stats),
             scopeIncomplete: $stats->getUnreadableDirectories() !== []
-                || $stats->getSkippedRoots() !== [],
+                || $stats->getSkippedRoots() !== []
+                || self::leftServerPagesUnread($stats),
         );
     }
 
@@ -117,7 +118,22 @@ final class LibraryScanSummary
             skipped        : 0,
             changed        : $changed,
             closingSentence: ScanOutcomeSentence::forStats($stats),
-            scopeIncomplete: $stats->getSkippedRoots() !== [],
+            scopeIncomplete: $stats->getSkippedRoots() !== [] || self::leftServerPagesUnread($stats),
         );
+    }
+
+    /**
+     * Whether a media server left a page of the run's reads unanswered, which leaves its library
+     * read in part, so the run closes completed at warning level rather than as a clean read.
+     */
+    private static function leftServerPagesUnread(ScanStats $stats): bool
+    {
+        foreach ($stats->getEnrichmentOutcomes() as $outcome) {
+            if ($outcome->unreadPages > 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

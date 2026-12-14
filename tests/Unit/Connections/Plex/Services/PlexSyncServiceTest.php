@@ -3633,6 +3633,9 @@ final class PlexSyncServiceTest extends TestCase
         $this->seedMusicChain(400, '/media/Music/M2M/Shades of Purple', $filePath, 1, 1);
 
         $api = self::createStub(PlexApiClient::class);
+        $api->method('getLabelCatalog')->willReturn(Result::successWithArray([['key' => '31', 'title' => 'Road Trip'], ['key' => '32', 'title' => 'Vinyl']]));
+        $api->method('getLabeledAlbumKeys')->willReturn(Result::successWithArray([6001, 6999]));
+        $api->method('getMetadataBatch')->willReturn(Result::successWithArray([6001 => ['ratingKey' => '6001', 'Label' => [['tag' => 'Road Trip']]]]));
         $api->method('getSections')->willReturn(Result::successWithArray([$this->musicSection()]));
         $api->method('getSectionItems')->willReturnCallback(
             fn(string $b, string $t, string $k, int $type): Result => match ($type) {
@@ -3654,8 +3657,10 @@ final class PlexSyncServiceTest extends TestCase
         self::assertSame(0, (int) $this->db()->querySingle('SELECT COUNT(*) FROM mediaserver_volumes'));
 
         // The ALBUM lands in mediaserver_titles (NOT the artist), library_type='album', with the
-        // artist denormalized onto artist_title/_remote_id and the artist's genres stamped on.
-        $row = $this->row('SELECT media_title_id, remote_id, library_type, title, studio, artist_title, artist_remote_id, genres_json AS genres FROM mediaserver_titles WHERE media_title_id = 400');
+        // artist denormalized onto artist_title/_remote_id, the artist's genres stamped on, and
+        // the album's own labels, which only the album's full metadata carries.
+        $row = $this->row('SELECT media_title_id, remote_id, library_type, title, studio, artist_title, artist_remote_id, genres_json AS genres, labels_json FROM mediaserver_titles WHERE media_title_id = 400');
+        self::assertSame('["Road Trip"]', Cast::toString($row['labels_json'] ?? null));
         self::assertSame(400, Cast::toInt($row['media_title_id'] ?? null));
         self::assertSame(6001, Cast::toInt($row['remote_id'] ?? null));
         self::assertSame('album', Cast::toString($row['library_type'] ?? null));
@@ -3673,6 +3678,73 @@ final class PlexSyncServiceTest extends TestCase
     }
 
     /**
+     * An album's labels come from reads beside the listing, so when Plex cannot answer them the
+     * walk keeps the labels the album's row holds, rather than reading the listing's silence as
+     * every label taken off. When Plex answers with no labeled album, the album has none.
+     */
+    public function testAnAlbumKeepsItsLabelsWhenTheyCannotBeReadAndLosesThemWhenPlexListsNone(): void
+    {
+        $filePath = '/media/Music/M2M/Shades of Purple/101 - Never Let You Go.flac';
+        $this->seedMusicChain(400, '/media/Music/M2M/Shades of Purple', $filePath, 1, 1);
+        $labeled = Result::runtimeFailure('HTTP 500 from Plex', LogLevel::Warning);
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getLabelCatalog')->willReturn(Result::successWithArray([['key' => '31', 'title' => 'Road Trip']]));
+        $api->method('getLabeledAlbumKeys')->willReturnCallback(static function () use (&$labeled): Result {
+            return $labeled;
+        });
+        $api->method('getSections')->willReturn(Result::successWithArray([$this->musicSection()]));
+        $api->method('getSectionItems')->willReturnCallback(
+            fn(string $b, string $t, string $k, int $type): Result => match ($type) {
+                10 => Result::successWithArray(['items' => [$this->trackItem(5001, 6001, 7001, 1, 1, $filePath)], 'total' => 1]),
+                9  => Result::successWithArray(['items' => [$this->albumItem(6001, 7001, 'M2M', 'Shades of Purple', 'Atlantic')], 'total' => 1]),
+                default => Result::successWithArray(['items' => [], 'total' => 0]),
+            },
+        );
+        $service = $this->service($api);
+        $this->syncConnection($service, $this->plexConnection(), false);
+        $this->db()->exec("UPDATE mediaserver_titles SET labels_json = '[\"Road Trip\"]' WHERE media_title_id = 400");
+
+        $failed = $this->syncConnection($service, $this->plexConnection(), false);
+        self::assertSame('["Road Trip"]', $this->scalar('SELECT labels_json FROM mediaserver_titles WHERE media_title_id = 400'));
+        self::assertSame(1, $failed->getPagesFailed(), 'The sync says that a read failed, so it keeps the library unread and reads it again.');
+
+        $labeled = Result::successWithArray([]);
+        $read = $this->syncConnection($service, $this->plexConnection(), false);
+        self::assertSame('[]', $this->scalar('SELECT labels_json FROM mediaserver_titles WHERE media_title_id = 400'));
+        self::assertSame(0, $read->getPagesFailed());
+    }
+
+    /**
+     * Plex names an album among those that carry a label, and its full metadata read answers
+     * without it, which is a read that did not finish rather than an album without labels, so
+     * the album keeps the labels its row holds.
+     */
+    public function testALabeledAlbumTheMetadataReadLeavesOutKeepsItsLabels(): void
+    {
+        $filePath = '/media/Music/M2M/Shades of Purple/101 - Never Let You Go.flac';
+        $this->seedMusicChain(400, '/media/Music/M2M/Shades of Purple', $filePath, 1, 1);
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getLabelCatalog')->willReturn(Result::successWithArray([['key' => '31', 'title' => 'Road Trip']]));
+        $api->method('getLabeledAlbumKeys')->willReturn(Result::successWithArray([6001]));
+        $api->method('getMetadataBatch')->willReturn(Result::successWithArray([]));
+        $api->method('getSections')->willReturn(Result::successWithArray([$this->musicSection()]));
+        $api->method('getSectionItems')->willReturnCallback(
+            fn(string $b, string $t, string $k, int $type): Result => match ($type) {
+                10 => Result::successWithArray(['items' => [$this->trackItem(5001, 6001, 7001, 1, 1, $filePath)], 'total' => 1]),
+                9  => Result::successWithArray(['items' => [$this->albumItem(6001, 7001, 'M2M', 'Shades of Purple', 'Atlantic')], 'total' => 1]),
+                default => Result::successWithArray(['items' => [], 'total' => 0]),
+            },
+        );
+        $service = $this->service($api);
+        $this->syncConnection($service, $this->plexConnection(), false);
+        $this->db()->exec("UPDATE mediaserver_titles SET labels_json = '[\"Road Trip\"]' WHERE media_title_id = 400");
+
+        $this->syncConnection($service, $this->plexConnection(), false);
+
+        self::assertSame('["Road Trip"]', $this->scalar('SELECT labels_json FROM mediaserver_titles WHERE media_title_id = 400'));
+    }
+
+    /**
      * God of High School's shape: `02 - Instrumental` is tagged track 1 and Plex says track 2.
      * The walk attaches Plex's row to the song's own track, the tag step then sees every server
      * agree with the file name, and the song and its Plex row end on track 2.
@@ -3686,6 +3758,7 @@ final class PlexSyncServiceTest extends TestCase
             SELECT id, 1, 1, 'Instrumental', '{$old}', '{$old}' FROM media_files");
 
         $api = self::createStub(PlexApiClient::class);
+        $api->method('getLabelCatalog')->willReturn(Result::successWithArray([]));
         $api->method('getSections')->willReturn(Result::successWithArray([$this->musicSection()]));
         $api->method('getSectionItems')->willReturnCallback(
             fn(string $b, string $t, string $k, int $type): Result => match ($type) {
@@ -3715,6 +3788,7 @@ final class PlexSyncServiceTest extends TestCase
         $section['updatedAt'] = 1000;
         $activeType = 0;
         $api = self::createStub(PlexApiClient::class);
+        $api->method('getLabelCatalog')->willReturn(Result::successWithArray([]));
         $api->method('getSections')->willReturn(Result::successWithArray([$section]));
         $api->method('getSectionItems')->willReturnCallback(
             function (string $base, string $token, string $sectionKey, int $type) use ($path, &$activeType): Result {

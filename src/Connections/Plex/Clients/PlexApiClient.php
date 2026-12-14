@@ -691,6 +691,41 @@ class PlexApiClient
     }
 
     /**
+     * The rating keys of the albums in one music section that carry any of the labels
+     * `$labelKeys` names, as `GET /library/sections/{key}/all?type=9&label=a,b,…`, where Plex reads
+     * the comma list as "any of". An album listing carries no `Label` array, so this is how a sync
+     * learns which albums to read in full for their labels, measured on Plex 1.43.6 on 2026-12-13.
+     * The keys go {@see SettingsRegistry::PLEX_LABEL_FILTER_KEYS_PER_REQUEST} to a request, which
+     * keeps the address short whatever the size of the server's label catalog.
+     *
+     * @param list<string> $labelKeys
+     * @return Result<list<int>>
+     */
+    public function getLabeledAlbumKeys(string $baseUrl, #[\SensitiveParameter] string $token, string $sectionKey, array $labelKeys): Result
+    {
+        $albums = [];
+        foreach (array_chunk($labelKeys, SettingsRegistry::PLEX_LABEL_FILTER_KEYS_PER_REQUEST) as $chunk) {
+            $path = sprintf(
+                '/library/sections/%s/all?type=9&label=%s',
+                rawurlencode($sectionKey),
+                implode(',', array_map(rawurlencode(...), $chunk)),
+            );
+            $result = $this->getContainer($baseUrl, $token, $path);
+            if ($result->isFailure()) {
+                return Result::runtimeFailure($result->getMessage(), LogLevel::Warning);
+            }
+            foreach ($this->extractList($result->getValue(), 'Metadata') as $album) {
+                $key = Cast::toInt($album['ratingKey'] ?? 0);
+                if ($key > 0) {
+                    $albums[$key] = $key;
+                }
+            }
+        }
+
+        return Result::successWithArray(array_values($albums));
+    }
+
+    /**
      * Adds or removes one label across items of a section, and locks the field.
      *
      * The route is the section batch editor rather than `/library/metadata/{ratingKey}`. The

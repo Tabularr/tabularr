@@ -135,13 +135,15 @@ final class TitleTagPushDrainer
     }
 
     /**
-     * Sends up to `$limit` queued pushes.
+     * Sends up to `$limit` queued pushes, those of `$firstMappingIds` before any other, which
+     * {@see TitleTagOwedPushRepository::claimReady()} orders.
      *
+     * @param list<int> $firstMappingIds
      * @return Result<array{sent: int, failed: int, held: int}>
      */
-    public function drain(int $limit): Result
+    public function drain(int $limit, array $firstMappingIds = []): Result
     {
-        $ready = $this->owedPushes->claimReady($limit);
+        $ready = $this->owedPushes->claimReady($limit, $firstMappingIds);
         if ($ready->isFailure()) {
             return $ready;
         }

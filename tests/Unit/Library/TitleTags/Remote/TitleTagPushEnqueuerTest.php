@@ -53,8 +53,8 @@ final class TitleTagPushEnqueuerTest extends TitleTagStorageTest
         ], $this->rows('SELECT mapping_id, media_title_id, operation FROM tag_owed_pushes ORDER BY mapping_id, media_title_id'));
     }
 
-    /** A Plex link reaches a series row and never a music album, whose items take no labels. */
-    public function testAPlexLinkNeverReachesAMusicAlbum(): void
+    /** A Plex link reaches a series row and a music album, and never a row of no known kind. */
+    public function testAPlexLinkReachesAnAlbumAndNoUnknownKind(): void
     {
         $this->exec('DELETE FROM tag_owed_pushes');
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (2, 'plex', 'Plex', 'plex')");
@@ -63,15 +63,17 @@ final class TitleTagPushEnqueuerTest extends TitleTagStorageTest
         $this->exec("INSERT INTO mediaserver_titles
             (media_title_id, connection_id, service, remote_id, remote_library_id, library_type, labels_json, created_at, updated_at)
             VALUES (11, 2, 'plex', 'rk-11', '1', 'series', '[]', '2026-01-01', '2026-01-01'),
-                   (12, 2, 'plex', 'rk-12', '2', 'album', '[]', '2026-01-01', '2026-01-01')");
+                   (12, 2, 'plex', 'rk-12', '2', 'album', '[]', '2026-01-01', '2026-01-01'),
+                   (10, 2, 'plex', 'rk-10', '2', 'artist', '[]', '2026-01-01', '2026-01-01')");
         $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
             VALUES (11, 2, 'manual', 'manual', '2026-01-01', '2026-01-01'),
-                   (12, 2, 'manual', 'manual', '2026-01-01', '2026-01-01')");
+                   (12, 2, 'manual', 'manual', '2026-01-01', '2026-01-01'),
+                   (10, 2, 'manual', 'manual', '2026-01-01', '2026-01-01')");
 
-        self::assertSucceeded($this->enqueuer->enqueueForTitles([11, 12], [2]));
+        self::assertSucceeded($this->enqueuer->enqueueForTitles([10, 11, 12], [2]));
         self::assertSame(
-            [['media_title_id' => 11, 'operation' => 'add']],
-            $this->rows('SELECT media_title_id, operation FROM tag_owed_pushes WHERE mapping_id = 3'),
+            [['media_title_id' => 11, 'operation' => 'add'], ['media_title_id' => 12, 'operation' => 'add']],
+            $this->rows('SELECT media_title_id, operation FROM tag_owed_pushes WHERE mapping_id = 3 ORDER BY media_title_id'),
         );
     }
 
