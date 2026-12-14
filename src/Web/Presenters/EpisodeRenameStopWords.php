@@ -13,7 +13,9 @@ use App\MetadataProvider\SearchMatchHolds;
  * Why Rename Files to Episode Order would leave every file of a series as it is, in the words of the
  * Files on Disk panel of an Episode Matching card, which stand under its Not possible. Each sentence
  * names the cause the task's run would give, as a whole sentence about the card's order, and none
- * counts the files, because the card's season table counts them.
+ * counts the files, because the card's season table counts them. A series whose only match is a
+ * search match nobody confirmed gets the sentence that names the providers and where to confirm
+ * the match, because the run renames none of its files until then.
  */
 final class EpisodeRenameStopWords
 {
@@ -27,8 +29,10 @@ final class EpisodeRenameStopWords
             return '';
         }
         if ($stop->heldBy !== []) {
-            return 'The series\' ' . SearchMatchHolds::namesText($stop->heldBy) . ' match must be confirmed before its files are renamed. '
-                . 'Confirm it in the Metadata Matches dialog, which the Edit menu of the series\' right-click menu in the Media Table opens.';
+            $one = count($stop->heldBy) === 1;
+
+            return 'The series\' ' . SearchMatchHolds::namesText($stop->heldBy) . ($one ? ' match must' : ' matches must') . ' be confirmed before its files are renamed. '
+                . 'Confirm ' . ($one ? 'it' : 'them') . ' in the Metadata Matches dialog, which the Edit menu of the series\' right-click menu in the Media Table opens.';
         }
         if ($stop->who !== '') {
             return $stop->unanswered
