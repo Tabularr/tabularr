@@ -194,8 +194,7 @@ final readonly class CleanPreview
     private static function trimmedReason(SubtitleCleanerLineData $data): string
     {
         $count = static fn(string $text): int => count(array_filter(explode("
-", str_replace("
-", '', $text)), static fn(string $row): bool => trim($row) !== ''));
+", str_replace("", '', $text)), static fn(string $row): bool => trim($row) !== ''));
         $removed = max(1, $count($data->getRemovedRows()));
         $kept = max(1, $count($data->getKeptText() ?? ''));
 
