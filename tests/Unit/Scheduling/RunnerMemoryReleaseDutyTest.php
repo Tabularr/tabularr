@@ -33,7 +33,8 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
     private const int IDLE_MINUTES = 30;
 
     private SettableMonotonicClock $clock;
-    private int $releases = 0;
+    /** The releases after the first look, whose own release, which sets the starting figure, counts as none. */
+    private int $releases = -1;
     private int $activeJobs = 0;
     private int $newestJobId = 0;
     private bool $backlog = false;
@@ -45,6 +46,10 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
 
     /** A stand-in `/proc` whose `self/smaps` the duty reads, or null for a host without one. */
     private ?string $procRoot = null;
+
+    /** The anonymous memory the stand-in smaps holds, and how much of it a release lets go of. */
+    private int $anonymousBytes = 0;
+    private int $cachedBytes = 0;
 
     protected function setUp(): void
     {
@@ -286,9 +291,32 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
         self::assertNull($duty->recycleReason());
     }
 
+    /**
+     * The starting figure is read after a release, as the later ones are. A runner whose first
+     * passes filled its cache, which every release lets go of, restarts when it grew by the margin
+     * beside that cache, and would not if its start were read with the cache in it.
+     */
+    public function testTheStartingFigureIsReadAfterAReleaseAsTheLaterOnesAre(): void
+    {
+        $this->procRoot = $this->createTemporaryDirectory('runner-proc');
+        mkdir($this->procRoot . '/self');
+        $this->writeAnonymousMemory(100 * 1048576);
+        $this->cachedBytes = 10 * 1048576;
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->newestJobId++;
+        $this->passAfter($duty, 10);
+
+        $this->writeAnonymousMemory(100 * 1048576 + RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES);
+        $this->cachedBytes = 10 * 1048576;
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 + 10);
+        self::assertNotNull($duty->recycleReason());
+    }
+
     /** Writes a stand-in smaps with one anonymous mapping of the given size and one program mapping. */
     private function writeAnonymousMemory(int $bytes): void
     {
+        $this->anonymousBytes = $bytes;
         $kb = intdiv($bytes, 1024);
         file_put_contents((string) $this->procRoot . '/self/smaps', implode("\n", [
             '55d0c0000000-55d0c8000000 r-xp 00000000 08:01 1234                       /opt/tabularr/runtime/frankenphp/frankenphp',
@@ -324,6 +352,10 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
         $releaser = self::createStub(SqliteMemoryReleaser::class);
         $releaser->method('releaseCachedMemory')->willReturnCallback(function (): bool {
             $this->releases++;
+            if ($this->cachedBytes > 0) {
+                $this->writeAnonymousMemory($this->anonymousBytes - $this->cachedBytes);
+                $this->cachedBytes = 0;
+            }
 
             return true;
         });

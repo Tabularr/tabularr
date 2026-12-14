@@ -32,7 +32,7 @@ use Override;
  * pages and what the allocator trim reaches, about 10 MB on a large library, which the runner's
  * next passes read back. What its code grew stays until the process ends, so the duty then reads
  * the runner's own memory, see {@see ownMemory()}, and when that is at least RESTART_MARGIN_BYTES
- * more than at this runner's first look, it asks {@see \App\Core\Background\BackgroundRunner} to
+ * more than at this runner's first look, read after a release in the same way, it asks {@see \App\Core\Background\BackgroundRunner} to
  * recycle through {@see DutyThatRecyclesTheRunner}, as the web workers restart after their idle
  * release.
  *
@@ -89,7 +89,7 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
     /** The request time already answered, so an old request does not release again. */
     private ?int $answeredRequestAt;
 
-    /** The runner's own memory at its first look, once every duty had run once. */
+    /** The runner's own memory at its first look, once every duty had run once, read after a release. */
     private ?int $memoryAtStart = null;
 
     /** Whether the runner was busy at any look since it started. */
@@ -154,7 +154,12 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
         }
         $now = $this->clock->now();
         $this->lastTick = $now;
-        $this->memoryAtStart ??= $this->ownMemory();
+        if ($this->memoryAtStart === null) {
+            // The starting figure is read after a release, as every later one is, so the cache
+            // the first passes read is not taken for memory a restart would give back.
+            $this->memoryReclaimer->reclaim();
+            $this->memoryAtStart = $this->ownMemory();
+        }
 
         $askedAt = $this->request->askedAt();
         $asked = $askedAt !== null && ($this->answeredRequestAt === null || $askedAt > $this->answeredRequestAt);
