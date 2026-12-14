@@ -544,8 +544,21 @@ final class EpisodeOrderReviewRowTest extends TestCase
     {
         $tmdb = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 9], null, true);
         $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 9], null, true);
-        $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Fits, [1 => 9], [$tmdb, $tvdb], '', '', '', true,
-            usedBy: [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TVDB Aired.', 1)]);
+        $row = new EpisodeOrderReviewRow(
+            1,
+            'Dark',
+            2017,
+            '/tv/Dark',
+            'ended',
+            EpisodeOrderGroup::Fits,
+            [1 => 9],
+            [$tmdb, $tvdb],
+            '',
+            '',
+            '',
+            true,
+            usedBy: [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TVDB Aired.', 1)],
+        );
 
         self::assertSame($tvdb, $row->numberingLine());
         self::assertNull((new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Fits, [1 => 9], [$tmdb, $tvdb], '', '', '', true))->numberingLine());
