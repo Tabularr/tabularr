@@ -277,6 +277,8 @@ final class LibraryStatisticsPayloadTest extends TestCase
                 // absent here: the fixture library has no album titles.
                 'media_server_coverage'       => $mediaServerCoverage,
                 'media_manager_coverage' => $mediaManagerCoverage,
+                // The fixture connects no metadata provider, so none covers the library.
+                'metadata_provider_coverage'  => [],
                 'recently_added_titles'       => [$alphaTwo, $alphaOne],
                 'backdrop_titles'             => [$alphaOne, $alphaTwo],
             ],
@@ -284,7 +286,7 @@ final class LibraryStatisticsPayloadTest extends TestCase
         );
     }
 
-    /** Persisted payload v10 keeps the historical keys and stores at most STORE_N rows. */
+    /** The persisted payload carries the current payload version and stores at most STORE_N rows. */
     public function testPersistedPayloadVersionAndStoredListCaps(): void
     {
         $this->createService()->computeAndSave(1);
@@ -293,7 +295,7 @@ final class LibraryStatisticsPayloadTest extends TestCase
         self::assertIsString($json);
         $payload = json_decode($json, true);
         self::assertIsArray($payload);
-        self::assertSame(11, $payload['_payload_version'] ?? null);
+        self::assertSame(12, $payload['_payload_version'] ?? null);
 
         $titleStats = $this->arrayAt($payload, 'title_stats');
         foreach (['kinds', 'statuses', 'certifications', 'original_languages', 'release_years', 'studios', 'genres'] as $key) {
