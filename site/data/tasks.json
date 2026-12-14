@@ -9267,7 +9267,13 @@
             "description": "Each backup that Tabularr made before an update changed the database is compressed in the backup folder, unless Compress Backups is off on the Settings → Backups page. The update leaves the backup uncompressed, so Tabularr serves its pages again sooner.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/CompressUpdateBackupsSystemTask.php",
             "launch": {

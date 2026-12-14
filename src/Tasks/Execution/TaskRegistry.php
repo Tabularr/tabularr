@@ -1678,6 +1678,9 @@ class TaskRegistry implements TaskLabels
             schedulable: Schedulable::StartedByTabularr,
             fixedTarget: 'every backup made before an update',
             triggerable: Triggerable::WorksOnAFixedTarget,
+            // Each backup is replaced by its archive, which holds the same data and restores the
+            // same, so Run Task labels it as a task that changes its files and keeps a way back.
+            systemEffect: TaskEffect::Modifies,
         );
 
         // The shareable counterpart to the backup above: the same copy without any
