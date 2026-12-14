@@ -274,6 +274,10 @@ final class EnrichmentLaneRunner
             foreach ($statsByConnection as $connectionId => $stats) {
                 $counts['titles'] += $stats->getTitles();
                 $counts['files'] += $stats->getFiles();
+                // Only a lane that left a page unread says so, so the counts of a clean lane stay as they were.
+                if ($stats->getPagesFailed() > 0) {
+                    $counts['pagesFailed'] = ($counts['pagesFailed'] ?? 0) + $stats->getPagesFailed();
+                }
                 $changedRows->absorb($stats->changedRows());
                 $this->logger->verbose(sprintf(
                     '%s scoped pass (%s): titles=%s files=%d fresh=%d',

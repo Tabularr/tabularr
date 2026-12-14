@@ -78,6 +78,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Scanning — A scan or Get Latest says when Plex, Jellyfin, or Emby did not answer part of its
+  read.** The run kept what that part held and read the library again next time, but its result
+  said only how many titles it refreshed, and the Task Monitor showed it as a clean run. The result
+  now says how many pages the server did not answer, and the run ends with a warning.
 - **Connections — Edit Title Tags' Save sends a newly linked tag to as many titles as its line
   says.** When other tag changes were already waiting to be sent, Save sent those first, so fewer
   titles got the newly linked tag at once than the line under the section promised, and when one
