@@ -56,6 +56,7 @@ final class TitleTagStack
         ?RecordingRemoteTagGateway $gateway = null,
         ?StubConnectionRegistry $connections = null,
         ?RemoteTagGatewayRegistry $registry = null,
+        ?StubMediaServerPause $pause = null,
     ) {
         RuntimeAttachment::ensure($mainDatabase->getDb());
         $this->gateway = $gateway ?? new RecordingRemoteTagGateway();
@@ -80,7 +81,7 @@ final class TitleTagStack
             $this->mirror,
             $transaction,
             $resultHandler,
-            new StubMediaServerPause(),
+            $pause ?? new StubMediaServerPause(),
             RemoteTagPushFixture::satellites($mainDatabase, $logger),
         );
         $this->remoteClear = new TitleTagRemoteClear($mainDatabase, $logger, $factory, $transaction, $this->sends, $this->sender, $this->status, $resultHandler);
