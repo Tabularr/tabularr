@@ -27,12 +27,14 @@ final class TitleTagConnectionPurge implements ConnectionTypeChangePurge
 {
     private const string CATEGORY = self::class;
 
-    /** Each statement in order: pulled assignments and queued pushes go before their links. */
+    /** Each statement in order: pulled assignments, queued pushes, and remembered artists go before their links. */
     private const array STATEMENTS = [
         'pulled assignments' => "DELETE FROM media_title_tags
              WHERE source_kind = 'integration'
                AND source_key IN (SELECT 'mapping:' || id FROM tag_mappings WHERE connection_id = :connection_id)",
         'queued pushes' => 'DELETE FROM tag_owed_pushes
+             WHERE mapping_id IN (SELECT id FROM tag_mappings WHERE connection_id = :connection_id)',
+        'remembered artists' => 'DELETE FROM tag_mapping_split_artists
              WHERE mapping_id IN (SELECT id FROM tag_mappings WHERE connection_id = :connection_id)',
         'links' => 'DELETE FROM tag_mappings WHERE connection_id = :connection_id',
         'skips' => 'DELETE FROM tag_remote_skips WHERE connection_id = :connection_id',

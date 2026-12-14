@@ -25,8 +25,10 @@ All notable changes to this project are documented here. The format follows
   you add in Edit Title Tags, and a link's tags now reach the album in Plex, Jellyfin, and Emby, as
   they reach a movie or a series, and a label or tag you give an album there comes back here after
   Sync Title Tags. The album itself carries the tag, so two albums of one artist can carry
-  different tags there, unless the tag is also linked to Lidarr, which tags the artist and so
-  gives the tag to every album of that artist. Edit Title Tags on an album shows a section for
+  different tags there, also when the tag is linked to Lidarr, which tags the artist: once a
+  server carries the tag on one album of an artist, Lidarr's tag on that artist no longer puts it
+  on the artist's other albums, and a tag you add to an artist in Lidarr still reaches each of its
+  albums. Edit Title Tags on an album shows a section for
   each of those servers, and a connection that serves only a music library, such as a separate
   Plex for music, syncs and counts its albums' tags on the Tags page. When Plex does not answer which albums carry a label,
   the albums keep the tags they have here, and the sync says that a read failed and reads the
@@ -88,6 +90,10 @@ All notable changes to this project are documented here. The format follows
   titles got the newly linked tag at once than the line under the section promised, and when one
   Save linked two tags, the second got none. Save now sends each newly linked tag first, to this
   title and up to 500 others, and the waiting changes follow.
+- **Settings — To review on the Tags page says which connection each new tag comes from.** With
+  All chosen, two connections that offer a tag of one name, such as Jellyfin and Emby, showed two
+  rows that read the same, so you could not tell which one Import or Skip acted on. An App column
+  now names each row's connection.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
   title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
   listed the file's old record as skipped and the file again at the end of the list with its

@@ -1552,6 +1552,9 @@ final class CurrentSchema
         }
         // The answer a person gave for a file Sonarr manages, set aside. See V322SetAsideEpisodeAnswers.
         $this->ddl->addColumnIfMissing('metadataprovider_entry_matches', 'set_aside_answer_json', self::SET_ASIDE_ANSWER);
+        // The artists whose albums a media server tags one by one, and the albums of one artist. See V324ArtistsTaggedAlbumByAlbum.
+        $this->db->exec(self::SPLIT_ARTISTS_DDL);
+        $this->db->exec(self::MEDIAMANAGER_TITLES_ARTIST_INDEX);
     }
 
     /**
@@ -3134,6 +3137,27 @@ SQL;
      * Sonarr no longer does.
      */
     public const string SET_ASIDE_ANSWER = 'TEXT';
+
+    /**
+     * One row for each Lidarr link and artist whose albums a media server tags one by one: a link of
+     * Plex, Jellyfin, or Emby that pulls the tag holds it on an album of the artist. Lidarr's pull
+     * gives the tag to none of that artist's albums while the row is there, and the pull deletes
+     * the row once Lidarr no longer carries the tag on the artist. `artist_remote_id` is Lidarr's
+     * artist id, as `mediamanager_titles.artist_remote_id` stores it. See V324ArtistsTaggedAlbumByAlbum.
+     */
+    public const string SPLIT_ARTISTS_DDL = <<<'SQL'
+CREATE TABLE IF NOT EXISTS tag_mapping_split_artists (
+    mapping_id INTEGER NOT NULL,
+    artist_remote_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (mapping_id, artist_remote_id),
+    FOREIGN KEY (mapping_id) REFERENCES tag_mappings(id) ON DELETE CASCADE
+)
+SQL;
+
+    /** The albums of one Lidarr artist, which the tag pull and push of a Lidarr link read together. */
+    public const string MEDIAMANAGER_TITLES_ARTIST_INDEX = 'CREATE INDEX IF NOT EXISTS idx_mediamanager_titles_artist
+        ON mediamanager_titles(connection_id, artist_remote_id) WHERE artist_remote_id IS NOT NULL';
 
     /**
      * The column of each table that keeps how many of an order's files at another number are
