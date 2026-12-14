@@ -98,8 +98,8 @@ final class TitleTagReadRuleTest extends TitleTagStateDatabaseTest
     /**
      * The first read of an item after the update changes no title, also for a tag the item holds
      * that the update gave no record because no read before the update saw it there, such as a
-     * label added in Plex after its last sync before the update. The owner's decision 611 1 A: the
-     * first sync sends the state here to the connection, so the label is owed a removal.
+     * label added in Plex after its last sync before the update. The first sync after the update
+     * sends the state here to the connection, so the label is owed a removal.
      */
     public function testTheFirstReadAfterTheUpdateTakesNoTagAnItemGotSinceItsLastReadBeforeIt(): void
     {
@@ -124,9 +124,9 @@ final class TitleTagReadRuleTest extends TitleTagStateDatabaseTest
         $this->title(31);
         $this->holds(self::PLEX, 31, [1]);
         $this->exec("INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at) VALUES (" . self::PLEX . ", 31, '" . self::PLEX . "031', NULL)");
-        $link = $this->rows('SELECT id FROM tag_mappings WHERE connection_id = ' . self::PLEX . ' AND tag_id = 1')[0]['id'];
+        $link = \App\Core\Utils\RowCast::int($this->rows('SELECT id FROM tag_mappings WHERE connection_id = ' . self::PLEX . ' AND tag_id = 1')[0]['id'] ?? null);
 
-        self::assertSucceeded($this->reads->record(self::PLEX, [31], false, [(int) $link]));
+        self::assertSucceeded($this->reads->record(self::PLEX, [31], false, [$link]));
 
         self::assertSame([1], $this->on(31), 'the new link brings the tag the item holds');
         self::assertSame([['tags_read_at' => null]], $this->rows('SELECT tags_read_at FROM tag_connection_items WHERE media_title_id = 31'));
