@@ -32,6 +32,8 @@ final class TitleArtworkAddressMustUseAuthorityRuleTest extends RuleTestCase
                 [self::message('uses Builder'), 11],
                 [self::message('writes the artwork route'), 20],
                 [self::message('writes the artwork route'), 25],
+                [self::message('writes the artwork route'), 35],
+                [self::message('writes the artwork route'), 40],
             ],
         );
     }

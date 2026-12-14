@@ -29,4 +29,19 @@ final class PageThatBuildsItsOwnPoster
     {
         return 'https://artworks.thetvdb.com/banners/posters/1.jpg';
     }
+
+    public function inPieces(int $id): string
+    {
+        return '/media/' . $id . '/' . 'artwork' . '?type=banner';
+    }
+
+    public function inPiecesAfterTheSlash(int $id): string
+    {
+        return '/media/' . $id . '/art' . 'work?type=poster';
+    }
+
+    public function theCacheFolderByName(string $root): string
+    {
+        return $root . '/' . 'artwork';
+    }
 }

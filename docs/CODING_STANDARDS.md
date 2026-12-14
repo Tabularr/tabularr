@@ -1225,9 +1225,12 @@ source each image comes from.
   for with the metadata provider's image, so an address the authority gave shows an image while
   any source holds one. Exporting artwork and a chat message's poster never read a provider's image.
 - Enforced: `TitleArtworkAddressMustUseAuthorityRule`, which refuses a name of
-  `ArtworkProxyUrlBuilder` and a string holding the route's path in `src/` outside the authority,
-  the builder, and the route, and `TitleArtworkAddressesComeFromTheAuthorityTest`, which refuses
-  the path written as text anywhere else in `src/`, the views included.
+  `ArtworkProxyUrlBuilder`, a string holding the route's path, and a concatenation whose written
+  parts together write a title's artwork address in `src/` outside the authority, the builder, and
+  the route, and `TitleArtworkAddressesComeFromTheAuthorityTest`, which refuses the path written
+  as text anywhere else in `src/`, the views included, and in the browser scripts of
+  `web/assets/js/app/`, where only the two scripts that match an address a page was given may
+  name it.
 
 ---
 
