@@ -145,7 +145,7 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/reorder-files" hx-include="#
                         <?php endforeach; ?>
                     <?= Callout::close() ?>
                 <?php elseif ($off): ?>
-                    <p class="eo-rename__does" id="reorder-files-waits" data-reorder-waits><?= ViewEscape::escape(!$dialog->ready() ? $dialog->waiting() : $dialog->nothingMoves()) ?></p>
+                    <p class="eo-rename__does" id="reorder-files-waits" data-reorder-waits><?= !$dialog->ready() ? ViewEscape::escape($dialog->waiting()) : $dialog->nothingMovesHtml() ?></p>
                 <?php endif; ?>
             <?php endif; ?>
             <?php if ($error !== ''): ?>

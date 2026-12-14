@@ -74,7 +74,7 @@ final class ReorderFilesTest extends TestCase
         self::assertSame([1, 2, 4], array_map(static fn($file): int => $file->id, $sonarr->namedOtherwise()));
         self::assertSame([false, true], array_map($tabularr->needsPerson(...), $tabularr->files));
         self::assertSame([52], array_map(static fn($file): int => $file->id, $tabularr->namedOtherwise()));
-        self::assertSame('3 files are named for other episodes than the ones they are on. Set each to the episode it really is, or use Auto Match by Title.', $sonarr->nothingMoves());
+        self::assertSame('3 files are named for other episodes than the ones they are on. Set each to the episode it really is, or use <span class="option-name">Auto Match by Title</span>.', $sonarr->nothingMovesHtml());
         $set = $this->service()->dialog(18, [4 => '1230'], askSonarr: false)->getValue();
         self::assertFalse($set->needsPerson($set->files[3]), 'a file set to another episode shows its arrow');
     }

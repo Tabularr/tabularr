@@ -157,17 +157,19 @@ final readonly class ReorderFilesDialog
     }
 
     /**
-     * Why the button is off while no file moves, the sentence under the list: the files named for
-     * other episodes, which the dialog shows first, or that there is nothing to reorder.
+     * Why the button is off while no file moves, the sentence under the list as HTML: the files named
+     * for other episodes, which the dialog shows first, with Auto Match by Title marked as the name it
+     * is, or that there is nothing to reorder.
      */
-    public function nothingMoves(): string
+    public function nothingMovesHtml(): string
     {
         $count = count($this->namedOtherwise());
+        $auto = OptionName::html('Auto Match by Title');
 
         return match ($count) {
             0 => 'Every file is set to the episode it is on now, so there is nothing to reorder.',
-            1 => '1 file is named for another episode than the one it is on. Set it to the episode it really is, or use Auto Match by Title.',
-            default => CountFormatter::format($count) . ' files are named for other episodes than the ones they are on. Set each to the episode it really is, or use Auto Match by Title.',
+            1 => '1 file is named for another episode than the one it is on. Set it to the episode it really is, or use ' . $auto . '.',
+            default => CountFormatter::format($count) . ' files are named for other episodes than the ones they are on. Set each to the episode it really is, or use ' . $auto . '.',
         };
     }
 
