@@ -10,7 +10,10 @@ All notable changes to this project are documented here. The format follows
 
 - **Processing — Saved language lists at an English default gain `enm`.** The update adds `enm` beside
   `en` to every preset, schedule, and waiting run whose language list was exactly the old default
-  of a task that keeps or works on English tracks, and every other list stays as it was.
+  of a task that keeps or works on English tracks, and every other list stays as it was. A
+  subtitle file named `.enm.srt` and an embedded subtitle tagged `enm` now count as Middle English
+  rather than as undetermined, so a Subtitle Languages to Clean list of your own that holds `und`
+  but not `enm` no longer cleans them: add `enm` to such a list to keep cleaning them.
 
 ### Added
 
@@ -91,7 +94,9 @@ All notable changes to this project are documented here. The format follows
   Subtitles, and Trim Embedded Subtitles to Video Duration work on `en` and `enm`. Fix Subtitle
   Files and Fix Embedded Subtitles give an `enm` subtitle the English repairs. The Edit Tracks
   templates that keep or order English list `enm` beside `en`, Edit Tracks reads `enm` as a language
-  of its own, and a preset that is an unchanged copy of one of those templates takes its new form.
+  of its own, and a preset that is an unchanged copy of one of those templates takes its new form. A
+  subtitle that a cleaning task leaves because its language is outside Subtitle Languages to Clean
+  is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
 

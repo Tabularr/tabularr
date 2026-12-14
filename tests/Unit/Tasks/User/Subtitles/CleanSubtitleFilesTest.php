@@ -165,10 +165,11 @@ final class CleanSubtitleFilesTest extends TestCase
             ->processItem(new TaskRunFile('/library/Show/S01E01.en.srt'));
     }
 
-    private function task(TaskRunFileFactory $factory, SubtitlesWorkflow $workflow): CleanSubtitleFiles
+    /** @param array<string, mixed> $options */
+    private function task(TaskRunFileFactory $factory, SubtitlesWorkflow $workflow, array $options = []): CleanSubtitleFiles
     {
         $runOptions = new TaskRunOptions();
-        $runOptions->initialize([]);
+        $runOptions->initialize($options);
 
         return new CleanSubtitleFiles(
             self::createStub(Config::class),
@@ -180,6 +181,22 @@ final class CleanSubtitleFilesTest extends TestCase
             SubtitleFilePlanAdmissionFactory::withoutPlan(),
             new \App\Core\Utils\SubtitleLanguageFromName(new \App\Core\Utils\LanguageUtils(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
         );
+    }
+
+    public function testAMiddleEnglishSubtitleOutsideTheListIsNamedMiddleEnglish(): void
+    {
+        $factory = self::createStub(TaskRunFileFactory::class);
+        $factory->method('createSubtitleFile')->willReturn(new SubtitleFile('/library/Episode.enm.srt', new \App\MediaProcessing\Subtitles\SubtitleCleanerFileData()));
+        $workflow = self::createStub(SubtitlesWorkflow::class);
+        $workflow->method('cleanSubtitle')->willReturn(Result::noOp('The filename language is outside the selection'));
+        $task = $this->task($factory, $workflow, ['cleaning_languages' => ['en', 'und']]);
+
+        $result = $task->processItem(new TaskRunFile('/library/Episode.enm.srt'));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertSame('Middle English is outside Subtitle Languages to Clean', $outcome->report?->summary);
     }
 
     /** @return iterable<string, array{string, string, bool, bool, bool}> */

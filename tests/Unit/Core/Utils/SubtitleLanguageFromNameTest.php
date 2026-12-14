@@ -112,9 +112,26 @@ final class SubtitleLanguageFromNameTest extends TestCase
         yield 'an ass sidecar' => ['Movie (2019).ja.ass', 'JA'];
     }
 
-    public function testTheDisplayNameIsTheOneTheUserReads(): void
+    #[DataProvider('claimedLanguageNames')]
+    public function testTheClaimedLanguageIsNamedAsAPersonReadsIt(string $baseName, ?string $expected): void
     {
-        self::assertSame('Croatian', $this->language->displayName('HR'));
-        self::assertSame('English', $this->language->displayName('EN'));
+        self::assertSame($expected, $this->language->languageName($baseName));
+    }
+
+    /**
+     * A file name that claims Middle English names it, because a message that called such a
+     * subtitle undetermined would tell a person its name claims no language.
+     *
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function claimedLanguageNames(): iterable
+    {
+        yield 'a foreign sidecar' => ['Movie (2019).hr.srt', 'Croatian'];
+        yield 'an English track' => ['Show_track4_[eng].srt', 'English'];
+        yield 'a Middle English sidecar' => ['Movie (2019).enm.srt', 'Middle English'];
+        yield 'a Middle English track' => ['Show_track4_[enm].srt', 'Middle English'];
+        yield 'an uppercase Middle English sidecar' => ['Movie (2019).ENM.srt', 'Middle English'];
+        yield 'no language' => ['Movie (2019).srt', null];
+        yield 'an undetermined track' => ['Show_track4_[und].srt', null];
     }
 }
