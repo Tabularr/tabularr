@@ -232,6 +232,11 @@ final class LibraryDataPurgerTest extends TestCase
             "INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (9, 'kept', 'Kept', 'kept', $now, $now)",
             "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (:title, 9, 'person', '', $now)",
         ]];
+        // A fold and a handover carry a person's tag to the title kept as Tabularr's own change.
+        yield 'a tag a fold carried for a person' => ['tags', [
+            "INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (9, 'kept', 'Kept', 'kept', $now, $now)",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (:title, 9, 'tabularr', '', $now)",
+        ]];
         yield 'a hidden tag link' => ['hidden_links', [
             "INSERT INTO connections (id, config_key, name, type) VALUES (4, 'plex-4', 'Plex', 'plex')",
             "INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (9, 'kept', 'Kept', 'kept', $now, $now)",

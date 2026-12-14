@@ -497,10 +497,12 @@ class MediaIdentityPurgeRepository
 
     /**
      * What a person made on a title, each as the key {@see findTitlesHoldingAPersonsWork()}
-     * answers and the test that finds it. They are what Keep as One Title carries.
+     * answers and the test that finds it. They are what Keep as One Title carries. A tag counts
+     * when a person turned it on, or Tabularr on a person's behalf, as a fold and a handover carry
+     * a person's tag to the title kept.
      */
     private const array PERSONS_WORK = [
-        'tags'             => "EXISTS (SELECT 1 FROM media_title_tags w WHERE w.media_title_id = mt.id AND w.source_kind = 'person')",
+        'tags'             => "EXISTS (SELECT 1 FROM media_title_tags w WHERE w.media_title_id = mt.id AND w.source_kind IN ('person', 'tabularr'))",
         'hidden_links'     => 'EXISTS (SELECT 1 FROM tag_mapping_exclusions w WHERE w.media_title_id = mt.id)',
         'rule_exclusions'  => "EXISTS (SELECT 1 FROM tag_definition_titles w WHERE w.media_title_id = mt.id AND w.kind = 'exclusion')",
         'folder_name'      => 'EXISTS (SELECT 1 FROM media_title_folder_choices w WHERE w.media_title_id = mt.id)',
