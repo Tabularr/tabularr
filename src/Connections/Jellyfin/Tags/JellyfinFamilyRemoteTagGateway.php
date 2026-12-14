@@ -136,7 +136,7 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
             }
         }
         if ($unaddressable > 0) {
-            $errors[] = sprintf('%s got no tag, because Tabularr sends a tag only to a movie or a series with an item ID.', CountFormatter::withNoun($unaddressable, 'title', 'titles'));
+            $errors[] = sprintf('%s got no tag, because Tabularr sends a tag only to a movie, a series, or an album with an item ID.', CountFormatter::withNoun($unaddressable, 'title', 'titles'));
         }
         $message = sprintf('%s the tag on %s item(s).', $operation === RemoteTagOperation::Add ? 'Added' : 'Removed', CountFormatter::format(count($accepted)));
         $outcome = new RemoteTagApplyOutcome($accepted, $errors === [] ? null : implode(' ', $errors), $reported, $reverted);
@@ -197,14 +197,13 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
     }
 
     /**
-     * Whether a title row's `library_type` is one Tabularr sends tags to, which is a movie or a
-     * series, as {@see \App\Library\TitleTags\Remote\TitleTagMappingScopeSql::takesLabels()} reaches.
+     * Whether a title row's `library_type` names a kind Tabularr sends tags to, which is a movie,
+     * a series, or a music album, as {@see \App\Library\TitleTags\Remote\TitleTagMappingScopeSql::takesLabels()}
+     * reaches. A music title here is an album, so its tag goes on the MusicAlbum item and never on
+     * its artist.
      */
     private static function takesTags(?string $libraryType): bool
     {
-        return match (MediaKind::fromTitleKind(strtolower((string) $libraryType))) {
-            MediaKind::Movie, MediaKind::Series => true,
-            MediaKind::Music, null => false,
-        };
+        return MediaKind::fromTitleKind(strtolower((string) $libraryType)) !== null;
     }
 }

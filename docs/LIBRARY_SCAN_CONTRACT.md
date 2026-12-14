@@ -175,7 +175,10 @@ existing title waited for a Scan & Update.
   with no ID, the first scan read nothing from it, and the fill still closed, so the next plain
   scan filled 21 of 3,681 files. A scan whose media server passes run in lanes gets each lane's
   reads and failed pages in the lane's closing summary, `LaneServerReads`, so its settle judges a
-  lane's pass as it judges one in its own process.
+  lane's pass as it judges one in its own process. The failed pages also reach the run's
+  outcome, `EnrichmentOutcome::$unreadPages`, so the closing sentence says how many pages each
+  server left unread and that the next run reads their libraries again, and the run closes at
+  warning level rather than as a clean read.
 - A media manager's row is written once the owed reads are, because the owed reads carry the
   fill from there: an answer retires each title, and a scan that dies leaves the rest owed. A
   title already owed keeps its place and its read count.

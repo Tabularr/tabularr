@@ -93,10 +93,10 @@ final class JellyfinFamilyRemoteTagGatewayTest extends TestCase
             new RemoteTagItem(1, '10', 'lib', 'series'),
             new RemoteTagItem(2, '11', 'lib', 'movie'),
             new RemoteTagItem(3, '12', 'lib', 'movie'),
-            new RemoteTagItem(4, '13', 'lib', 'album'),
+            new RemoteTagItem(4, '13', 'lib', 'artist'),
         ], RemoteTagOperation::Add);
 
-        self::assertSame([[true, 'u2', '10', 'Kids', true], [true, 'u2', '11', 'Kids', true], [true, 'u2', '12', 'Kids', true]], $written, 'an album takes no tag');
+        self::assertSame([[true, 'u2', '10', 'Kids', true], [true, 'u2', '11', 'Kids', true], [true, 'u2', '12', 'Kids', true]], $written, 'a row of no known kind takes no tag');
         $value = $outcome->getValue();
         self::assertInstanceOf(RemoteTagApplyOutcome::class, $value);
         self::assertSame([1, 2], $value->acceptedTitleIds);
@@ -104,7 +104,23 @@ final class JellyfinFamilyRemoteTagGatewayTest extends TestCase
         self::assertSame([1], $value->keptTitleIds());
         self::assertSame(['family', 'Kids'], $value->reported[0]->tagKeys);
         self::assertStringContainsString('HTTP 500', (string) $value->error);
-        self::assertStringContainsString('1 title got no tag, because Tabularr sends a tag only to a movie or a series with an item ID.', (string) $value->error);
+        self::assertStringContainsString('1 title got no tag, because Tabularr sends a tag only to a movie, a series, or an album with an item ID.', (string) $value->error);
+    }
+
+    /** A music title here is an album, so its tag is written into the MusicAlbum item, as a movie's is. */
+    public function testAnAlbumTakesItsTagOnTheAlbumItem(): void
+    {
+        $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getAdministratorUserId')->willReturn(Result::successWithString('u1'));
+        $api->expects(self::once())->method('updateItemTags')
+            ->with('http://emby:8097/emby', 'key', true, 'u1', 'album-1', 'Road Trip', true)
+            ->willReturn(Result::successWithArray(['Road Trip']));
+
+        $outcome = (new JellyfinFamilyRemoteTagGateway($api))
+            ->apply(self::target('emby'), new RemoteTagIdentity('Road Trip', 'Road Trip'), [new RemoteTagItem(7, 'album-1', 'music', 'album')], RemoteTagOperation::Add)
+            ->getValue();
+
+        self::assertSame([[7], null], [$outcome->keptTitleIds(), $outcome->error]);
     }
 
     public function testARemovalThatTheServerKeptIsNoRevert(): void

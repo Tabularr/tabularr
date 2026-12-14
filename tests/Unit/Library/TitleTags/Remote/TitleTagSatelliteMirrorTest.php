@@ -114,14 +114,15 @@ final class TitleTagSatelliteMirrorTest extends TitleTagStorageTest
         self::assertSame([['labels_json' => '["Other"]']], $this->rows('SELECT labels_json FROM mediaserver_titles'));
     }
 
-    /** Items come from the connection's own satellite rows, one per Plex section, and skip a missing remote id and a music album. */
+    /** Items come from the connection's own satellite rows, one per Plex section, and skip a missing remote id and a row of no known kind. */
     public function testItemsReadTheConnectionsSatelliteRows(): void
     {
         $this->exec("INSERT INTO mediaserver_titles
             (media_title_id, connection_id, service, remote_id, remote_library_id, library_type, labels_json, created_at, updated_at)
             VALUES (10, 1, 'plex', 'rk-a', '1', 'series', '[]', '2026-01-01', '2026-01-01'),
                    (10, 1, 'plex', 'rk-b', '2', 'series', '[]', '2026-01-01', '2026-01-01'),
-                   (11, 1, 'plex', 'rk-c', '3', 'album', '[]', '2026-01-01', '2026-01-01')");
+                   (11, 1, 'plex', 'rk-c', '3', 'artist', '[]', '2026-01-01', '2026-01-01'),
+                   (12, 1, 'plex', 'rk-d', '3', 'album', '[]', '2026-01-01', '2026-01-01')");
         $this->exec('UPDATE mediamanager_titles SET remote_id = NULL WHERE media_title_id = 12');
 
         self::assertEquals(
@@ -129,8 +130,8 @@ final class TitleTagSatelliteMirrorTest extends TitleTagStorageTest
             self::assertSucceeded($this->mirror->itemsFor(1, true, [10, 11, 12])),
         );
         self::assertEquals(
-            [new RemoteTagItem(10, 'rk-a', '1', 'series'), new RemoteTagItem(10, 'rk-b', '2', 'series')],
-            self::assertSucceeded($this->mirror->itemsFor(1, false, [10, 11])),
+            [new RemoteTagItem(10, 'rk-a', '1', 'series'), new RemoteTagItem(10, 'rk-b', '2', 'series'), new RemoteTagItem(12, 'rk-d', '3', 'album')],
+            self::assertSucceeded($this->mirror->itemsFor(1, false, [10, 11, 12])),
         );
         self::assertSame([], self::assertSucceeded($this->mirror->itemsFor(2, true, [10])));
         self::assertSame([], self::assertSucceeded($this->mirror->itemsFor(1, true, [])));

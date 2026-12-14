@@ -109,6 +109,9 @@ final class ScanOutcomeSentence
             // It comes ahead of every file clause because it is the only one that says the run
             // did not see its whole scope, where the counts below describe what it did see.
             self::unreadableDirectoriesClause($stats),
+            // A media server that left a page unanswered left its library unread in part too,
+            // and its rows as they were, so it is said with the folders the walk could not enter.
+            self::unreadServerPagesClause($stats),
             self::unownedFilesClause($stats),
             self::unreadableFilesClause($stats),
             // Last, because it is the least severe. Where the clause above names files that
@@ -792,6 +795,28 @@ final class ScanOutcomeSentence
      * scan leaves one only when Lidarr did not answer. Left unsaid, the gap reads as a lower
      * match rate with no cause.
      */
+    /**
+     * The pages each media server was asked for and did not answer, such as the read of which
+     * albums carry a Plex label. Each leaves the rows it would have refreshed as they were, and
+     * the sync does not mark its library as read, so the next run reads that library again.
+     */
+    private static function unreadServerPagesClause(ScanStats $stats): ?string
+    {
+        $parts = [];
+        foreach ($stats->getEnrichmentOutcomes() as $outcome) {
+            if ($outcome->unreadPages > 0) {
+                $parts[] = sprintf(
+                    '%s %s was asked for could not be read, so the next run reads %s again.',
+                    CountFormatter::withNoun($outcome->unreadPages, 'page that', 'pages that'),
+                    $outcome->phase->shortLabel(),
+                    $outcome->unreadPages === 1 ? 'its library' : 'their libraries',
+                );
+            }
+        }
+
+        return $parts === [] ? null : implode(' ', $parts);
+    }
+
     private static function unplacedAlbumsClause(ScanStats $stats): ?string
     {
         $parts = [];

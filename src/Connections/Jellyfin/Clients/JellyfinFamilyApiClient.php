@@ -1505,7 +1505,10 @@ class JellyfinFamilyApiClient
     }
 
     /**
-     * The name of every tag the server's movies and series carry, read in one request.
+     * The name of every tag the server's movies, series, and music albums carry, read in one
+     * request. A tag that only albums carry is left out of an answer that names only movies and
+     * series, so the albums are named too, as measured on the lab on 2026-12-13, where Album Night
+     * on 141 albums was missing from both servers' answers until MusicAlbum was added.
      *
      * Jellyfin answers the names in the `Tags` list of `/Items/Filters`, and Emby, which has no
      * such route, answers `{Name, Id}` objects at `/Tags`. Both read with the user that
@@ -1517,7 +1520,7 @@ class JellyfinFamilyApiClient
      */
     public function getTagNames(string $baseUrl, #[\SensitiveParameter] string $token, bool $emby, string $userId): Result
     {
-        $query = http_build_query(['Recursive' => 'true', 'IncludeItemTypes' => 'Movie,Series', 'UserId' => $userId]);
+        $query = http_build_query(['Recursive' => 'true', 'IncludeItemTypes' => 'Movie,Series,MusicAlbum', 'UserId' => $userId]);
         $result = $this->getJson($baseUrl, $token, ($emby ? '/Tags?' : '/Items/Filters?') . $query);
         if ($result->isFailure()) {
             return $result;

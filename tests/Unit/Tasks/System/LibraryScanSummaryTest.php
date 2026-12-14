@@ -168,4 +168,41 @@ final class LibraryScanSummaryTest extends TestCase
         self::assertSame('completed_with_errors', $summary->terminalStatus());
         self::assertStringContainsString('4 titles refreshed from Sonarr, 3 changed, 2 could not be refreshed', $summary->terminalMessage());
     }
+
+    /**
+     * A media server read whose page went unanswered keeps the rows that page held and reads the
+     * library again next run, so the run says so and closes at warning level, where it said
+     * "Completed: 286 titles refreshed from Plex." with a green status, as Get Latest from Plex
+     * did on lab guest 1250 on 2026-12-13 when Plex failed the read of which albums carry a label.
+     */
+    public function testAMediaServerPageThatWasNotReadMakesTheRunSaySoAtWarningLevel(): void
+    {
+        $stats = new ScanStats();
+        $stats->recordEnrichmentOnly();
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('plex'), 286, unreadPages: 1));
+
+        $summary = LibraryScanSummary::fromStats($stats);
+
+        self::assertTrue($summary->scopeIncomplete);
+        self::assertSame(0, $summary->failed);
+        self::assertSame(
+            'Completed: 286 titles refreshed from Plex, but 1 page that Plex was asked for could not be read, so the next run reads its library again.',
+            $summary->terminalMessage(),
+        );
+    }
+
+    /** A scan that walks files says it too, and two passes of one source add their pages. */
+    public function testAScanThatWalkedFilesSaysHowManyPagesASourceLeftUnread(): void
+    {
+        $stats = new ScanStats();
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('jellyfin'), 10, unreadPages: 1));
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('jellyfin'), 5, unreadPages: 2));
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('plex'), 5));
+
+        $summary = LibraryScanSummary::fromStats($stats);
+
+        self::assertTrue($summary->scopeIncomplete);
+        self::assertStringContainsString('3 pages that Jellyfin was asked for could not be read, so the next run reads their libraries again.', (string) $summary->closingSentence);
+        self::assertStringNotContainsString('Plex', (string) $summary->closingSentence);
+    }
 }

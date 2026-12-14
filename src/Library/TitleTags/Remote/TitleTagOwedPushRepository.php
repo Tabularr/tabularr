@@ -6,9 +6,11 @@ namespace App\Library\TitleTags\Remote;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -129,20 +131,28 @@ final class TitleTagOwedPushRepository
      * Rows whose backoff has elapsed and whose attempts are not exhausted, lowest mapping id
      * first, so one mapping's chunk stays together.
      *
+     * The rows of `$firstMappingIds` come before every other row, in the same order among
+     * themselves, so a save that just made a link sends that link's pushes within its limit
+     * whatever older pushes wait. Every other caller passes none and keeps the plain order.
+     *
+     * @param list<int> $firstMappingIds
      * @return Result<list<array{id: int, mapping_id: int, media_title_id: int, operation: string}>>
      */
-    public function claimReady(int $limit): Result
+    public function claimReady(int $limit, array $firstMappingIds = []): Result
     {
+        $first = SqlFragment::inList('mapping_id', $firstMappingIds, new SqlPlaceholderAllocator());
+        /* sql-identifier: a placeholder list from SqlFragment::inList, every value bound */
         $fetched = $this->runner->fetchAll(
             'SELECT id, mapping_id, media_title_id, operation
                FROM tag_owed_pushes
               WHERE ' . DueTime::condition('available_at', ':now', SettingsRegistry::TITLE_TAG_PUSH_MAX_ATTEMPTS * SettingsRegistry::TITLE_TAG_PUSH_RETRY_SECONDS)->sql . ' AND attempts < :max_attempts
-              ORDER BY mapping_id, operation, id
+              ORDER BY CASE WHEN ' . $first->sql . ' THEN 0 ELSE 1 END, mapping_id, operation, id
               LIMIT :limit',
             [
                 ':now' => [DbClock::now(), SQLITE3_TEXT],
                 ':max_attempts' => [SettingsRegistry::TITLE_TAG_PUSH_MAX_ATTEMPTS, SQLITE3_INTEGER],
                 ':limit' => [max(1, $limit), SQLITE3_INTEGER],
+                ...$first->bindings,
             ],
             'claimReady',
             LogCategory::forClass(self::class),

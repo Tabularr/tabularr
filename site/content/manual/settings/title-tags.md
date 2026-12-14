@@ -441,6 +441,6 @@ Links added or removed in *Edit Tag* apply at once. *Cancel* closes the dialog b
 
 A tag created in Sonarr, Radarr, or Lidarr is lowercase with dashes, such as `keep-forever`, so its name there can be different from its name here.
 
-Plex, Jellyfin, and Emby tag movies and series, but not music albums.
+Plex, Jellyfin, and Emby tag a music album itself, so two albums of one artist can carry different tags there. Lidarr tags the artist instead, so a tag you give one album there reaches every album of that artist. When a tag is also linked to Lidarr, every album of an artist that has it in Lidarr gets it here, so a link that sends the tag to Plex, Jellyfin, or Emby puts it on each of those albums there too.
 
 Jellyfin and Emby keep on each title the spelling a tag was saved with, so Tabularr sends a tag the server has already in the server's own spelling, and a new tag as you typed it. Jellyfin's tags also include the keywords it reads from TMDB, which can run to thousands, so set the connection's *Tags* to *Only Matching* in its [sync settings](#sync-settings) before you set its *Mode* to *Automatic*.

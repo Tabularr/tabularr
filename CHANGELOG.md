@@ -32,6 +32,16 @@ All notable changes to this project are documented here. The format follows
   linked to it. A tag you pick in Search tags to add now reaches a Plex, Jellyfin, or Emby link at
   Save even when no title there has the label yet. When the tag is on more than 500 other titles,
   the line says that Save adds it to 500 of them and the next Sync Title Tags run to the rest.
+- **Connections — Plex, Jellyfin, and Emby get the tags of your music albums.** A rule's tag, a tag
+  you add in Edit Title Tags, and a link's tags now reach the album in Plex, Jellyfin, and Emby, as
+  they reach a movie or a series, and a label or tag you give an album there comes back here after
+  Sync Title Tags. The album itself carries the tag, so two albums of one artist can carry
+  different tags there, unless the tag is also linked to Lidarr, which tags the artist and so
+  gives the tag to every album of that artist. Edit Title Tags on an album shows a section for
+  each of those servers, and a connection that serves only a music library, such as a separate
+  Plex for music, syncs and counts its albums' tags on the Tags page. When Plex does not answer which albums carry a label,
+  the albums keep the tags they have here, and the sync says that a read failed and reads the
+  library again next time.
 
 ### Changed
 
@@ -89,6 +99,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A scan or Get Latest says when Plex, Jellyfin, or Emby did not answer part of its
+  read.** The run kept what that part held and read the library again next time, but its result
+  said only how many titles it refreshed, and the Task Monitor showed it as a clean run. The result
+  now says how many pages the server did not answer, and the run ends with a warning.
+- **Connections — Edit Title Tags' Save sends a newly linked tag to as many titles as its line
+  says.** When other tag changes were already waiting to be sent, Save sent those first, so fewer
+  titles got the newly linked tag at once than the line under the section promised, and when one
+  Save linked two tags, the second got none. Save now sends each newly linked tag first, to this
+  title and up to 500 others, and the waiting changes follow.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
   title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
   listed the file's old record as skipped and the file again at the end of the list with its
