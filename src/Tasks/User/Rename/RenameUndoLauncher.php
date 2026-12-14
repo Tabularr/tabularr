@@ -33,7 +33,8 @@ use App\Tasks\User\Manage\RenameFiles;
  * A sidecar's move rides on the entry of the video it followed, so it goes back with that
  * video, tracked or not, and so does a sidecar that a later run carried from the video's old name to
  * its new one, see {@see RenameMoveList::carriedOnto()}, because the video comes back to the name the
- * sidecar left. A file that moved to another folder goes back to the one it left. The
+ * sidecar left. A file that moved to another folder goes back to the one it left. A file whose title
+ * folder the run renamed afterwards gets its name back in the renamed folder, which keeps its name. The
  * undo of a rename to an episode order also has watch history follow the files back.
  */
 final readonly class RenameUndoLauncher
@@ -62,7 +63,7 @@ final readonly class RenameUndoLauncher
         }
 
         return Result::successWithArray(
-            RenameMoveList::fromGroupValues($values->getValue()),
+            RenameMoveList::followingFolders(RenameMoveList::fromGroupValues($values->getValue()), RenameMoveList::foldersFromGroupValues($values->getValue())),
             'Rename moves loaded.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));

@@ -494,6 +494,7 @@ final class TaskRegistryTest extends TestCase
         SyncEmbeddedSubtitles::class   => 'synced',
         SyncSubtitleFiles::class       => 'synced',
         SyncTitleFolderName::class     => 'renamed',
+        \App\Tasks\User\Rename\RenameTitleFoldersFromTemplate::class => 'renamed',
         UploadFiles::class               => 'uploaded',
         UploadSubtitles::class           => 'uploaded',
     ];

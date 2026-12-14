@@ -217,7 +217,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
         $result = $this->executor(new TaskRunSummary(total: 18, evaluated: 14, failed: 0, skipped: 4, changed: 0, blockedSkipped: 4), definition: $definition)->execute('test-task');
 
         self::assertTrue($result->isSuccess());
-        self::assertSame([9, 'completed', 100, 'Completed: of 18 files, 14 were checked and 4 were not rescanned.'], $this->observed['progress'][1] ?? null);
+        self::assertSame([9, 'completed', 100, 'Completed: 14 files checked, 4 not rescanned.'], $this->observed['progress'][1] ?? null);
     }
 
     private function executor(TaskRunSummary $summary, ?RuntimeException $error = null, ?ProcessorInterface $processor = null, ?TaskDefinition $definition = null): BatchTaskCliExecutor

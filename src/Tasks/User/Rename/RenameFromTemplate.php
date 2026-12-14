@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Rename;
 
 use App\Config\Config;
+use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -16,6 +17,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Rename\FilenameTemplate;
+use App\Library\Rename\NamingFormats;
 use App\Library\Rename\TemplateDetailedMediaInfoNeed;
 use App\MediaInfo\DetailedMediaInfoNeed;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -25,7 +27,10 @@ use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\SkipReason;
@@ -41,7 +46,10 @@ use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\User\Manage\RenameFiles;
 
 /**
- * Rebuilds filenames from a Template rename preset or a raw Sonarr-style template.
+ * Rebuilds filenames from the Naming Formats, a Template rename preset, or a raw Sonarr-style
+ * template. With no preset and no template, an episode is named with the Standard Episode Format
+ * and a movie with the Standard Movie Format, see {@see NamingFormats}, and a file of another kind
+ * keeps its name.
  *
  * It drives {@see RenameFiles} in template plan mode so render and accounting stay one
  * path. A missing required season or episode, or a name collision, skips that file. A
@@ -58,7 +66,7 @@ use App\Tasks\User\Manage\RenameFiles;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     renamesOnly  : true,
-    description  : 'Each filename is rebuilt from a metadata template.',
+    description  : 'Each filename is rebuilt from a template: the Naming Formats on the File Naming settings page, a Template Preset, or a template you type.',
     changeVerb   : 'renamed',
     icon         : 'fa-pen',
     category     : 'rename',
@@ -67,6 +75,7 @@ use App\Tasks\User\Manage\RenameFiles;
         'preset_id'      => '',
         'template'       => '',
         LongNamesTaskOption::KEY => LongNamesTaskOption::APP_SETTING,
+        self::OPTION_RENAME_TITLE_FOLDERS => false,
     ],
     optionsSchema: [
         [
@@ -74,7 +83,7 @@ use App\Tasks\User\Manage\RenameFiles;
             'type'        => 'select',
             RowReference::KEY => RowReference::RenamePreset,
             'label'       => 'Template Preset',
-            'description' => 'Each file uses this Template rename preset. Leave empty when Filename Template is set.',
+            'description' => 'Each file is named with this Template rename preset. With no preset and no Filename Template, each file is named with the Naming Formats on the File Naming settings page.',
             'options'     => [
                 ['value' => '', 'label' => 'Choose…'],
             ],
@@ -83,9 +92,16 @@ use App\Tasks\User\Manage\RenameFiles;
             'key'         => 'template',
             'type'        => 'text',
             'label'       => 'Filename Template',
-            'description' => 'Filenames use this Sonarr-style template when no Template Preset is set, such as {Series Title} - S{season:00}E{episode:00}.',
+            'description' => 'Each file is named with this Sonarr-style template when no Template Preset is set, such as {Series Title} - S{season:00}E{episode:00}.',
         ],
         LongNamesTaskOption::FIELD,
+        [
+            'key'         => self::OPTION_RENAME_TITLE_FOLDERS,
+            'type'        => 'checkbox',
+            'label'       => 'Rename Title Folders',
+            'description' => 'Each title folder is renamed too, as Rename Title Folders from Template renames it. The whole folder moves with every file in it.',
+            'folded'      => true,
+        ],
     ],
     offersUndo : true,
     mutatesFiles : true,
@@ -94,10 +110,20 @@ use App\Tasks\User\Manage\RenameFiles;
 )]
 class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFilesInterface, CarriesSidecarsInterface, UsesDetailedMediaInfoInterface
 {
+    public const string OPTION_RENAME_TITLE_FOLDERS = 'rename_title_folders';
+
     #[SkipReason(when: 'The file has no library record, as when no library scan has found it yet, so the template has no title, season, or episode to fill in.', blocked: true)]
     private const string NOT_IN_LIBRARY = 'The file is not in the library';
 
     private string $template = '';
+
+    /**
+     * The Naming Formats' template for each media kind, by its value, when the run has no preset
+     * and no template of its own, or empty when it has one.
+     *
+     * @var array<string, array{template: string, label: string}>
+     */
+    private array $namingFormatTemplates = [];
 
     /** What the run's template reads that a fast MediaInfo read can get wrong, worked out once a run. */
     private ?DetailedMediaInfoNeed $detailedNeed = null;
@@ -108,6 +134,9 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
     /** @var array<string, mixed>|null */
     private ?array $rules = null;
 
+    /** The plan of the batch's title folder when Rename Title Folders is on, or null. */
+    private ?TitleFolderTemplatePlan $folderPlan = null;
+
     public function __construct(
         Config $config,
         LoggerInterface $logger,
@@ -117,6 +146,8 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         private readonly TaskPlanRegistry $taskPlanRegistry,
         private readonly RenameFiles $renameFiles,
         private readonly MediaFileRepository $mediaFileRepository,
+        private readonly NamingFormats $namingFormats,
+        private readonly TitleFolderTemplateRename $titleFolders,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -130,6 +161,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
     public function prepareDiscovery(): Result
     {
         $this->template = '';
+        $this->namingFormatTemplates = [];
         $this->detailedNeed = null;
         $this->presetName = '';
         $this->rules = null;
@@ -146,10 +178,15 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
             )->withCategory(LogCategory::forClass(self::class));
         }
         if (!$hasPreset && !$hasTemplate) {
-            return Result::invalidArgumentFailure(
-                'A Template preset or a filename template is required.',
-                LogLevel::Warning,
-            )->withCategory(LogCategory::forClass(self::class));
+            foreach ([MediaKind::Series, MediaKind::Movie] as $kind) {
+                $format = $this->namingFormats->fileFormatFor($kind);
+                if ($format !== null) {
+                    $this->namingFormatTemplates[$kind->value] = ['template' => $this->namingFormats->format($format), 'label' => $format->label()];
+                }
+            }
+            $this->logger->debug('prepareDiscovery: using the Naming Formats.', LogCategory::forClass(self::class));
+
+            return Result::success('The Naming Formats name the files.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         if ($hasTemplate) {
@@ -246,11 +283,13 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
     #[\Override]
     public function detailedMediaInfoNeed(TaskRunFile $taskRunFile): DetailedMediaInfoNeed
     {
-        if ($this->template === '') {
+        if (!$this->namesFiles()) {
             return DetailedMediaInfoNeed::none();
         }
 
-        return $this->detailedNeed ??= TemplateDetailedMediaInfoNeed::of(FilenameTemplate::parse($this->template));
+        return $this->detailedNeed ??= TemplateDetailedMediaInfoNeed::of(FilenameTemplate::parse(
+            $this->namingFormatTemplates === [] ? $this->template : implode(' ', array_column($this->namingFormatTemplates, 'template')),
+        ));
     }
 
     #[\Override]
@@ -259,10 +298,21 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         return "Waits for a file's Detailed MediaInfo before it renames the file when the template has an audio codec, audio channels, or dynamic range token, because a fast read can get those wrong. A token that names a column, such as the frame rate, waits too.";
     }
 
+    /** A run that renames title folders takes a title at a time, so each folder moves after its files are named. */
+    #[\Override]
+    public function getDefaultBatchMode(): string
+    {
+        return $this->renamesTitleFolders() ? BatchMode::TITLE : parent::getDefaultBatchMode();
+    }
+
     #[\Override]
     public function beforeBatch(BatchContext $batch): void
     {
         $this->taskPlanRegistry->clear();
+        $this->folderPlan = null;
+        if ($this->renamesTitleFolders() && !$this->planTitleFolder($batch)) {
+            return;
+        }
 
         $entries = [];
         foreach ($batch->getTaskRunFiles() as $taskRunFile) {
@@ -273,7 +323,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
             $entries[] = ['media_file_id' => $mediaFileId, 'path' => $taskRunFile->getRealPath()];
         }
 
-        if ($entries === [] || $this->template === '') {
+        if ($entries === [] || !$this->namesFiles()) {
             $this->logger->debug('beforeBatch: no library files to rename.', LogCategory::forClass(self::class));
 
             return;
@@ -285,19 +335,111 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
     }
 
     /**
+     * Plans the batch's title folder, and answers whether its files go on to be renamed. A file of
+     * the title in use defers every file of the batch, so nothing of the title changes while
+     * another program writes to it, and a retry renames the files and the folder together.
+     */
+    private function planTitleFolder(BatchContext $batch): bool
+    {
+        $files = $batch->getTaskRunFiles();
+        if ($files === []) {
+            return true;
+        }
+        $plan = $this->titleFolders->plan(
+            $this->titleFolders->titlePathOf($files[0]->getRealPath()),
+            array_values(array_map(static fn(TaskRunFile $file): int => $file->getMediaFileId() ?? 0, $files)),
+            false,
+            false,
+        );
+        $this->folderPlan = $plan;
+        if (!$this->runOptions->isCheckFileUse() || !$this->titleFolders->holdIfInUse($plan) || $plan->inUsePath === null || $plan->inUseVerdict === null) {
+            return true;
+        }
+        $deferral = TitleFolderFileUse::deferral($plan->inUsePath, $plan->inUseVerdict);
+        foreach ($files as $file) {
+            $batch->setOutcome($file, $deferral);
+        }
+        $batch->stopBatch();
+
+        return false;
+    }
+
+    /**
+     * Renames the batch's title folder once its files have their new names, when Rename Title
+     * Folders is on. Each file's new name is stored first, so the stored paths that follow the
+     * folder are the new ones, and each file's report says what happened to its folder.
+     */
+    #[\Override]
+    protected function afterBatch(BatchContext $batch): void
+    {
+        $plan = $this->folderPlan;
+        $this->folderPlan = null;
+        if ($plan === null || !$batch->shouldContinueBatch()) {
+            return;
+        }
+        $detail = $this->titleFolderDetail($plan, $batch);
+        if ($detail === null) {
+            return;
+        }
+        foreach ($batch->getTaskRunFiles() as $file) {
+            $outcome = $batch->getOutcome($file);
+            if ($outcome === null || $outcome->isDeferred()) {
+                continue;
+            }
+            $report = $outcome->report ?? FileReport::summary($plan->moved ? 'Moved with its title folder' : 'Left as it was');
+            $batch->setOutcome($file, $outcome->withReport($report->withDetail(FileReportDetail::text($detail))));
+        }
+    }
+
+    /** What happened to the title folder, as one sentence each file's report carries, or null for nothing worth saying. */
+    private function titleFolderDetail(TitleFolderTemplatePlan $plan, BatchContext $batch): ?string
+    {
+        if ($plan->state !== TitleFolderTemplateState::Changes) {
+            return match ($plan->state) {
+                TitleFolderTemplateState::AlreadyNamed, TitleFolderTemplateState::NoTitleFolder, TitleFolderTemplateState::NoFormat => null,
+                TitleFolderTemplateState::Managed => 'The title folder keeps its name, because ' . $plan->manager . ' manages this title, so Rename Title Folders to Match Media Manager renames its folder.',
+                TitleFolderTemplateState::Kept, TitleFolderTemplateState::Shortened => 'The title folder keeps its name, which is kept on purpose.',
+                TitleFolderTemplateState::NotInLibrary => 'The title folder keeps its name, because the title is not in the library.',
+                default => 'The title folder keeps its name. ' . $plan->detail,
+            };
+        }
+        if ($this->runOptions->isDryRun()) {
+            return $plan->summary(true) . '.';
+        }
+        foreach ($batch->getTaskRunFiles() as $file) {
+            $batch->reconcileItem($file);
+        }
+        $moved = $this->titleFolders->move($plan, $this->runOptions->isAskConnectionsToRescan());
+        if ($plan->moved && $plan->renamesTitleFolder()) {
+            RenameMoveList::recordFolder($this->getResultRecorder(), $plan->titlePath, $plan->newTitlePath());
+        }
+
+        return $moved->isFailure()
+            ? 'The title folder was not renamed. ' . $moved->getMessage()
+            : $plan->summary(false) . '.';
+    }
+
+    /** Whether the run renames each title folder too. */
+    private function renamesTitleFolders(): bool
+    {
+        return Cast::toBool($this->taskRunOptions->get(self::OPTION_RENAME_TITLE_FOLDERS, false), false);
+    }
+
+    /**
      * Seeds the registry with a template plan of these files, and answers whether it could.
      *
      * @param list<array{media_file_id: int, path: string}> $entries
      */
     private function seedPlan(array $entries): bool
     {
-        if ($this->template === '') {
+        if (!$this->namesFiles()) {
             return false;
         }
         $raw = [
             'version'  => 1,
             'mode'     => RenamePlan::MODE_TEMPLATE,
             'template' => $this->template,
+            'naming_formats' => $this->namingFormatTemplates,
             'entries'  => $entries,
             // Each video's sidecars take its new name, as the rename dialog's Template mode
             // does. A file the plan renames itself is never moved as a sidecar.
@@ -342,6 +484,12 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
             LogCategory::forClass(self::class),
             $this->presetName,
         );
+    }
+
+    /** Whether the run has a template or the Naming Formats to name its files with. */
+    private function namesFiles(): bool
+    {
+        return $this->template !== '' || $this->namingFormatTemplates !== [];
     }
 
     private function presetId(): int

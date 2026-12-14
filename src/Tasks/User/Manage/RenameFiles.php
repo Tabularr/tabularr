@@ -135,7 +135,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         $plan = $this->taskPlanRegistry->getPlan();
 
         return $plan instanceof RenamePlan && $plan->mode === RenamePlan::MODE_TEMPLATE
-            ? TemplateDetailedMediaInfoNeed::of(FilenameTemplate::parse($plan->template))
+            ? TemplateDetailedMediaInfoNeed::of(FilenameTemplate::parse($plan->templatesText()))
             : DetailedMediaInfoNeed::none();
     }
 
@@ -187,6 +187,9 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
     #[SkipReason(when: 'A template rename meets one part of an episode split over several files, such as `pt1` and `pt2`, because no template token holds the part number and both parts would take one name.')]
     private const string EPISODE_PART = 'Each part of an episode in parts keeps its name';
 
+    #[SkipReason(when: 'A rename by the Naming Formats meets a file that is not an episode or a movie, such as a music file or a file in a library of other videos, which no Naming Format names.')]
+    private const string NO_NAMING_FORMAT = 'No Naming Format names this kind of file';
+
     #[SkipReason(when: 'The template uses a field that holds a path, such as the file\'s folder.', blocked: true)]
     private const string TEMPLATE_HAS_PATH = 'This template includes a file path';
 
@@ -237,6 +240,14 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
 
     /** @var array<int, TemplateContext> */
     private array $templateContexts = [];
+
+    /**
+     * The template the file in work was named with and the Naming Format it came from, which its
+     * report names, or null before a template plan resolved its name.
+     *
+     * @var array{template: string, label: string}|null
+     */
+    private ?array $itemTemplate = null;
 
     /**
      * The plan those contexts were loaded for, held as a reference rather than as an
@@ -946,11 +957,11 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         $dryRun = $this->runOptions->isDryRun();
         $verb = $dryRun ? 'Would rename' : 'Renamed';
         $report = match ($plan->mode) {
-            RenamePlan::MODE_TEMPLATE => FileReport::summary($verb . ' from a template')->withDetail(
-                $presetName !== ''
-                    ? FileReportDetail::tags('Template preset', [['text' => $presetName, 'title' => $plan->template]], FileReportTagTone::Fact)
-                    : FileReportDetail::tags('Template', [['text' => $plan->template]], FileReportTagTone::Fact),
-            ),
+            RenamePlan::MODE_TEMPLATE => FileReport::summary($verb . ' from a template')->withDetail(match (true) {
+                $presetName !== ''                                       => FileReportDetail::tags('Template preset', [['text' => $presetName, 'title' => $plan->template]], FileReportTagTone::Fact),
+                $this->itemTemplate !== null && $this->itemTemplate['label'] !== '' => FileReportDetail::tags('Naming format', [['text' => $this->itemTemplate['label'], 'title' => $this->itemTemplate['template']]], FileReportTagTone::Fact),
+                default                                                  => FileReportDetail::tags('Template', [['text' => $plan->template]], FileReportTagTone::Fact),
+            }),
             RenamePlan::MODE_RULES => FileReport::summary($verb . ' by rename rules'),
             RenamePlan::MODE_EDIT => FileReport::summary($verb . ' by direct edits'),
             default                => FileReport::summary($verb . ($plan->undoOf > 0 ? ' back to the name before task #' . $plan->undoOf : ' to the entered name')),
@@ -1108,6 +1119,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
      */
     private function resolveTemplateName(RenamePlan $plan, RenameEntry $entry, string $realPath): array
     {
+        $this->itemTemplate = null;
         $this->ensureTemplateContexts($plan);
         if ($this->templateContextsFailed) {
             return ['name' => null, 'skip' => TaskSkip::of(self::NO_TEMPLATE_CONTEXT), 'error' => null];
@@ -1120,7 +1132,12 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             return ['name' => null, 'skip' => TaskSkip::of(self::NO_LIBRARY_RECORD), 'error' => null];
         }
 
-        $render = FilenameTemplateEngine::render($plan->template, $context);
+        $template = $plan->templateFor($context->scope);
+        if ($template === null) {
+            return ['name' => null, 'skip' => TaskSkip::of(self::NO_NAMING_FORMAT), 'error' => null];
+        }
+        $this->itemTemplate = $template;
+        $render = FilenameTemplateEngine::render($template['template'], $context);
         if ($render->isSkip()) {
             return ['name' => null, 'skip' => self::templateSkip($render->skipReason ?? ''), 'error' => null];
         }
@@ -1177,7 +1194,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         }
         $this->loadedPlan = $plan;
         $ids = array_map(static fn(RenameEntry $entry): int => $entry->mediaFileId, $plan->entries());
-        $loaded = $this->templateContextLoader->load($ids, FilenameTemplate::parse($plan->template)->fieldKeys())->log($this->resultHandler, __METHOD__);
+        $loaded = $this->templateContextLoader->load($ids, FilenameTemplate::parse($plan->templatesText())->fieldKeys())->log($this->resultHandler, __METHOD__);
         if ($loaded->isFailure()) {
             $this->templateContexts = [];
             $this->templateContextsFailed = true;

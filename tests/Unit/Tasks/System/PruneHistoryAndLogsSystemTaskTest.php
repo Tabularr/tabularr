@@ -79,7 +79,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ['running', 73, 'People with no credit (main database): ok.'],
             ['running', 79, 'NFO files not read any more (main database): ok.'],
             ['running', 84, 'Unused shared strings (main database): ok.'],
-            ['running', 89, 'Filename layouts: Refreshed 2 Automatic layouts.'],
+            ['running', 89, 'Naming Formats: Refreshed the Automatic formats from 2 media managers.'],
             ['running', 95, 'Query planner statistics: Refreshed query-planner statistics: 171 index row(s) in 12 ms.'],
         ], $events);
         $outcome = $result->getValue();

@@ -181,6 +181,38 @@ final class TaskJobActionResolverTest extends TestCase
         self::assertSame(1, $actions->undoRenameCount(4));
     }
 
+    /**
+     * Undo of a Rename from Template run that renamed title folders too says the folders keep
+     * their new names, counted from the folders the run moved, because Undo gives the files their
+     * names back inside the renamed folders. A run with the option on that moved no folder says
+     * nothing more.
+     */
+    public function testAnUndoOfARenameThatMovedTitleFoldersSaysTheyKeepTheirNewNames(): void
+    {
+        $history = self::createStub(TaskFileHistoryRepository::class);
+        $history->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
+        $logs = self::createStub(TaskLogRepository::class);
+        $logs->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
+        $results = self::createStub(TaskResultRepository::class);
+        $results->method('groupListLengths')->willReturnCallback(static fn(array $ids, string $group, string $list): Result => Result::successWithArray(
+            $list === 'folders' ? [1 => 1, 2 => 3] : [1 => 2, 2 => 9, 3 => 4, 4 => 1],
+        ));
+        $template = TaskKeys::of(RenameFromTemplate::class);
+        $jobs = array_map(static fn(array $row): TaskJob => self::assertSucceeded(TaskJob::fromRow($row)), [
+            ['id' => 1, 'task_key' => $template, 'status' => 'completed', 'result_changed' => 2, 'options_json' => '{"rename_title_folders":true}'],
+            ['id' => 2, 'task_key' => $template, 'status' => 'completed', 'result_changed' => 9, 'options_json' => '{"rename_title_folders":true}'],
+            ['id' => 3, 'task_key' => $template, 'status' => 'completed', 'result_changed' => 4, 'options_json' => '{"rename_title_folders":true}'],
+            ['id' => 4, 'task_key' => $template, 'status' => 'completed', 'result_changed' => 1],
+        ]);
+
+        $actions = $this->resolver($history, $logs, results: $results, registry: new TaskRegistry())->forJobs($jobs);
+
+        self::assertSame(
+            ['The title folder the run renamed keeps its new name.', 'The 3 title folders the run renamed keep their new names.', '', ''],
+            array_map(static fn(TaskJob $job): string => $actions->undoRenameDetail($job->id), $jobs),
+        );
+    }
+
     /** A rename with file history but no move list predates the list and offers nothing. */
     public function testARenameWithHistoryButNoMoveListOffersNoUndo(): void
     {

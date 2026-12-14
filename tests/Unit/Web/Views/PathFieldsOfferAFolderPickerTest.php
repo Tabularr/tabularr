@@ -45,6 +45,9 @@ final class PathFieldsOfferAFolderPickerTest extends TestCase
         'server_path[]' => 'A path translation row pairs a server prefix with a client root it cannot browse.',
         'path_map_remote[]' => 'A path rule\'s remote half is a path on the calling app\'s machine.',
         'path_map_local[]' => 'A path rule\'s local half is a prefix typed beside the remote path it rewrites.',
+        'naming-format-seriesfolder' => 'The Series Folder Format is a naming template of tokens, which is no folder.',
+        'naming-format-seasonfolder' => 'The Season Folder Format is a naming template of tokens, which is no folder.',
+        'naming-format-moviefolder' => 'The Movie Folder Format is a naming template of tokens, which is no folder.',
     ];
 
     public function testEveryPathFieldInAViewHasABrowseButtonOrAReason(): void

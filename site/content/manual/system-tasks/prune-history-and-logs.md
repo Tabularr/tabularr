@@ -40,7 +40,7 @@ Each step runs even when an earlier one fails, and the task then ends as failed 
 13. It deletes people no title or episode credits any more, once their record has gone unchanged for a day. A Plex sync that drops a cast list leaves such people behind.
 14. It deletes what it stored from NFO files that no library path reads any more, or that have been gone for 30 days. Its record of the files Tabularr wrote itself stays. A title such a file described takes its values from its other sources.
 15. It deletes summaries and encoder settings that no title, season, episode, or video track uses any more. Each one is stored only once, however many records share it.
-16. For each naming layout set to *Automatic*, it copies the file name format again from the first Sonarr or Radarr connection that answers, so a change made there reaches Tabularr.
+16. For each naming format on {page:Settings.FileNaming} whose *Automatic* box is checked, it copies the format again from the first Sonarr or Radarr connection that answers, so a change made there reaches Tabularr.
 17. It rebuilds the statistics the database uses to plan its lookups.
 
 ### Undo

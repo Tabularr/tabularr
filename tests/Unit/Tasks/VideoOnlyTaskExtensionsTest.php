@@ -113,6 +113,7 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
         '007417ad' => 'Rename Subtitle Files works on subtitle files.',
         'b5c1ca5e' => 'Rename Temporary Episode Titles renames a video with its sidecar files, whose run lists are the rename tasks\' own rule.',
         '79c42c09' => 'Rename Title Folders to Match Media Manager works on a title folder, which any of its files names.',
+        'dc7f9e6d' => 'Rename Title Folders from Template works on a title folder, which any of its files names.',
         'fa5b0d84' => 'Rename from MediaInfo renames a video with its sidecar files, whose run lists are the rename tasks\' own rule.',
         'edf12298' => 'Rename from Template renames any file of the library, music among them.',
         'd40f1014' => 'Replace Special Characters in Filenames renames any file.',

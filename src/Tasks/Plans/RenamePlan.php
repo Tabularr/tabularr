@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Plans;
 
+use App\Config\Model\MediaKind;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -24,7 +25,9 @@ use App\Library\Rename\SidecarFiles;
  *    entry without one takes its position in plan order.
  *  - `template`, where the plan carries a filename template string rendered through
  *    FilenameTemplateEngine against a TemplateContextLoader batch. Optional rules are the
- *    Then-row cleanup applied after the stem is built.
+ *    Then-row cleanup applied after the stem is built. A plan of the Naming Formats carries
+ *    `naming_formats` in place of the one template: a template and its format's name for each
+ *    media kind, keyed by {@see MediaKind} value, and a file of a kind it has none for keeps its name.
  *
  *  - `edit`, where a required non-empty {@see RenameEditList} replays on the current name.
  *    Rules, templates and per-entry names do not apply in this mode.
@@ -61,7 +64,36 @@ final readonly class RenamePlan implements PlanInterface
         public array        $heldPaths = [],
         public bool         $renumbers = false,
         public bool         $putWatchHistoryBack = false,
+        /** @var array<string, array{template: string, label: string}> The Naming Formats' template for each media kind, by its value. */
+        public array        $namingFormats = [],
     ) {}
+
+    /**
+     * The template a file of `$kind` is named with and the name of the Naming Format it came
+     * from, or null when the plan's Naming Formats have none for the kind. A plan of one template
+     * names every kind with it, and its label is ''.
+     *
+     * @return array{template: string, label: string}|null
+     */
+    public function templateFor(?MediaKind $kind): ?array
+    {
+        if ($this->namingFormats === []) {
+            return ['template' => $this->template, 'label' => ''];
+        }
+
+        return $kind === null ? null : ($this->namingFormats[$kind->value] ?? null);
+    }
+
+    /**
+     * Every template of the plan as one text, whose parts are the parts of them all, so the
+     * fields a run reads and the MediaInfo it waits for cover each.
+     */
+    public function templatesText(): string
+    {
+        return $this->namingFormats === []
+            ? $this->template
+            : implode(' ', array_column($this->namingFormats, 'template'));
+    }
 
     #[\Override]
     public static function fromArray(array $raw): Result
@@ -98,9 +130,11 @@ final readonly class RenamePlan implements PlanInterface
             /** @var array<string, mixed> $rulesRaw */
             $rules = RenameRules::fromArray($rulesRaw);
         }
+        $namingFormats = [];
         if ($mode === self::MODE_TEMPLATE) {
             $template = trim(Cast::toString($raw['template'] ?? ''));
-            if ($template === '') {
+            $namingFormats = self::parseNamingFormats($raw['naming_formats'] ?? null);
+            if ($template === '' && $namingFormats === []) {
                 return Result::invalidArgumentFailure('template mode requires a template string.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
             }
             $rulesRaw = $raw['rules'] ?? null;
@@ -192,10 +226,33 @@ final readonly class RenamePlan implements PlanInterface
                 $heldPaths,
                 $undoes && Cast::toBool($raw['renumbers'] ?? false),
                 $undoes && Cast::toBool($raw['put_watch_history_back'] ?? false),
+                $namingFormats,
             ),
             'Plan validated.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The Naming Formats a template plan carries, each a non-empty template and the format's name
+     * by a {@see MediaKind} value, leaving out any other entry.
+     *
+     * @return array<string, array{template: string, label: string}>
+     */
+    private static function parseNamingFormats(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $formats = [];
+        foreach ($raw as $kind => $format) {
+            $template = is_array($format) ? trim(Cast::toString($format['template'] ?? '')) : '';
+            if ($template !== '' && MediaKind::tryFrom(Cast::toString($kind)) !== null) {
+                $formats[Cast::toString($kind)] = ['template' => $template, 'label' => is_array($format) ? Cast::toString($format['label'] ?? '') : ''];
+            }
+        }
+
+        return $formats;
     }
 
     /** Whether a folder is a plain path beside the file's own or above it, as a season folder and its title's are. */

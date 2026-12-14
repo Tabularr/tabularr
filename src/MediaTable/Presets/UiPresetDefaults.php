@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaTable\Presets;
 
+use App\Config\Model\NamingFormat;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 
 /**
@@ -23,29 +24,16 @@ use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 class UiPresetDefaults
 {
     /**
-     * The four layouts from trash-guides.info, copied verbatim.
-     *
-     * Standard, Daily and Anime are the Sonarr page's Episode Format tabs. Movie is the
-     * Radarr page's Plex (IMDb) tab rather than its Standard tab, because Standard writes
-     * the edition as `{{Edition Tags}}`, a pair of escaped braces this engine renders as
-     * the literal text. The Plex form spells the same field `{edition-{Edition Tags}}`,
-     * which the engine resolves.
-     *
-     * `{[Custom Formats]}{[Quality Full]}` is two separately wrapped tokens on purpose. An
-     * install with no Servarr-included custom formats drops the whole first wrap, where a
-     * shared `[{Custom Formats} {Quality Full}]` bracket would keep it and leave the
-     * leading space inside: `[ WEBDL-1080p]`.
-     *
-     * Retrieved 2026-09-19. The guide revises these, so a copy is dated rather than
-     * assumed current.
+     * The four layouts from trash-guides.info, which {@see NamingFormat} keeps, because the
+     * File Naming page's Naming Formats start from the same ones.
      */
-    public const string TRASH_STANDARD = '{Series CleanTitleWithoutYear} {(Series Year)} - S{season:00}E{episode:00} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}';
+    public const string TRASH_STANDARD = NamingFormat::TRASH_STANDARD;
 
-    public const string TRASH_DAILY = '{Series CleanTitleWithoutYear} {(Series Year)} - {Air-Date} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}';
+    public const string TRASH_DAILY = NamingFormat::TRASH_DAILY;
 
-    public const string TRASH_ANIME = '{Series CleanTitleWithoutYear} {(Series Year)} - S{season:00}E{episode:00} - {absolute:000} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}[{Mediainfo VideoCodec }{MediaInfo VideoBitDepth}bit]{-Release Group}';
+    public const string TRASH_ANIME = NamingFormat::TRASH_ANIME;
 
-    public const string TRASH_MOVIE = '{Movie CleanTitle} {(Release Year)} {imdb-{ImdbId}} - {edition-{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}';
+    public const string TRASH_MOVIE = NamingFormat::TRASH_MOVIE;
 
     /**
      * System rename presets for the bulk-rename dialog.

@@ -1,19 +1,18 @@
 /**
  * Tests for settings-version-tag.js. Wrap labels follow the prefix, and the
- * filename-layout Automatic / Pull pair fills the form without persisting.
+ * naming formats' Automatic / Pull pair fills the form without persisting.
  *
  * Mirrors: web/assets/js/app/settings-version-tag.js
  * src/Web/Views/pages/settings/file-naming.php
- * src/Web/Views/partials/settings/file-naming/section-layouts.php
+ * src/Web/Views/partials/settings/file-naming/section-naming-formats.php
  * src/Web/Controllers/VersionTagSettingsController.php::pullJson()
  *
- * Every fixture below is the markup that partial actually emits. The ids
- * (`version-tag-prefix`, `sonarr-layout-automatic`, `sonarr-layout-pull-status`),
- * the `data-layout-pull="sonarr"` button and, critically, the hidden input
- * NAME `library.sonarr_layout_source`. The module finds that hidden field by an
- * `input[name="library.<type>_layout_source"]` selector built from the button's
- * own type string, so a hand-invented name would let a rename of either half
- * pass green while the real page silently stopped recording the source.
+ * Every fixture below is the markup that partial actually emits: the ids
+ * (`version-tag-prefix`, `naming-format-standardepisode-automatic`,
+ * `sonarr-layout-pull-status`), the `data-layout-pull="sonarr"` button, the
+ * `data-naming-format` and `data-naming-format-field` a Pull fills a format by,
+ * and the hidden source input beside each format, which the module finds in the
+ * format's own row.
  *
  * The invariant under test throughout: the textarea's Manual/Automatic source
  * marker tracks who last wrote the layout. A human keystroke means Manual; the
@@ -49,30 +48,38 @@ function renderPrefixField(opts = {}) {
 }
 
 /**
- * One filename-layout field, exactly as the layouts section partial emits it.
+ * One naming format field, exactly as the Naming Formats partial emits it.
  *
- * @param {{service?: 'sonarr'|'radarr', source?: 'automatic'|'manual', layout?: string, id?: string}} [opts]
+ * @param {{service?: 'sonarr'|'radarr', source?: 'automatic'|'manual', layout?: string, format?: string}} [opts]
  */
 function renderLayoutField(opts = {}) {
     const service = opts.service ?? 'sonarr';
     const source = opts.source ?? 'automatic';
     const layout = opts.layout ?? '';
-    const id = opts.id ?? (service === 'radarr' ? 'radarr-movie-layout' : 'sonarr-episode-layout');
-    const name = service === 'radarr'
-        ? 'library.radarr_movie_filename_layout'
-        : 'library.sonarr_episode_filename_layout';
+    const format = opts.format ?? (service === 'radarr' ? 'standardmovie' : 'standardepisode');
+    const fields = {standardepisode: 'standardEpisodeFormat', standardmovie: 'standardMovieFormat', seriesfolder: 'seriesFolderFormat'};
+    const names = {standardepisode: 'library.sonarr_episode_filename_layout', standardmovie: 'library.radarr_movie_filename_layout', seriesfolder: 'library.sonarr_series_folder_format'};
+    const sources = {standardepisode: `library.${service}_layout_source`, standardmovie: `library.${service}_layout_source`, seriesfolder: 'library.sonarr_series_folder_format_source'};
+    const id = `naming-format-${format}`;
+    const first = format.startsWith('standard');
+    const field = first
+        ? `<textarea name="${names[format]}" id="${id}" data-naming-format="${service}" data-naming-format-field="${fields[format]}"
+                  class="settings-input-path js-version-tag-field" rows="3">${layout}</textarea>`
+        : `<input type="text" name="${names[format]}" id="${id}" data-naming-format="${service}" data-naming-format-field="${fields[format]}"
+                  class="settings-input-path" value="${layout}">`;
 
-    return `<input type="hidden" name="library.${service}_layout_source" value="${source}">
-        <textarea name="${name}" id="${id}"
-                  class="settings-input-path js-version-tag-field" rows="4">${layout}</textarea>
+    return `<div class="settings-row-value settings-row-value--stack">
+        <input type="hidden" name="${sources[format]}" value="${source}">
+        ${field}
         <div class="settings-row-actions">
-            <label class="auto-field__mode">
-                <input type="checkbox" id="${service}-layout-automatic"${source !== 'manual' ? ' checked' : ''}>
+            <label class="settings-check">
+                <input type="checkbox" id="${id}-automatic"${source !== 'manual' ? ' checked' : ''}>
                 <span>Automatic</span>
             </label>
-            <button type="button" class="btn" data-layout-pull="${service}">Pull from Sonarr</button>
-            <div id="${service}-layout-pull-status" class="filename-layout-pull-status" role="status" aria-live="polite"></div>
-        </div>`;
+            ${first ? `<button type="button" class="btn" data-layout-pull="${service}">Pull Sonarr</button>
+            <div id="${service}-layout-pull-status" class="filename-layout-pull-status" role="status" aria-live="polite"></div>` : ''}
+        </div>
+    </div>`;
 }
 
 /** The whole settings form, so `textarea.closest('form')` resolves like it does on the page. */
@@ -80,8 +87,16 @@ function renderPage(inner) {
     document.body.innerHTML = `<form class="settings-page" method="post">${inner}</form>`;
 }
 
-/** The JSON body VersionTagSettingsController::pullJson() returns. @param {object} extra */
+/**
+ * The JSON body VersionTagSettingsController::pullJson() returns, whose `formats` carry the
+ * layout as both Standard formats unless the test names its own.
+ *
+ * @param {object} extra
+ */
 function pullResponse(extra) {
+    const formats = typeof extra.layout === 'string'
+        ? {standardEpisodeFormat: extra.layout, standardMovieFormat: extra.layout}
+        : undefined;
     return {ok: true, status: 200,
         json: () => Promise.resolve({
             ok: true,
@@ -89,6 +104,7 @@ function pullResponse(extra) {
             calloutHtml: '<div class="callout callout--success">Pulled from Sonarr HD.</div>',
             connectionName: 'Sonarr HD',
             warning: '',
+            formats,
             ...extra,
         }),
     };
@@ -100,8 +116,9 @@ function flush() {
 }
 
 const hidden = (service = 'sonarr') => document.querySelector(`input[name="library.${service}_layout_source"]`);
-const textarea = (id = 'sonarr-episode-layout') => document.getElementById(id);
-const autoCb = (service = 'sonarr') => document.getElementById(`${service}-layout-automatic`);
+const formatId = (service) => (service === 'radarr' ? 'naming-format-standardmovie' : 'naming-format-standardepisode');
+const textarea = (id = formatId('sonarr')) => document.getElementById(id);
+const autoCb = (service = 'sonarr') => document.getElementById(`${formatId(service)}-automatic`);
 const pullBtn = (service = 'sonarr') => document.querySelector(`[data-layout-pull="${service}"]`);
 const status = (service = 'sonarr') => document.getElementById(`${service}-layout-pull-status`);
 
@@ -493,6 +510,24 @@ describe('Pull from <service>', () => {
         expect(autoCb().checked).toBe(false);
         expect(hidden().value).toBe('manual');
         expect(updateSaveButtonState).not.toHaveBeenCalled();
+    });
+
+    it('fills every format of its app, a folder format included, and marks each Automatic', async () => {
+        vi.mocked(postForm).mockResolvedValue(pullResponse({formats: {standardEpisodeFormat: '{Series Title}', seriesFolderFormat: '{Series TitleYear} {tvdb-{TvdbId}}'}}));
+        renderPage(renderLayoutField({source: 'manual'})
+            + renderLayoutField({source: 'manual', format: 'seriesfolder', layout: 'typed'})
+            + renderLayoutField({service: 'radarr', source: 'manual', layout: 'mine'}));
+        initVersionTagSettings();
+
+        pullBtn().click();
+        await flush();
+
+        expect(textarea().value).toBe('{Series Title}');
+        expect(textarea('naming-format-seriesfolder').value).toBe('{Series TitleYear} {tvdb-{TvdbId}}');
+        expect(document.getElementById('naming-format-seriesfolder-automatic').checked).toBe(true);
+        expect(document.querySelector('input[name="library.sonarr_series_folder_format_source"]').value).toBe('automatic');
+        expect(textarea(formatId('radarr')).value).toBe('mine');
+        expect(hidden('radarr').value).toBe('manual');
     });
 
     it('treats ok:true with no layout string as nothing to fill', async () => {
