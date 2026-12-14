@@ -20,7 +20,6 @@ use App\Library\Files\MediaWriteTransaction;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\TitleTags\Models\TitleTagRulePreview;
 use App\Library\TitleTags\State\TitleTagSends;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Library\TitleTags\TitleTagConfigurationTransfer;
 use App\Library\TitleTags\TitleTagMappingExclusionRepository;
@@ -107,8 +106,7 @@ final class TitleTagControllerTest extends TestCase
         $config->method('settingString')->willReturn('chips');
         $config->method('settingInt')->willReturn(15);
         $fixture = TagSyncFixture::create($mainDatabase, $logger, $factory, $transaction, $config);
-        $owedPushes = new TitleTagSends($mainDatabase, $logger, $factory);
-        $pushEnqueuer = new TitleTagPushEnqueuer($mainDatabase, $logger, $factory, $owedPushes);
+        $owedPushes = $fixture->stack->sends;
 
         $servarrLookups = self::createStub(MediaManagerLookupRepository::class);
         $servarrLookups->method('loadTagMapsByType')->willReturn(Result::successWithArray([]));
@@ -133,7 +131,7 @@ final class TitleTagControllerTest extends TestCase
             $fixture->tagRepository,
             $matcher,
             $transaction,
-            $pushEnqueuer,
+            $fixture->stack->changes,
             $this->extensionGroups(),
         );
 
@@ -190,7 +188,7 @@ final class TitleTagControllerTest extends TestCase
             $fixture->deleter(),
             new TagEditorQuery($mainDatabase, $logger, $factory),
             new TitleTagStrip(
-                new TitleTagAssignmentRepository($mainDatabase, $logger, $factory, TitleTagStack::over($mainDatabase, $logger, $factory)->changes),
+                new TitleTagAssignmentRepository($mainDatabase, $logger, $factory, $fixture->stack->changes),
                 $fixture->tagRepository,
                 $csrf,
                 $config,
@@ -198,6 +196,8 @@ final class TitleTagControllerTest extends TestCase
                 $resultHandler,
                 \Tests\Support\TitleAppTagEditorFactory::create($mainDatabase, $logger, $factory),
                 self::createStub(TitleModalArt::class),
+                new \App\Web\Presenters\TitleTagChangeText(new \App\Core\Utils\DateFormatter()),
+                new \App\Web\Query\TitleTagHistoryQuery($mainDatabase, $logger, $factory),
             ),
             TitleAppTagEditFixture::service(
                 $mainDatabase,
@@ -211,7 +211,7 @@ final class TitleTagControllerTest extends TestCase
                 new TitleTagMappingExclusionRepository($mainDatabase, $logger, $factory),
                 $owedPushes,
                 $transaction,
-                $fixture->integration,
+                $fixture->stack->reads,
             ),
             $fixture->ruleTagSends(),
             $installer,

@@ -53,6 +53,8 @@ final class TitleTagStripTest extends TestCase
             new ResultHandler($logger),
             \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory),
             self::createStub(TitleModalArt::class),
+            new \App\Web\Presenters\TitleTagChangeText(new \App\Core\Utils\DateFormatter()),
+            new \App\Web\Query\TitleTagHistoryQuery($main, $logger, $factory),
         );
         $now = '2026-10-08 00:00:00';
         self::assertTrue($this->db->exec(
@@ -169,7 +171,7 @@ final class TitleTagStripTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('settingString')->willReturnMap([['ui.title_tags_in_detail', 'fit'], ['ui.title_tags_order_in_detail', 'alphabetical']]);
         $config->method('settingBool')->willReturn(false);
-        $strip = new TitleTagStrip(new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStack::over($main, $logger, $factory)->changes), new TitleTagRepository($main, $logger, $factory), self::createStub(CsrfService::class), $config, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory), self::createStub(TitleModalArt::class));
+        $strip = new TitleTagStrip(new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStack::over($main, $logger, $factory)->changes), new TitleTagRepository($main, $logger, $factory), self::createStub(CsrfService::class), $config, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory), self::createStub(TitleModalArt::class), new \App\Web\Presenters\TitleTagChangeText(new \App\Core\Utils\DateFormatter()), new \App\Web\Query\TitleTagHistoryQuery($main, $logger, $factory));
         $html = $strip->laneHtml(7, false);
         self::assertMatchesRegularExpression('/title-tag-chip-label"><bdi>Anime.*title-tag-chip-label"><bdi>Zulu/s', $html);
         self::assertStringNotContainsString('title-tag-lane--sm', $html);
