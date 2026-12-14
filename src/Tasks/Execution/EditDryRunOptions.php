@@ -24,8 +24,9 @@ use App\Tasks\User\Convert\EditTracks;
  * {@see form()} answers what the dialog opens with, and {@see launch()} starts the new run
  * through {@see TaskLifecycleService::runWithEditedOptions()}. Both read the dry run's files and
  * folders the same way, so the run takes exactly what the dialog's target line counted: each
- * file the library still holds, each folder that still exists, and each file outside the
- * library that is still on the disk. The rest no longer exist, and the dialog says how many.
+ * file the library still holds that is on the disk, each folder that still exists, and each file
+ * outside the library that is still on the disk. The rest no longer exist, and the dialog says
+ * how many.
  *
  * Edit Tracks' job keeps its presets' recipes and not the presets, so the dialog chooses each
  * preset whose recipe is the one the dry run used, in the dry run's order, and says how many
@@ -169,10 +170,11 @@ final class EditDryRunOptions
     /**
      * The dry run's targets that still exist, in its order, each a file or a folder, with a
      * library file's id, and how many files and folders no longer exist. A file the library holds
-     * is there while its row is live, so a file a scan found gone counts as gone, and a path the
-     * library holds no file at is a folder while the folder exists and a file outside the library
-     * while that file does. A gone path the library recorded as a file counts as a file, and any
-     * other as a folder.
+     * is there while its row is live and the file is on the disk, so a file a scan found gone, or
+     * one deleted since that no scan has seen yet, counts as gone. A path the library holds no
+     * live file at is a folder while the folder exists, and a file outside the library while that
+     * file does. A gone path the library recorded as a file counts as a file, and any other as a
+     * folder.
      *
      * @return Result<array{targets: list<array{type: string, path: string, id?: int}>, gone_files: int, gone_folders: int}>
      */
@@ -187,7 +189,11 @@ final class EditDryRunOptions
         $gone = [];
         foreach ($job->targetPaths as $path) {
             if (isset($ids[$path])) {
-                $targets[] = ['type' => 'file', 'path' => $path, 'id' => $ids[$path]];
+                if (is_file($path)) {
+                    $targets[] = ['type' => 'file', 'path' => $path, 'id' => $ids[$path]];
+                } else {
+                    $gone[] = $path;
+                }
             } elseif (is_dir($path)) {
                 $targets[] = ['type' => 'folder', 'path' => $path];
             } elseif (is_file($path)) {

@@ -267,21 +267,22 @@ final class TasksControllerTest extends TestCase
      */
     public function testEditOptionsAnswersTheDryRunAndLaunchesTheEditedRun(): void
     {
+        $file = str_replace('\\', '/', (string) tempnam(sys_get_temp_dir(), 'edit-options'));
         $this->jobRepo->method('getById')->willReturn(Result::successWithObject(self::assertSucceeded(TaskJob::fromRow([
             'id' => 7,
             'task_key' => TaskKeys::of(ConvertToMkv::class),
             'status' => 'completed',
             'trigger_source' => 'schedule',
             'origin' => 'schedule',
-            'target_paths_json' => '["/library/A/a.mkv"]',
+            'target_paths_json' => json_encode([$file]),
             'options_json' => '{"dry_run":true,"update_version_tag":0}',
         ]))));
         $files = self::createStub(MediaFileRepository::class);
-        $files->method('findLiveFileIdsByPaths')->willReturn(Result::successWithArray(['/library/A/a.mkv' => 5]));
+        $files->method('findLiveFileIdsByPaths')->willReturn(Result::successWithArray([$file => 5]));
         $this->pathFiles = $files;
-        $this->taskHandler->expects($this->once())->method('launch')->with(self::callback(static function (array $input): bool {
+        $this->taskHandler->expects($this->once())->method('launch')->with(self::callback(static function (array $input) use ($file): bool {
             return $input['options'] === ['dry_run' => true, 'update_version_tag' => 1]
-                && $input['target_paths'] === ['/library/A/a.mkv']
+                && $input['target_paths'] === [$file]
                 && $input['origin'] === 'manual'
                 && $input['preset_ids'] === [];
         }))->willReturn(Result::successWithArray(['job_id' => 99]));
@@ -292,13 +293,14 @@ final class TasksControllerTest extends TestCase
         $body = json_decode($form->getBody(), true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($body);
         self::assertSame(['dry_run' => true, 'update_version_tag' => 0], $body['data']['options']);
-        self::assertSame([['type' => 'file', 'path' => '/library/A/a.mkv', 'id' => 5]], $body['data']['targets']);
+        self::assertSame([['type' => 'file', 'path' => $file, 'id' => 5]], $body['data']['targets']);
 
         $launch = $controller->runEditedOptions($this->request([
             'options' => ['dry_run' => true, 'update_version_tag' => 1],
             'target_paths' => ['/elsewhere'],
             'origin' => 'sonarr',
         ], ['id' => '7']));
+        unlink($file);
         self::assertSame(200, $launch->getStatusCode());
         self::assertStringContainsString('"job_id":99', $launch->getBody());
     }

@@ -110,13 +110,16 @@ final class EditDryRunOptionsTest extends TestCase
         $libraryFile = $this->root . '/Show/Show - S01E01.mkv';
         $folder = $this->root . '/Show/Season 02';
         mkdir($folder, 0o777, true);
+        file_put_contents($libraryFile, 'x');
+        // A file the library still holds live, deleted since, which no scan has seen yet.
+        $deletedFile = $this->root . '/Show/Show - S01E03.mkv';
         $outsideFile = $this->root . '/outside.mkv';
         file_put_contents($outsideFile, 'x');
         $goneFile = $this->root . '/Show/Show - S01E02.mkv';
         $goneFolder = $this->root . '/Show/Season 03';
-        $this->libraryFiles = [$libraryFile => 41];
-        $this->recordedFiles = [$goneFile];
-        $job = $this->job(['target_paths_json' => json_encode([$libraryFile, $goneFile, $folder, $goneFolder, $outsideFile])]);
+        $this->libraryFiles = [$libraryFile => 41, $deletedFile => 43];
+        $this->recordedFiles = [$goneFile, $deletedFile];
+        $job = $this->job(['target_paths_json' => json_encode([$libraryFile, $goneFile, $folder, $goneFolder, $outsideFile, $deletedFile])]);
 
         $form = self::assertSucceeded($this->service($job)->form(7));
 
@@ -126,7 +129,7 @@ final class EditDryRunOptionsTest extends TestCase
             ['type' => 'file', 'path' => $outsideFile],
         ], $form['targets']);
         self::assertSame('', $form['scope']);
-        self::assertSame([['message' => '1 file and 1 folder of the dry run no longer exist, so this run leaves them out.', 'type' => 'warning']], $form['notices']);
+        self::assertSame([['message' => '2 files and 1 folder of the dry run no longer exist, so this run leaves them out.', 'type' => 'warning']], $form['notices']);
 
         self::assertSucceeded($this->service($job)->launch(7, [], [], false));
         self::assertSame([$libraryFile, $folder, $outsideFile], $this->lastLaunch()['target_paths']);
@@ -138,6 +141,7 @@ final class EditDryRunOptionsTest extends TestCase
         $one = $this->root . '/a.mkv';
         $this->recordedFiles = [$one, $this->root . '/b.mkv'];
         $kept = $this->root . '/kept.mkv';
+        file_put_contents($kept, 'x');
         $this->libraryFiles = [$kept => 3];
 
         $form = self::assertSucceeded($this->service($this->job(['target_paths_json' => json_encode([$kept, $one])]))->form(7));
@@ -224,6 +228,7 @@ final class EditDryRunOptionsTest extends TestCase
             new TaskPreset(9, 'Other task', TaskKeys::of(ConvertToMkv::class), null, ['track_recipe' => $changed], '', '', null, null),
         ];
         $file = $this->root . '/movie.mkv';
+        file_put_contents($file, 'x');
         $this->libraryFiles = [$file => 12];
         $job = $this->job(['task_key' => $key, 'target_paths_json' => json_encode([$file]), 'options_json' => json_encode(['dry_run' => true, 'track_recipes' => [$first, $second, $changed]])]);
 
