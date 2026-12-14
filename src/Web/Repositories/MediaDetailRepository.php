@@ -32,6 +32,7 @@ use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\MetadataProvider\Support\MetadataProviderDetailFields;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 
 /**
  * Reads one file, title or path by its id or path: the detail panel's file and title
@@ -115,7 +116,7 @@ class MediaDetailRepository
                 mt.id,
                 COALESCE(mt.title, '') AS title,
                 mt.title_path,
-                mt.release_year,
+                " . ShownTitleIdentity::titleYearSql() . " AS release_year,
                 mtd.status,
                 " . self::shownIds() . ",
                 mt.imdb_id,
@@ -434,7 +435,7 @@ class MediaDetailRepository
                 mt.id,
                 COALESCE(mt.title, '') AS title,
                 mt.title_path,
-                mt.release_year,
+                " . ShownTitleIdentity::titleYearSql() . " AS release_year,
                 mtd.status,
                 " . self::shownIds() . ",
                 mt.imdb_id,
@@ -646,7 +647,7 @@ class MediaDetailRepository
                 mt.tvmaze_id,
                 mt.title_path,
                 mmt.slug AS title_slug,
-                mt.release_year,
+                " . ShownTitleIdentity::titleYearSql() . " AS release_year,
                 mtd.status,
                 mmt.connection_id,
                 mmt.artwork_flags AS servarr_artwork_flags,

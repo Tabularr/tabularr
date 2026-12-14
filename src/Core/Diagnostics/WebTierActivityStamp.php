@@ -14,9 +14,11 @@ use App\Core\Utils\MonotonicClock;
  * worker's idle clock reaches the outside only through a release probe, and that probe is
  * the call {@see \App\Scheduling\IdleMemoryReleaser} avoids making on every tick. This file
  * is the shared reading: any worker stamps it, and the releaser stats it once per pass.
+ * {@see \App\Scheduling\RunnerMemoryReleaseDuty} reads it too, so the background runner gives
+ * its own memory back only once nobody has used the app for the same window.
  *
- * It is one file for the whole tier, because both readers want the newest activity across
- * the pool and neither wants a worker id. A worker that dies leaves a stamp that is old, so
+ * It is one file for the whole tier, because every reader wants the newest activity across
+ * the pool and none wants a worker id. A worker that dies leaves a stamp that is old, so
  * nothing is pruned.
  */
 final class WebTierActivityStamp

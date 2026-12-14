@@ -200,6 +200,16 @@ All notable changes to this project are documented here. The format follows
   subtitles only, so it now says the cleaner was not run on the SSA subtitle, and a row that names
   a format the cleaner does not take names the subtitle's own format rather than WebVTT.
 
+- **Library — A title TMDB or TheTVDB matched by its name shows the year they give it.** With only
+  TMDB and TheTVDB connected, a series or a movie whose folder names no year showed a dash in the
+  Year column of the Media page while its title page showed the year, and the Release Year chart, a
+  filter on the year, and the list of years a filter offers left it out. The Year column with its
+  filters and sorting, the Posters view, the title page, Explore Library, both searches, the tag
+  editor, the New Subtitles page, and the watch history now show the provider's year for such a
+  title, and a search for its TMDB, TheTVDB, or IMDb ID finds it. The year and the IDs are not
+  saved to the title until you confirm the match, so Bulk Rename, Rename Episodes, `.plexmatch`
+  files, NFO files, and what Tabularr sends to your apps keep using only a year from a confirmed
+  match, an app, or the folder name.
 - **UI — Posters show on every page when TMDB or TheTVDB holds them.** On an install whose
   only artwork came from TMDB or TheTVDB, every poster on the Metadata Matches lists was a broken
   image, while the Posters view and the title page showed the same posters. Every page that shows
@@ -222,12 +232,15 @@ All notable changes to this project are documented here. The format follows
   large as the part of the file that had arrived. A library scan now removes them once the upload
   has written nothing to any of its files for a day, and it leaves alone every file of an upload
   that is still running or whose task still waits in the queue.
-- **Performance — The background runner lets go of its database cache when it has nothing to do.**
-  Idle Memory Release and Release Cached Memory reached only the web workers. With Idle Memory
-  Release on, the background runner now empties the cache of library data it read once it has
-  gone the time set in Idle Timeout without a task or other work, and Release Cached Memory
-  reaches it too. That gives back about 10 MB on a large library until its next work reads that
-  data again, and the rest of the runner's memory stays until it restarts itself.
+- **Performance — The background runner gives its memory back when it has nothing to do.**
+  Idle Memory Release and Release Cached Memory reached only the web workers, and the background
+  runner kept the memory its work had grown until it restarted itself about once a day. With Idle
+  Memory Release on, once nobody has used Tabularr for the time set in Idle Timeout, the runner now
+  empties its cache of library data as soon as no task runs, and when it still holds much more
+  memory than when it started, it restarts, as the web workers do, which gives that memory back to
+  the system.
+  Release Cached Memory does the same when the runner has nothing to do. A task that waits in the
+  queue during the restart runs once, and a schedule that falls due then starts on time.
 - **Processing — Fix Subtitle Files reads a subtitle's language from its own file name.** It gave a
   subtitle file named for another language, such as `.de.srt`, the repairs of English letters that a
   scan misread, such as `l'm` to `I'm`, when its text read as English, and a file named `.en.srt` or

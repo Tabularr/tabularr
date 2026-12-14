@@ -21,6 +21,7 @@ use App\Library\Extensions\FileTypeService;
 use App\Library\Statistics\LibraryAddedDates;
 use App\MediaManager\MediaManagerUnlistedFileReason;
 use App\MediaManager\MediaManagerWinningRow;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 use App\Web\Presenters\MediaTrackLabels;
 
 /**
@@ -59,7 +60,7 @@ class TitleDetailsRepository
 
         /* sql-identifier: the winning subquery uses a static title correlation, and the added date is a LibraryAddedDates constant */
         $titleResult = $this->runner->fetchOne(
-            "SELECT mt.id, mt.kind, mt.release_year, mt.created_at,
+            "SELECT mt.id, mt.kind, " . ShownTitleIdentity::titleYearSql() . " AS release_year, mt.created_at,
                     " . LibraryAddedDates::TITLE_SQL . " AS added_at,
                     mtd.status, mtd.release_date, mtd.original_language, mtd.certification,
                     mtd.duration AS runtime,

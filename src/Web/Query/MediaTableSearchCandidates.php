@@ -8,6 +8,8 @@ use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\TitleNormalizer;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 
 /**
  * The files the Media table's search may find, read from indexes, so a search reads the files it
@@ -147,7 +149,7 @@ final class MediaTableSearchCandidates
     {
         $match = $alloc->next();
         $titleYear = $alloc->next();
-        $files = self::filesOf([new SqlFragment("SELECT id FROM media_titles WHERE release_year = {$titleYear}", [$titleYear => [$year, SQLITE3_INTEGER]])]);
+        $files = self::filesOf([new SqlFragment('SELECT mt.id FROM media_titles mt WHERE ' . ShownTitleIdentity::titleYearSql() . " = {$titleYear}", [$titleYear => [$year, SQLITE3_INTEGER]])]);
 
         return new SqlFragment(
             'mf.id IN (SELECT rowid FROM fts5_search_file_names WHERE fts5_search_file_names MATCH ' . $match . ' UNION ' . self::FILES_NOT_INDEXED . ' UNION ' . $files->sql . ')',
@@ -156,7 +158,8 @@ final class MediaTableSearchCandidates
     }
 
     /**
-     * The titles each id operator of the search names, through the indexes of the ids. A number
+     * The titles each id operator of the search names, by their own ids and their provider's as
+     * {@see ShownTitleIdentity} reads them, through the indexes of the ids. A number
      * compares equal to the stored integer exactly when its text does, which the search tests.
      *
      * @return list<SqlFragment>
@@ -170,17 +173,20 @@ final class MediaTableSearchCandidates
             $ttName = $alloc->next();
             $digitsName = $alloc->next();
             $sets[] = new SqlFragment(
-                "SELECT id FROM media_titles WHERE imdb_id IN ({$ttName}, {$digitsName})",
+                "SELECT id FROM media_titles WHERE imdb_id IN ({$ttName}, {$digitsName}) UNION " . ShownTitleIdentity::providerTitleIdsSql(ExternalIdScheme::Imdb, $ttName),
                 [$ttName => [$tt, SQLITE3_TEXT], $digitsName => [$digits, SQLITE3_TEXT]],
             );
         }
-        foreach (['tvdb_id' => $parsed->tvdbId, 'tmdb_id' => $parsed->tmdbId] as $column => $value) {
+        foreach ([[ExternalIdScheme::Tvdb, $parsed->tvdbId], [ExternalIdScheme::Tmdb, $parsed->tmdbId]] as [$scheme, $value]) {
             $digits = $value === null ? '' : (preg_replace('/\D/', '', $value) ?? '');
             if (preg_match('/^[1-9][0-9]{0,17}$/', $digits) !== 1) {
                 continue;
             }
             $name = $alloc->next();
-            $sets[] = new SqlFragment("SELECT id FROM media_titles WHERE {$column} = {$name}", [$name => [(int) $digits, SQLITE3_INTEGER]]);
+            $sets[] = new SqlFragment(
+                'SELECT id FROM media_titles WHERE ' . $scheme->value . "_id = {$name} UNION " . ShownTitleIdentity::providerTitleIdsSql($scheme, $name),
+                [$name => [(int) $digits, SQLITE3_INTEGER]],
+            );
         }
 
         return $sets;
