@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
