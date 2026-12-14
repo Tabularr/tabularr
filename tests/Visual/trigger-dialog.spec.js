@@ -1,5 +1,5 @@
 import {expect, test} from "./fixtures.js";
-import {applyStableStyle, preparePage, themeOf, waitForHtmxQuiet} from "./visual-helpers.js";
+import {applyStableStyle, imagesLoaded, preparePage, themeOf, waitForHtmxQuiet} from "./visual-helpers.js";
 
 test.beforeEach(async ({page}, testInfo) => {
     await applyStableStyle(page, testInfo);
@@ -19,11 +19,13 @@ test("the trigger wizard asks the source on the kind picker before its tabs", as
     await page.locator("#webhook-setup-open").click();
     await expect(page.locator("#wizard-kind-picker .kind-card").first()).toBeFocused();
     await pointerAway();
+    await imagesLoaded(dialog);
     await expect(dialog).toHaveScreenshot("trigger-dialog-kinds.png");
 
     await page.locator('#wizard-kind-picker .kind-card[data-kind="custom"]').click();
     await expect(page.locator("#webhook-setup-title")).toHaveText("Add Custom Trigger");
     await pointerAway();
+    await imagesLoaded(dialog);
     await expect(dialog).toHaveScreenshot("trigger-dialog-custom.png");
 
     await page.locator("#wizard-back").click();
@@ -31,5 +33,6 @@ test("the trigger wizard asks the source on the kind picker before its tabs", as
     await page.locator('#wizard-kind-picker .service-tile[data-service="sonarr"]').click();
     await expect(page.locator("#wizard-task-input")).toBeFocused();
     await pointerAway();
+    await imagesLoaded(dialog);
     await expect(dialog).toHaveScreenshot("trigger-dialog-step-1.png");
 });

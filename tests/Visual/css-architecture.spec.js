@@ -158,7 +158,8 @@ test("viewer modal uses the shared structural contract", async ({page}, testInfo
     await expect(overlay).toHaveClass(/modal-backdrop--viewer/);
     await expect(dialog).toHaveClass(/modal-content--viewer/);
     await expect(overlay.locator(".cli-viewer-title")).toHaveClass(/modal-title--sm/);
-    await expect(overlay.locator(".cli-viewer-format-select")).toHaveClass(/control--sm/);
+    // The format is Tabularr's own combo box, mounted in its slot, in the small size.
+    await expect(overlay.locator(".cli-viewer-format-select > .combobox")).toHaveClass(/combobox--sm/);
     await expectContained(dialog, page);
     await expectNoPageOverflow(page);
 });

@@ -156,11 +156,16 @@ test("bulk tag appearance keeps color and icon choices independent", async ({pag
     const colorPicker = dialog.locator('[data-ttag-bulk-appearance-picker="color"]');
     const swatches = colorPicker.locator(".ttag-swatch-grid").first().locator(".ttag-swatch");
     const firstSwatch = await swatches.first().boundingBox();
-    const lastSwatch = await swatches.last().boundingBox();
     const customColor = await colorPicker.locator(".ttag-custom-color").boundingBox();
     expect(firstSwatch.width).toBeGreaterThanOrEqual(18);
-    expect(lastSwatch.x + lastSwatch.width - firstSwatch.x).toBeGreaterThanOrEqual(250);
-    expect(customColor.y - (lastSwatch.y + lastSwatch.height)).toBeGreaterThanOrEqual(8);
+    // The swatches wrap into rows that span the column, so the widest row, not the last swatch,
+    // shows the grid has its room, and Custom Color keeps its gap under the lowest row.
+    const boxes = await swatches.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
+    const left = Math.min(...boxes.map((box) => box.left));
+    const right = Math.max(...boxes.map((box) => box.right));
+    const bottom = Math.max(...boxes.map((box) => box.bottom));
+    expect(right - left).toBeGreaterThanOrEqual(250);
+    expect(customColor.y - bottom).toBeGreaterThanOrEqual(8);
     await expect(dialog.locator('[data-ttag-bulk-appearance-picker="icon"]')).toBeHidden();
     await dialog.locator("#ttag-appearance-icon-action .combobox").click();
     await dialog.locator('#ttag-appearance-icon-action .combobox-option[data-value="set"]').click();

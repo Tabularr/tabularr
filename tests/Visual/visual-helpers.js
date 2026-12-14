@@ -567,3 +567,34 @@ export async function dialogTextColumn(dialog) {
         };
     });
 }
+
+/**
+ * Waits for the pictures inside `root`, a locator: each visible image, such as a dialog's robot,
+ * whose box is sized before it loads, and each picture a style draws, such as a service's logo,
+ * which is a span whose CSS draws it. A picture still loading when the screenshot is taken leaves
+ * its box empty on one run and drawn on the next.
+ */
+export async function imagesLoaded(root) {
+    await root.evaluate((root) => new Promise((resolve) => {
+        const started = Date.now();
+        const check = () => {
+            const images = [...root.querySelectorAll("img")].filter((img) => img.getClientRects().length > 0);
+            if (images.every((img) => img.complete) || Date.now() - started > 5000) {
+                // A logo is a span whose CSS draws it, the light picture on its ::before and the
+                // dark one on its ::after, so each picture loads as a style's.
+                const styled = [...root.querySelectorAll("*")].flatMap((element) => [null, "::before", "::after"].flatMap((pseudo) => {
+                    const style = getComputedStyle(element, pseudo);
+                    return [style.backgroundImage, style.maskImage, style.webkitMaskImage]
+                        .flatMap((value) => [...String(value).matchAll(/url\("?([^")]+)"?\)/g)].map((match) => match[1]));
+                }));
+                const pictures = [...new Set(styled)].map((url) => Object.assign(new Image(), {src: url}));
+                // A decoded picture is painted at the next frame, so the wait ends two frames on.
+                const painted = () => requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+                void Promise.all([...images, ...pictures].map((img) => img.decode().catch(() => null))).then(painted);
+                return;
+            }
+            setTimeout(check, 50);
+        };
+        setTimeout(check, 150);
+    }));
+}
