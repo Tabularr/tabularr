@@ -131,7 +131,7 @@ final readonly class AppTagWarningPresenter
         if ($unnamed > 0) {
             $names[] = CountFormatter::withNoun($unnamed, 'other', 'others');
         }
-        $noun = count($sources) === 1 ? $singular : $plural;
+        $noun = CountFormatter::noun(count($sources), $singular, $plural);
 
         return $noun . ' ' . ListWords::joined($names);
     }

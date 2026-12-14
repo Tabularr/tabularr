@@ -114,7 +114,7 @@ final readonly class TaskResultWording
             default => [$this->unit->noun(), $this->unit->nouns()],
         };
 
-        return $count === 1 ? $one : $many;
+        return CountFormatter::noun($count, $one, $many);
     }
 
     /** What happened to the run's blocked rows, as "not locked", or "blocked" for a task that declares nothing. */
@@ -134,7 +134,7 @@ final readonly class TaskResultWording
             return '';
         }
 
-        return $count . ' ' . ($value === 1 ? $this->noun : ($this->nouns !== '' ? $this->nouns : $this->noun . 's'));
+        return $count . ' ' . CountFormatter::noun($value, $this->noun, $this->nouns !== '' ? $this->nouns : $this->noun . 's');
     }
 
     /** How a run that found nothing reads mid-sentence, as "none untracked" or "no skips". */

@@ -776,7 +776,7 @@ final readonly class SubtitleSpeechSyncStep
         $last = array_pop($words);
         $list = $words === [] ? (string) $last : implode(', ', $words) . (count($words) > 1 ? ',' : '') . ' and ' . $last;
 
-        return (count($lines) === 1 ? 'Line ' : 'Lines ') . $list;
+        return CountFormatter::noun(count($lines), 'Line ', 'Lines ') . $list;
     }
 
     private static function videoOf(SubtitleInventory $inventory, int $videoId): ?VideoSubtitles

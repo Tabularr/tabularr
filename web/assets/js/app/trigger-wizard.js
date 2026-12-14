@@ -28,6 +28,7 @@ import {presetMenuOption} from "app/task-preset-menu";
 import {createKindPicker} from "app/kind-picker";
 import {toast} from "app/toast";
 import {confirmDialog} from "app/confirm";
+import {countNoun} from "app/count-formatter";
 import {beginRecheck} from "app/recheck-button";
 import {
     addPathMappingRow,
@@ -806,7 +807,7 @@ function renderResultSummary(taskElId, presetElId) {
     const names = selectedPresetIds().map((id) => "“" + (selectedLabel("wizard-preset", id) || id) + "”");
     setText(presetElId, names.length === 0
         ? " with the task's default options"
-        : (names.length === 1 ? " with preset " : " with presets ") + names.join(", "));
+        : " with " + countNoun(names.length, "preset", "presets") + " " + names.join(", "));
 }
 
 /**

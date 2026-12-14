@@ -1234,9 +1234,16 @@ browser's locale. `format()` and `formatCount()` format the number alone. `withN
 `countText()` append the caller's explicit singular or plural form, choosing singular only for 1.
 The shared fixture is `tests/Fixtures/count-formats.json`.
 
-`DisplayCountOwnershipTest` and `tests/js/display-count-ownership.test.js` guard noun ternaries
-and browser locale formatting. Their noun-only allowlists preserve separate markup and vocabulary.
-Versions, IDs, ports, and measurements retain their own formats.
+A noun a count chooses goes through `noun()` or `withNoun()` in PHP and `countNoun()` or
+`countText()` in JavaScript, whether the two forms are literals such as "file" and "files" or
+forms the caller gives. A noun before a list, such as "The subtitle files" before their names,
+is chosen by the list's count the same way. A verb or a pronoun that agrees with a count, such as
+"is" or "them", is not a counted noun and stays where it is.
+
+- No ternary in `src/` compares a value with 1 and chooses between a noun's two forms outside
+  `CountFormatter`. Enforced: `CountNounMustUseFormatterRule`, and in JavaScript
+  `tests/js/display-count-ownership.test.js`, which also refuses browser locale formatting.
+- Versions, IDs, ports, and measurements keep their own formats.
 
 ---
 
@@ -3217,7 +3224,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (73 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (74 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3295,5 +3302,6 @@ other in both directions, plus the count above.
 | `RequestInputMustUseRequestJsonRule` | JSON read from a request is decoded only by `RequestJson`, under the limits of a request body, wherever the value is handed |
 | `TaskKeyMustNotBeSpelledRule` | No issued task key in a string in `src/` or `bin/` outside its `#[Task]`, system `TaskDefinition`, or media server descriptor, apart from the migration steps and the schema |
 | `ScanWorkStaysInsideItsPathsRule` | Scan code hands a media server, a media manager, a metadata provider, or the change feed only the scan's `ScanFence` or the `ScanPaths` it selected, never plain paths, and only scan code builds a fence over selected paths |
+| `CountNounMustUseFormatterRule` | No ternary in `src/` chooses a noun's singular or plural by a count of 1 outside `CountFormatter` |
 | `ConnectionInUseMustUseAuthorityRule` | No SQL in `App\` spells whether a connection is in use or can be asked outside `ConnectionInUseSql`, apart from the migration steps |
 | `ScriptTaskApiOnlyRule` | A file in a listed folder, starting with `examples/script-tasks`, names only PHP built-ins, classes marked `#[ScriptTaskApi]`, and classes in its own folder |

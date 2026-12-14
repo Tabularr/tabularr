@@ -27,7 +27,7 @@ import {requestJson} from "app/json-request";
 import {beginRecheck} from "app/recheck-button";
 import {setCalloutText} from "app/callout";
 import {APP_NAME, extractErrorMessage, isolate, pathHtml} from "app/core";
-import {countText, formatCount} from "app/count-formatter";
+import {countNoun, countText, formatCount} from "app/count-formatter";
 import {badgeHtml} from "app/badge";
 import {closeModal, normalizeConnectionFromServer, openModal, setModalMessageEl, showFolderState, wireModalBackdropClose} from "app/settings-editor-core";
 import {createComboBox, getCombobox} from "app/combobox";
@@ -215,7 +215,7 @@ function differsLine(having, total, one, many, after) {
         return "";
     }
     return "Differs by path: " + formatCount(having) + " of the " + formatCount(total) + " selected paths "
-        + (having === 1 ? one : many) + ". " + after;
+        + countNoun(having, one, many) + ". " + after;
 }
 
 /**

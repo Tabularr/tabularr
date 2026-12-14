@@ -7,7 +7,7 @@
 
 import {parsePayload} from "app/json-payload";
 import {requestJson} from "app/json-request";
-import {countText, formatCount} from "app/count-formatter";
+import {countNoun, countText, formatCount} from "app/count-formatter";
 import {joinedList} from "app/list-words";
 import {confirmAsk} from "app/confirm";
 import {confirmLines} from "app/confirm-lines";
@@ -638,7 +638,7 @@ function orphanPurgeBreakdown(preview) {
     if (preview.orphaned > 0) {
         lines.push(formatCount(preview.orphaned) + " file records outside every library, live and deleted.");
     }
-    const onThem = preview.misfiled_titles === 1 ? " on the misfiled title" : " on the misfiled titles";
+    const onThem = " on the misfiled " + countNoun(preview.misfiled_titles, "title", "titles");
     const libraryFiles = preview.misfiled_library_files;
     if (libraryFiles > 0) {
         const one = libraryFiles === 1;

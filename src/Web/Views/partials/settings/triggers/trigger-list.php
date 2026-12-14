@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Tasks\Triggers\Trigger;
 use App\Tasks\Triggers\TriggerReceipt;
 use App\Web\Config\Icon;
@@ -65,7 +66,7 @@ $presetLine = static function (string ...$names): string {
         return 'Task Defaults';
     }
 
-    return (count($names) === 1 ? 'Preset: ' : 'Presets: ') . implode(', ', $names);
+    return CountFormatter::noun(count($names), 'Preset: ', 'Presets: ') . implode(', ', $names);
 };
 ?>
 <?php if ($error !== ''): ?>

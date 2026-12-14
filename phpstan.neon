@@ -1636,3 +1636,10 @@ services:
         class: Tests\PHPStan\Rules\ConnectionInUseMustUseAuthorityRule
         tags:
             - phpstan.rules.rule
+
+    -
+        # No noun chosen by a count outside CountFormatter in src/, whether the two forms are
+        # literals or the caller's. See CODING_STANDARDS.md "Displaying counts".
+        class: Tests\PHPStan\Rules\CountNounMustUseFormatterRule
+        tags:
+            - phpstan.rules.rule

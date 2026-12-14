@@ -16,7 +16,7 @@ import {guardField, installFillGuard} from "app/fill-guard";
 import {requestJson} from "app/json-request";
 import {setCalloutText} from "app/callout";
 import {extractErrorMessage, isolate, pathHtml, setParts} from "app/core";
-import {countText, formatCount} from "app/count-formatter";
+import {countNoun, countText, formatCount} from "app/count-formatter";
 import {joinedList} from "app/list-words";
 import {closeModal, openModal, setModalMessageEl as setModalMessage, settleModalFormRequest, showFolderState, wireModalBackdropClose} from "app/settings-editor-core";
 import {createComboBox, getCombobox} from "app/combobox";
@@ -1630,7 +1630,7 @@ function renderDiscoveryNote(discovery, name) {
             note.replaceChildren(
                 document.createTextNode(name + " reports " + folders
                     + ", and Tabularr already reads " + (total === 1 ? "it" : "them")
-                    + " under the same name" + (total === 1 ? "" : "s") + ". "),
+                    + " under the same " + countNoun(total, "name", "names") + ". "),
             );
             const conclusion = document.createElement("strong");
             conclusion.textContent = "No mapping is needed.";

@@ -11,18 +11,100 @@ function jsFiles(directory) {
     });
 }
 
-/** @param {object} node @returns {string} */
-function phrase(node) {
-    if (typeof node.value === 'string') {
-        return node.value.replace(/^1 /, '');
+/**
+ * The literal text of a branch, with a NUL where the code computes a part, or null when the
+ * branch holds no literal.
+ *
+ * @param {object} node
+ * @returns {string|null}
+ */
+function literalText(node) {
+    if (node.type === 'Literal' && typeof node.value === 'string') {
+        return node.value;
     }
-    if (node.type === 'TemplateLiteral' && node.expressions.length === 1 && node.quasis[0].value.cooked === '') {
-        return node.quasis[1].value.cooked.trimStart();
+    if (node.type === 'TemplateLiteral') {
+        const text = node.quasis.map((quasi) => quasi.value.cooked).join('\0');
+        return text.replaceAll('\0', '') === '' ? null : text;
     }
-    if (node.type === 'BinaryExpression' && node.operator === '+' && typeof node.right.value === 'string') {
-        return node.right.value.trimStart();
+    if (node.type === 'BinaryExpression' && node.operator === '+') {
+        const text = (literalText(node.left) ?? '\0') + (literalText(node.right) ?? '\0');
+        return text.replaceAll('\0', '') === '' ? null : text;
     }
-    return '\0';
+    return null;
+}
+
+/** Plurals the s rule does not make, singular first. */
+const IRREGULAR = {child: 'children', person: 'people', index: 'indexes', match: 'matches'};
+
+/**
+ * The singular and the plural a choice holds after their common start and end are cut, as
+ * `CountNounMustUseFormatterRule` cuts them in PHP, or null when they are no noun's two forms.
+ *
+ * @param {string} singular
+ * @param {string} plural
+ * @returns {string|null}
+ */
+function pluralPair(singular, plural) {
+    const one = singular.replace(/^1(?= )/, '\0');
+    let prefix = 0;
+    while (prefix < Math.min(one.length, plural.length) && one[prefix] === plural[prefix]) {
+        prefix++;
+    }
+    while (prefix > 0 && /[A-Za-z]/.test(one[prefix - 1])) {
+        prefix--;
+    }
+    let suffix = 0;
+    while (suffix < one.length - prefix && suffix < plural.length - prefix
+        && one[one.length - 1 - suffix] === plural[plural.length - 1 - suffix]) {
+        suffix++;
+    }
+    while (suffix > 0 && /[A-Za-z]/.test(one[one.length - suffix])) {
+        suffix--;
+    }
+    const a = one.slice(prefix, one.length - suffix).toLowerCase();
+    const b = plural.slice(prefix, plural.length - suffix).toLowerCase();
+    const isPair = (a === '' && b === 's') || (a === 'y' && b === 'ies')
+        || (/^[a-z]+$/.test(a) && (b === a + 's' || b === a + 'es'
+            || (a.endsWith('y') && b === a.slice(0, -1) + 'ies') || IRREGULAR[a] === b));
+    return isPair ? a + '|' + b : null;
+}
+
+/**
+ * Which branch of a comparison with 1 holds the singular, or null when the test is no such
+ * comparison or compares a call such as `match()` that answers 1 as a flag.
+ *
+ * @param {object} test
+ * @returns {'one-first'|'many-first'|null}
+ */
+function branchOrder(test) {
+    if (test.type !== 'BinaryExpression') {
+        return null;
+    }
+    const oneOnRight = test.right.type === 'Literal' && test.right.value === 1;
+    const oneOnLeft = test.left.type === 'Literal' && test.left.value === 1;
+    if (!oneOnRight && !oneOnLeft) {
+        return null;
+    }
+    switch (test.operator) {
+        case '===': case '==': return 'one-first';
+        case '!==': case '!=': return 'many-first';
+        case '>': return oneOnRight ? 'many-first' : 'one-first';
+        case '<=': return oneOnRight ? 'one-first' : 'many-first';
+        default: return null;
+    }
+}
+
+/**
+ * Whether a branch is a form the caller gives, a name that says it is the form for one or for
+ * many, such as `one`, `plural`, or `options.itemSingular`.
+ *
+ * @param {object} node
+ * @returns {boolean}
+ */
+function isCallerForm(node) {
+    const name = node.type === 'Identifier' ? node.name
+        : node.type === 'MemberExpression' && !node.computed ? node.property.name : null;
+    return typeof name === 'string' && /^(?:one|many|singular|plural|nouns?)$|Singular$|Plural$/i.test(name);
 }
 
 /**
@@ -42,14 +124,16 @@ function countChoices(source) {
             && (node.callee.property.name === 'toLocaleString' || node.callee.property.value === 'toLocaleString')) {
             findings.push('toLocaleString');
         }
-        if (node.type === 'ConditionalExpression' && node.test.type === 'BinaryExpression'
-            && node.test.operator === '===' && node.test.right.value === 1) {
-            const one = phrase(node.consequent);
-            const many = phrase(node.alternate);
-            if (many === one + 's' || many === one + 'es'
-                || one.endsWith('y') && many === one.slice(0, -1) + 'ies'
-                || one === 'y' && many === 'ies') {
-                findings.push(one + '|' + many);
+        const order = node.type === 'ConditionalExpression' ? branchOrder(node.test) : null;
+        if (order !== null) {
+            const [one, many] = order === 'one-first' ? [node.consequent, node.alternate] : [node.alternate, node.consequent];
+            const singular = literalText(one);
+            const plural = literalText(many);
+            const pair = singular !== null && plural !== null ? pluralPair(singular, plural) : null;
+            if (pair !== null) {
+                findings.push(pair);
+            } else if (isCallerForm(one) && isCallerForm(many)) {
+                findings.push('one|many');
             }
         }
         for (const [key, value] of Object.entries(node)) {
@@ -67,11 +151,9 @@ function countChoices(source) {
     return findings;
 }
 
-// Noun-only labels keep their separate count or domain vocabulary.
-const NOUN_ONLY = {
-    'settings-connections.js:|s': 'The sentence selects name or names without displaying a count.',
-    'settings-database.js: on the misfiled title| on the misfiled titles': 'The sentence names the titles without displaying their count.',
-};
+// The formatter makes the choice the guard looks for, so it is the one file the guard passes over.
+const AUTHORITY = 'count-formatter.js';
+
 
 describe('display count ownership', () => {
     it('finds a count noun choice and locale-dependent number formatting', () => {
@@ -87,6 +169,12 @@ describe('display count ownership', () => {
         expect(countChoices('n === 1 ? "is" : "are"')).toEqual([]);
         expect(countChoices('n === 1 ? "it finishes" : "they finish"')).toEqual([]);
         expect(countChoices('n === 1 ? 1 : 0')).toEqual([]);
+        expect(countChoices('n !== 1 ? "files" : "file"')).toEqual(['file|files']);
+        expect(countChoices('1 === n ? "match" : "matches"')).toEqual(['match|matches']);
+        expect(countChoices('n > 1 ? "Countries" : "Country"')).toEqual(['country|countries']);
+        expect(countChoices('n === 1 ? "The subtitle file " : "The subtitle files "')).toEqual(['file|files']);
+        expect(countChoices('n === 1 ? one : many')).toEqual(['one|many']);
+        expect(countChoices('n === 1 ? path : label')).toEqual([]);
     });
 
     it('keeps counts in count-formatter', () => {
@@ -94,18 +182,15 @@ describe('display count ownership', () => {
         const files = jsFiles(root);
         expect(files.length).toBeGreaterThan(200);
         const findings = [];
-        const allowed = {};
         for (const path of files) {
+            const file = relative(root, path).replaceAll('\\', '/');
+            if (file === AUTHORITY) {
+                continue;
+            }
             for (const choice of countChoices(readFileSync(path, 'utf8'))) {
-                const key = relative(root, path).replaceAll('\\', '/') + ':' + choice;
-                if (Object.hasOwn(NOUN_ONLY, key)) {
-                    allowed[key] = (allowed[key] || 0) + 1;
-                } else {
-                    findings.push(key);
-                }
+                findings.push(file + ':' + choice);
             }
         }
         expect(findings).toEqual([]);
-        expect(allowed).toEqual(Object.fromEntries(Object.keys(NOUN_ONLY).map((key) => [key, 1])));
     });
 });

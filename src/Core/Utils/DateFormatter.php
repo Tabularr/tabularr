@@ -426,13 +426,14 @@ class DateFormatter
         $abs = abs($diff);
         $future = $diff < 0;
 
+        $ago = $future ? '' : ' ago';
         $str = match (true) {
             $abs < 60 => 'now',
-            $abs < 3600 => (int) round($abs / 60) . ' minute' . ((int) round($abs / 60) !== 1 ? 's' : '') . ($future ? '' : ' ago'),
-            $abs < 86400 => (int) round($abs / 3600) . ' hour' . ((int) round($abs / 3600) !== 1 ? 's' : '') . ($future ? '' : ' ago'),
-            $abs < 2592000 => (int) round($abs / 86400) . ' day' . ((int) round($abs / 86400) !== 1 ? 's' : '') . ($future ? '' : ' ago'),
-            $abs < 31536000 => (int) round($abs / 2592000) . ' month' . ((int) round($abs / 2592000) !== 1 ? 's' : '') . ($future ? '' : ' ago'),
-            default => (int) round($abs / 31536000) . ' year' . ((int) round($abs / 31536000) !== 1 ? 's' : '') . ($future ? '' : ' ago'),
+            $abs < 3600 => CountFormatter::withNoun((int) round($abs / 60), 'minute', 'minutes') . $ago,
+            $abs < 86400 => CountFormatter::withNoun((int) round($abs / 3600), 'hour', 'hours') . $ago,
+            $abs < 2592000 => CountFormatter::withNoun((int) round($abs / 86400), 'day', 'days') . $ago,
+            $abs < 31536000 => CountFormatter::withNoun((int) round($abs / 2592000), 'month', 'months') . $ago,
+            default => CountFormatter::withNoun((int) round($abs / 31536000), 'year', 'years') . $ago,
         };
 
         if ($abs < 60) {

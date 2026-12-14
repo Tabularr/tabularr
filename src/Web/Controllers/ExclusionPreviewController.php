@@ -168,7 +168,7 @@ final class ExclusionPreviewController
                         : 'leave every title they look at undecided until you change the extensions in their sentences')
                         . ' on the Title Tags page in Settings.'
                     : self::rulesWords($names, '@' . $group) . ' ' . (count($names) === 1 ? 'no longer looks' : 'no longer look')
-                        . ' at files with the ' . (count($dropped) === 1 ? 'extension ' : 'extensions ') . self::listed($dropped) . '.',
+                        . ' at files with the ' . CountFormatter::noun(count($dropped), 'extension ', 'extensions ') . self::listed($dropped) . '.',
                 'lead'     => $deleted ? 'Without the group' : $lead,
             ];
         }

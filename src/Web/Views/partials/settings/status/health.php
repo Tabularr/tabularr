@@ -95,16 +95,15 @@ $reminderCount = count(array_filter($issues, static fn(HealthIssue $issue): bool
 $notCheckedCount = count(array_filter($issues, static fn(HealthIssue $issue): bool => $issue->severity === HealthSeverity::NotChecked));
 $issueCount = count($issues) - $reminderCount - $notCheckedCount;
 $healthDescription = match (true) {
-    $issueCount === 0 && $notCheckedCount > 0 => ($notCheckedCount === 1 ? '1 thing could not be checked.' : CountFormatter::format($notCheckedCount) . ' things could not be checked.'),
+    $issueCount === 0 && $notCheckedCount > 0 => CountFormatter::withNoun($notCheckedCount, 'thing', 'things') . ' could not be checked.',
     $issueCount === 0 => 'Nothing needs attention.',
-    $issueCount === 1 => '1 item needs attention' . ($reminderCount === 0 ? '.' : ','),
-    default => $issueCount . ' items need attention' . ($reminderCount === 0 ? '.' : ','),
+    default => CountFormatter::withNoun($issueCount, 'item needs', 'items need') . ' attention' . ($reminderCount === 0 ? '.' : ','),
 } . match (true) {
     $reminderCount === 0 => '',
-    $issueCount === 0 => ' ' . ($reminderCount === 1 ? '1 reminder is' : $reminderCount . ' reminders are') . ' listed below.',
-    default => ' and ' . ($reminderCount === 1 ? '1 reminder is' : $reminderCount . ' reminders are') . ' listed below.',
+    $issueCount === 0 => ' ' . CountFormatter::withNoun($reminderCount, 'reminder is', 'reminders are') . ' listed below.',
+    default => ' and ' . CountFormatter::withNoun($reminderCount, 'reminder is', 'reminders are') . ' listed below.',
 } . ($issueCount > 0 && $notCheckedCount > 0
-    ? ' ' . ($notCheckedCount === 1 ? '1 thing could not be checked.' : CountFormatter::format($notCheckedCount) . ' things could not be checked.')
+    ? ' ' . CountFormatter::withNoun($notCheckedCount, 'thing', 'things') . ' could not be checked.'
     : ''
 ) . ($dismissedCount === 0 ? '' : ' ' . ($dismissedCount === 1 ? '1 item you dismissed is hidden.' : CountFormatter::format($dismissedCount) . ' items you dismissed are hidden.'));
 require __DIR__ . '/_sections.php';

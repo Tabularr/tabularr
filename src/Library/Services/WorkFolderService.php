@@ -16,6 +16,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\TaskTargetRefusalList;
@@ -328,8 +329,8 @@ class WorkFolderService
             }
         }
         if ($held !== []) {
-            return 'A task cannot run on ' . $folder . ', because it holds the work folder'
-                . (count($held) === 1 ? ' ' : 's ') . implode(', ', $held) . '. Remove '
+            return 'A task cannot run on ' . $folder . ', because it holds the '
+                . CountFormatter::noun(count($held), 'work folder', 'work folders') . ' ' . implode(', ', $held) . '. Remove '
                 . (count($held) === 1 ? 'it' : 'them') . ' first.';
         }
 

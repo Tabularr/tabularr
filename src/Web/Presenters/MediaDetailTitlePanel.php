@@ -61,7 +61,7 @@ final readonly class MediaDetailTitlePanel
             ['label' => 'Runtime', 'value' => self::duration($summary->runtime)],
             ['label' => 'Certification', 'value' => $summary->certification],
             ['label' => 'Original Language', 'value' => $languages->displayName($summary->originalLanguage)],
-            ['label' => count($summary->countries) > 1 ? 'Countries' : 'Country', 'value' => implode(', ', array_map(static fn(string $code): string => new CountryCatalog()->name($code) ?? $code, $summary->countries))],
+            ['label' => CountFormatter::noun(max(1, count($summary->countries)), 'Country', 'Countries'), 'value' => implode(', ', array_map(static fn(string $code): string => new CountryCatalog()->name($code) ?? $code, $summary->countries))],
             ['label' => 'Collection', 'value' => $summary->collection],
         ]);
         $library = self::rows([

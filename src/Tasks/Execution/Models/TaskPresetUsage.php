@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 
 /**
@@ -53,7 +54,7 @@ final readonly class TaskPresetUsage
                 continue;
             }
             $quoted = array_map(static fn(string $name): string => '"' . $name . '"', $names);
-            $phrases[] = 'the ' . (count($quoted) === 1 ? $singular : $plural) . ' ' . ListWords::joined($quoted);
+            $phrases[] = 'the ' . CountFormatter::noun(count($quoted), $singular, $plural) . ' ' . ListWords::joined($quoted);
         }
 
         return $phrases;

@@ -18,6 +18,7 @@ import {modalCloseHtml, modalHelpHtml, modalTitleHtml} from "app/modal-chrome";
 import {setActionsStatus} from "app/task-picker";
 import {toast} from "app/toast";
 import {createComboBox} from "app/combobox";
+import {countNoun} from "app/count-formatter";
 import {ensurePlayerRuntime} from "app/player-runtime";
 import {mountVideoPlayer, playbackTokenParam} from "app/player-mount";
 import {graphicsAccelerationNote} from "app/graphics-acceleration";
@@ -457,7 +458,7 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
         ? (() => {
             const codecList = [...new Set(transcodedTracks.map((/** @type {*} */ t) => t.display_format || t.format).filter(Boolean))];
             const codecStr = codecList.length > 0 ? codecList.join(", ") : "incompatible codec";
-            return `Audio is being transcoded to AAC for browser compatibility. Original codec${codecList.length > 1 ? "s" : ""}: ${codecStr}.`;
+            return `Audio is being transcoded to AAC for browser compatibility. Original ${countNoun(Math.max(1, codecList.length), "codec", "codecs")}: ${codecStr}.`;
         })()
         : "";
     const audioTranscodeWarningHtml = hasAudioTranscode
