@@ -68,13 +68,14 @@ $presetComboData = [
         <?php include __DIR__ . '/../../partials/settings/schedules/desktop-note.php'; ?>
 
         <?php // settings-schedules.js fires schedule-list-refresh when a job starts or finishes, never on a percent tick,
-        // and the list reads itself again when a connection is saved in any tab, because a row says what its task needs.
+        // and the list reads itself again when a connection is saved in any tab, because a row says what its task needs,
+        // and each time live updates open, because a save made while they were down reached no tab.
         // The list sends its refresh and every row action, and hx-sync runs them one at a time
         // in order, so a refresh read before a change never lands after the change's answer.?>
         <div id="schedules-list"
              class="settings-schedules-list" data-schedule-list="user" data-live-morph
              hx-get="/settings/schedules/list"
-             hx-target="this" hx-disinherit="hx-target" hx-trigger="schedule-list-refresh, connections-changed from:body"
+             hx-target="this" hx-disinherit="hx-target" hx-trigger="schedule-list-refresh, connections-changed from:body, live-updates-opened from:body"
              hx-swap="innerHTML"
              hx-sync="this:queue all">
             <?= $listHtml ?>
