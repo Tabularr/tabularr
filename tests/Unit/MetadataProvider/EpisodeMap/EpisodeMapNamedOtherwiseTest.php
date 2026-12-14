@@ -78,6 +78,9 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
      */
     public function testAFileSonarrHasOnAnotherEpisodeThanItsNameNumbersCounts(): void
     {
+        // Each Sonarr row keeps Sonarr's season and episode numbers, as the sync writes them.
+        $this->exec('UPDATE mediamanager_entries SET volume_number = (SELECT mv.number FROM media_entries me JOIN media_volumes mv ON mv.id = me.media_volume_id WHERE me.id = mediamanager_entries.media_entry_id),
+                                                    entry_number = (SELECT me.number FROM media_entries me WHERE me.id = mediamanager_entries.media_entry_id)');
         $this->named(102, 'Some Show - S01E02 - Two.mkv');
         $this->exec("UPDATE mediamanager_files SET remote_file_id = '5102' WHERE media_file_id = 102");
         self::assertSame([], $this->files(), 'The title agrees, and no Sonarr row names the record yet.');
@@ -87,6 +90,14 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
 
         $this->exec('UPDATE mediamanager_entries SET remote_file_id = 5102 WHERE media_entry_id = 1020');
         self::assertSame([], $this->files(), 'A file Sonarr has on the episode its name numbers too, as a file of two episodes, is named rightly.');
+
+        // Rename in Sonarr gives the file the name of Sonarr's episode, and the scan keeps its media item on the
+        // episode of its old name, so the numbers in the new name are what agree with Sonarr (lab guest 1243).
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = NULL WHERE media_entry_id = 1020');
+        $numbers = $this->main->getDb()->querySingle('SELECT mv.number || \'x\' || me.number FROM media_entries me JOIN media_volumes mv ON mv.id = me.media_volume_id WHERE me.id = 2010');
+        [$season, $episode] = array_map(intval(...), explode('x', (string) $numbers));
+        $this->named(102, sprintf('Some Show - S%02dE%02d - Two.mkv', $season, $episode));
+        self::assertSame([], $this->files(), 'The name now numbers the episode Sonarr has the file on.');
     }
 
     /** A file Sonarr does not manage keeps its own name as its evidence, and a file no longer on disk is none. */

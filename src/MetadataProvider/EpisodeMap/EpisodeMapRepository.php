@@ -348,7 +348,8 @@ class EpisodeMapRepository
      * title: each live file Sonarr manages whose file name gives another episode title than Sonarr's
      * title of the episode Sonarr has the file on, as {@see FileNamedOtherwise::ofRows()} compares
      * them, and each whose name numbers another episode than the one whose Sonarr row names the file's
-     * record. It reads the names alone, whatever the file's matches say, because Sonarr's placement is
+     * record, by the season and episode numbers in the name, because a rename keeps a file's media item
+     * on the episode of its old name. It reads the names alone, whatever the file's matches say, because Sonarr's placement is
      * the check and a name that disagrees with it is out of date. A file Sonarr does not manage keeps
      * its own name as its evidence, so it is none of them.
      *
@@ -382,7 +383,7 @@ class EpisodeMapRepository
             }
             array_push($rows, ...$read->getValue());
             $named = $this->runner->fetchAll(
-                'SELECT mme.connection_id, mme.remote_file_id, mme.media_entry_id
+                'SELECT mme.connection_id, mme.remote_file_id, mme.volume_number, mme.entry_number
                    FROM media_entries me
                   CROSS JOIN mediamanager_entries mme ON mme.media_entry_id = me.id
                   WHERE ' . $titles->sql . ' AND mme.remote_file_id IS NOT NULL',
@@ -394,7 +395,7 @@ class EpisodeMapRepository
                 return $named;
             }
             foreach ($named->getValue() as $row) {
-                $records[RowCast::int($row['connection_id'] ?? null) . ':' . RowCast::string($row['remote_file_id'] ?? null)][] = RowCast::int($row['media_entry_id'] ?? null);
+                $records[RowCast::int($row['connection_id'] ?? null) . ':' . RowCast::string($row['remote_file_id'] ?? null)][] = RowCast::int($row['volume_number'] ?? null) . ':' . RowCast::int($row['entry_number'] ?? null);
             }
         }
 

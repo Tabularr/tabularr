@@ -25,15 +25,15 @@ final readonly class FileNamedOtherwise
     /**
      * The files among `$rows` whose names disagree with Sonarr's titles, by title. Each row is one
      * episode of one live file Sonarr manages, in the order the file holds its episodes:
-     * `media_title_id`, `entry_id`, the episode its file name numbers, `media_file_id`, `file_path`,
-     * `filename`, `sonarr_title`, Sonarr's title of that episode, and `record`, the connection and the
-     * id of the file's Sonarr record. A file of several episodes is compared with Sonarr's titles of all
-     * of them. A file whose record `$records` names on episodes none of which its name numbers is one
-     * too, whatever its title.
+     * `media_title_id`, `media_file_id`, `file_path`, `filename`, `sonarr_title`, Sonarr's title of
+     * that episode, and `record`, the connection and the id of the file's Sonarr record. A file of
+     * several episodes is compared with Sonarr's titles of all of them. A file whose record `$records`
+     * names on episodes none of which the season and episode numbers in its name, such as S01E02,
+     * name is one too, whatever its title. A name with no such numbers is judged by its title alone.
      *
      * @param list<array<string, mixed>> $rows
-     * @param array<string, list<int>> $records The episodes whose Sonarr rows name each record, by
-     *                                          `<connection id>:<record id>`.
+     * @param array<string, list<string>> $records The episodes whose Sonarr rows name each record, as
+     *                                             `<season>:<episode>`, by `<connection id>:<record id>`.
      * @return array<int, list<self>>
      */
     public static function ofRows(array $rows, array $records = []): array
@@ -48,7 +48,8 @@ final readonly class FileNamedOtherwise
             $fileName = RowCast::string($first['filename'] ?? null);
             $titles = array_map(static fn(array $episode): string => RowCast::string($episode['sonarr_title'] ?? null), $episodes);
             $placed = $records[RowCast::string($first['record'] ?? null)] ?? [];
-            $elsewhere = $placed !== [] && array_intersect($placed, array_map(static fn(array $episode): int => RowCast::int($episode['entry_id'] ?? null), $episodes)) === [];
+            $named = self::numbersIn($fileName);
+            $elsewhere = $placed !== [] && $named !== [] && array_intersect($placed, $named) === [];
             if (!$elsewhere && !EpisodeTitleAgreement::differs(EpisodeMatchRun::titleText($fileName), $titles)) {
                 continue;
             }
@@ -57,5 +58,21 @@ final readonly class FileNamedOtherwise
         }
 
         return $files;
+    }
+
+    /**
+     * The episodes the season and episode numbers in a file name give, as `<season>:<episode>`, such as
+     * `1:2` and `1:3` of S01E02E03 or S01E02-E03, [] where the name holds none.
+     *
+     * @return list<string>
+     */
+    private static function numbersIn(string $fileName): array
+    {
+        if (preg_match('/\bS(\d{1,4})((?:[ ._-]?E\d{1,4})+)/i', $fileName, $found) !== 1) {
+            return [];
+        }
+        preg_match_all('/E(\d{1,4})/i', $found[2], $episodes);
+
+        return array_map(static fn(string $episode): string => (int) $found[1] . ':' . (int) $episode, $episodes[1]);
     }
 }
