@@ -38,6 +38,8 @@ use Tests\Support\Logging\SpyLogger;
 #[AllowMockObjectsWithoutExpectations]
 final class BackgroundRunnerTest extends TestCase
 {
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
+
     private ProcessLeaseRepository&Stub $leases;
     private BackgroundLauncher&MockObject $launcher;
     private SpyLogger $logger;
@@ -431,7 +433,7 @@ final class BackgroundRunnerTest extends TestCase
      */
     public function testARunnerThatHoldsTheLeaseRecordsItsStartForTheStartupWait(): void
     {
-        $path = sys_get_temp_dir() . '/runner-start-' . bin2hex(random_bytes(5)) . '.json';
+        $path = $this->createTemporaryDirectory('runner-start') . '/' . \App\Core\Background\RunnerStartupWait::FILE_NAME;
         $now = 1_800_000_000;
         $wait = new \App\Core\Background\RunnerStartupWait($path, 'launch-a', static fn(): int => $now);
         $this->leases->method('claim')->willReturn(Result::successWithBool(true));
@@ -444,13 +446,9 @@ final class BackgroundRunnerTest extends TestCase
             $askedDuringTheFirstPass ??= $wait->secondsLeft();
         });
 
-        try {
-            self::assertSame(0, $this->makeRunner([$probe, $recycle], startupWait: $wait)->run());
-            self::assertSame(\App\Config\SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS, $askedDuringTheFirstPass);
-            self::assertSame($now, (new \App\Core\Background\RunnerStartupWait($path, 'launch-a', static fn(): int => $now + 60))->begin(), 'The start is on file for the successor.');
-        } finally {
-            @unlink($path);
-        }
+        self::assertSame(0, $this->makeRunner([$probe, $recycle], startupWait: $wait)->run());
+        self::assertSame(\App\Config\SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS, $askedDuringTheFirstPass);
+        self::assertSame($now, (new \App\Core\Background\RunnerStartupWait($path, 'launch-a', static fn(): int => $now + 60))->begin(), 'The start is on file for the successor.');
     }
 
     /**

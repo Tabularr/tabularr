@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Background;
 use App\Config\SettingsRegistry;
 use App\Core\Background\RunnerStartupWait;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * The startup wait counts from the background runner's first start in a launch of the server, and
@@ -15,19 +16,15 @@ use PHPUnit\Framework\TestCase;
  */
 final class RunnerStartupWaitTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private string $path;
 
     private int $now = 1_800_000_000;
 
     protected function setUp(): void
     {
-        $this->path = sys_get_temp_dir() . '/runner-start-' . bin2hex(random_bytes(5)) . '/' . RunnerStartupWait::FILE_NAME;
-    }
-
-    protected function tearDown(): void
-    {
-        @unlink($this->path);
-        @rmdir(dirname($this->path));
+        $this->path = $this->createTemporaryDirectory('runner-start') . '/runtime/' . RunnerStartupWait::FILE_NAME;
     }
 
     public function testTheWaitCountsFromTheRunnersFirstStart(): void
@@ -93,7 +90,7 @@ final class RunnerStartupWaitTest extends TestCase
     /** A file that cannot be read as a start, such as one cut short, begins the wait now. */
     public function testAFileThatHoldsNoStartBeginsTheWaitNow(): void
     {
-        @mkdir(dirname($this->path), 0775, true);
+        mkdir(dirname($this->path), 0775, true);
         file_put_contents($this->path, '{"launch":"launch-a","started_at":');
 
         self::assertSame($this->now, $this->wait('launch-a')->begin());

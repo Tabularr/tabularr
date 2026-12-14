@@ -9,8 +9,8 @@ use App\Core\Models\Result;
 use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Jobs\TaskQueueRepository;
-use PHPUnit\Framework\Attributes\After;
 use PHPUnit\Framework\MockObject\Stub;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Builds the {@see AfterStartupLauncher} a duty of the background runner launches through, over a
@@ -23,6 +23,8 @@ use PHPUnit\Framework\MockObject\Stub;
  */
 trait HoldsRunsForTheStartupWait
 {
+    use CreatesTemporaryDirectories;
+
     /** How many seconds before now the runner first started. */
     private int $sinceRunnerStart = 3600;
 
@@ -37,7 +39,7 @@ trait HoldsRunsForTheStartupWait
     private function afterStartupLauncher(TaskHandler $handler, ?TaskQueueRepository $queue = null): AfterStartupLauncher
     {
         if ($this->runnerStartFile === null) {
-            $this->runnerStartFile = sys_get_temp_dir() . '/runner-start-' . bin2hex(random_bytes(6)) . '.json';
+            $this->runnerStartFile = $this->createTemporaryDirectory('runner-start') . '/' . RunnerStartupWait::FILE_NAME;
             file_put_contents($this->runnerStartFile, json_encode(['launch' => 'test-launch', 'started_at' => self::RUNNER_FIRST_START]));
         }
         $wait = new RunnerStartupWait($this->runnerStartFile, 'test-launch', fn(): int => self::RUNNER_FIRST_START + $this->sinceRunnerStart);
@@ -67,14 +69,5 @@ trait HoldsRunsForTheStartupWait
 
             return $record($input);
         });
-    }
-
-    #[After]
-    protected function forgetRunnerStart(): void
-    {
-        if ($this->runnerStartFile !== null) {
-            @unlink($this->runnerStartFile);
-            $this->runnerStartFile = null;
-        }
     }
 }
