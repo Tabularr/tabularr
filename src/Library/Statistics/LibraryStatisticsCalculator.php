@@ -36,6 +36,7 @@ use App\MediaManager\MediaManagerWinningRow;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerWinningRow;
 use App\MediaTable\Fields\FieldValueNames;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 
 /**
  * Every aggregation query behind the library statistics payload: core counts,
@@ -474,7 +475,7 @@ final class LibraryStatisticsCalculator
         }
 
         $groupedColumns = ['mt.id IS NOT NULL', 'mt.kind', 'mtd.status', 'mtd.certification',
-            'mtd.original_language', 'mt.release_year', 'mtd.studio', 'mtd.genres_json',
+            'mtd.original_language', ShownTitleIdentity::titleYearSql(), 'mtd.studio', 'mtd.genres_json',
             'media_manager_linked', ...array_map(
                 static fn(MediaServerService $s): string => $s->value . '_linked',
                 MediaServerService::cases(),
@@ -488,7 +489,7 @@ final class LibraryStatisticsCalculator
                 )
                 SELECT /* bulk-read-allow: one row per distinct combination of the grouped title columns */ MIN(mt.id) AS media_title_id, mt.id IS NOT NULL AS has_title,
                        mt.kind, mtd.status, mtd.certification, mtd.original_language,
-                       mt.release_year, mtd.studio, mtd.genres_json,
+                       " . ShownTitleIdentity::titleYearSql() . " AS release_year, mtd.studio, mtd.genres_json,
                        EXISTS (
                            SELECT 1 FROM mediamanager_titles st
                            WHERE st.media_title_id = mt.id AND COALESCE(CAST(st.remote_id AS INTEGER), 0) > 0
@@ -776,7 +777,7 @@ final class LibraryStatisticsCalculator
     private function computeTitleBreakdown(string $column, string $libCond, array $params): array
     {
         $rows = $this->queryTitleBreakdown($column, $libCond, $params, SettingsRegistry::LIBRARY_STATS_BREAKDOWN_MAX_ROWS);
-        $quotedColumn = SqlIdentifier::quote(self::titleColumnAlias($column) . '.' . $column);
+        $quotedColumn = self::titleColumnSql($column);
         /* sql-identifier: the column is one of queryTitleBreakdown()'s allowed names, quoted above */
         $uniqueValues = $this->queryScalar(
             "SELECT COUNT(DISTINCT {$quotedColumn})
@@ -1095,6 +1096,15 @@ final class LibraryStatisticsCalculator
     }
 
     /**
+     * The SQL of one title column a breakdown counts, quoted. The year is the one a person sees,
+     * which reads the provider's year where the title has none of its own.
+     */
+    private static function titleColumnSql(string $column): string
+    {
+        return $column === 'release_year' ? ShownTitleIdentity::titleYearSql() : (string) SqlIdentifier::quote(self::titleColumnAlias($column) . '.' . $column);
+    }
+
+    /**
      * @param array<string, mixed> $params
      * @return list<array{label: string, value: string, count: int}>
      */
@@ -1105,7 +1115,7 @@ final class LibraryStatisticsCalculator
             return [];
         }
 
-        $quotedColumn = SqlIdentifier::quote(self::titleColumnAlias($column) . '.' . $column);
+        $quotedColumn = self::titleColumnSql($column);
         $sql = "SELECT CAST({$quotedColumn} AS TEXT) AS val, COUNT(DISTINCT mt.id) AS cnt
                 FROM media_titles mt
                 LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id

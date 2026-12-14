@@ -60,6 +60,8 @@ final class GeneralSearchRepositoryTest extends TestCase
             'CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT, musicbrainz_artist_id TEXT)',
             'CREATE TABLE media_title_people (media_title_id INTEGER, person_id INTEGER, role_kind TEXT, provider_connection_id INTEGER, server_connection_id INTEGER)',
             'CREATE TABLE connections (id INTEGER PRIMARY KEY, type TEXT, enabled INTEGER NOT NULL DEFAULT 1, deleted_at TEXT)',
+            // The year a person sees and a search by ID read a title's provider rows.
+            'CREATE TABLE metadataprovider_titles (id INTEGER PRIMARY KEY, media_title_id INTEGER, connection_id INTEGER, service TEXT, year INTEGER, tmdb_id INTEGER, tvdb_id INTEGER, imdb_id TEXT)',
             // The rule that picks a title's main provider reads the source order and a title's chosen first source.
             'CREATE TABLE app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)',
             'CREATE TABLE media_title_metadata_choices (media_title_id INTEGER PRIMARY KEY, first_source TEXT)',

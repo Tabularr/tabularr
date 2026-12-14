@@ -187,6 +187,16 @@ All notable changes to this project are documented here. The format follows
   subtitles only, so it now says the cleaner was not run on the SSA subtitle, and a row that names
   a format the cleaner does not take names the subtitle's own format rather than WebVTT.
 
+- **Library — A title TMDB or TheTVDB matched by its name shows the year they give it.** With only
+  TMDB and TheTVDB connected, a series or a movie whose folder names no year showed a dash in the
+  Year column of the Media page while its title page showed the year, and the Release Year chart, a
+  filter on the year, and the list of years a filter offers left it out. The Year column with its
+  filters and sorting, the Posters view, the title page, Explore Library, both searches, the tag
+  editor, the New Subtitles page, and the watch history now show the provider's year for such a
+  title, and a search for its TMDB, TheTVDB, or IMDb ID finds it. The year and the IDs are not
+  saved to the title until you confirm the match, so Bulk Rename, Rename Episodes, `.plexmatch`
+  files, NFO files, and what Tabularr sends to your apps keep using only a year from a confirmed
+  match, an app, or the folder name.
 - **UI — Posters show on every page when TMDB or TheTVDB holds them.** On an install whose
   only artwork came from TMDB or TheTVDB, every poster on the Metadata Matches lists was a broken
   image, while the Posters view and the title page showed the same posters. Every page that shows

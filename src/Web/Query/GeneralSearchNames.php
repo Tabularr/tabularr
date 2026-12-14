@@ -9,6 +9,8 @@ use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Library\TitleNames\TitleNameRepository;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 
 /**
  * The statements that find the app-wide search's candidates by name, each bounded by its own LIMIT.
@@ -32,10 +34,10 @@ final class GeneralSearchNames
     public static function titlesStarting(string $prefix, int $limit): BuiltQuery
     {
         return self::range(
-            'SELECT id, title_normalized AS name, kind, release_year
-               FROM media_titles INDEXED BY idx_media_titles_search_name
-              WHERE title_normalized >= :from AND title_normalized < :to
-              ORDER BY title_normalized',
+            'SELECT mt.id AS id, mt.title_normalized AS name, mt.kind, ' . ShownTitleIdentity::titleYearSql() . ' AS release_year
+               FROM media_titles mt INDEXED BY idx_media_titles_search_name
+              WHERE mt.title_normalized >= :from AND mt.title_normalized < :to
+              ORDER BY mt.title_normalized',
             $prefix,
             $limit,
         );
@@ -143,7 +145,7 @@ final class GeneralSearchNames
      */
     public static function titleNames(array $ids): BuiltQuery
     {
-        return self::byIds('SELECT id, title_normalized AS name, kind, release_year FROM media_titles WHERE id', $ids);
+        return self::byIds('SELECT mt.id AS id, mt.title_normalized AS name, mt.kind, ' . ShownTitleIdentity::titleYearSql() . ' AS release_year FROM media_titles mt WHERE mt.id', $ids);
     }
 
     /**
@@ -195,10 +197,10 @@ final class GeneralSearchNames
     public static function titlesContaining(array $terms): BuiltQuery
     {
         return self::contains(
-            'SELECT id, title_normalized AS name, kind, release_year
-               FROM media_titles INDEXED BY idx_media_titles_search_name
+            'SELECT mt.id AS id, mt.title_normalized AS name, mt.kind, ' . ShownTitleIdentity::titleYearSql() . ' AS release_year
+               FROM media_titles mt INDEXED BY idx_media_titles_search_name
               WHERE ',
-            'title_normalized',
+            'mt.title_normalized',
             $terms,
         );
     }
@@ -245,7 +247,8 @@ final class GeneralSearchNames
     }
 
     /**
-     * The query's id operators as tests on `mt`, each an equality on an index.
+     * The query's id operators as tests on `mt`, each an equality on an index, which finds a title
+     * by its own id or its provider's, as {@see ShownTitleIdentity} reads them.
      *
      * @return list<SqlFragment>
      */
@@ -254,15 +257,15 @@ final class GeneralSearchNames
         $conditions = [];
         if ($parsed->imdbId !== null) {
             $name = $allocator->next();
-            $conditions[] = new SqlFragment("mt.imdb_id = {$name}", [$name => [$parsed->imdbId, SQLITE3_TEXT]]);
+            $conditions[] = new SqlFragment(ShownTitleIdentity::idMatchSql(ExternalIdScheme::Imdb, $name), [$name => [$parsed->imdbId, SQLITE3_TEXT]]);
         }
         if ($parsed->tvdbId !== null) {
             $name = $allocator->next();
-            $conditions[] = new SqlFragment("mt.tvdb_id = {$name}", [$name => [(int) $parsed->tvdbId, SQLITE3_INTEGER]]);
+            $conditions[] = new SqlFragment(ShownTitleIdentity::idMatchSql(ExternalIdScheme::Tvdb, $name), [$name => [(int) $parsed->tvdbId, SQLITE3_INTEGER]]);
         }
         if ($parsed->tmdbId !== null) {
             $name = $allocator->next();
-            $conditions[] = new SqlFragment("mt.tmdb_id = {$name}", [$name => [(int) $parsed->tmdbId, SQLITE3_INTEGER]]);
+            $conditions[] = new SqlFragment(ShownTitleIdentity::idMatchSql(ExternalIdScheme::Tmdb, $name), [$name => [(int) $parsed->tmdbId, SQLITE3_INTEGER]]);
         }
 
         return $conditions;
@@ -290,9 +293,9 @@ final class GeneralSearchNames
         $run = SqlFragment::placeholders($kinds, new SqlPlaceholderAllocator());
 
         return new BuiltQuery(
-            'SELECT id, title_normalized AS name, kind, release_year
-               FROM media_titles INDEXED BY idx_media_titles_search_name
-              WHERE (kind IN (' . $run->sql . ') OR kind IS NULL)' . ($year === null ? '' : ' AND (release_year = :year OR title_normalized LIKE :text)'),
+            'SELECT mt.id AS id, mt.title_normalized AS name, mt.kind, ' . ShownTitleIdentity::titleYearSql() . ' AS release_year
+               FROM media_titles mt INDEXED BY idx_media_titles_search_name
+              WHERE (mt.kind IN (' . $run->sql . ') OR mt.kind IS NULL)' . ($year === null ? '' : ' AND (' . ShownTitleIdentity::titleYearSql() . ' = :year OR mt.title_normalized LIKE :text)'),
             [...$run->bindings, ...($year === null ? [] : [':year' => [$year, SQLITE3_INTEGER], ':text' => ['%' . $year . '%', SQLITE3_TEXT]])],
         );
     }
