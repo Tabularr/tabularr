@@ -43,6 +43,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Clean Up After Media Manager Upgrades'         => null,
         'Clean Up Tabularr Data'                        => null,
         'Clear Connection Data'                         => null,
+        'Compress Update Backups'                       => Triggerable::WorksOnAFixedTarget,
         'Convert Embedded ASS to SRT'                   => Triggerable::Yes,
         'Convert Embedded VTT to SRT'                   => Triggerable::Yes,
         'Convert Subtitle Files'                        => Triggerable::Yes,
@@ -270,7 +271,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($withAnswer);
 
         self::assertSame($withTarget, $withAnswer);
-        self::assertCount(8, $withAnswer);
+        self::assertCount(9, $withAnswer);
     }
 
     /** A script that gives the answer names no target, so its refusal says what such a target is. */

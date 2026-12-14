@@ -780,6 +780,7 @@ class TaskHandler
         $handsOver = $writerHandover && $targetPaths !== [];
         $mayJoin = fn(TaskJob $queued): bool => ($definition->isSystemTask() || TaskExecutionContext::isPersonOrScheduleSource($queued->origin) === $startsByPerson)
             && $this->waitsLongEnough($queued)
+            && !($startsByPerson && $this->notBefore === null && self::stillWaits($queued))
             && (!$handsOver || count($queued->targetPaths) === count($targetPaths));
 
         // Collapse an exact repeat: the same task, the same paths and the same options,
@@ -1232,6 +1233,18 @@ class TaskHandler
             ->log($this->resultHandler, __METHOD__);
 
         return true;
+    }
+
+    /**
+     * Whether a queued job waits for a start that is still ahead, as a run Tabularr queued for after
+     * the startup wait does. A person's or a schedule's launch joins no such job, because joining it
+     * would hold their run until the job's start.
+     */
+    private static function stillWaits(TaskJob $queued): bool
+    {
+        $startsAt = $queued->notBefore === null ? null : DbClock::parse($queued->notBefore);
+
+        return $startsAt !== null && $startsAt > time();
     }
 
     /** Whether a queued job can wait until this launch's files settle. Every job can for a launch with no wait. */

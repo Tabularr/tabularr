@@ -379,7 +379,10 @@ its plan at launch, so its storm still collapses, into a job with the same plan.
 the existing job with `deduplicated => true`, and both run only when the new launch would
 have had to wait anyway, because a launch that can start now has nothing to collapse into. A
 delayed launch collapses only into a job that is itself delayed and may still wait long enough,
-and pushes that job's start out to cover both. A launch that declares a
+and pushes that job's start out to cover both. A person's or a schedule's launch with no wait
+collapses into no job whose `not_before` is still ahead, such as the run an update queues for
+after `SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS`, because joining it would hold their run
+until that time, so it queues a job of its own. A launch that declares a
 [writer handover](FILE_USE.md#writer-handover) collapses only into a job on the same files and
 renews that job's declaration, and queues its own when the job has just started. A retry or a Run for real that collapses names the run it repeats on the
 existing job, in `retry_of_job_id` or `real_run_of_job_id`, unless that job already names one.
@@ -1695,6 +1698,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Clean Up After Media Manager Upgrades](../site/content/manual/system-tasks/clean-up-after-media-manager-upgrades.md) | `clean-up-after-media-manager-upgrades` | `82dce7a0` | `CleanUpAfterUpgradesSystemTask` |
 | [Clean Up Tabularr Data](../site/content/manual/system-tasks/clean-up-tabularr-data.md) | `clean-up-tabularr-data` | `aa11a5b7` | `FileCleanupSystemTask` |
 | [Clear Connection Data](../site/content/manual/system-tasks/clear-connection-data.md) | `clear-connection-data` | `c1ea4d0a` | `ConnectionDataClearSystemTask` |
+| [Compress Update Backups](../site/content/manual/system-tasks/compress-update-backups.md) | `compress-update-backups` | `54e25720` | `CompressUpdateBackupsSystemTask` |
 | [Deep Scan & Update](../site/content/manual/system-tasks/deep-scan-update.md) | `deep-scan-update` | `46b98506` | `LibraryScanSystemTask` |
 | [Delete Provider Details](../site/content/manual/system-tasks/delete-provider-details.md) | `delete-provider-details` | `5e7bdd12` | `DeleteProviderDetailsSystemTask` |
 | [Empty Trash](../site/content/manual/system-tasks/empty-trash.md) | `empty-trash` | `a7e6fd3d` | `TrashEmptySystemTask` |

@@ -2808,6 +2808,7 @@ not added, and the task takes the listed one.
 | Clean | Takes unwanted text out of subtitles |
 | Clean Up | Deletes what the app or a task left behind |
 | Clear | Deletes what a connection supplied |
+| Compress | Shrinks the app's own files into compressed archives |
 | Convert | Writes media in another format or container |
 | Copy | Copies files into another folder |
 | Cover | Hides part of the picture under an overlay |

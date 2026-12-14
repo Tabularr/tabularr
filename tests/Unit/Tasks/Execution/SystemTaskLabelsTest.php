@@ -42,6 +42,7 @@ final class SystemTaskLabelsTest extends TestCase
         self::assertSame(TaskEffect::AddsFiles, $effect('eaed39c0'), 'Save Watch History writes a file.');
         self::assertSame(TaskEffect::AddsFiles, $effect('09d9afa7'), 'Export Table View as CSV writes a file.');
         self::assertSame(TaskEffect::ConnectedApps, $effect('15411cb5'), 'Sync Title Tags adds and removes tags in the connected apps.');
+        self::assertSame(TaskEffect::Modifies, $effect('54e25720'), 'Compress Update Backups replaces each backup with its archive, which holds the same data.');
         self::assertNull($effect('a5f0a296'), 'A system task Run Task does not offer shows no labels, so it needs none.');
         self::assertFalse(TaskEffect::LibraryData->warns());
     }
