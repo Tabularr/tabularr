@@ -24,7 +24,6 @@ final readonly class MatchesFigures
      *        a server whose series Tabularr has not read yet is told from no server at all.
      * @param int $toDecide The titles the half of No Match with candidates lists.
      * @param array<string, int> $notFound The titles the half of No Match with no candidates lists, keyed by the provider's label.
-     * @param int $moved The pairs Moved lists.
      * @param int $hidden The titles and the files Hidden lists.
      * @param list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}> $missing
      *        Each usable provider: the titles its Missing view lists, how many of them are of a kind
@@ -50,7 +49,6 @@ final readonly class MatchesFigures
         public int $serversConnected = 0,
         public int $toDecide = 0,
         public array $notFound = [],
-        public int $moved = 0,
         public int $hidden = 0,
         public array $missing = [],
         public int $titles = 0,

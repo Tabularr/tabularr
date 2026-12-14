@@ -15,10 +15,11 @@ use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 
 /**
- * The reads and writes that fold one title's files into another title's items, for
- * {@see MovedTitleFold}. It moves `media_files.media_item_id` alone, so every version keeps
- * its row, its path and its satellites, and carries the folded title's manual tags, hidden tag
- * links, kept folder name, provider choices, and episode matches to the kept title.
+ * The reads and writes that move one title's files onto another title's items, and carry a
+ * person's choices from one title to another, for {@see TitleMerge} and
+ * {@see EmptiedTitleHandover}. It moves `media_files.media_item_id` alone, so every version keeps
+ * its row, its path and its satellites, and carries the manual tags, hidden tag links, kept
+ * folder name, provider choices, and episode matches to the kept title where it holds none.
  */
 class TitleFoldRepository
 {

@@ -678,7 +678,6 @@ final class CoreDefinitions
                 return new \App\Core\Database\Changes\SharedCountRefresher(
                     self::resolve($container, \App\Core\Database\Changes\SharedCounts::class),
                     [
-                        self::resolve($container, \App\Web\Services\MovedTitleReview::class),
                         self::resolve($container, \App\Library\Health\SeriesFilesAtTitleDepthHealthCheck::class),
                         self::resolve($container, \App\MediaManager\Health\UnplacedAlbumsHealthCheck::class),
                         self::resolve($container, \App\Library\Files\LibraryFileCount::class),

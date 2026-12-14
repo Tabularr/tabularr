@@ -38,8 +38,8 @@ use App\MediaInfo\History\MediaInfoSnapshotRepository;
  * each batch in its own MediaWriteTransaction, and then the titles a batch at a time, each title
  * with its items, entries, and volumes in one transaction. A failure rolls back its own batch,
  * and a run stopped between batches leaves every title it had not reached whole, so a second
- * purge of the scope finishes it. A purge of named titles, as Remove Empty Titles, Remove Albums
- * Without Audio or Video, and Keep as One Title make, runs in one transaction. The deletion
+ * purge of the scope finishes it. A purge of named titles, as Remove Empty Titles and Remove Albums
+ * Without Audio or Video make, runs in one transaction. The deletion
  * order follows the foreign keys: regenerable data, then per-run task bookkeeping, then
  * media_files, then the ref-counted orphaned identity rows from items through entries and
  * volumes to titles.
@@ -426,45 +426,6 @@ class LibraryDataPurger
             'mass'              => $assessment->trips(),
             'refusal'           => $candidates === [] ? self::NOTHING_EMPTIED_BY_MOVES : '',
         ]);
-    }
-
-    /**
-     * Removes a title whose files the user folded into another title, through Keep as One
-     * Title in Metadata Matches.
-     *
-     * `$fold` runs first in the purge's transaction and moves the title's files onto the other
-     * title's items. The purge then deletes the title's identity, which holds no file, and
-     * `$then` runs last, before the commit, so the kept title can take the folder. A failure of
-     * either rolls the whole fold back. A file left on the title keeps it, and `$then` fails on
-     * the folder it still holds. See docs/MEDIA_IDENTITY.md "The one destructive path".
-     *
-     * It does not compact the search indexes. One title leaves a few delete markers, a merge
-     * costs about 1.3 s on production's library, and `DatabaseOptimizeSystemTask` rebuilds them weekly.
-     *
-     * @param \Closure(): Result<mixed> $fold
-     * @param \Closure(): Result<mixed> $then
-     * @return Result<array{
-     *     files_deleted: int,
-     *     mediainfo: int,
-     *     mediamanager: int,
-     *     mediaserver: int,
-     *     events: int,
-     *     last_run: int,
-     *     job_files: int,
-     *     items_deleted: int,
-     *     entries_deleted: int,
-     *     volumes_deleted: int,
-     *     titles_deleted: int,
-     *     people_deleted: int
-     * }>
-     */
-    public function purgeFoldedTitle(int $foldedTitleId, \Closure $fold, \Closure $then): Result
-    {
-        if ($foldedTitleId < 1) {
-            return Result::invalidArgumentFailure('A folded title needs an ID.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
-        }
-
-        return $this->purgeFileIds([], 'title ' . $foldedTitleId . ' folded into another', [], [$foldedTitleId], before: $fold, after: $then, compactSearchIndex: false);
     }
 
     /**

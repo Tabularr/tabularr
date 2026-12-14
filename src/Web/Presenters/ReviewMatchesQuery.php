@@ -13,7 +13,7 @@ use App\Web\Http\Request;
  * What an area of Metadata Matches shows: a view, a type, a group, a search, and a page of a page size.
  *
  * The Title Matching area's views are No Match, which a switch splits into the titles with candidates
- * and the titles with none, Moved, Missing with a provider type, such as `missing-thetvdb`, Matched
+ * and the titles with none, Missing with a provider type, such as `missing-thetvdb`, Matched
  * with a provider type, such as `matched-themoviedb`, Set by You, and Hidden. The Episode Matching
  * area's view is Episode Orders, split in groups, whose No Match page is the groups Wrong Order and
  * No Perfect Match, and the Media Server Matching area's view is its No Match page, the series a
@@ -57,9 +57,6 @@ final readonly class ReviewMatchesQuery
 
     /** The view of the titles a person hid. */
     public const string HIDDEN = 'hidden';
-
-    /** The view of the pairs of titles a copy then a delete left. */
-    public const string MOVED = 'moved';
 
     /** The view of the series by the episode order that fits them. */
     public const string ORDERS = 'orders';
@@ -141,7 +138,7 @@ final readonly class ReviewMatchesQuery
         $missing = str_starts_with($view, self::MISSING_PREFIX) ? substr($view, strlen(self::MISSING_PREFIX)) : '';
         $matched = str_starts_with($view, self::MATCHED_PREFIX) ? substr($view, strlen(self::MATCHED_PREFIX)) : '';
         $named = $missing . $matched;
-        $this->view = ($named !== '' && in_array($named, $providers, true)) || in_array($view, [self::NOT_FOUND, self::YOURS, self::HIDDEN, self::MOVED, self::ORDERS, self::WRONG, self::COMPARE_TITLES, self::COMPARE_RECORDS, self::COMPARE_SEASONS], true) ? $view : self::NOT_FOUND;
+        $this->view = ($named !== '' && in_array($named, $providers, true)) || in_array($view, [self::NOT_FOUND, self::YOURS, self::HIDDEN, self::ORDERS, self::WRONG, self::COMPARE_TITLES, self::COMPARE_RECORDS, self::COMPARE_SEASONS], true) ? $view : self::NOT_FOUND;
         $this->asked = $view !== '' && $view !== $this->view ? $view : '';
         $this->side = $side ?? CompareSide::FIRST;
         $this->group = match ($this->view) {
@@ -293,22 +290,6 @@ final readonly class ReviewMatchesQuery
     public function serverHalf(): EpisodeOrderGroup
     {
         return EpisodeOrderGroup::tryFrom($this->group)?->offersWays() === true ? EpisodeOrderGroup::from($this->group) : EpisodeOrderGroup::Switch;
-    }
-
-    /** Whether the view is Moved. */
-    public function isMoved(): bool
-    {
-        return $this->view === self::MOVED;
-    }
-
-    /**
-     * The kinds Moved keeps, null for every kind, because a pair can be an album.
-     *
-     * @return list<MediaKind>|null
-     */
-    public function movedKinds(): ?array
-    {
-        return $this->kind === null ? null : [$this->kind];
     }
 
     /** The type's query value: `all`, `movie` or `series`. */

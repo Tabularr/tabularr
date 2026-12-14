@@ -258,8 +258,8 @@ final class ScanState
     }
 
     /**
-     * The rows this scan marked missing, a walk taken in included, for the pairs a copy then a
-     * delete left. See {@see \App\Library\Identity\MediaTitleMovePairs}.
+     * The rows this scan marked missing, a walk taken in included, which a merge of the title a copy
+     * then a delete left marks moved. See {@see \App\Library\Identity\TitleMerges}.
      *
      * @return list<int>
      */
@@ -676,7 +676,7 @@ final class ScanState
      * Notes that this scan indexed a file as new although it matches the indexed file
      * `$oldFileId`, because the storage holding that file listed nothing, and that the new file
      * lies in the title folder `$newTitlePath`. See
-     * {@see \App\Library\Identity\MediaTitleMovePairs}.
+     * {@see \App\Library\Identity\TitleMerges}.
      *
      * The indexed file stays live while its storage is away, so every new file with its bytes
      * matches it again. Files in two title folders that match the one indexed file say nothing

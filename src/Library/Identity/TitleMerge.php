@@ -1,0 +1,423 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Identity;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
+use App\Library\Files\MediaWriteTransaction;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleEventAction;
+use App\Library\TitleHistory\TitleHistory;
+use App\Library\TitleTags\State\TitleTagChange;
+use App\Library\TitleTags\State\TitleTagChanges;
+use App\Library\TitleTags\State\TitleTagSource;
+
+/**
+ * Merges a title whose files moved into the title that holds them now, and splits such a merge
+ * apart again. See docs/MEDIA_IDENTITY.md "A title whose folder moved merges by itself".
+ *
+ * The title that holds the files is kept, and the other is marked merged into it, so nothing is
+ * deleted and `media_titles.title_path` stays unique. In one transaction the merged title's file
+ * rows move onto the kept title's items for the same episode, track, part, or extra, so each
+ * item's history runs from the original to the copy, the subtitle checks a person marked and
+ * the task states of those files are copied to the copies, a person's choices are copied to the
+ * kept title where it holds none, and the media manager and media server rows move to it. The
+ * merged title keeps its own choices, so Split Apart only takes back what the kept title was
+ * given and nobody changed since, which the merge's row of the Title History records.
+ */
+class TitleMerge
+{
+    public function __construct(
+        private readonly MediaWriteTransaction   $transaction,
+        private readonly TitleMergeRepository    $merges,
+        private readonly TitleFoldRepository     $folds,
+        private readonly MediaIdentityRepository $identity,
+        private readonly TitleTagChanges         $tagChanges,
+        private readonly TitleHistory            $history,
+        private readonly LoggerInterface         $logger,
+    ) {}
+
+    /**
+     * Merges `$mergedId` into `$keptId`, and returns the id of the merge's row on the kept title.
+     * It reads both titles again inside the transaction, and merges nothing when the first holds a
+     * live file again, when either is merged already, or when the kept title holds no live file.
+     *
+     * @param string $evidence What showed the move: `files`, `away`, or `manager`, which the dialog names.
+     * @return Result<int>
+     */
+    public function merge(int $mergedId, int $keptId, TitleChangeCause $cause, string $evidence, string $now): Result
+    {
+        $merged = $this->transaction->run(fn(): Result => $this->mergeInTransaction($mergedId, $keptId, $cause, $evidence, $now));
+        if (!$merged instanceof Result) {
+            return Result::databaseFailure('The merge of title ' . $mergedId . ' into title ' . $keptId . ' did not commit.')->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($merged->isSuccess()) {
+            $this->logger->info(sprintf('Title %d merged into title %d, because its files moved there (%s).', $mergedId, $keptId, $evidence), LogCategory::forClass(self::class));
+        }
+
+        return $merged;
+    }
+
+    /**
+     * Splits `$mergedId` apart from the title it is merged into, and returns the id of the split's
+     * row on the kept title. A person's split keeps the two apart, so Tabularr never merges them
+     * again.
+     *
+     * @return Result<int>
+     */
+    public function split(int $mergedId, TitleChangeCause $cause, bool $keepApart, string $now): Result
+    {
+        $split = $this->transaction->run(fn(): Result => $this->splitInTransaction($mergedId, $cause, $keepApart, $now));
+        if (!$split instanceof Result) {
+            return Result::databaseFailure('Title ' . $mergedId . ' was not split apart.')->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($split->isSuccess()) {
+            $this->logger->info(sprintf('Title %d was split apart from the title it was merged into.', $mergedId), LogCategory::forClass(self::class));
+        }
+
+        return $split;
+    }
+
+    /** @return Result<int> */
+    private function mergeInTransaction(int $mergedId, int $keptId, TitleChangeCause $cause, string $evidence, string $now): Result
+    {
+        $facts = $this->merges->findFacts([$mergedId, $keptId]);
+        if ($facts->isFailure()) {
+            return $facts;
+        }
+        $from = $facts->getValue()[$mergedId] ?? null;
+        $to = $facts->getValue()[$keptId] ?? null;
+        if ($mergedId === $keptId || $from === null || $to === null || $from['live'] || !$to['live'] || $from['merged_into'] !== null || $to['merged_into'] !== null) {
+            return Result::invalidArgumentFailure('These titles cannot be merged now, because a file came back or one of them is merged already.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $before = $this->history->lastEventId();
+        if ($before->isFailure()) {
+            return $before;
+        }
+        $choicesBefore = $this->merges->snapshotChoices($keptId);
+        if ($choicesBefore->isFailure()) {
+            return $choicesBefore;
+        }
+        $tagsBefore = $this->merges->personTags($keptId);
+        if ($tagsBefore->isFailure()) {
+            return $tagsBefore;
+        }
+        $marked = $this->merges->setMergedInto($mergedId, $keptId);
+        if ($marked->isFailure()) {
+            return $marked;
+        }
+        $mergeRow = $this->merges->findEvent($keptId, TitleEventAction::Merged, $mergedId, $before->getValue());
+        if ($mergeRow->isFailure()) {
+            return $mergeRow;
+        }
+        $mergeRowId = $mergeRow->getValue();
+
+        $moves = $this->moveFiles($mergedId, $keptId, $now);
+        if ($moves->isFailure()) {
+            return $moves;
+        }
+        $checks = [];
+        $movedFileIds = [];
+        foreach ($moves->getValue() as [$fromItem, $toItem, $fileIds]) {
+            $copied = $this->merges->copySubtitleChecks($fromItem, $toItem);
+            if ($copied->isFailure()) {
+                return $copied;
+            }
+            $checks = [...$checks, ...$copied->getValue()];
+            $movedFileIds = [...$movedFileIds, ...$fileIds];
+        }
+        $taskStates = $this->merges->copyTaskStates($movedFileIds, $keptId);
+        if ($taskStates->isFailure()) {
+            return $taskStates;
+        }
+        $carried = $this->carryChoices($mergedId, $keptId, $now);
+        if ($carried->isFailure()) {
+            return $carried;
+        }
+        $sources = $this->merges->moveSourceRows($mergedId, $keptId);
+        if ($sources->isFailure()) {
+            return $sources;
+        }
+
+        $choicesAfter = $this->merges->snapshotChoices($keptId);
+        if ($choicesAfter->isFailure()) {
+            return $choicesAfter;
+        }
+        $tagsAfter = $this->merges->personTags($keptId);
+        if ($tagsAfter->isFailure()) {
+            return $tagsAfter;
+        }
+        $named = $this->history->name($cause->partOf($mergeRowId), $before->getValue());
+        if ($named->isFailure()) {
+            return $named;
+        }
+        $value = Json::encodeStored([
+            'evidence'      => $evidence,
+            'moves'         => $moves->getValue(),
+            'checks'        => $checks,
+            'task_states'   => $taskStates->getValue(),
+            'choices_before' => $choicesBefore->getValue(),
+            'choices_after' => $choicesAfter->getValue(),
+            'tags_before'   => $tagsBefore->getValue(),
+            'tags_after'    => $tagsAfter->getValue(),
+        ]);
+        if ($value === null || $mergeRowId < 1) {
+            return Result::databaseFailure('The merge of title ' . $mergedId . ' could not record what it did.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $written = $this->merges->setEventValue($mergeRowId, $value);
+
+        return $written->isFailure() ? $written : Result::successWithInt($mergeRowId, 'Titles merged.', LogLevel::Debug);
+    }
+
+    /**
+     * Moves every file row of the merged title onto the kept title's item for what its item holds.
+     *
+     * @return Result<list<array{0: int, 1: int, 2: list<int>}>> Each item the rows left, the item they went to, and the rows.
+     */
+    private function moveFiles(int $mergedId, int $keptId, string $now): Result
+    {
+        $items = $this->folds->findItemsWithFiles($mergedId);
+        if ($items->isFailure()) {
+            return $items;
+        }
+        $moves = [];
+        foreach ($items->getValue() as $item) {
+            $target = $this->counterpart($keptId, $item, $now);
+            if ($target->isFailure()) {
+                return $target;
+            }
+            $fileIds = $this->merges->fileIdsOfItem($item['id']);
+            if ($fileIds->isFailure()) {
+                return $fileIds;
+            }
+            $moved = $this->folds->moveFiles($item['id'], $target->getValue());
+            if ($moved->isFailure()) {
+                return $moved;
+            }
+            $moves[] = [$item['id'], $target->getValue(), $fileIds->getValue()];
+        }
+
+        return Result::successWithArray($moves);
+    }
+
+    /**
+     * Copies what a person set on the merged title to the kept title where it holds none: the
+     * hidden tag links, the rule tags taken off, the kept folder name, the metadata choices, the
+     * tags a person or Tabularr turned on with the sends they owe, the provider choices, and the
+     * episode matches made by hand. A tag a connection's sync put on is read again by that sync.
+     *
+     * @return Result<int>
+     */
+    private function carryChoices(int $mergedId, int $keptId, string $now): Result
+    {
+        foreach ([
+            fn(): Result => $this->folds->carryHiddenLinks($mergedId, $keptId),
+            fn(): Result => $this->folds->carryRuleExclusions($mergedId, $keptId),
+            fn(): Result => $this->folds->carryFolderChoice($mergedId, $keptId),
+            fn(): Result => $this->folds->carryMetadataChoices($mergedId, $keptId),
+        ] as $carry) {
+            $carried = $carry();
+            if ($carried->isFailure()) {
+                return $carried;
+            }
+        }
+        $tags = $this->folds->tagsToCarry($mergedId, $keptId);
+        if ($tags->isFailure()) {
+            return $tags;
+        }
+        if ($tags->getValue() !== []) {
+            $added = $this->tagChanges->applyInTransaction(array_map(
+                static fn(int $tagId): TitleTagChange => TitleTagChange::add($keptId, $tagId, TitleTagSource::tabularr()),
+                $tags->getValue(),
+            ));
+            if ($added->isFailure()) {
+                return $added;
+            }
+        }
+        $choices = $this->folds->carryProviderChoices($mergedId, $keptId);
+        if ($choices->isFailure()) {
+            return $choices;
+        }
+
+        return $this->folds->carryEpisodeMatches($mergedId, $keptId, $now);
+    }
+
+    /** @return Result<int> */
+    private function splitInTransaction(int $mergedId, TitleChangeCause $cause, bool $keepApart, string $now): Result
+    {
+        $facts = $this->merges->findFacts([$mergedId]);
+        if ($facts->isFailure()) {
+            return $facts;
+        }
+        $keptId = ($facts->getValue()[$mergedId] ?? [])['merged_into'] ?? null;
+        if ($keptId === null) {
+            return Result::invalidArgumentFailure('This title is not merged into another title.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        $mergeRow = $this->merges->findEvent($keptId, TitleEventAction::Merged, $mergedId);
+        if ($mergeRow->isFailure()) {
+            return $mergeRow;
+        }
+        $before = $this->history->lastEventId();
+        if ($before->isFailure()) {
+            return $before;
+        }
+        $value = $this->merges->eventValue($mergeRow->getValue());
+        if ($value->isFailure()) {
+            return $value;
+        }
+        $merge = Json::decodeArrayOrEmpty($value->getValue());
+
+        $unmarked = $this->merges->setMergedInto($mergedId, null);
+        if ($unmarked->isFailure()) {
+            return $unmarked;
+        }
+        $splitRow = $this->merges->findEvent($keptId, TitleEventAction::Split, $mergedId, $before->getValue());
+        if ($splitRow->isFailure()) {
+            return $splitRow;
+        }
+
+        foreach (is_array($merge['moves'] ?? null) ? $merge['moves'] : [] as $move) {
+            if (!is_array($move) || count($move) !== 3 || !is_array($move[2])) {
+                continue;
+            }
+            $back = $this->merges->moveFilesBack(array_values(array_map(RowCast::int(...), $move[2])), RowCast::int($move[0]), RowCast::int($move[1]));
+            if ($back->isFailure()) {
+                return $back;
+            }
+        }
+        $copies = $this->merges->deleteCopies(
+            array_values(array_map(RowCast::int(...), is_array($merge['checks'] ?? null) ? $merge['checks'] : [])),
+            self::taskStates($merge['task_states'] ?? null),
+        );
+        if ($copies->isFailure()) {
+            return $copies;
+        }
+        $restored = $this->merges->restoreChoices($keptId, self::snapshot($merge['choices_before'] ?? null), self::snapshot($merge['choices_after'] ?? null));
+        if ($restored->isFailure()) {
+            return $restored;
+        }
+        $tags = $this->takeBackTags($keptId, $merge);
+        if ($tags->isFailure()) {
+            return $tags;
+        }
+        if ($keepApart) {
+            $kept = $this->merges->keepApart($mergedId, $keptId, $now);
+            if ($kept->isFailure()) {
+                return $kept;
+            }
+        }
+        $named = $this->history->name($cause->partOf($splitRow->getValue()), $before->getValue());
+
+        return $named->isFailure() ? $named : Result::successWithInt($splitRow->getValue(), 'Titles split apart.', LogLevel::Debug);
+    }
+
+    /**
+     * Turns off each tag the merge turned on for the kept title that nobody changed since.
+     *
+     * @param array<array-key, mixed> $merge
+     * @return Result<int>
+     */
+    private function takeBackTags(int $keptId, array $merge): Result
+    {
+        $before = is_array($merge['tags_before'] ?? null) ? $merge['tags_before'] : [];
+        $after = is_array($merge['tags_after'] ?? null) ? $merge['tags_after'] : [];
+        $now = $this->merges->personTags($keptId);
+        if ($now->isFailure()) {
+            return $now;
+        }
+        $changes = [];
+        foreach ($after as $tagId => $given) {
+            $current = $now->getValue()[(int) $tagId] ?? null;
+            if (isset($before[$tagId]) || $current === null || !is_array($given)
+                || $current['source'] !== RowCast::string($given['source'] ?? null) || $current['changed_at'] !== RowCast::string($given['changed_at'] ?? null)) {
+                continue;
+            }
+            $changes[] = TitleTagChange::remove($keptId, (int) $tagId, TitleTagSource::tabularr());
+        }
+        if ($changes === []) {
+            return Result::successWithInt(0);
+        }
+        $removed = $this->tagChanges->applyInTransaction($changes);
+
+        return $removed->isFailure() ? $removed : Result::successWithInt(count($changes));
+    }
+
+    /**
+     * @return array<string, array<string, array<string, mixed>>>
+     */
+    private static function snapshot(mixed $value): array
+    {
+        $snapshot = [];
+        foreach (is_array($value) ? $value : [] as $table => $rows) {
+            if (!is_array($rows)) {
+                continue;
+            }
+            foreach ($rows as $key => $row) {
+                if (is_array($row)) {
+                    /** @var array<string, mixed> $row */
+                    $snapshot[(string) $table][(string) $key] = $row;
+                }
+            }
+        }
+
+        return $snapshot;
+    }
+
+    /** @return list<array{0: string, 1: int}> */
+    private static function taskStates(mixed $value): array
+    {
+        $states = [];
+        foreach (is_array($value) ? $value : [] as $state) {
+            if (is_array($state) && count($state) === 2) {
+                $states[] = [RowCast::string($state[0] ?? null), RowCast::int($state[1] ?? null)];
+            }
+        }
+
+        return $states;
+    }
+
+    /**
+     * The kept title's item for what an item of the merged title holds, found or created by the
+     * rules a scan resolves a file with.
+     *
+     * @param array{id: int, kind: string, part: int, extraKey: ?string, entries: list<array{volume: ?int, entry: int}>} $item
+     * @return Result<int>
+     */
+    private function counterpart(int $titleId, array $item, string $now): Result
+    {
+        if ($item['kind'] === MediaItemKind::TITLE) {
+            return $this->identity->findOrCreateTitleItem($titleId, $item['part'], $now);
+        }
+        if ($item['kind'] === MediaItemKind::EXTRA && $item['extraKey'] !== null) {
+            return $this->identity->findOrCreateExtraItem($titleId, $item['extraKey'], $now);
+        }
+        if ($item['kind'] === MediaItemKind::ENTRY && $item['entries'] !== []) {
+            $entryIds = [];
+            foreach ($item['entries'] as $entry) {
+                $volumeId = $this->identity->findOrCreateMediaVolume($titleId, $entry['volume'], $now);
+                $entryId = $volumeId < 1 ? null : $this->identity->findOrCreateMediaEntry($titleId, $volumeId, $entry['entry'], $now);
+                if ($entryId === null || $entryId < 1) {
+                    return Result::databaseFailure('Could not find or create entry ' . $entry['entry'] . ' on title ' . $titleId . '.')->withCategory(LogCategory::forClass(self::class));
+                }
+                $entryIds[] = $entryId;
+            }
+
+            return $this->identity->findOrCreateEntryItem($titleId, $entryIds, $item['part'], $now);
+        }
+
+        $created = $this->identity->createMediaItem($titleId, null, $now, $item['part']);
+
+        return $created > 0
+            ? Result::successWithInt($created)
+            : Result::databaseFailure('Could not create an item on title ' . $titleId . ' for ' . LogText::name((string) $item['id']) . '.')->withCategory(LogCategory::forClass(self::class));
+    }
+}

@@ -18,7 +18,7 @@ use App\Library\Contracts\LibraryScannerInterface;
 use App\Library\Contracts\ScanProgressListener;
 use App\Library\Factories\LibraryOptionsFactory;
 use App\Library\Identity\EmptiedTitleHandover;
-use App\Library\Identity\MediaTitleMovePairs;
+use App\Library\Identity\TitleMerges;
 use App\Library\Identity\TitleKindFill;
 use App\Library\Libraries\LibraryFirstScans;
 use App\Library\Models\EnrichmentOutcome;
@@ -84,7 +84,7 @@ class LibraryScanner implements LibraryScannerInterface
         private readonly ResultHandler              $resultHandler,
         private readonly LibraryRegistry            $libraryRegistry,
         private readonly LibraryFirstScans          $libraryFirstScans,
-        private readonly MediaTitleMovePairs            $mediaTitleMovePairs,
+        private readonly TitleMerges                    $titleMerges,
         private readonly ScanMediaInfoSwitch        $mediaInfoSwitch,
         // Every required dependency goes above this line, because PHP-DI does not autowire a
         // parameter that has a default and anything added after it arrives null.
@@ -439,6 +439,14 @@ class LibraryScanner implements LibraryScannerInterface
                 // also finishes the hand-over a killed scan left. See EmptiedTitleHandover.
                 $this->emptiedTitleHandover?->handOverOwed(DbClock::now())
                     ->log($this->resultHandler, __METHOD__);
+                // A title whose files moved to another title's folder, as a copy then a delete
+                // leaves it, merges into that title before the connections read it, and the kept
+                // title is read again by this scan. See TitleMerges.
+                $merged = $this->titleMerges->settle($state->getMarkedMissingFileIds(), $state->getAwayMatches(), DbClock::now())
+                    ->log($this->resultHandler, __METHOD__);
+                foreach ($merged->isSuccess() ? $merged->getValue() : [] as $keptPath) {
+                    $state->noteChangedTitlePath($keptPath);
+                }
                 $owedTitles = $this->takeOwedTitleReads($gates, $scope, $state);
 
                 // A companion file may find the episode or track it names and may never create
@@ -483,17 +491,9 @@ class LibraryScanner implements LibraryScannerInterface
             );
 
             // The final merge writes the titles' ids, the MusicBrainz ones among them, and adds
-            // no row. Statistics taken before it describe those indexes as empty, and the pair
-            // query below then reads every title once per title on a first scan.
+            // no row. Statistics taken before it describe those indexes as empty, and the next
+            // scan's reads would then plan against empty indexes.
             $this->scanPlannerStatistics->refreshOutgrown();
-
-            // A copy then a delete leaves two titles. The pairs are read once the final merge
-            // has written the new titles' ids, over the titles this scan changed or marked a
-            // file missing for, and Metadata Matches offers them. See MediaTitleMovePairs.
-            if ($gates->reconcileFiles) {
-                $this->mediaTitleMovePairs->record($state->getMarkedMissingFileIds(), $state->getChangedTitlePaths(), DbClock::now(), $state->getMovedFileCounts(), $state->getAwayMatches())
-                    ->log($this->resultHandler, __METHOD__);
-            }
 
             // Anything enrichment queued on top of reconcile's set, such as a Servarr upsert
             // or a restored row. The drain above already took reconcile's ids, so this never

@@ -39,7 +39,6 @@ final class MatchesViewName
 
         return match ($view) {
             ReviewMatchesQuery::NOT_FOUND       => 'No Match',
-            ReviewMatchesQuery::MOVED           => 'Moved',
             ReviewMatchesQuery::YOURS           => 'Set by You',
             ReviewMatchesQuery::HIDDEN          => 'Hidden',
             ReviewMatchesQuery::ORDERS          => (EpisodeOrderGroup::tryFrom($group) ?? EpisodeOrderGroup::Switch)->label(),

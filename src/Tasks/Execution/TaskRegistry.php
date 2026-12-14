@@ -1365,33 +1365,6 @@ class TaskRegistry implements TaskLabels
             writesFiles: false,
         );
 
-        // Keep as One Title removes a title a running scan may hold the id of for the rest of
-        // its run, so it conflicts with every scan-family task and waits for the one running.
-        $definitions[] = new TaskDefinition(
-            '7c4ee5d0',
-            \App\Tasks\System\KeepAsOneTitleSystemTask::class,
-            'Keep as One Title',
-            'A title whose files moved to another folder takes over that folder and the files of the second title found there, and the second title is removed. A Scan & Update of the folder follows.',
-            false,
-            false,
-            1,
-            TaskDefinition::SCOPE_SYSTEM,
-            [
-                ['key' => 'moved_title_pair_id', 'type' => 'number', RowReference::KEY => RowReference::Record, 'label' => 'Title Pair to Join', 'description' => 'This pair, from the Title: Moved view of Metadata Matches, becomes one title.', 'min' => 1, 'showInTaskPicker' => false],
-                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
-            ],
-            [
-                'moved_title_pair_id'    => SettingsRegistry::SYSTEM_KEEP_AS_ONE_TITLE_PAIR_ID,
-                'run_time_limit_seconds' => SettingsRegistry::SYSTEM_KEEP_AS_ONE_TITLE_RUN_TIME_LIMIT_SECONDS,
-            ],
-            'fa-link',
-            'system',
-            showInTaskPicker: false,
-            writesFiles: false,
-            schedulable: Schedulable::NeedsItsDialog,
-            conflictsWith: self::scanFamilyKeys($definitions),
-        );
-
         // Purge Scanned Data deletes the files and titles of a library a batch at a time, so it
         // conflicts with every task that writes the rows of a scan or a connection, and no scan
         // of the library runs while its purge does.
@@ -2199,7 +2172,6 @@ class TaskRegistry implements TaskLabels
             \App\Tasks\System\RecentChangesSyncSystemTask::class,
             \App\Tasks\System\CleanUpAfterUpgradesSystemTask::class,
             \App\Tasks\System\FinishRestoresSystemTask::class,
-            \App\Tasks\System\KeepAsOneTitleSystemTask::class,
             \App\Tasks\System\RebuildMusicCreditsSystemTask::class,
         ];
         $keys = [];

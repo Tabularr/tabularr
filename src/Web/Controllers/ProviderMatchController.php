@@ -33,7 +33,6 @@ use App\Web\Presenters\ViewEscape;
 use App\Web\Security\CsrfService;
 use App\Web\Services\CompareProviders;
 use App\Web\Services\MatchesOverview;
-use App\Web\Services\MovedTitleReview;
 use App\Web\Services\ProviderMatchesNotifier;
 use App\Web\Services\ProviderMatchReview;
 use App\Web\Services\TitleModalArt;
@@ -61,7 +60,6 @@ final class ProviderMatchController
         private readonly MercureSettings $mercureSettings,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
-        private readonly MovedTitleReview $moved,
         private readonly MatchesOverview $overview,
         private readonly CompareProviders $compare,
         private readonly TitleModalArt $titleArt,
@@ -375,18 +373,6 @@ final class ProviderMatchController
         return $this->act($request, fn(int $titleId, string $service): Result => $this->review->setHidden($titleId, $service, false), refills: true);
     }
 
-    /** POST /ui/moved-titles/{id}/keep-one, folding a pair on Moved into its old title. */
-    public function keepOne(Request $request): Response
-    {
-        return $this->actOnPair($request, fn(int $pairId): Result => $this->moved->keepOne($pairId));
-    }
-
-    /** POST /ui/moved-titles/{id}/keep-both, keeping both titles of a pair on Moved. */
-    public function keepBoth(Request $request): Response
-    {
-        return $this->actOnPair($request, fn(int $pairId): Result => $this->moved->keepBoth($pairId));
-    }
-
     /**
      * POST /ui/metadata-matches/search-missing, queuing a provider's Missing pass from its Missing
      * view. The answer is the button with a line saying what was queued.
@@ -453,28 +439,6 @@ final class ProviderMatchController
         return $this->matchesChanged->answer($this->blockResponse($titleId, $notice, $done->isFailure(), $differences), $tookOff);
     }
 
-    /**
-     * Runs one action on a pair of Moved and answers with the line that replaces its row.
-     *
-     * @param callable(int): Result<string> $action
-     */
-    private function actOnPair(Request $request, callable $action): Response
-    {
-        $pairId = $request->getRouteId();
-        if ($pairId === null) {
-            return Response::html(self::errorLine('Invalid pair ID.'), 400);
-        }
-        $done = $action($pairId)->log($this->resultHandler, __METHOD__);
-        if ($done->isFailure()) {
-            $this->logger->notice('A moved title action failed pair=' . $pairId . ' error=' . $done->getMessage(), LogCategory::forClass(self::class));
-        }
-
-        return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-done.php', [
-            'notice' => $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done),
-            'failed' => $done->isFailure(),
-        ])));
-    }
-
     private function blockResponse(int $titleId, string $notice, bool $failed, ?ConfirmedMatchDifferences $differences = null): Response
     {
         $states = $this->review->states($titleId)->log($this->resultHandler, __METHOD__);
@@ -507,7 +471,7 @@ final class ProviderMatchController
 
         return ($read->isSuccess()
             ? $read->getValue() + ['error' => '']
-            : ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => [], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'error' => ReaderMessage::of($read)])
+            : ['rows' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => [], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'error' => ReaderMessage::of($read)])
             + ['matching' => $this->review->matchingIsOn()];
     }
 
