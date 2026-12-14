@@ -160,7 +160,8 @@
         "6e993606": "Fetch Other Orders",
         "55d2172f": "Read Speech Profiles",
         "2546dd68": "Rebuild Episode Matches",
-        "dc7f9e6d": "Rename Title Folders from Template"
+        "dc7f9e6d": "Rename Title Folders from Template",
+        "54e25720": "Compress Update Backups"
     },
     "retired": [
         "3cde026f",

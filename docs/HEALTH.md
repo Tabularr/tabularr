@@ -411,6 +411,11 @@ explain, and `php -S` would hang the first request instead.
    the lease it reads is a table a migration may reshape. `bin/migrate.php` starts it after a
    successful migration, for the server its launcher named, so a server that receives no
    request still gets one.
+5. Before it starts the runner, `bin/migrate.php` queues Compress Update Backups through
+   `CompressUpdateBackupsLauncher` when a backup from before the update waits uncompressed and
+   `backups.compress` is on. The runner's first pass drains the queue at once, so the
+   compression runs as a task the Tasks page shows, and `bin/migrate.php` itself ends once the
+   runner has started.
 
 A CLI process runs `migrate()` itself. `MigrationLock`, a reentrant `flock()` on a file under
 the runtime directory, lets one process at a time apply steps. The operating system releases

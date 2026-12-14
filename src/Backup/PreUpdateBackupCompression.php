@@ -6,7 +6,6 @@ namespace App\Backup;
 
 use App\Backup\Recovery\PreUpdateBackupName;
 use App\Config\Config;
-use App\Core\Database\MainDatabase;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -22,52 +21,119 @@ use App\Core\Utils\GzipFile;
  * {@see PreUpdateBackup} copies the database and checks the copy before any schema step, and
  * leaves the copy uncompressed, because compressing a large database took 97 s of the time an
  * update keeps Tabularr on its update page, and compression is no part of a backup's success.
- * `bin/migrate.php` runs this after the update. It compresses each `pre_update_` copy in the
- * backup folder that has no archive yet, while `backups.compress` is on. A copy still waiting
- * beside the database is left alone until a list of the backups delivers it to the backup folder,
- * because that delivery holds no backup lock, so compressing the waiting copy while it moved could
- * leave the plain copy and the archive of one backup, listed twice. A delivered copy, a copy an
- * update made in another process, and one whose compression was stopped are compressed by the
- * next update's run. The backup list repoints the row of a copy to the archive it became, as it
- * does for every backup compressed after its row.
+ * The Compress Update Backups task runs this, which `bin/migrate.php` queues once an update has
+ * finished, so the work shows on the Tasks page like any other. It compresses each `pre_update_`
+ * copy in the backup folder that has no archive yet. A copy still waiting beside the database is
+ * left alone until a list of the backups delivers it to the backup folder, because that delivery
+ * holds no backup lock, so compressing the waiting copy while it moved could leave the plain copy
+ * and the archive of one backup, listed twice. A delivered copy, a copy an update made in another
+ * process, and one whose compression was stopped are compressed by the task's next run. The backup
+ * list repoints the row of a copy to the archive it became, as it does for every backup compressed
+ * after its row.
+ *
+ * Whether `backups.compress` is on is the caller's question, because the task says in its closing
+ * line that the setting kept the copies as they are, and the launch after an update queues nothing.
  */
 final readonly class PreUpdateBackupCompression
 {
     public function __construct(
         private Config          $config,
-        private MainDatabase    $mainDatabase,
-        private WaitingCopy     $copies,
         private BackupRunLock   $runLock,
         private LoggerInterface $logger,
     ) {}
 
-    /** @return Result<int> the copies compressed */
-    public function compressWaiting(): Result
+    /**
+     * The copies in the backup folder that wait to be compressed, oldest name first.
+     *
+     * @return list<string>
+     */
+    public function waiting(): array
     {
-        $db = $this->mainDatabase->getDb();
-        if (!$this->copies->isOn($db, 'backups.compress')) {
-            return Result::successWithInt(0, 'Backups are kept uncompressed, so the backup before the update is too.', LogLevel::Debug)
-                ->withCategory(LogCategory::forClass(self::class));
-        }
         $folder = rtrim(BackupService::backupDirFor($this->config), '/\\');
+        $paths = [];
+        foreach (glob($folder . '/' . PreUpdateBackupName::PREFIX . '*.db') ?: [] as $path) {
+            if (is_file($path) && !file_exists($path . GzipFile::SUFFIX) && PreUpdateBackupName::parse(basename($path)) !== null) {
+                $paths[] = $path;
+            }
+        }
+        sort($paths);
 
-        $compressed = $this->runLock->whileRunning(function () use ($folder): int {
+        return $paths;
+    }
+
+    /**
+     * Compresses every copy {@see waiting()} lists, one after another, while it holds the backup
+     * lock shared, so a settle of stopped backups never takes a copy in work for a stopped one.
+     *
+     * @param (\Closure(string, int, int, int, int): void)|null $onProgress called with the copy in
+     *        work, its place among the copies counted from 1, the number of copies, the bytes of all
+     *        the copies read so far, and the bytes of all the copies
+     * @param (\Closure(): bool)|null $stopAsked asked before each copy, and true leaves the rest
+     * @return Result<PreUpdateCompressionOutcome>
+     */
+    public function compressWaiting(?\Closure $onProgress = null, ?\Closure $stopAsked = null): Result
+    {
+        $outcome = $this->runLock->whileRunning(function () use ($onProgress, $stopAsked): PreUpdateCompressionOutcome {
+            $this->removeStoppedRuns();
+            $paths = $this->waiting();
+            $sizes = array_map(static fn(string $path): int => (int) @filesize($path), $paths);
+            $total = array_sum($sizes);
+            $count = count($paths);
+            $readBefore = 0;
             $compressed = 0;
-            foreach (glob($folder . '/' . PreUpdateBackupName::PREFIX . '*.db') ?: [] as $path) {
-                if (!is_file($path) || file_exists($path . GzipFile::SUFFIX) || PreUpdateBackupName::parse(basename($path)) === null) {
-                    continue;
+            $failed = 0;
+            $sizeBefore = 0;
+            $sizeAfter = 0;
+            foreach ($paths as $index => $path) {
+                if ($stopAsked !== null && $stopAsked()) {
+                    break;
+                }
+                $place = $index + 1;
+                $onRead = $onProgress === null
+                    ? null
+                    : static fn(int $read) => $onProgress($path, $place, $count, $readBefore + $read, $total);
+                if ($onProgress !== null) {
+                    $onProgress($path, $place, $count, $readBefore, $total);
                 }
                 $startedAt = hrtime(true);
-                if (BackupArchive::compress($path, $this->logger) !== $path) {
+                if (BackupArchive::compress($path, $this->logger, $onRead) === $path) {
+                    $failed++;
+                } else {
                     $compressed++;
+                    $sizeBefore += $sizes[$index];
+                    $sizeAfter += (int) @filesize($path . GzipFile::SUFFIX);
                     $this->logger->info(sprintf('Compressed the backup from before the update in %.1f s: %s', (hrtime(true) - $startedAt) / 1e9, LogText::path($path) . GzipFile::SUFFIX), LogCategory::forClass(self::class));
                 }
+                $readBefore += $sizes[$index];
             }
 
-            return $compressed;
+            return new PreUpdateCompressionOutcome($compressed, $failed, $count - $compressed - $failed, $sizeBefore, $sizeAfter);
         });
 
-        return Result::successWithInt($compressed, 'Compressed ' . CountFormatter::withNoun($compressed, 'backup from before an update', 'backups from before an update') . '.', LogLevel::Debug)
+        return Result::successWithObject($outcome, 'Compressed ' . CountFormatter::withNoun($outcome->compressed, 'backup from before an update', 'backups from before an update') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Deletes the part of an archive that a stopped compression left beside its copy, under the
+     * working name {@see BackupArchive::compress()} gives it.
+     *
+     * Only a run of Compress Update Backups compresses a copy an update made, and one run at a time,
+     * so a working file of such a copy that a run finds belongs to a run that is gone. Removing it
+     * here frees its room at once, where the sweep of a later backup removes it only once it is an
+     * hour old.
+     */
+    private function removeStoppedRuns(): void
+    {
+        $folder = rtrim(BackupService::backupDirFor($this->config), '/\\');
+        foreach (glob($folder . '/' . PreUpdateBackupName::PREFIX . '*.db.*' . BackupArchive::SCRATCH_SUFFIX) ?: [] as $path) {
+            $copy = preg_replace('/\\.[0-9a-f]{8}' . preg_quote(BackupArchive::SCRATCH_SUFFIX, '/') . '$/', '', $path);
+            if ($copy === null || $copy === $path || PreUpdateBackupName::parse(basename($copy)) === null || !is_file($path)) {
+                continue;
+            }
+            if (@unlink($path)) {
+                $this->logger->info('Removed the part of a compressed backup that a stopped run left: ' . LogText::path($path), LogCategory::forClass(self::class));
+            }
+        }
     }
 }

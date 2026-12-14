@@ -2755,6 +2755,11 @@ final class SettingsRegistry
     public const int SYSTEM_DATABASE_OPTIMIZE_RUN_TIME_LIMIT_SECONDS = 900;
     public const int SYSTEM_BACK_UP_DATABASE_RUN_TIME_LIMIT_SECONDS = 1800;
     /**
+     * Compress Update Backups has no time limit, because a stop partway throws away the copy's
+     * work so far, and a run lasts as long as its copies take to read once.
+     */
+    public const int SYSTEM_COMPRESS_UPDATE_BACKUPS_RUN_TIME_LIMIT_SECONDS = 0;
+    /**
      * Time limit for Export Support Database, which is a backup plus a quick pass removing
      * private details, so it gets the backup's limit with some room.
      */

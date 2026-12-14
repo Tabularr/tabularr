@@ -1,7 +1,7 @@
 ---
 title: Export Library List
 description: Export Library List writes every title and file the library held on a day, with each title's IDs, plus the list files Radarr, Sonarr, and Lidarr import.
-order: 51
+order: 52
 covers:
   - task:f1a3180f
   - src/Tasks/System/LibraryListExportSystemTask.php
