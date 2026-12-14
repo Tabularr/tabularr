@@ -972,6 +972,22 @@ class TaskJobRepository
         return $read->isFailure() ? $read : Result::successWithBool($read->getValue() === 1);
     }
 
+    /**
+     * The id of the newest job, or 0 when there is none, one seek of the primary key, so a
+     * caller looking every few seconds can tell that a job came and went between two looks.
+     *
+     * @return Result<int>
+     */
+    public function newestJobId(): Result
+    {
+        return $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COALESCE(MAX(id), 0) AS cnt FROM "jobs"',
+            [],
+            'newestJobId',
+            LogCategory::forClass(self::class),
+        );
+    }
+
     /** @return Result<int> */
 
     public function countActiveByTaskKey(string $taskKey): Result

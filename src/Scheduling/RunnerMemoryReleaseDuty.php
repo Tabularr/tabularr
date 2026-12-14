@@ -30,8 +30,8 @@ use Override;
  * until a recycle, so this is not what made an idle runner hold about twice its usual memory.
  *
  * The runner is idle while no job runs or waits in the queue, which covers every library scan,
- * and no duty that works inside the runner has work in hand, which each such duty answers
- * through {@see DutyWithBacklog}. Once that has held for `memory.auto_release_idle_minutes`, the
+ * no job came and went since its last look, and no duty that works inside the runner has work in
+ * hand, which each such duty answers through {@see DutyWithBacklog}. Once that has held for `memory.auto_release_idle_minutes`, the
  * release runs once, through {@see MemoryReclaimer}: `PRAGMA shrink_memory` on the runner's
  * connection, which covers `runtime.db` attached to it, PHP's cycle collection and block cache,
  * and the allocator trim. It runs again only after the runner was busy and then idle for another
@@ -57,6 +57,9 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty
 
     /** Whether the idle release already ran since the runner was last busy. */
     private bool $releasedSinceBusy = false;
+
+    /** The newest job id the last look saw, so a job that came and went between looks counts. */
+    private ?int $seenJobId = null;
 
     /** The request time already answered, so an old request does not release again. */
     private ?int $answeredRequestAt;
@@ -137,11 +140,24 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty
     public function shutdown(): void {}
 
     /**
-     * Whether a job runs or waits, or a duty has work in hand. A count the database did not
-     * answer counts as busy, because a release at the wrong moment costs more than one late.
+     * Whether a job runs or waits, a job came and went since the last look, or a duty has work
+     * in hand. A look comes every ten seconds and most scheduled system tasks end in under one,
+     * so the active count alone misses them, and the newest job id catches them. A count the
+     * database did not answer counts as busy, because a release at the wrong moment costs more
+     * than one late.
      */
     private function isBusy(): bool
     {
+        $newest = $this->jobs->newestJobId()->log($this->resultHandler, __METHOD__);
+        if ($newest->isFailure()) {
+            return true;
+        }
+        $seen = $this->seenJobId;
+        $this->seenJobId = $newest->getValue();
+        if ($seen !== null && $this->seenJobId > $seen) {
+            return true;
+        }
+
         foreach ($this->dutiesWithBacklog as $duty) {
             if ($duty->hasBacklog()) {
                 return true;

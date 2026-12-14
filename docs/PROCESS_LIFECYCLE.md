@@ -930,8 +930,10 @@ pass, gives them back through `MemoryReclaimer`, the same release a worker runs,
 
 - It releases once the runner has been idle for `memory.auto_release_idle_minutes`, and again
   only after the runner was busy and then idle for another window. The runner is idle while no
-  job runs or waits in the queue, which covers every library scan, and no duty that works
-  inside the runner has work in hand, which each such duty answers through `DutyWithBacklog`.
+  job runs or waits in the queue, which covers every library scan, no job came and went since
+  its last look, which the newest job id shows, because most scheduled system tasks end in under
+  a second and the ten-second look would miss them, and no duty that works inside the runner has
+  work in hand, which each such duty answers through `DutyWithBacklog`.
   A job count the database does not answer counts as busy. `memory.auto_release_enabled`
   turns it off with the web tier's release.
 - Release Cached Memory asks it too. The worker that serves the button touches

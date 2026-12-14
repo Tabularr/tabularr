@@ -34,6 +34,7 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
     private SettableMonotonicClock $clock;
     private int $releases = 0;
     private int $activeJobs = 0;
+    private int $newestJobId = 0;
     private bool $backlog = false;
     private bool $enabled = true;
     private string $requestPath;
@@ -85,6 +86,26 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
         $this->activeJobs = 0;
         $this->passAfter($duty, self::IDLE_MINUTES * 60 + 10);
         self::assertSame(2, $this->releases, 'A new idle stretch after work releases again.');
+    }
+
+    /**
+     * A task that starts and ends between two looks, as most scheduled system tasks and small
+     * scans do in under a second, is work too, so the idle window starts again after it. The
+     * runner sees it by the newest job id, because the active count never caught it.
+     */
+    public function testAJobThatRanBetweenTwoLooksStartsTheWindowAgain(): void
+    {
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 - 120);
+
+        $this->newestJobId++;
+        $this->passAfter($duty, 10);
+        $this->passAfter($duty, 130);
+        self::assertSame(0, $this->releases, 'The window counts from the task, not from the runner\'s start.');
+
+        $this->passAfter($duty, self::IDLE_MINUTES * 60);
+        self::assertSame(1, $this->releases);
     }
 
     public function testTheIdleReleaseFollowsTheAutoReleaseSetting(): void
@@ -146,6 +167,9 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('countActiveJobs')->willReturnCallback(
             fn(): Result => $this->activeJobs < 0 ? Result::databaseFailure('locked') : Result::successWithInt($this->activeJobs),
+        );
+        $jobs->method('newestJobId')->willReturnCallback(
+            fn(): Result => $this->activeJobs < 0 ? Result::databaseFailure('locked') : Result::successWithInt($this->newestJobId),
         );
 
         $releaser = self::createStub(SqliteMemoryReleaser::class);
