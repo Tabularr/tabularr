@@ -12,6 +12,8 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
+use App\Library\TitleTags\State\TitleTagChange;
+use App\Library\TitleTags\State\TitleTagSource;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Library\TitleTags\TitleTagRepository;
 use App\Web\Presenters\TitleTagStrip;
@@ -26,6 +28,7 @@ final class TitleTagStripTest extends TestCase
 {
     private SqliteConnection $db;
     private TitleTagStrip $strip;
+    private TitleTagStack $stack;
 
     protected function setUp(): void
     {
@@ -44,8 +47,9 @@ final class TitleTagStripTest extends TestCase
             ['ui.title_tags_in_detail', 'fit'],
             ['ui.title_tags_order_in_detail', 'manual_first'],
         ]);
+        $this->stack = TitleTagStack::over($main, $logger, $factory);
         $this->strip = new TitleTagStrip(
-            new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStack::over($main, $logger, $factory)->changes),
+            new TitleTagAssignmentRepository($main, $logger, $factory, $this->stack->changes),
             new TitleTagRepository($main, $logger, $factory),
             $csrf,
             $config,
@@ -70,6 +74,27 @@ final class TitleTagStripTest extends TestCase
     protected function tearDown(): void
     {
         $this->db->close();
+    }
+
+    /**
+     * Decision 2 A: Edit Title Tags gives each tag a tooltip naming its last change, and a History
+     * section listing the title's tag changes, newest first, with who made each one.
+     */
+    public function testDecision2TheEditorNamesEachTagsLastChangeAndListsTheHistory(): void
+    {
+        $now = '2026-10-08 00:00:00';
+        self::assertTrue($this->db->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at) VALUES (7, 'Show', 'show', '/show', 'series', '{$now}', '{$now}')"));
+        self::assertTrue($this->db->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (2, 'kids', 'Kids', 'kids', '{$now}', '{$now}')"));
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'plex', 'Lab Plex', 'plex')"));
+        self::assertTrue($this->stack->changes->apply([
+            TitleTagChange::add(7, 2, TitleTagSource::connection(3)),
+            TitleTagChange::remove(7, 1, TitleTagSource::person()),
+        ])->isSuccess());
+
+        $html = $this->strip->response(7, false, true)->getBody();
+
+        self::assertStringContainsString('Added in Lab Plex, ', $html);
+        self::assertMatchesRegularExpression('/<summary>History<\/summary>.*Anime removed here\..*Kids added in Lab Plex\./s', $html);
     }
 
     public function testTheLaneCarriesTheChipsOnTheRootALiveUpdateFinds(): void
