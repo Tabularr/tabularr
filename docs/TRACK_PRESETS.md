@@ -117,7 +117,7 @@ one video track is rare and a custom rule covers it.
 
 | `keep` field | Builder label | Meaning |
 |---|---|---|
-| `languages` | the language list | ISO 639-1 codes, plus `original` for the title's original language |
+| `languages` | the language list | ISO 639-1 codes, `enm` for Middle English, and `original` for the title's original language |
 | `remove_commentary` | Also Remove All Commentary Tracks | Audio |
 | `remove_sdh` | Also Remove All SDH Tracks | Subtitles |
 | `remove_no_language` | Also Remove Tracks with No Language | Audio and subtitles |
@@ -209,7 +209,10 @@ reads a field, because reading one decodes the whole body.
 
 Every language comparison is between lowercase ISO 639-1 codes. `TrackLanguageNormalizer`
 turns a track's tag, a list item, and the title's original language into a code, so `jpn`,
-`ja`, `JA`, and `Japanese` are equal. `original` stands for the title's original language,
+`ja`, `JA`, and `Japanese` are equal. A language with no ISO 639-1 code that `LanguageUtils`
+names, `enm` for Middle English, keeps its ISO 639-2 code, so an `enm` track matches `enm` and
+never `en`. Some release writers tag English tracks `enm`, so every shipped template that keeps or
+orders English lists `enm` beside `en`. `original` stands for the title's original language,
 which Sonarr, Radarr, or Plex store as a name such as `Japanese`.
 
 - A track whose tag is blank or `und` has no language. A Tracks to Keep list keeps it, and

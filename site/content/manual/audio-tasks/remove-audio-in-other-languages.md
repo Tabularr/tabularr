@@ -52,7 +52,7 @@ A run on a library or a folder looks in the library database for videos that hav
 
 ### Audio Languages to Keep
 
-The list matches by family: `en` keeps every English track, `en-US` only American English. The default also keeps `mul`, the code for a track in several languages. A track tagged `und`, the code for an undetermined language, or with no tag at all, is decided by *Remove Undetermined Audio* before this list is read, so `und` in the list changes nothing. Add the language of a title you watch in its original, such as `ja`, to keep its original audio too.
+The list matches by family: `en` keeps every English track, `en-US` only American English. Some releases tag English tracks `enm`, the code for Middle English, which `en` does not cover, so the default lists `enm` on its own. The default also keeps `mul`, the code for a track in several languages. A track tagged `und`, the code for an undetermined language, or with no tag at all, is decided by *Remove Undetermined Audio* before this list is read, so `und` in the list changes nothing. Add the language of a title you watch in its original, such as `ja`, to keep its original audio too.
 
 ### Remove Undetermined Audio
 
@@ -113,7 +113,7 @@ Skipped   No audio tracks would remain. Add one of this file's languages to Audi
 An episode whose only audio is English, at the defaults.
 
 ```text title="After, nothing to remove"
-Every audio track is in English or Multiple languages
+Every audio track is in English, Middle English, or Multiple languages
 ```
 
-An episode that also has a track with no language tag reads "Every audio track is in English or Multiple languages or has no language tag" while *Remove Undetermined Audio* is off, and a file with no audio reads "The file has no audio tracks".
+An episode that also has a track with no language tag reads "Every audio track is in English, Middle English, or Multiple languages or has no language tag" while *Remove Undetermined Audio* is off, and a file with no audio reads "The file has no audio tracks".

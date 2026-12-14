@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Before You Update
+
+- **Processing — Saved language lists at an English default gain `enm`.** The update adds `enm` beside
+  `en` to every preset, schedule, and waiting run whose language list was exactly the old default
+  of a task that keeps or works on English tracks, and every other list stays as it was.
+
 ### Added
 
 - **Connections — A rule's tags reach Plex, Jellyfin, and Emby too.** Send to Connections in an Auto
@@ -76,6 +82,16 @@ All notable changes to this project are documented here. The format follows
   database pages rather than up to 64 MB, and pages open as fast as before. The web server also no
   longer keeps the comments of Tabularr's code in memory. A Library Cache Size you typed stays as
   it is.
+- **Processing — Tasks that keep or work on English tracks also keep `enm`, which some releases tag
+  English tracks with.** `enm` is the code of Middle English, and Tabularr never reads it as English,
+  so a track keeps its `enm` tag and is named Middle English wherever Tabularr names a language, as
+  Middle English enm in a task's list of languages. Remove Subtitles in Other Languages and Remove
+  Audio in Other Languages keep `en`, `enm`, and `mul` by default, Subtitle Languages to Clean is
+  `en`, `enm`, and `und`, and Convert Embedded ASS to SRT, Convert Embedded VTT to SRT, Extract
+  Subtitles, and Trim Embedded Subtitles to Video Duration work on `en` and `enm`. Fix Subtitle
+  Files and Fix Embedded Subtitles give an `enm` subtitle the English repairs. The Edit Tracks
+  templates that keep or order English list `enm` beside `en`, Edit Tracks reads `enm` as a language
+  of its own, and a preset that is an unchanged copy of one of those templates takes its new form.
 
 ### Fixed
 

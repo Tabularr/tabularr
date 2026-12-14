@@ -38,7 +38,9 @@ Add each task source move or rename to the replacement map in this command.
 ## Cleaning languages
 
 Subtitle-cleaning tasks share Subtitle Languages to Clean under `cleaning_languages`.
-The default is `en, und`, and an empty list or blank text allows every language.
+The default is `en, enm, und`, and an empty list or blank text allows every language.
+`en` does not cover `enm`, Middle English, which some release writers tag English subtitles with,
+so the default lists it on its own.
 `und` includes subtitles whose filename or embedded track has no recognized language tag.
 The list matches through `LanguageMatcher`, as every language option does.
 Aliases such as `es` and `spa` match the same language, and `en` covers `en-US` while

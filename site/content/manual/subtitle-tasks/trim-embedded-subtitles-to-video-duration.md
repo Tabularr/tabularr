@@ -27,7 +27,7 @@ The task drops every cue that starts at or after the video's end, and ends the o
 
 1. It looks in the library database for videos with a subtitle track in a language of *Track Languages to Trim* and a format of *Subtitle Formats to Trim*, and the run's file filters narrow that list. A video the scan has not read yet is missed, unless the run reads the disk: a run a trigger or an API call starts, or one with *File List Source* set to *Disk*.
 2. It reads the video's tracks with mkvmerge, and keeps the subtitle tracks the *Tracks* options select. A file that is not an MKV is skipped.
-3. Of those, it keeps each track in a language of *Track Languages to Trim* and a format of *Subtitle Formats to Trim*, English SRT and ASS by default.
+3. Of those, it keeps each track in a language of *Track Languages to Trim* and a format of *Subtitle Formats to Trim*, English and Middle English SRT and ASS by default.
 4. It reads the video's duration from mkvmerge: the video track's own duration where mkvmerge reports one, or else the file's.
 5. It extracts each track, drops the cues that start at or after that duration, and ends a cue that runs past it at the duration.
 6. It writes every changed track back in one pass, each in its own position with its own name, language, and flags. When no track runs past the video's end, the video is not rewritten.
@@ -53,7 +53,7 @@ It needs the media information a library scan reads to find the video, and mkvme
 
 ### Track Languages to Trim and Subtitle Formats to Trim
 
-Together they choose the tracks the task reads, English SRT and ASS by default. A track outside them stays as it is even when it runs past the end, so add its language to trim it. An image format, such as PGS, has no timing lines to trim, and the task never reads one.
+Together they choose the tracks the task reads, English and Middle English SRT and ASS by default. Some releases tag English tracks `enm`, the code for Middle English, which `en` does not cover, so the default lists `enm` on its own. A track outside them stays as it is even when it runs past the end, so add its language to trim it. An image format, such as PGS, has no timing lines to trim, and the task never reads one.
 
 ## What it skips
 

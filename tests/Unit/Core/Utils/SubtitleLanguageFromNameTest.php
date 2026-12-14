@@ -55,6 +55,11 @@ final class SubtitleLanguageFromNameTest extends TestCase
         yield 'a regional track matches its region' => ['Show_track4_[en-US].srt', ['en-US'], true];
         yield 'a regional track is its base language' => ['Show_track4_[en-GB].srt', ['en'], true];
         yield 'a regional track is not another region' => ['Show_track4_[en-GB].srt', ['en-US'], false];
+        yield 'a Middle English track is not English' => ['Show_track4_[enm].srt', ['en'], false];
+        yield 'a Middle English track is not undetermined' => ['Show_track4_[enm].srt', ['en', 'und'], false];
+        yield 'a Middle English track is Middle English' => ['Show_track4_[enm].srt', ['en', 'enm', 'und'], true];
+        yield 'a Middle English sidecar is Middle English' => ['Show.enm.srt', ['enm'], true];
+        yield 'a Middle English sidecar is not English' => ['Show.enm.srt', ['en'], false];
     }
 
     #[DataProvider('names')]

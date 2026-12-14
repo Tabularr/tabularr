@@ -97,9 +97,16 @@ final readonly class SubtitleLanguageFromName
         return $this->languageMatcher->matches($this->resolveTag($baseName), $languages);
     }
 
-    /** The candidate trimmed, when it names a language the map knows, else null. */
+    /**
+     * The candidate trimmed, when it names a language the map knows or a language with no ISO
+     * 639-1 code such as `enm`, else null. An `enm` name claims Middle English, which a list on
+     * English does not take and a list that names `enm` does.
+     */
     private function knownLanguage(string $candidate): ?string
     {
+        if ($this->languageUtils->unmappedLanguageCode($candidate) !== null) {
+            return trim($candidate);
+        }
         $code = $this->languageUtils->normalizeToIso2($candidate);
         if ($code === null || $this->languageUtils->getNameFromIso2($code) === null) {
             return null;

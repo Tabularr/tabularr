@@ -153,7 +153,7 @@ class ExtractSubtitles extends AbstractBatchProcessor implements ScheduleOptionG
     }
 
     /** @var list<string> */
-    public const array DEFAULT_LANGUAGES = ['en'];
+    public const array DEFAULT_LANGUAGES = ['en', 'enm'];
 
     /** @var list<string> */
     public const array DEFAULT_SUBTITLE_FORMATS = ['srt', 'ass'];

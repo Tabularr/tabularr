@@ -11,8 +11,9 @@ use App\Core\Utils\LanguageUtils;
  * The one supplied language list, which the three language catalogs share and every
  * language picker reads.
  *
- * The order is the lowercase ISO 639-1 codes, then `und`, `mul` and `zxx`, then the
- * regional tags. Labels come from {@see LanguageUtils} unchanged, and a regional tag reads
+ * The order is the lowercase ISO 639-1 codes, then the languages with no ISO 639-1 code that
+ * {@see LanguageUtils::unmappedLanguages()} names, such as `enm` Middle English, then `und`,
+ * `mul` and `zxx`, then the regional tags. Labels come from {@see LanguageUtils} unchanged, and a regional tag reads
  * as {@see LanguageUtils::displayName()} names it.
  */
 final class LanguageCatalog
@@ -25,6 +26,9 @@ final class LanguageCatalog
     public function entries(): array
     {
         $entries = $this->baseLanguages();
+        foreach ($this->languageUtils->unmappedLanguages() as $code => $name) {
+            $entries[] = new CatalogEntry($code, $name);
+        }
         foreach ($this->languageUtils->specialCodes() as $code => $name) {
             $entries[] = new CatalogEntry($code, $name);
         }
@@ -86,6 +90,23 @@ final class LanguageCatalog
     public function baseLanguagesByName(): array
     {
         $entries = $this->baseLanguages();
+        usort($entries, static fn(CatalogEntry $a, CatalogEntry $b): int => strnatcasecmp($a->label, $b->label));
+
+        return $entries;
+    }
+
+    /**
+     * The languages an Edit Tracks recipe lists, sorted by name: the base languages and those with
+     * no ISO 639-1 code, such as `enm` Middle English, because the recipe parser reads both.
+     *
+     * @return list<CatalogEntry>
+     */
+    public function recipeLanguagesByName(): array
+    {
+        $entries = $this->baseLanguages();
+        foreach ($this->languageUtils->unmappedLanguages() as $code => $name) {
+            $entries[] = new CatalogEntry($code, $name);
+        }
         usort($entries, static fn(CatalogEntry $a, CatalogEntry $b): int => strnatcasecmp($a->label, $b->label));
 
         return $entries;

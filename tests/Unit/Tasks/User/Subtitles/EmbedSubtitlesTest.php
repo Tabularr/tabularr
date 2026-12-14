@@ -539,7 +539,7 @@ final class EmbedSubtitlesTest extends TestCase
 
         // The run's options reach the cleaner, so the language gate is the run's to set.
         self::assertInstanceOf(SubtitleCleaningOptions::class, $received);
-        self::assertSame(['en', 'und'], $received->languages, 'the gate is on unless the run turns it off');
+        self::assertSame(['en', 'enm', 'und'], $received->languages, 'the gate is on unless the run turns it off');
     }
 
     /**
