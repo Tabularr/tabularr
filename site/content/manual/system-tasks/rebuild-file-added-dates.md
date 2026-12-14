@@ -74,6 +74,7 @@ After a media server is turned off, a title already leaves that server's date ou
 
 | Moment | The closing line |
 |---|---|
-| A run after a Jellyfin server was turned off | "The File Added date of 1,299 files changed." |
-| A run that was stopped | "Rebuild File Added Dates was stopped after the File Added date of 5,000 files changed, and the next run goes on from there." |
+| A run after a Plex server was turned off | "The File Added date of 366,651 files changed." |
+| A run after turning off a server whose date was never the earliest | "Every file of the media servers turned on or off kept its File Added date." |
+| A run that *Cancel* stopped, on its row on the {page:Tasks} | "The File Added date of 29,319 files changed so far." |
 | A run with nothing left to do | "No file was waiting for its File Added date, so none changed." |
