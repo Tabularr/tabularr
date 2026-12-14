@@ -69,7 +69,7 @@ final class TitleTagEditorControllerTest extends TestCase
         $fixture = TagSyncFixture::create($main, $logger, $factory, $transaction, $config);
         $groupRepository = new TagGroupRepository($main, $logger, $factory);
         $skips = new TagSkipRepository($main, $logger, $factory);
-        $owedPushes = new TitleTagSends($main, $logger, $factory);
+        $owedPushes = $fixture->stack->sends;
         $csrf = self::createStub(CsrfService::class);
         $csrf->method('ensureSessionToken')->willReturn('token');
         $publisher = self::createStub(MercurePublisher::class);
@@ -83,7 +83,7 @@ final class TitleTagEditorControllerTest extends TestCase
             new TagEditorQuery($main, $logger, $factory),
             $fixture->tags,
             new TagGroupService($groupRepository, $transaction),
-            new TagLinkService($main, $logger, $factory, $fixture->settings, $fixture->integration, $fixture->tagRepository, $skips, $owedPushes, $transaction),
+            new TagLinkService($main, $logger, $factory, $fixture->settings, $fixture->integration, $fixture->tagRepository, $skips, $owedPushes, $transaction, $fixture->stack->reads),
             new TagReviewService(
                 $fixture->settings,
                 $fixture->engine,
@@ -93,8 +93,8 @@ final class TitleTagEditorControllerTest extends TestCase
                 $fixture->tags,
                 $groupRepository,
                 $transaction,
-                RemoteTagPushFixture::drainer($main, $logger, $factory, $transaction),
-                $owedPushes,
+                $fixture->stack->remoteClear,
+                $fixture->stack->reads,
                 new ResultHandler($logger),
             ),
             $fixture->settings,
@@ -126,8 +126,11 @@ final class TitleTagEditorControllerTest extends TestCase
         $this->exec("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, enabled, created_at, updated_at)
             VALUES (30, 'bidirectional', 1, '7', 'anime', 1, 1, '{$now}', '{$now}')");
         $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES
-            (10, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 30), ''), '{$now}'),
+            (10, 1, 'connection', '1', '{$now}'),
             (11, 1, 'person', '', '{$now}')");
+        // Sonarr A's last read found the tag on title 10 and off on title 11.
+        $this->exec("INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, confirmed_at) VALUES
+            (30, 10, 1, '{$now}'), (30, 11, 0, '{$now}')");
     }
 
     /** A refused merge preserves the source tag and its dependencies. */
@@ -365,8 +368,8 @@ final class TitleTagEditorControllerTest extends TestCase
         self::assertStringContainsString('<span class="ttag-link-connection"><bdi>Sonarr A</bdi></span>', $html);
         self::assertStringContainsString('<code class="code-token code-token--clip"><bdi>anime</bdi></code>', $html);
         self::assertStringContainsString('<span class="ttag-link-titles">1 title</span>', $html);
-        self::assertStringContainsString('1 from Sonarr A', $html);
-        self::assertStringContainsString('1 added by hand', $html);
+        // What each link holds and owes, rather than who turned the tag on for each title.
+        self::assertStringContainsString('Sonarr A holds 1', $html);
         self::assertStringContainsString('<b>2</b> titles', $html);
         self::assertStringContainsString('hx-post="/ui/tags/editor/1/archive"', $html);
         self::assertStringContainsString('Merge Into&hellip;', $html);
@@ -552,7 +555,8 @@ final class TitleTagEditorControllerTest extends TestCase
         self::assertSame([], $this->rows('SELECT id FROM tag_mappings'));
         self::assertSame([['1', '7', 'unlinked']], $this->rows('SELECT connection_id, remote_key, skip_kind FROM tag_remote_skips'));
         self::assertCount(2, $this->published);
-        self::assertSame([['11']], $this->rows('SELECT media_title_id FROM media_title_tags WHERE tag_id = 1'));
+        // Unlinking leaves the titles their tags (decision 4 A).
+        self::assertSame([['10'], ['11']], $this->rows('SELECT media_title_id FROM media_title_tags WHERE tag_id = 1 ORDER BY media_title_id'));
     }
 
     /**
@@ -632,9 +636,7 @@ final class TitleTagEditorControllerTest extends TestCase
     {
         $this->exec('DELETE FROM mediamanager_tags WHERE connection_id = 1');
         $this->exec("INSERT INTO mediamanager_empty_tag_catalogs (connection_id, answers, answered_at) VALUES (1, 2, '2026-11-30 00:00:00')");
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, attempts, last_error, available_at, created_at, updated_at) VALUES
-            (30, 10, 'add', 0, 'held', '2026-11-30 00:00:00', '2026-11-30 00:00:00', '2026-11-30 00:00:00'),
-            (30, 11, 'add', 0, 'held', '2026-11-30 00:00:00', '2026-11-30 00:00:00', '2026-11-30 00:00:00')");
+        $this->exec("UPDATE tag_mapping_titles SET confirmed = 0, send_operation = 'add', send_state = 'waiting', attempts = 0, last_error = 'held', available_at = '2026-11-30 00:00:00'");
 
         $held = $this->controller->links($this->routed('GET', '/partials/tags/editor/1/links', 1))->getBody();
 
@@ -652,9 +654,9 @@ final class TitleTagEditorControllerTest extends TestCase
      */
     public function testALinkWhoseChangesWaitSaysWhatTheLastTrySaid(): void
     {
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, send_operation, attempts, last_error, available_at, created_at, updated_at) VALUES
-            (30, 10, 'add', 1, 'Tag 7 no longer exists on Sonarr A. Point the mapping at a tag that does.', '2026-11-30 00:00:00', '2026-11-30 00:00:00', '2026-11-30 00:00:00'),
-            (30, 11, 'add', 0, NULL, '2026-11-30 00:00:00', '2026-11-30 00:00:00', '2026-11-30 00:00:00')");
+        $this->exec("UPDATE tag_mapping_titles SET confirmed = 0, send_operation = 'add', send_state = 'waiting', available_at = '2026-11-30 00:00:00',
+            attempts = CASE media_title_id WHEN 10 THEN 1 ELSE 0 END,
+            last_error = CASE media_title_id WHEN 10 THEN 'Tag 7 no longer exists on Sonarr A. Point the mapping at a tag that does.' END");
 
         $links = $this->controller->links($this->routed('GET', '/partials/tags/editor/1/links', 1))->getBody();
 
