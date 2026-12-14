@@ -331,7 +331,7 @@ final class MediaDetailControllerTest extends TestCase
         $main->method('getDatabasePath')->willReturn(':memory:');
         $factory = new \App\Core\Database\SqliteRunnerFactory();
         return new \App\Web\Presenters\TitleTagStrip(
-            new \App\Library\TitleTags\TitleTagAssignmentRepository($main, $this->logger, $factory),
+            new \App\Library\TitleTags\TitleTagAssignmentRepository($main, $this->logger, $factory, \Tests\Support\TitleTagStack::over($main, $this->logger, $factory)->changes),
             new \App\Library\TitleTags\TitleTagRepository($main, $this->logger, $factory),
             self::createStub(\App\Web\Security\CsrfService::class),
             self::createStub(\App\Config\Config::class),
@@ -339,6 +339,8 @@ final class MediaDetailControllerTest extends TestCase
             new ResultHandler($this->logger),
             \Tests\Support\TitleAppTagEditorFactory::create($main, $this->logger, $factory),
             self::createStub(\App\Web\Services\TitleModalArt::class),
+            new \App\Web\Presenters\TitleTagChangeText(new \App\Core\Utils\DateFormatter()),
+            new \App\Web\Query\TitleTagHistoryQuery($main, $this->logger, $factory),
         );
     }
 

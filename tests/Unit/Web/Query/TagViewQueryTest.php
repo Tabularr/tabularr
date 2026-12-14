@@ -69,10 +69,11 @@ final class TagViewQueryTest extends TestCase
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
 
         $transaction = new MediaWriteTransaction($main, $logger, $factory);
-        $owedPushes = new TitleTagSends($main, $logger, $factory);
+        $stack = new TitleTagStack($main, $logger, $factory, $transaction);
+        $owedPushes = $stack->sends;
         $tagRepository = new TitleTagRepository($main, $logger, $factory);
         $presets = new UiPresetRepository($main, $logger, new ResultHandler($logger), $factory);
-        $tags = (new TitleTagStack($main, $logger, $factory, $transaction))->tagService($tagRepository, new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStack::over($main, $logger, $factory)->changes), $presets, new InMemoryTitleTagPinStore());
+        $tags = $stack->tagService($tagRepository, new TitleTagAssignmentRepository($main, $logger, $factory, $stack->changes), $presets, new InMemoryTitleTagPinStore());
         $syncRepository = new TagSyncRepository($main, $logger, $factory);
         $resolver = new TagNameResolver(new TagNameSmartCaseConverter());
         $integration = new TitleTagIntegrationService(
@@ -106,6 +107,7 @@ final class TagViewQueryTest extends TestCase
             $integration,
             $transaction,
             new TagSkipRepository($main, $logger, $factory),
+            $stack->reads,
         );
         $skips = new TagSkipRepository($main, $logger, $factory);
         $this->query = new TagViewQuery(
@@ -123,8 +125,8 @@ final class TagViewQueryTest extends TestCase
                 $tags,
                 $groupRepository,
                 $transaction,
-                $drainer,
-                $owedPushes,
+                $stack->remoteClear,
+                $stack->reads,
                 new ResultHandler($logger),
             ),
             $skips,
@@ -139,6 +141,7 @@ final class TagViewQueryTest extends TestCase
                 $skips,
                 $owedPushes,
                 $transaction,
+                $stack->reads,
             ), $this->settings),
         );
 
@@ -160,7 +163,6 @@ final class TagViewQueryTest extends TestCase
             (102, 'Two', 'two', '/two', 'movie', '{$now}', '{$now}')");
         $this->write("INSERT INTO media_title_tags
             (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES
-            (101, 2, 'person', '', '{$now}'),
             (101, 2, 'rule', '1', '{$now}'),
             (102, 2, 'person', '', '{$now}'),
             (101, 1, 'connection', COALESCE((SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id = 10), ''), '{$now}')");
@@ -194,7 +196,7 @@ final class TagViewQueryTest extends TestCase
             $all->getValue()->rows,
         ));
         self::assertSame(2, $all->getValue()->rows[0]->titleCount);
-        self::assertSame(2, $all->getValue()->rows[0]->manualAssignmentCount);
+        self::assertSame(1, $all->getValue()->rows[0]->manualAssignmentCount);
         self::assertSame(1, $all->getValue()->rows[0]->ruleAssignmentCount);
         self::assertSame(4, $all->getValue()->rows[1]->links[0]->titleCount);
         self::assertSame(1, $all->getValue()->rows[1]->tag->groupId);
@@ -505,15 +507,16 @@ final class TagViewQueryTest extends TestCase
         self::assertSame([], $one->getValue()->failures);
     }
 
-    public function testImportedLinkCountsTheTitlesItsPullsTagged(): void
+    /** Unlinking leaves the titles their tags (decision 4 A), so the Unlink dialog names the link and counts nothing. */
+    public function testImportedLinkNamesTheLinkTheUnlinkDialogShows(): void
     {
         $link = $this->query->importedLink(1, '7');
         self::assertTrue($link->isSuccess(), $link->getMessage());
-        self::assertSame(['faraway', 1], [$link->getValue()['row']->remoteName, $link->getValue()['assignments']]);
+        self::assertSame('faraway', $link->getValue()->remoteName);
 
         self::assertSame('This connection tag is not linked.', $this->query->importedLink(2, '7')->getMessage());
         // A Plex link keys by the label name without case, and shows the catalog's spelling.
-        self::assertSame('NETFLIX', $this->query->importedLink(3, 'netflix')->getValue()['row']->remoteName);
+        self::assertSame('NETFLIX', $this->query->importedLink(3, 'netflix')->getValue()->remoteName);
     }
 
     /** Empty catalogs still return a page with the requested pagination. */
@@ -541,7 +544,7 @@ final class TagViewQueryTest extends TestCase
             VALUES (501, 501, '/two/movie.mkv', 'movie.mkv', 'mkv', 100, 0, '" . self::NOW . "')");
         $this->write("UPDATE media_files SET deleted_at = '" . self::NOW . "' WHERE id = 501");
         $page = $this->query->tags('all', q: 'lOcAl');
-        self::assertSame([true, 1, [['Local', 2, 2, 1]]], [
+        self::assertSame([true, 1, [['Local', 2, 1, 1]]], [
             $page->isSuccess(), $page->isSuccess() ? $page->getValue()->total : null,
             $page->isSuccess() ? array_map(static fn(TagViewTagRow $row): array => [
                 $row->tag->label, $row->titleCount, $row->manualAssignmentCount, $row->ruleAssignmentCount,
