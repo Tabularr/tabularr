@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Integration\MetadataProvider\Support;
 
+use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Utils\Cast;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MetadataProvider\Support\ShownTitleIdentity;
@@ -16,7 +18,9 @@ use App\Web\Query\MediaTableSearchCandidates;
 use App\Web\Query\MediaTableSearchCondition;
 use App\Web\Query\SearchQueryParser;
 use App\Web\Query\TitleColumnValues;
+use App\Web\Repositories\DistinctFilterValueRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Web\SearchDatabaseTest;
 
 /**
@@ -103,6 +107,27 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
         yield 'the title\'s own year' => ['eq', '1999', [1]];
         yield 'a year the title\'s own replaces' => ['eq', '2005', []];
         yield 'a range' => ['gte', '2000', [2, 3]];
+    }
+
+    /**
+     * The Year filter's list of values offers every year the column shows, a provider's included,
+     * because the list reads the column by its table's quoted name rather than an alias.
+     */
+    public function testTheYearFiltersValuesAreTheYearsAPersonSees(): void
+    {
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $result = (new DistinctFilterValueRepository($main, new SpyLogger(), new SqliteRunnerFactory()))->fetchDistinctFilterValues('title', 'release_year');
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $values = $result->getValue()['values'] ?? null;
+        self::assertIsArray($values);
+
+        self::assertSame(['1999', '2011', '2022'], array_values(array_map(Cast::toString(...), $values)));
+        self::assertStringContainsString(
+            '"media_titles".id',
+            MediaColumnReferenceCatalog::fieldValueSql('title', 'release_year', '"media_titles"."release_year"'),
+            'A column named by its quoted table reads the year of that table\'s title.',
+        );
     }
 
     /** The Posters view sorts by the value the Year column gives each title. */

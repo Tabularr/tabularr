@@ -487,11 +487,15 @@ class MediaColumnReferenceCatalog
 
     /**
      * The id of the title whose `$column` `$columnSql` reads, when `$columnSql` is that column of
-     * a table alias, such as `mt."release_year"`, or null for any other expression.
+     * a table alias or of the table named in quotes, such as `mt."release_year"` or
+     * `"media_titles"."release_year"`, which the Year filter's list of values reads, or null for
+     * any other expression.
      */
     private static function titleIdBeside(string $columnSql, string $column): ?string
     {
-        return preg_match('/^([A-Za-z_][A-Za-z0-9_]*)\."?' . $column . '"?$/', $columnSql, $matches) === 1 ? $matches[1] . '.id' : null;
+        return preg_match('/^("?)([A-Za-z_][A-Za-z0-9_]*)\1\."?' . $column . '"?$/', $columnSql, $matches) === 1
+            ? $matches[1] . $matches[2] . $matches[1] . '.id'
+            : null;
     }
 
     /**
