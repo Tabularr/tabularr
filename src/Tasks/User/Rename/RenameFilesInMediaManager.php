@@ -120,7 +120,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     #[SkipReason(when: 'Choose Episodes and Rename only: Sonarr did not move the files to the episodes chosen for them, so no file of the series is renamed. Its answer follows the reason.', blocked: true)]
     private const string NOT_MOVED = 'Sonarr did not move the files to the episodes chosen for them';
 
-    #[SkipReason(when: 'Choose Episodes and Rename only: Sonarr moved the file to the episode chosen for it and gives it no new name, because the name already is the one Sonarr gives that episode or *Rename Episodes* is unchecked in Sonarr\'s Media Management settings.')]
+    #[SkipReason(when: 'Choose Episodes and Rename only: Sonarr moved the file to the episode chosen for it and gives it no new name, because the name already is the one Sonarr gives that episode or Rename Episodes is unchecked in Sonarr\'s Media Management settings.')]
     private const string MOVED_KEPT_NAME = 'Sonarr moved the file to the episode chosen for it and kept its name';
 
     /** Whether the batch that runs moved files of its title in Sonarr, so Tabularr reads the title again after it. */

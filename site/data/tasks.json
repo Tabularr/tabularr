@@ -16564,7 +16564,7 @@
                 },
                 {
                     "reason": "Sonarr moved the file to the episode chosen for it and kept its name",
-                    "when": "Choose Episodes and Rename only: Sonarr moved the file to the episode chosen for it and gives it no new name, because the name already is the one Sonarr gives that episode or *Rename Episodes* is unchecked in Sonarr's Media Management settings."
+                    "when": "Choose Episodes and Rename only: Sonarr moved the file to the episode chosen for it and gives it no new name, because the name already is the one Sonarr gives that episode or Rename Episodes is unchecked in Sonarr's Media Management settings."
                 },
                 {
                     "reason": "Shorten Long Paths for Windows gave the file its name, which is kept",
