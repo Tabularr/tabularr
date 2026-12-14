@@ -5467,6 +5467,14 @@
                             "label": "Fit Windows Paths"
                         }
                     ]
+                },
+                {
+                    "key": "chosen_parts",
+                    "label": "Chosen Parts",
+                    "type": "text",
+                    "description": "Files a person chose for one episode are named as its parts, part1 and part2, rather than stopping the series. Choose Episodes and Rename fills it in, and empty means an ordinary run.",
+                    "default": "",
+                    "in_picker": false
                 }
             ],
             "run_options": [
