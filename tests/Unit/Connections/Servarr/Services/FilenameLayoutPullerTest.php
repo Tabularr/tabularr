@@ -46,16 +46,34 @@ final class FilenameLayoutPullerTest extends TestCase
         self::assertSame('Sonarr', $result->getValue()['connectionName']);
     }
 
-    public function testPullPersistsTheLayout(): void
+    /**
+     * An Automatic pull stores every Sonarr format whose source is Automatic, the folder formats
+     * included, and leaves a format a person typed alone.
+     */
+    public function testAnAutomaticPullStoresEachAutomaticFormatAndLeavesATypedOne(): void
     {
         $this->namingClient->method('fetch')->willReturn(Result::successWithObject($this->naming()));
-        $this->repo->expects(self::once())->method('upsertRaw')
-            ->with('library.sonarr_episode_filename_layout', '{Series} {[Custom Formats]}')
-            ->willReturn(Result::success('saved', LogLevel::Debug));
+        $config = self::createStub(Config::class);
+        $config->method('settingString')->willReturnCallback(
+            static fn(string $key): string => $key === 'library.sonarr_anime_episode_format_source' ? 'manual' : 'automatic',
+        );
+        $saved = [];
+        $this->repo->method('upsertRaw')->willReturnCallback(static function (string $key, string $value) use (&$saved): Result {
+            $saved[$key] = $value;
 
-        $result = $this->puller()->pull('sonarr');
+            return Result::success('saved', LogLevel::Debug);
+        });
+
+        $result = $this->pullerWith([], $config)->pullIfAutomatic('sonarr');
+
         self::assertTrue($result->isSuccess());
-        self::assertSame('{Series} {[Custom Formats]}', $result->getValue()['layout']);
+        self::assertSame([
+            'library.sonarr_episode_filename_layout' => '{Series} {[Custom Formats]}',
+            'library.sonarr_daily_episode_format'    => '{Series} {Air-Date}',
+            'library.sonarr_series_folder_format'    => '{Series TitleYear} {tvdb-{TvdbId}}',
+            'library.sonarr_season_folder_format'    => 'Season {season:00}',
+        ], $saved);
+        self::assertSame('Season {season:00}', $result->getValue()['formats']['seasonFolderFormat'] ?? null);
     }
 
     private function naming(): ServarrNamingConfig
@@ -64,9 +82,10 @@ final class FilenameLayoutPullerTest extends TestCase
             'sonarr',
             'Sonarr',
             '{Series} {[Custom Formats]}',
+            '{Series} {Air-Date}',
+            '{Series} {absolute:000}',
             '',
-            '',
-            '',
+            ['seriesFolderFormat' => '{Series TitleYear} {tvdb-{TvdbId}}', 'seasonFolderFormat' => 'Season {season:00}'],
         );
     }
 

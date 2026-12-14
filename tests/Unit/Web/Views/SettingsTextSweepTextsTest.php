@@ -304,7 +304,7 @@ final class SettingsTextSweepTextsTest extends TestCase
         ];
         yield 'A fragment became a sentence' => [
             'partials/settings/file-naming/section-version-tag.php',
-            'This is an episode\'s file name as these settings and the Sonarr layout write it.',
+            'This is an episode\'s file name as these settings and the Standard Episode Format write it.',
             'A Sonarr episode name stamped with these settings and the Sonarr layout.',
         ];
         yield 'Token and tag named one thing two ways' => [
@@ -313,19 +313,14 @@ final class SettingsTextSweepTextsTest extends TestCase
             '\'description\' => \'The version token a task stamps onto a filename it changes.\'',
         ];
         yield 'A fragment became a sentence; Version Tag is a section, and the two names are options of Placement' => [
-            'partials/settings/file-naming/section-layouts.php',
-            'These four sample names are written as the Version Tag section and these layouts write them. A name with no quality and no brackets gets a tag only when Placement is Before Release Group or End of Filename.',
+            'partials/settings/file-naming/section-naming-formats.php',
+            'These four sample names are written as the Version Tag section and the Standard formats write them. A name with no quality and no brackets gets a tag only when Placement is Before Release Group or End of Filename.',
             'Four sample names as the Version Tag settings and these layouts write them. A name with no quality and no brackets takes a tag only under Before Release Group and End of Filename.',
         ];
         yield '"During maintenance" named no run a person can find; the copy is made by Prune History and Logs (PruneHistoryA' => [
-            'partials/settings/file-naming/section-layouts.php',
-            'when a Sonarr connection is saved and each time Prune History and Logs runs.',
-            'when a Sonarr connection is saved and during maintenance.',
-        ];
-        yield '"During maintenance" named no run a person can find; the copy is made by Prune History and Logs (PruneHistoryA (2)' => [
-            'partials/settings/file-naming/section-layouts.php',
-            'when a Radarr connection is saved and each time Prune History and Logs runs.',
-            'when a Radarr connection is saved and during maintenance.',
+            'partials/settings/file-naming/section-naming-formats.php',
+            'connection is saved and each time Prune History and Logs runs.',
+            'connection is saved and during maintenance.',
         ];
         yield 'A fragment became a sentence that says who creates the formats' => [
             'partials/settings/file-naming/section-custom-formats.php',

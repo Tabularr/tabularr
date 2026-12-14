@@ -121,7 +121,7 @@ The title is the only part that is cut. `FileNameTitle` finds it.
 | Release words and what follows them | `WEBDL-1080p Proper`, `Bluray-1080p`, `1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb`, `2019.1080p.BluRay` |
 | Extension | `.mkv`, or a compound one such as `track3.en.mka` a caller names |
 
-- When the Sonarr Episode Layout or the Radarr Movie Layout is configured and matches the
+- When the Standard Episode Format or the Standard Movie Format of the Naming Formats is set and matches the
   name, its title token marks the title. Otherwise the title is the longest unprotected span
   after the episode marker.
 - The episode marker covers every notation a scan reads an episode from, and the part index

@@ -1,0 +1,252 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Rename;
+
+use App\Config\Config;
+use App\Config\Model\MediaKind;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\ReportUnit;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\FileReportTagTone;
+use App\Tasks\Batch\Results\MetadataChangeFact;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\Task;
+use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskRunOptions;
+
+/**
+ * Renames the title folders of series and movies that no Sonarr or Radarr manages with the
+ * Naming Formats on the File Naming page, through {@see TitleFolderTemplateRename}, one result row
+ * a title.
+ *
+ * It is the twin of {@see SyncTitleFolderName}, which has Sonarr or Radarr rename the folders of
+ * the titles they manage, and it keeps that task's rules where they fit: a folder name kept on
+ * purpose or shortened for Windows stays unless Rename Kept Folder Names is on, a title row carries
+ * the folder's new name, and the files of a moved folder each say they moved with it. It offers no
+ * undo, as that task offers none. Every file of the title is checked for use before the folder
+ * moves, so a title with a file in use waits, whole, for a retry.
+ */
+#[Task(
+    key: 'dc7f9e6d',
+    label: 'Rename Title Folders from Template',
+    writesFiles: true,
+    schedulable: Schedulable::Yes,
+    triggerable: Triggerable::Yes,
+    renamesOnly: true,
+    description: 'Series and movie folders that Sonarr or Radarr does not manage are renamed with the folder formats in the Naming Formats on the File Naming settings page.',
+    changeVerb: 'renamed',
+    resultWords: ['noun' => 'title folder', 'nouns' => 'title folders'],
+    icon: 'fa-folder-open',
+    category: 'rename',
+    defaults: ['skip_processed' => false, self::OPTION_RENAME_SEASONS => false, self::OPTION_RENAME_KEPT => false],
+    optionsSchema: [
+        [
+            'key'         => self::OPTION_RENAME_SEASONS,
+            'type'        => 'checkbox',
+            'label'       => 'Rename Season Folders',
+            'description' => 'Each numbered season folder in a series folder is renamed with the Season Folder Format too. A Specials folder keeps its name.',
+            'folded'      => true,
+        ],
+        [
+            'key'         => self::OPTION_RENAME_KEPT,
+            'type'        => 'checkbox',
+            'label'       => 'Rename Kept Folder Names',
+            'description' => 'Folders whose names you kept on purpose in Find Renamed Title Folders, and folders that Shorten Long Paths for Windows shortened, are renamed too.',
+            'folded'      => true,
+        ],
+    ],
+    mutatesFiles: true,
+    // The task moves folders, and a version tag is a change to a file name.
+    hiddenSharedOptions: ['rename_in_media_manager', 'update_version_tag'],
+    sharedOptionDescriptions: [
+        'ask_connections_to_rescan' => 'The media servers that show the library are asked to scan each new title folder.',
+    ],
+    notice: [
+        'message' => 'The whole title folder moves, with every file in it, the files outside the current selection included.',
+        'type' => 'warning',
+    ],
+    connectionKinds: [MediaKind::Series, MediaKind::Movie],
+    reportUnit: ReportUnit::Title,
+)]
+class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor
+{
+    public const string OPTION_RENAME_SEASONS = 'rename_season_folders';
+
+    public const string OPTION_RENAME_KEPT = 'rename_kept';
+
+    #[SkipReason(when: 'A Sonarr or Radarr root folder holds the title, and Tabularr never moves the folder of a title a media manager manages, because the media manager would lose the title.')]
+    private const string MANAGED = '{manager} manages this title, so Rename Title Folders to Match Media Manager renames its folder';
+
+    #[SkipReason(when: 'The folder still has the name you kept on purpose in Find Renamed Title Folders, and *Rename Kept Folder Names* is off.')]
+    private const string KEPT = 'The folder name is kept on purpose';
+
+    #[SkipReason(when: 'The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, and *Rename Kept Folder Names* is off.')]
+    private const string SHORTENED = 'Shorten Long Paths for Windows shortened the folder name, which is kept on purpose';
+
+    #[SkipReason(when: 'The file sits directly in a library root, or outside every library, so it has no title folder to rename.', blocked: true)]
+    private const string NO_TITLE_FOLDER = 'The file is not inside a title folder';
+
+    #[SkipReason(when: 'No file of the title has a library record, as when no library scan has found it yet, so the format has no title or year to fill in.', blocked: true)]
+    private const string NOT_IN_LIBRARY = 'The title is not in the library';
+
+    #[SkipReason(when: 'The title is neither a series nor a movie, such as an album or a title in a library of other videos, which no folder format names.')]
+    private const string NO_FORMAT = 'No folder format names this kind of title';
+
+    #[SkipReason(when: 'The folder format gives the folder no name a folder can have, as when it uses an episode number. The details say why.', blocked: true)]
+    private const string NO_NAME = 'The folder format gives this title no folder name';
+
+    #[SkipReason(when: 'The folder name holds an ID tag that a media server showing the library matches the title by, and the new name would not, so the server could match it to another work. The details say how to add the ID to the folder format.', blocked: true)]
+    private const string DROPS_ID = 'The new folder name drops the ID a media server reads';
+
+    #[SkipReason(when: 'The title folder and its season folders already have the names the formats give.')]
+    private const string ALREADY_NAMED = 'The folder already has the name of its folder format';
+
+    public function __construct(
+        Config $config,
+        LoggerInterface $logger,
+        ResultHandler $resultHandler,
+        private readonly TitleFolderTemplateRename $folders,
+        private readonly TaskRunOptions $taskRunOptions,
+    ) {
+        parent::__construct($config, $logger, $resultHandler);
+    }
+
+    #[\Override]
+    public function getDefaultBatchMode(): string
+    {
+        return BatchMode::TITLE;
+    }
+
+    #[\Override]
+    public function beforeBatch(BatchContext $batch): void
+    {
+        $files = $batch->getTaskRunFiles();
+        if ($files === []) {
+            return;
+        }
+        $titlePath = $this->folders->titlePathOf($files[0]->getRealPath());
+        if ($titlePath === '') {
+            $this->setOutcomes($batch, ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_TITLE_FOLDER)));
+            return;
+        }
+
+        // The whole folder moves, so a safety policy on any file in it decides.
+        $refusal = $this->folderRefusal($titlePath)->log($this->resultHandler, __METHOD__);
+        if ($refusal->isFailure()) {
+            $failure = Result::databaseFailure('Could not read the safety policies')->withCause($refusal);
+            $this->setOutcomes($batch, ProcessOutcome::failed()->withReport(FileReport::failure($failure)), $titlePath);
+            return;
+        }
+        $protected = $refusal->getValue();
+        if ($protected !== null) {
+            $this->setOutcomes($batch, $protected, $titlePath);
+            return;
+        }
+
+        $plan = $this->folders->plan(
+            $titlePath,
+            array_values(array_map(static fn($file): int => $file->getMediaFileId() ?? 0, $files)),
+            $this->option(self::OPTION_RENAME_KEPT),
+            $this->option(self::OPTION_RENAME_SEASONS),
+        );
+        $this->logger->debug('beforeBatch: ' . LogText::path($titlePath) . ' is ' . $plan->state->value, LogCategory::forClass(self::class));
+        $kept = $this->keptOutcome($plan);
+        if ($kept !== null) {
+            $this->setOutcomes($batch, $kept, $titlePath);
+            return;
+        }
+        if ($this->runOptions->isCheckFileUse() && $this->folders->holdIfInUse($plan) && $plan->inUsePath !== null && $plan->inUseVerdict !== null) {
+            $this->setOutcomes($batch, TitleFolderFileUse::deferral($plan->inUsePath, $plan->inUseVerdict), $titlePath);
+            return;
+        }
+        if ($this->runOptions->isDryRun()) {
+            $this->setOutcomes($batch, ProcessOutcome::wouldChange()->withReport(FileReport::summary($plan->summary(true))), $titlePath, $plan);
+            return;
+        }
+        $moved = $this->folders->move($plan, $this->runOptions->isAskConnectionsToRescan());
+        if ($moved->isFailure()) {
+            $failure = Result::fileSystemFailure('The title folder was not renamed')->withCause($moved);
+            $this->setOutcomes($batch, ProcessOutcome::failed()->withReport(FileReport::failure($failure)), $titlePath);
+            return;
+        }
+        $this->setOutcomes($batch, (new ProcessOutcomeBuilder())
+            ->recordMetadataChange(MetadataChangeFact::titleFolderRenamed($plan->newName ?? basename($titlePath)))
+            ->report(FileReport::summary($plan->summary(false)))
+            ->build(), $titlePath, $plan);
+    }
+
+    /** The outcome of a title whose folder keeps its name, or null when the plan renames it. */
+    private function keptOutcome(TitleFolderTemplatePlan $plan): ?ProcessOutcome
+    {
+        return match ($plan->state) {
+            TitleFolderTemplateState::Changes, TitleFolderTemplateState::InUse => null,
+            TitleFolderTemplateState::Managed           => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::MANAGED, manager: $plan->manager)),
+            TitleFolderTemplateState::Kept              => ProcessOutcome::unchanged(TaskSkip::of(self::KEPT)),
+            TitleFolderTemplateState::Shortened         => ProcessOutcome::unchanged(TaskSkip::of(self::SHORTENED)),
+            TitleFolderTemplateState::NoTitleFolder     => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_TITLE_FOLDER)),
+            TitleFolderTemplateState::NotInLibrary      => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NOT_IN_LIBRARY)),
+            TitleFolderTemplateState::NoFormat          => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_FORMAT)),
+            TitleFolderTemplateState::FormatGivesNoName => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_NAME)->withDetail(FileReportDetail::text($plan->detail))),
+            TitleFolderTemplateState::DropsId           => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::DROPS_ID)->withDetail(FileReportDetail::text($plan->detail))),
+            TitleFolderTemplateState::AlreadyNamed      => ProcessOutcome::unchanged(TaskSkip::of(self::ALREADY_NAMED)),
+            TitleFolderTemplateState::TargetExists      => ProcessOutcome::failed()->withReport(FileReport::summary('The new folder name is taken')->withDetail(FileReportDetail::text($plan->detail))),
+        };
+    }
+
+    /**
+     * The title's row carries the outcome, named by the title folder, with the folder's new name
+     * when it is renamed, and each file of the title carries the same outcome. A rename moves every
+     * file with its folder, so each file says so and keeps the change in its own history.
+     */
+    private function setOutcomes(BatchContext $batch, ProcessOutcome $outcome, string $titlePath = '', ?TitleFolderTemplatePlan $plan = null): void
+    {
+        $files = $batch->getTaskRunFiles();
+        if ($files === []) {
+            return;
+        }
+        $report = $outcome->report;
+        if ($report !== null) {
+            $unitReport = $titlePath !== '' ? $report->withSubject(basename($titlePath)) : $report;
+            if ($plan !== null && $plan->renamesTitleFolder()) {
+                $unitReport = $unitReport->withDetail(FileReportDetail::tags(RenameReport::NEW_NAME, [['text' => $plan->newName ?? '']], FileReportTagTone::Changed));
+            }
+            if ($plan !== null && $plan->seasons !== []) {
+                $unitReport = $unitReport->withDetail(FileReportDetail::tags('Season folders', array_map(
+                    static fn(array $season): array => ['text' => $season['new'], 'title' => 'From ' . basename($season['old'])],
+                    $plan->seasons,
+                ), FileReportTagTone::Changed));
+            }
+            $this->reportUnit($files[0], $unitReport);
+        }
+        if (!$outcome->changed && !$outcome->wouldChange) {
+            foreach ($files as $file) {
+                $batch->setOutcome($file, $outcome);
+            }
+            return;
+        }
+        $moved = $outcome->withReport(FileReport::summary($outcome->wouldChange ? 'Would move with the title folder' : 'Moves with the title folder'));
+        foreach ($files as $file) {
+            $batch->setOutcome($file, $moved);
+        }
+    }
+
+    private function option(string $key): bool
+    {
+        return Cast::toBool($this->taskRunOptions->get($key, false), false);
+    }
+}

@@ -321,6 +321,9 @@ final class TaskResultPresenter
 
         $blocked ??= new BlockedFileCounts();
         $aside = $this->asideClauses($failed, $skipped, $deferred, $staged, $blocked, $wording);
+        // A line of these clauses alone names what it counts in its first, as "1,100 title folders
+        // blocked", for a task that counts in its own noun, so the line reads as a sentence.
+        $namedAside = $this->asideClauses($failed, $skipped, $deferred, $staged, $blocked, $wording, ($wording->noun !== '' && $wording->profile !== TaskResultProfile::Finder) || $wording->unit->groupsFiles());
 
         // Terminal: nothing was examined at all.
         if ($processed <= 0) {
@@ -328,7 +331,7 @@ final class TaskResultPresenter
             // every candidate was skipped had matching files and never got to them, and
             // reporting that as "no matching files" makes an import-webhook run that
             // skipped its own target file read as an empty afternoon.
-            return $aside === [] ? 'No matching files' : implode(self::SEPARATOR, ['Nothing checked', ...$aside]);
+            return $aside === [] ? 'No matching files' : implode(self::SEPARATOR, ['Nothing checked', ...$namedAside]);
         }
 
         $leftAlone = max(0, $evaluated - $staged - $blocked->unchanged);
@@ -345,7 +348,7 @@ final class TaskResultPresenter
         };
         // With no file left over, the other clauses say all that happened.
         if ($leftAlone === 0 && !$accomplished) {
-            return implode(self::SEPARATOR, $aside);
+            return implode(self::SEPARATOR, $namedAside);
         }
 
         return implode(self::SEPARATOR, [$sentence, ...$aside]);
@@ -353,11 +356,12 @@ final class TaskResultPresenter
 
     /**
      * The counts beside the headline, with the deferred and the blocked files apart from the
-     * rest of the skipped ones.
+     * rest of the skipped ones. With `$nameFirst`, the first count names what it counts, as "1,100
+     * title folders blocked".
      *
      * @return list<string>
      */
-    private function asideClauses(int $failed, int $skipped, int $deferred, int $staged, BlockedFileCounts $blocked, ?TaskResultWording $wording = null): array
+    private function asideClauses(int $failed, int $skipped, int $deferred, int $staged, BlockedFileCounts $blocked, ?TaskResultWording $wording = null, bool $nameFirst = false): array
     {
         $skipped = max(0, $skipped);
         $deferred = min(max(0, $deferred), $skipped);
@@ -372,7 +376,8 @@ final class TaskResultPresenter
         foreach ($counts as $word => $count) {
             if ($count > 0) {
                 // A task may say what happened to its blocked rows in its own words, as "not rescanned".
-                $clauses[] = $this->n($count) . ' ' . ($word === 'blocked' && $wording !== null ? $wording->blockedWords() : $word);
+                $counted = $nameFirst && $clauses === [] && $wording !== null ? $wording->items($count) : $this->n($count);
+                $clauses[] = $counted . ' ' . ($word === 'blocked' && $wording !== null ? $wording->blockedWords() : $word);
             }
         }
         return $clauses;

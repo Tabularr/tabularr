@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Clients;
 
+use App\Config\Model\NamingFormat;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrNamingConfig;
@@ -55,7 +56,27 @@ class ServarrNamingConfigClient extends AbstractServarrClient
             dailyEpisodeFormat: Cast::toString($decoded['dailyEpisodeFormat'] ?? ''),
             animeEpisodeFormat: Cast::toString($decoded['animeEpisodeFormat'] ?? ''),
             standardMovieFormat: Cast::toString($decoded['standardMovieFormat'] ?? ''),
+            folderFormats: self::folderFormats($decoded),
         ));
+    }
+
+    /**
+     * The folder formats of the answer by their field, such as `seriesFolderFormat`, each that the
+     * answer holds.
+     *
+     * @param array<mixed> $decoded
+     * @return array<string, string>
+     */
+    private static function folderFormats(array $decoded): array
+    {
+        $formats = [];
+        foreach (NamingFormat::cases() as $format) {
+            if ($format->namesAFolder() && array_key_exists($format->apiField(), $decoded)) {
+                $formats[$format->apiField()] = Cast::toString($decoded[$format->apiField()]);
+            }
+        }
+
+        return $formats;
     }
 
     /**

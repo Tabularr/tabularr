@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Config\Model\NamingFormat;
 use App\Config\SettingsRegistry;
+use App\Core\Utils\Cast;
 use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
@@ -57,9 +59,28 @@ final class TaskSettingsFilenameLayoutViewTest extends TestCase
 
         self::assertSame(1, $this->queryCount($xpath, '//*[@name="library.sonarr_episode_filename_layout"]'));
         self::assertSame(1, $this->queryCount($xpath, '//*[@name="library.radarr_movie_filename_layout"]'));
-        self::assertSame(1, $this->queryCount($xpath, '//h2[normalize-space()="Filename Layouts"]/ancestor::section[1][.//*[@name="library.sonarr_episode_filename_layout"] and .//*[@name="library.radarr_movie_filename_layout"]]'));
+        self::assertSame(1, $this->queryCount($xpath, '//h2[normalize-space()="Naming Formats"]/ancestor::section[1][.//*[@name="library.sonarr_episode_filename_layout"] and .//*[@name="library.radarr_movie_filename_layout"]]'));
         self::assertStringNotContainsString('/settings/libraries#filename-layouts', $html);
         self::assertStringNotContainsString('library.sonarr_episode_filename_layout', $this->renderTasks());
+    }
+
+    /**
+     * Naming Formats holds every Sonarr and Radarr format, each with its own Automatic source, and
+     * an empty format shows the built-in format a rename uses in its place.
+     */
+    public function testNamingFormatsHoldEveryFormatWithItsOwnSource(): void
+    {
+        $xpath = $this->xpath($this->renderFileNaming());
+
+        foreach (NamingFormat::cases() as $format) {
+            $section = '//section[@id="naming-formats"]';
+            self::assertSame(1, $this->queryCount($xpath, $section . '//*[@name="' . $format->key() . '"][@placeholder="' . $format->fallback() . '"]'), $format->label());
+            self::assertSame(1, $this->queryCount($xpath, $section . '//input[@type="hidden"][@name="' . $format->sourceKey() . '"][@value="automatic"]'), $format->label());
+            self::assertSame(1, $this->queryCount($xpath, $section . '//strong[normalize-space()="' . $format->label() . '"]'), $format->label());
+        }
+        self::assertSame(NamingFormat::TRASH_SERIES_FOLDER, Cast::toString($xpath->evaluate('string(//input[@name="library.sonarr_series_folder_format"]/@value)')));
+        self::assertSame('', trim(Cast::toString($xpath->evaluate('string(//textarea[@name="library.sonarr_episode_filename_layout"])'))));
+        self::assertSame(2, $this->queryCount($xpath, '//button[@data-layout-pull]'));
     }
 
     public function testPreviewRefreshesFromTheLayoutFieldsOnTheSameForm(): void

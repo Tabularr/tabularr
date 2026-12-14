@@ -725,18 +725,34 @@ final class TaskRunSummaryTest extends TestCase
         self::assertTrue(TaskRunSummary::isFailureCountSentence($failing->terminalMessage()));
 
         $completed = new TaskRunSummary(total: 30, evaluated: 10, failed: 0, skipped: 20, changed: 10, blockedSkipped: 20, units: $titles(0, 1, 2), reportUnit: ReportUnit::Title)->inWords($words);
-        self::assertSame('Completed: of 3 series and movies, 1 was checked, 1 changed, and 2 were left unchanged.', $completed->terminalMessage());
+        self::assertSame('Completed: 1 series or movie checked, 1 changed, 2 left unchanged.', $completed->terminalMessage());
 
         // A run that left every title as it was says so alone, with no "0 checked" before it.
         $untouched = new TaskRunSummary(total: 9000, evaluated: 0, failed: 0, skipped: 9000, changed: 0, blockedSkipped: 9000, units: $titles(0, 0, 961), reportUnit: ReportUnit::Title)->inWords($words);
-        self::assertSame('Completed: of 961 series and movies, 961 were left unchanged.', $untouched->terminalMessage());
+        self::assertSame('Completed: 961 series and movies left unchanged.', $untouched->terminalMessage());
 
         // A task that names only what happened to its blocked rows still counts files.
         $rescan = new TaskRunSummary(total: 18, evaluated: 14, failed: 0, skipped: 4, changed: 0, blockedSkipped: 4)->inWords(new TaskResultWording(blocked: 'not rescanned'));
-        self::assertSame('Completed: of 18 files, 14 were checked and 4 were not rescanned.', $rescan->terminalMessage());
+        self::assertSame('Completed: 14 files checked, 4 not rescanned.', $rescan->terminalMessage());
 
         $plain = new TaskRunSummary(total: 4, evaluated: 1, failed: 1, skipped: 2, changed: 1, blockedSkipped: 2);
         self::assertSame('1 of 4 files failed, 1 was checked, 1 changed, and 2 were blocked.', $plain->inWords(new TaskResultWording())->terminalMessage());
+    }
+
+    /**
+     * A title run of a task with its own noun names it in the first count, so its closing line reads
+     * as a sentence: "4 title folders checked, 4 changed." rather than "of 4 title folders, 4 were
+     * checked and 4 changed.", and a run that blocked every title says so alone.
+     */
+    public function testATitleFolderRunReadsAsASentence(): void
+    {
+        $words = new TaskResultWording(changed: 'renamed', noun: 'title folder', nouns: 'title folders');
+        $renamed = new TaskRunSummary(total: 142, evaluated: 142, failed: 0, skipped: 0, changed: 142, units: (new OutcomeTally())->plus(TaskMonitorTab::Changed, 4), reportUnit: ReportUnit::Title)->inWords($words);
+        self::assertSame('Completed: 4 title folders checked, 4 changed.', $renamed->terminalMessage());
+
+        $blocked = new TaskRunSummary(total: 30300, evaluated: 0, failed: 0, skipped: 30300, changed: 0, blockedSkipped: 30300, units: (new OutcomeTally())->plus(TaskMonitorTab::Blocked, 1100), reportUnit: ReportUnit::Title)->inWords($words);
+        self::assertSame('Completed: 1,100 title folders blocked.', $blocked->terminalMessage());
+        self::assertSame('1,100 title folders blocked.', $blocked->countedInWords());
     }
 
     /** A title run with no title folder noun counts in titles, and its titles never reached count as skipped. */
@@ -745,7 +761,7 @@ final class TaskRunSummaryTest extends TestCase
         $units = (new OutcomeTally())->plus(TaskMonitorTab::Changed, 2)->plus(null, 1);
         $summary = new TaskRunSummary(total: 40, evaluated: 30, failed: 0, skipped: 10, changed: 30, units: $units, reportUnit: ReportUnit::Title)->inWords(new TaskResultWording());
 
-        self::assertSame('Completed: of 3 titles, 2 were checked, 2 changed, and 1 was skipped.', $summary->terminalMessage());
+        self::assertSame('Completed: 2 titles checked, 2 changed, 1 skipped.', $summary->terminalMessage());
         self::assertSame(40, $summary->total, 'The run keeps its file counts.');
     }
 
