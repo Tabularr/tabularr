@@ -16,19 +16,21 @@ It runs by itself every day and after a full sync of a connected app. Run it you
 
 ## What it does
 
-A tag set here and the same tag in Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby drift apart over time. This task brings them back in line, and a value it cannot be sure of never removes a tag.
+A tag set here and the same tag in Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby drift apart over time. This task brings them back in line. A tag is on or off for a title, and each change made in a connection since the last sync is brought here and sent to every other connection the tag is linked to. A connection that cannot be read, or answers with no tags at all, changes nothing here.
 
 ## How it works
 
 <!-- task:summary 15411cb5 -->
 
 1. It applies the queued [Auto Tagging](../settings/title-tags.md#auto-tagging) rules. A rule whose conditions cannot be read is left out, and the run names it and ends with errors. After you fix the rule on {page:Settings.Tags}, the next run covers the titles that waited.
-2. It sends the tag changes already queued.
+2. It sends the tag changes that wait to be sent.
 3. It reads each connection's tags, whatever its tag sync is set to, and imports the new ones where its tag sync is on.
-4. It copies what changed in the connected app onto the titles here.
-5. It compares what is left and sends the differences.
+4. It brings here each change made in a connection since that connection's last read, for the links that pull. When a tag was added on one side and removed on the other between two syncs, the addition wins.
+5. It sends each connection the changes made here that the connection does not hold yet, and reads the answer to confirm each one.
 
-The order matters: because changes are copied in before comparing, a tag added in the other app is brought here instead of being deleted there.
+The order matters: because changes are brought in before anything is sent, a tag added in the other app is kept here instead of being deleted there.
+
+The first run after you update Tabularr to this version also reads every tag linked to Plex, Jellyfin, or Emby on every title there before step 4, one library section at a time, which takes a minute or two on a library of 50,000 titles. A run you stop, or that reaches its *Time Limit Per Run*, keeps the sections it read, and the next run reads the rest.
 
 ### Undo
 
@@ -46,7 +48,7 @@ It needs a Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection that is tu
 
 ### Preview Changes Only
 
-It reads the connections and reports what each sync would import and send, without changing any tag. Changes coming from the other apps cannot be counted in advance, so the preview says those are reported when the sync really runs.
+It reads the connections and reports what each sync would import, without changing any tag. The changes made in the other apps are brought here and compared only when the sync really runs, so the preview says so.
 
 ### Fetch Tags from Connections
 
@@ -54,13 +56,13 @@ The option is on by default. When it is on, the run reads the tags of each conne
 
 ### Connections to Sync
 
-The connections to sync. The queued rules and changes are all processed whatever this lists, because they share one queue.
+The connections to sync. The queued rules and the changes that wait to be sent are all processed whatever this lists.
 
 ## What it skips
 
 <!-- task:skips 15411cb5 -->
 
-A connection that is turned off or deleted is left out. A connection whose tag sync is off is still read, with one request to that app for all its tags, so its sync settings show its tags, and the run imports none of them. A connection that does not answer is named first in the closing line, with the address it was asked at and why, and the run ends with errors. A connection the connection monitor already found unavailable is not asked, and its tag changes wait until it answers again. A change a connection refuses stays queued and is named in the closing line, and the run ends with errors. The changes of a link that stopped sending, because the linked app renamed or lost its tag, wait for you instead: the closing line says why the link stopped and how many changes wait, and the run ends without errors, because nothing failed. Open the tag in the tag editor to keep the link under the new name, link another app tag, or unlink it.
+A connection that is turned off or deleted is left out. A connection whose tag sync is off is still read, with one request to that app for all its tags, so its sync settings show its tags, and the run imports none of them. A connection that does not answer is named first in the closing line, with the address it was asked at and why, and the run ends with errors. A connection the connection monitor already found unavailable is not asked, and its tag changes wait until it answers again. A change a connection refuses waits for the next try and is named in the closing line, and the run ends with errors. A change the connection undoes at once, such as with its own auto tagging rule, is tried a few more times and then not sent again until the tag changes here. The changes of a link that stopped sending, because the linked app renamed or lost its tag, wait for you instead: the closing line says why the link stopped and how many changes wait, and the run ends without errors, because nothing failed. Open the tag in the tag editor to keep the link under the new name, link another app tag, or unlink it.
 
 ## What overrides it
 

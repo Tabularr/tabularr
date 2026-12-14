@@ -21,7 +21,7 @@ final class TagEditorTest extends TestCase
             'label' => 'Needs review',
             'color' => 'style-violet',
             'icon' => 'fa-star',
-        ], [], 0, 0, 0) : null;
+        ], [], 0) : null;
         $groups = [];
         $posted = $postedLabel === null ? [] : ['label' => $postedLabel];
         $error = $postedLabel === null ? '' : 'Title tag label is required.';
@@ -50,7 +50,7 @@ final class TagEditorTest extends TestCase
     /** Archive is a plain button, because an archived tag comes back, and Delete Tag stays red. */
     public function testArchiveIsAPlainButtonAndDeleteStaysRed(): void
     {
-        $editor = TagEditorTag::fromRow(['id' => 7, 'label' => 'Needs review', 'color' => 'style-violet', 'icon' => 'fa-star'], [], 0, 0, 0);
+        $editor = TagEditorTag::fromRow(['id' => 7, 'label' => 'Needs review', 'color' => 'style-violet', 'icon' => 'fa-star'], [], 0);
         $groups = [];
         $posted = [];
         $error = '';

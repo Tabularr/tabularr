@@ -15,7 +15,6 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\RuleTagSend;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
 use App\Library\TitleTags\Sync\RuleTagSendService;
 use App\Library\TitleTags\Sync\TagLinkService;
 use App\Library\TitleTags\Sync\TagSkipRepository;
@@ -57,8 +56,9 @@ final class RuleTagSendServiceTest extends TestCase
             $fixture->integration,
             $fixture->tagRepository,
             new TagSkipRepository($main, $logger, $factory),
-            new TitleTagOwedPushRepository($main, $logger, $factory),
+            $fixture->stack->sends,
             $transaction,
+            $fixture->stack->reads,
         );
         $this->service = new RuleTagSendService($main, $logger, $factory, $links, $fixture->settings);
 

@@ -640,7 +640,7 @@ rule over those titles, so a title the scan found carries its rule tags when the
 inbound sweep goes first, because a rule can read a tag an app gave the title. The rules run
 only when one is enabled, and their run costs 60 to 150 ms for 1 to 500 titles and three rules
 on a large library, because SQLite narrows each rule's filter to the titles' files.
-The full run a saved rule queues stays for Sync Title Tags, and the pushes the run queues wait
+The full run a saved rule queues stays for Sync Title Tags, and the sends its changes owe wait
 for it too, so a plain scan still sends nothing. Three rules bound it, and all three are the
 rules everything else on this page obeys:
 

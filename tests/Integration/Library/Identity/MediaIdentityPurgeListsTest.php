@@ -79,35 +79,56 @@ final class MediaIdentityPurgeListsTest extends TestCase
             'media_entry_id'  => MediaIdentityPurgeRepository::ENTRY_ROWS,
         ];
         $columns = [];
-        $tables = $db->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'fts5_%' ORDER BY name");
-        self::assertNotFalse($tables);
-        while ($row = $tables->fetchArray(SQLITE3_ASSOC)) {
-            $table = RowCast::string($row['name'] ?? null);
-            $onDelete = [];
-            $keys = $db->query("SELECT \"from\", on_delete FROM pragma_foreign_key_list('" . $table . "')");
-            self::assertNotFalse($keys);
-            while ($key = $keys->fetchArray(SQLITE3_ASSOC)) {
-                $onDelete[RowCast::string($key['from'] ?? null)] = RowCast::string($key['on_delete'] ?? null);
+        $runtimeColumns = [];
+        // The history of tag changes lives in runtime.db, which the purge clears too, so a listed
+        // runtime table is looked for in the runtime schema when the database attaches it. The
+        // runtime tables the lists leave off are a matter of runtime.db's own cleanup.
+        $schemas = ['main' => ''];
+        $attached = $db->query('SELECT name FROM pragma_database_list');
+        self::assertNotFalse($attached);
+        while ($row = $attached->fetchArray(SQLITE3_ASSOC)) {
+            if (RowCast::string($row['name'] ?? null) === 'runtime') {
+                $schemas['runtime'] = 'runtime.';
             }
-            $keys->finalize();
-            $info = $db->query("SELECT name FROM pragma_table_info('" . $table . "')");
-            self::assertNotFalse($info);
-            while ($column = $info->fetchArray(SQLITE3_ASSOC)) {
-                $columns[$table . '.' . RowCast::string($column['name'] ?? null)] = $onDelete[RowCast::string($column['name'] ?? null)] ?? '';
-            }
-            $info->finalize();
         }
-        $tables->finalize();
+        $attached->finalize();
+        foreach ($schemas as $schema => $prefix) {
+            $tables = $db->query("SELECT name FROM {$schema}.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'fts5_%' ORDER BY name");
+            self::assertNotFalse($tables);
+            while ($row = $tables->fetchArray(SQLITE3_ASSOC)) {
+                $table = RowCast::string($row['name'] ?? null);
+                $onDelete = [];
+                $keys = $db->query("SELECT \"from\", on_delete FROM pragma_foreign_key_list('" . $table . "', '" . $schema . "')");
+                self::assertNotFalse($keys);
+                while ($key = $keys->fetchArray(SQLITE3_ASSOC)) {
+                    $onDelete[RowCast::string($key['from'] ?? null)] = RowCast::string($key['on_delete'] ?? null);
+                }
+                $keys->finalize();
+                $info = $db->query("SELECT name FROM pragma_table_info('" . $table . "', '" . $schema . "')");
+                self::assertNotFalse($info);
+                while ($column = $info->fetchArray(SQLITE3_ASSOC)) {
+                    $name = $prefix . $table . '.' . RowCast::string($column['name'] ?? null);
+                    if ($prefix === '') {
+                        $columns[$name] = $onDelete[RowCast::string($column['name'] ?? null)] ?? '';
+                    } else {
+                        $runtimeColumns[$name] = true;
+                    }
+                }
+                $info->finalize();
+            }
+            $tables->finalize();
+        }
 
         $problems = [];
         foreach ($lists as $column => $listed) {
             foreach ($listed as $table) {
-                if (!isset($columns[$table . '.' . $column])) {
+                if (!isset($columns[$table . '.' . $column]) && !isset($runtimeColumns[$table . '.' . $column])) {
                     $problems[] = 'listed, and the schema has no ' . $table . '.' . $column;
                 }
             }
             foreach ($columns as $name => $onDelete) {
-                [$table, $own] = explode('.', $name, 2);
+                $own = substr($name, (int) strrpos($name, '.') + 1);
+                $table = substr($name, 0, (int) strrpos($name, '.'));
                 $goesWithIt = in_array($onDelete, ['CASCADE', 'SET NULL'], true);
                 if ($own === $column && !in_array($table, $listed, true) && !$goesWithIt && !isset(self::LEFT_OFF[$name])) {
                     $problems[] = 'not listed: ' . $name;

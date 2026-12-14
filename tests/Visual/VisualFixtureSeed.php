@@ -483,10 +483,10 @@ final class VisualFixtureSeed
             INSERT INTO tag_definition_tags (definition_id, tag_id) VALUES (9001, 9001);
 
             INSERT INTO media_title_tags
-                (media_title_id, tag_id, source_kind, source_key, assigned_by_user_id, reason, created_at, updated_at)
+                (media_title_id, tag_id, source_kind, source_key, changed_at)
             VALUES
-                (9001, 9001, 'manual', 'manual', NULL, NULL, '2026-01-15 12:00:00', '2026-01-15 12:00:00'),
-                (9002, 9002, 'rule', '9001', NULL, 'Matched "Tag ended series"', '2026-01-15 12:00:00', '2026-01-15 12:00:00');
+                (9001, 9001, 'person', '', '2026-01-15 12:00:00'),
+                (9002, 9002, 'rule', '9001', '2026-01-15 12:00:00');
 
             -- The job the task-monitor snapshot opens. Seeded FINISHED, and that matters: a
             -- queued or running row is claimable, and any worktree's task worker that happens

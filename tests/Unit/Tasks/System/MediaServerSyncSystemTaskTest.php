@@ -295,26 +295,33 @@ final class MediaServerSyncSystemTaskTest extends TestCase
     }
 
     /**
-     * The post-sync tag-mapping reconcile gets the run's touched titles, as a set, rather than a
-     * request to walk the catalog, which is docs/LIBRARY_SCAN_CONTRACT.md's rule on the sync path.
+     * Each connection records a fresh read of the titles whose tags its sync read, as a set,
+     * rather than a request to walk the catalog, which is docs/LIBRARY_SCAN_CONTRACT.md's rule on
+     * the sync path. A title the sync wrote without its labels, as a Plex section listing writes
+     * one whose metadata batch failed, is no read of its tags.
      */
     #[DataProvider('shippedTypes')]
-    public function testTheMappingReconcileIsScopedToTheTitlesTheSyncTouched(string $type): void
+    public function testEachConnectionRecordsAReadOfTheTitlesWhoseTagsItsSyncRead(string $type): void
     {
         $first = $this->stats(titles: 1);
-        $first->recordTouchedTitle(41);
-        $first->recordTouchedTitle(42);
+        foreach ([41, 42] as $id) {
+            $first->recordTouchedTitle($id);
+            $first->recordTagsRead($id);
+        }
+        $first->recordTouchedTitle(44);
         $second = $this->stats(titles: 1);
-        $second->recordTouchedTitle(42);
-        $second->recordTouchedTitle(43);
+        foreach ([42, 43] as $id) {
+            $second->recordTouchedTitle($id);
+            $second->recordTagsRead($id);
+        }
         $service = self::createStub(MediaServerSync::class);
-        $service->method('syncAll')->willReturn(['home' => $first, 'remote' => $second]);
+        $service->method('syncAll')->willReturn(['7' => $first, '9' => $second]);
 
-        $captured = null;
+        $captured = [];
         $sync = $this->createMock(TitleTagInboundSync::class);
-        $sync->expects(self::once())->method('syncInbound')->willReturnCallback(
-            static function (?array $ids) use (&$captured): Result {
-                $captured = $ids;
+        $sync->expects(self::exactly(2))->method('readTags')->willReturnCallback(
+            static function (?array $ids, ?array $mappingIds, ?array $connectionIds, bool $fresh) use (&$captured): Result {
+                $captured[] = [$ids, $mappingIds, $connectionIds, $fresh];
 
                 return Result::successWithArray(['mappings' => 0, 'added' => 0, 'removed' => 0], 'ok');
             },
@@ -322,20 +329,18 @@ final class MediaServerSyncSystemTaskTest extends TestCase
 
         self::assertTrue($this->task($service, inbound: $sync)->execute($this->context($type), $this->reporter())->isSuccess());
 
-        self::assertIsArray($captured, 'the reconcile must be given a scope, not a full sweep');
-        sort($captured);
-        self::assertSame([41, 42, 43], $captured);
+        self::assertSame([[[41, 42], null, [7], true], [[42, 43], null, [9], true]], $captured);
     }
 
-    /** A sync that decorated no title hands over an empty scope, so the sweep does nothing. */
-    public function testASyncThatTouchedNoTitleHandsTheReconcileAnEmptyScope(): void
+    /** A sync that read no title's tags records no read. */
+    public function testASyncThatReadNoTitlesTagsRecordsNoRead(): void
     {
+        $stats = new MediaServerSyncStats();
+        $stats->recordTouchedTitle(5);
         $service = self::createStub(MediaServerSync::class);
-        $service->method('syncAll')->willReturn(['home' => new MediaServerSyncStats()]);
+        $service->method('syncAll')->willReturn(['7' => $stats]);
         $sync = $this->createMock(TitleTagInboundSync::class);
-        $sync->expects(self::once())->method('syncInbound')->with([])->willReturn(
-            Result::successWithArray(['mappings' => 0, 'added' => 0, 'removed' => 0], 'ok'),
-        );
+        $sync->expects(self::never())->method('readTags');
 
         self::assertTrue($this->task($service, inbound: $sync)->execute($this->context('jellyfin'), $this->reporter())->isSuccess());
     }

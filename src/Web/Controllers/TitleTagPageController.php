@@ -253,7 +253,7 @@ final class TitleTagPageController
         if ($result->isFailure()) {
             return $this->selectionResponse($request, $result);
         }
-        $rows = $links !== null && $links->isSuccess() ? $links->getValue()['rows'] : [];
+        $rows = $links !== null && $links->isSuccess() ? $links->getValue() : [];
         $changed = $result->getValue();
         $notice = TagLinkDirections::changedNotice(
             $changed,
@@ -331,13 +331,13 @@ final class TitleTagPageController
             if ($links->isFailure()) {
                 return Response::json(['ok' => false, 'error' => ReaderMessage::of($links)], 404);
             }
-            ['rows' => $rows, 'assignments' => $assignments] = $links->getValue();
+            $rows = $links->getValue();
 
             return Response::json([
                 'ok' => true,
                 'confirm' => count($rows) === 1
-                    ? TagConfirm::unlink($connection->getValue(), $rows[0], $assignments)
-                    : TagConfirm::unlinkMany($connection->getValue(), $rows, $assignments),
+                    ? TagConfirm::unlink($connection->getValue(), $rows[0])
+                    : TagConfirm::unlinkMany($connection->getValue(), $rows),
             ]);
         }
         $link = $this->viewQuery->importedLink($connectionId, $request->getStringInput('remote_key'))->log($this->resultHandler, __METHOD__);
@@ -347,7 +347,7 @@ final class TitleTagPageController
 
         return Response::json([
             'ok' => true,
-            'confirm' => TagConfirm::unlink($connection->getValue(), $link->getValue()['row'], $link->getValue()['assignments']),
+            'confirm' => TagConfirm::unlink($connection->getValue(), $link->getValue()),
         ]);
     }
 
@@ -526,7 +526,7 @@ final class TitleTagPageController
         $clear = $request->getBoolInput('clear_remote');
         $unlinked = [];
         $refusal = '';
-        foreach ($links->getValue()['rows'] as $row) {
+        foreach ($links->getValue() as $row) {
             $pushes = in_array($row->direction, ['outbound', 'bidirectional'], true);
             $result = $this->reviewService->unlink($connectionId, $row->remoteKey, $clear && $pushes)->log($this->resultHandler, __METHOD__);
             if ($result->isFailure()) {

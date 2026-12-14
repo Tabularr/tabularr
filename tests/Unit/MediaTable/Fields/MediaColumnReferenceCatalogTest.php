@@ -1138,7 +1138,7 @@ final class MediaColumnReferenceCatalogTest extends TestCase
             "INSERT INTO media_title_people (media_title_id, person_id, role_kind, sort_order, created_at, updated_at) VALUES (1, 1, 'actor', 1, '2026-01-01', '2026-01-01'), (1, 2, 'actor', 2, '2026-01-01', '2026-01-01'), (1, 4, 'director', 0, '2026-01-01', '2026-01-01'), (2, 4, 'actor', 0, '2026-01-01', '2026-01-01')",
             "INSERT INTO media_entry_people (media_entry_id, person_id, role_kind, sort_order, created_at, updated_at) VALUES (1, 1, 'actor', 0, '2026-01-01', '2026-01-01'), (1, 3, 'actor', 0, '2026-01-01', '2026-01-01'), (1, 4, 'composer', 0, '2026-01-01', '2026-01-01')",
             "INSERT INTO tags (id, tag_key, label, label_normalized, color, icon, sort_order, created_at, updated_at) VALUES (1, 'z', 'Zulu', 'zulu', '#123456', 'star', 0, '2026-01-01', '2026-01-01'), (2, 'a', 'Alpha', 'alpha', NULL, NULL, 0, '2026-01-01', '2026-01-01'), (3, 'other', 'Other', 'other', NULL, NULL, -1, '2026-01-01', '2026-01-01')",
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES (1, 1, 'manual', 'one', '2026-01-01', '2026-01-01'), (1, 1, 'manual', 'two', '2026-01-01', '2026-01-01'), (1, 2, 'manual', 'one', '2026-01-01', '2026-01-01'), (2, 3, 'manual', 'one', '2026-01-01', '2026-01-01')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (1, 1, 'person', '', '2026-01-01'), (1, 2, 'person', '', '2026-01-01'), (2, 3, 'person', '', '2026-01-01')",
         ] as $sql) {
             self::assertTrue($db->exec($sql), $db->lastErrorMsg());
         }

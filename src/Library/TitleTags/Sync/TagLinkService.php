@@ -19,7 +19,8 @@ use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Remote\HeldTagLink;
 use App\Library\TitleTags\Remote\ServarrTagKey;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
+use App\Library\TitleTags\TitleTagInboundSync;
 use App\Library\TitleTags\TitleTagIntegrationService;
 use App\Library\TitleTags\TitleTagRepository;
 use App\MediaServer\MediaServerService;
@@ -49,8 +50,9 @@ final class TagLinkService
         private readonly TitleTagIntegrationService $integration,
         private readonly TitleTagRepository $tags,
         private readonly TagSkipRepository $skips,
-        private readonly TitleTagOwedPushRepository $owedPushes,
+        private readonly TitleTagSends $sends,
         private readonly MediaWriteTransaction $transaction,
+        private readonly TitleTagInboundSync $reads,
     ) {
         $this->runner = $factory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
     }
@@ -153,7 +155,9 @@ final class TagLinkService
             return $outcome->withCategory(LogCategory::forClass(self::CATEGORY));
         }
 
-        $pulled = $this->integration->syncInbound(null, [$mappingId]);
+        // A new link's first read: a tag an item there holds is an addition made in that
+        // connection, and nothing held removes nothing.
+        $pulled = $this->reads->readTags(null, [$mappingId]);
         if ($pulled->isFailure()) {
             return $pulled;
         }
@@ -210,7 +214,7 @@ final class TagLinkService
                 ));
             }
 
-            return $this->runner->execute(
+            $kept = $this->runner->execute(
                 'UPDATE tag_mappings SET remote_name = :remote_name, updated_at = :updated_at WHERE id = :id',
                 [
                     ':remote_name' => [$current, SQLITE3_TEXT],
@@ -220,6 +224,13 @@ final class TagLinkService
                 'keep link name',
                 LogCategory::forClass(self::CATEGORY),
             );
+            if ($kept->isFailure()) {
+                return $kept;
+            }
+
+            // What the link confirmed was about the tag its id named before, so the kept link is
+            // read as a new one.
+            return $this->sends->forgetMapping($mappingId);
         });
         if (!$outcome instanceof Result) {
             return Result::databaseFailure('The link could not be kept.')->withCategory(LogCategory::forClass(self::CATEGORY));
@@ -228,7 +239,7 @@ final class TagLinkService
             return $outcome->withCategory(LogCategory::forClass(self::CATEGORY));
         }
 
-        $pulled = $this->integration->syncInbound(null, [$mappingId]);
+        $pulled = $this->reads->readTags(null, [$mappingId]);
         if ($pulled->isFailure()) {
             return $pulled;
         }
@@ -350,14 +361,15 @@ final class TagLinkService
         if (RowCast::string($current->getValue()['direction'] ?? null) === $direction) {
             return Result::successWithInt(0, 'Link direction unchanged.', LogLevel::Debug);
         }
+        // A link that pulls only sends nothing, so its sends go (decision 5 A of the redesign).
         if ($direction === 'inbound') {
-            $dropped = $this->owedPushes->deleteForMapping($mappingId);
+            $dropped = $this->sends->clearForMapping($mappingId);
             if ($dropped->isFailure()) {
                 return $dropped;
             }
         }
 
-        return $this->runner->execute(
+        $set = $this->runner->execute(
             'UPDATE tag_mappings SET direction = :direction, updated_at = :updated_at WHERE id = :id',
             [
                 ':direction' => [$direction, SQLITE3_TEXT],
@@ -367,6 +379,17 @@ final class TagLinkService
             'set link direction',
             LogCategory::forClass(self::CATEGORY),
         );
+        if ($set->isFailure() || $direction === 'inbound') {
+            return $set;
+        }
+        // A link that sends now owes what differs.
+        $tag = $this->runner->fetchOne('SELECT tag_id FROM tag_mappings WHERE id = :id', [':id' => [$mappingId, SQLITE3_INTEGER]], 'link tag', LogCategory::forClass(self::CATEGORY));
+        if ($tag->isFailure()) {
+            return $tag;
+        }
+        $owed = $this->sends->oweTag(RowCast::int($tag->getValue()['tag_id'] ?? null));
+
+        return $owed->isFailure() ? $owed : $set;
     }
 
     /**

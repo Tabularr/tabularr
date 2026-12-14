@@ -58,6 +58,31 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
     public bool $failEnsure = false;
 
     /**
+     * The tags each item holds, by remote item id, for a double that answers every write with
+     * the item's tags after it, as a Servarr editor does. Null answers only what
+     * {@see $reportTagsByTitle} names.
+     *
+     * @var array<array-key, list<string>>|null
+     */
+    public ?array $holdsByItem = null;
+
+    /**
+     * Whether the answer to a write tells what each item holds. A gateway that answers no state,
+     * as Plex's does, is read back from {@see $readBackHolds}.
+     */
+    public bool $confirms = true;
+
+    /**
+     * What a read-back answers, by remote item id, and null for a read-back that fails.
+     *
+     * @var array<array-key, bool>|null
+     */
+    public ?array $readBackHolds = [];
+
+    /** @var list<list<string>> the item ids of every read-back */
+    public array $readBacks = [];
+
+    /**
      * The key each label resolves to when a caller names a tag by label alone, the way a
      * Servarr app finds or creates it. A label with no entry resolves to itself. A label of
      * digits alone becomes an integer key, as PHP makes every such array key.
@@ -191,6 +216,12 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
                 continue;
             }
             $accepted[] = $item->mediaTitleId;
+            if ($this->holdsByItem !== null && !isset($this->reportTagsByTitle[$item->mediaTitleId])) {
+                $held = array_values(array_diff($this->holdsByItem[$item->remoteId] ?? [], [$tag->key]));
+                $this->holdsByItem[$item->remoteId] = $operation === RemoteTagOperation::Add ? [...$held, $tag->key] : $held;
+                $reported[] = new RemoteTagItemState($item->mediaTitleId, $item->remoteId, $this->holdsByItem[$item->remoteId]);
+                continue;
+            }
             if (isset($this->reportTagsByTitle[$item->mediaTitleId])) {
                 $state = new RemoteTagItemState($item->mediaTitleId, $item->remoteId, $this->reportTagsByTitle[$item->mediaTitleId]);
                 $reported[] = $state;
@@ -234,5 +265,55 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
         }
 
         return Result::successWithObject($this->snapshotsByConnection[$target->connectionId] ?? $this->snapshot);
+    }
+
+    #[Override]
+    public function confirmsWrites(): bool
+    {
+        return $this->confirms;
+    }
+
+    /**
+     * @param list<\App\Library\TitleTags\Remote\RemoteTagItem> $items
+     * @return Result<array<array-key, bool>>
+     */
+    #[Override]
+    public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result
+    {
+        $this->readBacks[] = array_map(static fn(\App\Library\TitleTags\Remote\RemoteTagItem $item): string => $item->remoteId, $items);
+        if ($this->readBackHolds === null) {
+            return Result::runtimeFailure('The read-back did not answer.');
+        }
+        $out = [];
+        foreach ($items as $item) {
+            if (array_key_exists($item->remoteId, $this->readBackHolds)) {
+                $out[$item->remoteId] = $this->readBackHolds[$item->remoteId];
+            }
+        }
+
+        return Result::successWithArray($out);
+    }
+
+    /**
+     * Each tag read back by {@see readBack()}, so every tag's read is recorded and a read-back
+     * that fails fails them all.
+     *
+     * @param list<RemoteTagIdentity> $tags
+     * @param list<\App\Library\TitleTags\Remote\RemoteTagItem> $items
+     * @return Result<array<string, array<array-key, bool>>>
+     */
+    #[Override]
+    public function readBackTags(RemoteTagConnection $target, array $tags, array $items): Result
+    {
+        $out = [];
+        foreach ($tags as $tag) {
+            $read = $this->readBack($target, $tag, $items);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $out[$tag->key] = $read->getValue();
+        }
+
+        return Result::successWithArray($out);
     }
 }

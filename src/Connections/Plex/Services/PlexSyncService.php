@@ -2082,7 +2082,8 @@ final class PlexSyncService implements MediaServerSyncAdapter
      * rating key owns its parts. A show's batch asks for its preferences in the same request,
      * which hold its own episode order, so reading the order sends no request of its own.
      *
-     * Best-effort: a failed batch is logged and skipped, and the next full sync retries it.
+     * Best-effort: a failed batch is logged and skipped, and the next full sync retries it. Its
+     * titles keep the labels an earlier read stored, so they are no read of their tags.
      */
     private function enrichSectionWalkTitles(MediaServerSyncRun $run, PlexWalkSession $session): void
     {
@@ -2133,6 +2134,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
                 if ($changed) {
                     $run->stats->changedRows()->title($mediaTitleId);
                 }
+                $run->stats->recordTagsRead($mediaTitleId);
                 $run->stats->incrementTitlesEnriched();
 
                 // Label[] and Collection[] carry their numeric tag ids only here, so this is

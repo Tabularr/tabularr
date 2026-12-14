@@ -871,7 +871,7 @@ final class BatchTaskAdapterTest extends TestCase
             self::assertTrue($db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$id}, {$id}, '{$path}', '" . basename($path) . "', 'mkv', 1, 1, '{$now}')"));
         }
         self::assertTrue($db->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (1, 'anime', 'anime', 'anime', '{$now}', '{$now}')"));
-        self::assertTrue($db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES (2, 1, 'manual', 'manual', '{$now}', '{$now}')"));
+        self::assertTrue($db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (2, 1, 'person', '', '{$now}')"));
 
         $master = new RunOptions([]);
         $master->applyMasterDefaults([]);

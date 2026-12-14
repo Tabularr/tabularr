@@ -163,7 +163,7 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
         $this->insert('media_entries', ['id' => 1, 'media_title_id' => 1, 'media_volume_id' => 1, 'number' => 1, 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
         $this->insert('media_entry_items', ['media_entry_id' => 1, 'media_item_id' => $this->db->querySingle('SELECT media_item_id FROM media_files WHERE id = 1'), 'media_title_id' => 1, 'created_at' => '2026-01-01 00:00:00']);
         $this->insert('tags', ['id' => 1, 'tag_key' => 'mine', 'label' => 'Mine', 'label_normalized' => 'mine', 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
-        $this->insert('media_title_tags', ['media_title_id' => 1, 'tag_id' => 1, 'source_kind' => 'manual', 'source_key' => 'user', 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
+        $this->insert('media_title_tags', ['media_title_id' => 1, 'tag_id' => 1, 'source_kind' => 'person', 'source_key' => '', 'changed_at' => '2026-01-01 00:00:00']);
         $this->insert('media_file_events', ['media_file_id' => 1, 'kind' => 'modified']);
         $this->insert('media_file_trash_entries', ['media_file_id' => 2, 'trashed_path' => $this->root . '/trash/old.mkv']);
     }

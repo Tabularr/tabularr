@@ -18,6 +18,7 @@ use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
+use Tests\Support\RuntimeAttachment;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -51,6 +52,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $this->mainDatabase = $this->createMainDatabase();
         $this->runMigration();
         $this->db = $this->mainDatabase->getDb();
+        RuntimeAttachment::ensure($this->db);
         self::assertSame(1, (int) $this->db->querySingle('PRAGMA foreign_keys'), 'The purge contract only means anything with FKs enforced.');
     }
 
@@ -357,11 +359,14 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
     private const array TITLE_DEPENDENTS = [
         'tag_definition_titles',
         'media_title_tags',
+        'title_tag_removals',
+        'tag_mapping_titles',
+        'tag_connection_items',
+        'runtime.title_tag_changes',
         'media_title_people',
         'mediamanager_titles',
         'mediamanager_title_absences',
         'mediaserver_titles',
-        'tag_owed_pushes',
         'media_title_metadata_choices',
     ];
 
@@ -373,18 +378,22 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $this->exec("INSERT OR IGNORE INTO tag_definitions (id, kind, name, name_normalized, created_at, updated_at) VALUES (1, 'rule', 'Rule', 'rule', '{$this->now}', '{$this->now}')");
 
         $this->exec("INSERT INTO tag_definition_titles (definition_id, media_title_id, kind, dedupe_key, created_at) VALUES (1, {$titleId}, 'exclusion', 'excl-{$titleId}', '{$this->now}')");
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES ({$titleId}, 1, 'manual', 'manual', '{$this->now}', '{$this->now}')");
+        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES ({$titleId}, 1, 'person', '', '{$this->now}')");
         $personId = $this->seedPerson('Credited ' . $titleId);
         $this->exec("INSERT INTO media_title_people (media_title_id, person_id, role_kind, created_at, updated_at) VALUES ({$titleId}, {$personId}, 'actor', '{$this->now}', '{$this->now}')");
         $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, remote_id, created_at, updated_at, service) VALUES ({$titleId}, 1, {$titleId}, '{$this->now}', '{$this->now}', 'sonarr')");
         $this->exec("INSERT INTO mediamanager_title_absences (media_title_id, probed_at) VALUES ({$titleId}, '{$this->now}')");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at) VALUES ({$titleId}, 1, 'plex', 'rk-{$titleId}', '{$this->now}', '{$this->now}')");
         $this->exec("INSERT INTO media_title_metadata_choices (media_title_id, first_source, chosen_at) VALUES ({$titleId}, 'plex', '{$this->now}')");
-        // A title with a tag push still queued. tag_owed_pushes references media_titles
-        // with no ON DELETE clause, so a confirmed purge aborts on it unless the purger
-        // deletes it with the other dependents.
+        // A title with a tag send still owed, an off state, the item a connection answered, and
+        // its tag history. The send and the off state reference media_titles, so a confirmed
+        // purge aborts on them unless the purger deletes them with the other dependents.
         $this->exec("INSERT OR IGNORE INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, enabled, created_at, updated_at) VALUES (1, 'outbound', 1, 'Purge Test', 'Purge Test', 1, 1, '{$this->now}', '{$this->now}')");
-        $this->exec("INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, available_at, created_at, updated_at) VALUES (1, {$titleId}, 'add', '{$this->now}', '{$this->now}', '{$this->now}')");
+        $this->exec("INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, send_operation, send_state, available_at) VALUES (1, {$titleId}, 0, 'add', 'waiting', '{$this->now}')");
+        $this->exec("INSERT OR IGNORE INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (2, 'purge-off', 'Purge Off', 'purge off', '{$this->now}', '{$this->now}')");
+        $this->exec("INSERT INTO title_tag_removals (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES ({$titleId}, 2, 'person', '', '{$this->now}')");
+        $this->exec("INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at) VALUES (1, {$titleId}, 'rk-{$titleId}', '{$this->now}')");
+        $this->exec("INSERT INTO runtime.title_tag_changes (media_title_id, tag_id, change_kind, source_kind, source_key, at) VALUES ({$titleId}, 1, 'added', 'person', '', '{$this->now}')");
     }
 
     // Titles a move left holding nothing

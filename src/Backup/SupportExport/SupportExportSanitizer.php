@@ -136,7 +136,7 @@ final class SupportExportSanitizer
         ['notices', 'payload_json', '1'],
         ['notification_targets', 'settings_json', '1'],
         ['script_tasks', 'probe_error', '1'],
-        ['tag_owed_pushes', 'last_error', '1'],
+        ['tag_mapping_titles', 'last_error', '1'],
         ['tag_sync_connections', 'last_error', '1'],
     ];
 

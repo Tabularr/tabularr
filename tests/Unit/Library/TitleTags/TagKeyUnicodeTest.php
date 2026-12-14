@@ -8,11 +8,11 @@ use App\Config\Config;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqlPlaceholderAllocator;
-use App\Library\TitleTags\Remote\RemoteTagOperation;
 use App\Library\TitleTags\Remote\TitleTagMappingScopeSql;
-use App\Library\TitleTags\Remote\TitleTagOutboundDiffer;
 use App\Library\TitleTags\Remote\TitleTagRemoteMatches;
 use App\Library\TitleTags\Remote\TitleTagSatelliteMirror;
+use App\Library\TitleTags\State\TitleTagChange;
+use App\Library\TitleTags\State\TitleTagSource;
 use App\Library\TitleTags\Sync\TagSkipRepository;
 use App\Library\TitleTags\Sync\TagSyncConnection;
 use App\Library\TitleTags\Sync\TagSyncRepository;
@@ -115,7 +115,7 @@ final class TagKeyUnicodeTest extends TitleTagStorageTest
             VALUES (11, 1, 'plex', '11', 'series', '[\"ÉTÉ\"]', '2026-01-01', '2026-01-01')");
         self::assertSame([['id' => 1]], $this->scopeRows(true, 'Été'));
         self::assertSame([], $this->scopeRows(true, 'Été', true));
-        self::assertSucceeded($this->fixture->integration->syncInbound());
+        self::assertSucceeded($this->stack->reads->record(1, null, true));
         self::assertSame(
             [['media_title_id' => 10], ['media_title_id' => 11]],
             $this->rows('SELECT media_title_id FROM media_title_tags WHERE tag_id = 1 ORDER BY media_title_id'),
@@ -131,7 +131,7 @@ final class TagKeyUnicodeTest extends TitleTagStorageTest
             VALUES (11, 1, 'plex', '11', 'series', '[\"ÉTÉ\"]', '2026-01-01', '2026-01-01')");
         self::assertSame('Été', self::assertSucceeded($this->fixture->integration->canonicalRemoteKey('plex', 1, 'ÉTÉ')));
         self::assertSame([['id' => 1]], $this->scopeRows(true, '41'));
-        self::assertSucceeded($this->fixture->integration->syncInbound());
+        self::assertSucceeded($this->stack->reads->record(1, null, true));
         self::assertSame(
             [['media_title_id' => 10], ['media_title_id' => 11]],
             $this->rows('SELECT media_title_id FROM media_title_tags WHERE tag_id = 1 ORDER BY media_title_id'),
@@ -144,18 +144,22 @@ final class TagKeyUnicodeTest extends TitleTagStorageTest
         $this->exec("INSERT INTO mediamanager_tags (connection_id, service, remote_tag_id, name) VALUES (1, 'sonarr', '41', 'Été')");
         $this->exec("UPDATE mediamanager_titles SET tags_json = '[41]' WHERE media_title_id = 11");
         self::assertSame([['id' => 1]], $this->scopeRows(false, 'ÉTÉ'));
-        self::assertSucceeded($this->fixture->integration->syncInbound());
-        self::assertSame([['media_title_id' => 11]], $this->rows('SELECT media_title_id FROM media_title_tags WHERE tag_id = 1'));
+        self::assertSucceeded($this->stack->reads->record(1, null, true));
+        self::assertSame(
+            [['media_title_id' => 10], ['media_title_id' => 11]],
+            $this->rows('SELECT media_title_id FROM media_title_tags WHERE tag_id = 1 ORDER BY media_title_id'),
+            'Title 11 takes the tag Sonarr holds under the name, and the first read of title 10 removes nothing.',
+        );
     }
 
-    public function testMirrorReplacesEveryUnicodeVariantWithOneLabel(): void
+    public function testAReadBackKeepsAHeldSpellingAndTakesOffEverySpellingOfAGoneLabel(): void
     {
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, library_type, labels_json, created_at, updated_at)
             VALUES (11, 1, 'plex', '11', 'series', '[\"Été\",\"Other\",\"ÉTÉ\"]', '2026-01-01', '2026-01-01')");
         $mirror = new TitleTagSatelliteMirror($this->main, $this->logger, $this->factory);
-        self::assertSame(1, self::assertSucceeded($mirror->mirrorPush(false, 1, [11], 'été', RemoteTagOperation::Add)));
-        self::assertSame([['labels_json' => '["Other","été"]']], $this->rows('SELECT labels_json FROM mediaserver_titles'));
-        self::assertSame(1, self::assertSucceeded($mirror->mirrorPush(false, 1, [11], 'ÉTÉ', RemoteTagOperation::Remove)));
+        self::assertSame(0, self::assertSucceeded($mirror->writeReadBackLabel(1, 'été', ['11' => true])), 'An item that holds a spelling of the label holds it.');
+        self::assertSame([['labels_json' => '["Été","Other","ÉTÉ"]']], $this->rows('SELECT labels_json FROM mediaserver_titles'));
+        self::assertSame(1, self::assertSucceeded($mirror->writeReadBackLabel(1, 'ÉTÉ', ['11' => false])), 'A read-back that finds the label gone takes off every spelling.');
         self::assertSame([['labels_json' => '["Other"]']], $this->rows('SELECT labels_json FROM mediaserver_titles'));
     }
 
@@ -215,13 +219,15 @@ final class TagKeyUnicodeTest extends TitleTagStorageTest
         ));
         self::assertSame([['id' => 1]], $this->scopeRows(true, $key));
         self::assertSame([['id' => 1]], $this->scopeRows(true, $key, true));
-        $differ = new TitleTagOutboundDiffer($this->main, $this->logger, $this->factory, $this->owedPushes, $this->transaction);
-        self::assertSame(['add' => 0, 'remove' => 1], self::assertSucceeded($differ->enqueueDifferences(true)));
-        $this->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-            VALUES (11, 1, 'manual', 'manual', '2026-01-01', '2026-01-01')");
-        self::assertSame(['add' => 1, 'remove' => 0], self::assertSucceeded($differ->enqueueDifferences(true)));
-        self::assertSame(1, self::assertSucceeded($this->fixture->integration->queueRemoteClear(1)));
-        self::assertSame([['media_title_id' => 11]], $this->rows('SELECT media_title_id FROM tag_owed_pushes WHERE media_title_id = 11'));
+        // The read finds the label under another case on one of the title's two items.
+        self::assertSucceeded($this->stack->reads->record(1, null, true));
+        self::assertSame([['confirmed' => 2]], $this->rows('SELECT confirmed FROM tag_mapping_titles WHERE mapping_id = 1 AND media_title_id = 11'));
+        self::assertSame([['source_kind' => 'connection']], $this->rows('SELECT source_kind FROM media_title_tags WHERE media_title_id = 11 AND tag_id = 1'));
+        self::assertSame([], $this->rows("SELECT 1 FROM tag_mapping_titles WHERE media_title_id = 11 AND send_state IS NOT NULL"), 'A title some of whose items hold the label holds it.');
+        self::assertSucceeded($this->stack->changes->apply([TitleTagChange::remove(11, 1, TitleTagSource::person())]));
+        self::assertSame([['send_operation' => 'remove']], $this->rows('SELECT send_operation FROM tag_mapping_titles WHERE media_title_id = 11 AND send_state IS NOT NULL'));
+        self::assertSame(2, self::assertSucceeded($this->stack->remoteClear->clear([1])), 'The removal on title 11 and the fixture\'s add on title 10 still wait.');
+        self::assertSame([['media_title_id' => 11]], $this->rows('SELECT media_title_id FROM tag_mapping_titles WHERE send_state IS NOT NULL AND media_title_id = 11'));
     }
 
     public function testCatalogGroupingAndChoicesUseUnicodeNames(): void
@@ -244,17 +250,14 @@ final class TagKeyUnicodeTest extends TitleTagStorageTest
         );
     }
 
-    public function testResolutionFailureRefusesDifferencesAndRemoteClear(): void
+    public function testResolutionFailureRefusesTheRemoteClear(): void
     {
         // A tag number needs no resolution, so the link is keyed by a name its catalog resolves.
         $this->exec("UPDATE tag_mappings SET remote_key = 'Été' WHERE id = 1");
         $this->db->refuseStatement('SELECT remote_tag_id FROM mediamanager_tags');
-        $result = $this->fixture->integration->queueRemoteClear(1);
+        $result = $this->stack->remoteClear->clear([1]);
         self::assertTrue($result->isFailure());
-        $this->db->refuseStatement('SELECT remote_tag_id FROM mediamanager_tags');
-        $differ = new TitleTagOutboundDiffer($this->main, $this->logger, $this->factory, $this->owedPushes, $this->transaction);
-        self::assertTrue($differ->enqueueDifferences()->isFailure());
-        self::assertSame([['id' => 1]], $this->rows('SELECT id FROM tag_owed_pushes'));
+        self::assertSame([['id' => 1]], $this->rows('SELECT id FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /** @return list<array<string, mixed>> */

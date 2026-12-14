@@ -293,14 +293,14 @@ final class MediaDetailComparisonPartialsTest extends TestCase
      */
     public function testTagGroupsShowChipsBadgesNotesAndEdit(): void
     {
-        $favorite = EffectiveTitleTag::fromRow(['id' => 1, 'tag_key' => 'favorite', 'label' => 'Favorite', 'sources' => 'manual:user', 'has_manual_assignment' => 1]);
-        $uhd = EffectiveTitleTag::fromRow(['id' => 3, 'tag_key' => '4k', 'label' => '4K', 'sources' => 'integration:4:9', 'has_manual_assignment' => 0]);
+        $favorite = EffectiveTitleTag::fromRow(['id' => 1, 'tag_key' => 'favorite', 'label' => 'Favorite', 'source_kind' => 'person', 'source_key' => '']);
+        $uhd = EffectiveTitleTag::fromRow(['id' => 3, 'tag_key' => '4k', 'label' => '4K', 'source_kind' => 'connection', 'source_key' => '4', 'source_type' => 'plex']);
         $link = ['mapping_id' => 1, 'tag_id' => 3, 'direction' => 'inbound', 'enabled' => true, 'hidden' => false];
         $option = static fn(string $key, ?int $linked): array => ['remote_key' => $key, 'remote_name' => $key, 'label' => $key, 'color' => '', 'icon' => '',
             'current' => true, 'linked_tag' => $linked, 'links' => $linked === null ? [] : [$link], 'add_warnings' => [], 'remove_warnings' => [], 'hide' => []];
         $groups = TitleTagGroups::build([$favorite, $uhd], [[
             'connection_id' => 4, 'name' => 'Plex Main', 'type' => 'plex', 'tag_noun' => 'label', 'normalize_names' => false,
-            'current_tags' => [$option('4K', 3), $option('Kids', null)], 'options' => [], 'hidden_tags' => [], 'refused_pushes' => [], 'settings_url' => '', 'note' => '', 'tag_links' => [], 'tag_titles' => [], 'save_sends' => 500,
+            'current_tags' => [$option('4K', 3), $option('Kids', null)], 'options' => [], 'hidden_tags' => [], 'refused_pushes' => [], 'waiting_sends' => [], 'settings_url' => '', 'note' => '', 'tag_links' => [], 'tag_titles' => [], 'save_sends' => 500,
         ]]);
 
         $html = self::render('tags.php', ['groups' => $groups, 'mediaTitleId' => 12]);
@@ -312,7 +312,7 @@ final class MediaDetailComparisonPartialsTest extends TestCase
         self::assertStringContainsString('Plex Main Labels', $html);
         self::assertStringContainsString('--state-dot-color: var(--plex, var(--accent))', $html);
         self::assertStringContainsString('>Kids<', $html);
-        self::assertStringContainsString('Synced as automatic tags. They change in Plex Main. The plain ones are read from Plex Main and are not linked to a title tag, so nothing syncs them.', $html);
+        self::assertStringContainsString('Pulled from Plex Main. A change made there comes here, and nothing here is sent there. The plain ones are read from Plex Main and are not linked to a title tag, so nothing syncs them.', $html);
         self::assertStringNotContainsString('On the band', $html);
     }
 

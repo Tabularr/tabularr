@@ -543,8 +543,8 @@ final class TitleTagPolicyServiceTest extends TestCase
     {
         $now = '2026-08-30 00:00:00';
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES ({$titleId}, {$tagId}, 'manual', 'manual', '{$now}', '{$now}')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES ({$titleId}, {$tagId}, 'person', '', '{$now}')",
         ));
     }
 
