@@ -998,7 +998,8 @@ services:
                 # record of the webhooks an app may have saved late, the metadata providers' shared
                 # turns, the addresses of the Plex connections' host names, the names of this computer that
                 # only the resolver gives, the receipts of the address check's codes, a person's request that
-                # the background runner release its memory, the marker that names
+                # the background runner release its memory, the background runner's first start that the
+                # startup wait counts from, the marker that names
                 # the checkout whose code owns a development data root's database copy, and the data root's
                 # own folders.
                 - App\Backup\Recovery\NewerDataRestore
@@ -1011,6 +1012,7 @@ services:
                 - App\Config\Loading\DirectoryValidator
                 - App\Config\Writing\ConfigJsonStore
                 - App\Core\Background\BackgroundLauncher
+                - App\Core\Background\RunnerStartupWait
                 - App\Core\Database\Migration\MigrationLock
                 - App\Core\Database\Migration\MigrationRunnerLauncher
                 - App\Core\Database\Migration\MigrationRunnerStartClaim

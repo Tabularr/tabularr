@@ -156,6 +156,26 @@ class SpeechCheckStore
     }
 
     /**
+     * Whether a check that a person asked for waits, as one asked from Sync to Audio does.
+     *
+     * @return Result<bool>
+     */
+    public function personWaits(): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT EXISTS(SELECT 1 FROM runtime.cache_speech_checks WHERE checked_at IS NULL AND asked_by_person = 1) AS waits',
+            [],
+            'Read whether a check a person asked for waits',
+            self::category(),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+
+        return Result::successWithBool(RowCast::int(($row->getValue() ?? [])['waits'] ?? 0) === 1, '', LogLevel::Debug);
+    }
+
+    /**
      * Keeps what a check found, unless the check was asked for again since it was taken. An ask
      * is the same ask only with the same time, audio track, and speeds, because `asked_at` counts
      * whole seconds and a person can ask from another track in the second a run took the check.

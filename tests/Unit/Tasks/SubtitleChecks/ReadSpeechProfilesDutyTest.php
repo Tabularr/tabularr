@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\SubtitleChecks;
 
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -13,10 +14,12 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\SubtitleChecks\ReadSpeechProfilesDuty;
 use App\Tasks\System\ReadSpeechProfilesSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\HoldsRunsForTheStartupWait;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -26,6 +29,7 @@ use Tests\Support\Tasks\TaskKeys;
  */
 final class ReadSpeechProfilesDutyTest extends TestCase
 {
+    use HoldsRunsForTheStartupWait;
     private SettableMonotonicClock $clock;
     private string $owed = '2026-12-09 10:00:00|1';
     private string $checksOwed = '';
@@ -35,6 +39,15 @@ final class ReadSpeechProfilesDutyTest extends TestCase
     private int $queuedSince = 0;
     /** @var list<array<array-key, mixed>> */
     private array $launched = [];
+
+    /** Whether a check a person asked for, as from Sync to Audio, waits. */
+    private bool $personWaits = false;
+
+    /** @var list<array{string, string}> The task and the line of each wake of the runs that wait. */
+    private array $woken = [];
+
+    /** How many times the waiting runs were started. */
+    private int $drains = 0;
 
     protected function setUp(): void
     {
@@ -155,6 +168,66 @@ final class ReadSpeechProfilesDutyTest extends TestCase
         self::assertCount(3, $this->launched, 'A check asked after the last run was queued starts a run at once.');
     }
 
+
+    /**
+     * In the first five minutes after the background runner first started, the run waits on its row
+     * until the startup wait ends. A recycled runner keeps the first start, so a run its successor
+     * starts waits only for the rest of the wait, and once the wait has ended a run starts at once.
+     */
+    public function testARunStartedDuringTheStartupWaitWaitsForItsEnd(): void
+    {
+        $this->sinceRunnerStart = 60;
+        self::assertTrue($this->duty()->tick()->isSuccess());
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60], $this->startDelays);
+
+        $this->sinceRunnerStart = 200;
+        self::assertTrue($this->duty()->tick()->isSuccess(), 'The runner recycled, and its successor looks at once.');
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 200], $this->startDelays, 'The successor does not begin the wait again.');
+
+        $this->sinceRunnerStart = SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS;
+        self::assertTrue($this->duty()->tick()->isSuccess());
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 200, null], $this->startDelays, 'The wait has ended, so the run starts at once.');
+        self::assertCount(3, $this->launched);
+    }
+    /**
+     * A check a person asked for, as from Sync to Audio, waits for nothing Tabularr chose for itself:
+     * in the startup wait the run starts at once, and a run the wait holds is started now.
+     */
+    public function testACheckAPersonAskedForIsNeverHeldByTheStartupWait(): void
+    {
+        $this->sinceRunnerStart = 30;
+        $this->personWaits = true;
+        $this->checksOwed = '2026-12-14 10:00:00|1';
+
+        $this->tick($this->duty());
+        self::assertSame([null], $this->startDelays, 'The run starts at once.');
+
+        $this->launched = [];
+        $this->startDelays = [];
+        $this->personWaits = false;
+        $this->active = 1;
+        $this->tick($this->duty());
+        self::assertSame([], $this->woken, 'A run the startup wait holds keeps waiting while no person waits.');
+
+        $this->personWaits = true;
+        $this->checksOwed = '2026-12-14 10:01:00|2';
+        $this->tick($this->duty());
+        self::assertSame([[TaskKeys::of(ReadSpeechProfilesSystemTask::class), ReadSpeechProfilesDuty::BROUGHT_FORWARD_LINE]], $this->woken);
+        self::assertSame(1, $this->drains, 'The run brought forward is started now.');
+        self::assertSame([], $this->launched, 'No second run is queued beside it.');
+    }
+
+    /** Once the startup wait has ended, nothing is held, so nothing is brought forward. */
+    public function testAfterTheStartupWaitNothingIsBroughtForward(): void
+    {
+        $this->personWaits = true;
+        $this->active = 1;
+
+        $this->tick($this->duty());
+
+        self::assertSame([], $this->woken);
+    }
+
     private function tick(ReadSpeechProfilesDuty $duty): void
     {
         self::assertFalse($duty->tick()->isFailure());
@@ -166,18 +239,29 @@ final class ReadSpeechProfilesDutyTest extends TestCase
         $asks->method('owedState')->willReturnCallback(fn(): Result => Result::successWithString($this->owed));
         $checks = $this->createStub(SpeechChecks::class);
         $checks->method('owedState')->willReturnCallback(fn(): Result => Result::successWithString($this->checksOwed));
+        $checks->method('personWaits')->willReturnCallback(fn(): Result => Result::successWithBool($this->personWaits));
         $scans = $this->createStub(ActiveLibraryScans::class);
         $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
         $jobs = $this->createStub(TaskJobRepository::class);
         $jobs->method('countActiveByTaskKey')->willReturnCallback(fn(): Result => Result::successWithInt($this->active));
         $jobs->method('countCreatedSince')->willReturnCallback(fn(): Result => Result::successWithInt($this->queuedSince));
         $handler = $this->createStub(TaskHandler::class);
-        $handler->method('launch')->willReturnCallback(function (array $options): Result {
+        $this->recordLaunchesOf($handler, function (array $options): Result {
             $this->launched[] = $options;
 
             return Result::successWithArray(['job_id' => count($this->launched), 'status' => 'starting']);
         });
 
-        return new ReadSpeechProfilesDuty($asks, $checks, $scans, $handler, new TaskRegistry(), $jobs, $this->clock, new ResultHandler($this->createStub(LoggerInterface::class)));
+        $handler->method('startWaitingRuns')->willReturnCallback(function (): void {
+            $this->drains++;
+        });
+        $queue = $this->createStub(TaskQueueRepository::class);
+        $queue->method('wakeWaitingRuns')->willReturnCallback(function (string $taskKey, string $notBefore, string $line): Result {
+            $this->woken[] = [$taskKey, $line];
+
+            return Result::successWithInt($this->active);
+        });
+
+        return new ReadSpeechProfilesDuty($asks, $checks, $scans, $this->afterStartupLauncher($handler, $queue), new TaskRegistry(), $jobs, $this->clock, new ResultHandler($this->createStub(LoggerInterface::class)));
     }
 }

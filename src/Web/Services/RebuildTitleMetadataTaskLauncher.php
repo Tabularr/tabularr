@@ -94,7 +94,10 @@ class RebuildTitleMetadataTaskLauncher
     }
 
     /**
-     * Queues a run of the titles owed a merge, when any is.
+     * Queues a run of the titles owed a merge, when any is. A person's save, restore, or import
+     * left them waiting, so the launch goes through {@see TaskHandler::launchNow()}, which starts at
+     * once a merge that {@see \App\Tasks\System\ConnectionUseOwedDuty} queued for after the
+     * startup wait, rather than leave the titles waiting until that wait ends.
      *
      * @return Result<mixed>
      */
@@ -112,7 +115,7 @@ class RebuildTitleMetadataTaskLauncher
             return Result::noOp('No title is waiting for a merge, and no file for its date.');
         }
 
-        return $this->taskHandler->launch([
+        return $this->taskHandler->launchNow([
             'task_key'       => $this->taskRegistry->keyFor(RebuildTitleMetadataSystemTask::class),
             'target_paths'   => [],
             'trigger_source' => 'auto',

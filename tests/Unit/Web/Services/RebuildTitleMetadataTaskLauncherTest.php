@@ -52,7 +52,7 @@ final class RebuildTitleMetadataTaskLauncherTest extends TestCase
     {
         $handler = $this->createMock(TaskHandler::class);
         $handler->expects(self::once())
-            ->method('launch')
+            ->method('launchNow')
             ->with([
                 'task_key'       => TaskKeys::of(RebuildTitleMetadataSystemTask::class),
                 'target_paths'   => [],
@@ -72,7 +72,7 @@ final class RebuildTitleMetadataTaskLauncherTest extends TestCase
     public function testFilesWaitingForTheirDateAskForTheRunToo(): void
     {
         $handler = $this->createMock(TaskHandler::class);
-        $handler->expects(self::once())->method('launch')
+        $handler->expects(self::once())->method('launchNow')
             ->with(self::callback(static fn(array $launch): bool => ($launch['options'] ?? null) === [RebuildTitleMetadataSystemTask::OWED_ONLY => true]))
             ->willReturn(Result::successWithArray(['job_id' => 10, 'status' => 'queued']));
 
@@ -92,7 +92,7 @@ final class RebuildTitleMetadataTaskLauncherTest extends TestCase
     public function testAChangeOfJudgingSpecialsMergesTheSeriesWithSpecialsOnAServer(): void
     {
         $handler = $this->createMock(TaskHandler::class);
-        $handler->expects(self::once())->method('launch')
+        $handler->expects(self::once())->method('launchNow')
             ->with(self::callback(static fn(array $launch): bool => ($launch['options'] ?? null) === [RebuildTitleMetadataSystemTask::OWED_ONLY => true]))
             ->willReturn(Result::successWithArray(['job_id' => 9, 'status' => 'queued']));
         $owedTitles = [];

@@ -18,9 +18,12 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\FileUse\WriterHandoverRegistry;
+use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Services\WorkFolderService;
+use App\Library\Statistics\FileAddedDatesOwed;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\History\JobListedFileRepository;
 use App\Tasks\Execution\LaunchOptionSanitizer;
@@ -37,7 +40,9 @@ use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\System\CompressUpdateBackupsSystemTask;
+use App\Tasks\System\RebuildTitleMetadataSystemTask;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
+use App\Web\Services\RebuildTitleMetadataTaskLauncher;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
@@ -66,6 +71,9 @@ final class TaskHandlerJoinTest extends TestCase
     private SqliteConnection $db;
     private TaskHandler $handler;
 
+    /** How many times the queue was drained. */
+    private int $drains = 0;
+
     protected function setUp(): void
     {
         $this->db = new SqliteConnection(':memory:');
@@ -81,7 +89,11 @@ final class TaskHandlerJoinTest extends TestCase
         $queue = new TaskQueueRepository($main, $factory, $logger, $registry, $results, sameFile: new \App\Core\Files\SameFileOnDisk(null));
         $lifecycle = new TaskJobLifecycleRepository(new SystemMonotonicClock(), $main, $factory, $logger, $queue, new JobListedFileRepository($main, $factory, $logger), self::createStub(TaskEndNotifier::class), StoppedRunLogs::inDirectory(), self::createStub(StoppedRunEvent::class), self::createStub(\App\Tasks\Execution\Support\ClosingRunUpdate::class), self::createStub(\App\Tasks\Jobs\UnfinishedFirstScans::class));
         $gate = self::createStub(QueuedJobGate::class);
-        $gate->method('claimNextEligible')->willReturn(null);
+        $gate->method('claimNextEligible')->willReturnCallback(function (): null {
+            $this->drains++;
+
+            return null;
+        });
         $config = self::createStub(Config::class);
         $config->method('settingInt')->willReturn(4);
         $publisher = self::createStub(MercurePublisher::class);
@@ -203,6 +215,38 @@ final class TaskHandlerJoinTest extends TestCase
 
         self::assertNotSame($waiting, $person, 'The person\'s run joined the run that waits.');
         self::assertSame('', Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $person)));
+    }
+
+    /**
+     * A person who turns a media server on or off in the first minutes after startup waits for none
+     * of the startup wait: the merge the save queues starts the merge Tabularr queued for after the
+     * wait, as one run, rather than join it and wait with it.
+     */
+    public function testASavesMergeStartsTheMergeThatWaitsForTheStartupWait(): void
+    {
+        $waiting = self::jobIdOf($this->handler->launchDelayed([
+            'task_key'       => TaskKeys::of(RebuildTitleMetadataSystemTask::class),
+            'target_paths'   => [],
+            'trigger_source' => 'auto',
+            'options'        => [RebuildTitleMetadataSystemTask::OWED_ONLY => true],
+            'target_summary' => 'What a stopped run or an update left waiting.',
+        ], SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS));
+        $startsAt = DbClock::parse(Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $waiting)));
+        self::assertNotNull($startsAt);
+        self::assertGreaterThan(time() + 60, $startsAt, 'The run waits for the startup wait.');
+        $this->drains = 0;
+        $owed = self::createConfiguredStub(MediaTitleOwedMergeRepository::class, ['anyOwed' => Result::successWithBool(true)]);
+        $launcher = new RebuildTitleMetadataTaskLauncher($this->handler, new TaskRegistry(), $owed, self::createStub(ShownEpisodeRepository::class), self::createStub(FileAddedDatesOwed::class));
+
+        $saved = self::jobIdOf($launcher->launchForTitlesWaiting());
+
+        self::assertSame($waiting, $saved, 'The save\'s launch queued a second run.');
+        self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM jobs'));
+        $startsAt = DbClock::parse(Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $waiting)));
+        self::assertNotNull($startsAt);
+        self::assertLessThanOrEqual(time(), $startsAt, 'The run still waits for the startup wait.');
+        self::assertSame(TaskHandler::BROUGHT_FORWARD_LINE, $this->db->querySingle('SELECT latest_log_line FROM jobs WHERE id = ' . $waiting));
+        self::assertGreaterThan(0, $this->drains, 'Nothing started the run that was brought forward.');
     }
 
     /** A caller that wrote the file again vouches for what it wrote, so the job it joins does too. */

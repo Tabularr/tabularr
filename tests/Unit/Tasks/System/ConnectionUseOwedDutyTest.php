@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -17,6 +18,7 @@ use App\Tasks\System\RebuildTitleMetadataSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\HoldsRunsForTheStartupWait;
 
 /**
  * While a connection turned on or off waits for its titles to be owed a merge, or a media server's
@@ -26,6 +28,7 @@ use Tests\Support\Clock\SettableMonotonicClock;
  */
 final class ConnectionUseOwedDutyTest extends TestCase
 {
+    use HoldsRunsForTheStartupWait;
     use AssertsResults;
 
     /** @var list<array<mixed>> */
@@ -94,6 +97,27 @@ final class ConnectionUseOwedDutyTest extends TestCase
         self::assertSame([], $this->launched);
     }
 
+
+    /**
+     * In the first five minutes after the background runner first started, the run waits on its row
+     * until the startup wait ends. A recycled runner keeps the first start, so a run its successor
+     * starts waits only for the rest of the wait, and once the wait has ended a run starts at once.
+     */
+    public function testARunStartedDuringTheStartupWaitWaitsForItsEnd(): void
+    {
+        $this->sinceRunnerStart = 60;
+        self::assertTrue($this->duty(new SettableMonotonicClock())->tick()->isSuccess());
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60], $this->startDelays);
+
+        $this->sinceRunnerStart = 200;
+        self::assertTrue($this->duty(new SettableMonotonicClock())->tick()->isSuccess(), 'The runner recycled, and its successor looks at once.');
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 200], $this->startDelays, 'The successor does not begin the wait again.');
+
+        $this->sinceRunnerStart = SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS;
+        self::assertTrue($this->duty(new SettableMonotonicClock())->tick()->isSuccess());
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 200, null], $this->startDelays, 'The wait has ended, so the run starts at once.');
+        self::assertCount(3, $this->launched);
+    }
     private function duty(SettableMonotonicClock $clock): ConnectionUseOwedDuty
     {
         $files = self::createStub(FileAddedDatesOwed::class);
@@ -101,7 +125,7 @@ final class ConnectionUseOwedDutyTest extends TestCase
         $titles = self::createStub(MediaTitleOwedMergeRepository::class);
         $titles->method('anyConnectionRecorded')->willReturnCallback(fn(): Result => Result::successWithBool($this->recorded));
         $handler = self::createStub(TaskHandler::class);
-        $handler->method('launch')->willReturnCallback(function (array $input): Result {
+        $this->recordLaunchesOf($handler, function (array $input): Result {
             $this->launched[] = $input;
 
             return Result::successWithInt(7);
@@ -110,6 +134,6 @@ final class ConnectionUseOwedDutyTest extends TestCase
         $jobs->method('countActiveByTaskKey')->willReturnCallback(fn(): Result => Result::successWithInt($this->active));
         $jobs->method('countFinishedWithinSeconds')->willReturnCallback(fn(string $key, int $seconds): Result => Result::successWithInt($seconds === ConnectionUseOwedDuty::REST_SECONDS ? $this->recent : 0));
 
-        return new ConnectionUseOwedDuty($files, $titles, $handler, new TaskRegistry(), $jobs, $clock, new ResultHandler(self::createStub(LoggerInterface::class)));
+        return new ConnectionUseOwedDuty($files, $titles, $this->afterStartupLauncher($handler), new TaskRegistry(), $jobs, $clock, new ResultHandler(self::createStub(LoggerInterface::class)));
     }
 }

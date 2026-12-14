@@ -10,7 +10,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Statistics\FileAddedDatesOwed;
-use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobRepository;
 use Override;
@@ -26,6 +26,9 @@ use Override;
  * Cancel ended before it owed every title or dated every file, which goes on from there. It looks
  * once a minute while anything waits, and every {@see SETTLED_SECONDS} once nothing waits, and it
  * starts nothing while a run of the task waits or runs, or for {@see REST_SECONDS} after one ended.
+ * A run it starts in the first minutes after Tabularr started waits until the startup wait ends,
+ * through {@see AfterStartupLauncher}, and a save that left work starts that run at once, through
+ * {@see \App\Tasks\Execution\TaskHandler::launchNow()}.
  */
 final class ConnectionUseOwedDuty implements BackgroundDuty
 {
@@ -44,7 +47,7 @@ final class ConnectionUseOwedDuty implements BackgroundDuty
     public function __construct(
         private readonly FileAddedDatesOwed $fileDates,
         private readonly MediaTitleOwedMergeRepository $titles,
-        private readonly TaskHandler $taskHandler,
+        private readonly AfterStartupLauncher $launcher,
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskJobRepository $jobs,
         private readonly MonotonicClock $clock,
@@ -91,7 +94,7 @@ final class ConnectionUseOwedDuty implements BackgroundDuty
         if ($recent->isFailure() || $recent->getValue() > 0) {
             return Result::noOp();
         }
-        $launched = $this->taskHandler->launch([
+        $launched = $this->launcher->launch([
             'task_key'       => $taskKey,
             'target_paths'   => [],
             'trigger_source' => 'auto',
