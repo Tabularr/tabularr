@@ -1815,7 +1815,7 @@
         "54e25720": {
             "label": "Compress Update Backups",
             "description": "Each backup that Tabularr made before an update changed the database is compressed in the backup folder, unless Compress Backups is off on the Settings → Backups page. The update leaves the backup uncompressed, so Tabularr serves its pages again sooner.",
-            "icon": "fa-file-zipper"
+            "icon": "fa-compress"
         },
         "55d2172f": {
             "label": "Read Audio for Subtitle Checks",
