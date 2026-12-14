@@ -86,11 +86,12 @@ final class SubtitleConvertStepTest extends TestCase
         self::assertTrue($panel['options']['changed']);
     }
 
+    /** With Clean Subtitles After Conversion on, an embedded track's preview shows the clean and says the track goes back. */
     public function testAnEmbeddedTrackPreviewsItsCleanAndSaysItGoesBack(): void
     {
         $this->extracted([new EmbeddedTextTrack(6, '777', 'S_TEXT/ASS', EmbeddedTextTrackKind::Text, 't6.ass', 'ass')], ['t6.ass' => SubtitleConvertPreviewerTest::ASS_WITH_AD]);
 
-        $step = $this->panel([$this->externalKey('.en.ass'), $this->embeddedKey('777')], $this->embeddedKey('777'), []);
+        $step = $this->panel([$this->externalKey('.en.ass'), $this->embeddedKey('777')], $this->embeddedKey('777'), ['clean_subtitle_text' => true]);
 
         self::assertSame(2, $step['panel']['position']);
         self::assertSame($this->externalKey('.en.ass'), $step['panel']['previous']);
@@ -99,6 +100,17 @@ final class SubtitleConvertStepTest extends TestCase
             [['text' => '1 removed', 'kind' => 'danger'], ['text' => 'Converted and put back', 'kind' => 'note']],
             $step['results'][$this->embeddedKey('777')]['chips'],
         );
+    }
+
+    /** A conversion cleans only when a person turns cleaning on, so by default the preview removes no cue and promises no clean. */
+    public function testAnEmbeddedTrackIsNotCleanedByDefault(): void
+    {
+        $this->extracted([new EmbeddedTextTrack(6, '777', 'S_TEXT/ASS', EmbeddedTextTrackKind::Text, 't6.ass', 'ass')], ['t6.ass' => SubtitleConvertPreviewerTest::ASS_WITH_AD]);
+
+        $step = $this->panel([$this->externalKey('.en.ass'), $this->embeddedKey('777')], $this->embeddedKey('777'), []);
+
+        self::assertSame('', $step['panel']['cleanNote']);
+        self::assertNotContains(['text' => '1 removed', 'kind' => 'danger'], $step['results'][$this->embeddedKey('777')]['chips']);
     }
 
     public function testAPresetThatSetsTheTargetIsOffered(): void
