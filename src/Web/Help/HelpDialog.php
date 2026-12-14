@@ -23,6 +23,7 @@ enum HelpDialog: string
     case BulkRename = 'bulk-rename';
     case ColumnPresetBuilder = 'column-preset-builder';
     case Compare = 'compare';
+    case ChooseAndRename = 'choose-and-rename';
     case ChooseEpisodes = 'choose-episodes';
     case CompareEpisodes = 'compare-episodes';
     case CompareNfoFile = 'compare-nfo-file';
@@ -145,6 +146,7 @@ enum HelpDialog: string
             self::PresetCollection => 'A Collection of Presets',
             self::SharePreset => 'Share a Preset',
             self::Compare => 'Compare',
+            self::ChooseAndRename => 'Choose Episodes and Rename',
             self::ChooseEpisodes => 'Choose Episodes',
             self::CompareEpisodes => 'Compare Episodes',
             self::CompareNfoFile => 'Compare NFO File',

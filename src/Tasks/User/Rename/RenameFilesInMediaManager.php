@@ -18,10 +18,14 @@ use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\SidecarFiles;
+use App\MediaManager\MediaManagerFileRenamer;
 use App\MediaManager\MediaManagerFileRenamers;
+use App\MediaManager\MediaManagerScanSync;
+use App\MediaManager\MediaManagerScanSyncs;
 use App\MediaManager\MediaManagerTitles;
 use App\MediaManager\Models\MediaManagerFileRename;
 use App\MediaManager\Models\MediaManagerRenameAdjustments;
+use App\MediaManager\Models\MediaManagerTitle;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\Tasks\Batch\Models\BatchContext;
@@ -34,6 +38,7 @@ use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\LongNamesTaskOption;
+use App\Tasks\Execution\TaskPresetOptionsValidator;
 use App\Tasks\Execution\TaskRunOptions;
 
 #[ReadsConnections(through: [ConnectionRunWatch::class], one: 'its files were not renamed', many: 'their files were not renamed')]
@@ -55,6 +60,7 @@ use App\Tasks\Execution\TaskRunOptions;
         'remove_repeated_year'     => self::DEFAULT_REMOVE_REPEATED_YEAR,
         self::OPTION_RENAME_SHORTENED => self::DEFAULT_RENAME_SHORTENED,
         LongNamesTaskOption::KEY   => LongNamesTaskOption::APP_SETTING,
+        self::OPTION_CHOSEN_EPISODES => '',
         // This run is the rename, so a changed title never queues another one.
         'rename_in_media_manager'  => false,
     ],
@@ -86,6 +92,14 @@ use App\Tasks\Execution\TaskRunOptions;
             'folded'      => true,
         ],
         LongNamesTaskOption::FIELD,
+        [
+            'key'         => self::OPTION_CHOSEN_EPISODES,
+            'type'        => 'text',
+            'label'       => 'Chosen Episodes',
+            'description' => 'Sonarr moves each file to the episode chosen for it before the files are renamed, and files chosen as the parts of one episode get part endings. Choose Episodes and Rename fills it in, and empty means an ordinary run.',
+            'showInTaskPicker' => false,
+            TaskPresetOptionsValidator::OF_ONE_RUN => true,
+        ],
     ],
     mutatesFiles: true,
     leavesDiscTreesWhole: true,
@@ -98,6 +112,21 @@ use App\Tasks\Execution\TaskRunOptions;
 class RenameFilesInMediaManager extends AbstractMediaManagerRename
 {
     public const string OPTION_RENAME_SHORTENED = 'rename_shortened';
+
+    /** The episodes and parts Choose Episodes and Rename chose, see {@see ChosenEpisodes}. */
+    public const string OPTION_CHOSEN_EPISODES = 'chosen_episodes';
+
+    #[SkipReason(when: 'Choose Episodes and Rename only: Sonarr did not move the files to the episodes chosen for them, so no file of the series is renamed. Its answer follows the reason.', blocked: true)]
+    private const string NOT_MOVED = 'Sonarr did not move the files to the episodes chosen for them';
+
+    #[SkipReason(when: 'Choose Episodes and Rename only: Sonarr moved the file to the episode chosen for it and gives it no new name, because the name already is the one Sonarr gives that episode or *Rename Episodes* is unchecked in Sonarr\'s Media Management settings.')]
+    private const string MOVED_KEPT_NAME = 'Sonarr moved the file to the episode chosen for it and kept its name';
+
+    /** Whether the batch that runs moved files of its title in Sonarr, so Tabularr reads the title again after it. */
+    private bool $moved = false;
+
+    /** @var array<string, true> The files the batch moved, by path. */
+    private array $movedPaths = [];
 
     public const bool DEFAULT_RENAME_SHORTENED = false;
 
@@ -126,6 +155,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
         StoppedMoveLibraryRows          $libraryRows,
         private readonly ShortenedFileNameRepository $shortenedNames,
         private readonly KeptOrderRepository $keptOrders,
+        private readonly MediaManagerScanSyncs $scanSyncs,
     ) {
         parent::__construct(
             $config,
@@ -160,6 +190,63 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
         $this->shortened = $found->isSuccess() ? $found->getValue() : [];
     }
 
+    /**
+     * Moves the files to the episodes a person chose in Choose Episodes and Rename, all in one Manual
+     * Import, before the names are read, so each file gets the name of the episode chosen for it.
+     */
+    #[\Override]
+    protected function beforePlanning(MediaManagerTitle $title, MediaManagerFileRenamer $renamer, array $files): ?TaskSkip
+    {
+        $this->moved = false;
+        $this->movedPaths = [];
+        $choices = $this->chosen();
+        if ($choices->moves === []) {
+            return null;
+        }
+        $moves = [];
+        foreach ($files as $file) {
+            $episodes = $choices->moves[$file->getMediaFileId() ?? 0] ?? null;
+            if ($episodes !== null) {
+                $moves[$file->getRealPath()] = $episodes;
+            }
+        }
+        if ($moves === []) {
+            return null;
+        }
+        $done = $renamer->moveToEpisodes($title, $moves)->log($this->resultHandler, __METHOD__);
+        if ($done->isFailure()) {
+            return TaskSkip::of(self::NOT_MOVED)->withDetail(FileReportDetail::output($done->getMessage()));
+        }
+        $this->moved = true;
+        $this->movedPaths = array_fill_keys(array_map(strval(...), array_keys($moves)), true);
+
+        return null;
+    }
+
+    #[\Override]
+    protected function keptNameSkip(TaskRunFile $taskRunFile): TaskSkip
+    {
+        return isset($this->movedPaths[$taskRunFile->getRealPath()]) ? TaskSkip::of(self::MOVED_KEPT_NAME) : parent::keptNameSkip($taskRunFile);
+    }
+
+    #[\Override]
+    protected function partGroups(array $files): array
+    {
+        $paths = [];
+        foreach ($files as $file) {
+            $paths[$file->getMediaFileId() ?? 0] = $file->getRealPath();
+        }
+        $groups = [];
+        foreach ($this->chosen()->parts as $group) {
+            $groupPaths = array_values(array_filter(array_map(static fn(int $fileId): ?string => $paths[$fileId] ?? null, $group), is_string(...)));
+            if (count($groupPaths) > 1) {
+                $groups[] = $groupPaths;
+            }
+        }
+
+        return $groups;
+    }
+
     #[\Override]
     protected function keepsItsName(TaskRunFile $taskRunFile, MediaManagerFileRename $rename): ?TaskSkip
     {
@@ -178,11 +265,33 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     protected function afterBatch(BatchContext $batch): void
     {
         parent::afterBatch($batch);
+        $this->readMovedTitleAgain();
         if (!$this->renamedAny()) {
             return;
         }
         $fileIds = array_values(array_filter(array_map(static fn(TaskRunFile $file): ?int => $file->getMediaFileId(), $batch->getTaskRunFiles()), is_int(...)));
         $this->keptOrders->forgetSeriesOf($fileIds)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Reads the title from Sonarr again once its files moved to other episodes, so Tabularr has each
+     * file on the episode Sonarr has it on now, also when Sonarr kept every name.
+     */
+    private function readMovedTitleAgain(): void
+    {
+        $title = $this->resolvedTitle();
+        if (!$this->moved || $title === null || $this->titlePath() === '') {
+            return;
+        }
+        $sync = $this->scanSyncs->forType($title->type());
+        if ($sync instanceof MediaManagerScanSync) {
+            $sync->syncChangedTitles($title->type(), [$this->titlePath()]);
+        }
+    }
+
+    private function chosen(): ChosenEpisodes
+    {
+        return ChosenEpisodes::fromText(Cast::toString($this->taskRunOptions->get(self::OPTION_CHOSEN_EPISODES, '')));
     }
 
     #[\Override]

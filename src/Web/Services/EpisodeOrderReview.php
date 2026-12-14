@@ -918,6 +918,52 @@ class EpisodeOrderReview
     }
 
     /**
+     * What Choose Episodes and Rename lists for a series no media manager manages: the order Tabularr
+     * numbers the series by, each file of it with the episode Tabularr matched it to there, '' where
+     * Tabularr is not sure, and every episode of the order to choose from, by the provider's id. A
+     * series Tabularr numbers by no order holds no file.
+     *
+     * @return Result<array{service: string, value: string, label: string, files: list<array{entryId: int, fileName: string, now: string}>, episodes: list<array{key: string, label: string}>}>
+     */
+    public function reorderChoices(int $titleId): Result
+    {
+        $row = $this->rowFor($titleId);
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $found = $row->getValue();
+        $line = $found === null ? null : array_find($found->lines, static fn(EpisodeOrderLine $line): bool => $line->inUse);
+        if ($line === null) {
+            return Result::successWithArray(['service' => '', 'value' => '', 'label' => '', 'files' => [], 'episodes' => []], 'Tabularr numbers the series by no order.', LogLevel::Debug);
+        }
+        $members = $this->members($titleId, $line->service, $line->value);
+        $files = $this->map->files($titleId);
+        $matches = $this->map->matches($titleId, $line->service);
+        if ($members->isFailure() || $files->isFailure() || $matches->isFailure()) {
+            return Result::databaseFailure('The episodes could not be read.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $episodes = [];
+        foreach ($members->getValue()->members as $member) {
+            if ($member['id'] !== '') {
+                $episodes[$member['id']] ??= ['key' => $member['id'], 'label' => self::label($members->getValue(), $member)];
+            }
+        }
+        $listed = [];
+        foreach ($files->getValue() as $file) {
+            if ($file->managed || $file->fileName === '' || $file->seasonNumber === null) {
+                continue;
+            }
+            $match = $matches->getValue()[$file->entryId] ?? null;
+            $sure = $match !== null && $match->state !== EpisodeMatchState::Review && $match->state !== EpisodeMatchState::None;
+            $listed[] = ['entryId' => $file->entryId, 'fileName' => $file->fileName, 'now' => $sure ? $match->providerIds[0] ?? '' : ''];
+        }
+
+        return Result::successWithArray([
+            'service' => $line->service, 'value' => $line->value, 'label' => $line->label, 'files' => $listed, 'episodes' => array_values($episodes),
+        ], 'The episodes to choose from read.', LogLevel::Debug);
+    }
+
+    /**
      * Keeps what a person said a file holds: `auto` to match it again, `none`, or the provider's
      * episodes it holds, one or more. The episodes are kept once each, in the order the provider
      * lists them, and an episode the provider no longer lists may stay only where the file's answer

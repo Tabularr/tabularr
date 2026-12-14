@@ -6,6 +6,7 @@ namespace App\MetadataProvider\EpisodeMap;
 
 use App\Core\Utils\TitleNormalizer;
 use App\Library\Merge\PlaceholderEpisodeName;
+use App\Library\Scanner\MediaPartParser;
 
 /**
  * Whether the episode title a file name gives agrees with Sonarr's title of the episode Sonarr
@@ -19,7 +20,9 @@ use App\Library\Merge\PlaceholderEpisodeName;
  * a colon as a spaced dash or as a dash between dots and leaves out what a file name cannot hold.
  * A part number counts alike in parentheses, after "Part", or alone, as "Maris Returns 1", "Maris
  * Returns, Part 1", and "Maris Returns (1)" do, and "Part 1 of 2" is part 1, because Sonarr writes
- * a part either way. A title cut
+ * a part either way. A part ending of the file's own, such as " - part1" or " pt2", which names one
+ * file of an episode split in two, is left out when the rest is the whole of Sonarr's title, because
+ * Sonarr writes no such ending. A title cut
  * short agrees with the title it is the start of, with "..." at its end or none, because Tabularr's
  * file name shortener writes "..." and Sonarr's {Episode Title:N} cuts a title where N ends.
  *
@@ -69,7 +72,16 @@ final class EpisodeTitleAgreement
             return false;
         }
 
-        return array_any(self::forms($titles), static fn(string $form): bool => str_starts_with($form, $file));
+        if (array_any(self::forms($titles), static fn(string $form): bool => str_starts_with($form, $file))) {
+            return true;
+        }
+        // A part ending, such as " - part1" or " pt2", is how a file of one part of an episode is
+        // named, and Sonarr writes no such ending, so the title without it agrees when it is the
+        // whole of a title of Sonarr's. The start of a title is no agreement here, because "The
+        // Big One Part 2" would then agree with "The Big One (1)".
+        $bare = trim(substr($fileTitle, 0, strlen($fileTitle) - strlen(MediaPartParser::partEnding($fileTitle))));
+
+        return $bare !== trim($fileTitle) && in_array(self::fold($bare), self::forms($titles), true);
     }
 
     /**

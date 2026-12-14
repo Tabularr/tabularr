@@ -134,6 +134,25 @@ final class MediaPartParser
     }
 
     /**
+     * The part ending of a name without its extension, with the separator before it, such as
+     * ` - part1` of `Pilot - part1`, `.cd2` of `Dune.cd2`, or ` Part 2` of `The Garage Deposit Part 2`,
+     * or '' when the name does not end in a part index. A part word needs a character that is no
+     * letter or digit before it here, because a word such as `Depart1` at the end of a title is no
+     * part. Sonarr leaves this ending out of the names it gives, so a rename through Sonarr adds it
+     * back, and a title compared with Sonarr's is compared without it.
+     */
+    public static function partEnding(string $stem, MediaKind $kind = MediaKind::Series): string
+    {
+        $words = implode('|', $kind->partTokens());
+        if ($words === '') {
+            return '';
+        }
+        $match = [];
+
+        return preg_match('/[\s._-]*(?<![\p{L}\p{N}])(?:' . $words . ') *0?[1-9' . self::STACK_LETTERS . ']$/iu', $stem, $match) === 1 ? $match[0] : '';
+    }
+
+    /**
      * The part words and indexes of a name that may stack, which leaves out an index inside a
      * `{edition-…}` tag.
      *

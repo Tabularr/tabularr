@@ -45,6 +45,11 @@ final class EpisodeTitleAgreementTest extends TestCase
             'a part of a count'                   => ['Into The Hornets Nest Part 1 of 2', ["Into The Hornet's Nest (Part 1 of 2)"]],
             'a file of two episodes joined by and' => ['Be Stella My Heart and House of Lies', ['Be Stella My Heart', 'House of Lies']],
             'a file of two episodes joined by &'  => ['Be Stella My Heart & House of Lies', ['Be Stella My Heart', 'House of Lies']],
+            'a part ending after a dash'          => ['Pilot - part1', ['Pilot']],
+            'a part ending of pt'                 => ['Pilot pt2', ['Pilot']],
+            'a part ending of cd after a dot'     => ['Pilot.cd1', ['Pilot']],
+            'a part ending with a space'          => ['The Garage Deposit Part 2', ['The Garage Deposit']],
+            'a part ending of a letter'           => ['Pilot - pta', ['Pilot']],
         ];
     }
 
@@ -72,6 +77,9 @@ final class EpisodeTitleAgreementTest extends TestCase
             'Untitled with more words of Sonarr\'s' => ['Pilot', ['Untitled Draft Ten']],
             'a file of two episodes named for the second' => ['The Second One', ['The First One', 'The Second One']],
             'three dots that cut nothing Sonarr starts with' => ['The Second...', ['The First One']],
+            'a part ending on another episode\'s title' => ['Bo Fight - part1', ['The Quicksand Girlfriend']],
+            'another part of an episode in two parts' => ['The Big One Part 2', ['The Big One (1)']],
+            'a part ending on the start of a title' => ['The Big - part1', ['The Big One']],
         ];
     }
 
