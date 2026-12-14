@@ -1147,9 +1147,12 @@ description as a second line. A menu that lists presets of more than one task gr
 task. A built-in opens read-only, with Duplicate.
 
 `TaskPresetTransfer` moves one preset between installs as a JSON string with `format`
-`task-preset`, `version` 1, `task_key`, `task`, `name`, `description`, and `options`. Copy JSON
+`task-preset`, `version` 3, `task_key`, `task`, `name`, `description`, and `options`. Copy JSON
 on the Task Presets settings page and in the preset editor exports it, and Import Preset reads it. An
-import refuses another format, another version, or a task key this install lacks. It lists and
+import refuses another format, a newer version, or a task key this install lacks. A version 1 string
+is read under the option keys schema step 238 renamed. A string older than version 3 comes from
+before seven tasks turned their extra work off by default, so each such option it leaves out arrives
+on, through `V324TaskDefaultsMatchTheirNames::options()`, as schema step 324 holds it in a stored preset. It lists and
 drops the options `TaskPresetOptionsValidator` refuses, and passes the rest through
 `LaunchOptionSanitizer`. A library, a connection, or a rename preset travels by name under
 `references`, through `TaskOptionReferences`. An import that finds none of what an option names is

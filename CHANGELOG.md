@@ -13,9 +13,12 @@ All notable changes to this project are documented here. The format follows
   VTT to SRT clean nothing, Fix Embedded Subtitles and Fix Subtitle Files neither clean nor remove
   advertisements, Remove Words from Track Titles leaves the title of the file itself, and Replace
   Special Characters in Filenames keeps accented letters. Your presets, schedules, and triggers of
-  these tasks keep doing what they did. A schedule or trigger without a preset gets one that turns
-  the extra work on. A script that starts one of these tasks through the API without naming the
-  option gets the new default.
+  these tasks keep doing what they did, and so do a run waiting in the queue during the update and
+  Retry or Run for Real of a run from before it.
+  A schedule or trigger without a preset gets one that turns the extra work on. A settings file or
+  a preset JSON exported before the update is imported the same way, while one exported after it
+  cannot be imported by an earlier version. A script that starts one of these tasks through the API
+  without naming the option gets the new default.
 
 ### Added
 
