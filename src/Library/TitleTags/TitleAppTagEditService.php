@@ -349,6 +349,13 @@ final class TitleAppTagEditService
         if ($where !== null) {
             $reason = $where . ' A copy sends no tags, so edit them from the title in that folder.';
             $this->logger->info(sprintf('Tag %s was not sent to %s from title %d. %s', LogText::name($tag->label), LogText::name($target['name']), $mediaTitleId, $reason), LogCategory::forClass(self::class));
+            // The send the person's change owed this connection is a copy's too, so the inline
+            // drain does not send it again.
+            $mappings = $this->mappingsNaming($mediaTitleId, $connection->connectionId, $target['media_manager'], $tag->key, TitleTagRemoteMatchesFactory::create($this->runner))
+                ->log($this->resultHandler, __METHOD__);
+            foreach ($mappings->isSuccess() ? $mappings->getValue() : [] as $mapping) {
+                $this->sends->copyPair($mapping['id'], $mediaTitleId, $reason)->log($this->resultHandler, __METHOD__);
+            }
 
             return $request->failed($reason);
         }

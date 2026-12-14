@@ -442,6 +442,27 @@ final class TitleTagSends
     }
 
     /**
+     * Marks the waiting send of one link and title as a copy's, which Save does at once when the app
+     * answers that it holds the title at another folder, so the inline drain does not send it again.
+     *
+     * @return Result<int>
+     */
+    public function copyPair(int $mappingId, int $mediaTitleId, string $reason): Result
+    {
+        return $this->runner->execute(
+            "UPDATE tag_mapping_titles SET send_state = 'copy', last_error = :reason
+              WHERE mapping_id = :mapping_id AND media_title_id = :title_id AND send_state IN ('waiting', 'sent')",
+            [
+                ':reason' => [mb_substr($reason, 0, 500), SQLITE3_TEXT],
+                ':mapping_id' => [$mappingId, SQLITE3_INTEGER],
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+            ],
+            'mark the send of a copy',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * Marks the sends of a copy, a title the app holds at another folder, which sends nothing
      * until the state of the tag changes.
      *
