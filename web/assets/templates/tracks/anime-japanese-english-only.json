@@ -19,7 +19,8 @@
         "mode": "only",
         "languages": [
           "ja",
-          "en"
+          "en",
+          "enm"
         ],
         "if_none_match": "keep_all"
       },
@@ -38,7 +39,8 @@
             "by": "language",
             "values": [
               "ja",
-              "en"
+              "en",
+              "enm"
             ]
           }
         ]
@@ -53,7 +55,8 @@
         "mode": "only",
         "languages": [
           "ja",
-          "en"
+          "en",
+          "enm"
         ],
         "if_none_match": "keep_all"
       },
@@ -72,6 +75,7 @@
             "by": "language",
             "values": [
               "en",
+              "enm",
               "ja"
             ]
           },

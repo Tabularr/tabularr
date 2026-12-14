@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Utils;
 
+use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -174,7 +175,10 @@ final class LanguageUtilsTest extends TestCase
         }
     }
 
-    /** A track tagged `mul` or `zxx` takes the name displayName() gives it, and `und` stays out. */
+    /**
+     * A track tagged `mul`, `zxx`, or `enm` takes the name displayName() gives it, and `und` stays
+     * out.
+     */
     public function testTrackTitleNamesNameMulAndZxxButNotUnd(): void
     {
         $utils = new LanguageUtils();
@@ -188,7 +192,31 @@ final class LanguageUtilsTest extends TestCase
         foreach ($utils->regionalTagNames() as $tag => $name) {
             $regional[strtoupper($tag)] = $name;
         }
-        $this->assertSame([...$utils->getIso2ToNameMap(), 'MUL' => 'Multiple languages', 'ZXX' => 'No linguistic content', ...$regional], $map);
+        $this->assertSame([...$utils->getIso2ToNameMap(), 'MUL' => 'Multiple languages', 'ZXX' => 'No linguistic content', 'ENM' => 'Middle English', ...$regional], $map);
+        $this->assertSame($utils->displayName('enm'), $map['ENM']);
+    }
+
+    /**
+     * `enm`, the code of Middle English, which some release writers tag English tracks with, is
+     * named Middle English and never read as English, so nothing on English matches it.
+     */
+    public function testMiddleEnglishIsNamedAndNeverReadAsEnglish(): void
+    {
+        $utils = new LanguageUtils();
+
+        $this->assertNull($utils->normalizeToIso2('enm'));
+        $this->assertNull($utils->normalizeToIso2('Middle English'));
+        $this->assertNull($utils->getNameFromIso2('enm'));
+        $this->assertNull($utils->wholeTag('enm'));
+        $this->assertSame('Middle English', $utils->displayName('enm'));
+        $this->assertSame('Middle English', $utils->displayName('ENM'));
+        $this->assertSame('enm', $utils->unmappedLanguageCode(' ENM '));
+        $this->assertSame('enm', $utils->unmappedLanguageCode('middle english'));
+        $this->assertNull($utils->unmappedLanguageCode('en'));
+        $this->assertNull($utils->unmappedLanguageName('eng'));
+        $this->assertSame(['enm' => 'Middle English'], $utils->unmappedLanguages());
+        $this->assertFalse((new LanguageMatcher($utils))->matches('enm', ['en']));
+        $this->assertTrue((new LanguageMatcher($utils))->matches('enm', ['en', 'enm']));
     }
 
     /**

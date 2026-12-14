@@ -224,8 +224,7 @@ class CleanSubtitleFiles extends AbstractBatchProcessor
         }
         if ($cleanResult->isNoOp()) {
             if (!$this->subtitleLanguage->matchesLanguages($subtitleFile->getBaseName(), $this->cleaningOptions()->languages)) {
-                $language = $this->subtitleLanguage->resolve($subtitleFile->getBaseName());
-                $name = $language === null ? 'Undetermined' : $this->subtitleLanguage->displayName($language);
+                $name = $this->subtitleLanguage->languageName($subtitleFile->getBaseName()) ?? 'Undetermined';
                 return ItemResult::unchanged(TaskSkip::of(self::OUTSIDE_LANGUAGES, language: $name), $cleanResult->getMessage());
             }
             return ItemResult::unchanged(TaskSkip::of(self::ALREADY_CLEAN), $cleanResult->getMessage());

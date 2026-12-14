@@ -269,12 +269,15 @@ final class RemoveNonEnglishSubtitlesTest extends TestCase
         self::assertStringContainsString('--subtitle-tracks ' . CommandLine::quote('!3,6'), (string) $captured);
     }
 
-    /** The default keeps every English tag and removes Middle English, which is not English. */
+    /**
+     * The default keeps every English tag, and Middle English `enm`, which `en` does not cover but
+     * the default lists on its own, and removes French.
+     */
     public function testTheDefaultKeepsEveryEnglishTag(): void
     {
-        $captured = $this->capturedMkvMergeCommand($this->record(['en-GB', 'enm', 'eng', 'en-US']));
+        $captured = $this->capturedMkvMergeCommand($this->record(['en-GB', 'enm', 'eng', 'en-US', 'fre']));
 
-        self::assertStringContainsString('--subtitle-tracks ' . CommandLine::quote('!3'), (string) $captured);
+        self::assertStringContainsString('--subtitle-tracks ' . CommandLine::quote('!6'), (string) $captured);
     }
 
     public function testAnUntaggedTrackIsKeptByDefaultAndRemovedWhenAsked(): void

@@ -8,11 +8,13 @@ use App\Core\Utils\LanguageUtils;
 
 /**
  * Reduces a track language, a list item or a title's original language to one comparable
- * form: a lowercase ISO 639-1 code such as `en`.
+ * form: a lowercase ISO 639-1 code such as `en`, or the ISO 639-2 code of a language that has
+ * none, such as `enm` for Middle English.
  *
  * A two-letter code, a three-letter code, a regional tag and a language name all reduce to
- * the same code, so `EN`, `eng`, `en-US` and `English` compare equal. A blank value, `und`,
- * and a code the map does not know, such as `zxx` or `mul`, reduce to null.
+ * the same code, so `EN`, `eng`, `en-US` and `English` compare equal, and `enm` stays `enm`,
+ * because Middle English is never English. A blank value, `und`, and a code the map does not
+ * know, such as `zxx` or `mul`, reduce to null.
  */
 final class TrackLanguageNormalizer
 {
@@ -52,12 +54,15 @@ final class TrackLanguageNormalizer
         return preg_match('/^[a-z]{2,3}(?:-[a-z0-9]{1,8})+$/', $tag) === 1 ? $this->wholeTag($tag) : null;
     }
 
-    /** The lowercase ISO 639-1 code of a value, or null when it names no known language. */
+    /**
+     * The lowercase ISO 639-1 code of a value, the ISO 639-2 code of a language that has none such
+     * as `enm`, or null when it names no known language.
+     */
     public function normalize(?string $value): ?string
     {
         $iso2 = $this->languageUtils->normalizeToIso2($value);
 
-        return $iso2 === null ? null : strtolower($iso2);
+        return $iso2 === null ? $this->languageUtils->unmappedLanguageCode($value) : strtolower($iso2);
     }
 
     /**

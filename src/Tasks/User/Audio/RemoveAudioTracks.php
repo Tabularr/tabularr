@@ -59,7 +59,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         ...TrackTaskOption::POSITION_DEFAULTS,
     ],
     optionsSchema: [
-        ['key' => 'languages_to_keep', 'type' => 'tag-input', 'suggest' => ValueCatalog::AudioLanguage, 'heading' => 'Languages', 'label' => 'Audio Languages to Keep', 'description' => "Every other tagged language is removed. en covers every English track, and original is the title's original language."],
+        ['key' => 'languages_to_keep', 'type' => 'tag-input', 'suggest' => ValueCatalog::AudioLanguage, 'heading' => 'Languages', 'label' => 'Audio Languages to Keep', 'description' => "Every other tagged language is removed. en covers every English track, and original is the title's original language. Some releases tag English tracks enm, Middle English, which en does not cover, so list enm on its own to keep them."],
         ['key' => 'languages_to_remove', 'type' => 'tag-input', 'suggest' => ValueCatalog::AudioLanguage, 'heading' => 'Languages', 'label' => 'Audio Languages to Remove', 'description' => 'Tracks in these languages are removed.'],
         ['key' => 'codecs_to_keep', 'type' => 'tag-input', 'suggest' => ValueCatalog::AudioCodec, 'heading' => 'Codecs', 'label' => 'Audio Codecs to Keep', 'description' => 'Tracks in every other codec are removed. A codec picked from the list covers its family, so DTS covers DTS-HD MA and DTS:X. A typed full name such as DTS-HD MA covers only that kind.'],
         ['key' => 'codecs_to_remove', 'type' => 'tag-input', 'suggest' => ValueCatalog::AudioCodec, 'heading' => 'Codecs', 'label' => 'Audio Codecs to Remove', 'description' => 'Tracks in these codecs are removed. A codec picked from the list covers its family, and a typed full name such as TrueHD Atmos covers only that kind.'],

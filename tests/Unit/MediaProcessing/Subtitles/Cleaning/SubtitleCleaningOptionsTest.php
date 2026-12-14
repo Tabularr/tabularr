@@ -104,7 +104,7 @@ final class SubtitleCleaningOptionsTest extends TestCase
      */
     public function testTheLanguageGateDefaultsOnAndCanBeTurnedOff(): void
     {
-        self::assertSame(['en', 'und'], (new SubtitleCleaningOptions())->languages);
+        self::assertSame(['en', 'enm', 'und'], (new SubtitleCleaningOptions())->languages);
         self::assertSame([], (new SubtitleCleaningOptions(languages: []))->languages);
     }
 
@@ -242,6 +242,6 @@ final class SubtitleCleaningOptionsTest extends TestCase
         yield 'empty list' => [[], []];
         yield 'csv' => [' ES, spa, UND, es ', ['es', 'spa', 'und']];
         yield 'list' => [[' FR ', 'fra', 'FR'], ['fr', 'fra']];
-        yield 'invalid scalar keeps defaults' => [false, ['en', 'und']];
+        yield 'invalid scalar keeps defaults' => [false, ['en', 'enm', 'und']];
     }
 }

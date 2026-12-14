@@ -75,7 +75,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
             'type'        => 'tag-input',
             'suggest'     => ValueCatalog::SubtitleLanguage,
             'label'       => 'Track Languages to Convert',
-            'description' => 'Only subtitle tracks in these languages are converted. en covers every English track, and en-US only US English.',
+            'description' => 'Only subtitle tracks in these languages are converted. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own.',
         ],
         ...TrackTaskOption::FIELDS,
         [
@@ -111,7 +111,7 @@ class ConvertAssToSrt extends AbstractBatchProcessor
     use SkipsVideosTheConversionLeft;
 
     /** @var list<string> */
-    public const array DEFAULT_LANGUAGES = ['en'];
+    public const array DEFAULT_LANGUAGES = ['en', 'enm'];
 
     public const bool DEFAULT_CLEAN_SUBTITLE_TEXT = true;
 

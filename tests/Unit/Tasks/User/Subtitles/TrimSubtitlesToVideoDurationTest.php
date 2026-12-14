@@ -257,7 +257,7 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
         self::assertFalse($result->getValue()->wouldChange);
         self::assertFalse($result->isDryRunNoOp());
         self::assertIsArray($capturedFilters);
-        self::assertSame(['en'], $capturedFilters['language']);
+        self::assertSame(['en', 'enm'], $capturedFilters['language']);
         self::assertSame(['srt', 'ass'], $capturedFilters['ext']);
     }
 
@@ -389,7 +389,7 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
         $this->trackProvider->method('hasTracks')->willReturn(true);
         $this->workflow = $this->createMock(SubtitlesWorkflow::class);
         $this->workflow->expects(self::once())->method('extractTrimEmbed')
-            ->with(self::isInstanceOf(TaskRunFile::class), self::isInstanceOf(SubtitleTrackCollection::class), $expected, ['srt', 'ass'], ['en'])
+            ->with(self::isInstanceOf(TaskRunFile::class), self::isInstanceOf(SubtitleTrackCollection::class), $expected, ['srt', 'ass'], ['en', 'enm'])
             ->willReturn(Result::successWithObject(new \App\MediaProcessing\Subtitles\Trimming\SubtitleTrimOutcome([new \App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary(2, 'eng', 'srt')], embeddedFile: '/temp/trimmed.mkv')));
         $result = $this->task()->processItem(new TaskRunFile('/library/Movie.mkv'));
 
@@ -434,8 +434,8 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
     public static function reportPaths(): iterable
     {
         yield 'empty' => ['empty', 'No subtitle track', false, false, false, false, []];
-        yield 'filter' => ['filter', 'No English SRT or ASS subtitle', false, false, false, false, []];
-        yield 'none extracted' => ['miss', 'No English SRT or ASS subtitle to trim', false, false, false, false, []];
+        yield 'filter' => ['filter', 'No English or Middle English SRT or ASS subtitle', false, false, false, false, []];
+        yield 'none extracted' => ['miss', 'No English or Middle English SRT or ASS subtitle to trim', false, false, false, false, []];
         yield 'within duration' => ['within', '1 subtitle already ends before the video ends', false, false, false, false, [['Within video duration', FileReportTagTone::Kept]]];
         yield 'empty text' => ['empty-text', '1 subtitle is empty', false, false, false, false, [['Empty', FileReportTagTone::Kept]]];
         yield 'trimmed' => ['changed', 'Trimmed 1 subtitle to 2:00:00', true, false, false, false, [['Trimmed', FileReportTagTone::Changed]]];
