@@ -139,7 +139,9 @@ SQL);
         $seconds = microtime(true) - $started;
 
         self::assertSame([[80000]], $this->rows('SELECT COUNT(*) FROM tag_mapping_titles WHERE mapping_id > 100'));
-        self::assertLessThan(5.0, $seconds, 'the step read every row of the server once for each link');
+        // 7.5 s in a check running four processes, against 25 s alone when the step read every row
+        // once for each link.
+        self::assertLessThan(12.0, $seconds, 'the step read every row of the server once for each link');
     }
 
     private function apply(): void

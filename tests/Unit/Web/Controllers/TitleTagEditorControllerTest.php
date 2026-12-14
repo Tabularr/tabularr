@@ -367,7 +367,7 @@ final class TitleTagEditorControllerTest extends TestCase
         self::assertStringContainsString('<code class="code-token code-token--clip"><bdi>anime</bdi></code>', $html);
         self::assertStringContainsString('<span class="ttag-link-titles">1 title</span>', $html);
         // What each link holds and owes, rather than who turned the tag on for each title.
-        self::assertStringContainsString('Sonarr A holds 1', $html);
+        self::assertStringContainsString('Sonarr A holds the tag on 1 title', $html);
         self::assertStringContainsString('<b>2</b> titles', $html);
         self::assertStringContainsString('hx-post="/ui/tags/editor/1/archive"', $html);
         self::assertStringContainsString('Merge Into&hellip;', $html);

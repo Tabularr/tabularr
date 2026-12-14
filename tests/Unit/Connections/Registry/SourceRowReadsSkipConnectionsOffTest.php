@@ -66,7 +66,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
         'src/Library/Merge/MediaTitleOwedMergeRepository.php' => [1, 'It owes a merge of every title a toggled connection holds, which is how a connection that is turned off stops feeding them.'],
         'src/Library/TitleTags/Remote/TitleTagMappingScopeSql.php' => [1, self::TAGS],
         'src/Library/TitleTags/Remote/TitleTagRemoteMatches.php' => [1, self::TAGS],
-        'src/Library/TitleTags/Remote/TitleTagSatelliteMirror.php' => [5, self::TAGS],
+        'src/Library/TitleTags/Remote/TitleTagSatelliteMirror.php' => [6, self::TAGS],
         'src/Library/TitleTags/State/TitleTagLinkMatch.php' => [1, self::TAGS],
         'src/Library/TitleTags/State/TitleTagReads.php' => [1, self::TAGS],
         'src/Library/TitleTags/State/TitleTagSends.php' => [2, self::TAGS],
