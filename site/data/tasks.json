@@ -11754,60 +11754,6 @@
             "requires_one_of": [],
             "skips": []
         },
-        "7c4ee5d0": {
-            "label": "Keep as One Title",
-            "description": "A title whose files moved to another folder takes over that folder and the files of the second title found there, and the second title is removed. A Scan & Update of the folder follows.",
-            "notice": "",
-            "category": "system",
-            "labels": [],
-            "scope": "system",
-            "class_file": "src/Tasks/System/KeepAsOneTitleSystemTask.php",
-            "launch": {
-                "picker": false,
-                "requires_plan": false
-            },
-            "changes": {
-                "writes_files": false,
-                "mutates_files": false,
-                "stages_output": false,
-                "reversible": false,
-                "leaves_disc_trees_whole": false,
-                "resolves_sidecars": false,
-                "accepts_outside_library_paths": false,
-                "result_profile": "system"
-            },
-            "needs": {
-                "required_tools": [],
-                "tools_for": [],
-                "file_types": []
-            },
-            "options": [
-                {
-                    "key": "moved_title_pair_id",
-                    "label": "Title Pair to Join",
-                    "type": "number",
-                    "description": "This pair, from the Title: Moved view of Metadata Matches, becomes one title.",
-                    "default": 0,
-                    "in_picker": false,
-                    "min": 1,
-                    "filled_by_page": true
-                },
-                {
-                    "key": "run_time_limit_seconds",
-                    "label": "Time Limit Per Run",
-                    "type": "number",
-                    "description": "The task stops after this long. 0 means no limit.",
-                    "default": 300,
-                    "min": 0,
-                    "unit": "seconds"
-                }
-            ],
-            "run_options": [],
-            "run_defaults": [],
-            "presets": [],
-            "requires_one_of": [],
-            "skips": []
-        },
         "7d7227cb": {
             "label": "Find Mixed Release Groups",
             "description": "Lists seasons whose episode filenames name different release groups.",

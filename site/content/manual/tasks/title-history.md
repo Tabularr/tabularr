@@ -12,11 +12,6 @@ covers:
   - src/Library/Identity/TitleMerges.php
   - src/Library/Identity/TitleMerge.php
   - src/Library/Identity/TitleMergeRepository.php
-  - route:/partials/history/title/{id}
-  - route:/ui/title/{id}/split-apart
-  - route:/ui/title/{id}/merge-again
-help:
-  - dialog:history
 ---
 
 ## Open it
@@ -27,17 +22,17 @@ A title that nothing has happened to since Tabularr found it says so.
 
 ## What it lists
 
-| Line | Means |
+| A line about | Says |
 |---|---|
-| *Folder renamed* or *Folder moved* | The title's folder has a new name or a new place, because you, Sonarr, Radarr, or a task moved it |
-| *Merged with the title that was at* | Another title's files moved into this title's folder, so Tabularr made the two one title, as [below](#merges-and-split-apart) |
-| *Split apart from the title at* | A merge was undone |
-| *Tag turned on* or *Tag turned off* | You changed a tag, or Tabularr did for you, as a merge does. Tags an app such as Sonarr sets are not listed, because the app sets them again on every read |
-| *Match confirmed*, *Marked as not on*, *Episode order set*, or *Hidden from Metadata Matches* | A choice you made in *Metadata Matches* or the title's details |
-| *First source set*, *Provider language set*, or *Certification country set* | A choice you made in *Metadata Choices* |
-| *Folder name kept on purpose* | You kept the folder's name in {task:cdcdeb71} |
-| *App tag link hidden on this title* | You chose *Hide on This Title* for an app tag |
-| *matched by hand* | You matched an episode yourself |
+| The folder | That the folder was renamed or moved, with its old and new name, whether you, Sonarr, Radarr, or a task moved it |
+| A merge | That another title's files moved into this title's folder, so Tabularr made the two one title, as [below](#merges-and-split-apart) says |
+| A split | That a merge was undone, and which title it gave back |
+| A tag | Which tag was turned on or off, by you or by Tabularr for you, as a merge does. Tags that an app such as Sonarr sets are not listed, because the app sets them again on every read |
+| A match | A match you confirmed or cleared, a provider you marked the title as not on, an episode order you set, or a title you hid from {page:Metadata Matches} |
+| A metadata choice | A first source, a provider language, or a certification country you chose in the title's metadata choices |
+| The folder name | That you kept the folder's name in {task:cdcdeb71}, or stopped keeping it |
+| An app tag link | That you hid an app tag on this title, or showed it again |
+| An episode | An episode you matched to a file by hand, or a match you cleared |
 
 Changes to the title's files are not repeated here. *Show File Changes for This Title* lists them below, from the same *Events* list as the folder's [Folder History](file-history.md#events), with the files the title took over in a merge included.
 

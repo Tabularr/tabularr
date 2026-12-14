@@ -1,6 +1,6 @@
-/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 200 glyphs a page
+/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 199 glyphs a page
    of the website can show. Icons: CC BY 4.0. Font: SIL OFL 1.1. https://fontawesome.com/license/free
-   icons.woff2 sha256: bc815f86a3481df920708b1fbd537980e6ce5f37d51458816981a64d44c8aad8 */
+   icons.woff2 sha256: b834f0c07fa1a9a38df0e1b3bcd183808a7bcf47eb9cc9c1cc8651bbe234275f */
 @font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url("icons.woff2") format("woff2"); }
 /* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- a generic family would draw an icon's codepoint as a box. */
 .fa-solid { display: inline-block; font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-variant: normal; line-height: 1; text-rendering: auto; }
@@ -121,7 +121,6 @@
 .fa-language::before { content: "\f1ab"; }
 .fa-layer-group::before { content: "\f5fd"; }
 .fa-life-ring::before { content: "\f1cd"; }
-.fa-link::before { content: "\f0c1"; }
 .fa-list-check::before { content: "\f0ae"; }
 .fa-list-ol::before { content: "\f0cb"; }
 .fa-lock::before { content: "\f023"; }
