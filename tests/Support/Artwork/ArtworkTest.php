@@ -27,10 +27,13 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Http\HttpClient;
 use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRunner;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\Artwork\ArtworkExporter;
 use App\Library\Artwork\ArtworkSourceRepository;
+use App\Library\Artwork\FolderCoverReader;
 use App\Library\Artwork\ProviderArtworkSources;
 use App\Library\Artwork\TitleArtworkFactsReader;
 use App\Library\Artwork\TitleArtworkResolver;
@@ -57,6 +60,7 @@ use Tests\Support\Logging\SpyLogger;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TitleTagPolicyFixture;
+use Tests\Support\ToolPaths;
 
 /** Builds the real artwork walk and file writer over disposable SQLite and HTTP responses. */
 abstract class ArtworkTest extends TestCase
@@ -93,6 +97,10 @@ abstract class ArtworkTest extends TestCase
     /** @var (\Closure(string, list<string>): array{ok: bool, status: int, body: string, error: string|null, errno: int, content_type: string, headers?: array<string, string>})|null */
     protected ?\Closure $response = null;
     protected ?LongNamePolicy $namePolicy = null;
+    /** The bytes ffmpeg copies out of a music file's embedded cover, or null for a run that fails. */
+    protected ?string $embeddedCover = null;
+    /** @var list<string> The commands ffmpeg was run with. */
+    protected array $ffmpegRuns = [];
 
     #[\Override]
     protected function setUp(): void
@@ -108,7 +116,9 @@ abstract class ArtworkTest extends TestCase
             'mediaserver_volumes (id INTEGER PRIMARY KEY, media_volume_id INTEGER, remote_id TEXT, connection_id INTEGER, service TEXT, remote_library_id TEXT)',
             'connections (id INTEGER PRIMARY KEY, config_key TEXT, type TEXT, deleted_at TEXT, enabled INTEGER NOT NULL DEFAULT 1)',
             'metadataprovider_titles (media_title_id INTEGER, connection_id INTEGER, poster_path TEXT, backdrop_path TEXT, banner_path TEXT, artwork_flags INTEGER, fetched_at TEXT)',
-            'media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER)',
+            'media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_path TEXT, filename TEXT, edge_hash TEXT, file_size INTEGER, file_mtime INTEGER, deleted_at TEXT)',
+            'media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER)',
+            'mediainfo_music_tags (media_file_id INTEGER, cover INTEGER)',
             'media_entry_items (media_item_id INTEGER, media_entry_id INTEGER, position INTEGER)',
             'media_entries (id INTEGER PRIMARY KEY, media_volume_id INTEGER, number INTEGER, media_title_id INTEGER)',
             'media_volumes (id INTEGER PRIMARY KEY, number INTEGER, media_title_id INTEGER)',
@@ -146,6 +156,7 @@ abstract class ArtworkTest extends TestCase
             $this->titleOrder = $order,
             $this->facts = new TitleArtworkFactsReader($this->sources, $this->providerSources, $order),
             $this->results,
+            new FolderCoverReader($this->ffmpeg(), ToolPaths::offPath(), $this->results, $this->logger),
         );
         $this->paths = self::createStub(TitlePathResolver::class);
         $this->paths->method('getTitlePath')->willReturnCallback(fn(string $path): string => $this->title);
@@ -161,6 +172,51 @@ abstract class ArtworkTest extends TestCase
     protected function tearDown(): void
     {
         $this->db->close();
+    }
+
+    /** An ffmpeg that answers {@see $embeddedCover} and records each command it was run with. */
+    private function ffmpeg(): CommandRunner
+    {
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
+            $this->ffmpegRuns[] = implode(' ', $command->argv());
+
+            return $this->embeddedCover === null ? Result::commandFailure('ffmpeg found no picture') : Result::success();
+        });
+        $runner->method('stdout')->willReturnCallback(fn(): string => $this->embeddedCover ?? '');
+
+        return $runner;
+    }
+
+    /**
+     * A file of title 1, an album's cover image or music file, with the cover flag MediaInfo
+     * records for it.
+     */
+    protected function seedAlbumFile(int $id, string $relative, ?int $cover = null, string $stamp = 'edge'): string
+    {
+        $path = $this->title . '/' . $relative;
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0777, true);
+        }
+        if (!is_file($path)) {
+            file_put_contents($path, 'file');
+        }
+        self::assertTrue($this->db->exec('INSERT OR IGNORE INTO media_items (id, media_title_id) VALUES (1, 1)'));
+        $statement = $this->db->prepare('INSERT OR REPLACE INTO media_files (id, media_item_id, file_path, filename, edge_hash, file_size, file_mtime) VALUES (:id, 1, :path, :name, :stamp, 4, 1)');
+        self::assertNotFalse($statement);
+        $statement->bindValue(':id', $id, SQLITE3_INTEGER);
+        $statement->bindValue(':path', $path, SQLITE3_TEXT);
+        $statement->bindValue(':name', basename($path), SQLITE3_TEXT);
+        $statement->bindValue(':stamp', $stamp, SQLITE3_TEXT);
+        $result = $statement->execute();
+        self::assertNotFalse($result);
+        $result->finalize();
+        $statement->close();
+        if ($cover !== null) {
+            self::assertTrue($this->db->exec('INSERT INTO mediainfo_music_tags (media_file_id, cover) VALUES (' . $id . ', ' . $cover . ')'));
+        }
+
+        return $path;
     }
 
     protected function seedTitle(MediaKind $kind = MediaKind::Movie): void

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Library\Artwork;
 
+use App\Config\Model\MetadataSource;
+use App\Connections\Registry\ConnectionRole;
+use App\Connections\Registry\ConnectionTypes;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -12,6 +15,9 @@ use App\Library\Models\ArtworkKind;
 /** The artwork choices for one export, independent of the task engine. */
 final readonly class ArtworkExportOptions
 {
+    /** The source choice that asks every source in turn. */
+    public const string AUTOMATIC = 'automatic';
+
     /**
      * @param array<string, string> $names
      * @param list<ArtworkKind> $kinds
@@ -26,6 +32,39 @@ final readonly class ArtworkExportOptions
         public string $albumCoverName,
         public string $seasonPosterName,
     ) {}
+
+    /**
+     * Every source an export may name, in the order Automatic asks them: each media server type, the
+     * media managers as one, then each metadata provider type. `types` are the connection types one
+     * of which must be connected for the choice to be offered.
+     *
+     * @return list<array{value: string, label: string, types: list<string>}>
+     */
+    public static function namedSources(): array
+    {
+        $sources = [];
+        foreach (ConnectionRole::MediaServer->types() as $type) {
+            $sources[] = ['value' => $type, 'label' => self::sourceLabel($type), 'types' => [$type]];
+        }
+        $sources[] = ['value' => MetadataSource::SERVARR, 'label' => 'Media Manager', 'types' => ConnectionRole::MediaManager->types()];
+        foreach (ConnectionRole::MetadataProvider->types() as $type) {
+            $sources[] = ['value' => $type, 'label' => self::sourceLabel($type), 'types' => [$type]];
+        }
+
+        return $sources;
+    }
+
+    /** Whether a named source is a metadata provider type. */
+    public static function isProvider(string $source): bool
+    {
+        return ConnectionTypes::find($source)?->role === ConnectionRole::MetadataProvider;
+    }
+
+    /** A named source's name, as a report's sentence starts with it. */
+    public static function sourceLabel(string $source): string
+    {
+        return $source === MetadataSource::SERVARR ? 'Media manager' : ConnectionTypes::find($source)->label ?? $source;
+    }
 
     /**
      * Refuses a name before any source request or filesystem change.

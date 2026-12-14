@@ -16,6 +16,7 @@ use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerWinningRow;
@@ -30,6 +31,12 @@ use App\MediaServer\Support\MediaServerWinningRow;
  */
 final class ArtworkSourceRepository
 {
+    /**
+     * The file names of an album's cover image in its folder, lowercase, in the order one is chosen
+     * over another.
+     */
+    public const array FOLDER_COVER_NAMES = ['cover.jpg', 'cover.jpeg', 'cover.png', 'folder.jpg', 'folder.jpeg', 'folder.png'];
+
     private readonly SqliteStatementRunner $sqliteStatementRunner;
 
     public function __construct(MainDatabase $mainDatabase, SqliteRunnerFactory $sqliteRunnerFactory, LoggerInterface $logger)
@@ -220,6 +227,63 @@ final class ArtworkSourceRepository
         }
 
         return $sources;
+    }
+
+    /**
+     * The cover art each album holds in its own folder, read from what the library already knows, so
+     * no folder or file is opened. An image named in {@see self::FOLDER_COVER_NAMES} that sits in the
+     * album folder itself comes first, in that order, and otherwise the album's first music file, by
+     * path, whose MediaInfo records an embedded cover. A movie, a series, and an album with neither
+     * have no entry. `stamp` changes when the file does, so a changed cover is read again.
+     *
+     * @param list<int> $mediaTitleIds
+     * @return array<int, array{path: string, embedded: bool, stamp: string}>
+     */
+    public function folderCoversOf(array $mediaTitleIds): array
+    {
+        $ids = self::titleIds($mediaTitleIds);
+        if ($ids === []) {
+            return [];
+        }
+        $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $names = SqlFragment::placeholders(self::FOLDER_COVER_NAMES, new SqlPlaceholderAllocator('n'), SQLITE3_TEXT);
+        $fetch = $this->sqliteStatementRunner->fetchAll(
+            'SELECT /* bulk-read-allow: the cover images and covered music files of the albums asked, a page of cards at most */ mt.id AS media_title_id, mt.title_path, mf.file_path, mf.filename, mf.edge_hash, mf.file_size, mf.file_mtime,
+                    COALESCE(tags.cover, 0) AS embedded
+               FROM media_titles mt
+               JOIN media_items mi ON mi.media_title_id = mt.id
+               JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
+               LEFT JOIN mediainfo_music_tags tags ON tags.media_file_id = mf.id
+              WHERE mt.id IN (' . $in->sql . ') AND mt.kind = :album
+                AND (LOWER(mf.filename) IN (' . $names->sql . ') OR tags.cover = 1)
+              ORDER BY mt.id, mf.file_path',
+            $in->bindings + $names->bindings + [':album' => [MediaKind::Music->titleKind(), SQLITE3_TEXT]],
+            'folderCoversOf',
+            LogCategory::forClass(self::class),
+        );
+        /** @var array<int, array{rank: int, path: string, embedded: bool, stamp: string}> $best */
+        $best = [];
+        foreach ($fetch->isSuccess() ? $fetch->getValue() : [] as $row) {
+            $id = RowCast::int($row['media_title_id'] ?? null);
+            $path = RowCast::string($row['file_path'] ?? null);
+            $rank = array_search(strtolower(RowCast::string($row['filename'] ?? null)), self::FOLDER_COVER_NAMES, true);
+            $inFolder = $rank !== false && PathNormalizer::equalsOnDisk(dirname($path), RowCast::string($row['title_path'] ?? null));
+            if (!$inFolder && RowCast::int($row['embedded'] ?? null) !== 1) {
+                continue;
+            }
+            // An image in the folder outranks every embedded cover, which ranks after the last name.
+            $candidate = [
+                'rank'     => $inFolder ? (int) $rank : count(self::FOLDER_COVER_NAMES),
+                'path'     => $path,
+                'embedded' => !$inFolder,
+                'stamp'    => RowCast::string($row['edge_hash'] ?? null) . ':' . RowCast::int($row['file_size'] ?? null) . ':' . RowCast::string($row['file_mtime'] ?? null),
+            ];
+            if (!isset($best[$id]) || $candidate['rank'] < $best[$id]['rank']) {
+                $best[$id] = $candidate;
+            }
+        }
+
+        return array_map(static fn(array $cover): array => ['path' => $cover['path'], 'embedded' => $cover['embedded'], 'stamp' => $cover['stamp']], $best);
     }
 
     /**

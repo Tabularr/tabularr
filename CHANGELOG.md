@@ -29,6 +29,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Library — An album shows its own cover art.** An album that no Lidarr or media server gives a
+  cover now shows the `cover.jpg` or `folder.jpg` image in its folder, or else the cover embedded in
+  its first music file that has one, on every page that shows the album, in place of a letter. The
+  cover is read once and kept by Tabularr, and nothing is written into the album folder. Write
+  Artwork Files writes an embedded cover as the album's cover file, and never copies a cover image
+  the folder already holds.
+
 - **Tasks — Edit Options in a dry run's Task Monitor.** When a dry run's list is not what you
   wanted, Edit Options… opens Run Task on the same task, with the dry run's options, files, and
   folders and Dry Run on, on the page you are on, so you change an option and start a new dry run.
@@ -173,6 +180,12 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Tasks — Write Artwork Files writes posters from TMDB and TVDB.** With only TMDB or TVDB
+  connected, Write Artwork Files wrote nothing, because it asked only media managers and media
+  servers. It now asks TMDB and TVDB after them, as every page does, for posters, backgrounds,
+  banners, and season posters, and saves each at its full size. Artwork Source lists TMDB and TVDB
+  when they are connected, and lists only the sources you have connected.
 
 - **UI — A refusal in Edit Subtitles names every container its task takes.** Edit Subtitles said
   Edit Tracks changes MKV and MP4 files only, and that an embedded track's video must be MKV or MP4,

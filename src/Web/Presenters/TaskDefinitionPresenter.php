@@ -126,10 +126,10 @@ final class TaskDefinitionPresenter
             'href' => AppLink::url(SettingsDestination::Scanning, NfoWriteGate::SETTING, NfoWriteGate::SECTION),
         ];
         $schema = $payload['options_schema'] ?? [];
-        $payload['options_schema'] = TaskOptionNames::marked(array_values(array_filter(
+        $payload['options_schema'] = TaskOptionNames::marked(array_map($this->withConnectedChoices(...), array_values(array_filter(
             is_array($schema) ? $schema : [],
             static fn(mixed $field): bool => !is_array($field) || ($field['showInTaskPicker'] ?? true) !== false,
-        )));
+        ))));
 
         return $payload;
     }
@@ -220,6 +220,28 @@ final class TaskDefinitionPresenter
         }
 
         return $fields;
+    }
+
+    /**
+     * A field without the choices whose `connections` names no connected type, as Write Artwork
+     * Files' Artwork Source names each source, so Run Task offers only a source that can answer.
+     */
+    private function withConnectedChoices(mixed $field): mixed
+    {
+        if (!is_array($field) || !is_array($field['options'] ?? null) || $this->connectionPreflight === null) {
+            return $field;
+        }
+        $kept = [];
+        foreach ($field['options'] as $option) {
+            $types = is_array($option) ? $option['connections'] ?? null : null;
+            if (is_array($types) && !$this->connectionPreflight->anyConnected(array_values(array_map(Cast::toString(...), $types)))) {
+                continue;
+            }
+            $kept[] = $option;
+        }
+        $field['options'] = $kept;
+
+        return $field;
     }
 
     /**

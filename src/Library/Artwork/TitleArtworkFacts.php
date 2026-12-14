@@ -20,34 +20,55 @@ use App\MediaServer\MediaServerService;
 final readonly class TitleArtworkFacts
 {
     /** The provider row column that holds each kind's path. */
-    private const array PROVIDER_PATH_COLUMNS = ['poster' => 'poster_path', 'fanart' => 'backdrop_path', 'banner' => 'banner_path'];
+    public const array PROVIDER_PATH_COLUMNS = ['poster' => 'poster_path', 'fanart' => 'backdrop_path', 'banner' => 'banner_path'];
 
     /**
      * @param array{servarr_title_id: int, servarr_artist_id: int|null, connection_id: int, artwork_flags: int|null}|null $mediaManager The winning media manager row in use.
      * @param array<string, array{remote_id: string, artist_remote_id: string|null, connection_id: int, artwork_flags: int|null, remote_updated_at: string|null}> $mediaServers The winning row in use on each media server, by its type.
      * @param list<array{connection_id: int, config_key: string, type: string, poster_path: string, backdrop_path: string, banner_path: string}> $providers The provider rows of usable connections, in the title's order.
      * @param list<string> $walk The sources the artwork route asks, in the title's order.
+     * @param array{path: string, embedded: bool, stamp: string}|null $folderCover An album's own cover art, see {@see ArtworkSourceRepository::folderCoversOf()}.
      */
     public function __construct(
         public ?array $mediaManager,
         public array $mediaServers,
         public array $providers,
         public array $walk,
+        public ?array $folderCover = null,
     ) {}
 
     /**
      * Where a page's image of one kind comes from. A media manager or media server that may hold the
      * kind gives it, because Plex's, Sonarr's or Radarr's image is never replaced by a provider's.
-     * A kind every one of them proves absent comes from a usable metadata provider that holds it, and
-     * otherwise nothing gives it.
+     * A kind every one of them proves absent comes from a usable metadata provider that holds it, then
+     * an album's poster from its own folder's cover art, and otherwise nothing gives it.
      */
     public function from(ArtworkKind $kind): ArtworkFrom
     {
         return match (true) {
             $this->sourcesMayHold($kind)        => ArtworkFrom::Sources,
             $this->providerHolds($kind)         => ArtworkFrom::Provider,
+            $this->folderHolds($kind)           => ArtworkFrom::Folder,
             default                             => ArtworkFrom::Nothing,
         };
+    }
+
+    /**
+     * Whether the album's own folder holds cover art for the kind, which only an album's poster can
+     * be. A movie and a series never read their folder's images.
+     */
+    public function folderHolds(ArtworkKind $kind): bool
+    {
+        return $kind === ArtworkKind::Poster && $this->folderCover !== null;
+    }
+
+    /**
+     * What the album's cover from its own folder would come from now: the file and its stamp, so a
+     * changed or another cover is read again. '' for a title with none.
+     */
+    public function folderOrigin(): string
+    {
+        return $this->folderCover === null ? '' : self::digest([$this->folderCover['path'], $this->folderCover['stamp']]);
     }
 
     /**

@@ -17,7 +17,8 @@ use App\MetadataProvider\MetadataProviderImageFetch;
  *
  * The sizes are the smallest `/configuration` lists that still fill the detail panel on a
  * high-density screen: a poster at `w500`, a backdrop and a still at `w1280` and a photo at
- * `w185`. TMDB has no banner, so a banner is never asked. Redirects stay disabled, so the fixed
+ * `w185`. An original, which Write Artwork Files saves, is the image at the size TMDB keeps it.
+ * TMDB has no banner, so a banner is never asked. Redirects stay disabled, so the fixed
  * host is the only one ever reached.
  */
 final readonly class TmdbArtwork implements MetadataProviderArtwork
@@ -27,6 +28,7 @@ final readonly class TmdbArtwork implements MetadataProviderArtwork
     private const string POSTER_SIZE = 'w500';
     private const string BACKDROP_SIZE = 'w1280';
     private const string PROFILE_SIZE = 'w185';
+    private const string ORIGINAL_SIZE = 'original';
 
     public function __construct(private HttpClient $httpClient) {}
 
@@ -35,11 +37,11 @@ final readonly class TmdbArtwork implements MetadataProviderArtwork
         return [TmdbModule::TYPE];
     }
 
-    public function fetchTitleArt(Connection $connection, string $path, ArtworkKind $kind): ?CoverImage
+    public function fetchTitleArt(Connection $connection, string $path, ArtworkKind $kind, bool $original = false): ?CoverImage
     {
         $size = match ($kind) {
-            ArtworkKind::Poster => self::POSTER_SIZE,
-            ArtworkKind::Fanart => self::BACKDROP_SIZE,
+            ArtworkKind::Poster => $original ? self::ORIGINAL_SIZE : self::POSTER_SIZE,
+            ArtworkKind::Fanart => $original ? self::ORIGINAL_SIZE : self::BACKDROP_SIZE,
             default             => null,
         };
 
@@ -62,7 +64,7 @@ final readonly class TmdbArtwork implements MetadataProviderArtwork
     {
         $clean = TmdbTitleMapper::imagePath($path);
 
-        return $clean === '' ? null : self::IMAGE_BASE_URL . 'original' . $clean;
+        return $clean === '' ? null : self::IMAGE_BASE_URL . self::ORIGINAL_SIZE . $clean;
     }
 
     private function fetch(string $size, string $path): ?CoverImage

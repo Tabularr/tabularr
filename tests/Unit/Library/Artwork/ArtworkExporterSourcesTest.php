@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Library\Artwork;
+
+use App\Config\Model\MediaKind;
+use App\Connections\Registry\Connection;
+use App\Connections\Tmdb\TmdbModule;
+use App\Connections\Tvdb\TvdbModule;
+use App\Library\Models\ArtworkFlags;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use Tests\Support\Artwork\ArtworkTest;
+
+/**
+ * Write Artwork Files takes a title's images from TMDB and TheTVDB after every media manager and
+ * media server, as the pages do, and an album's cover from the music it holds when no source has
+ * one, but never copies a cover image the album folder already holds.
+ *
+ * Title 1 holds TMDB's poster, backdrop, and season 2 poster, and TheTVDB's poster and banner,
+ * where a test seeds the providers.
+ */
+final class ArtworkExporterSourcesTest extends ArtworkTest
+{
+    private const string TMDB_ORIGINAL = 'https://image.tmdb.org/t/p/original';
+    private const string TVDB_POSTER = 'https://artworks.thetvdb.com/banners/posters/1.jpg';
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+        foreach ([
+            'ALTER TABLE metadataprovider_titles ADD COLUMN episodes_fetched_at TEXT',
+            'ALTER TABLE metadataprovider_titles ADD COLUMN service TEXT',
+            'CREATE TABLE metadataprovider_volumes (media_title_id INTEGER, connection_id INTEGER, season_number INTEGER, poster_path TEXT, joined INTEGER)',
+        ] as $sql) {
+            self::assertTrue($this->db->exec($sql), $sql);
+        }
+    }
+
+    public function testAutomaticWritesTheProvidersPosterAndBackgroundAtTheirFullSize(): void
+    {
+        $this->seedTitle();
+        $this->seedProviders();
+        $this->options->initialize(['export_fanart' => true, 'export_banner' => true]);
+
+        $report = $this->export([$this->video()]);
+
+        self::assertSame([self::TMDB_ORIGINAL . '/poster.jpg', self::TMDB_ORIGINAL . '/backdrop.jpg', 'https://artworks.thetvdb.com/banners/graphical/1.jpg'], $this->requests);
+        self::assertFileExists($this->title . '/poster.png');
+        self::assertFileExists($this->title . '/fanart.png');
+        self::assertFileExists($this->title . '/banner.png');
+        self::assertStringContainsString('Wrote poster.png from TMDB', $report);
+        self::assertStringContainsString('Wrote banner.png from TheTVDB', $report);
+    }
+
+    public function testANamedProviderIsTheOnlyOneAsked(): void
+    {
+        $this->seedTitle();
+        $this->seedProviders();
+        $this->options->initialize(['artwork_source' => TvdbModule::TYPE, 'export_fanart' => true]);
+
+        $report = $this->export([$this->video()]);
+
+        self::assertSame([self::TVDB_POSTER], $this->requests);
+        self::assertStringContainsString('Wrote poster.png from TheTVDB', $report);
+        self::assertStringContainsString('TVDB has no background', $report);
+    }
+
+    /** A title a media server holds keeps that server's image, and no provider is asked. */
+    public function testAMediaServersPosterComesBeforeTheProviders(): void
+    {
+        $this->seedTitle();
+        $this->seedProviders();
+        $this->link('plex', flags: ArtworkFlags::POSTER);
+
+        $report = $this->export([$this->video()]);
+
+        self::assertSame(['http://plex.test/library/metadata/50/thumb'], $this->requests);
+        self::assertStringContainsString('Wrote poster.png from Plex', $report);
+    }
+
+    public function testASeasonPosterComesFromTheProviderWithAutomaticAndWithTheProviderNamed(): void
+    {
+        $this->seedTitle(MediaKind::Series);
+        $this->seedProviders();
+        self::assertTrue($this->db->exec("INSERT INTO metadataprovider_volumes VALUES (1, 5, 2, '/season2.jpg', 1)"));
+        self::assertTrue($this->db->exec('INSERT INTO media_files (id, media_item_id) VALUES (1, 10)'));
+        self::assertTrue($this->db->exec('INSERT INTO media_entry_items VALUES (10, 20, 1)'));
+        self::assertTrue($this->db->exec('INSERT INTO media_entries (id, media_volume_id, number, media_title_id) VALUES (20, 30, 1, 1)'));
+        self::assertTrue($this->db->exec('INSERT INTO media_volumes (id, number, media_title_id) VALUES (30, 2, 1)'));
+
+        foreach (['automatic', TmdbModule::TYPE] as $source) {
+            $this->requests = [];
+            @unlink($this->title . '/Season 02/Season02.png');
+            $this->options->initialize(['export_poster' => false, 'export_season_posters' => true, 'artwork_source' => $source]);
+            $report = $this->export([$this->video('Season 02/E01.mkv')]);
+            self::assertSame([self::TMDB_ORIGINAL . '/season2.jpg'], $this->requests, $source);
+            self::assertStringContainsString('Season 2: Wrote Season02.png from TMDB', $report, $source);
+        }
+
+        $this->requests = [];
+        $this->options->initialize(['export_poster' => false, 'export_season_posters' => true, 'artwork_source' => TvdbModule::TYPE, 'existing_files' => 'replace']);
+        self::assertStringContainsString('Season 2: TVDB has no season poster', $this->export([$this->video('Season 02/E01.mkv')]));
+        self::assertSame([], $this->requests);
+    }
+
+    /** The album folder's own cover image is already its cover, so the export writes nothing. */
+    public function testAnAlbumsCoverImageIsNeverWrittenAgain(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        file_put_contents($this->title . '/folder.jpg', (string) base64_decode(self::JPEG));
+        $this->seedAlbumFile(1, 'folder.jpg');
+        $this->seedAlbumFile(2, '01 - One.flac', 1);
+        $this->embeddedCover = (string) base64_decode(self::PNG);
+        $this->options->initialize(['existing_files' => 'replace']);
+
+        $report = $this->export([$this->video('01 - One.flac', 2)]);
+
+        self::assertStringContainsString('Kept the album cover the folder already holds in folder.jpg', $report);
+        self::assertSame([], glob($this->title . '/cover.*'));
+        self::assertSame([], $this->ffmpegRuns);
+    }
+
+    /** An album whose only cover is embedded in its music gets it written as its cover file. */
+    public function testAnAlbumsEmbeddedCoverIsWrittenAsItsCoverFile(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->seedAlbumFile(2, '01 - One.flac', 1);
+        $this->embeddedCover = (string) base64_decode(self::PNG);
+
+        $report = $this->export([$this->video('01 - One.flac', 2)]);
+
+        self::assertSame(base64_decode(self::PNG), file_get_contents($this->title . '/cover.png'));
+        self::assertStringContainsString('Wrote cover.png from the cover embedded in 01 - One.flac', $report);
+        self::assertCount(1, $this->ffmpegRuns);
+    }
+
+    public function testAnAlbumWithNoCoverAnywhereSaysSo(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->seedAlbumFile(2, '01 - One.flac', 0);
+
+        self::assertStringContainsString('No album cover on any source', $this->export([$this->video('01 - One.flac', 2)]));
+        self::assertSame([], $this->ffmpegRuns);
+    }
+
+    private function seedProviders(): void
+    {
+        $this->connections['tmdb'] = new Connection('tmdb', 'TMDB', TmdbModule::TYPE, true, '', 443, true, '', 'aaaa.bbbb.cccc', '');
+        $this->connections['tvdb'] = new Connection('tvdb', 'TheTVDB', TvdbModule::TYPE, true, '', 443, true, '', 'key', '');
+        foreach ([
+            "INSERT INTO connections (id, config_key, type) VALUES (5, 'tmdb', 'themoviedb'), (6, 'tvdb', 'thetvdb')",
+            "INSERT INTO metadataprovider_titles VALUES (1, 5, '/poster.jpg', '/backdrop.jpg', NULL, 5, '2026-11-13 12:00:00', '2026-11-13 12:00:00', 'themoviedb'),"
+                . " (1, 6, '/banners/posters/1.jpg', NULL, '/banners/graphical/1.jpg', 3, '2026-11-13 12:00:00', NULL, 'thetvdb')",
+        ] as $sql) {
+            self::assertTrue($this->db->exec($sql), $sql);
+        }
+    }
+
+    /**
+     * Runs the export over the title's files and answers the title's report.
+     *
+     * @param list<TaskRunFile> $files
+     */
+    private function export(array $files): string
+    {
+        $task = $this->task();
+        $prepared = $task->prepareDiscovery();
+        self::assertTrue($prepared->isSuccess(), $prepared->getMessage());
+        new \ReflectionMethod($task, 'beforeBatch')->invoke($task, new BatchContext($files));
+        $result = $task->processItem($files[0]);
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertNotNull($outcome->report);
+
+        return $outcome->report->toLogLine();
+    }
+}

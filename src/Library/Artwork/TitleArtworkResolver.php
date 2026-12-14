@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\ImageCache\ArtworkFetchDiagnostics;
 use App\ImageCache\CoverImage;
@@ -47,6 +48,7 @@ final class TitleArtworkResolver
         private readonly TitleSourceOrder $titleOrder,
         private readonly TitleArtworkFactsReader $facts,
         private readonly ResultHandler $resultHandler,
+        private readonly FolderCoverReader $folderCovers,
     ) {}
 
     /**
@@ -97,25 +99,81 @@ final class TitleArtworkResolver
         return TitleArtworkFacts::rowsDigest($this->providerSources->episode($mediaTitleId, $seasonNumber, $episodeNumber));
     }
 
-    /**
-     * The first image of one kind the title's metadata providers hold. The artwork proxy asks
-     * for it only where every other source proves it holds none.
-     */
-    public function resolveFromProviders(int $mediaTitleId, ArtworkKind $kind, ?ArtworkFetchDiagnostics $diagnostics = null): ?ResolvedArtwork
+    /** What an album's cover from its own folder would come from now, see {@see TitleArtworkFacts::folderOrigin()}. */
+    public function folderOrigin(int $mediaTitleId): string
     {
-        $rows = $this->facts->forTitle($mediaTitleId)->providerRows($kind);
-
-        return $this->fetchFromProviders($rows, static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, $kind), $diagnostics);
+        return $this->facts->forTitle($mediaTitleId)->folderOrigin();
     }
 
-    /** The first poster of a title's season its metadata providers hold. */
-    public function resolveSeasonFromProviders(int $mediaTitleId, int $seasonNumber, ?ArtworkFetchDiagnostics $diagnostics = null): ?ResolvedArtwork
+    /**
+     * The first image of one kind the title's metadata providers hold. The artwork proxy asks
+     * for it only where every other source proves it holds none. Write Artwork Files asks for the
+     * `$original`, and names `$onlyType` to ask one provider type alone.
+     */
+    public function resolveFromProviders(int $mediaTitleId, ArtworkKind $kind, ?ArtworkFetchDiagnostics $diagnostics = null, bool $original = false, ?string $onlyType = null): ?ResolvedArtwork
+    {
+        $rows = self::ofType($this->facts->forTitle($mediaTitleId)->providers, $onlyType, $kind);
+
+        return $this->fetchFromProviders($rows, static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, $kind, $original), $diagnostics);
+    }
+
+    /** The first poster of a title's season its metadata providers hold, asked as {@see resolveFromProviders()} asks. */
+    public function resolveSeasonFromProviders(int $mediaTitleId, int $seasonNumber, ?ArtworkFetchDiagnostics $diagnostics = null, bool $original = false, ?string $onlyType = null): ?ResolvedArtwork
     {
         return $this->fetchFromProviders(
-            $this->providerSources->season($mediaTitleId, $seasonNumber),
-            static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, ArtworkKind::Poster),
+            self::ofType($this->providerSources->season($mediaTitleId, $seasonNumber), $onlyType),
+            static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, ArtworkKind::Poster, $original),
             $diagnostics,
         );
+    }
+
+    /**
+     * An album's cover from its own folder, the image file there or the cover embedded in its first
+     * music file that has one, see {@see ArtworkSourceRepository::folderCoversOf()}. Only an album's
+     * poster has one, and the artwork route asks for it only where every other source holds none.
+     */
+    public function resolveFromFolder(int $mediaTitleId): ?ResolvedArtwork
+    {
+        $cover = $this->facts->forTitle($mediaTitleId)->folderCover;
+        $image = $cover === null ? null : $this->folderCovers->read($cover);
+
+        if ($image === null || $cover === null) {
+            return null;
+        }
+
+        return new ResolvedArtwork($image, ($cover['embedded'] ? 'the cover embedded in ' : '') . basename($cover['path']));
+    }
+
+    /**
+     * The album's cover as {@see resolveFromFolder()} finds it, with the file it is in, for Write
+     * Artwork Files, which tells an image already in the folder from a cover embedded in a music file.
+     *
+     * @return array{path: string, embedded: bool, stamp: string}|null
+     */
+    public function folderCover(int $mediaTitleId): ?array
+    {
+        return $this->facts->forTitle($mediaTitleId)->folderCover;
+    }
+
+    /**
+     * The provider rows of one type, or every row with `$onlyType` null, each with the path of the
+     * kind where the rows are a title's, which hold one column for each kind.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @return list<array{connection_id: int, path: string}>
+     */
+    private static function ofType(array $rows, ?string $onlyType, ?ArtworkKind $kind = null): array
+    {
+        $kept = [];
+        foreach ($rows as $row) {
+            if ($onlyType !== null && ($row['type'] ?? null) !== $onlyType) {
+                continue;
+            }
+            $column = $kind === null ? 'path' : TitleArtworkFacts::PROVIDER_PATH_COLUMNS[$kind->value] ?? '';
+            $kept[] = ['connection_id' => Cast::toInt($row['connection_id'] ?? 0), 'path' => Cast::toString($row[$column] ?? '')];
+        }
+
+        return $kept;
     }
 
     /** The first still of a title's episode its metadata providers hold. */

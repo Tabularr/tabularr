@@ -35,6 +35,23 @@ final readonly class TaskConnectionPreflight
     ) {}
 
     /**
+     * Whether any of the connection types has a usable connection, which a choice of a task's
+     * option that names a source asks before Run Task offers it.
+     *
+     * @param list<string> $types
+     */
+    public function anyConnected(array $types): bool
+    {
+        foreach ($types as $type) {
+            if ($this->providerAvailability->hasConnectionType($type)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The connected services that serve this task, in the catalog's order, each as its type,
      * such as "sonarr", which also names its color token, and its name, such as "Sonarr".
      * Empty when the task needs no connection or none is connected.

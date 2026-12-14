@@ -30,10 +30,11 @@ use App\Web\Services\ArtworkProxyUrlBuilder;
  * of the same kind. `season` asks for that season's poster,
  * and `season` with `episode` for that episode's still, whatever the `type`.
  *
- * A plain address that no media manager or media server gives an image for is answered with the
- * metadata provider's image, so an address {@see \App\Web\Services\TitleArtworkUrls} gave
- * never shows a broken image while any source holds one, as when Sonarr holds a series without a
- * poster or a source does not answer. The provider's image is read from the provider's own cache
+ * `source=folder` asks for an album's cover from its own folder, the last source of an album's
+ * poster. A plain address that no media manager or media server gives an image for is answered with
+ * the metadata provider's image, or else the album folder's cover, so an address
+ * {@see \App\Web\Services\TitleArtworkUrls} gave never shows a broken image while any source
+ * holds one, as when Sonarr holds a series without a poster or a source does not answer. The provider's image is read from the provider's own cache
  * key and never stored under the title's plain key, because exporting artwork and a chat
  * message's poster read that key and never use a provider's image.
  *
@@ -58,7 +59,9 @@ final class MediaArtworkController
             return new Response('Invalid artwork request.', 400, ['Content-Type' => 'text/plain; charset=UTF-8']);
         }
 
-        $fromProvider = strtolower(trim($request->getStringQuery('source', ''))) === ArtworkProxyUrlBuilder::PROVIDER_SOURCE;
+        $source = strtolower(trim($request->getStringQuery('source', '')));
+        $fromProvider = $source === ArtworkProxyUrlBuilder::PROVIDER_SOURCE;
+        $fromFolder = $source === ArtworkProxyUrlBuilder::FOLDER_SOURCE;
         $season = $request->getIntQueryOrNull('season');
         $episode = $request->getIntQueryOrNull('episode');
         if (($season !== null && $season < 0) || ($episode !== null && ($season === null || $episode < 1))) {
@@ -71,9 +74,14 @@ final class MediaArtworkController
             $provider                             => $this->artwork->providerImage($mediaTitleId, $kind, $ask),
             default                               => $this->artwork->image($mediaTitleId, $kind, $ask),
         };
-        $image = $read($fromProvider);
-        if ($image === null && !$fromProvider && !$ask->wasRefused()) {
+        // Only an album's poster has a cover in its own folder, which TitleArtworkFacts decides.
+        $folder = fn(): ?CoverImage => $season === null && $kind === ArtworkKind::Poster ? $this->artwork->folderImage($mediaTitleId, $ask) : null;
+        $image = $fromFolder ? $folder() : $read($fromProvider);
+        if ($image === null && !$fromProvider && !$fromFolder && !$ask->wasRefused()) {
             $image = $read(true);
+        }
+        if ($image === null && !$fromProvider && !$fromFolder && !$ask->wasRefused()) {
+            $image = $folder();
         }
         if ($ask->wasRefused()) {
             return new Response('Another poster is being fetched.', 503, [

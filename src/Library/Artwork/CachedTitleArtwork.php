@@ -42,6 +42,9 @@ final class CachedTitleArtwork implements NotificationPosters
      */
     public const int SOURCE_POLICY_VERSION = 4;
 
+    /** The cache key prefix of an album's cover from its own folder, followed by the title id. */
+    public const string FOLDER_PREFIX = 'folder_';
+
     public function __construct(
         private readonly LoggerInterface $logger,
         private readonly TitleArtworkResolver $artworkResolver,
@@ -67,15 +70,18 @@ final class CachedTitleArtwork implements NotificationPosters
     }
 
     /**
-     * {@see ArtworkCacheStore::versionOf()} of a title's image of one kind, from its media managers
-     * and media servers or, with `$fromProvider`, from its metadata providers, against the origin it
-     * would come from now, so a new match changes the image's address.
+     * {@see ArtworkCacheStore::versionOf()} of a title's image of one kind from the source it comes
+     * from: its media managers and media servers, its metadata providers, or an album's own folder,
+     * against the origin it would come from now, so a new match or a changed cover changes the
+     * image's address.
      */
-    public function version(int $mediaTitleId, ArtworkKind $kind, bool $fromProvider, string $origin): ?string
+    public function version(int $mediaTitleId, ArtworkKind $kind, ArtworkFrom $from, string $origin): ?string
     {
-        return $fromProvider
-            ? $this->artworkCacheStore->versionOf(MetadataProviderImageKeys::TITLE_PREFIX . $mediaTitleId . '_' . $kind->value, '', static fn(): string => $origin)
-            : $this->artworkCacheStore->versionOf(self::cacheKey($mediaTitleId, $kind), self::dueKey($mediaTitleId), static fn(): string => $origin);
+        return match ($from) {
+            ArtworkFrom::Provider => $this->artworkCacheStore->versionOf(MetadataProviderImageKeys::TITLE_PREFIX . $mediaTitleId . '_' . $kind->value, '', static fn(): string => $origin),
+            ArtworkFrom::Folder   => $this->artworkCacheStore->versionOf(self::folderKey($mediaTitleId), '', static fn(): string => $origin),
+            default               => $this->artworkCacheStore->versionOf(self::cacheKey($mediaTitleId, $kind), self::dueKey($mediaTitleId), static fn(): string => $origin),
+        };
     }
 
     /**
@@ -85,6 +91,15 @@ final class CachedTitleArtwork implements NotificationPosters
     public function sourcesHoldNone(int $mediaTitleId, ArtworkKind $kind, string $origin): bool
     {
         return $this->artworkCacheStore->holdsMiss(self::cacheKey($mediaTitleId, $kind), self::dueKey($mediaTitleId), $origin);
+    }
+
+    /**
+     * Whether an album's own folder was asked and gave no picture, as when MediaInfo records a cover
+     * its file holds no picture of, as a miss the cache still records for the cover it has now.
+     */
+    public function folderHoldsNone(int $mediaTitleId, string $origin): bool
+    {
+        return $this->artworkCacheStore->holdsMiss(self::folderKey($mediaTitleId), '', $origin);
     }
 
     /**
@@ -138,6 +153,29 @@ final class CachedTitleArtwork implements NotificationPosters
             fn(): string => $this->artworkResolver->providerOrigin($mediaTitleId, $kind),
             fn(ArtworkFetchDiagnostics $diagnostics): ?ResolvedArtwork => $this->artworkResolver->resolveFromProviders($mediaTitleId, $kind, $diagnostics),
             $kind === ArtworkKind::Poster,
+            $ask,
+        );
+    }
+
+    /**
+     * An album's cover from its own folder, the image file there or the cover embedded in its music,
+     * read once and cached under a key of its own whose origin names the file and its stamp, so a
+     * changed cover is read again and an unchanged one never is while the cache holds it. A title
+     * with no such cover, which every movie and series is, records nothing.
+     */
+    public function folderImage(int $mediaTitleId, ?ArtworkAsk $ask = null): ?CoverImage
+    {
+        $origin = $this->artworkResolver->folderOrigin($mediaTitleId);
+        if ($origin === '') {
+            return null;
+        }
+
+        return $this->cachedOrResolved(
+            self::folderKey($mediaTitleId),
+            null,
+            static fn(): string => $origin,
+            fn(): ?ResolvedArtwork => $this->artworkResolver->resolveFromFolder($mediaTitleId),
+            true,
             $ask,
         );
     }
@@ -199,6 +237,7 @@ final class CachedTitleArtwork implements NotificationPosters
         foreach ($mediaTitleIds as $id) {
             $prefixes[] = 'v' . self::SOURCE_POLICY_VERSION . '_' . $id . '_';
             $prefixes[] = MetadataProviderImageKeys::TITLE_PREFIX . $id . '_';
+            $prefixes[] = self::FOLDER_PREFIX . $id . '_';
         }
         $this->artworkCacheStore->deleteKeysUnder($prefixes);
     }
@@ -285,6 +324,12 @@ final class CachedTitleArtwork implements NotificationPosters
     private static function isSameSource(string $one, string $other): bool
     {
         return explode('.', $one)[0] === explode('.', $other)[0];
+    }
+
+    /** The key of an album's cover from its own folder. */
+    private static function folderKey(int $mediaTitleId): string
+    {
+        return self::FOLDER_PREFIX . $mediaTitleId . '_poster';
     }
 
     /** The key whose mark makes a title's images asked about at their next look. */

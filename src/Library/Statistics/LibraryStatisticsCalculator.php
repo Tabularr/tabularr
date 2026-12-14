@@ -11,6 +11,7 @@ use App\Connections\Registry\ConnectionInUseSql;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlIdentifier;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
@@ -24,6 +25,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
+use App\Library\Artwork\ArtworkSourceRepository;
 use App\Library\Exclusions\EnrichmentScopePredicate;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Extensions\ExtensionGroupService;
@@ -1338,10 +1340,12 @@ final class LibraryStatisticsCalculator
     }
 
     /**
-     * Titles a media manager, a media server or a metadata provider's artwork holds, so the
-     * artwork route can draw them: the newest by {@see LibraryAddedDates} for the shelf, or a
-     * random draw for the backdrop candidates. The web tier asks
-     * \App\Web\Services\TitleArtworkUrls for each title's images when it shows them.
+     * Titles a media manager, a media server or a metadata provider's artwork holds, or an album
+     * whose own folder holds its cover art, so the artwork route can draw them: the newest by
+     * {@see LibraryAddedDates} for the shelf, or a random draw for the backdrop candidates. The web
+     * tier asks \App\Web\Services\TitleArtworkUrls for each title's images when it shows them.
+     * An album's cover is an image named in {@see ArtworkSourceRepository::FOLDER_COVER_NAMES} in
+     * the album folder, or a music file whose MediaInfo records a cover, as the authority reads it.
      *
      * @return list<array{id: int, title: string, title_path: string, kind: string, added_at: int|null, media_manager_remote_id: int|null}>
      */
@@ -1355,6 +1359,7 @@ final class LibraryStatisticsCalculator
             $serverLinked[] = '(' . MediaServerWinningRow::linkedPredicate('pt', $service) . ')';
         }
         $anyServerLinked = implode(' OR ', $serverLinked);
+        $coverNames = SqlFragment::placeholders(ArtworkSourceRepository::FOLDER_COVER_NAMES, new SqlPlaceholderAllocator('cover'), SQLITE3_TEXT);
         $pick = $random
             ? 'ORDER BY RANDOM()'
             : 'HAVING added_at IS NOT NULL ORDER BY added_at DESC, mt.id DESC';
@@ -1386,6 +1391,13 @@ final class LibraryStatisticsCalculator
                                 AND (mp.poster_path IS NOT NULL OR mp.backdrop_path IS NOT NULL OR mp.banner_path IS NOT NULL)
                                 AND " . ConnectionInUseSql::predicate('mp.connection_id') . "
                           )
+                          OR (mt.kind = :album_kind AND EXISTS (
+                              SELECT 1 FROM media_items ci
+                              INNER JOIN media_files cf ON cf.media_item_id = ci.id AND cf.deleted_at IS NULL
+                              LEFT JOIN mediainfo_music_tags ct ON ct.media_file_id = cf.id
+                              WHERE ci.media_title_id = mt.id
+                                AND ((LOWER(cf.filename) IN (" . $coverNames->sql . ") AND cf.file_path = mt.title_path || '/' || cf.filename) OR ct.cover = 1)
+                          ))
                       )
                     GROUP BY mt.id
                     {$pick}
@@ -1396,7 +1408,7 @@ final class LibraryStatisticsCalculator
                 {$order}";
 
         /** @var array<string, array{0: mixed, 1: int}> $bindings */
-        $bindings = [':lim' => [$limit, SQLITE3_INTEGER]] + $this->toBindings($params);
+        $bindings = [':lim' => [$limit, SQLITE3_INTEGER], ':album_kind' => [MediaKind::Music->titleKind(), SQLITE3_TEXT]] + $coverNames->bindings + $this->toBindings($params);
 
         /* sql-identifier: the library predicate is built by libraryScope() over bound values, the media-server predicates are built from the service enum, and the order is one of two literals */
         $fetchResult = $this->runner->fetchAll($sql, $bindings, 'queryArtworkTitles', LogCategory::forClass(self::class));

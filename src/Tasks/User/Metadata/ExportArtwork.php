@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tasks\User\Metadata;
 
 use App\Config\Config;
-use App\Config\Model\MetadataSource;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -22,7 +21,6 @@ use App\Library\Artwork\ArtworkExportResult;
 use App\Library\Models\ArtworkKind;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
-use App\MediaServer\MediaServerService;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ReportUnit;
@@ -85,7 +83,7 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
     public const bool DEFAULT_EXPORT_CLEARLOGO = false;
     public const bool DEFAULT_EXPORT_SQUARE_ART = false;
     public const bool DEFAULT_EXPORT_SEASON_POSTERS = false;
-    public const string DEFAULT_ARTWORK_SOURCE = 'automatic';
+    public const string DEFAULT_ARTWORK_SOURCE = ArtworkExportOptions::AUTOMATIC;
     public const string DEFAULT_SAVE_LOCATION = 'title_folder';
     public const string DEFAULT_EXISTING_FILES = 'skip';
     public const string DEFAULT_POSTER_NAME = 'poster';
@@ -122,7 +120,7 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
         ['key' => 'export_clearlogo', 'type' => 'checkbox', 'label' => 'Write Clear Logo', 'description' => 'The clear logo is saved for movies and series.', 'heading' => 'Artwork'],
         ['key' => 'export_square_art', 'type' => 'checkbox', 'label' => 'Write Square Art', 'description' => 'Square art is saved for movies and series. Only Plex reads it.', 'heading' => 'Artwork'],
         ['key' => 'export_season_posters', 'type' => 'checkbox', 'label' => 'Write Season Posters', 'description' => 'Series season posters are saved inside their season folders using the Plex convention.', 'heading' => 'Artwork'],
-        ['key' => 'artwork_source', 'type' => 'select', 'label' => 'Artwork Source', 'description' => 'Automatic takes each image from the first source that has it, in the order of Metadata Priority on the ' . SettingsPath::Metadata->value . ' page. A named source is the only one asked, with no fallback to another.', 'heading' => 'Source and Location', 'options' => [['value' => 'automatic', 'label' => 'Automatic'], ['value' => MetadataSource::SERVARR, 'label' => 'Media Manager']]],
+        ['key' => 'artwork_source', 'type' => 'select', 'label' => 'Artwork Source', 'description' => 'Automatic takes each image from the first source that has it: media managers and media servers in the order of Metadata Priority on the ' . SettingsPath::Metadata->value . ' page, then metadata providers, then, for an album, the cover embedded in its music files. A named source is the only one asked, with no fallback to another.', 'heading' => 'Source and Location', 'options' => [['value' => ArtworkExportOptions::AUTOMATIC, 'label' => 'Automatic']]],
         ['key' => 'save_location', 'type' => 'select', 'label' => 'Artwork Save Location', 'description' => 'Artwork is saved in the title folder or beside each movie video file. Series and albums always use the title folder.', 'heading' => 'Source and Location', 'options' => [['value' => 'title_folder', 'label' => 'Title Folder'], ['value' => 'beside_file', 'label' => 'Beside Video File']]],
         ['key' => 'existing_files', 'type' => 'select', 'label' => 'Existing Artwork Files', 'description' => 'Existing artwork is kept, replaced, or replaced only when its bytes differ. A replaced image goes to the trash.', 'heading' => 'Source and Location', 'options' => [['value' => 'skip', 'label' => 'Skip'], ['value' => 'replace', 'label' => 'Replace'], ['value' => 'different', 'label' => 'Replace When Different']]],
         ['key' => 'poster_name', 'type' => 'text', 'label' => 'Poster Filename', 'description' => 'The poster uses this base name without an extension.', 'heading' => 'File Names', 'folded' => true],
@@ -148,7 +146,14 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
         parent::__construct($config, $logger, $resultHandler);
     }
 
-    /** @return list<array{key: string, type: string, label: string, description: string, heading: string, options?: list<array{value: string, label: string}>, folded?: bool}> */
+    /**
+     * The options, with Artwork Source offering Automatic and every source an export may name. Each
+     * named source carries the connection types it needs in `connections`, so Run Task offers only
+     * the sources that are connected, while a schedule or a preset that names another still runs and
+     * reports that the source has no image.
+     *
+     * @return list<array{key: string, type: string, label: string, description: string, heading: string, options?: list<array{value: string, label: string, connections?: list<string>}>, folded?: bool}>
+     */
     #[\Override]
     public static function taskOptionsSchema(): array
     {
@@ -158,10 +163,9 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
                 continue;
             }
             $choices = [['value' => self::DEFAULT_ARTWORK_SOURCE, 'label' => 'Automatic']];
-            foreach (MediaServerService::cases() as $service) {
-                $choices[] = ['value' => $service->value, 'label' => $service->label()];
+            foreach (ArtworkExportOptions::namedSources() as $source) {
+                $choices[] = ['value' => $source['value'], 'label' => $source['label'], 'connections' => $source['types']];
             }
-            $choices[] = ['value' => MetadataSource::SERVARR, 'label' => 'Media Manager'];
             $field['options'] = $choices;
         }
         return $schema;

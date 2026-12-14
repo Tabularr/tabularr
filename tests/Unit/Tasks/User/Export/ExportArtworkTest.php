@@ -6,11 +6,12 @@ namespace Tests\Unit\Tasks\User\Export;
 
 use App\Config\Model\MediaKind;
 use App\Config\Model\MetadataSource;
+use App\Connections\Tmdb\TmdbModule;
+use App\Connections\Tvdb\TvdbModule;
 use App\Core\Files\FileTransfer;
 use App\Core\Models\Result;
 use App\Library\Artwork\ArtworkExportOptions;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
-use App\MediaServer\MediaServerService;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Results\MetadataChangeFact;
@@ -60,12 +61,15 @@ final class ExportArtworkTest extends ArtworkTest
             self::assertTrue($fields[$key]['folded'] ?? false);
             self::assertSame('text', $fields[$key]['type']);
         }
-        $sources = [['value' => 'automatic', 'label' => 'Automatic']];
-        foreach (MediaServerService::cases() as $service) {
-            $sources[] = ['value' => $service->value, 'label' => $service->label()];
-        }
-        $sources[] = ['value' => MetadataSource::SERVARR, 'label' => 'Media Manager'];
-        self::assertSame($sources, $fields['artwork_source']['options'] ?? []);
+        self::assertSame([
+            ['value' => 'automatic', 'label' => 'Automatic'],
+            ['value' => 'plex', 'label' => 'Plex', 'connections' => ['plex']],
+            ['value' => 'jellyfin', 'label' => 'Jellyfin', 'connections' => ['jellyfin']],
+            ['value' => 'emby', 'label' => 'Emby', 'connections' => ['emby']],
+            ['value' => MetadataSource::SERVARR, 'label' => 'Media Manager', 'connections' => ['radarr', 'sonarr', 'lidarr']],
+            ['value' => TvdbModule::TYPE, 'label' => 'TVDB', 'connections' => [TvdbModule::TYPE]],
+            ['value' => TmdbModule::TYPE, 'label' => 'TMDB', 'connections' => [TmdbModule::TYPE]],
+        ], $fields['artwork_source']['options'] ?? []);
         self::assertTrue($this->task()->prepareDiscovery()->isSuccess());
     }
 
@@ -669,7 +673,7 @@ final class ExportArtworkTest extends ArtworkTest
     {
         $this->seedTitle(MediaKind::Series);
         $this->link('plex');
-        self::assertTrue($this->db->exec('INSERT INTO media_files VALUES (1, 10)'));
+        self::assertTrue($this->db->exec('INSERT INTO media_files (id, media_item_id) VALUES (1, 10)'));
         self::assertTrue($this->db->exec('INSERT INTO media_entry_items VALUES (10, 20, 1)'));
         self::assertTrue($this->db->exec('INSERT INTO media_entries (id, media_volume_id, number) VALUES (20, 30, 1)'));
         $statement = $this->db->prepare('INSERT INTO media_volumes (id, number) VALUES (30, :number)');
