@@ -549,6 +549,12 @@ services:
         tags:
             - phpstan.rules.rule
     -
+        # The release date a person sees goes through ShownTitleIdentity; the rule's ALLOWED list
+        # holds the classes that read the title's own date on purpose, each with its reason.
+        class: Tests\PHPStan\Rules\TitleReleaseDateMustUseShownAuthorityRule
+        tags:
+            - phpstan.rules.rule
+    -
         # No quote-doubling str_replace escapes and no string-returning
         # build*Condition methods anywhere in App: a value is bound through
         # SqlFragment and an identifier goes through SqlIdentifier::quote().

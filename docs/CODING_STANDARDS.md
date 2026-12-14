@@ -97,7 +97,7 @@ These rules hold for every change.
 - [Video resolutions — `VideoResolution` is the single authority](#video-resolutions--videoresolution-is-the-single-authority)
 - [Connections in use — `ConnectionInUseSql` is the single authority](#connections-in-use--connectioninusesql-is-the-single-authority)
 - [Title artwork addresses](#title-artwork-addresses)
-- [A title's year and IDs — `ShownTitleIdentity` is the single authority](#a-titles-year-and-ids--showntitleidentity-is-the-single-authority)
+- [A title's year, date, and IDs — `ShownTitleIdentity` is the single authority](#a-titles-year-date-and-ids--showntitleidentity-is-the-single-authority)
 - [Displaying counts](#displaying-counts)
 - [Mercure (Real-Time Push)](#mercure-real-time-push)
 - [HTMX/API Error Responses Must Be Logged](#htmxapi-error-responses-must-be-logged)
@@ -1331,25 +1331,31 @@ source each image comes from.
 
 ---
 
-## A title's year and IDs — `ShownTitleIdentity` is the single authority
+## A title's year, date, and IDs — `ShownTitleIdentity` is the single authority
 
-`App\MetadataProvider\Support\ShownTitleIdentity` gives the year a person sees on a title and
-the IDs a search finds it by. The year is the title's own year, else the year of its winning
-TheTVDB row, else of its winning TMDB row, as `MetadataProviderWinningRow` picks each, because a
-match TMDB or TheTVDB found by searching the title's name fills none of the title's own year and
-IDs until a person confirms it. A search by a TMDB, TheTVDB, or IMDb ID finds a title by its own
-ID or by its winning provider row's. Every place that shows, sorts, filters, groups, or counts a
+`App\MetadataProvider\Support\ShownTitleIdentity` gives the year and the release date a person
+sees on a title and the IDs a search finds it by. The year is the title's own year, else the year
+of its winning TheTVDB row, else of its winning TMDB row, as `MetadataProviderWinningRow` picks
+each, because a match TMDB or TheTVDB found by searching the title's name fills none of the title's
+own year, date, and IDs until a person confirms it. The date is the title's own date, else the date
+of the provider whose year is the year the title shows, read in the same order, so the date and the
+year never come from two providers. A search by a TMDB, TheTVDB, or IMDb ID finds a title by its
+own ID or by its winning provider row's. Every place that shows, sorts, filters, groups, or counts a
 title's year reads `titleYearSql()` or `yearSql()`: the media table's Year column with its filters,
 sorts, and comparisons, the Posters view, the title page, the statistics, the New Subtitles page,
-the tag editor, the watch history, and both searches.
+the tag editor, the watch history, and both searches. Every place that shows, sorts, or filters a
+title's release date reads `titleDateSql()` or `dateSql()`: the media table's Release Date column
+with its filters, sorts, comparisons, and styles, the Posters, Tree, and Folder views, and the title
+page with the detail panel's title section.
 
 - A rename, a `.plexmatch` file, an NFO file, a tag sync, a send to an app, the History rows that
-  tasks and the library list export read, a match, and the API read the title's own year and IDs,
-  because an unconfirmed guess must never reach them. Enforced:
-  `TitleYearMustUseShownAuthorityRule`, whose `ALLOWED` list names each class that reads the
-  title's own year with the reason, and `TitleOwnYearReadersTest`, which pins the work paths.
+  tasks and the library list export read, a match, and the API read the title's own year, date, and
+  IDs, because an unconfirmed guess must never reach them. Enforced:
+  `TitleYearMustUseShownAuthorityRule` and `TitleReleaseDateMustUseShownAuthorityRule`, whose
+  `ALLOWED` lists name each class that reads the title's own year or date with the reason, and
+  `TitleOwnYearReadersTest`, which pins the work paths.
 - The authority is read-time SQL and stores nothing, so the title's own columns stay what the
-  merge wrote. See [METADATA_PROVIDERS.md](./METADATA_PROVIDERS.md#the-year-and-ids-a-person-sees).
+  merge wrote. See [METADATA_PROVIDERS.md](./METADATA_PROVIDERS.md#the-year-date-and-ids-a-person-sees).
 
 ---
 
@@ -3351,7 +3357,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (79 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (80 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3430,6 +3436,7 @@ other in both directions, plus the count above.
 | `RequestInputMustUseRequestJsonRule` | JSON read from a request is decoded only by `RequestJson`, under the limits of a request body, wherever the value is handed |
 | `TaskKeyMustNotBeSpelledRule` | No issued task key in a string in `src/` or `bin/` outside its `#[Task]`, system `TaskDefinition`, or media server descriptor, apart from the migration steps and the schema |
 | `TitleYearMustUseShownAuthorityRule` | No SQL in `src/` reads a title's year as `<alias>.release_year`, with the alias written out, interpolated, or joined on, outside `ShownTitleIdentity`, apart from the classes its `ALLOWED` list names with a reason, the migration steps, and the schema |
+| `TitleReleaseDateMustUseShownAuthorityRule` | No SQL in `src/` reads a title's release date through `media_title_details` or its side alias, such as `mtd.release_date`, outside `ShownTitleIdentity`, apart from the classes its `ALLOWED` list names with a reason, the migration steps, and the schema |
 | `ScanWorkStaysInsideItsPathsRule` | Scan code hands a media server, a media manager, a metadata provider, or the change feed only the scan's `ScanFence` or the `ScanPaths` it selected, never plain paths, and only scan code builds a fence over selected paths |
 | `FileFormatListMustUseCatalogRule` | No hand-written list in `src/` of the file types a feature takes outside `VideoContainers` and `SubtitleFormat`, apart from task defaults and the classes on its list |
 | `EpisodeCodeMustUseAuthorityRule` | No episode code built by hand in `src/` outside `EpisodeCode`, apart from `EpisodeParser`'s own lines |

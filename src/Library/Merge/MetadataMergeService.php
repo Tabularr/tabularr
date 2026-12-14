@@ -348,12 +348,15 @@ class MetadataMergeService
     private const array FOLDER_ID_FIELDS = ['tvdb_id', 'tmdb_id'];
 
     /**
-     * The `metadataprovider_titles` columns that identify a title, which a row matched by
-     * search leaves out until a person confirms it.
+     * The `metadataprovider_titles` columns that identify a title, and its release date, which a
+     * row matched by search leaves out until a person confirms it. The date goes with the year,
+     * because Bulk Rename, an NFO file, and the other work paths read the title's own date, and a
+     * guess must never reach them. {@see \App\MetadataProvider\Support\ShownTitleIdentity} shows
+     * the provider's year and date to a person instead.
      *
      * @var list<string>
      */
-    private const array METADATA_PROVIDER_IDENTITY_COLUMNS = ['title', 'original_title', 'year', 'tvdb_id', 'tmdb_id', 'imdb_id'];
+    private const array METADATA_PROVIDER_IDENTITY_COLUMNS = ['title', 'original_title', 'year', 'release_date', 'tvdb_id', 'tmdb_id', 'imdb_id'];
 
     /**
      * The id columns, which a row on an NFO file's id leaves out too. A title is found again and
@@ -740,7 +743,7 @@ class MetadataMergeService
 
     /**
      * The select columns and join of one metadata provider. The winning row is the lowest
-     * connection that is on, as {@see MetadataProviderWinningRow} decides. An identity column of a search match reads as NULL, and so does an id column of
+     * connection that is on, as {@see MetadataProviderWinningRow} decides. An identity column of a search match, its release date included, reads as NULL, and so does an id column of
      * a match on an NFO file's id.
      *
      * @return array{select: list<string>, join: string}
