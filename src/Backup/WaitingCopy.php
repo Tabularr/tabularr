@@ -15,6 +15,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\GzipFile;
 use App\Core\Utils\Json;
 
@@ -227,7 +228,7 @@ final readonly class WaitingCopy
             $insert->bindValue(':config_json', $config, SQLITE3_TEXT);
             // The app_settings rows are in the copy itself.
             $insert->bindValue(':config_settings_json', '[]', SQLITE3_TEXT);
-            $insert->bindValue(':created_at', gmdate('Y-m-d H:i:s'), SQLITE3_TEXT);
+            $insert->bindValue(':created_at', DbClock::now(), SQLITE3_TEXT);
             if ($insert->execute() === false) {
                 $this->logger->warning(
                     'The backup of ' . LogText::name(basename($dbPath)) . ' carries no settings: ' . $copy->lastErrorMsg(),

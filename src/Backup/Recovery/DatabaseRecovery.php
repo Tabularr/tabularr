@@ -27,6 +27,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\GzipFile;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
@@ -364,8 +365,8 @@ final readonly class DatabaseRecovery
         $outcome = new RestoreOutcome(
             backupId           : 0,
             backupName         : $backup->name,
-            backupTakenAt      : gmdate('Y-m-d H:i:s', $backup->modifiedAt),
-            restoredAt         : gmdate('Y-m-d H:i:s'),
+            backupTakenAt      : DbClock::fromTimestamp($backup->modifiedAt),
+            restoredAt         : DbClock::now(),
             safetyBackupName   : '',
             schedulesRealigned : [],
             migrating          : false,

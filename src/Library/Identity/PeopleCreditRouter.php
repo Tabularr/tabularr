@@ -301,7 +301,7 @@ class PeopleCreditRouter
      */
     private function route(?array $mediaFileIds, ?callable $onProgress = null): Result
     {
-        $now = gmdate('Y-m-d H:i:s');
+        $now = DbClock::now();
         $routed = 0;
         $afterFileId = 0;
         $examined = 0;
