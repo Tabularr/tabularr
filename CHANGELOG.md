@@ -182,6 +182,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — A connection added to config.json by hand is used without a restart.** Once
+  `bin/run.php` has read the edited file, the Connections page of Settings and System Schedules in
+  every open tab, and the schedules that come due, use the new connection, or stop using one you
+  turned off, as they do after a save on the Connections page.
+
+- **UI — Setup says what Media Server Matching needs while no media server is connected.** The
+  list of steps beside each step and the Summary say "Media Server Matching needs a media server",
+  or name a media server that has no API key, as the Features step does, instead of calling the
+  feature on. Your switches stay as you saved them. A library whose every folder is gone now adds
+  one row to the Events page each time its scan comes due, not two.
+
 - **UI — An install with only TMDB and TheTVDB reads as finished.** Work that needs a media
   manager or a media server now says so once, where it lives, and does nothing until one is added.
   On System Schedules, Get Recent Changes from Managers and Servers says "Needs a media manager or
