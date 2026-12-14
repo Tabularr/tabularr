@@ -32,6 +32,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Artwork\ArtworkExporter;
 use App\Library\Artwork\ArtworkSourceRepository;
 use App\Library\Artwork\ProviderArtworkSources;
+use App\Library\Artwork\TitleArtworkFactsReader;
 use App\Library\Artwork\TitleArtworkResolver;
 use App\Library\Artwork\TitleSourceOrder;
 use App\Library\Cleanup\TrashPathProvider;
@@ -74,6 +75,9 @@ abstract class ArtworkTest extends TestCase
     protected ResultHandler $results;
     protected ArtworkSourceRepository $sources;
     protected TitleArtworkResolver $resolver;
+    protected ProviderArtworkSources $providerSources;
+    protected TitleSourceOrder $titleOrder;
+    protected TitleArtworkFactsReader $facts;
     protected TitlePathResolver&Stub $paths;
     protected TaskRunOptions $options;
     protected string $root;
@@ -138,8 +142,9 @@ abstract class ArtworkTest extends TestCase
             new MediaServerArtworkSources(['plex' => new PlexArtworkSource(new PlexArtworkClient($http, new \Tests\Support\Logging\SpyLogger())), ...array_fill_keys(['jellyfin', 'emby'], new JellyfinFamilyArtworkSource(new JellyfinFamilyArtworkClient($http, new \Tests\Support\Logging\SpyLogger())))]),
             new MetadataProviderArtworkRegistry([TmdbModule::TYPE => new TmdbArtwork($http), TvdbModule::TYPE => new TvdbArtwork($http)]),
             $this->sources,
-            new ProviderArtworkSources($this->sources, $registry, $order = new TitleSourceOrder($precedence, new MetadataChoiceResolver(new TitleMetadataChoiceRepository($this->main, $this->logger, $factory), self::createStub(Config::class), new \App\Library\MetadataChoices\LibraryPathChoices(\Tests\Support\Config\FixedLibraryRegistry::of([]))), $this->results)),
-            $order,
+            $this->providerSources = new ProviderArtworkSources($this->sources, $registry, $order = new TitleSourceOrder($precedence, new MetadataChoiceResolver(new TitleMetadataChoiceRepository($this->main, $this->logger, $factory), self::createStub(Config::class), new \App\Library\MetadataChoices\LibraryPathChoices(\Tests\Support\Config\FixedLibraryRegistry::of([]))), $this->results)),
+            $this->titleOrder = $order,
+            $this->facts = new TitleArtworkFactsReader($this->sources, $this->providerSources, $order),
             $this->results,
         );
         $this->paths = self::createStub(TitlePathResolver::class);

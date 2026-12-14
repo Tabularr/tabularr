@@ -22,8 +22,6 @@ final readonly class TitleCard
         public int $size,
         /** @var list<string> The folders of the other titles that carry one of its ids. */
         public array $alsoIn,
-        /** Whether a media manager or media server may hold a poster. */
-        public bool $sourceMayHoldPoster,
         /** Whether the title is one loose file, which its path names. */
         public bool $isLoose,
     ) {}

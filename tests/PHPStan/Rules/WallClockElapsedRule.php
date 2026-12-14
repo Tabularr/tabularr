@@ -85,6 +85,7 @@ final class WallClockElapsedRule implements Rule
         'ImageCache/ArtworkCacheStore.php' => [
             'time() - $mtime' => 'The cache survives requests and expires by filesystem modification time.',
             '$now - max(0, self::lifetimeOf($key) - $askAgainSeconds)' => 'When a source is asked again is written as the file modification time, shared across processes.',
+            '$now - max(0, SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS - $askAgainSeconds)' => 'When a miss no source answered is asked about again is written as the file modification time, shared across processes.',
             '$now - $looked' => 'The last look at an image is its access time on disk, shared across processes.',
         ],
         'ImageCache/IconCacheStore.php' => [

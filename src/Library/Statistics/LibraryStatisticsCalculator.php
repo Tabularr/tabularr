@@ -29,7 +29,6 @@ use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Extensions\ExtensionGroupService;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Identity\MediaItemKind;
-use App\Library\Models\ArtworkFlags;
 use App\MediaInfo\Display\ServiceKind;
 use App\MediaInfo\MainVideoStream;
 use App\MediaInfo\VideoResolution;
@@ -88,6 +87,13 @@ final class LibraryStatisticsCalculator
 
     /** How many titles with artwork the band picks its backdrop from, one per visit. */
     public const int BACKDROP_POOL_N = 24;
+
+    /**
+     * How many titles a library keeps as candidates for the backdrop pool. The web tier keeps the
+     * candidates that have a wide image, see \App\Web\Services\TitleArtworkUrls, and draws the
+     * pool from them, so twice the pool leaves room for titles with only a poster.
+     */
+    public const int BACKDROP_CANDIDATES_N = self::BACKDROP_POOL_N * 2;
 
     /**
      * Leaves a film's extras out of the track breakdowns, so a library's resolutions and
@@ -280,10 +286,7 @@ final class LibraryStatisticsCalculator
             : 0;
 
         $recentTitles = $this->queryArtworkTitles($libraryId, false, self::SHELF_N);
-        $backdropTitles = array_slice(array_values(array_filter(
-            $this->queryArtworkTitles($libraryId, true, self::BACKDROP_POOL_N * 2),
-            static fn(array $title): bool => $title['has_fanart'] || $title['has_banner'],
-        )), 0, self::BACKDROP_POOL_N);
+        $backdropTitles = $this->queryArtworkTitles($libraryId, true, self::BACKDROP_CANDIDATES_N);
 
         return [
             'computed_at'                 => date('c'),
@@ -1336,25 +1339,19 @@ final class LibraryStatisticsCalculator
 
     /**
      * Titles a media manager, a media server or a metadata provider's artwork holds, so the
-     * artwork proxy can draw them: the newest by {@see LibraryAddedDates} for the shelf, or a
-     * random draw for the backdrop pool. The web tier credits a provider whose image it shows. The inner query picks the titles, and the winning rows' artwork columns
-     * are read for those alone.
+     * artwork route can draw them: the newest by {@see LibraryAddedDates} for the shelf, or a
+     * random draw for the backdrop candidates. The web tier asks
+     * \App\Web\Services\TitleArtworkUrls for each title's images when it shows them.
      *
-     * @return list<array{id: int, title: string, title_path: string, kind: string, added_at: int|null,
-     *     media_manager_remote_id: int|null, has_poster: bool, has_banner: bool, has_fanart: bool}>
+     * @return list<array{id: int, title: string, title_path: string, kind: string, added_at: int|null, media_manager_remote_id: int|null}>
      */
     private function queryArtworkTitles(?int $libraryId, bool $random, int $limit): array
     {
         [$libCond, $params] = self::libraryScope($libraryId);
-        // Every media server the artwork proxy can read from is a source here, so a library
+        // Every media server the artwork route can read from is a source here, so a library
         // served only by Jellyfin or Emby still has recent titles.
-        $serverColumns = '';
         $serverLinked = [];
         foreach (MediaServerService::cases() as $service) {
-            $remoteId = MediaServerWinningRow::titleWinningColumnSubquery('remote_id', 'mt.id', $service);
-            $flags = MediaServerWinningRow::titleWinningColumnSubquery('artwork_flags', 'mt.id', $service);
-            $serverColumns .= ",\n                       {$remoteId} AS {$service->value}_remote_id"
-                . ",\n                       {$flags} AS {$service->value}_artwork_flags";
             $serverLinked[] = '(' . MediaServerWinningRow::linkedPredicate('pt', $service) . ')';
         }
         $anyServerLinked = implode(' OR ', $serverLinked);
@@ -1363,12 +1360,8 @@ final class LibraryStatisticsCalculator
             : 'HAVING added_at IS NOT NULL ORDER BY added_at DESC, mt.id DESC';
         $order = $random ? '' : 'ORDER BY picked.added_at DESC, mt.id DESC';
 
-        // Keep the Servarr id in the persisted diagnostics payload. The payload records
-        // which images a title may have, and the web tier routes each one by canonical
-        // title id, so the proxy can fall back to a media server for an album whose Lidarr
-        // art is incomplete.
-        $sql = "SELECT /* bulk-read-allow: the titles the inner query picked, at most :lim */ mt.id, mt.title, mt.title_path, mt.kind, picked.added_at, mmt.remote_id,
-                       mmt.artwork_flags AS servarr_artwork_flags{$serverColumns}
+        // Keep the Servarr id in the persisted diagnostics payload.
+        $sql = "SELECT /* bulk-read-allow: the titles the inner query picked, at most :lim */ mt.id, mt.title, mt.title_path, mt.kind, picked.added_at, mmt.remote_id
                 FROM (
                     SELECT mt.id AS title_id, " . LibraryAddedDates::TITLE_SQL . " AS added_at
                     FROM media_items mi
@@ -1413,54 +1406,17 @@ final class LibraryStatisticsCalculator
 
         $titles = [];
         foreach ($fetchResult->getValue() as $row) {
-            $mediaTitleId = RowCast::int($row['id'] ?? 0);
-            $servarrId = isset($row['remote_id']) ? RowCast::int($row['remote_id']) : null;
-            $servarrFlags = isset($row['servarr_artwork_flags']) ? RowCast::int($row['servarr_artwork_flags']) : null;
-            $mediaServers = [];
-            foreach (MediaServerService::cases() as $service) {
-                $remoteId = RowCast::string($row[$service->value . '_remote_id'] ?? '');
-                $flags = $row[$service->value . '_artwork_flags'] ?? null;
-                $mediaServers[] = [
-                    'present' => $remoteId !== '' && $remoteId !== '0',
-                    'flags' => $flags === null ? null : RowCast::int($flags),
-                ];
-            }
-
-            $sources = [$servarrId, $servarrFlags, $mediaServers];
             $titles[] = [
-                'id'               => $mediaTitleId,
+                'id'               => RowCast::int($row['id'] ?? 0),
                 'title'            => RowCast::string($row['title'] ?? ''),
                 'title_path'       => RowCast::string($row['title_path'] ?? ''),
                 'kind'             => RowCast::string($row['kind'] ?? ''),
                 'added_at'         => isset($row['added_at']) ? RowCast::int($row['added_at']) : null,
-                'media_manager_remote_id' => $servarrId,
-                'has_poster'       => $this->recentArtworkExists($mediaTitleId, 'poster', ...$sources),
-                'has_banner'       => $this->recentArtworkExists($mediaTitleId, 'banner', ...$sources),
-                'has_fanart'       => $this->recentArtworkExists($mediaTitleId, 'fanart', ...$sources),
+                'media_manager_remote_id' => isset($row['remote_id']) ? RowCast::int($row['remote_id']) : null,
             ];
         }
 
         return $titles;
-    }
-
-    /**
-     * Whether a recent title may have the image, which is false once every attached source confirms absence.
-     *
-     * @param list<array{present: bool, flags: int|null}> $mediaServers One entry per media server.
-     */
-    private function recentArtworkExists(
-        int $mediaTitleId,
-        string $type,
-        ?int $servarrTitleId,
-        ?int $servarrFlags,
-        array $mediaServers,
-    ): bool {
-        return $mediaTitleId > 0 && !ArtworkFlags::suppressArtworkUrl(
-            $type,
-            $servarrTitleId !== null && $servarrTitleId > 0,
-            $servarrFlags,
-            $mediaServers,
-        );
     }
 
     /**

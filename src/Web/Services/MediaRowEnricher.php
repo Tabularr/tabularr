@@ -51,7 +51,6 @@ class MediaRowEnricher
         private readonly SqliteRunnerFactory     $sqliteRunnerFactory,
         private readonly LibraryRegistry         $libraryRegistry,
         private readonly Config                  $config,
-        private readonly ArtworkProxyUrlBuilder  $artworkProxyUrlBuilder,
         private readonly MediaManagerDeepLinks    $mediaManagerDeepLinks,
         private readonly MediaServerDeepLinks     $mediaServerDeepLinks,
         private readonly StyleWhenMatcher        $styleWhenMatcher,
@@ -354,19 +353,6 @@ class MediaRowEnricher
         }
 
         return $links;
-    }
-
-    /**
-     * Builds the source-agnostic artwork proxy URL, keyed by the canonical
-     * media_title_id. See docs/METADATA_SOURCES.md "The merge rule". The proxy walks
-     * `metadata.source_precedence` on the server, across every configured metadata source.
-     * It returns '' when no title id is known.
-     *
-     * @param string $type one of poster|fanart|banner
-     */
-    public function buildArtworkUrl(?int $mediaTitleId, string $type): string
-    {
-        return $this->artworkProxyUrlBuilder->build($mediaTitleId, $type);
     }
 
     /**

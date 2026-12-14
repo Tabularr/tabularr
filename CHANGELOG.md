@@ -174,6 +174,22 @@ All notable changes to this project are documented here. The format follows
   TheTVDB, or IMDb ID finds it. The year and the IDs are not saved to the title until you confirm
   the match, so Bulk Rename, Rename Episodes, `.plexmatch` files, NFO files, and what Tabularr sends
   to your apps keep using only a year from a confirmed match, an app, or the folder name.
+- **UI — Posters show on every page when TMDB or TheTVDB holds them.** On an install whose
+  only artwork came from TMDB or TheTVDB, every poster on the Metadata Matches lists was a broken
+  image, while the Posters view and the title page showed the same posters. Every page that shows
+  a title's poster, banner, or backdrop, a season's poster, or an episode's still now takes it from
+  the same place, so it shows the image of Plex, Jellyfin, Emby, Sonarr, or Radarr where one holds
+  it and the image of TMDB or TheTVDB where none does. A series Sonarr holds without a poster, and
+  a title whose Plex does not answer, show the image of TMDB or TheTVDB too. The library band's
+  backdrop can be a title whose only wide image comes from TMDB or TheTVDB, from the first look
+  after the update, because each library's statistics are computed again then. The Posters view also
+  reads its posters in a fixed number of database reads whatever the number of titles, rather
+  than several for each title.
+- **UI — A picture that did not load because its source did not answer shows again an hour
+  later.** When Plex, Jellyfin, Emby, Sonarr, Radarr, TMDB, or TheTVDB did not answer the first time
+  Tabularr asked it for a title's poster, banner, or backdrop, a season's poster, or an episode's
+  still, the picture stayed empty for six hours, even after the source answered again. Tabularr now
+  asks again an hour later.
 - **Library — A library scan removes the files an upload left when Tabularr stopped during it.**
   An upload writes each file into the hidden `.tmp` folder of the destination first, and when the
   server or the upload's task stopped before the upload finished, those files stayed there, as

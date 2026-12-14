@@ -780,10 +780,12 @@ final class LibraryStatisticsCalculatorTest extends TestCase
 
     // recently added titles + cover resolution
 
-    public function testComputeStatsRecentTitlesRecordEveryImageWithoutServarr(): void
+    /**
+     * A Plex-only title joins the shelf, and the payload names no image of it, because the web
+     * tier asks TitleArtworkUrls for each image when it shows the shelf.
+     */
+    public function testComputeStatsRecentTitlesNameNoImage(): void
     {
-        // Artwork is keyed by canonical title id, so a Plex-only title may still have
-        // every image the source-agnostic proxy serves.
         $lib = $this->seedLibrary('Movies');
         $seed = $this->seedFile($lib, $this->tempDir . '/T/only.mkv');
         $this->seedPlexTitle($seed['title'], ratingKey: 600);
@@ -794,10 +796,9 @@ final class LibraryStatisticsCalculatorTest extends TestCase
         $title = $recent[0];
         self::assertIsArray($title);
         self::assertSame($seed['title'], $title['id']);
-        self::assertTrue($title['has_poster']);
-        self::assertTrue($title['has_banner']);
-        self::assertTrue($title['has_fanart']);
-        self::assertArrayNotHasKey('poster', $title);
+        foreach (['poster', 'banner', 'fanart', 'has_poster', 'has_banner', 'has_fanart'] as $key) {
+            self::assertArrayNotHasKey($key, $title);
+        }
         self::assertNull($title['media_manager_remote_id']);
     }
 
@@ -818,8 +819,8 @@ final class LibraryStatisticsCalculatorTest extends TestCase
     }
 
     /**
-     * A title only a metadata provider illustrates joins the shelf, with every image marked
-     * absent from the other sources, so the web tier asks the provider and credits it.
+     * A title only a metadata provider illustrates joins the shelf, so the web tier shows the
+     * provider's image and credits it.
      */
     public function testATitleOnlyAProvidersArtworkHoldsJoinsTheShelf(): void
     {
@@ -841,7 +842,7 @@ final class LibraryStatisticsCalculatorTest extends TestCase
         self::assertSame([$provided['title']], array_column($recent, 'id'), 'A title no source illustrates stays off the shelf.');
         $title = $recent[0] ?? null;
         self::assertIsArray($title);
-        self::assertSame([false, false, false], [$title['has_poster'] ?? null, $title['has_banner'] ?? null, $title['has_fanart'] ?? null]);
+        self::assertArrayNotHasKey('has_poster', $title);
     }
 
     /** A title no source dates has no place on a shelf ordered by date. */
@@ -938,8 +939,11 @@ final class LibraryStatisticsCalculatorTest extends TestCase
         self::assertGreaterThanOrEqual($before, $stats['recently_added_since']);
     }
 
-    /** The backdrop pool holds titles a source draws a wide image for. */
-    public function testBackdropPoolHoldsOnlyTitlesWithAWideImage(): void
+    /**
+     * The backdrop's candidates are the titles a source draws, whatever images they have, because
+     * the web tier keeps those with a wide image, see LibraryStatsControllerTest.
+     */
+    public function testBackdropCandidatesHoldEveryTitleASourceDraws(): void
     {
         $lib = $this->seedLibrary('Movies');
         $wide = $this->seedFile($lib, $this->tempDir . '/wide/movie.mkv');
@@ -947,9 +951,10 @@ final class LibraryStatisticsCalculatorTest extends TestCase
         $this->seedMediaServerTitle($wide['title'], 'jellyfin', 'w1', ArtworkFlags::POSTER | ArtworkFlags::FANART);
         $this->seedMediaServerTitle($posterOnly['title'], 'jellyfin', 'p1', ArtworkFlags::POSTER);
 
-        $pool = $this->calculator->computeStats($lib)['backdrop_titles'];
+        $pool = array_column((array) $this->calculator->computeStats($lib)['backdrop_titles'], 'id');
+        sort($pool);
 
-        self::assertSame([$wide['title']], array_column((array) $pool, 'id'));
+        self::assertSame([$wide['title'], $posterOnly['title']], $pool);
     }
 
     public function testComputeStatsRecentTitlesFillTheSetFromArtworkEligibleTitles(): void
@@ -987,10 +992,11 @@ final class LibraryStatisticsCalculatorTest extends TestCase
         $title = $recent[0];
         self::assertIsArray($title);
         self::assertSame(55, $title['media_manager_remote_id']);
-        self::assertTrue($title['has_poster']);
+        self::assertSame($seed['title'], $title['id']);
     }
 
-    public function testComputeStatsOmitsArtworkKnownAbsentAcrossAllSources(): void
+    /** A title whose sources hold no image still joins the shelf, which then draws its empty frame. */
+    public function testComputeStatsKeepsATitleWhoseSourcesHoldNoImage(): void
     {
         $lib = $this->seedLibrary('Movies');
         $seed = $this->seedFile($lib, $this->tempDir . '/T/absent.mkv');
@@ -1001,15 +1007,12 @@ final class LibraryStatisticsCalculatorTest extends TestCase
 
         $recent = $this->calculator->computeStats($lib)['recently_added_titles'];
         self::assertIsArray($recent);
-        $title = $recent[0] ?? null;
-        self::assertIsArray($title);
-        self::assertFalse($title['has_fanart']);
-        // The poster survives: a Servarr mask cannot prove a poster absent, so the two
-        // sources do not both confirm absence (ArtworkFlags::SERVARR_UNPROVABLE_ABSENCE).
-        self::assertTrue($title['has_poster']);
+        self::assertSame([$seed['title']], array_column($recent, 'id'));
+        self::assertSame([55], array_column($recent, 'media_manager_remote_id'));
     }
 
-    public function testComputeStatsOmitsAPosterOnlyWhenNoServarrSourceContradictsPlex(): void
+    /** A Plex title Plex holds no image of joins the shelf too, as a title Sonarr holds does. */
+    public function testComputeStatsKeepsAPlexTitleWithoutAnImage(): void
     {
         $lib = $this->seedLibrary('Movies');
         $seed = $this->seedFile($lib, $this->tempDir . '/T/plex-only.mkv');
@@ -1018,16 +1021,11 @@ final class LibraryStatisticsCalculatorTest extends TestCase
 
         $recent = $this->calculator->computeStats($lib)['recently_added_titles'];
         self::assertIsArray($recent);
-        $title = $recent[0] ?? null;
-        self::assertIsArray($title);
-        self::assertFalse($title['has_poster']);
-        self::assertFalse($title['has_fanart']);
+        self::assertSame([$seed['title']], array_column($recent, 'id'));
+        self::assertSame([null], array_column($recent, 'media_manager_remote_id'));
     }
 
-    /**
-     * A library whose only source is Jellyfin or Emby still has recent titles. Their
-     * `ImageTags` inventory is authoritative, so a banner the server lacks is not offered.
-     */
+    /** A library whose only source is Jellyfin or Emby still has recent titles. */
     #[DataProvider('jellyfinFamilyServices')]
     public function testComputeStatsRecentTitlesIncludeAJellyfinFamilyOnlyTitle(string $service): void
     {
@@ -1041,9 +1039,7 @@ final class LibraryStatisticsCalculatorTest extends TestCase
         $title = $recent[0];
         self::assertIsArray($title);
         self::assertSame($seed['title'], $title['id']);
-        self::assertTrue($title['has_poster']);
-        self::assertTrue($title['has_fanart']);
-        self::assertFalse($title['has_banner']);
+        self::assertSame($this->tempDir . '/T', $title['title_path']);
     }
 
     /** @return array<string, array{string}> */
@@ -1052,8 +1048,8 @@ final class LibraryStatisticsCalculatorTest extends TestCase
         return ['jellyfin' => ['jellyfin'], 'emby' => ['emby']];
     }
 
-    /** A Jellyfin banner keeps the banner offered even where Plex says it has none. */
-    public function testComputeStatsJellyfinBannerOutvotesAPlexAbsence(): void
+    /** A title two media servers hold joins the shelf once. */
+    public function testComputeStatsTitleOfTwoMediaServersJoinsTheShelfOnce(): void
     {
         $lib = $this->seedLibrary('Movies');
         $seed = $this->seedFile($lib, $this->tempDir . '/T/both.mkv');
@@ -1063,10 +1059,7 @@ final class LibraryStatisticsCalculatorTest extends TestCase
 
         $recent = $this->calculator->computeStats($lib)['recently_added_titles'];
         self::assertIsArray($recent);
-        $title = $recent[0] ?? null;
-        self::assertIsArray($title);
-        self::assertTrue($title['has_banner']);
-        self::assertFalse($title['has_fanart']);
+        self::assertSame([$seed['title']], array_column($recent, 'id'));
     }
 
     /** A title linked to no source has no artwork route, so it stays out of the set. */

@@ -456,88 +456,13 @@ final class GeneralSearchRepositoryTest extends TestCase
         self::assertNull($both['close']);
     }
 
-    // Artwork availability decoration
+    // Hits and artwork
 
     /**
-     * The batched second lookup merges onto the row it belongs to, keyed by
-     * `media_title_id`. Both source families are asserted, because they arrive by
-     * different routes: Servarr through a plain LEFT JOIN, Plex through the
-     * winning-row subquery.
+     * Artist hits carry no `media_title_id`, because they are grouped across albums, so the
+     * suggestions give them no poster and keep their type icon.
      */
-    public function testArtworkAvailabilityIsMergedOntoTheMatchingTitle(): void
-    {
-        self::assertTrue($this->db->exec('INSERT INTO connections (id) VALUES (1)'), $this->db->lastErrorMsg());
-        self::assertTrue($this->db->exec(
-            'INSERT INTO mediamanager_titles (id, media_title_id, connection_id, remote_id, artwork_flags, service)
-             VALUES (900, 1, 1, 55, 3, \'sonarr\')',
-        ), $this->db->lastErrorMsg());
-        self::assertTrue($this->db->exec(
-            "INSERT INTO mediaserver_titles
-                (id, media_title_id, connection_id, service, library_type, remote_library_id, remote_id, artwork_flags)
-             VALUES (800, 1, 1, 'plex', 'movie', '2', '4242', 6)",
-        ), $this->db->lastErrorMsg());
-
-        $hit = $this->firstHitFor('Dark Alpha');
-
-        self::assertSame(3, $hit->servarrArtworkFlags);
-        self::assertTrue($hit->servarrArtworkPresent);
-        self::assertSame(['present' => true, 'flags' => 6], $hit->mediaServerArtwork['plex'], 'remote_id 4242 is a present Plex rating key.');
-
-        // A connection that is turned off gives the hit no artwork.
-        self::assertTrue($this->db->exec('UPDATE connections SET enabled = 0 WHERE id = 1'), $this->db->lastErrorMsg());
-        $hit = $this->firstHitFor('Dark Alpha');
-
-        self::assertNull($hit->servarrArtworkFlags);
-        self::assertSame(['present' => false, 'flags' => null], $hit->mediaServerArtwork['plex']);
-    }
-
-    /**
-     * Jellyfin and Emby arrive through the same winning-row subquery as Plex, one per
-     * service. Their item ids are GUID text, so presence is a non-empty `remote_id`
-     * other than the `0` placeholder, the test every media server shares.
-     */
-    public function testJellyfinAndEmbyArtworkIsMergedOntoTheMatchingTitle(): void
-    {
-        self::assertTrue($this->db->exec('INSERT INTO connections (id) VALUES (3), (4)'), $this->db->lastErrorMsg());
-        self::assertTrue($this->db->exec(
-            "INSERT INTO mediaserver_titles
-                (id, media_title_id, connection_id, service, library_type, remote_library_id, remote_id, artwork_flags)
-             VALUES (801, 1, 3, 'jellyfin', 'movie', 'lib', '0769d0280f1284aa2b709a34b4ab861f', 1),
-                    (802, 1, 4, 'emby', 'movie', 'lib', '5d1c4a', 4)",
-        ), $this->db->lastErrorMsg());
-
-        $hit = $this->firstHitFor('Dark Alpha');
-
-        self::assertSame([
-            'plex' => ['present' => false, 'flags' => null],
-            'jellyfin' => ['present' => true, 'flags' => 1],
-            'emby' => ['present' => true, 'flags' => 4],
-        ], $hit->mediaServerArtwork);
-    }
-
-    /**
-     * A title with no source linked reports every source *absent*, not unknown. This is
-     * the discriminating case: if the lookup silently returned nothing for every row, the
-     * tests above would still pass on their defaults, but this one pins the zero.
-     */
-    public function testATitleWithNoLinkedSourcesReportsEverySourceAsAbsent(): void
-    {
-        $hit = $this->firstHitFor('Dark Alpha');
-
-        self::assertFalse($hit->servarrArtworkPresent);
-        self::assertSame([
-            'plex' => ['present' => false, 'flags' => null],
-            'jellyfin' => ['present' => false, 'flags' => null],
-            'emby' => ['present' => false, 'flags' => null],
-        ], $hit->mediaServerArtwork);
-    }
-
-    /**
-     * Artist hits carry no `media_title_id`. They are grouped across albums. They must
-     * pass through the artwork stage untouched rather than blowing up the batch or
-     * picking up some other row's flags.
-     */
-    public function testAHitWithoutATitleIdSurvivesTheArtworkStage(): void
+    public function testAHitWithoutATitleIdNamesNoTitle(): void
     {
         $page = $this->search('daft', ['artist'], 5);
 
@@ -549,24 +474,17 @@ final class GeneralSearchRepositoryTest extends TestCase
     }
 
     /**
-     * Graceful degradation. `mediamanager_titles` is used *only* by the artwork lookup, so
-     * dropping it fails that query and leaves the main search untouched. Precisely the
-     * split the class documents. Search must still answer; the artwork masks fall back
-     * to "unknown", which is what makes the cover proxy resume fetching on demand.
+     * The search reads no artwork source, because the suggestions ask TitleArtworkUrls for each
+     * hit's poster, so a database without `mediamanager_titles` still answers every hit.
      */
-    public function testSearchStillSucceedsWhenTheArtworkLookupFails(): void
+    public function testSearchReadsNoArtworkSource(): void
     {
         self::assertTrue($this->db->exec('DROP TABLE mediamanager_titles'), $this->db->lastErrorMsg());
 
         $page = $this->search('dark', ['movie'], 5);
 
-        self::assertCount(5, $page['items'], 'A failed decoration must not empty the results.');
-        $hit = $page['items'][0];
-        self::assertNull($hit->servarrArtworkFlags);
-        self::assertTrue(
-            $hit->servarrArtworkPresent,
-            'Unknown must stay the optimistic default so the proxy still tries to fetch.',
-        );
+        self::assertCount(5, $page['items']);
+        self::assertGreaterThan(0, $page['items'][0]->mediaTitleId ?? 0);
     }
 
     // Library presence
@@ -634,7 +552,7 @@ final class GeneralSearchRepositoryTest extends TestCase
     }
 
     /**
-     * Graceful degradation, same contract as the artwork stage: losing the presence
+     * Graceful degradation: losing the presence
      * lookup must not paint the whole library as missing. `media_items` is used only by
      * this stage, so dropping it fails exactly it.
      */
