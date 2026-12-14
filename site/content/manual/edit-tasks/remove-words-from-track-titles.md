@@ -1,6 +1,6 @@
 ---
 title: Remove Words from Track Titles
-description: Remove Words from Track Titles removes release-group tags such as GRP from the titles of a video's tracks and of the file itself, so a player's audio and subtitle menus show plain names.
+description: Remove Words from Track Titles removes release-group tags such as GRP from the titles of a video's tracks, so a player's audio and subtitle menus show plain names.
 order: 17
 covers:
   - task:247a092a
@@ -27,7 +27,7 @@ A release group often writes its name into the titles of the tracks it muxed and
 <!-- task:summary 247a092a -->
 
 1. It looks in the library database for videos with a keyword in a title the run cleans. A video the scan has not read yet is missed, unless the run reads the disk: a run a trigger or an API call starts, or one with *File List Source* set to *Disk*.
-2. It reads the video's titles from the library's media information, or from the file when the scan has none, and cleans each kind of title the run cleans: the file's own title, and the titles of its video, audio, and subtitle tracks.
+2. It reads the video's titles from the library's media information, or from the file when the scan has none, and cleans each kind of title the run cleans: the titles of its video, audio, and subtitle tracks, and the file's own title when *Clean Container Title* is on.
 3. A video with no title to clean is left with "No track title to clean".
 4. For an MKV, it writes the new titles into the file's header with mkvpropedit, where the file stands. A track it cannot address, because its media information gives it no track UID, keeps its title.
 5. For another container, it writes a new file with FFmpeg that copies every track and carries the new titles, and installs it in the original's place. A file that cannot be read whole, as from a share that drops or a failing disk, stays as it was.
@@ -58,7 +58,7 @@ Each keyword is removed wherever it appears in a title, in any case, as a part o
 
 ### Titles to Clean
 
-Each switch turns on one kind of title: the file's own, and the video, audio, and subtitle tracks'. All four are on by default.
+Each switch turns on one kind of title. *Clean Video Track Titles*, *Clean Audio Track Titles*, and *Clean Subtitle Track Titles* are on by default. *Clean Container Title*, the title of the file itself, is off by default and sits in the *Advanced* section, because it is not a track title. A player may show it in place of the file name.
 
 ## What it skips
 
@@ -88,7 +88,7 @@ A title that is only a keyword, such as "GRP", becomes empty, and the track then
 
 ### Tagged track titles
 
-`Movie (2020).mkv` has these titles, cleaned with `grp`, `[grp]`, and `group` as the keywords:
+`Movie (2020).mkv` has these titles, cleaned with `grp`, `[grp]`, and `group` as the keywords and *Clean Container Title* on:
 
 | Title | Before | After |
 |---|---|---|

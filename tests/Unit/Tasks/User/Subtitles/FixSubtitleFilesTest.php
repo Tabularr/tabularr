@@ -737,9 +737,6 @@ The fix would keep 5 of 12 cues.", FileReport::failure($result)->details[0]->tex
 
         self::assertSame([
             'modify_lines',
-            'clean_first',
-            'cleaning_languages',
-            'remove_advertisements',
             'merge_too_fast',
             'merge_repeating_lines',
             'merge_overlapping',
@@ -749,7 +746,7 @@ The fix would keep 5 of 12 cues.", FileReport::failure($result)->details[0]->tex
             'normalize_text',
             'restyle_text',
         ], array_column($open, 'key'));
-        self::assertSame(['Mode', 'Cleaning', 'Merging', 'Wrapping', 'Timing', 'Text Rewrites'], array_values(array_unique(array_column($open, 'heading'))));
+        self::assertSame(['Mode', 'Merging', 'Wrapping', 'Timing', 'Text Rewrites'], array_values(array_unique(array_column($open, 'heading'))));
     }
 
     public function testTaskDefaultsMatchTheMapper(): void
@@ -1083,7 +1080,7 @@ The fix would keep 5 of 12 cues.", FileReport::failure($result)->details[0]->tex
             count(SubFixerTaskOptionsMapper::FLAG_DEFAULTS) + count(SubFixerTuning::TUNABLES),
             array_filter($changed, static fn(mixed $value, string $name): bool => $value !== $unchanged[$name], ARRAY_FILTER_USE_BOTH),
         );
-        self::assertFalse($mapper->cleansFirst($run));
+        self::assertTrue($mapper->cleansFirst($run));
         self::assertSame(['fre', 'ger'], $mapper->cleaningOptions($run)->languages);
     }
 }

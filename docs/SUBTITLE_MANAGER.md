@@ -343,7 +343,8 @@ cleaner, because `SrtLine` carries far more state per cue than `SubtitleLine`.
 The Clean tasks, [Fix Subtitle Files](../site/content/manual/subtitle-tasks/fix-subtitle-files.md) and [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) take the same cleaning options, and
 `SubtitleCleaningOptions::fromValues()` reads them for a preview and a run alike. Every
 option is on by default, and the two string lists start empty, except that the Fix tasks start
-with Score Credit Words and Remove Subtitle Credits off. A subtitle from a disc or a streaming
+with Subtitle Cleaning, Advertisements, Score Credit Words, and Remove Subtitle Credits off, so a
+fix cleans only when a person turns Subtitle Cleaning on, as the built-in Fix presets do. A subtitle from a disc or a streaming
 service credits its makers as a fan subtitle does, so a fix keeps every credit unless a run
 turns those two on. `SubFixerTaskOptionsMapper::CLEANING_DEFAULTS` holds the two, and the
 mapper lays them under a run's own options.
@@ -396,9 +397,9 @@ mapper lays them under a run's own options.
   cue other patterns score to the threshold is still removed.
 - The Text Corrections are a heading of the Clean panel, with Advertisements first. The
   string lists and the pattern categories sit in the closed More Options fold, whose summary
-  counts the options changed from the defaults. Fix lists Advertisements under Cleaning and the
-  rest in the closed fold, and each hangs under Subtitle Cleaning, `clean_first`, by its
-  `depends_on`.
+  counts the options changed from the defaults. Fix lists Subtitle Cleaning, `clean_first`, and
+  every cleaning field under Cleaning in the closed fold, and each hangs under Subtitle Cleaning
+  by its `depends_on`.
 - A field with `depends_on` is folded away while its switch, or any switch over that one, is
   off, and a heading whose fields are all folded away is folded away with them.
   `refreshSwitchDependents()` in `task-picker-fields.js` does this for Run Task and step 2
@@ -1148,8 +1149,8 @@ The facts also keep a list of `SubtitleContentFinding`, one for each `SubtitleCo
 found something, in `findings_json`, runtime step R80. A finding holds the check, the count of
 cues, and the text of one cue as an example, cut to 80 characters. The cleaner runs twice, for
 every language and without the file's name, because the facts belong to the content alone. The
-first run takes the Fix tasks' cleaning defaults, which keep credits, so `Ads` counts the
-advertisements Fix would remove, with its first removed cue. The second takes Clean Subtitle
+first run takes the Fix tasks' cleaning defaults with Advertisements on, which keep credits, so
+`Ads` counts the advertisements a Fix with Subtitle Cleaning on would remove, with its first removed cue. The second takes Clean Subtitle
 Files' defaults, and `Credits` counts the cues only it removes, which Clean removes and Fix keeps,
 so a subtitle from a disc or a streaming service whose one removable cue is a captioning credit
 raises no `Ads`. The row's sentence for the cleaner names the advertisements and then the credits,

@@ -88,10 +88,11 @@ use App\Tasks\TrackSelection\TrackTaskOption;
             'key'         => 'clean_subtitle_text',
             'type'        => 'checkbox',
             'label'       => self::CLEAN_OPTION_LABEL,
-            'description' => 'Each converted track is cleaned as Clean Subtitle Files cleans a file, and so is every SRT or ASS track of the same video in Track Languages to Convert. A video with no ASS track to convert is left as it is, and Clean Embedded Subtitles is the task that cleans such a video.',
+            'description' => 'Each converted track is also cleaned as Clean Subtitle Files cleans a file, which removes ads and repairs broken text, and so is every SRT or ASS track of the same video in Track Languages to Convert. A video with no ASS track to convert is left as it is.',
             'heading'     => 'Cleaning',
+            'folded'      => true,
         ],
-        [...SubtitleCleaningTaskOption::FIELD, 'heading' => 'Cleaning', 'depends_on' => 'clean_subtitle_text'],
+        [...SubtitleCleaningTaskOption::FIELD, 'heading' => 'Cleaning', 'folded' => true, 'depends_on' => 'clean_subtitle_text'],
     ],
     // Edit Subtitles replaces the run-wide Tracks selection with each video's planned tracks.
     planClass    : VideoSubtitlePlan::class,
@@ -113,7 +114,8 @@ class ConvertAssToSrt extends AbstractBatchProcessor
     /** @var list<string> */
     public const array DEFAULT_LANGUAGES = ['en'];
 
-    public const bool DEFAULT_CLEAN_SUBTITLE_TEXT = true;
+    /** Cleaning is what the Clean tasks are named for, so a conversion cleans only when a person turns it on. */
+    public const bool DEFAULT_CLEAN_SUBTITLE_TEXT = false;
 
     public const string CLEAN_OPTION_LABEL = 'Clean Subtitles After Conversion';
 

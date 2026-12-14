@@ -1,6 +1,6 @@
 ---
 title: Convert Embedded VTT to SRT
-description: Convert Embedded VTT to SRT turns the WebVTT subtitle tracks inside an MKV or MP4 into SRT tracks in the same place, which every player reads, and can clean them on the way.
+description: Convert Embedded VTT to SRT turns the WebVTT subtitle tracks inside an MKV or MP4 into SRT tracks in the same place, which every player reads.
 order: 7
 covers:
   - task:4f522198
@@ -94,7 +94,7 @@ Where were you last night?
 With Sam.
 ```
 
-With the defaults, the track becomes this SRT track in the same position, and is cleaned. The cue's place on the screen is dropped, so it shows at the bottom. The task monitor's line says "Converted 1 VTT subtitle to SRT".
+With the defaults, the track becomes this SRT track in the same position. The cue's place on the screen is dropped, so it shows at the bottom. The task monitor's line says "Converted 1 VTT subtitle to SRT".
 
 ```srt
 1

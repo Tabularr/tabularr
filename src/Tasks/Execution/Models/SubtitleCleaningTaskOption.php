@@ -123,14 +123,15 @@ final class SubtitleCleaningTaskOption
     ];
 
     /**
-     * The same fields as Fix Subtitle Files lists them under its Cleaning heading: Advertisements
-     * in view, and the rest in the closed fold. Each depends on Subtitle Cleaning, the master
-     * switch of the fix's cleaning, and the strings also on Advertisements.
+     * The same fields as Fix Subtitle Files lists them under its Cleaning heading, all in the
+     * closed fold with Subtitle Cleaning, because a fix cleans only when a person turns that on.
+     * Each depends on Subtitle Cleaning, the master switch of the fix's cleaning, and the strings
+     * also on Advertisements.
      *
      * @var list<array<string, string|bool>>
      */
     public const array FIX_CORRECTION_FIELDS = [
-        [...self::ADVERTISEMENTS_FIELD, 'heading' => self::FIX_HEADING, 'depends_on' => self::FIX_MASTER],
+        [...self::ADVERTISEMENTS_FIELD, 'heading' => self::FIX_HEADING, 'folded' => true, 'depends_on' => self::FIX_MASTER],
         [...self::MUSIC_NOTES_FIELD, 'heading' => self::FIX_HEADING, 'folded' => true, 'depends_on' => self::FIX_MASTER],
         [...self::BROKEN_CHARACTERS_FIELD, 'heading' => self::FIX_HEADING, 'folded' => true, 'depends_on' => self::FIX_MASTER],
         [...self::ESCAPE_CODES_FIELD, 'heading' => self::FIX_HEADING, 'folded' => true, 'depends_on' => self::FIX_MASTER],

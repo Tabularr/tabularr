@@ -36,11 +36,11 @@ final class CheckSubtitleLanguagesOptionsTest extends TestCase
         self::assertSame(['srt', 'ass', 'ssa', 'vtt'], $attribute->defaults['subtitle_formats']);
         self::assertSame('both', $attribute->defaults['subtitle_source']);
         self::assertSame(['@video', '@subtitle'], $attribute->defaults['include_extensions']);
-        self::assertTrue($attribute->defaults['backup_to_trash']);
+        self::assertFalse($attribute->defaults['backup_to_trash'], 'Copying is more than a check, so a run copies only when a person turns it on.');
         self::assertSame(5, $attribute->defaults['preview_lines']);
         $labels = array_column($attribute->optionsSchema, 'label', 'key');
         self::assertSame('Logged Cues Per Subtitle', $labels['preview_lines']);
-        self::assertStringContainsString('can copy the flagged tracks to the trash', $attribute->description);
+        self::assertStringNotContainsString('trash', $attribute->description, 'The task lists what it finds, and its description promises nothing more.');
     }
 
     // subtitle_source

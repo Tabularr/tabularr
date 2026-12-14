@@ -512,6 +512,7 @@ final class ConvertVttToSrtTest extends TestCase
      */
     public function testNotesOfAVideoWithNoVttTrackSayItsSrtTracksWaitForAConversion(): void
     {
+        $this->taskRunOptions->initialize(['clean_subtitle_text' => true]);
         $tracks = [];
         foreach ([2, 3] as $order) {
             $track = new SubtitleTrack();
@@ -717,14 +718,15 @@ final class ConvertVttToSrtTest extends TestCase
         return $captured;
     }
 
-    public function testConvertedTracksAreCleanedByDefault(): void
+    /** Cleaning is what the Clean tasks are named for, so a conversion cleans nothing by default. */
+    public function testConvertedTracksAreNotCleanedByDefault(): void
     {
-        self::assertTrue($this->flagsReachingThePipeline([])['clean']);
+        self::assertFalse($this->flagsReachingThePipeline([])['clean']);
     }
 
-    public function testTurningCleaningOffReachesThePipeline(): void
+    public function testTurningCleaningOnReachesThePipeline(): void
     {
-        self::assertFalse($this->flagsReachingThePipeline(['clean_subtitle_text' => false])['clean']);
+        self::assertTrue($this->flagsReachingThePipeline(['clean_subtitle_text' => true])['clean']);
     }
 
     /**

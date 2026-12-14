@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Subtitles;
 
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerOptions;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerRunner;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
@@ -40,9 +41,16 @@ final class FixBuiltInPresetsTest extends TestCase
         'the', 'and', 'before', 'after', 'under', 'across', 'every', 'little', 'yellow', 'distant',
     ];
 
-    public function testStandardFixIsTheTaskDefaults(): void
+    /** Standard Fix is the task defaults with Subtitle Cleaning and Advertisements on, as a fix cleaned by default before. */
+    public function testStandardFixIsTheTaskDefaultsWithCleaningOn(): void
     {
-        self::assertSame([...SubFixerTaskOptionsMapper::CLEANING_DEFAULTS, ...SubFixerTaskOptionsMapper::TASK_DEFAULTS, ...SubFixerTuning::DEFAULTS], FixBuiltInPresets::STANDARD);
+        self::assertSame([
+            ...SubFixerTaskOptionsMapper::CLEANING_DEFAULTS,
+            ...SubFixerTaskOptionsMapper::TASK_DEFAULTS,
+            ...SubFixerTuning::DEFAULTS,
+            SubFixerTaskOptionsMapper::CLEAN_FIRST_OPTION => true,
+            SubtitleCleaningOptions::ADVERTISEMENTS       => true,
+        ], FixBuiltInPresets::STANDARD);
     }
 
     /** Standard Fix merges, splits, and extends no cue, and Advanced One-Line Reshape still does all three. */

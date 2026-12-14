@@ -48,7 +48,7 @@ A series is renamed completely or not at all, because a series half in one order
    If one check fails, the series stays as it is.
 5. When a run covers several series, it reads each series' watch history again right before that series' turn, so a mark set since the run started goes to the right episode. If the watch history cannot be read then, the series stays as it is, and the result says so.
 6. It renames the files one at a time, in an order where each new name is free by the time its turn comes. Subtitles and other sidecars go along, and so do the video's own folders and Tabularr's *.plexmatch*. A sidecar is never a file of its own in a run of this task, because it goes along with its video, so the task monitor lists it under its video and never as a file the run could not find.
-7. A file whose season changes moves to that season's folder, named like the series' other season folders. A folder the moves left empty is removed. The library shows each file at its new number straight away.
+7. With *Move to Season Folders* on, as it is by default, a file whose season changes moves to that season's folder, named like the series' other season folders. A folder the moves left empty is removed. The library shows each file at its new number straight away.
 8. Plex, Jellyfin, and Emby are asked to scan each series, and Plex refreshes its metadata.
 9. {task:6f3d725e} then waits until the media server lists the files under their new names, and puts each account's watch history back, file by file.
 
@@ -86,6 +86,10 @@ Tabularr puts watch history back only when *Allow Writing Watch History* is on i
 ### Episode Order
 
 *Each Series' Choice* uses the order Tabularr numbers the series by: the one chosen in its [Metadata Choices](../media-table/metadata-choices.md) or with *Set in Tabularr* in {page:ReviewMatches}, else the order Plex plays it in, else the library path's. *Aired*, *DVD*, and *Absolute* use that order of the provider Tabularr numbers each series by, and skip a series the provider has no such order for. An absolute order is a single season, so episode 25 becomes `S01E25`.
+
+### Move to Season Folders
+
+The option is on by default and sits in the *Advanced* section, because Sonarr and Plex look for an episode in its season's folder. With it off, a file whose season changes is renamed in the folder it is in.
 
 ### Allow Partial Renames
 

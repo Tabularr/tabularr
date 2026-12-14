@@ -103,6 +103,10 @@ A Plex connection that has been read since the series was added, and TMDB's epis
 
 Plex keeps what you watched by the episode, and a file that moves to another number can end up with the marks of the file that stood there before. The save and the restore keep each file's own. Plex takes no date, so a mark that is put back says it was watched today.
 
+### Refresh Series in Plex
+
+The option is on by default and sits in the *Advanced* section. With it off, Plex reads the file at its next scan, and some episodes wait for a refresh until then.
+
 ## What it skips
 
 <!-- task:skips 1708a5da -->

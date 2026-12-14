@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Before You Update
+
+- **Tasks — Seven tasks no longer do extra work by default.** A new run of Check Actual Subtitle
+  Language copies no flagged track to the trash, Convert Embedded ASS to SRT and Convert Embedded
+  VTT to SRT clean nothing, Fix Embedded Subtitles and Fix Subtitle Files neither clean nor remove
+  advertisements, Remove Words from Track Titles leaves the title of the file itself, and Replace
+  Special Characters in Filenames keeps accented letters. Your presets, schedules, and triggers of
+  these tasks keep doing what they did. A schedule or trigger without a preset gets one that turns
+  the extra work on. A script that starts one of these tasks through the API without naming the
+  option gets the new default.
+
 ### Added
 
 - **Connections — A rule's tags reach Plex, Jellyfin, and Emby too.** Send to Connections in an Auto
@@ -34,6 +45,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — A task does only what its name says unless you turn more on.** The option that does
+  more sits in the Advanced section of the task's options and is off: Copy Flagged to Trash of
+  Check Actual Subtitle Language, Clean Subtitles After Conversion of Convert Embedded ASS to SRT and
+  Convert Embedded VTT to SRT, Subtitle Cleaning and Advertisements of Fix Embedded Subtitles and Fix
+  Subtitle Files, Clean Container Title of Remove Words from Track Titles, and Replace Accented
+  Letters of Replace Special Characters in Filenames. The built-in Fix presets still clean and
+  remove advertisements. Refresh Series in Plex of Write .plexmatch Files, Refresh Media Servers of
+  Write NFO Files, and Move to Season Folders of Rename Files to Episode Order stay on, because the
+  task's main job needs them, and move into the Advanced section too.
 - **Tasks — The Task Monitor lists one row for each season or title of a task that works on whole
   seasons or titles.** Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask
   Connections to Rescan, Delete Title, Lock and Unlock Titles and Summaries in Media Servers, Write

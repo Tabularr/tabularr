@@ -114,7 +114,8 @@ use App\Tasks\User\Manage\MovedAlong;
             'key'         => self::SEASON_FOLDERS,
             'type'        => 'checkbox',
             'label'       => 'Move to Season Folders',
-            'description' => 'A file whose season changes moves to that season\'s folder.',
+            'description' => 'A file whose season changes is also moved into that season\'s folder, where Sonarr and Plex look for it. When this is off, the file is renamed in the folder it is in.',
+            'folded'      => true,
         ],
         [
             'key'         => self::IN_PART,
