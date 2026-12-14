@@ -692,13 +692,18 @@ class TaskPartialsController
     // HTMX Partials
 
     /**
-     * GET /partials/task-picker-preset-bar?task_key=X[&selected_preset_id=Y]
-     * Returns the preset bar inner HTML for the task picker configure panel.
+     * GET /partials/task-picker-preset-bar?task_key=X[&selected_preset_id=Y][&selected_preset_ids=1,2]
+     * Returns the preset bar inner HTML for the task picker configure panel. Edit Tracks' bar
+     * opens with `selected_preset_ids` chosen in that order, as Edit Options opens a dry run's.
      */
     public function pickerPresetBarPartial(Request $request): Response
     {
         $taskKey = trim($request->getStringQuery('task_key'));
         $selectedPresetId = $request->getIntQueryOrNull('selected_preset_id');
+        $selectedPresetIds = array_values(array_unique(array_filter(
+            array_map(static fn(string $value): int => Cast::toInt(trim($value)), explode(',', $request->getStringQuery('selected_preset_ids'))),
+            static fn(int $value): bool => $value > 0,
+        )));
 
         $presetsResult = $this->taskPresetRepository->listAll()->log($this->resultHandler, __METHOD__);
         /** @var list<TaskPreset> $allPresets */
@@ -722,6 +727,7 @@ class TaskPartialsController
             'taskKey'           => $taskKey,
             'isEditTracks'     => $taskKey !== '' && $taskKey === $this->taskRegistry->keyFor(EditTracks::class),
             'selectedPresetId' => $selectedPresetId,
+            'selectedPresetIds' => $selectedPresetIds,
             'csrfToken'        => $this->csrfService->ensureSessionToken(),
         ]);
 

@@ -78,6 +78,16 @@ let _folderSelectionOwnsScope = false;
 /** Whether the folder step was opened from the options, which Continue then returns to as they were. */
 let _changingTarget = false;
 
+/**
+ * The dry run whose options Edit Options opened the picker on, as GET /ui/tasks/{id}/edit-options
+ * answers it, or null for an ordinary Run Task. While it is set the picker shows that task's
+ * options alone, its targets are the dry run's, and a launch starts the edited run. `launching`
+ * marks a close that a launch made, which reopens no monitor itself.
+ * @typedef {{job_id: number, task_key: string, options: Record<string, unknown>, targets: Array<{type: string, path: string, id?: number}>, scope: string, view_summary: string, preset_ids: string[], notices: Array<{message: string, type: string}>, launching?: boolean}} DryRunEdit
+ * @type {DryRunEdit|null}
+ */
+let _edit = null;
+
 /** The help topic of Run Task itself, which the dialog's header names. */
 const RUN_TASK_HELP_TOPIC = "dialog:run-task";
 
@@ -148,6 +158,9 @@ function takesNoTargets(def) {
  * @returns {Array<{type: string, id?: number, path?: string, name?: string}>}
  */
 function pickerTargets() {
+    if (_edit) {
+        return _edit.targets;
+    }
     const committedFolders = appState.pickerFolderSelection.map((path) => ({type: "folder", path, name: path}));
     if (_folderSelectionOwnsScope) {
         return committedFolders;
@@ -267,12 +280,14 @@ function openTaskPickerForFolders() {
 /**
  * @param {boolean} startWithFolders
  * @param {string} [configureTaskKey]
+ * @param {DryRunEdit|null} [edit]  the dry run Edit Options opens the picker on
  */
-async function openTaskPickerAtFolderStep(startWithFolders, configureTaskKey = "") {
+async function openTaskPickerAtFolderStep(startWithFolders, configureTaskKey = "", edit = null) {
     const modal = document.getElementById("task-picker-modal");
     if (!modal) {
         return;
     }
+    _edit = edit;
     appState.pickerCategory = "all";
     appState.pickerFilter = "";
     appState.pickerFolderSelection = [];
@@ -334,6 +349,8 @@ async function openTaskPickerAtFolderStep(startWithFolders, configureTaskKey = "
 let pickerEscapeLayer = null;
 
 function closeTaskPicker() {
+    const edit = _edit;
+    _edit = null;
     closeAddFilterMenu();
     optionsEditor?.destroy();
     optionsEditor = null;
@@ -354,6 +371,83 @@ function closeTaskPicker() {
     narrowedTargets = {key: "", files: null};
     narrowedRequest++;
     getFolderPicker("task-picker-folders-picker")?.clear();
+    // Edit Options closed the dry run's monitor to open the picker, so closing the picker without
+    // a launch goes back to it.
+    if (edit && !edit.launching) {
+        openMonitorOf(edit.job_id);
+    }
+}
+
+/**
+ * Opens a run's Task Monitor, where the page has the monitor's anchor.
+ * @param {number|string} jobId
+ */
+function openMonitorOf(jobId) {
+    if (Number(jobId) > 0 && document.getElementById("task-log-modal-anchor") !== null && typeof window.htmx !== "undefined") {
+        window.htmx.ajax("GET", "/partials/task-monitor/" + encodeURIComponent(String(jobId)), {target: "#task-log-modal-anchor", swap: "innerHTML"});
+    }
+}
+
+/**
+ * Edit Options: opens Run Task on dry run `jobId`'s task, with its options over the task's
+ * current defaults, its files, folders, or scope as the target, and Dry Run on, on whatever page
+ * the Task Monitor shows it. A page without Run Task gets the dialog first.
+ *
+ * @param {string} jobId
+ * @param {() => void} [beforeOpen]  runs once the dry run's options are read, as the dialog opens
+ * @returns {Promise<boolean>}  whether the dialog opened
+ */
+async function openDryRunOptions(jobId, beforeOpen = () => {}) {
+    const response = await requestJson(`/ui/tasks/${encodeURIComponent(jobId)}/edit-options`);
+    const edit = response.ok && response.data?.ok ? /** @type {DryRunEdit} */ (response.data.data) : null;
+    if (!edit) {
+        toast.error(extractErrorMessage(response.data, "The options of the dry run could not be read."));
+        return false;
+    }
+    if (!(await ensureTaskPickerModal())) {
+        toast.error("Run Task could not be opened. Reload the page and try again.");
+        return false;
+    }
+    if (!(await loadTaskDefinitions())) {
+        toast.error(taskDefinitionsError);
+        return false;
+    }
+    const def = getTaskDefByKey(String(edit.task_key));
+    const refusal = def ? taskRefusalSentence(/** @type {Record<string, unknown>} */ (def)) : "Run Task does not start this task.";
+    if (refusal !== "") {
+        toast.error(refusal);
+        return false;
+    }
+    beforeOpen();
+    await openTaskPickerAtFolderStep(false, String(edit.task_key), edit);
+    return true;
+}
+
+/**
+ * Adds the Run Task dialog to a page that has none, such as Settings, where a dry run's Task
+ * Monitor offers Edit Options too.
+ * @returns {Promise<boolean>}  whether the page has the dialog
+ */
+async function ensureTaskPickerModal() {
+    if (document.getElementById("task-picker-modal")) {
+        return true;
+    }
+    let html = "";
+    try {
+        const response = await fetch("/partials/task-picker-modal", {credentials: "same-origin"});
+        html = response.ok ? await response.text() : "";
+    } catch {
+        html = "";
+    }
+    const template = document.createElement("template");
+    template.innerHTML = html.trim();
+    const modal = template.content.querySelector("#task-picker-modal");
+    if (!(modal instanceof HTMLElement) || document.getElementById("task-picker-modal")) {
+        return document.getElementById("task-picker-modal") !== null;
+    }
+    document.body.appendChild(modal);
+    window.htmx?.process(modal);
+    return true;
 }
 
 /**
@@ -442,6 +536,12 @@ function targetCount(unified) {
  * @param {Record<string, unknown>} def
  */
 function targetText(def) {
+    if (_edit && def.targets_table_view === true) {
+        return "the dry run's view";
+    }
+    if (_edit && _edit.targets.length === 0 && _edit.scope !== "") {
+        return _edit.scope.charAt(0).toLowerCase() + _edit.scope.slice(1);
+    }
     if (def.targets_table_view === true) {
         const {files} = tableViewSummary();
         return files === "" ? "this view" : `this view, ${files} files`;
@@ -569,6 +669,10 @@ function renderTargetPreview(def) {
     const files = unified.filter((i) => i.type === "file");
     const folders = unified.filter((i) => i.type === "folder");
     list.hidden = true;
+    if (files.length === 0 && folders.length === 0 && _edit && _edit.scope !== "") {
+        renderFixedTarget(chip, list, _edit.scope);
+        return;
+    }
     if (files.length === 0 && folders.length === 0) {
         chip.innerHTML = "";
         list.innerHTML = "";
@@ -598,6 +702,12 @@ function renderTargetPreview(def) {
  * @param {HTMLElement} list
  */
 function renderViewTarget(chip, list) {
+    if (_edit) {
+        chip.innerHTML = `<i class="${iconClasses("run-target")}" aria-hidden="true"></i><span><strong>The dry run's view</strong></span>`;
+        list.innerHTML = _edit.view_summary === "" ? "" : `<li>${escapeHtml(_edit.view_summary)}</li>`;
+        list.hidden = _edit.view_summary === "";
+        return;
+    }
     const view = tableViewSummary();
     const countHtml = view.files === "" ? "" : `, ${escapeHtml(view.files)} files`;
     chip.innerHTML = `<i class="${iconClasses("run-target")}" aria-hidden="true"></i><span><strong>This view</strong>${countHtml}</span>`;
@@ -654,7 +764,7 @@ function renderNotices(def) {
     if (!notices) {
         return;
     }
-    notices.innerHTML = taskNoticesHtml(def);
+    notices.innerHTML = taskNoticesHtml(def) + (_edit ? _edit.notices.map((notice) => taskNoticeHtml(notice)).join("") : "");
     window.htmx?.process(notices);
     if (def.target_notices === true) {
         void showTargetNotices(notices, String(def.key || ""), targetPreviewRender, taskNoticeIcon(def.notice));
@@ -1000,7 +1110,7 @@ function renderChangeFoldersAffordance() {
         return;
     }
     const task = getTaskDefByKey(String(appState.pickerTaskKey || ""));
-    el.hidden = !(appState.pickerFolderSelection.length > 0
+    el.hidden = _edit !== null || !(appState.pickerFolderSelection.length > 0
         && task !== null && !takesNoTargets(task)
         && (_folderSelectionOwnsScope || hasNoMediaSelection()));
 }
@@ -1494,7 +1604,8 @@ function showTaskPickerConfigure(def, {keepOptions = false} = {}) {
         configPanel.hidden = false;
     }
     if (backBtn) {
-        backBtn.hidden = false;
+        // Edit Options opens one task's options, so there are no tasks to go back to.
+        backBtn.hidden = _edit !== null;
     }
     if (title) {
         title.textContent = String(def.label || def.key);
@@ -1517,6 +1628,15 @@ function showTaskPickerConfigure(def, {keepOptions = false} = {}) {
     // The remembered changes go over the task's current defaults, so an untouched field follows
     // the default.
     const taskDefaults = /** @type {Record<string, unknown>} */ ((typeof def.default_options === "object" && def.default_options !== null) ? def.default_options : {});
+    if (_edit) {
+        // Edit Options fills the form from the dry run's own options, and never from the
+        // remembered ones, and Edit Tracks chooses the presets the dry run used.
+        renderPickerOptionFields(def, {...taskDefaults, ..._edit.options});
+        pickerEditor(def)?.openTab("task");
+        renderSavedSettingsBanner(false, _edit.job_id);
+        void pickerEditor(def)?.loadPresets(null, _edit.preset_ids);
+        return;
+    }
     const savedOptions = loadRememberedPickerOptions(def);
     const hasSavedOptions = Object.keys(savedOptions).length > 0;
     renderPickerOptionFields(def, {...taskDefaults, ...savedOptions});
@@ -1760,12 +1880,19 @@ function refreshLaunchButtons() {
 
 /**
  * The saved-settings indicator, a chip in the preset row. Reset All, in the same row, undoes it.
+ * Edit Options' chip names the dry run the options came from instead.
  *
  * @param {boolean} hasSavedOptions
+ * @param {number} [dryRunId]  the dry run Edit Options filled the form from
  */
-function renderSavedSettingsBanner(hasSavedOptions) {
+function renderSavedSettingsBanner(hasSavedOptions, dryRunId = 0) {
     const banner = document.getElementById("task-picker-saved-banner");
     if (!banner) {
+        return;
+    }
+    if (dryRunId > 0) {
+        banner.hidden = false;
+        banner.innerHTML = `${iconHtml("recent-items")}<span>Filled from dry run #${escapeHtml(String(dryRunId))}</span>`;
         return;
     }
     if (!hasSavedOptions) {
@@ -1842,6 +1969,10 @@ async function launchPickerTaskWithMonitor(monitor) {
  * @param {boolean} [monitor]  whether to open the task monitor modal after the launch
  */
 async function launchBulkTask(taskKey, options, monitor = false) {
+    if (_edit) {
+        await launchEditedRun(_edit, taskKey, options, monitor);
+        return;
+    }
     const def = getTaskDefByKey(taskKey);
     if (def?.targets_table_view === true) {
         await launchViewTask(taskKey, options, monitor);
@@ -1873,27 +2004,12 @@ async function launchBulkTask(taskKey, options, monitor = false) {
         taskKey, selectedFileCount: ids.length, selectedFolderCount: folderPaths.length, selectedFileIdsPreview: ids.slice(0, 10), folderPathsPreview: folderPaths.slice(0, 5), options,
     });
 
-    let response = await requestJson("/tasks/launch", {json: bodyObj});
-    let payload = response.data;
-
-    // A library whose first scan has not finished answers with a notice instead of a job.
-    // Run Anyway posts the same launch again, acknowledged.
-    const notice = response.ok && payload?.ok ? firstScanNotice(payload) : "";
-    if (notice !== "") {
-        const runAnyway = await confirmDialog({
-            title: "First Scan Not Finished",
-            variant: "warning",
-            message: notice,
-            okLabel: "Run Anyway",
-            okVariant: "warning",
-        });
-        if (!runAnyway) {
-            setActionsStatus("");
-            return;
-        }
-        response = await requestJson("/tasks/launch", {json: {...bodyObj, first_scan_acknowledged: true}});
-        payload = response.data;
+    const posted = await postLaunch("/tasks/launch", bodyObj);
+    if (posted === null) {
+        setActionsStatus("");
+        return;
     }
+    const {response, payload} = posted;
 
     if (!response.ok || !payload?.ok) {
         const msg = extractErrorMessage(payload, "Failed to queue task.");
@@ -1923,12 +2039,87 @@ async function launchBulkTask(taskKey, options, monitor = false) {
 }
 
 /**
+ * Posts a launch, and answers a library whose first scan has not finished, which answers with a
+ * notice instead of a job: Run Anyway posts the same launch again, acknowledged.
+ * @param {string} url
+ * @param {Record<string, unknown>} bodyObj
+ * @returns {Promise<{response: Awaited<ReturnType<typeof requestJson>>, payload: any}|null>}  null when
+ *     the person kept the launch back
+ */
+async function postLaunch(url, bodyObj) {
+    let response = await requestJson(url, {json: bodyObj});
+    let payload = response.data;
+    const notice = response.ok && payload?.ok ? firstScanNotice(payload) : "";
+    if (notice !== "") {
+        const runAnyway = await confirmDialog({
+            title: "First Scan Not Finished",
+            variant: "warning",
+            message: notice,
+            okLabel: "Run Anyway",
+            okVariant: "warning",
+        });
+        if (!runAnyway) {
+            return null;
+        }
+        response = await requestJson(url, {json: {...bodyObj, first_scan_acknowledged: true}});
+        payload = response.data;
+    }
+    return {response, payload};
+}
+
+/**
+ * Launches the run Edit Options starts from a dry run, with the options the form holds. The
+ * server takes the dry run's files, folders, scope, and the options the form does not show. Run &
+ * Monitor opens the new run's monitor, and Run goes back to the dry run's.
+ * @param {DryRunEdit} edit
+ * @param {string} taskKey
+ * @param {Record<string, unknown>} options
+ * @param {boolean} monitor  whether to open the new run's monitor
+ */
+async function launchEditedRun(edit, taskKey, options, monitor) {
+    edit.launching = true;
+    recordRecentTask(taskKey);
+    closeTaskPicker();
+    setActionsStatus("Queuing…", "busy");
+    /** @type {Record<string, unknown>} */
+    const sent = {...options};
+    /** @type {Record<string, unknown>} */
+    const bodyObj = {options: sent};
+    if (Array.isArray(sent.preset_ids)) {
+        bodyObj.preset_ids = sent.preset_ids.map(String);
+        delete sent.preset_ids;
+    }
+    const token = csrfToken();
+    if (token !== "") {
+        bodyObj._csrf = token;
+    }
+    const posted = await postLaunch(`/ui/tasks/${encodeURIComponent(String(edit.job_id))}/edit-options`, bodyObj);
+    if (posted === null) {
+        setActionsStatus("");
+        openMonitorOf(edit.job_id);
+        return;
+    }
+    const {response, payload} = posted;
+    if (!response.ok || !payload?.ok) {
+        reportLaunchFailure(extractErrorMessage(payload, "Failed to queue task."));
+        openMonitorOf(edit.job_id);
+        return;
+    }
+    const jobId = Number(payload?.data?.job_id || 0);
+    queueAffectedRowsForTask(taskKey, [], Array.isArray(payload?.data?.target_paths) ? payload.data.target_paths : [], jobId > 0 ? String(jobId) : "");
+    const monitorOpens = monitorOpensFor(monitor, jobId);
+    const stopped = payload?.data?.stopped_dry_run === true ? ` Dry run #${edit.job_id} stopped.` : "";
+    setActionsStatus(monitorOpens && stopped === "" ? "" : `Task queued${jobId > 0 ? " (#" + jobId + ")" : ""}.${stopped}${removalSentence(payload?.data?.removed_tracks)}`, "success", {placement: "stack"});
+    openMonitorOf(monitorOpens ? jobId : edit.job_id);
+}
+
+/**
  * Whether the launch's targets are rows of the Media Table, a selection or a right-clicked row,
  * rather than folders the folder step chose.
  * @returns {boolean}
  */
 function targetsFromTable() {
-    if (_folderSelectionOwnsScope || !isMediaTablePage()) {
+    if (_edit || _folderSelectionOwnsScope || !isMediaTablePage()) {
         return false;
     }
     const override = appState.pickerContextOverride;
@@ -2286,6 +2477,7 @@ export {
     loadRememberedPickerOptions,
     tableLaunchTargets,
     tableMayNarrow,
+    openDryRunOptions,
     openTaskPicker,
     openTaskPickerForFolders,
     recordRecentTask,

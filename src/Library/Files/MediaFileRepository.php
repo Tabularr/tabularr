@@ -186,6 +186,47 @@ class MediaFileRepository
     }
 
     /**
+     * The id of the live file the library holds at each of these paths, keyed by the path in the
+     * spelling given. A path the library holds no live file at, because the file was deleted or
+     * the path names a folder, is left out.
+     *
+     * @param list<string> $paths
+     * @return Result<array<string, int>>
+     */
+    public function findLiveFileIdsByPaths(array $paths): Result
+    {
+        /** @var array<string, list<string>> $givenByNormalized */
+        $givenByNormalized = [];
+        foreach ($paths as $path) {
+            $normalized = PathNormalizer::normalize($path);
+            if ($normalized !== '') {
+                $givenByNormalized[$normalized][] = $path;
+            }
+        }
+
+        $ids = [];
+        foreach (array_chunk(array_keys($givenByNormalized), SettingsRegistry::PATH_SCOPE_CHUNK_MAX_ENTRIES) as $chunk) {
+            $in = SqlBoundValues::of(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_TEXT);
+            $result = $this->sqliteStatementRunner->fetchAll(
+                'SELECT id, file_path FROM media_files WHERE file_path IN (' . $in->sql . ') AND deleted_at IS NULL',
+                $in->bindings,
+                'findLiveFileIdsByPaths',
+                LogCategory::forClass(self::class),
+            );
+            if ($result->isFailure()) {
+                return Result::databaseFailure($result->getMessage());
+            }
+            foreach ($result->getValue() as $row) {
+                foreach ($givenByNormalized[RowCast::string($row['file_path'] ?? null)] ?? [] as $given) {
+                    $ids[$given] = RowCast::int($row['id'] ?? null);
+                }
+            }
+        }
+
+        return Result::successWithArray($ids);
+    }
+
+    /**
      * Whether a live row without a title sits at `$path` with this size and mtime, and no title
      * holds `$titlePath`. It is the fast path of a file without a title, beside
      * {@see hasLiveExactPathSizeMtime()}.
