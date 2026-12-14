@@ -29,6 +29,9 @@ use App\Tasks\Execution\TaskRegistry;
  */
 final class CompressUpdateBackupsLauncher
 {
+    /** What the queued run works on, which its card on the Tasks page shows beside when it starts. */
+    public const string TARGET_SUMMARY = 'Every backup made before an update that is not compressed yet.';
+
     public function __construct(
         private readonly PreUpdateBackupCompression $compression,
         private readonly Config                     $config,
@@ -51,6 +54,7 @@ final class CompressUpdateBackupsLauncher
         $launched = $this->taskHandler->launchDelayed([
             'task_key'       => $this->taskRegistry->keyFor(CompressUpdateBackupsSystemTask::class),
             'trigger_source' => 'auto',
+            'target_summary' => self::TARGET_SUMMARY,
         ], SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS)->log($this->resultHandler, __METHOD__);
         if ($launched->isFailureOrNoOp()) {
             return $launched;

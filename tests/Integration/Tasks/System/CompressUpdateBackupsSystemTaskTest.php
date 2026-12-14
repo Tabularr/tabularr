@@ -221,7 +221,12 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
         self::assertSame([], $this->launches(), 'Compress Backups is off, so nothing is queued.');
 
         $this->compressOn = true;
-        self::assertSame([['task_key' => TaskKeys::of(CompressUpdateBackupsSystemTask::class), 'trigger_source' => 'auto']], $this->launches());
+        self::assertSame([[
+            'task_key'       => TaskKeys::of(CompressUpdateBackupsSystemTask::class),
+            'trigger_source' => 'auto',
+            'target_summary' => CompressUpdateBackupsLauncher::TARGET_SUMMARY,
+        ]], $this->launches(), 'The run names its target, so the task card says what it works on before it starts.');
+        self::assertSame('Every backup made before an update that is not compressed yet.', CompressUpdateBackupsLauncher::TARGET_SUMMARY);
     }
 
     /**
