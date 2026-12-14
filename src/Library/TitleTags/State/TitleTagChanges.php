@@ -32,7 +32,7 @@ use App\Library\Files\MediaWriteTransaction;
  * A change that agrees with the state is no change: turning on a tag that is on keeps its last
  * change. A removal read from a connection loses a conflict when another side turned the tag on
  * after that connection's previous read of the pair, because both changed it between two syncs and
- * the addition wins (the owner's decision 1 C). Its history row names the change it lost to, and
+ * the addition wins (decision 1 C of the redesign). Its history row names the change it lost to, and
  * the comparison then sends the tag back to that connection. An addition read from a connection
  * always applies, and names the removal it overrode when that removal came after the read.
  *

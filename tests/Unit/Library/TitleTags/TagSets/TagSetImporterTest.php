@@ -29,7 +29,7 @@ use App\Library\TitleTags\TitleTagService;
 use App\MediaTable\Presets\UiPresetRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryTitleTagPinStore;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * Importing a tag set adds its groups, tags, and rules, every rule off, and sends nothing. A tag
@@ -68,7 +68,7 @@ final class TagSetImporterTest extends TestCase
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
         $tagRepository = new TitleTagRepository($main, $logger, $factory);
         $transaction = new MediaWriteTransaction($main, $logger, $factory);
-        $stack = new TitleTagStack($main, $logger, $factory, $transaction);
+        $stack = new TitleTagStackFactory($main, $logger, $factory, $transaction);
         $tags = $stack->tagService($tagRepository, new TitleTagAssignmentRepository($main, $logger, $factory, $stack->changes), new UiPresetRepository($main, $logger, new ResultHandler($logger), $factory), new InMemoryTitleTagPinStore());
         $groups = new TagGroupRepository($main, $logger, $factory);
         $rules = new TitleTagRuleRepository($main, $logger, $factory, resultHandler: new ResultHandler($logger));

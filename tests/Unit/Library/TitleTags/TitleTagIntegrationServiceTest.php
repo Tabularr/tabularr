@@ -16,7 +16,7 @@ use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\TitleTagIntegrationService;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\RemoteTagPushFixture;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * Inbound mapping matching, remote tag import and link keys.
@@ -33,7 +33,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
 
     private SqliteConnection $db;
 
-    private TitleTagStack $stack;
+    private TitleTagStackFactory $stack;
     private TitleTagIntegrationService $service;
 
     protected function setUp(): void
@@ -52,7 +52,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
         ))->create();
 
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $this->stack = new TitleTagStack($mainDatabase, $logger, $factory, $transaction);
+        $this->stack = new TitleTagStackFactory($mainDatabase, $logger, $factory, $transaction);
         $this->service = new TitleTagIntegrationService(
             $mainDatabase,
             $logger,
@@ -281,7 +281,7 @@ final class TitleTagIntegrationServiceTest extends TestCase
                 return parent::run($operation);
             }
         };
-        $sync = (new TitleTagStack($mainDatabase, $logger, $factory, $refreshFirst))->reads->readTags(null, null, null, true);
+        $sync = (new TitleTagStackFactory($mainDatabase, $logger, $factory, $refreshFirst))->reads->readTags(null, null, null, true);
 
         self::assertTrue($sync->isSuccess(), $sync->getMessage());
         self::assertSame([0, 0, [10]], [$sync->getValue()['added'], $sync->getValue()['removed'], $this->assignedTitleIds()]);

@@ -31,7 +31,7 @@ use Tests\Support\Logging\SpyLogger;
 use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\StubConnectionRegistry;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * The read side: what a snapshot does to the local copy of a remote tag column.
@@ -630,7 +630,7 @@ SQL));
             new MediaServerTagRepository($this->mainDatabase, $this->factory, $this->logger),
             new MediaWriteTransaction($this->mainDatabase, $this->logger, $this->factory),
             new \Tests\Support\StubMediaServerPause($paused),
-            TitleTagStack::over($this->mainDatabase, $this->logger, $this->factory)->reads,
+            TitleTagStackFactory::over($this->mainDatabase, $this->logger, $this->factory)->reads,
         );
     }
 

@@ -43,7 +43,7 @@ final class TitleAppTagEditFixture
         VersionedCache $cache,
     ): TitleAppTagEditService {
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $stack = new TitleTagStack($mainDatabase, $logger, $factory, $transaction, $gateway, $connections);
+        $stack = new TitleTagStackFactory($mainDatabase, $logger, $factory, $transaction, $gateway, $connections);
         $resultHandler = new ResultHandler($logger);
         $assignments = new TitleTagAssignmentRepository($mainDatabase, $logger, $factory, $stack->changes);
         $tagRepository = new TitleTagRepository($mainDatabase, $logger, $factory);

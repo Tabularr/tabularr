@@ -468,13 +468,13 @@ final class TitleTagSender
             $this->logger->info(sprintf(
                 'The tag %s sent to %s could not be read back, so the next sync confirms it: %s',
                 LogText::name($tag->label),
-                $target->name,
+                LogText::name($target->name),
                 $readBack->getMessage(),
             ), LogCategory::forClass(self::class));
 
             return;
         }
-        /** @var array<string, bool> $holds */
+        /** @var array<array-key, bool> $holds */
         $holds = $readBack->getValue();
         $written = $this->mediaWriteTransaction->run(
             fn(): Result => $this->mirror->writeReadBackLabel($target->connectionId, $tag->key, $holds),

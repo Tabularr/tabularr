@@ -28,7 +28,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * A library added inside a removed library's folder at another title depth relinks every file of
@@ -673,7 +673,7 @@ final class EmptiedTitleHandoverTest extends TestCase
             new TitleHandoverRepository($main, $logger, $factory),
             new TitleFoldRepository($main, $logger, $factory),
             new MediaWriteTransaction($main, $logger, $factory),
-            (new TitleTagStack($main, $logger, $factory, new MediaWriteTransaction($main, $logger, $factory)))->changes,
+            (new TitleTagStackFactory($main, $logger, $factory, new MediaWriteTransaction($main, $logger, $factory)))->changes,
             new OwedHandoverRepository($main, $logger, $factory),
             $logger,
         );

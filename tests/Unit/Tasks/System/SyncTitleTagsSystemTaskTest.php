@@ -50,7 +50,7 @@ use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\TagSyncFixture;
 use Tests\Support\Tasks\TaskKeys;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * The whole cycle in one order: rules, drain, read and sync each connection, pull, compare,
@@ -156,7 +156,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $this->gateway->holdsByItem = ['101' => [], '102' => ['208']];
 
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $stack = new TitleTagStack($mainDatabase, $logger, $factory, $transaction, $this->gateway, StubConnectionRegistry::of([
+        $stack = new TitleTagStackFactory($mainDatabase, $logger, $factory, $transaction, $this->gateway, StubConnectionRegistry::of([
             StubConnectionRegistry::connection('sonarr'),
             new Connection(id: 'sonarr-4k', name: 'Sonarr 4K', type: 'sonarr', enabled: true, address: 'localhost', port: 1, ssl: false, baseUrl: '', apiKey: 'test', webUrl: ''),
         ]));

@@ -62,7 +62,7 @@ use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * A move done as a copy then a delete leaves two titles, and Metadata Matches offers them as one.
@@ -1012,7 +1012,7 @@ final class MovedTitleFoldTest extends TestCase
             new TitleFoldRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory()),
             $this->identity(),
             $this->purger(),
-            (new TitleTagStack($this->mainDatabase(), $logger, new SqliteRunnerFactory(), new MediaWriteTransaction($this->mainDatabase(), $logger, new SqliteRunnerFactory())))->changes,
+            (new TitleTagStackFactory($this->mainDatabase(), $logger, new SqliteRunnerFactory(), new MediaWriteTransaction($this->mainDatabase(), $logger, new SqliteRunnerFactory())))->changes,
             $logger,
         );
     }

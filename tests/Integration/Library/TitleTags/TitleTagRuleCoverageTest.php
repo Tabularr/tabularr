@@ -50,7 +50,7 @@ final class TitleTagRuleCoverageTest extends TestCase
         $this->tags = new TitleTagRepository($this->library, $this->logger, $this->factory);
         $this->repo = new TitleTagRuleRepository($this->library, $this->logger, $this->factory, resultHandler: new \App\Core\Utils\ResultHandler($this->logger), );
         $this->transaction = new MediaWriteTransaction($this->library, $this->logger, $this->factory);
-        $this->changes = \Tests\Support\TitleTagStack::over($this->library, $this->logger, $this->factory)->changes;
+        $this->changes = \Tests\Support\TitleTagStackFactory::over($this->library, $this->logger, $this->factory)->changes;
         $lookups = self::createStub(MediaManagerLookupRepository::class);
         $lookups->method('loadTagMapsByType')->willReturn(Result::successWithArray([]));
         $lookups->method('loadCustomFormatMapsByType')->willReturn(Result::successWithArray([]));

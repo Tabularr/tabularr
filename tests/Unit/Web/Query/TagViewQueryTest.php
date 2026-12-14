@@ -40,7 +40,7 @@ use App\Web\Query\TagViewTagRow;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryTitleTagPinStore;
 use Tests\Support\RemoteTagPushFixture;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /** Runs every tag view against the production schema. */
 final class TagViewQueryTest extends TestCase
@@ -66,7 +66,7 @@ final class TagViewQueryTest extends TestCase
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
 
         $transaction = new MediaWriteTransaction($main, $logger, $factory);
-        $stack = new TitleTagStack($main, $logger, $factory, $transaction);
+        $stack = new TitleTagStackFactory($main, $logger, $factory, $transaction);
         $owedPushes = $stack->sends;
         $tagRepository = new TitleTagRepository($main, $logger, $factory);
         $presets = new UiPresetRepository($main, $logger, new ResultHandler($logger), $factory);

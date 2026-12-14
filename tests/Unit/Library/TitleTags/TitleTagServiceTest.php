@@ -31,7 +31,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\ProvidesDefaultExtensionGroups;
 use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\StubConnectionRegistry;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * Exercises the production schema and repositories together so provenance,
@@ -71,7 +71,7 @@ final class TitleTagServiceTest extends TestCase
         ))->create();
 
         $this->tags = new TitleTagRepository($mainDatabase, $logger, $runnerFactory);
-        $this->assignments = new TitleTagAssignmentRepository($mainDatabase, $logger, $runnerFactory, TitleTagStack::over($mainDatabase, $logger, $runnerFactory)->changes);
+        $this->assignments = new TitleTagAssignmentRepository($mainDatabase, $logger, $runnerFactory, TitleTagStackFactory::over($mainDatabase, $logger, $runnerFactory)->changes);
         $this->presets = new UiPresetRepository(
             $mainDatabase,
             $logger,
@@ -95,7 +95,7 @@ final class TitleTagServiceTest extends TestCase
             new ResultHandler($logger),
         ), $this->webSettings());
         $this->gateway = new RecordingRemoteTagGateway();
-        $this->service = (new TitleTagStack($mainDatabase, $logger, $runnerFactory, $transaction, $this->gateway, StubConnectionRegistry::withTypes('sonarr')))->tagService($this->tags, $this->assignments, $this->presets, $this->pins);
+        $this->service = (new TitleTagStackFactory($mainDatabase, $logger, $runnerFactory, $transaction, $this->gateway, StubConnectionRegistry::withTypes('sonarr')))->tagService($this->tags, $this->assignments, $this->presets, $this->pins);
 
         $this->seedTitle(1, 10, 100, '/media/Movie.mkv');
         $this->seedTitle(2, 20, 200, '/media/Show/S01E01.mkv');

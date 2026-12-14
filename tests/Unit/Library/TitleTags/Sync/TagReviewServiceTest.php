@@ -39,7 +39,7 @@ use App\Tasks\Execution\TaskRegistry;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryTitleTagPinStore;
 use Tests\Support\RemoteTagPushFixture;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /** The review actions use the planner's rows and keep each app instance separate. */
 final class TagReviewServiceTest extends TestCase
@@ -66,7 +66,7 @@ final class TagReviewServiceTest extends TestCase
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
 
         $transaction = new MediaWriteTransaction($main, $logger, $factory);
-        $stack = new TitleTagStack($main, $logger, $factory, $transaction);
+        $stack = new TitleTagStackFactory($main, $logger, $factory, $transaction);
         $owedPushes = $stack->sends;
         $tagRepository = new TitleTagRepository($main, $logger, $factory);
         $presets = new UiPresetRepository($main, $logger, new ResultHandler($logger), $factory);

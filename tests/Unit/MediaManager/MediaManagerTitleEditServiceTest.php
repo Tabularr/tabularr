@@ -351,7 +351,6 @@ final class MediaManagerTitleEditServiceTest extends TestCase
             $kind,
             $key,
             self::NOW,
-            self::NOW,
         )));
     }
 

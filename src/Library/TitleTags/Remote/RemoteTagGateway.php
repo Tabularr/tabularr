@@ -57,7 +57,7 @@ interface RemoteTagGateway extends ConnectionPort
      * does not list is left out, because it is unread rather than untagged.
      *
      * @param list<RemoteTagItem> $items
-     * @return Result<array<string, bool>>
+     * @return Result<array<array-key, bool>>
      */
     public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result;
 

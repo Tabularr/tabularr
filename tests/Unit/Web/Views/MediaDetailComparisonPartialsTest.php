@@ -300,7 +300,7 @@ final class MediaDetailComparisonPartialsTest extends TestCase
             'current' => true, 'linked_tag' => $linked, 'links' => $linked === null ? [] : [$link], 'add_warnings' => [], 'remove_warnings' => [], 'hide' => []];
         $groups = TitleTagGroups::build([$favorite, $uhd], [[
             'connection_id' => 4, 'name' => 'Plex Main', 'type' => 'plex', 'tag_noun' => 'label', 'normalize_names' => false,
-            'current_tags' => [$option('4K', 3), $option('Kids', null)], 'options' => [], 'hidden_tags' => [], 'refused_pushes' => [], 'settings_url' => '', 'note' => '', 'tag_links' => [], 'tag_titles' => [], 'save_sends' => 500,
+            'current_tags' => [$option('4K', 3), $option('Kids', null)], 'options' => [], 'hidden_tags' => [], 'refused_pushes' => [], 'waiting_sends' => [], 'settings_url' => '', 'note' => '', 'tag_links' => [], 'tag_titles' => [], 'save_sends' => 500,
         ]]);
 
         $html = self::render('tags.php', ['groups' => $groups, 'mediaTitleId' => 12]);

@@ -17,7 +17,7 @@ use App\MediaManager\MediaManagerTitleEditors;
 use App\MediaManager\MediaManagerTitleEditService;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * Builds {@see MediaManagerTitleEditService} over a database with the real repositories, the
@@ -36,7 +36,7 @@ final class TitleEditServiceFactory
             new MediaManagerSatelliteRepository($main, $logger, $factory, $cache, new MediaIdentityRepository($main, $logger, $factory), $resultHandler),
             $editors,
             new TitleTagSatelliteMirror($main, $logger, $factory),
-            (new TitleTagStack($main, $logger, $factory, $transaction))->reads,
+            (new TitleTagStackFactory($main, $logger, $factory, $transaction))->reads,
             $transaction,
             $resultHandler,
         );

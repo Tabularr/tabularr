@@ -6,11 +6,12 @@ namespace Tests\Unit\Library\TitleTags\State;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Core\Utils\RowCast;
 use App\Library\TitleTags\State\TitleTagSender;
 use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\StubMediaServerPause;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 use Tests\Support\TitleTagStorageTest;
 
 /**
@@ -140,7 +141,7 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         self::assertSame(
             [[1, 10, null, 0], [1, 11, null, 0], [1, 12, 'waiting', 1], [2, 11, null, 0]],
             array_map(
-                static fn(array $row): array => [(int) $row['mapping_id'], (int) $row['media_title_id'], $row['send_state'], (int) $row['attempts'] > 0 ? 1 : 0],
+                static fn(array $row): array => [RowCast::int($row['mapping_id'] ?? null), RowCast::int($row['media_title_id'] ?? null), $row['send_state'], RowCast::int($row['attempts'] ?? null) > 0 ? 1 : 0],
                 $this->rows('SELECT mapping_id, media_title_id, send_state, attempts FROM tag_mapping_titles ORDER BY mapping_id, media_title_id'),
             ),
         );
@@ -224,7 +225,7 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         self::assertCount(1, $this->gateway->applied);
         $record = $this->rows('SELECT send_state, last_error FROM tag_mapping_titles WHERE id = 1')[0];
         self::assertSame('copy', $record['send_state']);
-        self::assertStringContainsString('"/tv/Show"', (string) $record['last_error']);
+        self::assertStringContainsString('"/tv/Show"', RowCast::string($record['last_error'] ?? null));
     }
 
     /** A connection that cannot be reached fails the send, which spends an attempt and waits. */
@@ -291,7 +292,7 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         self::assertSame(
             [[10, 1, null], [11, 0, 'sent']],
             array_map(
-                static fn(array $row): array => [(int) $row['media_title_id'], (int) $row['confirmed'], $row['send_state']],
+                static fn(array $row): array => [RowCast::int($row['media_title_id'] ?? null), RowCast::int($row['confirmed'] ?? null), $row['send_state']],
                 $this->rows('SELECT media_title_id, confirmed, send_state FROM tag_mapping_titles WHERE mapping_id = 3 ORDER BY media_title_id'),
             ),
         );
@@ -340,9 +341,9 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         self::assertSame([['confirmed' => 1, 'send_state' => null]], $this->rows('SELECT confirmed, send_state FROM tag_mapping_titles WHERE id = 1'));
     }
 
-    private function stackWith(?StubConnectionRegistry $connections = null, ?StubMediaServerPause $pause = null): TitleTagStack
+    private function stackWith(?StubConnectionRegistry $connections = null, ?StubMediaServerPause $pause = null): TitleTagStackFactory
     {
-        return new TitleTagStack($this->main, $this->logger, $this->factory, $this->transaction, $this->gateway, $connections ?? StubConnectionRegistry::withTypes('sonarr'), null, $pause);
+        return new TitleTagStackFactory($this->main, $this->logger, $this->factory, $this->transaction, $this->gateway, $connections ?? StubConnectionRegistry::withTypes('sonarr'), null, $pause);
     }
 
     /** @return list<array{0: string, 1: string, 2: list<int>}> each write's operation, tag, and titles */

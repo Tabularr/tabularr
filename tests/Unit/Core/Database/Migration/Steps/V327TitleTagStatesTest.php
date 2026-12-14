@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 
 /**
- * The step folds the owner rows of each title and tag into one state, gives each link a record of
+ * The step folds the source rows of each title and tag into one state, gives each link a record of
  * every title its satellite holds the tag on, moves each queued send to its link, lists every item
  * unread, and drops the queue, and every title keeps exactly the tags it had. A second run finds
  * the new shape and changes nothing.

@@ -69,7 +69,7 @@ final class TagSyncFixture
         private readonly SqliteRunnerFactory $factory,
         private readonly MediaWriteTransaction $transaction,
         private readonly TagGroupRepository $groupRepository,
-        public readonly TitleTagStack $stack,
+        public readonly TitleTagStackFactory $stack,
         private readonly Config $config,
     ) {}
 
@@ -82,7 +82,7 @@ final class TagSyncFixture
         ?RemoteTagGatewayRegistry $gateways = null,
     ): self {
         (new SqliteConnectionFactory())->configure($mainDatabase->getDb(), $logger);
-        $stack = new TitleTagStack($mainDatabase, $logger, $factory, $transaction);
+        $stack = new TitleTagStackFactory($mainDatabase, $logger, $factory, $transaction);
         $tagRepository = new TitleTagRepository($mainDatabase, $logger, $factory);
         $presets = new UiPresetRepository($mainDatabase, $logger, new ResultHandler($logger), $factory);
         $tags = new TitleTagService(
@@ -197,7 +197,7 @@ final class TagSyncFixture
             new UiPresetRepository($this->mainDatabase, $this->logger, new ResultHandler($this->logger), $this->factory),
             $this->integration,
             new TagSkipRepository($this->mainDatabase, $this->logger, $this->factory),
-            ($gateway === null ? $this->stack : new TitleTagStack($this->mainDatabase, $this->logger, $this->factory, $this->transaction, $gateway))->remoteClear,
+            ($gateway === null ? $this->stack : new TitleTagStackFactory($this->mainDatabase, $this->logger, $this->factory, $this->transaction, $gateway))->remoteClear,
             $this->stack->changes,
             $this->transaction,
         );

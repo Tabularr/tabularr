@@ -33,7 +33,7 @@ use App\Library\TitleTags\TitleTagService;
  * none, so a send is postponed as unavailable in the many tests that are not about sending. The
  * history the changes write lives in the runtime database, which the test database attaches.
  */
-final class TitleTagStack
+final class TitleTagStackFactory
 {
     public readonly TitleTagSends $sends;
     public readonly TitleTagChanges $changes;

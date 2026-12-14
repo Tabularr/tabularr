@@ -732,7 +732,7 @@ final class TitleAppTagEditService
             // Unread, not undone: the next sync confirms it.
             return true;
         }
-        /** @var array<string, bool> $holds */
+        /** @var array<array-key, bool> $holds */
         $holds = $readBack->getValue();
         $written = $this->mediaWriteTransaction->run(
             fn(): Result => $this->mirror->writeReadBackLabel($connection->connectionId, $tag->key, $holds),

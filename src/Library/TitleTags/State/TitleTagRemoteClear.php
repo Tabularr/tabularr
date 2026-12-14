@@ -24,8 +24,8 @@ use App\MediaServer\MediaServerService;
 
 /**
  * Takes a link's tag off every title the connection holds it on, which Unlink and Clear and a
- * tag's delete with its clear do before the link goes. The titles here keep their tags (the
- * owner's decision 4 A).
+ * tag's delete with its clear do before the link goes. The titles here keep their tags
+ * (decision 4 A of the redesign).
  *
  * The removals are sends like any other and wait until a read or an answer confirms them, so the
  * clear sends them at once and says how many did not reach the connection. While it sends, the

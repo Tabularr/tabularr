@@ -20,7 +20,7 @@ use App\Web\Presenters\TitleTagStrip;
 use App\Web\Security\CsrfService;
 use App\Web\Services\TitleModalArt;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins the lane the detail panel renders inline and the tags endpoint's answers. */
@@ -28,7 +28,7 @@ final class TitleTagStripTest extends TestCase
 {
     private SqliteConnection $db;
     private TitleTagStrip $strip;
-    private TitleTagStack $stack;
+    private TitleTagStackFactory $stack;
 
     protected function setUp(): void
     {
@@ -47,7 +47,7 @@ final class TitleTagStripTest extends TestCase
             ['ui.title_tags_in_detail', 'fit'],
             ['ui.title_tags_order_in_detail', 'manual_first'],
         ]);
-        $this->stack = TitleTagStack::over($main, $logger, $factory);
+        $this->stack = TitleTagStackFactory::over($main, $logger, $factory);
         $this->strip = new TitleTagStrip(
             new TitleTagAssignmentRepository($main, $logger, $factory, $this->stack->changes),
             new TitleTagRepository($main, $logger, $factory),
@@ -196,7 +196,7 @@ final class TitleTagStripTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('settingString')->willReturnMap([['ui.title_tags_in_detail', 'fit'], ['ui.title_tags_order_in_detail', 'alphabetical']]);
         $config->method('settingBool')->willReturn(false);
-        $strip = new TitleTagStrip(new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStack::over($main, $logger, $factory)->changes), new TitleTagRepository($main, $logger, $factory), self::createStub(CsrfService::class), $config, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory), self::createStub(TitleModalArt::class), new \App\Web\Presenters\TitleTagChangeText(new \App\Core\Utils\DateFormatter()), new \App\Web\Query\TitleTagHistoryQuery($main, $logger, $factory));
+        $strip = new TitleTagStrip(new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStackFactory::over($main, $logger, $factory)->changes), new TitleTagRepository($main, $logger, $factory), self::createStub(CsrfService::class), $config, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory), self::createStub(TitleModalArt::class), new \App\Web\Presenters\TitleTagChangeText(new \App\Core\Utils\DateFormatter()), new \App\Web\Query\TitleTagHistoryQuery($main, $logger, $factory));
         $html = $strip->laneHtml(7, false);
         self::assertMatchesRegularExpression('/title-tag-chip-label"><bdi>Anime.*title-tag-chip-label"><bdi>Zulu/s', $html);
         self::assertStringNotContainsString('title-tag-lane--sm', $html);

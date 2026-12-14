@@ -62,7 +62,7 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
      * the item's tags after it, as a Servarr editor does. Null answers only what
      * {@see $reportTagsByTitle} names.
      *
-     * @var array<string, list<string>>|null
+     * @var array<array-key, list<string>>|null
      */
     public ?array $holdsByItem = null;
 
@@ -75,7 +75,7 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
     /**
      * What a read-back answers, by remote item id, and null for a read-back that fails.
      *
-     * @var array<string, bool>|null
+     * @var array<array-key, bool>|null
      */
     public ?array $readBackHolds = [];
 
@@ -275,7 +275,7 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
 
     /**
      * @param list<\App\Library\TitleTags\Remote\RemoteTagItem> $items
-     * @return Result<array<string, bool>>
+     * @return Result<array<array-key, bool>>
      */
     #[Override]
     public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result

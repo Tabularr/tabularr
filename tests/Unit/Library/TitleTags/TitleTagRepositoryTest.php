@@ -11,7 +11,7 @@ use Tests\Support\TitleTagStorageTest;
 /** Pins database refusals from every catalog and dependency write. */
 final class TitleTagRepositoryTest extends TitleTagStorageTest
 {
-    /** @return iterable<string, array{'create'|'update'|'visibility'|'appearance'|'archive'|'archiveMany'|'remoteArchive'|'delete'|'ruleOutput'|'assignments'|'merge', string, string}> */
+    /** @return iterable<string, array{'create'|'update'|'visibility'|'appearance'|'archive'|'archiveMany'|'remoteArchive'|'delete'|'ruleOutput'|'assignments'|'merge'|'forgetTag'|'clearSends', string, string}> */
     public static function refusedWrites(): iterable
     {
         yield 'create' => ['create', 'tags', 'INSERT'];

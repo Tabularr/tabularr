@@ -241,6 +241,6 @@ final class TitleTagMappingExclusionServiceTest extends TitleTagStorageTest
     {
         $row = $this->rows("SELECT confirmed FROM tag_mapping_titles WHERE mapping_id = {$mappingId} AND media_title_id = {$titleId}")[0] ?? null;
 
-        return $row === null || $row['confirmed'] === null ? null : (int) $row['confirmed'];
+        return $row === null ? null : \App\Core\Utils\RowCast::nullableInt($row['confirmed'] ?? null);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\TitleTags\State;
 
+use App\Core\Utils\RowCast;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\TitleTagStateDatabaseTest;
 
@@ -216,15 +217,15 @@ final class TitleTagSyncPropertyTest extends TitleTagStateDatabaseTest
             JOIN tag_mappings m ON m.id = r.mapping_id WHERE r.send_state = 'waiting' AND m.connection_id = {$connection}");
         foreach ($waiting as $send) {
             if (mt_rand(1, 100) <= $lossPercent) {
-                $this->exec("UPDATE tag_mapping_titles SET send_state = 'sent', attempts = attempts + 1 WHERE id = " . (int) $send['id']);
+                $this->exec("UPDATE tag_mapping_titles SET send_state = 'sent', attempts = attempts + 1 WHERE id = " . RowCast::int($send['id'] ?? null));
                 continue;
             }
-            $title = (int) $send['media_title_id'];
-            $tagId = (int) $send['tag_id'];
+            $title = RowCast::int($send['media_title_id'] ?? null);
+            $tagId = RowCast::int($send['tag_id'] ?? null);
             $held = $this->itemsOf($connection, $title)[0][1];
             $tags = $send['send_operation'] === 'add' ? array_values(array_unique([...$held, $tagId])) : array_values(array_diff($held, [$tagId]));
             $this->holds($connection, $title, $tags, $this->items[$connection][$title]);
-            $this->exec("UPDATE tag_mapping_titles SET send_state = 'sent', attempts = attempts + 1 WHERE id = " . (int) $send['id']);
+            $this->exec("UPDATE tag_mapping_titles SET send_state = 'sent', attempts = attempts + 1 WHERE id = " . RowCast::int($send['id'] ?? null));
         }
     }
 }

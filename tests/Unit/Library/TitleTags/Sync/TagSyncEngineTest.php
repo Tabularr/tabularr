@@ -45,7 +45,7 @@ use App\Tasks\Execution\TaskRegistry;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryTitleTagPinStore;
 use Tests\Support\RemoteTagPushFixture;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * The sync engine on the production schema: the preview and the apply agree row by row, and
@@ -81,7 +81,7 @@ final class TagSyncEngineTest extends TestCase
         (new CurrentSchema($mainDatabase, new SchemaDdlOperations($mainDatabase, $logger)))->create();
 
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $stack = new TitleTagStack($mainDatabase, $logger, $factory, $transaction);
+        $stack = new TitleTagStackFactory($mainDatabase, $logger, $factory, $transaction);
         $owedPushes = $stack->sends;
         $tagRepository = new TitleTagRepository($mainDatabase, $logger, $factory);
         $presets = new UiPresetRepository($mainDatabase, $logger, new ResultHandler($logger), $factory);

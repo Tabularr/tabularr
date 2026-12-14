@@ -62,7 +62,7 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
      * The write reads each item back, and the answer carries its tags, which confirms it. No read-back is needed.
      *
      * @param list<RemoteTagItem> $items
-     * @return Result<array<string, bool>>
+     * @return Result<array<array-key, bool>>
      */
     #[Override]
     public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result

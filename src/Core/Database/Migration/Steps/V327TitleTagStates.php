@@ -19,9 +19,9 @@ use App\Core\Utils\CountFormatter;
  * send it owes, and the owners and the queue of sends go. See docs/TITLE_TAG_SYNC.md "A tag's
  * state".
  *
- * `media_title_tags` held one row for each title, tag, and owner: a person (`manual`), an Auto
- * Tagging rule (`rule`), or a link (`integration`), and a title carried a tag while any owner
- * held it. The step folds those rows into one row for each title and tag, with the owner that
+ * `media_title_tags` held one row for each title, tag, and source: a person (`manual`), an Auto
+ * Tagging rule (`rule`), or a link (`integration`), and a title carried a tag while any source
+ * held it. The step folds those rows into one row for each title and tag, with the source that
  * stands for the change: a person when a manual row exists, else the rule of the oldest rule row,
  * else the connection of the oldest link row, and the oldest row's time as the time of the
  * change. So every title keeps exactly the tags it had, and no row a person made is lost.
@@ -139,7 +139,7 @@ final class V327TitleTagStates implements MigrationStep
         $steps = [
             'ALTER TABLE media_title_tags RENAME TO media_title_tag_owners',
             CurrentSchema::MEDIA_TITLE_TAGS_DDL,
-            // One row for each title and tag. The owner that stands for the change is a person's
+            // One row for each title and tag. The source that stands for the change is a person's
             // row first, then the oldest rule row, then the oldest link row, and its time is the
             // oldest row's of the title and tag.
             "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, via_connection_id, changed_at)

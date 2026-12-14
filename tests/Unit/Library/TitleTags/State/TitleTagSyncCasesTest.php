@@ -12,7 +12,7 @@ use Tests\Support\TitleTagStateDatabaseTest;
 /**
  * The cases of the title tag sync redesign, section 5, at the level of the state, the link
  * records, and the sends: each test says what a person does, and what Tabularr and every
- * connection hold after the syncs that follow. The owner's decisions of 2026-12-14 each have a
+ * connection hold after the syncs that follow. The redesign's decisions of 2026-12-14 each have a
  * test named after them that fails without the rule.
  */
 final class TitleTagSyncCasesTest extends TitleTagStateDatabaseTest
@@ -215,7 +215,7 @@ final class TitleTagSyncCasesTest extends TitleTagStateDatabaseTest
         $this->read(self::PLEX);
 
         self::assertSame([1], $this->on(10), 'a removal read from Plex lost to the later addition here');
-        self::assertSame(1, (int) $this->rows("SELECT COUNT(*) AS n FROM runtime.title_tag_changes WHERE media_title_id = 10 AND change_kind = 'removed' AND conflict_with IS NOT NULL")[0]['n']);
+        self::assertSame([['n' => 1]], $this->rows("SELECT COUNT(*) AS n FROM runtime.title_tag_changes WHERE media_title_id = 10 AND change_kind = 'removed' AND conflict_with IS NOT NULL"));
         self::assertSame(['add', 'waiting'], $this->owed(self::PLEX, 10, 1), 'Plex is sent the tag back');
     }
 
@@ -365,6 +365,6 @@ final class TitleTagSyncCasesTest extends TitleTagStateDatabaseTest
         $row = $this->rows('SELECT source_kind, source_key, via_connection_id FROM title_tag_removals WHERE media_title_id = 10')[0];
 
         self::assertSame(['person', '3', self::PLEX], [$row['source_kind'], $row['source_key'], $row['via_connection_id']]);
-        self::assertSame(2, (int) $this->rows("SELECT COUNT(*) AS n FROM runtime.title_tag_changes WHERE media_title_id = 10")[0]['n']);
+        self::assertSame([['n' => 2]], $this->rows("SELECT COUNT(*) AS n FROM runtime.title_tag_changes WHERE media_title_id = 10"));
     }
 }

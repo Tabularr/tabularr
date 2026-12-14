@@ -717,6 +717,7 @@ final class TitleTagPartialsTest extends TestCase
      * @param list<EffectiveTitleTag> $effective
      * @param list<int> $mappingIds
      * @param list<array<string, mixed>> $connections
+     * @param array<int, string> $tagTooltips
      */
     private function renderLane(
         array $effective,

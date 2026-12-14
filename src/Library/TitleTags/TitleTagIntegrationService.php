@@ -592,7 +592,7 @@ final class TitleTagIntegrationService
 
     /**
      * Removes a link and what it confirmed and owes. The titles keep their tags, because a tag is
-     * one state with no owners (the owner's decision 4 A).
+     * one state with no sources to count (decision 4 A of the redesign).
      *
      * @return Result<int>
      */

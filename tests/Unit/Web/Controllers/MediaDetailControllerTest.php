@@ -331,7 +331,7 @@ final class MediaDetailControllerTest extends TestCase
         $main->method('getDatabasePath')->willReturn(':memory:');
         $factory = new \App\Core\Database\SqliteRunnerFactory();
         return new \App\Web\Presenters\TitleTagStrip(
-            new \App\Library\TitleTags\TitleTagAssignmentRepository($main, $this->logger, $factory, \Tests\Support\TitleTagStack::over($main, $this->logger, $factory)->changes),
+            new \App\Library\TitleTags\TitleTagAssignmentRepository($main, $this->logger, $factory, \Tests\Support\TitleTagStackFactory::over($main, $this->logger, $factory)->changes),
             new \App\Library\TitleTags\TitleTagRepository($main, $this->logger, $factory),
             self::createStub(\App\Web\Security\CsrfService::class),
             self::createStub(\App\Config\Config::class),

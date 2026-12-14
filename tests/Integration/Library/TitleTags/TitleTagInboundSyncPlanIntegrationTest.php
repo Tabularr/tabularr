@@ -16,7 +16,7 @@ use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\TitleTagIntegrationService;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * Runs a read of each link, full and scoped, and the comparison that owes sends, through a real
@@ -40,7 +40,7 @@ final class TitleTagInboundSyncPlanIntegrationTest extends TestCase
     private string $databasePath;
     private SqliteConnection $db;
 
-    private TitleTagStack $stack;
+    private TitleTagStackFactory $stack;
     private TitleTagIntegrationService $service;
 
     protected function setUp(): void
@@ -58,7 +58,7 @@ final class TitleTagInboundSyncPlanIntegrationTest extends TestCase
 
         $factory = new SqliteRunnerFactory();
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $this->stack = new TitleTagStack($mainDatabase, $logger, $factory, $transaction);
+        $this->stack = new TitleTagStackFactory($mainDatabase, $logger, $factory, $transaction);
         $this->service = new TitleTagIntegrationService(
             $mainDatabase,
             $logger,

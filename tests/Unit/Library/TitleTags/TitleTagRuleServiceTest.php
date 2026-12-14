@@ -46,7 +46,7 @@ use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\TitleTagConfigurationTransferFixture;
 use Tests\Support\TitleTagPolicyFixture;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /** End-to-end rule persistence, matching, provenance, safety, and cycle coverage. */
 final class TitleTagRuleServiceTest extends TestCase
@@ -56,7 +56,7 @@ final class TitleTagRuleServiceTest extends TestCase
     private SqliteConnection $db;
     private TitleTagSends $owedPushes;
 
-    private TitleTagStack $stack;
+    private TitleTagStackFactory $stack;
 
 
     private TitleTagService $tags;
@@ -92,7 +92,7 @@ final class TitleTagRuleServiceTest extends TestCase
             $factory,
         );
         $this->transaction = $transaction;
-        $this->stack = new TitleTagStack($mainDatabase, $logger, $factory, $transaction);
+        $this->stack = new TitleTagStackFactory($mainDatabase, $logger, $factory, $transaction);
         $assignmentRepository = new TitleTagAssignmentRepository($mainDatabase, $logger, $factory, $this->stack->changes);
         $presets = new UiPresetRepository(
             $mainDatabase,

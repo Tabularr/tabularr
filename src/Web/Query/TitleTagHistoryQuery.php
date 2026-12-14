@@ -15,7 +15,7 @@ use App\Core\Models\Result;
 
 /**
  * The tag changes of one title, newest first, which the History section of Edit Title Tags lists
- * (the owner's decision 2 A). `runtime.title_tag_changes` keeps them, with the rule's and the
+ * (decision 2 A of the redesign). `runtime.title_tag_changes` keeps them, with the rule's and the
  * connections' names read from the main database as they are now.
  */
 final class TitleTagHistoryQuery

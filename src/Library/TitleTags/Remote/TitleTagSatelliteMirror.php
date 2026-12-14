@@ -130,7 +130,8 @@ final class TitleTagSatelliteMirror
      * added to the items that hold it and taken off those that do not, and nothing else of an item
      * changes, because a read-back answers that one label.
      *
-     * @param array<string, bool> $holds remote item id to whether it holds the label
+     * @param array<array-key, bool> $holds remote item id to whether it holds the label, the id an
+     *                                       integer key when it is digits alone, as PHP keeps it
      * @return Result<int> rows changed
      */
     public function writeReadBackLabel(int $connectionId, string $label, array $holds): Result

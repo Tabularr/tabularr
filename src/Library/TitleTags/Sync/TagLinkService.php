@@ -361,7 +361,7 @@ final class TagLinkService
         if (RowCast::string($current->getValue()['direction'] ?? null) === $direction) {
             return Result::successWithInt(0, 'Link direction unchanged.', LogLevel::Debug);
         }
-        // A link that pulls only sends nothing, so its sends go (the owner's decision 5 A).
+        // A link that pulls only sends nothing, so its sends go (decision 5 A of the redesign).
         if ($direction === 'inbound') {
             $dropped = $this->sends->clearForMapping($mappingId);
             if ($dropped->isFailure()) {

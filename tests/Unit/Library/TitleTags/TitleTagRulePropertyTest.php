@@ -33,7 +33,7 @@ use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\InMemoryTitleTagPinStore;
 use Tests\Support\ProvidesDefaultExtensionGroups;
 use Tests\Support\StubConnectionRegistry;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * Holds every Auto Tagging rule to a slow and simple answer over random small libraries.
@@ -76,7 +76,7 @@ final class TitleTagRulePropertyTest extends TestCase
 
         $tagRepository = new TitleTagRepository($mainDatabase, $logger, $factory);
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $stack = new TitleTagStack($mainDatabase, $logger, $factory, $transaction);
+        $stack = new TitleTagStackFactory($mainDatabase, $logger, $factory, $transaction);
         $this->tags = $stack->tagService($tagRepository, new TitleTagAssignmentRepository($mainDatabase, $logger, $factory, $stack->changes), new UiPresetRepository($mainDatabase, $logger, new ResultHandler($logger), $factory), new InMemoryTitleTagPinStore());
         $lookups = self::createStub(MediaManagerLookupRepository::class);
         $lookups->method('loadTagMapsByType')->willReturn(Result::successWithArray([]));

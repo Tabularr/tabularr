@@ -15,6 +15,7 @@ use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Identity\MediaTitleMovePairRepository;
 use App\Library\TitleTags\State\TitleTagChange;
 use App\Library\TitleTags\State\TitleTagChanges;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\State\TitleTagSendStatus;
 use App\Library\TitleTags\State\TitleTagSource;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckStore;
@@ -450,7 +451,9 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         [$ran, $texts] = $db->recordingStatements(fn(): bool => $this->service(TitleTagChanges::class)->apply($change)->isSuccess());
         self::assertTrue($ran, $db->lastErrorMsg());
         // The statements read a temporary table the change drops when it ends, so it is made again to plan them.
-        foreach ((new \ReflectionClassConstant(TitleTagChanges::class, 'SETUP'))->getValue() as $setup) {
+        $setups = (new \ReflectionClassConstant(TitleTagChanges::class, 'SETUP'))->getValue();
+        self::assertIsArray($setups);
+        foreach ($setups as $setup) {
             self::assertIsString($setup);
             self::assertTrue($db->exec($setup), $db->lastErrorMsg());
         }
@@ -467,6 +470,30 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
             $plan = $this->naming($plans, $table);
             self::assertDoesNotMatchRegularExpression('/SCAN (t|r|h|' . $table . ')\b(?! USING)/', $plan, $table);
         }
+    }
+
+    /**
+     * TITLE-TAG-SYNC-REDESIGN 3: the sender claims the sends that are due through the index of the
+     * send state, deleting a tag takes its removals by the tag's index, and a purge forgets a title's
+     * connection items by the title's index, so none of them reads a whole table.
+     */
+    public function testTheTagStateWritesSeekTheirIndexes(): void
+    {
+        $db = $this->appDb();
+        [$ran, $texts] = $db->recordingStatements(fn(): bool => $this->service(TitleTagSends::class)->claimReady(10)->isSuccess()
+            && $this->service(TitleTagChanges::class)->forgetTag(3)->isSuccess()
+            && $this->service(TitleTagChanges::class)->forgetTitles([7])->isSuccess());
+        self::assertTrue($ran, $db->lastErrorMsg());
+        $plans = [];
+        foreach ($texts as $sql) {
+            if (!str_starts_with(ltrim($sql), 'EXPLAIN') && preg_match('/^\s*(SELECT|DELETE|UPDATE|WITH)\b/i', $sql) === 1) {
+                $plans[$sql] = $this->explainWrite($db, $sql);
+            }
+        }
+
+        self::assertStringContainsString('idx_tag_mapping_titles_send', $this->naming($plans, 'tag_mapping_titles'));
+        self::assertStringContainsString('idx_title_tag_removals_tag', $this->naming($plans, 'title_tag_removals'));
+        self::assertStringContainsString('idx_tag_connection_items_title', $this->naming($plans, 'tag_connection_items'));
     }
 
     private function planOf(BuiltQuery $query): string

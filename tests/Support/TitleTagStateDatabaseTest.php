@@ -12,6 +12,8 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\State\TitleTagChange;
 use App\Library\TitleTags\State\TitleTagChanges;
@@ -81,7 +83,11 @@ abstract class TitleTagStateDatabaseTest extends TestCase
         $this->db->close();
     }
 
-    /** A tag here, linked to every connection named with the direction given. */
+    /**
+     * A tag here, linked to every connection named with the direction given.
+     *
+     * @param list<int> $connections
+     */
     protected function tag(int $tagId, array $connections = [self::PLEX, self::JELLYFIN, self::EMBY], string $direction = 'bidirectional'): void
     {
         $this->exec("INSERT OR IGNORE INTO tags (id, tag_key, label, label_normalized, created_at, updated_at)
@@ -140,14 +146,22 @@ abstract class TitleTagStateDatabaseTest extends TestCase
             VALUES ({$titleId}, {$connectionId}, '{$type}', '{$remoteId}', {$artistSql}, '{$tags}', '2026-01-01', '2026-01-01')");
     }
 
-    /** Writes a Lidarr artist's tags on every album row of the artist, as a Lidarr read does. @param list<int> $tagIds */
+    /**
+     * Writes a Lidarr artist's tags on every album row of the artist, as a Lidarr read does.
+     *
+     * @param list<int> $tagIds
+     */
     protected function artistHolds(string $artist, array $tagIds): void
     {
         $tags = json_encode(array_values($tagIds));
         $this->exec("UPDATE mediamanager_titles SET tags_json = '{$tags}' WHERE connection_id = " . self::LIDARR . " AND artist_remote_id = '{$artist}'");
     }
 
-    /** Records a fresh read of one connection's titles named, or of every title. @param list<int>|null $titleIds */
+    /**
+     * Records a fresh read of one connection's titles named, or of every title.
+     *
+     * @param list<int>|null $titleIds
+     */
     protected function read(int $connectionId, ?array $titleIds = null, bool $fresh = true): void
     {
         self::assertSucceeded($this->reads->record($connectionId, $titleIds, $fresh));
@@ -163,18 +177,26 @@ abstract class TitleTagStateDatabaseTest extends TestCase
         self::assertSucceeded($this->changes->apply([TitleTagChange::remove($titleId, $tagId, TitleTagSource::person(1))]));
     }
 
-    /** The tags on for a title. @return list<int> */
+    /**
+     * The tags on for a title.
+     *
+     * @return list<int>
+     */
     protected function on(int $titleId): array
     {
-        return array_map('intval', array_column($this->rows("SELECT tag_id FROM media_title_tags WHERE media_title_id = {$titleId} ORDER BY tag_id"), 'tag_id'));
+        return array_values(array_map(RowCast::int(...), array_column($this->rows("SELECT tag_id FROM media_title_tags WHERE media_title_id = {$titleId} ORDER BY tag_id"), 'tag_id')));
     }
 
-    /** The send a link owes a title, as `add`, `remove`, or null, with its state. @return array{0: ?string, 1: ?string} */
+    /**
+     * The send a link owes a title, as `add`, `remove`, or null, with its state.
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
     protected function owed(int $connectionId, int $titleId, int $tagId): array
     {
         $row = $this->rows('SELECT send_operation, send_state FROM tag_mapping_titles WHERE mapping_id = ' . ($connectionId * 100 + $tagId) . " AND media_title_id = {$titleId}")[0] ?? [];
 
-        return [$row['send_operation'] ?? null, $row['send_state'] ?? null];
+        return [RowCast::nullableString($row['send_operation'] ?? null), RowCast::nullableString($row['send_state'] ?? null)];
     }
 
     /** What a link last confirmed on a title: 1, 0, or null with no row. */
@@ -182,7 +204,7 @@ abstract class TitleTagStateDatabaseTest extends TestCase
     {
         $row = $this->rows('SELECT confirmed FROM tag_mapping_titles WHERE mapping_id = ' . ($connectionId * 100 + $tagId) . " AND media_title_id = {$titleId}")[0] ?? null;
 
-        return $row === null || $row['confirmed'] === null ? null : (int) $row['confirmed'];
+        return $row === null ? null : RowCast::nullableInt($row['confirmed'] ?? null);
     }
 
     /**
@@ -195,9 +217,9 @@ abstract class TitleTagStateDatabaseTest extends TestCase
             FROM tag_mapping_titles r JOIN tag_mappings m ON m.id = r.mapping_id
             WHERE r.send_state = 'waiting'" . ($connectionId === null ? '' : ' AND m.connection_id = ' . $connectionId));
         foreach ($rows as $row) {
-            $connection = (int) $row['connection_id'];
-            $titleId = (int) $row['media_title_id'];
-            $tagId = (int) $row['tag_id'];
+            $connection = RowCast::int($row['connection_id'] ?? null);
+            $titleId = RowCast::int($row['media_title_id'] ?? null);
+            $tagId = RowCast::int($row['tag_id'] ?? null);
             foreach ($this->itemsOf($connection, $titleId) as [$remoteId, $tags, $artist]) {
                 $tags = $row['send_operation'] === 'add' ? array_values(array_unique([...$tags, $tagId])) : array_values(array_diff($tags, [$tagId]));
                 if ($connection === self::LIDARR && $artist !== null) {
@@ -217,14 +239,18 @@ abstract class TitleTagStateDatabaseTest extends TestCase
         $out = [];
         if ($this->isServer($connectionId)) {
             foreach ($this->rows("SELECT remote_id, labels_json FROM mediaserver_titles WHERE connection_id = {$connectionId} AND media_title_id = {$titleId}") as $row) {
-                $labels = json_decode((string) $row['labels_json'], true) ?: [];
-                $out[] = [(string) $row['remote_id'], array_map(static fn(string $label): int => (int) substr($label, 4), $labels), null];
+                $labels = Json::decodeArrayOrEmpty(RowCast::string($row['labels_json'] ?? null));
+                $out[] = [RowCast::string($row['remote_id'] ?? null), array_values(array_map(static fn(mixed $label): int => (int) substr(RowCast::string($label), 4), $labels)), null];
             }
 
             return $out;
         }
         foreach ($this->rows("SELECT remote_id, artist_remote_id, tags_json FROM mediamanager_titles WHERE connection_id = {$connectionId} AND media_title_id = {$titleId}") as $row) {
-            $out[] = [(string) $row['remote_id'], array_map('intval', json_decode((string) $row['tags_json'], true) ?: []), $row['artist_remote_id'] === null ? null : (string) $row['artist_remote_id']];
+            $out[] = [
+                RowCast::string($row['remote_id'] ?? null),
+                array_values(array_map(RowCast::int(...), Json::decodeArrayOrEmpty(RowCast::string($row['tags_json'] ?? null)))),
+                RowCast::nullableString($row['artist_remote_id'] ?? null),
+            ];
         }
 
         return $out;

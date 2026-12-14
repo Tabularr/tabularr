@@ -88,7 +88,7 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
      * Sonarr, Radarr, and Lidarr answer an edit with each item’s tags, which confirms it. No read-back is needed.
      *
      * @param list<RemoteTagItem> $items
-     * @return Result<array<string, bool>>
+     * @return Result<array<array-key, bool>>
      */
     #[Override]
     public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result

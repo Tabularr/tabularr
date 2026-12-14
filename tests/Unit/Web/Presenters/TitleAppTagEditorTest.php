@@ -22,7 +22,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\TitleAppTagEditorFactory;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * Pins the editor payload, title-specific warnings and saved result lines against real SQLite.
@@ -48,7 +48,7 @@ final class TitleAppTagEditorTest extends TestCase
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
         $factory = new SqliteRunnerFactory();
         $this->editor = TitleAppTagEditorFactory::create($main, $logger, $factory);
-        $this->assignments = new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStack::over($main, $logger, $factory)->changes);
+        $this->assignments = new TitleTagAssignmentRepository($main, $logger, $factory, TitleTagStackFactory::over($main, $logger, $factory)->changes);
         $this->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
             VALUES (7, 'Show', 'show', '/show', 'series', '', ''), (8, 'Other', 'other', '/other', 'series', '', '')");
         $this->exec("INSERT INTO tags (id, tag_key, label, label_normalized, color, icon, created_at, updated_at)

@@ -131,7 +131,7 @@ final class TitleTagGroupsTest extends TestCase
     private static function section(int $id, string $name, string $type, array $current): array
     {
         return ['connection_id' => $id, 'name' => $name, 'type' => $type, 'tag_noun' => 'tag', 'normalize_names' => false,
-            'current_tags' => $current, 'options' => [], 'hidden_tags' => [], 'refused_pushes' => [], 'settings_url' => '', 'note' => '', 'tag_links' => [], 'tag_titles' => [], 'save_sends' => 500];
+            'current_tags' => $current, 'options' => [], 'hidden_tags' => [], 'refused_pushes' => [], 'waiting_sends' => [], 'settings_url' => '', 'note' => '', 'tag_links' => [], 'tag_titles' => [], 'save_sends' => 500];
     }
 
     /** @return EditorOption */

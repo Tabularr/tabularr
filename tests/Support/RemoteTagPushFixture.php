@@ -22,7 +22,7 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
  * Builds the {@see TitleTagSender} and the registry of gateways over a test database.
  *
  * {@see TitleTagSender} is final, so a test that only needs one to satisfy a constructor builds
- * a real one through {@see TitleTagStack}. The default gateway records rather than sends and the
+ * a real one through {@see TitleTagStackFactory}. The default gateway records rather than sends and the
  * default registry of connections serves none, which postpones every send in the many tests that
  * are not about sending.
  */
@@ -56,8 +56,8 @@ final class RemoteTagPushFixture
         MediaWriteTransaction $transaction,
         ?RecordingRemoteTagGateway $gateway = null,
         ?StubConnectionRegistry $connections = null,
-    ): TitleTagStack {
-        return new TitleTagStack($mainDatabase, $logger, $runnerFactory, $transaction, $gateway, $connections);
+    ): TitleTagStackFactory {
+        return new TitleTagStackFactory($mainDatabase, $logger, $runnerFactory, $transaction, $gateway, $connections);
     }
 
     /** The catalog writer a push drainer records the name an app answered through. */

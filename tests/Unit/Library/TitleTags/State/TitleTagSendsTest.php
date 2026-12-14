@@ -6,6 +6,7 @@ namespace Tests\Unit\Library\TitleTags\State;
 
 use App\Config\SettingsRegistry;
 use App\Core\Models\ResultSubtype;
+use App\Core\Utils\RowCast;
 use App\Library\TitleTags\Remote\RemoteTagOperation;
 use App\Library\TitleTags\State\TitleTagSends;
 use Tests\Support\TitleTagStorageTest;
@@ -202,7 +203,7 @@ final class TitleTagSendsTest extends TitleTagStorageTest
     {
         $result = $this->sends->settle('tag_mapping_titles', '2026-01-01 00:00:00');
 
-        self::assertSame(ResultSubtype::InvalidArgumentFailure, $result->getSubtype());
+        self::assertSame([true, ResultSubtype::InvalidArgumentFailure], [$result->isFailure(), $result->getSubtype()]);
     }
 
     /** A refused write answers a database failure. */
@@ -220,13 +221,15 @@ final class TitleTagSendsTest extends TitleTagStorageTest
     private function pairs(): array
     {
         return array_map(
-            static fn(array $row): array => [(int) $row['mapping_id'], (int) $row['media_title_id']],
+            static fn(array $row): array => [RowCast::int($row['mapping_id'] ?? null), RowCast::int($row['media_title_id'] ?? null)],
             $this->rows('SELECT mapping_id, media_title_id FROM tag_mapping_titles ORDER BY mapping_id, media_title_id'),
         );
     }
 
     private function scalarText(string $sql): string
     {
-        return (string) ($this->rows($sql)[0][array_key_first($this->rows($sql)[0])] ?? '');
+        $row = $this->rows($sql)[0] ?? [];
+
+        return RowCast::string(reset($row));
     }
 }

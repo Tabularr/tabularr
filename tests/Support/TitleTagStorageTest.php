@@ -24,7 +24,7 @@ abstract class TitleTagStorageTest extends TestCase
     protected SqliteRunnerFactory $factory;
     protected MediaWriteTransaction $transaction;
     protected TagSyncFixture $fixture;
-    protected TitleTagStack $stack;
+    protected TitleTagStackFactory $stack;
 
     protected function setUp(): void
     {

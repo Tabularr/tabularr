@@ -13,7 +13,7 @@ use App\MediaTable\Presets\UiPresetRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\StubConnectionRegistry;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 use Tests\Support\TitleTagStorageTest;
 
 /** Pins queued-tag deletion and rollback at each write boundary. */
@@ -94,7 +94,7 @@ final class TitleTagDeleteStorageTest extends TitleTagStorageTest
         $gateway = new RecordingRemoteTagGateway();
         // Sonarr answers each series with no tags left, which confirms the removals.
         $gateway->reportTagsByTitle = [10 => [], 11 => [], 12 => []];
-        $stack = new TitleTagStack($this->main, $this->logger, $this->factory, $this->transaction, $gateway, StubConnectionRegistry::withTypes('sonarr'));
+        $stack = new TitleTagStackFactory($this->main, $this->logger, $this->factory, $this->transaction, $gateway, StubConnectionRegistry::withTypes('sonarr'));
         $service = $this->deleter($stack);
 
         self::assertSame(1, self::assertSucceeded($service->delete(1, [1])));
@@ -119,7 +119,7 @@ final class TitleTagDeleteStorageTest extends TitleTagStorageTest
     }
 
     /** Builds deletion whose remote clear sends through the caller's stack. */
-    private function deleter(TitleTagStack $stack): TitleTagDeleteService
+    private function deleter(TitleTagStackFactory $stack): TitleTagDeleteService
     {
         return new TitleTagDeleteService(
             $this->fixture->tagRepository,

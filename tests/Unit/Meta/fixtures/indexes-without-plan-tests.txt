@@ -42,7 +42,6 @@ idx_tag_definition_tags_tag
 idx_tag_definition_titles_def
 idx_tag_definition_titles_title
 idx_tag_mappings_tag
-idx_tag_owed_pushes_ready
 idx_tags_sync_creator
 idx_task_processed_files_file
 idx_task_processed_files_job

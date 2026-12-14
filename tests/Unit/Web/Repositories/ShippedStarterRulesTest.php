@@ -41,7 +41,7 @@ use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\InMemoryTitleTagPinStore;
 use Tests\Support\ProvidesDefaultExtensionGroups;
 use Tests\Support\StubConnectionRegistry;
-use Tests\Support\TitleTagStack;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * Every starter Auto Tagging rule the app ships reads, saves off with its tag, and tags exactly
@@ -100,7 +100,7 @@ final class ShippedStarterRulesTest extends TestCase
         $tagRepository = new TitleTagRepository($main, $logger, $factory);
         $transaction = new MediaWriteTransaction($main, $logger, $factory);
         $owedPushes = new TitleTagSends($main, $logger, $factory);
-        $stack = new TitleTagStack($main, $logger, $factory, $transaction);
+        $stack = new TitleTagStackFactory($main, $logger, $factory, $transaction);
         $tags = $stack->tagService($tagRepository, new TitleTagAssignmentRepository($main, $logger, $factory, $stack->changes), new UiPresetRepository($main, $logger, new ResultHandler($logger), $factory), new InMemoryTitleTagPinStore());
         $lookups = self::createStub(MediaManagerLookupRepository::class);
         $lookups->method('loadTagMapsByType')->willReturn(Result::successWithArray([]));

@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
  * The schema and its steps create and fill the tables. A new writer fails here until its change
  * goes through one of the three.
  *
- * The owners and the queue are gone, so no SQL names the queue's table or a link owner's kind.
+ * The source rows and the queue are gone, so no SQL names the queue's table or a link's old source kind.
  */
 final class TitleTagStateWritersTest extends TestCase
 {
