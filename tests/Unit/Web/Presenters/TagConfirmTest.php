@@ -25,7 +25,7 @@ final class TagConfirmTest extends TestCase
             new TagViewLink(4, 2, 'Plex', 'plex', 'anime', 'anime', 'inbound', 1),
         ];
         $confirm = TagConfirm::delete(
-            TagEditorTag::fromRow($this->tagRowArray(), $links, 1_240, 0, 0),
+            TagEditorTag::fromRow($this->tagRowArray(), $links, 1_240),
             new TitleTagDeleteImpact(1_240, [], ['Anime rule'], [], 1),
         );
 
@@ -47,7 +47,7 @@ final class TagConfirmTest extends TestCase
     public function testTheDeleteConfirmOfAnUnusedTagSaysNoTitleHasIt(): void
     {
         $confirm = TagConfirm::delete(
-            TagEditorTag::fromRow($this->tagRowArray(), [], 0, 0, 0),
+            TagEditorTag::fromRow($this->tagRowArray(), [], 0),
             new TitleTagDeleteImpact(0, [], [], ['Mixed rule'], 0),
         );
 
@@ -59,7 +59,7 @@ final class TagConfirmTest extends TestCase
     public function testABlockedDeleteNamesWhatStopsItAndOffersMergeInstead(): void
     {
         $confirm = TagConfirm::blockedDelete(
-            TagEditorTag::fromRow($this->tagRowArray(), [], 3, 3, 0),
+            TagEditorTag::fromRow($this->tagRowArray(), [], 3),
             new TitleTagDeleteImpact(3, [['kind' => 'filter', 'name' => 'Review queue'], ['kind' => 'policy', 'name' => 'Protect']], [], [], 0),
         );
 
@@ -76,22 +76,16 @@ final class TagConfirmTest extends TestCase
     {
         $pushing = new TagViewLink(3, 1, 'Sonarr Main', 'sonarr', '5', 'anime', 'bidirectional', 2);
         $pulling = new TagViewLink(4, 2, 'Plex', 'plex', 'anime-key', '', 'inbound', 1);
-        $editor = TagEditorTag::fromRow($this->tagRowArray(), [$pushing, $pulling], 3, 0, 0);
+        $editor = TagEditorTag::fromRow($this->tagRowArray(), [$pushing, $pulling], 3);
 
         $push = TagConfirm::editorUnlink($editor, $pushing);
         $pull = TagConfirm::editorUnlink($editor, $pulling);
 
-        self::assertSame(['Unlink from Sonarr Main', 'Needs review stays, with its other links.'], [$push['title'], $push['message']]);
-        self::assertSame(
-            'The 2 titles Sonarr Main tagged lose it here, and the next sync skips “anime” until you restore it from Sonarr Main → Skipped.',
-            $push['detail'],
-        );
+        self::assertSame(['Unlink from Sonarr Main', 'Needs review stays on its titles here, with its other links.'], [$push['title'], $push['message']]);
+        self::assertSame('The next sync skips “anime” until you restore it from Sonarr Main → Skipped.', $push['detail']);
         self::assertIsArray($push['checkbox']);
         self::assertSame('Also remove it from the titles in Sonarr', $push['checkbox']['label']);
-        self::assertSame(
-            'The 1 title Plex tagged loses it here, and the next sync skips “anime-key” until you restore it from Plex → Skipped.',
-            $pull['detail'],
-        );
+        self::assertSame('The next sync skips “anime-key” until you restore it from Plex → Skipped.', $pull['detail']);
         self::assertNull($pull['checkbox']);
     }
 
@@ -100,7 +94,7 @@ final class TagConfirmTest extends TestCase
     {
         $link = new TagViewLink(3, 1, 'Sonarr Main', 'sonarr', '5', 'anime', 'bidirectional', 2);
 
-        self::assertSame(HelpDialog::UnlinkTag->value, TagConfirm::editorUnlink(TagEditorTag::fromRow($this->tagRowArray(), [$link], 3, 0, 0), $link)['helpDialog'] ?? null);
+        self::assertSame(HelpDialog::UnlinkTag->value, TagConfirm::editorUnlink(TagEditorTag::fromRow($this->tagRowArray(), [$link], 3), $link)['helpDialog'] ?? null);
     }
 
     /** @return array<string, mixed> */

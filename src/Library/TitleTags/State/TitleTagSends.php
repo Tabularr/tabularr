@@ -47,6 +47,19 @@ use App\MediaServer\MediaServerService;
  */
 final class TitleTagSends
 {
+    /**
+     * Whether any album of the artist of the album `i.media_title_id` has the tag of the Lidarr
+     * link `m` on, leaving out an album the link is hidden on, because Lidarr tags the artist and
+     * holds the tag while any of its albums is on. It finds the other albums of the artist through
+     * `idx_mediamanager_titles_artist`, which LidarrArtistIndexPlanTest plans.
+     */
+    public const string ARTIST_ALBUM_ON = 'EXISTS (SELECT 1 FROM mediamanager_titles own
+                         JOIN mediamanager_titles album ON album.connection_id = own.connection_id AND album.artist_remote_id = own.artist_remote_id
+                         JOIN media_title_tags album_on ON album_on.media_title_id = album.media_title_id AND album_on.tag_id = m.tag_id
+                        WHERE own.connection_id = m.connection_id AND own.media_title_id = i.media_title_id
+                          AND NOT EXISTS (SELECT 1 FROM tag_mapping_exclusions hidden
+                                           WHERE hidden.mapping_id = m.id AND hidden.media_title_id = album.media_title_id))';
+
     /** The temporary table of a read's judged pairs, which {@see TitleTagReads} fills. */
     public const string READ_TABLE = 'temp.read_pairs';
 
@@ -733,12 +746,7 @@ final class TitleTagSends
             : 'SELECT DISTINCT p.media_title_id, m.id AS mapping_id FROM temp.owe_pairs p
                  JOIN tag_mappings m ON m.tag_id = p.tag_id AND m.id IN (SELECT value FROM json_each(:mapping_ids))';
         $on = $lidarr
-            ? 'EXISTS (SELECT 1 FROM mediamanager_titles own
-                         JOIN mediamanager_titles album ON album.connection_id = own.connection_id AND album.artist_remote_id = own.artist_remote_id
-                         JOIN media_title_tags album_on ON album_on.media_title_id = album.media_title_id AND album_on.tag_id = m.tag_id
-                        WHERE own.connection_id = m.connection_id AND own.media_title_id = i.media_title_id
-                          AND NOT EXISTS (SELECT 1 FROM tag_mapping_exclusions hidden
-                                           WHERE hidden.mapping_id = m.id AND hidden.media_title_id = album.media_title_id))'
+            ? self::ARTIST_ALBUM_ON
             : 'EXISTS (SELECT 1 FROM media_title_tags t WHERE t.media_title_id = i.media_title_id AND t.tag_id = m.tag_id)';
         // A tag only an Auto Tagging rule turned on is no reason to send while the app's own rule adds it.
         $ruleHold = $mediaServer

@@ -19,6 +19,25 @@ final class V236TableFamiliesTest extends LibraryMutationDatabaseTest
     protected function setUp(): void
     {
         parent::setUp();
+        // The queue of tag sends that V236 renamed, as the schema held it until the title tag
+        // state step folded it into the link records.
+        $this->exec(<<<'SQL'
+CREATE TABLE tag_owed_pushes (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    mapping_id     INTEGER NOT NULL,
+    media_title_id INTEGER NOT NULL,
+    operation      TEXT NOT NULL CHECK (operation IN ('add', 'remove')),
+    attempts       INTEGER NOT NULL DEFAULT 0,
+    last_error     TEXT,
+    available_at   TEXT NOT NULL,
+    created_at     TEXT NOT NULL,
+    updated_at     TEXT NOT NULL,
+    FOREIGN KEY (mapping_id) REFERENCES tag_mappings(id),
+    FOREIGN KEY (media_title_id) REFERENCES media_titles(id),
+    UNIQUE (mapping_id, media_title_id)
+);
+CREATE INDEX idx_tag_owed_pushes_ready ON tag_owed_pushes(available_at, mapping_id);
+SQL);
         NamesBeforeTableFamilies::main($this->db);
         $this->exec('PRAGMA foreign_keys = OFF');
         foreach (array_keys(V236TableFamilies::TABLES) as $table) {
@@ -70,7 +89,17 @@ final class V236TableFamiliesTest extends LibraryMutationDatabaseTest
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($fresh);
         (new CurrentSchema($main, new SchemaDdlOperations($main, $this->logger)))->create();
-        $tables = [...array_values(V236TableFamilies::TABLES), ...array_keys(V236TableFamilies::COLUMNS)];
+        // A table a later step dropped, as the title tag state step dropped the queue of sends,
+        // is no part of a fresh build, so only the tables a fresh build holds are compared.
+        $built = [];
+        $names = $fresh->query("SELECT name FROM sqlite_master WHERE type = 'table'");
+        self::assertNotFalse($names);
+        while (is_array($row = $names->fetchArray(SQLITE3_NUM))) {
+            $built[] = \App\Core\Utils\RowCast::string($row[0] ?? null);
+        }
+        $named = [...array_values(V236TableFamilies::TABLES), ...array_keys(V236TableFamilies::COLUMNS)];
+        $tables = array_values(array_intersect($named, $built));
+        self::assertSame(['tag_owed_pushes'], array_values(array_diff($named, $tables)), 'only the queue of sends is gone');
 
         self::assertSame(TableFamilyStepCheck::definitions($fresh, 'main', $tables), TableFamilyStepCheck::definitions($this->db, 'main', $tables));
         $fresh->close();

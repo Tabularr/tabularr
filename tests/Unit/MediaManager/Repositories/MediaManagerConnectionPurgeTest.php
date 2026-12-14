@@ -128,6 +128,7 @@ final class MediaManagerConnectionPurgeTest extends TestCase
                     $logger,
                     $factory,
                     new TitleTagSyncSchedules(new ScheduleRepository($this->mainDatabase, $factory, $logger, resultHandler: new \App\Core\Utils\ResultHandler($logger), ), new TaskRegistry(), \Tests\Support\Clock\ZonedScheduleClock::in()),
+                    new \App\Library\TitleTags\State\TitleTagSends($this->mainDatabase, $logger, $factory),
                 ),
             ),
             new \App\Connections\Registry\ConnectionDataClearRepository($this->mainDatabase, $logger, $factory),
