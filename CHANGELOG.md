@@ -203,6 +203,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — A Plex link made from a label's number sends the label, not the number.** A link
+  to a Plex label can be keyed by the label's number when it was made before Plex listed the label,
+  such as from an imported settings file. Tabularr sent that number to Plex as the label's text, so
+  each title got a new label named after the number. It now sends and reads the label by its name.
 - **UI — A refusal in Edit Subtitles names every container its task takes.** Edit Subtitles said
   Edit Tracks changes MKV and MP4 files only, and that an embedded track's video must be MKV or MP4,
   while Edit Tracks also changes M4V files and the other track tasks also rewrite M4V and MOV files.
