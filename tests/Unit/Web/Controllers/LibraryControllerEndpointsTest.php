@@ -197,7 +197,7 @@ final class LibraryControllerEndpointsTest extends TestCase
             new NetworkShareLookup(new MountTable(sys_get_temp_dir() . '/no-mount-table'), HostPlatform::Linux),
             $this->firstFill = self::createStub(\App\Web\Services\ConnectionFirstFill::class),
             $this->pathMetadata = self::createStub(\App\Web\Services\LibraryPathMetadata::class),
-            new RebuildTitleMetadataTaskLauncher($this->taskHandler, new TaskRegistry(), self::createStub(\App\Library\Merge\MediaTitleOwedMergeRepository::class), self::createStub(\App\Library\EpisodeGuard\ShownEpisodeRepository::class)),
+            new RebuildTitleMetadataTaskLauncher($this->taskHandler, new TaskRegistry(), self::createStub(\App\Library\Merge\MediaTitleOwedMergeRepository::class), self::createStub(\App\Library\EpisodeGuard\ShownEpisodeRepository::class), self::createConfiguredStub(\App\Library\Statistics\FileAddedDatesOwed::class, ['anyOwed' => \App\Core\Models\Result::successWithBool(false), 'repay' => \App\Core\Models\Result::successWithInt(0)])),
             // Read MediaInfo in Library Scans is on, so the page loads no MediaInfo callout.
             new \App\Web\Presenters\MediaInfoWaitingCallout(
                 new \App\Library\Scanner\ScanMediaInfoSwitch(self::createConfiguredStub(Config::class, ['settingBool' => true])),

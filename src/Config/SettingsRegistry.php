@@ -3836,6 +3836,13 @@ final class SettingsRegistry
      */
     public const int METADATA_MERGE_CHUNK = 400;
 
+    /**
+     * How many file IDs one batch of {@see \App\Library\Statistics\FileAddedDatesOwed} covers,
+     * so a batch holds the write lock for at most about a quarter of a second on a library of
+     * 700,000 files.
+     */
+    public const int FILE_ADDED_DATES_IDS_PER_BATCH = 5000;
+
     /** The largest request body the Tabularr Metadata Provider reads. Plex sends about 500 bytes. */
     public const int PLEX_PROVIDER_BODY_MAX_BYTES = 16_384;
 
