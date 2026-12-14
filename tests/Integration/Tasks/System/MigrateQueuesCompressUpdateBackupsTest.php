@@ -8,6 +8,7 @@ use App\Backup\Recovery\PreUpdateBackupName;
 use App\Core\Database\SqliteConnection;
 use App\Core\Process\ProcessEnvironment;
 use App\Core\Process\ProcessSwitch;
+use App\Core\Utils\Cast;
 use App\Core\Utils\GzipFile;
 use App\Tasks\System\CompressUpdateBackupsSystemTask;
 use PHPUnit\Framework\TestCase;
@@ -131,7 +132,7 @@ final class MigrateQueuesCompressUpdateBackupsTest extends TestCase
         self::assertNotFalse($rows);
         $runs = [];
         while (($row = $rows->fetchArray(SQLITE3_NUM)) !== false) {
-            $runs[] = [(string) $row[0], (string) $row[1]];
+            $runs[] = [Cast::toString($row[0]), Cast::toString($row[1])];
         }
         $db->close();
 

@@ -42,6 +42,9 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
     /** @var list<array{int, string}> */
     private array $emitted = [];
 
+    /** @var list<array<mixed>> the launches the task handler was asked for, as the launcher wrote them */
+    private array $launched = [];
+
     protected function setUp(): void
     {
         $this->root = $this->createTemporaryDirectory('compress-update-backups');
@@ -70,8 +73,9 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
         self::assertContains('Compressing ' . basename($first) . ' (1 of 2): 0 B of 976.56 KB read.', $lines);
         self::assertContains('Compressing ' . basename($second) . ' (2 of 2): 976.56 KB of 976.56 KB read.', $lines);
         $percents = array_column($this->emitted, 0);
+        self::assertNotSame([], $percents);
         self::assertSame($percents, self::sorted($percents), 'The progress only goes forward.');
-        self::assertSame(99, max($percents), 'The progress reaches the end of the bytes.');
+        self::assertSame(99, $percents[count($percents) - 1], 'The progress reaches the end of the bytes.');
         self::assertGreaterThan(3, count(array_unique($percents)), 'The progress moves within the copies, by the bytes read.');
     }
 
@@ -179,26 +183,28 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
     /**
      * The launches the launcher asks of the task handler in one call, which defers each one.
      *
-     * @return list<array<string, mixed>>
+     * @return list<array<mixed>>
      */
     private function launches(): array
     {
-        $launched = [];
+        $this->launched = [];
         $handler = self::createStub(TaskHandler::class);
         $handler->method('launch')->willReturnCallback(static function (): Result {
             self::fail('The launch after an update is deferred to the Background runner.');
         });
-        $handler->method('launchDeferred')->willReturnCallback(static function (array $launch) use (&$launched): Result {
-            $launched[] = $launch;
+        $handler->method('launchDeferred')->willReturnCallback(
+            function (array $launch): Result {
+                $this->launched[] = $launch;
 
-            return Result::successWithArray(['job_id' => 7]);
-        });
+                return Result::successWithArray(['job_id' => 7]);
+            },
+        );
         $launcher = new CompressUpdateBackupsLauncher($this->compression(), $this->config(), $handler, new TaskRegistry(), new ResultHandler(self::createStub(LoggerInterface::class)));
         $queued = $launcher->queueAfterUpdate();
         self::assertTrue($queued->isSuccess(), $queued->getMessage());
-        self::assertSame($launched !== [], $queued->getValue());
+        self::assertSame($this->launched !== [], $queued->getValue());
 
-        return $launched;
+        return $this->launched;
     }
 
     private function runTask(): SystemTaskOutcome
