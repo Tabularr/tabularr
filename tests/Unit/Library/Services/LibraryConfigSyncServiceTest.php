@@ -104,6 +104,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
     private MediaFileScopeRepository&MockObject $mediaFileRepository;
     private BulkDeletionGuard $bulkDeletionGuard; // final. Built real over a Config stub
     private ?\App\Core\Events\EventRecorder $eventRecorder = null;
+    private ?\Tests\Support\Realtime\RecordingMercurePublisher $publisher = null;
 
     /** What the guard's pre-flight reports going away; empty is the steady state. */
     /** @var list<string> */
@@ -992,6 +993,24 @@ final class LibraryConfigSyncServiceTest extends TestCase
     }
 
     /** The same promise on the connections half. One branch fixed and its twin left is not a fix. */
+    /**
+     * A save of the connections tells every open page, because what a page says a piece of work
+     * needs, such as a schedule's row on System Schedules, follows the connections. A save that
+     * fails changes nothing, so it tells no page.
+     */
+    public function testASavedConnectionTellsEveryOpenPage(): void
+    {
+        $this->publisher = new \Tests\Support\Realtime\RecordingMercurePublisher();
+        $saved = $this->service()->saveConnections([]);
+        self::assertTrue($saved->isSuccess(), $saved->getMessage());
+        self::assertSame([[\App\Realtime\Mercure\MercureTopics::tasks(), \App\Realtime\Mercure\MercureEvents::CONNECTIONS_CHANGED]], array_map(static fn(array $sent): array => [$sent['topic'], $sent['event']['event_type'] ?? ''], $this->publisher->events));
+
+        $this->publisher = new \Tests\Support\Realtime\RecordingMercurePublisher();
+        $this->connectionRepositoryDb->exec('DROP TABLE connections');
+        self::assertTrue($this->service()->saveConnections([])->isFailure());
+        self::assertSame([], $this->publisher->events);
+    }
+
     public function testAFailedConnectionSyncLeavesConfigJsonUntouched(): void
     {
         $before = file_get_contents($this->configPath);
@@ -2019,6 +2038,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
             $held,
             $this->owedScanMerges ?? self::createStub(ScanOwedMergeRepository::class),
             $this->appFolderPlaces ?? self::createStub(AppFolderPlaces::class),
+            $this->publisher ?? new \Tests\Support\Realtime\RecordingMercurePublisher(),
         );
     }
 

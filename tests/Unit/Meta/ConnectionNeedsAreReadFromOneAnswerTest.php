@@ -98,6 +98,20 @@ final class ConnectionNeedsAreReadFromOneAnswerTest extends TestCase
         self::assertSame([], $found, 'A script words what a piece of work needs. Show the sentence the page gives it, from ProviderAvailability::unmetSentence().');
     }
 
+    /**
+     * A schedules list says what a row's task needs, so it reads the answer again when a
+     * connection is saved in any tab, which the save announces with `ConnectionsChangedEvent`.
+     * Without it, a row went on saying "Needs a media manager or media server" after a Sonarr was
+     * added in another tab, until its first run.
+     */
+    public function testTheSchedulesListsReadTheAnswerAgainWhenAConnectionChanges(): void
+    {
+        foreach (['src/Web/Views/pages/settings/system-schedules.php', 'src/Web/Views/pages/settings/schedules.php'] as $file) {
+            self::assertMatchesRegularExpression('/hx-trigger="[^"]*\\bconnections-changed from:body\\b/', (string) file_get_contents(self::ROOT . '/' . $file), $file);
+        }
+        self::assertStringContainsString('"connections-changed"', (string) file_get_contents(self::ROOT . '/web/assets/js/app/mercure.js'));
+    }
+
     public function testEachPlaceDeclaresWhatItNeeds(): void
     {
         $definition = (new TaskRegistry())->get((new TaskRegistry())->keyFor(RecentChangesSyncSystemTask::class));
