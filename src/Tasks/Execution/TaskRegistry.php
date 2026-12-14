@@ -1039,7 +1039,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long, and the next run goes on from there. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_REBUILD_FILE_ADDED_DATES_RUN_TIME_LIMIT_SECONDS],
-            'fa-calendar-plus',
+            'fa-calendar',
             'system',
             showInTaskPicker: true,
             systemEffect: TaskEffect::LibraryData,
