@@ -56,9 +56,18 @@ final class TitleHistoryController
     /** GET /partials/history/title?path=, the dialog's body for the title at a title folder. */
     public function titleAt(Request $request): Response
     {
-        $path = PathNormalizer::normalize($request->getDecodedStringQuery('path'));
-        $found = $path === '' ? null : $this->identity->findTitleIdentitiesByPaths([$path])->log($this->resultHandler, __METHOD__);
-        $titleId = $found !== null && $found->isSuccess() ? ($found->getValue()[$path]['id'] ?? null) : null;
+        // A season folder's menu asks with the season's folder, so the folder and the two above
+        // it are asked, and the nearest title folder answers.
+        $paths = [];
+        for ($folder = PathNormalizer::normalize($request->getDecodedStringQuery('path')); $folder !== '' && $folder !== '/' && $folder !== '.' && count($paths) < 3; $folder = PathNormalizer::normalize(dirname($folder))) {
+            $paths[] = $folder;
+        }
+        $found = $paths === [] ? null : $this->identity->findTitleIdentitiesByPaths($paths)->log($this->resultHandler, __METHOD__);
+        $titles = $found !== null && $found->isSuccess() ? $found->getValue() : [];
+        $titleId = null;
+        foreach ($paths as $folder) {
+            $titleId ??= isset($titles[$folder]['id']) ? (int) $titles[$folder]['id'] : null;
+        }
         if ($titleId === null) {
             return Response::html($this->error('No title holds this folder.'), 404);
         }

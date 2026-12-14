@@ -30,7 +30,7 @@ $notice = Cast::toString($notice ?? '');
 $failed = (bool) ($failed ?? false);
 ?>
 <?php if ($notice !== ''): ?>
-    <?= InlineStatus::html($notice, $failed ? StatusTone::Error : StatusTone::Success) ?>
+    <?= InlineStatus::html($notice, $failed ? StatusTone::Error : StatusTone::Success, attributes: ['tabindex' => '-1', 'autofocus' => 'autofocus']) ?>
 <?php endif; ?>
 <?php if ($model === null): ?>
     <?= EmptyState::html('This title has no history to show.', icon: Icon::History) ?>
@@ -42,7 +42,7 @@ $failed = (bool) ($failed ?? false);
             <span class="history-crumb-part history-crumb-part--current"><?= ViewEscape::escape($model['name']) ?></span>
         </div>
         <div class="history-file-head-meta">
-            <span>Found on <?= ViewEscape::escape($model['found']) ?> at <?= ViewEscape::shownPath($model['firstFolder']) ?></span>
+            <span>Found <?= ViewEscape::escape($model['found']) ?> in <?= ViewEscape::shownPath($model['firstFolder']) ?></span>
         </div>
     </div>
     <?php if ($model['lines'] === []): ?>
@@ -94,7 +94,7 @@ $failed = (bool) ($failed ?? false);
                 </summary>
                 <ul class="history-event-files">
                     <?php foreach ($line['details'] as $detail): ?>
-                        <li><?= ViewEscape::escape($detail) ?></li>
+                        <li class="history-event-line"><?= ViewEscape::escape($detail) ?></li>
                     <?php endforeach; ?>
                 </ul>
             </details>

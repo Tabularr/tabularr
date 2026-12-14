@@ -33,6 +33,10 @@ function openHistoryModal(mode, params) {
     if (!modal || !body || !title) {
         return;
     }
+    if (modal.dataset.showsErrors !== "1") {
+        modal.dataset.showsErrors = "1";
+        modal.addEventListener("htmx:beforeSwap", showErrorAnswer);
+    }
 
     let url = "";
     if (mode === "file") {
@@ -166,6 +170,21 @@ function showPanel(tab) {
     document.querySelectorAll("#history-modal-body [data-history-panel]").forEach((panel) => {
         /** @type {HTMLElement} */ (panel).hidden = panel.getAttribute("data-history-panel") !== tab.dataset.panel;
     });
+}
+
+/**
+ * Shows the dialog's own answer to a request that failed, such as "No title holds this folder."
+ * or "Path is outside any configured library.", in the place the request was to fill, because
+ * HTMX leaves an error answer out and the dialog would otherwise go on saying "Loading…".
+ * @param {Event} event
+ */
+function showErrorAnswer(event) {
+    const detail = /** @type {{xhr?: XMLHttpRequest, shouldSwap?: boolean, isError?: boolean}} */ (/** @type {CustomEvent} */ (event).detail ?? {});
+    const status = detail.xhr?.status ?? 0;
+    if (status >= 400 && status < 600 && (detail.xhr?.responseText ?? "").trim() !== "") {
+        detail.shouldSwap = true;
+        detail.isError = false;
+    }
 }
 
 function closeHistoryModal() {
