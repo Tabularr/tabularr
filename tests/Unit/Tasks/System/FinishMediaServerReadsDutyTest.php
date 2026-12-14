@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Config\Automatic\AutomaticSettings;
 use App\Config\Config;
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\DateFormatterFactory;
@@ -24,12 +25,14 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\HoldsRunsForTheStartupWait;
 use Tests\Support\Tasks\TaskKeys;
 
 /** The follow-up task is launched when its reads fall due and never queued ahead of them. */
 final class FinishMediaServerReadsDutyTest extends TestCase
 {
     use AssertsResults;
+    use HoldsRunsForTheStartupWait;
 
     private MediaServerOwedReads&MockObject $pending;
     private TaskHandler&MockObject $handler;
@@ -164,6 +167,47 @@ final class FinishMediaServerReadsDutyTest extends TestCase
         self::assertTrue($this->duty()->tick()->isNoOp());
     }
 
+    /**
+     * A restart finds every read that fell due while Tabularr was down, and after a library's first
+     * scan those can be most of its files, so a run for files alone that starts in the first five
+     * minutes after the background runner first started waits on its row until the startup wait ends.
+     */
+    public function testARunForFilesStartedDuringTheStartupWaitWaitsForItsEnd(): void
+    {
+        $this->sinceRunnerStart = 60;
+        $this->pending->expects(self::once())->method('nextFollowUp')->willReturn(new MediaServerFollowUpPlan(['/m/One'], 'Plex: 1 file in 1 title (One). Read 1 of 3.', time() - 1));
+        $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(0));
+        $this->handler->expects(self::never())->method('launch');
+        $this->handler->expects(self::once())->method('launchDelayed')->with([
+            'task_key'       => TaskKeys::of(FinishMediaServerReadsSystemTask::class),
+            'target_paths'   => ['/m/One'],
+            'trigger_source' => 'auto',
+            'target_summary' => 'Plex: 1 file in 1 title (One). Read 1 of 3.',
+        ], SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60)->willReturn(Result::successWithArray(['job_id' => 7, 'status' => 'queued']));
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+    }
+
+    /**
+     * A series read falls due at the time a person's Set Episode Order set, so it starts at once in
+     * the startup wait too, and takes the files that are due with it.
+     */
+    public function testASeriesReadIsNeverHeldByTheStartupWait(): void
+    {
+        $this->sinceRunnerStart = 60;
+        $followUps = self::createStub(OrderFollowUps::class);
+        $followUps->method('firstDue')->willReturn(time() - 1);
+        $this->orderFollowUps = $followUps;
+        $this->pending->expects(self::once())->method('nextFollowUp')->willReturn(new MediaServerFollowUpPlan(['/m/One'], 'Plex: 1 file in 1 title (One). Read 1 of 3.', time() - 1));
+        $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(0));
+        $this->handler->expects(self::never())->method('launchDelayed');
+        $this->handler->expects(self::once())->method('launch')->with(self::callback(
+            static fn(array $input): bool => $input['target_paths'] === ['/m/One'],
+        ))->willReturn(Result::successWithArray(['job_id' => 7, 'status' => 'starting']));
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+    }
+
     public function testAPassRunsOncePerTickInterval(): void
     {
         $this->pending->expects(self::exactly(2))->method('nextFollowUp')->willReturn(null);
@@ -186,7 +230,7 @@ final class FinishMediaServerReadsDutyTest extends TestCase
         return new FinishMediaServerReadsDuty(
             $this->pending,
             $this->orderFollowUps ?? self::createStub(OrderFollowUps::class),
-            $this->handler,
+            $this->afterStartupLauncher($this->handler),
             new TaskRegistry(),
             $this->jobs,
             $this->clock,

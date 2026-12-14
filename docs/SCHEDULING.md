@@ -450,7 +450,11 @@ reads the due batch and settles it, and it runs no disk discovery, MediaInfo, or
 No job exists while a read waits. The due times live on the pending rows, and
 `FinishMediaServerReadsDuty` checks them every 15 seconds. It asks first whether a run of
 the task is unfinished, and when none is, it launches the task once
-`MediaServerOwedReads::nextFollowUp()` reports a due batch. When a run is unfinished, the duty
+`MediaServerOwedReads::nextFollowUp()` reports a due batch. A launch for files alone goes
+through `AfterStartupLauncher`, so in the first five minutes after the runner's first start it
+waits for the end of [the startup wait](#the-startup-wait), because a restart finds every read
+that fell due while Tabularr was down, and a launch that also reads a series of Set Episode Order
+starts at once. When a run is unfinished, the duty
 wakes it instead through `TaskQueueRepository::wakeWaitingRuns()`, which moves the run's
 `not_before` back to the first series read of `OrderFollowUps` that falls due sooner than
 the run would look, and rewrites the run's line with the new time. A run waiting in the queue

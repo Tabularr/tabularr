@@ -141,8 +141,10 @@ All notable changes to this project are documented here. The format follows
   Rebuild Title Metadata, Rebuild Episode Matches, Fetch Other Orders, Read New Subtitles, and Read
   Audio for Subtitle Checks, when Tabularr starts them by itself after a start or an update, wait
   until five minutes after Tabularr started, so the pages you open first are not slowed by them.
-  The Tasks page lists such a run with the time it starts. A run you start from Run Task, turning a
-  connection on or off, and a check you ask for from Sync to Audio start at once, as before.
+  Finish Media Server Reads waits too when it reads the files a scan found, and starts at once for a
+  series whose episode order you set. The Tasks page lists such a run with the time it starts. A
+  run you start from Run Task, turning a connection on or off, and a check you ask for from Sync to
+  Audio start at once, as before.
 - **UI — A time past an hour reads the same everywhere.** The Task Dashboard, a running task's
   card, and the runtime of a movie or an episode write the minutes after an hour with two digits,
   as "1h 05m", as the Task Monitor already did. A position in a file that Check Browser Stream
