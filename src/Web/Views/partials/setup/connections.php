@@ -42,7 +42,7 @@ $appsNeeded ??= '';
         <div class="setup-step-head__text">
             <span class="setup-step-head__count"><?= ViewEscape::escape($step->countLine()) ?></span>
             <h2><?= ViewEscape::escape($step->question()) ?></h2>
-            <p>Tabularr reads titles, folders, and artwork from the apps you already run. It looks for them on this computer.</p>
+            <p><?= $step->stepLeadHtml($appsNeeded === '') ?></p>
         </div>
     </div>
     <div id="setup-apps"

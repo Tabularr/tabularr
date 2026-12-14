@@ -33,7 +33,9 @@ use App\Web\Setup\SetupTriggers;
  * @var SetupStep $step
  * @var bool $firstRun
  * @var array{schedules: array<string, mixed>, triggers: array<string, mixed>, webhookRun: \App\Web\Setup\SetupWebhookRun|null} $automation
+ * @var string $appsNeeded What the work of an app needs while no media manager or media server is connected, or ''
  */
+$appsNeeded ??= '';
 /** @var array{timezone: string, libraryScan: array{value: string, time: string, options: array<string, string>, timed: bool}, watch: array{on: bool, paths: int, watched: int, libraries: int, onShares: int, shareNote: string, supported: bool, reason: string}, recentChanges: array{value: string, options: array<string, string>}, recentChangesNeeds: string, backups: array{value: string, options: array<string, string>}, backupsKept: int, updates: bool} $schedules */
 $schedules = $automation['schedules'];
 /** @var array{address: string, stored: string, apps: list<array{id: string, name: string, type: string, logo: string, trigger: int, triggerUid: string, triggerName: string, task: string, linked: bool, set: bool, unread: bool, address: string, checked: bool, events: list<string>, uncheckedEvent: string, subtitles: bool, elsewhere: string}>, split: bool} $triggers */
@@ -66,7 +68,7 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
         <div class="setup-step-head__text">
             <span class="setup-step-head__count"><?= ViewEscape::escape($step->countLine()) ?></span>
             <h2><?= ViewEscape::escape($step->question()) ?></h2>
-            <p><?= $step->stepLeadHtml() ?></p>
+            <p><?= $step->stepLeadHtml($appsNeeded === '') ?></p>
         </div>
     </div>
 

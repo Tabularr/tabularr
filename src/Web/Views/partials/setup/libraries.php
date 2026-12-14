@@ -52,7 +52,7 @@ $suggestionsUrl = '/setup/libraries/suggestions' . ($firstRun ? '?' . SetupStep:
         <div class="setup-step-head__text">
             <span class="setup-step-head__count"><?= ViewEscape::escape($step->countLine()) ?></span>
             <h2><?= ViewEscape::escape($step->question()) ?></h2>
-            <p id="setup-libraries-lead"><?= $step->stepLeadHtml() ?></p>
+            <p id="setup-libraries-lead"><?= $step->stepLeadHtml($appsNeeded === '') ?></p>
         </div>
     </div>
     <?php if ($appsNeeded !== ''): ?>
@@ -158,7 +158,8 @@ $kindCombo = [
             </form>
             <p class="modal-note">
                 <?= Icon::StatusInfo->html() ?>
-                <span class="modal-note-text">The library links to no app. To link it to Sonarr, Radarr, Lidarr, or a media server, edit its folder on the <?= ViewEscape::escape(AppLink::text(SettingsDestination::Libraries)) ?> page after <?= OptionName::html('Setup') ?>. <?= FolderNamingHint::html() ?></span>
+                <?php // With no media manager or media server there is no app to link, so the note keeps only the folder naming hint.?>
+                <span class="modal-note-text"><?php if ($appsNeeded === ''): ?>The library links to no app. To link it to Sonarr, Radarr, Lidarr, or a media server, edit its folder on the <?= ViewEscape::escape(AppLink::text(SettingsDestination::Libraries)) ?> page after <?= OptionName::html('Setup') ?>. <?php endif; ?><?= FolderNamingHint::html() ?></span>
             </p>
         </div>
         <div class="modal-footer"><?= InlineStatus::html('', attributes: ['id' => 'setup-library-message', 'role' => 'status', 'aria-live' => 'polite']) ?><button class="btn btn--ghost" type="button" data-action="setup.close-library">Cancel</button><button class="btn btn--primary" type="button" data-action="setup.save-library"><?= Icon::AddItem->html() ?> Add Library</button></div>
