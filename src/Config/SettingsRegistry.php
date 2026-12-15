@@ -5623,6 +5623,14 @@ final class SettingsRegistry
      */
     public const int SAVE_POSTERS_ALWAYS_TITLES = 1000;
 
+    /**
+     * How many bytes must be left below the size a trim leaves for the room to count as free. It is
+     * more than three times the 75 KB a poster takes, so the last poster saved there does not pass
+     * that size, and the few bytes left over when older images made room for a new title's poster are
+     * no room for another title's.
+     */
+    public const int SAVE_POSTERS_FREE_ROOM_BYTES = 262_144;
+
     /** How many titles Save Posters and its duty look up at once to find those whose poster is not saved. */
     public const int SAVE_POSTERS_LOOK_TITLES = 500;
 

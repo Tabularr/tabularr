@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\ImageCache;
 
+use App\Config\SettingsRegistry;
+
 /**
  * The room the artwork cache has for posters saved ahead of the pages, as
  * {@see ArtworkCacheStore::saveAheadRoom()} counted it, and the images that may be dropped to make
@@ -30,7 +32,13 @@ final class SaveAheadRoom
     /** Whether a poster may be stored without dropping an image. */
     public function isFree(): bool
     {
-        return $this->free > 0;
+        return self::isEnough($this->free);
+    }
+
+    /** Whether so many bytes below the size a trim leaves count as free room. */
+    public static function isEnough(int $bytes): bool
+    {
+        return $bytes >= SettingsRegistry::SAVE_POSTERS_FREE_ROOM_BYTES;
     }
 
     /** Whether a poster of one of the newest titles may be stored, also by dropping images for it. */

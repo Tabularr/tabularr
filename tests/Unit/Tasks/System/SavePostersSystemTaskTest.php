@@ -111,8 +111,8 @@ final class SavePostersSystemTaskTest extends ArtworkTest
         $this->owe(range(1, 6));
         $this->store->storeImage('viewed', new CoverImage(str_repeat('v', 5_000), 'image/jpeg'));
         $one = strlen(TinyImages::jpeg(7));
-        // Room for two posters: the third starts with none left.
-        $this->cacheLimit = (int) ceil(($this->bytes() + 2 * $one) / 0.9);
+        // Room for two posters: what is left for the third no longer counts as free room.
+        $this->cacheLimit = (int) ceil(($this->bytes() + 2 * $one - 1 + SettingsRegistry::SAVE_POSTERS_FREE_ROOM_BYTES) / 0.9);
 
         $outcome = $this->runTask();
 
@@ -150,8 +150,9 @@ final class SavePostersSystemTaskTest extends ArtworkTest
         }
         $this->titles(10, 40);
         $this->owe([38, 39, 40, 10]);
-        // A little over the mark, so the first lines of the files, which are dropped too, leave no room free.
-        $this->cacheLimit = (int) floor(($this->bytes() - 500) / 0.9);
+        // Each dropped file is a little larger than the poster that takes its place, and the bytes left
+        // over are no room for title 10.
+        $this->cacheLimit = (int) floor($this->bytes() / 0.9);
 
         $outcome = $this->runTask();
 

@@ -442,7 +442,7 @@ final class ArtworkCacheStore
             $total += $image['size'];
         }
 
-        return $total < self::trimmedSize($maxBytes);
+        return SaveAheadRoom::isEnough(self::trimmedSize($maxBytes) - $total);
     }
 
     /** The size a trim leaves, of a cache with this limit. */
@@ -484,8 +484,12 @@ final class ArtworkCacheStore
             $age[$path] = $places === null ? -$title : $places[$title] ?? PHP_INT_MAX;
         }
         arsort($age);
+        $ordered = [];
+        foreach (array_keys($age) as $path) {
+            $ordered[$path] = $unopened[$path];
+        }
 
-        return [...array_replace($age, $unopened), ...$viewed];
+        return [...$ordered, ...$viewed];
     }
 
     /** Whether the cache's disk is nearly full, when {@see storeImage()} stores no new image. */
