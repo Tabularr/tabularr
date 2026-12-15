@@ -361,17 +361,21 @@ final class ReorderFilesTest extends TestCase
 
     /**
      * A join tells where the joined file is: Join Video Parts joins the parts after the rename, and
-     * while Auto-accept Output is off, the joined file waits in Staged Files until the person
-     * accepts it, so the dialog never says the parts are joined when they wait for that.
+     * its own default keeps the joined file in Staged Files until the person accepts it, which comes
+     * after the Auto-accept Output setting, so the dialog never says the parts are joined when they
+     * wait for that, whatever the setting is.
      */
     public function testAJoinWhoseFileWaitsInStagedFilesSaysSo(): void
     {
-        $this->autoAccept = false;
+        foreach ([true, false] as $setting) {
+            $this->autoAccept = $setting;
+            $this->launched = [];
 
-        $started = $this->tabularrService()->start(30, [702 => 'e3'], ReorderFilesDialog::JOIN);
+            $started = $this->tabularrService()->start(30, [702 => 'e3'], ReorderFilesDialog::JOIN);
 
-        self::assertTrue($started->isSuccess(), $started->getMessage());
-        self::assertStringEndsWith(' Join Video Parts is queued after it and joins the parts into one file, which then waits in Staged Files for you to accept, because Auto-accept Output is off.', $started->getValue()->sentence);
+            self::assertTrue($started->isSuccess(), $started->getMessage());
+            self::assertStringEndsWith(' Join Video Parts is queued after it and joins the parts into one file, which then waits on the Staged Files page until you accept it.', $started->getValue()->sentence);
+        }
     }
 
     private function stagedNote(): StagedOutputNote

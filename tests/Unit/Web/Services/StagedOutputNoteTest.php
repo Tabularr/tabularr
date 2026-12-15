@@ -74,6 +74,24 @@ final class StagedOutputNoteTest extends TestCase
         self::assertSame([true, false], [self::note(false)->isOn(), self::note(true)->isOn()]);
     }
 
+    /**
+     * A task's declared Auto-accept default comes after the setting, so Join Video Parts, which
+     * declares it off, keeps its joined file in Staged Files whatever the setting is, a task that
+     * declares none follows the setting, and a task that stages nothing holds nothing.
+     */
+    public function testATasksOwnDefaultComesAfterTheSetting(): void
+    {
+        $registry = new TaskRegistry();
+        $join = $registry->keyFor(\App\Tasks\User\Manage\JoinVideoParts::class);
+        $tracks = $registry->keyFor(EditTracks::class);
+
+        self::assertTrue(self::note(true)->holdsOutputOf($join));
+        self::assertTrue(self::note(false)->holdsOutputOf($join));
+        self::assertFalse(self::note(true)->holdsOutputOf($tracks));
+        self::assertTrue(self::note(false)->holdsOutputOf($tracks));
+        self::assertFalse(self::note(false)->holdsOutputOf($registry->keyFor(\App\Tasks\User\Rename\RenameToEpisodeOrder::class)));
+    }
+
     public function testTheSentenceNamesThePageAndTheOption(): void
     {
         self::assertSame(

@@ -37,6 +37,23 @@ final readonly class StagedOutputNote
     }
 
     /**
+     * Whether a run of this task that a dialog launches with no preset and no option of its own
+     * keeps its new file in Staged Files: the task stages its output, and neither its own default
+     * nor, where it declares none, the Auto-accept Output setting accepts it, because a task's
+     * declared default comes after the setting in the order run options resolve in.
+     */
+    public function holdsOutputOf(string $taskKey): bool
+    {
+        $definition = $this->taskRegistry->get($taskKey);
+        if ($definition?->stagesOutput() !== true) {
+            return false;
+        }
+        $declared = $definition->getDefaultOptions()['auto_accept'] ?? null;
+
+        return !($declared === null ? $this->config->settingBool(self::SETTING) : Cast::toBool($declared));
+    }
+
+    /**
      * What an Apply of these routes stages: `file` or `video`, or an empty string when it stages
      * nothing. It is `video` when only videos wait.
      *
