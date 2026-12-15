@@ -301,6 +301,72 @@ final readonly class ReorderFilesDialog
             : 'Names them part1 and part2, and Plex shows both as one episode.';
     }
 
+    /** What a dialog that drew files other than these says, and why nothing was reordered. */
+    public const string CHANGED = 'The files of this series changed since the dialog showed them, so nothing was reordered. The dialog now shows where each file is. Check the files, then press the button again.';
+
+    /**
+     * What the dialog shows of each file, by its id: the episode it is on now and the line it
+     * stands under in place of a list. The dialog sends it back with every change, so a press can
+     * tell whether the files changed since, by a scan, a Sonarr refresh, or another tab.
+     *
+     * @return array<int, string>
+     */
+    public function seen(): array
+    {
+        $seen = [];
+        foreach ($this->files as $file) {
+            $seen[$file->id] = $file->now . '|' . $file->fixed . '|' . $file->follows;
+        }
+
+        return $seen;
+    }
+
+    /**
+     * Whether the files differ from what a dialog showed, {@see seen()}: a file it did not list, a
+     * file it listed that is gone, or one on another episode now. None is sent before the dialog
+     * first shows, so that is no change.
+     *
+     * @param array<int, string> $seen
+     */
+    public function changedSince(array $seen): bool
+    {
+        if ($seen === []) {
+            return false;
+        }
+        $now = $this->seen();
+        ksort($now);
+        ksort($seen);
+
+        return $now !== $seen;
+    }
+
+    /**
+     * The choices of the files that are where the dialog showed them, so a redraw after the files
+     * changed keeps what the person set for them and puts every other file on the episode it is on.
+     *
+     * @param array<int, string> $chosen
+     * @param array<int, string> $seen
+     * @return array<int, string>
+     */
+    public function choicesStillMeant(array $chosen, array $seen): array
+    {
+        $now = $this->seen();
+
+        return array_filter($chosen, static fn(string $choice, int $id): bool => isset($now[$id], $seen[$id]) && $now[$id] === $seen[$id], ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
+     * The dialog with every file on the episode it is on now but for these choices, by the file's id.
+     *
+     * @param array<int, string> $chosen
+     */
+    public function withOnlyChoices(array $chosen): self
+    {
+        $files = array_map(static fn(ReorderFilesFile $file): ReorderFilesFile => $file->withChoice($file->now), $this->files);
+
+        return (new self($this->mode, $files, $this->episodes, $this->renames, $this->orderLabel, $this->empty))->withChoices($chosen);
+    }
+
     /**
      * The dialog with these choices, by the file's id, which the dialog sends back with each change.
      *

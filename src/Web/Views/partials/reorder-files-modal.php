@@ -61,6 +61,10 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/reorder-files" hx-include="#
         <div id="reorder-files-form" class="modal-body <?= $listed ? 'eo-rename__body' : 'modal-body--scrollable' ?>">
             <?php // What Sonarr answered about renaming when the dialog opened, which each redraw keeps rather than asking again.?>
             <input type="hidden" name="renames" value="<?= $dialog->renames === null ? '' : ($dialog->renames ? 'yes' : 'no') ?>">
+            <?php // What this dialog shows of each file, which each press sends back, so a change by a scan, Sonarr, or another tab since stops it.?>
+            <?php foreach ($dialog->seen() as $seenId => $seenValue): ?>
+                <input type="hidden" name="seen[<?= (int) $seenId ?>]" value="<?= ViewEscape::escape($seenValue) ?>">
+            <?php endforeach; ?>
             <?php if ($queued !== null): ?>
                 <?= InlineStatus::html($queued->sentence, $queued->tone(), attributes: ['role' => 'status']) ?>
             <?php elseif (!$listed): ?>

@@ -59,6 +59,9 @@ final class ReorderFilesTest extends TestCase
     /** Whether the Sonarr series has a part 2 of its E03 file and another file on E04, neither of which Sonarr manages. */
     private bool $unmanaged = false;
 
+    /** Whether Sonarr swapped the E03 and E04 files after the dialog opened, as a refresh from Sonarr records it. */
+    private bool $refreshed = false;
+
     /**
      * The dialog never chooses for the person when it opens: every file of both kinds of series starts
      * on the episode it is on now, so no file moves until the person sets it or presses Auto Match by
@@ -303,6 +306,30 @@ final class ReorderFilesTest extends TestCase
         self::assertStringContainsString('for 3 files', $started->getValue()->sentence);
     }
 
+    /**
+     * Every list sends its episode, also one the person never touched, so a press after Sonarr moved
+     * files since the dialog opened would send them back. It starts nothing, and the dialog drawn
+     * again keeps only the choices of the files that are still where it showed them.
+     */
+    public function testAPressAfterTheFilesChangedStartsNothing(): void
+    {
+        $opened = $this->service()->dialog(18, askSonarr: false)->getValue();
+        $seen = $opened->seen();
+        $sent = [1 => '1229', 2 => '1228', 3 => '1230', 4 => '1231'];
+        $this->refreshed = true;
+
+        $started = $this->service()->start(18, $sent, '', true, $seen);
+
+        self::assertSame(ReorderFilesDialog::CHANGED, $started->getMessage());
+        self::assertSame([], $this->launched, 'no file is sent back to the episode it was on');
+        $fresh = $this->service()->dialog(18, $sent, askSonarr: false)->getValue();
+        self::assertTrue($fresh->changedSince($seen));
+        $kept = $fresh->withOnlyChoices($fresh->choicesStillMeant($sent, $seen));
+        self::assertSame(['1229', '1228', '1231', '1230'], array_map(static fn($file): string => $file->chosen, $kept->files), 'the swap the person set stays, and the moved files are on their episodes');
+        self::assertFalse($kept->changedSince($kept->seen()));
+        self::assertFalse($opened->changedSince([]), 'a dialog that sent nothing is drawn as it is');
+    }
+
     /** An episode title that ends in a mark of its own takes no second one, in the question or on the tiles. */
     public function testATitleThatEndsInAMarkTakesNoSecondOne(): void
     {
@@ -400,9 +427,9 @@ final class ReorderFilesTest extends TestCase
             'files' => [
                 ['fileId' => 1, 'path' => '/tv/Show/Season 01/Show - S01E01 - Murmurations.mkv', 'fileName' => 'Show - S01E01 - Murmurations.mkv', 'episodeIds' => [1228], 'listed' => true],
                 ['fileId' => 2, 'path' => '/tv/Show/Season 01/Show - S01E02 - Pilot.mkv', 'fileName' => 'Show - S01E02 - Pilot.mkv', 'episodeIds' => [1229], 'listed' => true],
-                ['fileId' => 3, 'path' => '/tv/Show/Season 01/Show - S01E03 - The Dead Dont Stay Dead' . ($this->unmanaged ? ' - part1' : '') . '.mkv', 'fileName' => 'Show - S01E03 - The Dead Dont Stay Dead' . ($this->unmanaged ? ' - part1' : '') . '.mkv', 'episodeIds' => [1230], 'listed' => true],
+                ['fileId' => 3, 'path' => '/tv/Show/Season 01/Show - S01E03 - The Dead Dont Stay Dead' . ($this->unmanaged ? ' - part1' : '') . '.mkv', 'fileName' => 'Show - S01E03 - The Dead Dont Stay Dead' . ($this->unmanaged ? ' - part1' : '') . '.mkv', 'episodeIds' => [$this->refreshed ? 1231 : 1230], 'listed' => true],
                 ...($this->unmanaged ? [['fileId' => 5, 'path' => '/tv/Show/Season 01/Show - S01E03 - The Dead Dont Stay Dead - part2.mkv', 'fileName' => 'Show - S01E03 - The Dead Dont Stay Dead - part2.mkv', 'episodeIds' => [1230], 'listed' => false]] : []),
-                ['fileId' => 4, 'path' => '/tv/Show/Season 01/Show - S01E04 - The Long Night.mkv', 'fileName' => 'Show - S01E04 - The Long Night.mkv', 'episodeIds' => [1231], 'listed' => true],
+                ['fileId' => 4, 'path' => '/tv/Show/Season 01/Show - S01E04 - The Long Night.mkv', 'fileName' => 'Show - S01E04 - The Long Night.mkv', 'episodeIds' => [$this->refreshed ? 1230 : 1231], 'listed' => true],
                 ...($this->unmanaged ? [['fileId' => 6, 'path' => '/tv/Show/Season 01/Show - S01E04 - The Long Night (Sample).mkv', 'fileName' => 'Show - S01E04 - The Long Night (Sample).mkv', 'episodeIds' => [1231], 'listed' => false]] : []),
             ],
         ]));

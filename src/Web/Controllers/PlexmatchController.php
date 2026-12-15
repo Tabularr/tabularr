@@ -197,12 +197,18 @@ final class PlexmatchController
             return Response::html(InlineStatus::error(ReaderMessage::of($dialog), small: true), 500);
         }
         $value = $dialog->getValue();
+        // Files that changed since the dialog showed them go back to where they are now, and the dialog says so.
+        $seen = self::seen($request);
+        $changed = $request->getMethod() !== 'GET' && $value->changedSince($seen);
+        if ($changed) {
+            $value = $value->withOnlyChoices($value->choicesStillMeant($chosen, $seen));
+        }
         $renames = $request->getStringInput('renames');
         if ($request->getMethod() !== 'GET' && $renames !== '') {
             $value = new ReorderFilesDialog($value->mode, $value->files, $value->episodes, $renames === 'yes', $value->orderLabel, $value->empty);
         }
 
-        return Response::html($this->viewRenderer->render('partials/reorder-files-modal.php', ['titleId' => $titleId, 'dialog' => $value]));
+        return Response::html($this->viewRenderer->render('partials/reorder-files-modal.php', ['titleId' => $titleId, 'dialog' => $value, 'error' => $changed ? ReorderFilesDialog::CHANGED : '']));
     }
 
     /**
@@ -222,10 +228,15 @@ final class PlexmatchController
             'no' => false,
             default => null,
         };
-        $started = $this->reorderFiles->start($titleId, $chosen, $request->getStringInput('two'), $renames)->log($this->resultHandler, __METHOD__);
+        $seen = self::seen($request);
+        $started = $this->reorderFiles->start($titleId, $chosen, $request->getStringInput('two'), $renames, $seen)->log($this->resultHandler, __METHOD__);
         $dialog = $this->reorderFiles->dialog($titleId, $chosen, askSonarr: false)->log($this->resultHandler, __METHOD__);
         if ($dialog->isFailure()) {
             return Response::html(InlineStatus::error(ReaderMessage::of($dialog), small: true), 500);
+        }
+        $value = $dialog->getValue();
+        if ($value->changedSince($seen)) {
+            $value = $value->withOnlyChoices($value->choicesStillMeant($chosen, $seen));
         }
         if ($started->isFailure()) {
             $this->logger->notice('Reorder Files queued nothing title=' . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));
@@ -233,10 +244,28 @@ final class PlexmatchController
 
         return Response::html($this->viewRenderer->render('partials/reorder-files-modal.php', [
             'titleId' => $titleId,
-            'dialog'  => $dialog->getValue(),
+            'dialog'  => $value,
             'queued'  => $started->isSuccess() ? $started->getValue() : null,
             'error'   => $started->isFailure() ? ReaderMessage::of($started) : '',
         ]));
+    }
+
+    /**
+     * What the dialog showed of each file, `seen[<file>]`, {@see ReorderFilesDialog::seen()}.
+     *
+     * @return array<int, string>
+     */
+    private static function seen(Request $request): array
+    {
+        $seen = [];
+        $sent = $request->getInputParam('seen');
+        foreach (is_array($sent) ? $sent : [] as $fileId => $value) {
+            if ((int) $fileId > 0 && is_scalar($value)) {
+                $seen[(int) $fileId] = (string) $value;
+            }
+        }
+
+        return $seen;
     }
 
     /**

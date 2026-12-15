@@ -96,17 +96,25 @@ readonly class ReorderFiles
      * blank, and two files set to one episode start nothing unless `$two` is the person's answer, keep
      * both as parts or join them.
      *
+     * A press whose dialog showed the files otherwise than they are now, because a scan, a Sonarr
+     * refresh, or another tab changed them since, starts nothing, because every list sends its
+     * episode, also one the person never touched, and a file moved since would be sent back.
+     *
      * @param array<int, string> $chosen
      * @param bool|null $renames Whether Sonarr renames files, as it answered when the dialog opened, null where it did not.
+     * @param array<int, string> $seen What the dialog showed of each file, {@see ReorderFilesDialog::seen()}, none to check nothing.
      * @return Result<ReorderFilesQueued> What is queued.
      */
-    public function start(int $titleId, array $chosen, string $two, ?bool $renames = null): Result
+    public function start(int $titleId, array $chosen, string $two, ?bool $renames = null, array $seen = []): Result
     {
         $read = $this->dialog($titleId, $chosen, askSonarr: false);
         if ($read->isFailure()) {
             return $read;
         }
         $read = $read->getValue();
+        if ($read->changedSince($seen)) {
+            return Result::invalidArgumentFailure(ReorderFilesDialog::CHANGED, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
         $dialog = new ReorderFilesDialog($read->mode, $read->files, $read->episodes, $renames, $read->orderLabel, $read->empty);
         if (!$dialog->ready()) {
             return Result::invalidArgumentFailure($dialog->waiting() . ' Nothing was reordered.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
