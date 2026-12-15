@@ -160,7 +160,9 @@ All notable changes to this project are documented here. The format follows
   Special Characters replaces the symbols in the new folder name, as Replace Special Characters in
   Filenames does in a file name. Shorten Long Titles cuts a title longer than Most Characters in the
   Title, 50 at first, after a whole word, with three dots. The year and the tags, such as
-  `{tvdb-371980}`, are never cut, and an ID tag never changes. Sonarr or Radarr moves the folder of a
+  `{tvdb-371980}`, are never cut, and an ID tag never changes. A title is cut only when its folder
+  name holds an ID that each media server showing it reads, because a media server could match a
+  shorter name without an ID to another series or movie. Sonarr or Radarr moves the folder of a
   title it manages, so it holds the new name too. The folder keeps the name an option gave it in later
   runs, schedules, and Find Renamed Title Folders, which say which option gave it, and Rename Kept
   Folder Names gives the full name back.

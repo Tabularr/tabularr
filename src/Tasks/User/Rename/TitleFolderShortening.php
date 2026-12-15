@@ -13,7 +13,6 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
-use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
@@ -21,10 +20,8 @@ use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarFolderListing;
-use App\Library\Scanner\FolderIdParser;
 use App\MediaManager\MediaManagerPathContexts;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
-use App\MediaServer\MediaServerFolderIds;
 use App\Tasks\User\Manage\MovedAlong;
 
 /**
@@ -57,7 +54,7 @@ class TitleFolderShortening
         private readonly RenamedNameFitter $fitter,
         private readonly SidecarFiles $sidecarFiles,
         private readonly ResultHandler $resultHandler,
-        private readonly MediaServerFolderIds $folderIds,
+        private readonly ShorterFolderNameId $shorterNameId,
     ) {}
 
     /** Forgets the plans and moves of the last run, because the task object outlives a run. */
@@ -223,81 +220,17 @@ class TitleFolderShortening
     /**
      * Why the folder keeps its name when its name carries no ID tag that every media server
      * showing its library reads, with how to add one through the media manager's folder format,
-     * or null when it carries one. A library no media server shows needs any ID tag
-     * {@see FolderIdParser} reads, because the next media server added, and Tabularr's own scan,
-     * would otherwise match the shorter name by its words.
+     * or null when it carries one.
      */
     private function withoutAnId(string $titlePath, string $managerType, string $manager): ?string
     {
-        $descriptor = ConnectionTypes::find($managerType);
-        $kind = $descriptor?->libraryKind;
-        $servers = $kind === null ? [] : $this->folderIds->serversWithoutAnId($titlePath, $kind);
-        if ($servers === [] && FolderIdParser::carriesId($titlePath)) {
+        $reason = $this->shorterNameId->missing($titlePath, ConnectionTypes::find($managerType)?->libraryKind);
+        if ($reason === null) {
             return null;
         }
-        if ($servers === []) {
-            $reason = 'its folder name holds no ID, so a media server could match the shorter folder name to another work';
-            $servers = [['name' => '', 'tags' => ['{tvdb-', '{tmdb-', '{imdb-']]];
-        } else {
-            $names = array_column($servers, 'name');
-            $reason = sprintf(
-                'its folder name holds no ID that %s %s, so %s could match the shorter folder name to another work',
-                ListWords::bounded($names),
-                count($names) === 1 ? 'reads' : 'read',
-                match (count($names)) {
-                    1       => $names[0],
-                    2       => 'either',
-                    default => 'any of them',
-                },
-            );
-        }
-        if ($descriptor?->folderFormatName === null) {
-            return $reason;
-        }
-        $examples = [];
-        foreach ($servers as $server) {
-            $example = self::idTagExample($server['tags'], $descriptor->folderIdTokens);
-            if ($example !== null) {
-                $examples[$example][] = $server['name'];
-            }
-        }
-        if ($examples === []) {
-            return $reason;
-        }
-        $shown = [];
-        foreach ($examples as $example => $names) {
-            $shown[] = count($examples) === 1 || $names === [''] ? $example : $example . ' for ' . ListWords::bounded($names);
-        }
+        $advice = $this->shorterNameId->adviceFor($titlePath, $managerType, $manager);
 
-        return sprintf(
-            '%s. Add the ID to the %s in %s\'s Media Management settings, such as %s, and give the folder its new name with Rename Title Folders to Match Media Manager',
-            $reason,
-            $descriptor->folderFormatName,
-            $manager,
-            ListWords::bounded($shown),
-        );
-    }
-
-    /**
-     * The ID tag a media server reads, in the first of its spellings that the media manager has a
-     * token for, as the folder format writes it, such as `{tvdb-{TvdbId}}`, or null when the media
-     * manager has no token for any ID the server reads. The manager's tokens come in the order a
-     * folder's name best carries them.
-     *
-     * @param list<string> $tags
-     * @param array<string, string> $tokens
-     */
-    private static function idTagExample(array $tags, array $tokens): ?string
-    {
-        foreach ($tokens as $provider => $token) {
-            foreach ($tags as $tag) {
-                if (preg_match('/^[\[{]' . preg_quote($provider, '/') . '(id)?[-=]$/', $tag) === 1) {
-                    return $tag . $token . ($tag[0] === '{' ? '}' : ']');
-                }
-            }
-        }
-
-        return null;
+        return $advice === null ? $reason : $reason . '. ' . $advice . ', and give the folder its new name with Rename Title Folders to Match Media Manager';
     }
 
     /**

@@ -11542,7 +11542,7 @@
                     "key": "shorten_long_titles",
                     "label": "Shorten Long Titles",
                     "type": "checkbox",
-                    "description": "A long title in the new folder name is cut after a whole word and ends with three dots. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut. The folder keeps this name in later runs that have the option off.",
+                    "description": "A long title in the new folder name is cut after a whole word and ends with three dots. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut. A folder is skipped when its new name would hold no ID that its media servers read. The folder keeps this name in later runs that have the option off.",
                     "default": false
                 },
                 {
@@ -11625,6 +11625,10 @@
                 {
                     "reason": "Another title of this run would get the same folder name",
                     "when": "*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title's folder."
+                },
+                {
+                    "reason": "The title is not shortened, because the folder name holds no ID a media server reads",
+                    "when": "*Shorten Long Titles* would cut the title, and the new folder name holds no ID tag that each media server showing the library reads, so a media server could match the shorter folder name to another series or movie. The folder keeps its name, and the details say how to add the ID."
                 },
                 {
                     "reason": "The file is not inside a title folder",
@@ -17581,7 +17585,7 @@
                     "key": "shorten_long_titles",
                     "label": "Shorten Long Titles",
                     "type": "checkbox",
-                    "description": "A long title in the new folder name is cut after a whole word and ends with three dots. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut. The folder keeps this name in later runs that have the option off.",
+                    "description": "A long title in the new folder name is cut after a whole word and ends with three dots. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut. A folder is skipped when its new name would hold no ID that its media servers read. The folder keeps this name in later runs that have the option off.",
                     "default": false
                 },
                 {
@@ -17673,6 +17677,10 @@
                 {
                     "reason": "Another title of this run would get the same folder name",
                     "when": "*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title's folder."
+                },
+                {
+                    "reason": "The title is not shortened, because the folder name holds no ID a media server reads",
+                    "when": "*Shorten Long Titles* would cut the title, and the new folder name holds no ID tag that each media server showing the library reads, so a media server could match the shorter folder name to another series or movie. The folder keeps its name, and the details say how to add the ID."
                 },
                 {
                     "reason": "The file is not inside a title folder",

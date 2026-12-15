@@ -830,9 +830,10 @@ a series only by its TheTVDB ID, as `{tvdb-}`, `[tvdbid-]`, or `[tvdbid=]`, and 
 spelling of its TMDB or IMDb ID. Plex reads the braces, as its naming guide says, and an IMDb ID in
 brackets with either separator, which the guide leaves out, and passes over a TMDB or TheTVDB ID in
 brackets. A server that finds no tag it reads matches
-the folder by its name and year, so Shorten the Title Folder cuts a folder only when every media
-server the library path lists finds a tag it reads, which `MediaServerFolderIds` decides, and a
-library no media server shows needs any tag `FolderIdParser` reads. A folder without one keeps its
+the folder by its name and year, so Shorten the Title Folder, and Shorten Long Titles of the two
+tasks that rename title folders, cut a title only when every media server the library path lists
+finds a tag it reads in the folder's name, which `MediaServerFolderIds` decides, and a library no
+media server shows needs any tag `FolderIdParser` reads. `ShorterFolderNameId` asks for all three. A folder without one keeps its
 name, because a cut name, or one that also has no year, can match another work. The result names
 the setting of the media manager that writes the tag, its descriptor's `folderFormatName`, with
 the token from `folderIdTokens` in the spelling the server reads, such as `{tvdb-{TvdbId}}`.

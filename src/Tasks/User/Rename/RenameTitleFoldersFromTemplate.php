@@ -116,6 +116,9 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements R
     #[SkipReason(when: '*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title\'s folder.', blocked: true)]
     private const string SAME_NEW_NAME = 'Another title of this run would get the same folder name';
 
+    #[SkipReason(when: '*Shorten Long Titles* would cut the title, and the new folder name holds no ID tag that each media server showing the library reads, so a media server could match the shorter folder name to another series or movie. The folder keeps its name, and the details say how to add the ID.', blocked: true)]
+    private const string NO_ID_TO_SHORTEN = 'The title is not shortened, because the folder name holds no ID a media server reads';
+
     #[SkipReason(when: 'The file sits directly in a library root, or outside every library, so it has no title folder to rename.', blocked: true)]
     private const string NO_TITLE_FOLDER = 'The file is not inside a title folder';
 
@@ -291,6 +294,7 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements R
             TitleFolderTemplateState::NoFormat          => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_FORMAT)),
             TitleFolderTemplateState::FormatGivesNoName => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_NAME)->withDetail(FileReportDetail::text($plan->detail))),
             TitleFolderTemplateState::DropsId           => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::DROPS_ID)->withDetail(FileReportDetail::text($plan->detail))),
+            TitleFolderTemplateState::NoIdToShorten     => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_ID_TO_SHORTEN)->withDetail(FileReportDetail::text($plan->detail))),
             TitleFolderTemplateState::AlreadyNamed      => ProcessOutcome::unchanged(TaskSkip::of(self::ALREADY_NAMED)),
             TitleFolderTemplateState::TargetExists      => ProcessOutcome::failed()->withReport(FileReport::summary('The new folder name is taken')->withDetail(FileReportDetail::text($plan->detail))),
             TitleFolderTemplateState::LibraryUnread     => ProcessOutcome::failed()->withReport(FileReport::summary('The library could not be read')->withDetail(FileReportDetail::text($plan->detail))),

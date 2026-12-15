@@ -38,6 +38,7 @@ use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
+use App\Tasks\User\Rename\ShorterFolderNameId;
 use App\Tasks\User\Rename\SpecialCharacterOptions;
 use App\Tasks\User\Rename\TitleFolderFileUse;
 use App\Tasks\User\Rename\TitleFolderNameOptions;
@@ -331,6 +332,22 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         self::assertSame(['keep Café _ Alpha Beta... (2020) {tvdb-81189} characters_and_title_length'], $this->marks);
     }
 
+    /** A title is never cut in a folder name with no ID, because a media server would match the shorter name by its words. */
+    public function testATitleIsNotCutInANameWithNoId(): void
+    {
+        $this->values = ['seriestitleyear' => 'Garden Stories from the Old Farm House (2019)'];
+        $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->task(options: ['shorten_long_titles' => true, 'most_title_characters' => 12])->processBatch($batch);
+
+        $report = $batch->getOutcome($file)?->report;
+        self::assertSame('The title is not shortened, because the folder name holds no ID a media server reads', $report?->summary);
+        self::assertSame('The title folder keeps its name, because its folder name holds no ID, so a media server could match the shorter folder name to another work. The Series Folder Format on the File Naming settings page writes the ID, such as {tvdb-{TvdbId}}, once the library knows it.', $report->details[0]->text ?? '');
+        self::assertDirectoryExists($this->title);
+        self::assertSame([], $this->marks);
+    }
+
     /** A dry run shows the option's name, moves nothing, and keeps nothing. */
     public function testADryRunWithAnOptionKeepsNoName(): void
     {
@@ -378,9 +395,8 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
     {
         mkdir($this->root . '/other');
         file_put_contents($this->root . '/other/Other.mkv', 'c');
-        $this->formats = ['library.sonarr_series_folder_format' => '{Series TitleYear}'];
-        $this->values = ['seriestitleyear' => 'Alpha Beta Gamma First'];
-        $this->otherValues = ['seriestitleyear' => 'Alpha Beta Gamma Second'];
+        $this->values = ['seriestitleyear' => 'Alpha Beta Gamma First (2002)', 'tvdbid' => 81189];
+        $this->otherValues = ['seriestitleyear' => 'Alpha Beta Gamma Second (2002)', 'tvdbid' => 81189];
         $files = [self::file($this->title . '/Season 1/Show - S01E01.mkv'), self::file($this->root . '/other/Other.mkv', 14)];
         $task = $this->task(byFolder: true, options: ['shorten_long_titles' => true, 'most_title_characters' => 19]);
 
@@ -393,8 +409,8 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         }
 
         self::assertSame([
-            'This folder and the folder other would both be named Alpha Beta Gamma.',
-            'This folder and the folder show would both be named Alpha Beta Gamma.',
+            'This folder and the folder other would both be named Alpha Beta Gamma... (2002) {tvdb-81189}.',
+            'This folder and the folder show would both be named Alpha Beta Gamma... (2002) {tvdb-81189}.',
         ], $details);
         self::assertDirectoryExists($this->title);
         self::assertDirectoryExists($this->root . '/other');
@@ -487,6 +503,7 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
             new NamingFormats($config),
             $contexts,
             new MediaServerFolderIds(self::createStub(LibraryRegistry::class), self::createStub(ConnectionRegistry::class)),
+            new ShorterFolderNameId(new MediaServerFolderIds(self::createStub(LibraryRegistry::class), self::createStub(ConnectionRegistry::class))),
             FileTransferFactory::sameDevice(),
             new TitleFolderFileUse(new FileUseInspector([$probe])),
             $stored,

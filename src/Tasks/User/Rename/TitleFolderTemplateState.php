@@ -50,6 +50,9 @@ enum TitleFolderTemplateState: string
     /** The new name drops an ID tag a media server matches the folder by. */
     case DropsId = 'drops_id';
 
+    /** Shorten Long Titles would cut the title of a name that holds no ID tag each media server reads. */
+    case NoIdToShorten = 'no_id_to_shorten';
+
     /** A folder or file already stands at the new name on the disk, or the library holds a title there. */
     case TargetExists = 'target_exists';
 

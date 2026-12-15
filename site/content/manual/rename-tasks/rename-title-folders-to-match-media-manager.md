@@ -67,7 +67,9 @@ This option starts off. Turned on, the task replaces the special characters in t
 
 ### Shorten Long Titles
 
-This option starts off. Turned on, the task cuts a title that is longer than *Most Characters in the Title*, which starts at 50 and counts the three dots the cut ends in. The cut comes after a whole word, or after a whole character in a title written without spaces, such as a Japanese one. The year, the ID tag, and any other tag are never cut and do not count. A folder name with nothing after its title gets no three dots, because Windows keeps no folder name that ends in a dot.
+This option starts off. Turned on, the task cuts a title that is longer than *Most Characters in the Title*, which starts at 50 and counts the three dots the cut ends in. The cut comes after a whole word, or after a whole character in a title written without spaces, such as a Japanese one. The year, the ID tag, and any other tag are never cut and do not count.
+
+The title is cut only in a folder name that holds an ID tag each media server showing the library reads, such as `{tvdb-371980}` for Plex. A media server matches a folder without one by its name, so a shorter name could match another series or movie: in a test, Plex matched a folder named `Garden... (2019)` to the series Hatton Garden. Such a folder keeps its name, and the result says where to add the ID. [Shorten the Title Folder](/manual/rename-tasks/shorten-long-paths-for-windows#shorten-the-title-folder) lists the tags each media server reads.
 
 ### The name an option gave stays
 

@@ -77,6 +77,12 @@ final readonly class MediaTitleFolderChoice
         };
     }
 
+    /** Whether the name a stored reason stands for has its title cut by Shorten Long Titles. */
+    public static function cutsTheTitle(string $reason): bool
+    {
+        return $reason === self::REASON_TITLE_LENGTH || $reason === self::REASON_CHARACTERS_AND_LENGTH;
+    }
+
     /**
      * Whether the mark hides the comparison: the folder still has the kept name, the media
      * manager holds the same id, and no difference is about the id.

@@ -72,6 +72,7 @@ class TitleFolderTemplateRename
         private readonly NamingFormats $namingFormats,
         private readonly TemplateContextSource $contexts,
         private readonly MediaServerFolderIds $folderIds,
+        private readonly ShorterFolderNameId $shorterNameId,
         private readonly FileTransfer $fileTransfer,
         private readonly TitleFolderFileUse $fileUse,
         private readonly MediaLocationMoveRepository $storedPaths,
@@ -163,6 +164,15 @@ class TitleFolderTemplateRename
             $standing = $this->libraryHoldsAt($titlePath, $newTitlePath, 'title folder');
             if ($standing !== null) {
                 return $standing;
+            }
+            $noId = MediaTitleFolderChoice::cutsTheTitle($reason) ? $this->shorterNameId->missing($newTitlePath, $context->scope) : null;
+            if ($noId !== null) {
+                return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::NoIdToShorten, sprintf(
+                    'The title folder keeps its name, because %s. The %s on the File Naming settings page writes the ID, such as %s, once the library knows it.',
+                    $noId,
+                    $titleFormat->label(),
+                    self::idExample($context->scope),
+                ));
             }
             $dropped = $this->droppedId($titlePath, $newTitlePath, $context->scope, $titleFormat);
             if ($dropped !== null) {
@@ -388,7 +398,7 @@ class TitleFolderTemplateRename
         $before = array_column($this->folderIds->serversWithoutAnId($titlePath, $kind), 'tags', 'name');
         $after = array_column($this->folderIds->serversWithoutAnId($newTitlePath, $kind), 'tags', 'name');
         $lost = array_values(array_diff(array_keys($after), array_keys($before)));
-        $example = $kind === MediaKind::Series ? '{tvdb-{TvdbId}}' : '{imdb-{ImdbId}}';
+        $example = self::idExample($kind);
         if ($lost !== []) {
             return sprintf(
                 'The new folder name holds no ID that %s %s, and the folder name now holds one, so %s could match the new folder name to another work. Add the ID to the %s on the File Naming settings page, such as %s.',
@@ -408,6 +418,12 @@ class TitleFolderTemplateRename
         }
 
         return null;
+    }
+
+    /** An ID tag a folder format can hold, as the format writes it. */
+    private static function idExample(?MediaKind $kind): string
+    {
+        return $kind === MediaKind::Series ? '{tvdb-{TvdbId}}' : '{imdb-{ImdbId}}';
     }
 
     /**

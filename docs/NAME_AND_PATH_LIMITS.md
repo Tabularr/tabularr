@@ -213,7 +213,9 @@ at least Fewest Characters Kept in the Folder's Title, by the rule of the file n
 Shorten Long Titles uses the same parts of the name through `TitleFolderNameOptions` and cuts the
 title with `TitleFolderCut::toMostCharacters()` to Most Characters in the Title, the three dots
 included, whatever the length of any path. A title written without spaces is cut after a whole
-character. With nothing after the title, the cut ends without the three dots.
+character. With nothing after the title, the cut ends without the three dots. A title is cut only in
+a name that holds an ID tag each media server reads, as CONNECTIONS.md "Folder IDs" says, and a
+folder without one keeps its name.
 
 `TitleFolderShortening` uses it only for a file whose name, cut to its floors, still leaves the
 path too long. It measures every video below the title folder, so the folder is cut once, by the

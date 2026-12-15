@@ -39,6 +39,7 @@ use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Rename\KeptTitleFolderMove;
 use App\Tasks\User\Rename\ShortenFilenames;
+use App\Tasks\User\Rename\ShorterFolderNameId;
 use App\Tasks\User\Rename\TitleFolderShortening;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
@@ -193,7 +194,7 @@ final class ShortenTitleFolderTest extends TestCase
             $fitter,
             $sidecarFiles,
             new ResultHandler($logger),
-            $this->folderIds(),
+            new ShorterFolderNameId($this->folderIds()),
         );
         $this->task = new ShortenFilenames(
             $config,
