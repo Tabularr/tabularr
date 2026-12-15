@@ -12,7 +12,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\Sync\MediaServerOwedReads;
-use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
@@ -28,6 +28,13 @@ use Override;
  * in the queue for its next series is woken instead when a new Set Episode Order adds a read that
  * falls due before the run would look, so the read 1 minute after a change happens at 1 minute
  * rather than when the run's earlier wait ends, up to about 10 minutes later.
+ *
+ * A run for files alone that it starts in the first minutes after Tabularr started waits until the
+ * startup wait ends, through {@see AfterStartupLauncher}, because the files a scan left waiting can
+ * be most of a library after its first scan, and a restart finds every read that fell due while
+ * Tabularr was down. A run for a series whose new episode order waits starts at once, because a
+ * person's Set Episode Order set its time, and a held run is woken for such a series as any waiting
+ * run of the task is.
  */
 final class FinishMediaServerReadsDuty implements BackgroundDuty
 {
@@ -37,7 +44,7 @@ final class FinishMediaServerReadsDuty implements BackgroundDuty
     public function __construct(
         private readonly MediaServerOwedReads $owedReads,
         private readonly OrderFollowUps $orderFollowUps,
-        private readonly TaskHandler $taskHandler,
+        private readonly AfterStartupLauncher $launcher,
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskJobRepository $jobs,
         private readonly MonotonicClock $clock,
@@ -87,12 +94,13 @@ final class FinishMediaServerReadsDuty implements BackgroundDuty
         // A series whose new episode order waits is read by the same task, which names the files' titles when it has some.
         $filesDue = $plan !== null && $plan->startsAt <= time();
 
-        $launched = $this->taskHandler->launch([
+        // A series read falls due at the time a person's Set Episode Order set, so no wait holds it.
+        $launched = $this->launcher->launch([
             'task_key'       => $taskKey,
             'target_paths'   => $filesDue ? $plan->titlePaths : [],
             'trigger_source' => 'auto',
             'target_summary' => $filesDue ? $plan->summary : 'Series whose new episode order a media server has not shown yet.',
-        ])->log($this->handler, __METHOD__);
+        ], $ordersDue)->log($this->handler, __METHOD__);
 
         return $launched->isFailure() ? Result::noOp() : Result::success();
     }

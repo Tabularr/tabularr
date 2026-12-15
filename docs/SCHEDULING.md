@@ -435,6 +435,13 @@ describes.
 `BackgroundLauncher` spawns the process and writes its output to
 `<data root>/runtime/background/background-runner.log`.
 
+### The startup wait
+
+The duties that start a task for the whole library when a start or an update left them work hold
+it until five minutes after the runner's first start in the server's launch, which a recycle
+keeps, so a person meets a calm app. TASK_ENGINE ["The startup wait"](TASK_ENGINE.md#the-startup-wait)
+lists every duty and whether it waits. A missed schedule's longer hold is described above.
+
 ### Media server follow-up reads
 
 Finish Media Server Reads reads due pending titles through a plain scoped media-server
@@ -443,7 +450,11 @@ reads the due batch and settles it, and it runs no disk discovery, MediaInfo, or
 No job exists while a read waits. The due times live on the pending rows, and
 `FinishMediaServerReadsDuty` checks them every 15 seconds. It asks first whether a run of
 the task is unfinished, and when none is, it launches the task once
-`MediaServerOwedReads::nextFollowUp()` reports a due batch. When a run is unfinished, the duty
+`MediaServerOwedReads::nextFollowUp()` reports a due batch. A launch for files alone goes
+through `AfterStartupLauncher`, so in the first five minutes after the runner's first start it
+waits for the end of [the startup wait](#the-startup-wait), because a restart finds every read
+that fell due while Tabularr was down, and a launch that also reads a series of Set Episode Order
+starts at once. When a run is unfinished, the duty
 wakes it instead through `TaskQueueRepository::wakeWaitingRuns()`, which moves the run's
 `not_before` back to the first series read of `OrderFollowUps` that falls due sooner than
 the run would look, and rewrites the run's line with the new time. A run waiting in the queue

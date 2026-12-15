@@ -184,6 +184,14 @@ All notable changes to this project are documented here. The format follows
   Backups is off on the Settings → Backups page, no run starts. You can start it from Run Task too,
   as after a run you stopped, and it starts at once. The next run removes the part of the
   compressed backup that a stopped run left, and only that file, and compresses the backup.
+- **Tasks — What Tabularr starts by itself for the whole library waits five minutes after it starts.**
+  Rebuild Title Metadata, Rebuild Episode Matches, Fetch Other Orders, Read New Subtitles, and Read
+  Audio for Subtitle Checks, when Tabularr starts them by itself after a start or an update, wait
+  until five minutes after Tabularr started, so the pages you open first are not slowed by them.
+  Finish Media Server Reads waits too when it reads the files a scan found, and starts at once for a
+  series whose episode order you set. The Tasks page lists such a run with the time it starts. A
+  run you start from Run Task, turning a connection on or off, and a check you ask for from Sync to
+  Audio start at once, as before.
 - **UI — A time past an hour reads the same everywhere.** The Task Dashboard, a running task's
   card, and the runtime of a movie or an episode write the minutes after an hour with two digits,
   as "1h 05m", as the Task Monitor already did. A position in a file that Check Browser Stream
@@ -288,6 +296,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A run's card no longer says when it starts once it has started.** A run that waited for
+  a later start, such as Compress Update Backups after an update, said "Starts at" on its card and in
+  the task monitor's Run Info while it ran and after it ended. It now says it only while it waits.
 - **Tasks — A queued run names the run it waits for.** On the Tasks page and in its Monitor
   window, a run that waits for another run says which, such as "Waiting for Rebuild File Added
   Dates #6000 to finish.", and the line follows the queue. It said "Waiting for a conflicting task

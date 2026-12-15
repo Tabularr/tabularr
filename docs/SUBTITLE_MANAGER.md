@@ -967,7 +967,9 @@ which reads every row of the page when none is owed, only when that time, the ru
 settings that decide which rows the page shows changed, or 5 minutes after its last look. It
 starts nothing while New Subtitles is off, while a run is unfinished, or while a library scan runs
 or waits. A run that leaves rows owed with nothing listed since, such as tracks whose video cannot
-be read, makes the next run wait a minute, then twice as long each time up to an hour.
+be read, makes the next run wait a minute, then twice as long each time up to an hour. A run it
+starts in the first five minutes after the background runner first started waits until then, as
+TASK_ENGINE ["The startup wait"](TASK_ENGINE.md#the-startup-wait) describes.
 
 The task reads the rows that wait first and then the checked and the ignored ones, each newest
 first, `SettingsRegistry::NEW_SUBTITLES_READ_BATCH` rows, 10, at a time. Each batch is read from

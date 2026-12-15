@@ -211,6 +211,16 @@ class SpeechChecks
     }
 
     /**
+     * Whether a check that a person asked for waits, which no wait of Tabularr's own may hold.
+     *
+     * @return Result<bool>
+     */
+    public function personWaits(): Result
+    {
+        return $this->store->personWaits();
+    }
+
+    /**
      * Runs the checks that wait and whose video's profile is kept now, and settles those whose
      * profile could not be read with the reason. A check whose profile is not read yet keeps
      * waiting, and so does one whose track waits to be extracted, which the answer counts.

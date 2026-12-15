@@ -38,6 +38,8 @@ use Tests\Support\Logging\SpyLogger;
 #[AllowMockObjectsWithoutExpectations]
 final class BackgroundRunnerTest extends TestCase
 {
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
+
     private ProcessLeaseRepository&Stub $leases;
     private BackgroundLauncher&MockObject $launcher;
     private SpyLogger $logger;
@@ -425,6 +427,35 @@ final class BackgroundRunnerTest extends TestCase
     }
 
     /**
+     * A runner that holds the lease records its start for the startup wait before its first pass,
+     * so a duty that finds work in that pass already waits for the end of the wait. A successor in
+     * the same launch keeps the start, which {@see \Tests\Unit\Core\Background\RunnerStartupWaitTest} fences.
+     */
+    public function testARunnerThatHoldsTheLeaseRecordsItsStartForTheStartupWait(): void
+    {
+        $path = $this->createTemporaryDirectory('runner-start') . '/' . \App\Core\Background\RunnerStartupWait::FILE_NAME;
+        $now = 1_800_000_000;
+        $clock = new \Tests\Support\Clock\SettableMonotonicClock();
+        $wait = new \App\Core\Background\RunnerStartupWait($path, 'launch-a', static fn(): int => $now, $clock);
+        $this->leases->method('claim')->willReturn(Result::successWithBool(true));
+        $this->leases->method('release')->willReturn(Result::success());
+        $this->launcher->method('launch')->willReturn(Result::success());
+        $recycle = new RecyclingFakeDuty();
+        $recycle->reason = 'The test ends the loop';
+        $askedDuringTheFirstPass = null;
+        $probe = new FakeDuty('probe', onTick: static function () use ($wait, &$askedDuringTheFirstPass): void {
+            $askedDuringTheFirstPass ??= $wait->secondsLeft();
+        });
+
+        self::assertSame(0, $this->makeRunner([$probe, $recycle], startupWait: $wait)->run());
+        self::assertSame(\App\Config\SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS, $askedDuringTheFirstPass);
+        $clock->advance(60);
+        $successor = new \App\Core\Background\RunnerStartupWait($path, 'launch-a', static fn(): int => $now + 60, $clock);
+        $successor->begin();
+        self::assertSame(\App\Config\SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60, $successor->secondsLeft(), 'The start is on file for the successor.');
+    }
+
+    /**
      * The recycle cap sits at three quarters of the PHP memory limit the runner runs under,
      * because a cap at the limit never fires: PHP stops the process at the limit first, and the
      * runner, which runs under PHP's default of 128 MB, stopped that way on a large library
@@ -656,6 +687,7 @@ final class BackgroundRunnerTest extends TestCase
         ?ReplaceableDatabase $database = null,
         ?\App\Core\Database\PendingSchemaMigration $migration = null,
         ?int $memoryLimitBytes = 1024 * 1048576,
+        ?\App\Core\Background\RunnerStartupWait $startupWait = null,
     ): BackgroundRunner {
         $monotonicClock = self::createStub(\App\Core\Utils\MonotonicClock::class);
         $monotonicClock->method('now')->willReturnCallback($clock ?? (new \App\Core\Utils\SystemMonotonicClock())->now(...));
@@ -678,6 +710,7 @@ final class BackgroundRunnerTest extends TestCase
             static fn(): int => $memoryBytes,
             wallClock: $wallClock,
             memoryLimitBytes: static fn(): ?int => $memoryLimitBytes,
+            startupWait: $startupWait,
         );
     }
 

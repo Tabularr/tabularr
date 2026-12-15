@@ -21,6 +21,7 @@ use App\Core\Models\Result;
 use App\Core\Process\LeaseRole;
 use App\Core\Process\ProcessLeaseRepository;
 use App\Core\Process\ServerProcess;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ProcessUtils;
 use App\Core\Utils\ResultHandler;
@@ -160,6 +161,8 @@ class BackgroundRunner
      * @param ?\Closure(): int $wallClock The time of day in seconds, `time()` by default.
      * @param ?\Closure(): ?int $memoryLimitBytes The PHP memory limit the process runs under,
      *        or null when it has none, read from `memory_limit` by default.
+     * @param ?RunnerStartupWait $startupWait Records the runner's first start in this launch, which
+     *        the startup wait counts from, once the lease is held. Null records nothing.
      */
     public function __construct(
         private readonly MonotonicClock $monotonicClock,
@@ -181,6 +184,7 @@ class BackgroundRunner
         ?\Closure                              $startMarkBySpawning = null,
         ?\Closure                              $wallClock = null,
         ?\Closure                              $memoryLimitBytes = null,
+        private readonly ?RunnerStartupWait    $startupWait = null,
     ) {
         $this->duties = $duties;
         $this->memoryBytes = $memoryBytes ?? static fn(): int => memory_get_usage(true);
@@ -228,6 +232,16 @@ class BackgroundRunner
             $this->server === null ? 'none' : (string) $this->server->pid,
             implode(',', array_map(static fn(BackgroundDuty $d): string => $d->name(), $this->duties)),
         ), LogCategory::forClass(self::class));
+
+        // The startup wait counts from the first runner of the launch, so a successor keeps it.
+        $waitEnds = $this->startupWait?->begin();
+        if ($waitEnds !== null) {
+            $this->logger->debug(sprintf(
+                'The tasks Tabularr starts by itself wait until %s UTC, %d seconds after the background runner first started.',
+                DbClock::fromTimestamp($waitEnds),
+                SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS,
+            ), LogCategory::forClass(self::class));
+        }
 
         // The one always-on process announcing itself. Its counterpart in the web bootstrap
         // covers the request side, so a restart of the whole installation is visible in the

@@ -228,15 +228,17 @@ final readonly class TaskMonitorSidePanel
         };
     }
 
-    /** The target's recorded reason and delayed start, in the configured timezone. */
+    /**
+     * The target's recorded reason, and the start of a run that waits for a later start, in the
+     * configured timezone. A run that has started, or ended, no longer says when it starts.
+     */
     public static function targetDescription(TaskJob $job, ?DateFormatter $formatter): string
     {
         $parts = [];
         if ($job->targetSummary !== null && $job->targetSummary !== '') {
             $parts[] = $job->targetSummary;
         }
-        if ($job->notBefore !== null && $job->notBefore !== '' && $formatter !== null
-            && ($job->status === 'queued' || $job->targetSummary !== null)) {
+        if ($job->notBefore !== null && $job->notBefore !== '' && $formatter !== null && $job->status === 'queued') {
             $parts[] = 'Starts ' . self::startText($job->notBefore, $formatter);
         }
         return implode(' ', $parts);

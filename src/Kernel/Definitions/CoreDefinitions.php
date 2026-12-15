@@ -18,6 +18,7 @@ use App\Connections\Registry\ConnectionMonitoringDuty;
 use App\Core\Background\BackgroundLauncher;
 use App\Core\Background\BackgroundRunner;
 use App\Core\Background\BackgroundSupervisor;
+use App\Core\Background\RunnerStartupWait;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\DatabaseEpoch;
 use App\Core\Database\MainConnection;
@@ -425,8 +426,17 @@ final class CoreDefinitions
                     ],
                     self::resolve($container, EventFlusher::class),
                     self::resolve($container, EventRecorder::class),
+                    startupWait: self::resolve($container, RunnerStartupWait::class),
                 );
             },
+            // A file under the runtime dir keyed to the server's launch, which the runner and every
+            // successor name alike, so a recycle keeps the first start and a restart begins again.
+            RunnerStartupWait::class => factory(static fn(Container $container): RunnerStartupWait => new RunnerStartupWait(
+                AppDataRoot::runtimeDir() . '/' . RunnerStartupWait::FILE_NAME,
+                \App\Core\Process\ServerProcess::launchKey(),
+                static fn(): int => time(),
+                self::resolve($container, MonotonicClock::class),
+            )),
             BackgroundLauncher::class   => autowire(),
             BackgroundSupervisor::class => autowire(),
             SchedulingDuty::class       => autowire(),
