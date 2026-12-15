@@ -3940,6 +3940,14 @@ final class SettingsRegistry
     /** Episode ids a provider is asked to convert for one title in one pass, so one long series cannot hold it. */
     public const int EPISODE_ID_CONVERSIONS_PER_TITLE = 200;
 
+    /**
+     * Episode ids one daily refresh asks a provider to convert for the series whose links were never
+     * asked, half an hour at TMDB's 20 requests a second, so an install that had its series before
+     * the links were asked gets them over its first days of refreshes. A copy of a library of 10,848
+     * TMDB series needed 312,460 such requests (2026-12-12), about nine refreshes.
+     */
+    public const int EPISODE_ID_CONVERSIONS_PER_REFRESH = 36000;
+
     /** File or title ids per title-tag lookup, to stay within SQLite's parameter limit. */
     public const int TITLE_TAG_SELECTION_CHUNK_SIZE = 500;
 

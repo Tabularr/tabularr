@@ -31,6 +31,7 @@ use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\EpisodeOrders\OrderTargetRepository;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
+use App\MediaServer\EpisodeOrders\SameShowCheck;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowRefresh;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -64,6 +65,7 @@ class SetEpisodeOrderPreview
         private readonly MonotonicClock $clock,
         private readonly LoggerInterface $logger,
         private readonly ShowRefresh $refresher,
+        private readonly SameShowCheck $sameShow,
         private readonly ?ConnectionReach $reach = null,
     ) {}
 
@@ -419,7 +421,8 @@ class SetEpisodeOrderPreview
         $server = $this->servers->through($plain, $timed);
         $shows = $this->planner->shows($server, $target)->log($this->resultHandler, __METHOD__);
         if ($shows->isFailure()) {
-            $preview = new OrderPreview($target->titleId, $target->name, [], null, $this->notReadOf($round, $plain, $shows), null, server: $plain->typeLabel(), refused: $shows->isInvalidArgumentFailure());
+            $why = $shows->isInvalidArgumentFailure() && !$keptOnly ? $this->heldBack($plain, $target) : null;
+            $preview = new OrderPreview($target->titleId, $target->name, [], null, $why ?? $this->notReadOf($round, $plain, $shows), null, server: $plain->typeLabel(), refused: $shows->isInvalidArgumentFailure());
 
             return $orders->lacked() ? null : Result::successWithObject($preview, '', LogLevel::Debug);
         }
@@ -464,6 +467,19 @@ class SetEpisodeOrderPreview
         $this->kept->summarize($round->rowId, $target->titleId, $orders->readAt(), $target->summaryKey($wish?->toString() ?? ''), $preview->summary())->log($this->resultHandler, __METHOD__);
 
         return Result::successWithObject($preview, '', LogLevel::Debug);
+    }
+
+    /**
+     * Why a series refused because its item moved to another GUID of the same agent is refused, by
+     * the test a sync takes a new GUID by, which reads the list of the item's order from the server,
+     * see {@see SameShowCheck::dialogSentence()}. Only a read a person asked for makes it, and it
+     * writes nothing. Null for a refusal of another kind, or where the server's items cannot be read.
+     */
+    private function heldBack(OrderServer $plain, OrderTarget $target): ?string
+    {
+        $shows = $plain->orders->shows($plain->connection, $plain->baseUrl, $target->remoteIds)->log($this->resultHandler, __METHOD__);
+
+        return $shows->isFailure() ? null : $this->sameShow->dialogSentence($plain, $target, $shows->getValue());
     }
 
     /**

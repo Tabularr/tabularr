@@ -169,7 +169,34 @@ final class EpisodeIdConversionsTest extends LibraryMutationDatabaseTest
         self::assertSame([], $repository->conversions(1, 'themoviedb')->getValue());
     }
 
-    private function ask(): void
+    /**
+     * 567 2 TMDB-LINKS-WAIT-FOR-EACH-SERIES-REFETCH: the TMDB link of a file Sonarr manages was asked
+     * only when a pass wrote the series' episodes, so an install that had its series before the links
+     * got them with each series' refetch, months later. Each daily refresh asks the links of a series
+     * Sonarr manages files of that has none yet, and leaves a series whose links were answered.
+     */
+    public function testEachRefreshAsksTheLinksOfASeriesThatHasNoneYet(): void
+    {
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (201, 1, 'sonarr', '7', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertTrue($this->builder()->rebuild([1])->isSuccess());
+        $repository = new EpisodeMapRepository($this->main, $this->logger, $this->factory);
+        self::assertSame([1], $repository->titlesNeverConverted('themoviedb', 3)->getValue(), 'The series has a file Sonarr manages and no link was asked.');
+
+        $this->ask(missing: true);
+        self::assertSame([['seriesId' => '1399', 'episodeId' => '9']], $this->asked, 'The refresh asks its link.');
+        self::assertSame([], $repository->titlesNeverConverted('themoviedb', 3)->getValue(), 'A series whose link was answered is not asked again.');
+
+        $this->ask(missing: true);
+        self::assertCount(1, $this->asked, 'The next refresh asks nothing more.');
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET converted_at = NULL WHERE service = 'themoviedb'");
+        $this->exec('DELETE FROM mediamanager_files');
+        self::assertSame([], $repository->titlesNeverConverted('themoviedb', 3)->getValue(), 'A series of which Sonarr manages no file is left to its refetch.');
+        $this->ask(missing: true);
+        self::assertCount(1, $this->asked);
+    }
+
+    private function ask(bool $missing = false): void
     {
         $port = self::createStub(MetadataProviderEpisodeIds::class);
         $port->method('convertsFrom')->willReturn(ExternalIdScheme::Tvdb);
@@ -190,13 +217,14 @@ final class EpisodeIdConversionsTest extends LibraryMutationDatabaseTest
             [],
             self::NOW,
         );
-        (new EpisodeIdConversions(
+        $conversions = new EpisodeIdConversions(
             new MetadataProviderEpisodeIdsRegistry(['themoviedb' => $port]),
             new MetadataProviderTitlesRegistry($titles),
             $this->builder(),
             new EpisodeMapRepository($this->main, $this->logger, $this->factory),
             new ResultHandler($this->logger),
-        ))->ask($context, [1]);
+        );
+        $missing ? $conversions->askMissing($context) : $conversions->ask($context, [1]);
     }
 
     private function builder(): EpisodeMapBuilder

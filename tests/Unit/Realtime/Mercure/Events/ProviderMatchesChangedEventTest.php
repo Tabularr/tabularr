@@ -20,7 +20,9 @@ final class ProviderMatchesChangedEventTest extends TestCase
     {
         $payload = (new ProviderMatchesChangedEvent())->toArray();
 
-        self::assertSame(['version', 'event_type', 'title_ids', 'redraw'], array_keys($payload));
+        self::assertSame(['version', 'event_type', 'title_ids', 'redraw', 'applying'], array_keys($payload));
+        self::assertFalse($payload['applying'], 'A decision names no series a server is still applying an order of.');
+        self::assertTrue((new ProviderMatchesChangedEvent([7], redraw: true, applying: true))->toArray()['applying'], 'A run that reads a series again soon after its change names it as one its server is still applying.');
         self::assertFalse($payload['redraw'], 'A decision takes its titles off their views.');
         self::assertTrue((new ProviderMatchesChangedEvent([7], redraw: true))->toArray()['redraw'], 'A run that set an order has each view that shows its titles drawn again.');
         self::assertSame(1, $payload['version']);

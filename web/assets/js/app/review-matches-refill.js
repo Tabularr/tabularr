@@ -45,7 +45,9 @@
  * `task-run-ended` that app/mercure raises, open on the order it was open on, which its `hx-vals`
  * holds as `card_order`. In the tab that started the run, the dialog draws the card of each series
  * the run set once when it says the run ended, so the run's live update and its task's end leave
- * that card alone, and the card is fetched once. The card is a live region, so the answer patches it in place and the
+ * that card alone, and the card is fetched once, except where the server is still applying the order,
+ * which the run's live update says with `applying`, and every tab draws that card into Updating while
+ * the run reads the series again. The card is a live region, so the answer patches it in place and the
  * element that held the focus stays. The first card on the screen keeps its place, and a card moves
  * to the view it now belongs to only when the list is loaded again.
  * Until then it says where its series now belongs, from the group of its view, which its `hx-vals`
@@ -454,7 +456,9 @@ export function dropDecidedCards(event) {
     }
     if (detail.redraw === true) {
         const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
-        const drawn = notDrawnAtRunEnd(titleIds);
+        // A series whose server is still applying the order its run set is drawn in this tab too, so
+        // its card says Updating while the run reads it, a minute at most before the run ends.
+        const drawn = detail.applying === true ? titleIds : notDrawnAtRunEnd(titleIds);
         if (htmx && drawn.some((id) => box.querySelector(`[data-match-title="${Number(id)}"]`) !== null)) {
             redrawTitles(htmx, drawn);
         }

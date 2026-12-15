@@ -820,7 +820,8 @@ class MediaManagerSatelliteRepository
      *
      * @param array<string, mixed> $data Keys: remote_id, season, episode, name,
      *                                    duration, air_date, monitored, absolute_number, summary,
-     *                                    musicbrainz_track_id, musicbrainz_recording_id, explicit
+     *                                    musicbrainz_track_id, musicbrainz_recording_id, explicit,
+     *                                    remote_file_id (Sonarr's episodeFileId, 0 for none)
      * @param bool $createIdentity Whether a missing canonical volume or entry may be created.
      * @return int The entry whose row changed, or 0 when none did.
      */
@@ -1031,16 +1032,16 @@ class MediaManagerSatelliteRepository
                 (media_entry_id, connection_id, service, remote_id, volume_number, entry_number, title, release_date, duration,
                  monitored, absolute_number, summary_id,
                  musicbrainz_track_id, musicbrainz_recording_id, explicit,
-                 remote_updated_at, created_at, updated_at)
+                 remote_updated_at, created_at, updated_at, remote_file_id)
              VALUES (:mid, :conn, (SELECT type FROM connections WHERE id = :conn AND type IN (' . ConnectionRole::MediaManager->sqlLiteral() . ')), :seid,
                  :volume_number, :entry_number, :title,
                  :release_date, :duration, :monitored, :absnum, :summary_id,
-                 :ftid, :frid, :explicit, :sua, :now, :now)
+                 :ftid, :frid, :explicit, :sua, :now, :now, :remote_file_id)
              ON CONFLICT(media_entry_id, connection_id) DO UPDATE ' . UpsertChangeGuard::set(
                 'mediamanager_entries',
                 UpsertChangeGuard::incoming([
                     'remote_id', 'volume_number', 'entry_number', 'title', 'release_date', 'duration', 'monitored', 'absolute_number',
-                    'summary_id', 'musicbrainz_track_id', 'musicbrainz_recording_id', 'explicit',
+                    'summary_id', 'musicbrainz_track_id', 'musicbrainz_recording_id', 'explicit', 'remote_file_id',
                 ]),
                 self::CHANGED_ROW_STAMP,
             ),
@@ -1065,6 +1066,8 @@ class MediaManagerSatelliteRepository
         SqliteBinder::bindTextOrNull($stmt, ':ftid', isset($data['musicbrainz_track_id']) ? Cast::toStringOrNull($data['musicbrainz_track_id']) : null);
         SqliteBinder::bindTextOrNull($stmt, ':frid', isset($data['musicbrainz_recording_id']) ? Cast::toStringOrNull($data['musicbrainz_recording_id']) : null);
         SqliteBinder::bindBoolAsIntOrNull($stmt, ':explicit', isset($data['explicit']) ? (bool) $data['explicit'] : null);
+        // The record of the file Sonarr has on the episode, NULL for an episode with no file and for a track.
+        SqliteBinder::bindIntOrNull($stmt, ':remote_file_id', Cast::toInt($data['remote_file_id'] ?? null) > 0 ? Cast::toInt($data['remote_file_id'] ?? null) : null);
         $stmt->bindValue(':sua', $now, SQLITE3_TEXT);
         $stmt->bindValue(':now', $now, SQLITE3_TEXT);
         $written = $this->sqliteStatementRunner->executePreparedWrite($stmt, 'upsertEpisode(satellite)', LogCategory::forClass(self::class));

@@ -54,7 +54,7 @@ final readonly class OrderTarget
             return true;
         }
         $known = !$show->numbersByFile && $stored['guid'] !== '' && $show->guid !== '';
-        if ($known && $stored['guid'] !== $show->guid && self::agentOf($stored['guid']) === self::agentOf($show->guid)) {
+        if ($this->heldBack($show)) {
             return false;
         }
         $compared = false;
@@ -70,6 +70,19 @@ final readonly class OrderTarget
         }
 
         return !$compared && (!$known || $stored['guid'] === $show->guid);
+    }
+
+    /**
+     * Whether the server's show has another GUID of the same agent than the one Tabularr holds of the
+     * item, which a sync holds back because a move to another show and a new GUID of the same show
+     * look alike until Plex's list of the show's order tells them apart, see {@see SameShowCheck}.
+     */
+    public function heldBack(ServerShow $show): bool
+    {
+        $stored = $this->items[$show->remoteId] ?? null;
+
+        return $stored !== null && !$show->numbersByFile && $stored['guid'] !== '' && $show->guid !== ''
+            && $stored['guid'] !== $show->guid && self::agentOf($stored['guid']) === self::agentOf($show->guid);
     }
 
     /** The agent a GUID names, such as `plex` for `plex://show/...`, or the whole GUID where it names none. */
