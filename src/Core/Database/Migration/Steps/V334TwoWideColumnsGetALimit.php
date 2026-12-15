@@ -145,7 +145,8 @@ final class V334TwoWideColumnsGetALimit implements MigrationStep
         }
         foreach ($columns as $place => $column) {
             if (is_array($column) && ($column['key'] ?? null) === $limit['column']) {
-                $columns[$place]['width'] = $limit['width'];
+                $column['width'] = $limit['width'];
+                $columns[$place] = $column;
             }
         }
 

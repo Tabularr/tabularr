@@ -149,11 +149,13 @@ final class V334TwoWideColumnsGetALimitTest extends TestCase
 
         $changed = [];
         foreach (Cast::toList(json_decode($this->stored('column', 'Audio review')[0], true)) as $place => $column) {
-            if ($column !== $before[$place]) {
-                $changed[] = array_diff_assoc(Cast::toStringKeyedArray($column), Cast::toStringKeyedArray($before[$place]));
+            foreach (Cast::toStringKeyedArray($column) as $setting => $value) {
+                if ($value !== (Cast::toStringKeyedArray($before[$place])[$setting] ?? null)) {
+                    $changed[] = [Cast::toStringKeyedArray($column)['key'] ?? '', $setting, $value];
+                }
             }
         }
-        self::assertSame([['width' => '260px']], $changed);
+        self::assertSame([['audio.format_commercial_if_any', 'width', '260px']], $changed);
     }
 
     /**
