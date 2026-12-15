@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services;
 
+use App\Connections\Servarr\Clients\ServarrNamingConfigClient;
 use App\Connections\Servarr\Models\ServarrContext;
+use App\Connections\Servarr\Models\ServarrNamingConfig;
 use App\Connections\Servarr\Models\ServarrTitleRef;
 use App\Connections\Servarr\Models\ServarrTypeMeta;
 use App\Connections\Servarr\Updates\ServarrCommandProcessor;
@@ -49,6 +51,9 @@ final class RenameInSonarrTest extends TestCase
     /** @var Result<mixed>|null What Sonarr answers about the series, or null where it holds it. */
     private ?Result $resolved = null;
 
+    /** Whether Sonarr's Rename Episodes is checked, null where it did not say. */
+    private ?bool $renames = true;
+
     public function testTheListHoldsSonarrsNewNameAndTheNameItKeeps(): void
     {
         $this->files = [self::file(102, 'S01E02 - Bo Fight.mkv'), self::file(103, 'S01E03 - Barefoot Pedaler.mkv')];
@@ -61,6 +66,23 @@ final class RenameInSonarrTest extends TestCase
             array_map(static fn(RenameInSonarrRow $row): array => [$row->fileId, $row->nameNow, $row->newNameText()], $preview->rows),
         );
         self::assertSame([[102], 'Rename 1 File', ''], [$preview->renamedIds(), $preview->buttonLabel(), $preview->emptyText()]);
+    }
+
+    /**
+     * While Rename Episodes is unchecked, Sonarr keeps every file name, also one that numbers another
+     * episode than the one it has the file on, so the dialog says why none of them gets a new name
+     * rather than what Rename would do.
+     */
+    public function testTheDialogSaysWhySonarrRenamesNoFile(): void
+    {
+        $this->files = [self::file(102, 'Happy.Endings.S01E02.mkv')];
+        self::assertSame(RenameInSonarrPreview::RENAMES, $this->preview()->underList(), 'Sonarr renames files, and this name is right for it.');
+
+        $this->renames = null;
+        self::assertSame(RenameInSonarrPreview::RENAMES, $this->preview()->underList(), 'Sonarr did not say.');
+
+        $this->renames = false;
+        self::assertSame([RenameInSonarrPreview::KEEPS_NAMES, ''], [$this->preview()->underList(), $this->preview()->buttonLabel()]);
     }
 
     public function testASonarrThatDoesNotAnswerLeavesNothingToRename(): void
@@ -119,7 +141,9 @@ final class RenameInSonarrTest extends TestCase
         $processor->method('resolveTitle')->willReturnCallback(fn(): Result => $this->resolved ?? Result::successWithObject(new ServarrTitleRef($context, 34)));
         $planner = self::createStub(ServarrFileRenameProcessor::class);
         $planner->method('plan')->willReturnCallback(fn(): Result => $this->plan === null ? Result::commandFailure('Could not read the rename suggestions.') : Result::successWithArray($this->plan));
-        $commands = MediaManagerPorts::servarrCommands($processor, self::createStub(ServarrCommandProcessor::class), $planner);
+        $naming = self::createStub(ServarrNamingConfigClient::class);
+        $naming->method('fetch')->willReturnCallback(fn(): Result => Result::successWithObject(new ServarrNamingConfig('sonarr', 'Sonarr', '', '', '', '', renames: $this->renames)));
+        $commands = MediaManagerPorts::servarrCommands($processor, self::createStub(ServarrCommandProcessor::class), $planner, naming: $naming);
         $handler = self::createStub(TaskHandler::class);
         $handler->method('launch')->willReturnCallback(function (array $launch): Result {
             $this->launched[] = $launch;

@@ -12,12 +12,14 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Cache\VersionedCache;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderRunReport;
 use App\MediaServer\EpisodeOrders\OrderShown;
+use App\MediaServer\EpisodeOrders\OrderSoonReads;
 use App\MediaServer\EpisodeOrders\OrderWaitingFile;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
@@ -92,6 +94,31 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
             $outcome->text,
             'The log keeps every name, with no full stop after the question mark.',
         );
+    }
+
+    /**
+     * A series whose follow-up the read a minute after the change stopped, because the server still
+     * showed the same files otherwise, no longer says the server is still applying the order in the
+     * closing line and the toast: it names those files as a warning, as the card and Set in Media
+     * Servers do, and the run needs a look.
+     */
+    public function testTheClosingLineNamesTheFilesOfASeriesTheReadAMinuteAfterTheChangeStopped(): void
+    {
+        $waiting = [new OrderWaitingFile('41', new ServerEpisode('41', 2, 1, 'g1', 'Phone Home'), 'S01E11 Phone Home')];
+        $report = new OrderRunReport();
+        $report->set = ['Foster\'s (2004)'];
+        $report->namesById = [4 => 'Foster\'s (2004)'];
+        $report->outcomes['Foster\'s (2004)'] = new OrderOutcome('All as saved', OrderOutcome::GOOD)->withShown(new OrderShown('Plex', [], $waiting));
+        $request = new OrderRequest([4 => OrderWish::forOrder('tvdbAiring')], false, false);
+        self::assertStringContainsString('Plex is still applying the new order', SetEpisodeOrderSystemTask::sentence($report, $request));
+
+        $report->afterSoonReads(new OrderSoonReads([], [4 => new OrderShown('Plex', [], $waiting)->stillText()]));
+
+        self::assertSame(
+            "The order of 1 series is set. Foster's (2004): All as saved. Plex still shows 1 file elsewhere than its list of this order puts it: S01E11 Phone Home.",
+            SetEpisodeOrderSystemTask::sentence($report, $request),
+        );
+        self::assertTrue($report->hasWarnings(), 'The run needs a look.');
     }
 
     /**
@@ -262,9 +289,9 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
     /**
      * The task runs one at a time, so another Set Episode Order that waits in
      * the queue ends this run's reads soon after its change at once, rather than up to a minute later,
-     * and its change starts at once. The series Plex is still applying keeps its first owed read, held
-     * for Finish Media Server Reads, so its card's Updating still clears at that read, and the closing
-     * line still says Tabularr reads it again.
+     * and its change starts at once. The series Plex is still applying keeps its first owed read, which
+     * Finish Media Server Reads makes a minute after the change, so its card's Updating still clears at
+     * that read, and the closing line's "within a minute" holds.
      */
     public function testAnotherSetEpisodeOrderInTheQueueEndsTheReadsSoonAfterTheChangeAtOnce(): void
     {
@@ -279,11 +306,11 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
 
         self::assertLessThan(4.0, microtime(true) - $started, 'The run waited for no read 5 seconds after the change.');
         self::assertStringContainsString('Plex is still applying the new order, so Tabularr reads the series again', $message);
-        $row = $this->db->querySingle('SELECT reads, next_read_at FROM runtime.mediaserver_order_follow_ups', true);
+        $row = $this->db->querySingle('SELECT reads, set_at, next_read_at FROM runtime.mediaserver_order_follow_ups', true);
         self::assertIsArray($row, 'The series still waits for Plex.');
         self::assertSame(0, $row['reads'], 'No read was made, so Finish Media Server Reads makes the first owed read.');
-        self::assertIsString($row['next_read_at']);
-        self::assertGreaterThan(time() + 60, strtotime($row['next_read_at'] . ' UTC'), 'The first owed read stays held past the reads the run would have made.');
+        self::assertIsString($row['set_at']);
+        self::assertSame(DbClock::fromTimestamp((DbClock::parse($row['set_at']) ?? 0) + 60), $row['next_read_at'], 'The first owed read is a minute after the change, not held past it.');
         self::assertSame([[[TaskKeys::of(SetEpisodeOrderSystemTask::class)], 1]], $this->queueAsked, 'The queue was asked once, for one waiting run of this task.');
         self::assertContains(
             'Another run of Set Episode Order waits, so this run stops reading the series it set again, and Finish Media Server Reads reads those the server does not show in the new order yet.',
@@ -392,11 +419,11 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
     private function soonReads(): OrderFollowUps
     {
         $soon = self::createStub(OrderFollowUps::class);
-        $soon->method('readSoon')->willReturnCallback(function (mixed $connection, array $titleIds, callable $say, callable $stop): array {
+        $soon->method('readSoon')->willReturnCallback(function (mixed $connection, array $titleIds, callable $say, callable $stop): OrderSoonReads {
             $this->soonAsked[] = array_values(array_map(static fn(mixed $id): int => is_int($id) ? $id : 0, $titleIds));
             $this->stopped[] = [(bool) $stop(), (bool) $stop(), (bool) $stop()];
 
-            return $this->soonShown;
+            return new OrderSoonReads($this->soonShown);
         });
 
         return $soon;

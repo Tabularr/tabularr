@@ -35,7 +35,7 @@ use App\Tasks\Plans\TrackSpec;
  * | mkv | props only: flags, title and language, with the order and kept set unchanged | mkvpropedit in place |
  * | mkv | order changed or tracks dropped | mkvmerge remux |
  * | mp4 | any change | ffmpeg remux |
- * | other | anything | skipped, reporting that the file must be converted to MKV first |
+ * | other | anything | skipped, unless {@see TrackEditConverter} converts the video with the edit |
  *
  * The mkvpropedit, mkvmerge and ffmpeg argument builders are pure and unit-tested against
  * their exact argv. apply() only wires them to the processors.
@@ -48,6 +48,13 @@ final class TrackEditApplier
     public const string MODE_PROPS = 'props';
     public const string MODE_REMUX = 'remux';
     public const string MODE_FFMPEG = 'ffmpeg';
+
+    // What an entry changes, as change() finds it.
+    private const string STRUCTURE = 'structure';
+    private const string PROPERTIES = 'properties';
+
+    /** Reads a source's flags as {@see TrackFileSnapshot::asMkv()} does, for a video a run converts. */
+    private const string AS_MKV = 'as-mkv';
 
     /** The flags MediaInfo reports as service kinds, and the abbreviation of each. */
     private const array SERVICE_KIND_FLAGS = ['hearing_impaired' => 'HI', 'visual_impaired' => 'VI', 'commentary' => 'C', 'original' => 'O'];
@@ -80,7 +87,7 @@ final class TrackEditApplier
     {
         $container = strtolower($item->getExtension());
         if (!VideoContainers::has(VideoContainers::EDIT_TRACKS, $container)) {
-            return Result::successWithObject(TrackEditDisposition::Skipped, 'Track edits skip the "' . $container . '" container. Convert to MKV first.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithObject(TrackEditDisposition::Skipped, 'Edit Tracks cannot write the tracks of a file in the "' . $container . '" container.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
         $safety = $this->validateSourceInventory($item, $entry, $record)->log($this->resultHandler, __METHOD__);
         if ($safety->isFailure()) {
@@ -97,7 +104,7 @@ final class TrackEditApplier
         $this->logger->debug('mode=' . $mode . ' for ' . LogText::path($item->getRealPath()), LogCategory::forClass(self::class));
 
         return match ($mode) {
-            self::MODE_SKIP => Result::successWithObject(TrackEditDisposition::Skipped, 'Track edits skip the "' . $container . '" container. Convert to MKV first.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class)),
+            self::MODE_SKIP => Result::successWithObject(TrackEditDisposition::Skipped, 'Edit Tracks cannot write the tracks of a file in the "' . $container . '" container.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class)),
             self::MODE_NOCHANGE => Result::successWithObject(TrackEditDisposition::Completed, 'The file already conforms, so there is nothing to do.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class)),
             self::MODE_PROPS => $this->applyMkvProps($item, $entry, $record, $dryRun),
             self::MODE_REMUX => $this->applyMkvRemux($item, $entry, $record, $dryRun),
@@ -203,7 +210,36 @@ final class TrackEditApplier
             return self::MODE_SKIP;
         }
 
-        $source = $this->sourceTracks($record, $container);
+        return match ($this->change($entry, $this->sourceTracks($record, $container))) {
+            null => self::MODE_NOCHANGE,
+            self::STRUCTURE => $isMp4 ? self::MODE_FFMPEG : self::MODE_REMUX,
+            default => $isMp4 ? self::MODE_FFMPEG : self::MODE_PROPS,
+        };
+    }
+
+    /**
+     * Whether the file has an edit that only an MKV can hold: any edit of a video in a container
+     * Edit Tracks does not write, and one that would leave an MP4 without a Default track of a kind.
+     * A file with no edit needs no MKV, whatever its container is. It is pure.
+     */
+    public function needsMkv(string $container, TrackEditEntry $entry, MediaInfoRecord $record): bool
+    {
+        if (VideoContainers::has(VideoContainers::EDIT_TRACKS, $container)) {
+            return Mp4TrackDefaults::refusedKind($container, TrackEditDefaultProjection::streams($entry, $record)) !== null
+                && $this->decideMode(strtolower($container), $entry, $record) !== self::MODE_NOCHANGE;
+        }
+
+        return $this->change($entry, $this->sourceTracks($record, self::AS_MKV)) !== null;
+    }
+
+    /**
+     * What the entry changes in the source: its structure, when a track is removed or moved, its
+     * properties, when a kept track gets another title, language, or flag, or null for nothing.
+     *
+     * @param list<array{id:int,uid:string,type:StreamKind,format:string,channels:?int,title:string,language:string,languageRaw:string,default:?bool,forced:?bool,service:array<string,?bool>}> $source
+     */
+    private function change(TrackEditEntry $entry, array $source): ?string
+    {
         $sourceIds = array_map(static fn(array $t): int => $t['id'], $source);
         $keptIds = array_map(static fn(TrackSpec $s): int => $s->sourceStreamOrder, $entry->tracks);
 
@@ -211,7 +247,7 @@ final class TrackEditApplier
         // differs from the source file order.
         $sourceKeptInFileOrder = array_values(array_filter($sourceIds, static fn(int $id): bool => in_array($id, $keptIds, true)));
         if (count($keptIds) !== count($sourceIds) || $keptIds !== $sourceKeptInFileOrder) {
-            return $isMp4 ? self::MODE_FFMPEG : self::MODE_REMUX;
+            return self::STRUCTURE;
         }
 
         // The same set in the same order, so this is a props-only edit or nothing at all.
@@ -221,10 +257,11 @@ final class TrackEditApplier
         }
         foreach ($entry->tracks as $spec) {
             if ($this->specDiffersFromSource($spec, $byId[$spec->sourceStreamOrder] ?? null)) {
-                return $isMp4 ? self::MODE_FFMPEG : self::MODE_PROPS;
+                return self::PROPERTIES;
             }
         }
-        return self::MODE_NOCHANGE;
+
+        return null;
     }
 
     /**
@@ -550,23 +587,32 @@ final class TrackEditApplier
      * plus the `--track-order` selectors. Each token is one raw argv element, and
      * {@see \App\Core\Process\CommandLine} says why nothing is escaped. It is pure.
      *
+     * @param array<int, int>|null $mkvMergeIds the id mkvmerge gives each track by its stream order, for a
+     *     source that is not Matroska, where a track without one is left out, or null for a
+     *     Matroska file, whose ids are its stream orders
      * @return array{preInput: list<string>, order: list<string>}
      */
-    public function buildMkvMergeArgs(TrackEditEntry $entry, ?MediaInfoRecord $record = null): array
+    public function buildMkvMergeArgs(TrackEditEntry $entry, ?MediaInfoRecord $record = null, ?array $mkvMergeIds = null): array
     {
         $order = [];
         $keptVideo = [];
         $keptAudio = [];
         $keptSubtitle = [];
         $sourceTitles = $record === null ? [] : array_column($this->sourceTracks($record), 'title', 'id');
+        $ids = [];
         foreach ($entry->tracks as $spec) {
-            $order[] = '0:' . $spec->sourceStreamOrder;
+            $id = $mkvMergeIds === null ? $spec->sourceStreamOrder : $mkvMergeIds[$spec->sourceStreamOrder] ?? null;
+            if ($id === null) {
+                continue;
+            }
+            $ids[$spec->sourceStreamOrder] = $id;
+            $order[] = '0:' . $id;
             if ($spec->streamKind === StreamKind::Video) {
-                $keptVideo[] = (string) $spec->sourceStreamOrder;
+                $keptVideo[] = (string) $id;
             } elseif ($spec->streamKind === StreamKind::Audio) {
-                $keptAudio[] = (string) $spec->sourceStreamOrder;
+                $keptAudio[] = (string) $id;
             } elseif ($spec->streamKind === StreamKind::Text) {
-                $keptSubtitle[] = (string) $spec->sourceStreamOrder;
+                $keptSubtitle[] = (string) $id;
             }
         }
 
@@ -587,7 +633,10 @@ final class TrackEditApplier
         }
 
         foreach ($entry->tracks as $spec) {
-            $id = (string) $spec->sourceStreamOrder;
+            if (!isset($ids[$spec->sourceStreamOrder])) {
+                continue;
+            }
+            $id = (string) $ids[$spec->sourceStreamOrder];
             $this->appendMkvMergeFlag($preInput, '--default-track-flag', $id, $spec->flags['default'] ?? TrackFlagEdit::Leave);
             $this->appendMkvMergeFlag($preInput, '--forced-display-flag', $id, $spec->flags['forced'] ?? TrackFlagEdit::Leave);
             $this->appendMkvMergeFlag($preInput, '--track-enabled-flag', $id, $spec->flags['enabled'] ?? TrackFlagEdit::Leave);
@@ -715,13 +764,15 @@ final class TrackEditApplier
     /**
      * Project a mediainfo record into source tracks in file order, sorted by streamOrder,
      * carrying the fields the change decision needs. A flag MediaInfo does not report is off in
-     * a Matroska file and unknown in an MP4, apart from the default flag of its video.
+     * a Matroska file and unknown in an MP4, apart from the default flag of its video. For a video a
+     * run converts it is what mkvmerge writes for it, which is on for Default and off for the rest.
      *
      * @return list<array{id:int,uid:string,type:StreamKind,format:string,channels:?int,title:string,language:string,languageRaw:string,default:?bool,forced:?bool,service:array<string,?bool>}>
      */
     private function sourceTracks(MediaInfoRecord $record, string $container = 'mkv'): array
     {
-        $unreported = $container === 'mkv' ? false : null;
+        $unreported = in_array($container, ['mkv', self::AS_MKV], true) ? false : null;
+        $default = $container === self::AS_MKV ? true : $unreported;
         $flagsReported = ServiceKind::reportsTrackFlags($record->general?->mediainfoVersion, $container);
 
         // `language` keeps the normalized form the planner's specs use, and `languageRaw`
@@ -732,10 +783,10 @@ final class TrackEditApplier
             $tracks[] = ['id' => $v->streamOrder ?? $v->trackId ?? 0, 'uid' => (string) ($v->uniqueId ?? ''), 'type' => StreamKind::Video, 'format' => (string) ($v->format ?? ''), 'channels' => null, 'title' => (string) ($v->title ?? ''), 'language' => (string) ($v->languageNormalized ?? $v->language ?? ''), 'languageRaw' => (string) ($v->language ?? $v->languageNormalized ?? ''), 'default' => $v->default ?? true, 'forced' => $v->forced ?? $unreported, 'service' => $this->serviceFlags(Cast::toStringOrNull($v->misc['ServiceKind'] ?? null), $flagsReported)];
         }
         foreach ($record->audioTracks as $a) {
-            $tracks[] = ['id' => $a->streamOrder ?? $a->trackId ?? 0, 'uid' => (string) ($a->uniqueId ?? ''), 'type' => StreamKind::Audio, 'format' => (string) ($a->format ?? ''), 'channels' => $a->channels, 'title' => (string) ($a->title ?? ''), 'language' => (string) ($a->languageNormalized ?? $a->language ?? ''), 'languageRaw' => (string) ($a->language ?? $a->languageNormalized ?? ''), 'default' => $a->default ?? $unreported, 'forced' => $a->forced ?? $unreported, 'service' => $this->serviceFlags($a->serviceKind, $flagsReported)];
+            $tracks[] = ['id' => $a->streamOrder ?? $a->trackId ?? 0, 'uid' => (string) ($a->uniqueId ?? ''), 'type' => StreamKind::Audio, 'format' => (string) ($a->format ?? ''), 'channels' => $a->channels, 'title' => (string) ($a->title ?? ''), 'language' => (string) ($a->languageNormalized ?? $a->language ?? ''), 'languageRaw' => (string) ($a->language ?? $a->languageNormalized ?? ''), 'default' => $a->default ?? $default, 'forced' => $a->forced ?? $unreported, 'service' => $this->serviceFlags($a->serviceKind, $flagsReported)];
         }
         foreach ($record->textTracks as $t) {
-            $tracks[] = ['id' => $t->streamOrder ?? $t->trackId ?? 0, 'uid' => (string) ($t->uniqueId ?? ''), 'type' => StreamKind::Text, 'format' => (string) ($t->format ?? ''), 'channels' => null, 'title' => (string) ($t->title ?? ''), 'language' => (string) ($t->languageNormalized ?? $t->language ?? ''), 'languageRaw' => (string) ($t->language ?? $t->languageNormalized ?? ''), 'default' => $t->default ?? $unreported, 'forced' => $t->forced ?? $unreported, 'service' => $this->serviceFlags($t->serviceKind, $flagsReported)];
+            $tracks[] = ['id' => $t->streamOrder ?? $t->trackId ?? 0, 'uid' => (string) ($t->uniqueId ?? ''), 'type' => StreamKind::Text, 'format' => (string) ($t->format ?? ''), 'channels' => null, 'title' => (string) ($t->title ?? ''), 'language' => (string) ($t->languageNormalized ?? $t->language ?? ''), 'languageRaw' => (string) ($t->language ?? $t->languageNormalized ?? ''), 'default' => $t->default ?? $default, 'forced' => $t->forced ?? $unreported, 'service' => $this->serviceFlags($t->serviceKind, $flagsReported)];
         }
 
         usort($tracks, static fn(array $a, array $b): int => $a['id'] <=> $b['id']);

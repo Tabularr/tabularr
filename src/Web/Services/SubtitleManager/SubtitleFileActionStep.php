@@ -9,6 +9,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\PathNormalizer;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Subtitles\Extraction\ExtractedSubtitlePathPlanner;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
@@ -19,7 +20,9 @@ use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRequest;
+use App\Tasks\SubtitleApply\SubtitleApplyRouter;
 use App\Tasks\SubtitleApply\SubtitleApplyRouting;
+use App\Tasks\TrackEdit\TrackEditConversion;
 use App\Tasks\User\Subtitles\EmbedSubtitles;
 use App\Tasks\User\Subtitles\ExtractSubtitles;
 
@@ -92,7 +95,7 @@ final readonly class SubtitleFileActionStep
             $group = match ($action) {
                 SubtitleApplyAction::Extract => $this->extractGroup($video, $sources, $request->options, $inventory),
                 SubtitleApplyAction::Embed => $this->embedGroup($video, $sources, $request->options),
-                default => $this->trashGroup($sources),
+                default => $this->trashGroup($video, $sources, $request->options),
             };
             $groups[] = ['videoName' => SubtitleStepPresenter::codeOf($video), 'title' => SubtitleStepPresenter::titleOf($video), ...$group];
         }
@@ -181,8 +184,12 @@ final readonly class SubtitleFileActionStep
                 ? ['text' => 'Keeps its ' . CountFormatter::withNoun($embedded, 'embedded subtitle track', 'embedded subtitle tracks') . '.', 'warn' => false]
                 : ['text' => 'Removes its ' . CountFormatter::withNoun($embedded, 'embedded subtitle track', 'embedded subtitle tracks') . '. Turn on Keep Existing Subtitle Tracks to keep them.', 'warn' => true];
         }
+        $container = strtolower(pathinfo($video->path, PATHINFO_EXTENSION));
+        $needsMkv = !VideoContainers::has(VideoContainers::EMBED_INTO, $container)
+            || ($container === 'mp4' && array_any($sources, static fn(SubtitleSource $source): bool => !$source->format->canEmbedInMp4()));
         $toMkv = self::flag($options, 'convert_to_mkv', EmbedSubtitles::DEFAULT_CONVERT_TO_MKV)
-            && strtolower(pathinfo($video->path, PATHINFO_EXTENSION)) !== 'mkv';
+            && $container !== 'mkv'
+            && ($needsMkv || !self::flag($options, SubtitleApplyRouter::CONVERT_ONLY_NEEDED, false));
         $notes[] = ['text' => $toMkv ? 'The video becomes MKV, and the old video moves to the trash.' : 'The old video moves to the trash.', 'warn' => false];
 
         return ['lines' => $lines, 'notes' => $notes];
@@ -192,9 +199,10 @@ final readonly class SubtitleFileActionStep
      * Each file that moves to the trash and each track removed from the video.
      *
      * @param list<SubtitleSource> $sources
+     * @param array<string, mixed> $options
      * @return array{lines: list<FileLine>, notes: list<array{text: string, warn: bool}>}
      */
-    private function trashGroup(array $sources): array
+    private function trashGroup(VideoSubtitles $video, array $sources, array $options): array
     {
         $lines = [];
         $tracks = 0;
@@ -208,8 +216,9 @@ final readonly class SubtitleFileActionStep
             $lines[] = $this->line($source, $this->trackDescription($source), 'Removed from the video', false, '', false);
         }
         $notes = $tracks === 0 ? [] : [[
-            'text' => 'The video is copied without ' . ($tracks === 1 ? 'this track' : 'these tracks')
-                . '. It is not re-encoded, and the old video moves to the trash.',
+            'text' => TrackEditConversion::isOn($options) && TrackEditConversion::isUnsupportedVideo($video->path)
+                ? 'The video becomes MKV without ' . ($tracks === 1 ? 'this track' : 'these tracks') . '. It is not re-encoded, and the old video moves to the trash.'
+                : 'The video is copied without ' . ($tracks === 1 ? 'this track' : 'these tracks') . '. It is not re-encoded, and the old video moves to the trash.',
             'warn' => false,
         ]];
 

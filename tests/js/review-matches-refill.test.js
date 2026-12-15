@@ -348,6 +348,28 @@ describe("review-matches-refill", () => {
         expect(urls).toEqual(["/partials/title/7/episode-order-card"], "A read after the run draws the card again.");
     });
 
+    /**
+     * 569 6 OPEN-CARD-NOT-DRAWN-UPDATING-WHILE-THE-RUN-READS: while Set Episode Order reads a series
+     * again soon after its change, the tab that started the run drew no Updating on the open card,
+     * because it draws the cards of its own run once, when the run ends. The run's live update that
+     * says the server is still applying the order is drawn in that tab too.
+     */
+    it("draws the card of a series a run from this tab set into Updating while the run reads it", () => {
+        page("/partials/metadata-matches/refresh?view=orders&group=switch", "/metadata-matches/episodes?view=orders&group=switch");
+        document.getElementById("review-matches").innerHTML = `
+            <article data-match-target data-match-title="7" data-episode-card hx-vals='{"card_order":"themoviedb|aired:"}'></article>`;
+        /** @type {Array<string>} */
+        const urls = [];
+        /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx = {ajax: (_verb, url) => (urls.push(url), Promise.resolve())};
+
+        document.body.dispatchEvent(new CustomEvent(RUN_STARTED_EVENT, {bubbles: true, detail: {titleIds: ["7"]}}));
+        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [7], redraw: true}}));
+        expect(urls).toEqual([], "The run's change alone is drawn when the run ends.");
+
+        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [7], redraw: true, applying: true}}));
+        expect(urls).toEqual(["/partials/title/7/episode-order-card"], "The card says Updating while the run reads the series.");
+    });
+
     it("leaves the card a decision is sent from to its answer, which the decision's own live update can reach first", () => {
         document.body.innerHTML = `
             <div class="pm-view" id="review-matches">

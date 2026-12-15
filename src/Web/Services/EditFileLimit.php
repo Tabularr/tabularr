@@ -8,7 +8,6 @@ use App\Config\SettingsRegistry;
 use App\Core\Utils\CountFormatter;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Rename\SidecarFiles;
-use App\Web\Services\TrackEditor\TrackEditorPresenter;
 use Closure;
 
 /**
@@ -42,16 +41,17 @@ final readonly class EditFileLimit
     /**
      * Edit Tracks counts the files whose tracks it shows, and a folder adds its video files
      * alone, because an image, an NFO file, or a subtitle file has no track to edit. A video in
-     * another container, such as AVI, is still listed with the note that it needs Convert to MKV.
+     * another container, such as AVI, counts too, because its tracks are edited in the MKV it is
+     * converted to.
      */
     public static function trackFiles(int $max = SettingsRegistry::TRACK_EDITOR_DIALOG_MAX_FILES): self
     {
         return new self(
             $max,
-            'MKV, MP4, and M4V files',
-            static fn(string $path): bool => in_array(self::extension($path), TrackEditorPresenter::SUPPORTED_CONTAINERS, true),
+            'video files',
             static fn(string $path): bool => SidecarFiles::isVideo(basename($path)),
-            TrackEditorPresenter::SUPPORTED_CONTAINERS,
+            static fn(string $path): bool => SidecarFiles::isVideo(basename($path)),
+            self::videoExtensions(),
         );
     }
 
@@ -100,10 +100,5 @@ final readonly class EditFileLimit
     public static function videoExtensions(): array
     {
         return array_values(array_map(strtolower(...), FileTypeService::extensionsIn(FileTypeService::CATEGORY_VIDEO)));
-    }
-
-    private static function extension(string $path): string
-    {
-        return strtolower(pathinfo($path, PATHINFO_EXTENSION));
     }
 }

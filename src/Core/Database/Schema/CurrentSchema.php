@@ -1560,6 +1560,8 @@ final class CurrentSchema
             /* sql-identifier: titleHistoryStatements() returns only literal DDL */
             $this->db->exec($sql);
         }
+        // The record of the file Sonarr has on each episode. See V335SonarrEpisodeFileRecords.
+        $this->ddl->addColumnIfMissing('mediamanager_entries', 'remote_file_id', self::MANAGER_EPISODE_FILE_RECORD);
         // The type Sonarr gives each series. See V336SeriesTypes.
         $this->ddl->addColumnIfMissing('mediamanager_titles', 'series_type', 'TEXT');
     }
@@ -3678,6 +3680,14 @@ SQL;
     /** The albums of one Lidarr artist, which the tag pull and push of a Lidarr link read together. */
     public const string MEDIAMANAGER_TITLES_ARTIST_INDEX = 'CREATE INDEX IF NOT EXISTS idx_mediamanager_titles_artist
         ON mediamanager_titles(connection_id, artist_remote_id) WHERE artist_remote_id IS NOT NULL';
+
+    /**
+     * `mediamanager_entries.remote_file_id`: the record of the file Sonarr has on the episode, its
+     * `episodeFileId`, NULL where Sonarr has no file on it or the row was not read since the step.
+     * The episode map places a file Sonarr manages on the episode whose row names the file's record,
+     * see `EpisodeMapRepository::files()`.
+     */
+    public const string MANAGER_EPISODE_FILE_RECORD = 'INTEGER';
 
     /**
      * The column of each table that keeps how many of an order's files at another number are

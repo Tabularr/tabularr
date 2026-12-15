@@ -53,8 +53,8 @@ export const OPTION_PANELS = {task: "Task Options", run: "Run Options"};
 const NO_TASK_OPTIONS_NOTE = "This task has no options of its own. The Run Options tab holds the options that every task shares.";
 
 /**
- * What Edit Tracks' Task Options tab says, because the track changes it makes come from the
- * presets chosen in the Presets field above the tabs.
+ * What Edit Tracks' Task Options tab says above its options, because the track changes it makes
+ * come from the presets chosen in the Presets field above the tabs.
  */
 const EDIT_TRACKS_OPTIONS_NOTE = "Edit Tracks makes the track changes of the presets chosen in the Presets field above. "
     + "The Edit Presets button beside that field makes a new preset or changes one.";
@@ -230,12 +230,12 @@ export function renderOptionFields(def, values = {}) {
     /** @type {Array<["task"|"run", string]>} */
     const panels = [];
     if (taskFields.length > 0) {
-        panels.push(["task", groupedFieldsHtml(taskFields, merged, FOLD_TITLE, {foldOpensPanel: true})]);
+        const note = String(def.key ?? "") !== "" && def.key === roleKey("editTracks") ? emptyLineHtml(EDIT_TRACKS_OPTIONS_NOTE) : "";
+        panels.push(["task", note + groupedFieldsHtml(taskFields, merged, FOLD_TITLE, {foldOpensPanel: note === ""})]);
     } else if (runFields.length > 0) {
         // The Task Options tab stays when a task has none of its own, so a person never takes
         // the run options every task shares for options of this task.
-        panels.push(["task", emptyLineHtml(String(def.key ?? "") !== "" && def.key === roleKey("editTracks")
-            ? EDIT_TRACKS_OPTIONS_NOTE : NO_TASK_OPTIONS_NOTE)]);
+        panels.push(["task", emptyLineHtml(NO_TASK_OPTIONS_NOTE)]);
     }
     if (runFields.length > 0) {
         panels.push(["run", runPanelHtml(runFields, sections, merged)]);

@@ -427,7 +427,7 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
             <label class="preview-audio-label"><i class="${iconClasses("music")}" aria-hidden="true"></i> Audio:</label>
             ${audioTracks.length > 0
             ? "<div class=\"preview-audio-combo\"></div>"
-            : "<span class=\"preview-audio-unknown\">Unknown</span>"
+            : `<span class="preview-audio-unknown">${mediainfoData?.data ? "None" : "Unknown"}</span>`
         }
            </div>`
         : "";
@@ -454,10 +454,13 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
     // A container this browser refuses goes to HLS, so it needs no note. The acceleration note
     // is appended rather than substituted, because the encode is running and the panel says
     // so. What it adds is the way to stop needing it.
-    const videoNoteMsg = videoPlayable
+    const conversionReason = !videoPlayable
+        ? `This browser cannot decode ${videoCodecLabel} video, so it is being converted to H.264 for playback.`
+        : videoCodecParam !== "" && !canDirectPlay ? "A browser cannot play this video from an AVI file, so it is being converted for playback." : "";
+    const videoNoteMsg = conversionReason === ""
         ? ""
-        : `This browser cannot decode ${videoCodecLabel} video, so it is being converted to H.264 for playback. That runs an encode on the server, so playback may take a few seconds to start.`
-            + (graphicsAccelerationNote() !== "" ? ` ${graphicsAccelerationNote()}` : "");
+        : `${conversionReason} That runs an encode on the server, so playback may take a few seconds to start.`
+            + (!videoPlayable && graphicsAccelerationNote() !== "" ? ` ${graphicsAccelerationNote()}` : "");
     const hevcWarningHtml = videoNoteMsg !== ""
         ? `<div class="preview-video-warn preview-video-hevc-note" hidden>${iconHtml("status-warning")} ${escapeHtml(videoNoteMsg)}</div>`
         : "";

@@ -346,7 +346,7 @@ final readonly class ArtworkExporter
                 $this->putBack($trashed, $failed);
                 return $failed('Could not write ' . basename($path) . ': ' . $installed->getMessage());
             }
-            array_push($progress->trashed, ...array_keys($trashed));
+            $progress->trashed = [...$progress->trashed, ...$trashed];
 
             return true;
         } finally {

@@ -81,7 +81,7 @@ final readonly class AudioLanguageTag
      *
      * A two-letter code is a language the app knows. A three-letter code is an ISO 639-2 code
      * of one, such as `FIL`, or `UND`, `MUL` or `ZXX`, so a platform tag such as `[DVD]` or
-     * `[MAX]` is never read as one.
+     * `[MAX]` is never read as one, and neither is a word such as `[ICE]`.
      */
     private function isLanguageCode(string $code): bool
     {
@@ -89,7 +89,7 @@ final readonly class AudioLanguageTag
             return isset($this->languageUtils->languages()[$code]);
         }
 
-        return $this->languageUtils->normalizeToIso2($code) !== null
+        return ($this->languageUtils->normalizeToIso2($code) !== null && !LanguageUtils::isFileNameWord($code))
             || isset($this->languageUtils->specialCodes()[strtolower($code)]);
     }
 

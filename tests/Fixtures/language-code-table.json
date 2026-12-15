@@ -143,6 +143,18 @@
         "TrackLanguageNormalizer::normalize": null,
         "TrackLanguageNormalizer::comparisonTag": null
     },
+    "ice": {
+        "LanguageUtils::normalizeToIso2": "IS",
+        "LanguageUtils::wholeTag": "is",
+        "LanguageMatcher matches [en]": false,
+        "LanguageMatcher [input] matches eng": false,
+        "FilterCondition::normalizeLanguage": "ice",
+        "filter \"Language = en\" passes": false,
+        "filter \"Language ~ en\" passes": false,
+        "SubtitleFileNamer::canonicalLanguage": "",
+        "TrackLanguageNormalizer::normalize": "is",
+        "TrackLanguageNormalizer::comparisonTag": "is"
+    },
     "enm": {
         "LanguageUtils::normalizeToIso2": null,
         "LanguageUtils::wholeTag": null,

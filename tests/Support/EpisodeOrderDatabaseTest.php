@@ -21,12 +21,15 @@ use App\MediaServer\EpisodeOrders\OrderChangeRepository;
 use App\MediaServer\EpisodeOrders\OrderFollowUpRepository;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\OrderTargetRepository;
+use App\MediaServer\EpisodeOrders\SameShowAnswerRepository;
+use App\MediaServer\EpisodeOrders\SameShowCheck;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\Notify\MediaServerNotifier;
 use App\MediaServer\Plexmatch\PlexmatchDisk;
 use App\MediaServer\Plexmatch\PlexmatchOrderChange;
 use App\MediaServer\Plexmatch\PlexmatchReaders;
 use App\MediaServer\Plexmatch\PlexmatchRepository;
+use App\MediaServer\Repositories\MediaServerTitleRepository;
 use App\MediaServer\SeriesWriters\SeriesTwins;
 use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MediaServer\Sync\MediaServerSync;
@@ -122,7 +125,26 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
     /** The dialog's reading of series, with the TMDB orders of Metadata Matches given. */
     protected function preview(EpisodeOrderReview $review): SetEpisodeOrderPreview
     {
-        return new SetEpisodeOrderPreview($this->orderServers(), $this->targets(), $this->changes(), $this->planner(), $this->connectionRows(), $review, $this->kept(), new ResultHandler($this->logger), $this->monotonic ??= new SettableMonotonicClock(), $this->logger, new \App\MediaServer\EpisodeOrders\ShowRefresh($this->orderServers(), $this->targets(), $this->planner(), $this->connectionRows(), $this->kept()), reach: $this->reach());
+        return new SetEpisodeOrderPreview($this->orderServers(), $this->targets(), $this->changes(), $this->planner(), $this->connectionRows(), $review, $this->kept(), new ResultHandler($this->logger), $this->monotonic ??= new SettableMonotonicClock(), $this->logger, new \App\MediaServer\EpisodeOrders\ShowRefresh($this->orderServers(), $this->targets(), $this->planner(), $this->connectionRows(), $this->kept()), $this->sameShow(), reach: $this->reach());
+    }
+
+    /** The check of a new GUID Plex gave a series, as a sync and the dialog's read make it. */
+    protected function sameShow(?ResultHandler $handler = null): SameShowCheck
+    {
+        return new SameShowCheck(
+            new MediaServerShowOrdersRegistry(['plex' => $this->orders]),
+            new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()),
+            new MediaServerTitleRepository($this->main, $this->factory, $this->logger),
+            $this->changes(),
+            $this->followUps(),
+            $handler ?? new ResultHandler($this->logger),
+            $this->sameShowAnswers(),
+        );
+    }
+
+    protected function sameShowAnswers(): SameShowAnswerRepository
+    {
+        return new SameShowAnswerRepository($this->main, $this->logger, $this->factory);
     }
 
     protected function connectionRows(): ConnectionRepository

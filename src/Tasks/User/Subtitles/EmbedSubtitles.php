@@ -34,6 +34,7 @@ use App\MediaInfo\Display\ServiceKind;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Conversion\TracksLeftOut;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\FileReplacement;
@@ -290,6 +291,10 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
      */
     public const array DEFAULT_SUBTITLE_EXTENSIONS = ['srt', 'ass', 'sup'];
 
+    /** What a person does with a video whose conversion loses a track, because this task holds no output for review. */
+    private const string CONVERT_FIRST = 'Run Convert to MKV on this video instead. Its MKV waits in Staged Files for you to check, '
+        . 'and once you accept it, the subtitles can be embedded into it.';
+
     public const bool DEFAULT_TRACK_TITLES = true;
     public const bool DEFAULT_KEEP_EXISTING_SUBTITLES = true;
     public const bool DEFAULT_KEEP_SUBTITLE_FILES = false;
@@ -334,7 +339,8 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             return $this->skippedItem(TaskSkip::of(self::NOT_A_VIDEO), LogCategory::forClass(self::class));
         }
         $convertToMkv = $this->optionEnabled('convert_to_mkv', self::DEFAULT_CONVERT_TO_MKV)
-            && $sourceExtension !== 'mkv';
+            && $sourceExtension !== 'mkv'
+            && !$this->planAdmission->keepsContainer($realPath);
         if (!VideoContainers::has(VideoContainers::EMBED_INTO, $sourceExtension) && !$convertToMkv) {
             return $this->skippedItem(TaskSkip::of(self::KEEPS_NO_CONTAINER), LogCategory::forClass(self::class));
         }
@@ -490,6 +496,15 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             return Result::commandFailure("Embed produced no output file\n" . $problem)->withCategory(LogCategory::forClass(self::class));
         }
 
+        if ($convertToMkv) {
+            $complete = $this->refuseLostTracks($taskRunFile, $tempFile, count($sidecars), $keepExisting);
+            if ($complete->isFailure()) {
+                @unlink(WindowsLongPath::forPhp($tempFile));
+
+                return $complete;
+            }
+        }
+
         $installResult = $this->fileInstaller->installNewVersion($taskRunFile, $tempFile, $convertToMkv ? 'mkv' : null)
             ->log($this->resultHandler, __METHOD__);
         if ($installResult->isFailure()) {
@@ -512,8 +527,9 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             foreach ($sidecars as $sidecar) {
                 foreach (array_filter([$sidecar['path'], $sidecar['companion']]) as $consumed) {
                     $path = $this->consumedPathAfterInstall($consumed, $realPath, $installedPath);
-                    if ($this->trashSidecar($path)) {
-                        $outcomeBuilder->withOutput(new OutputFile($consumed, OutputKind::TrashConsumed));
+                    $trashPath = $this->trashSidecar($path);
+                    if ($trashPath !== null) {
+                        $outcomeBuilder->withOutput(new OutputFile($consumed, OutputKind::TrashConsumed, trashPath: $trashPath));
                     }
                 }
             }
@@ -523,6 +539,33 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         $this->logger->info('Embedded ' . CountFormatter::withNoun(count($sidecars), 'subtitle file', 'subtitle files') . ' into ' . LogText::name(basename($installedPath)), LogCategory::forClass(self::class));
 
         return Result::successWithObject($outcomeBuilder->build());
+    }
+
+    /**
+     * Refuses an MKV that holds fewer tracks than the video had, such as one made from a MOV whose
+     * QuickTime subtitles mkvmerge cannot read. This task holds no output for a person to review,
+     * so a conversion that would lose a track changes nothing, where Convert to MKV stages it.
+     *
+     * @return Result<mixed>
+     */
+    private function refuseLostTracks(TaskRunFile $taskRunFile, string $tempFile, int $embedded, bool $keepsExisting): Result
+    {
+        $source = $this->mediaInfo->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
+        $output = $this->mediaInfo->getMediaInfoForPathInMemory($tempFile)->log($this->resultHandler, __METHOD__);
+        if ($source->isFailure() || $output->isFailure()) {
+            return Result::dependencyFailure('Could not check the tracks of the MKV, so nothing was changed')
+                ->withCause($source->isFailure() ? $source : $output)->withCategory(LogCategory::forClass(self::class));
+        }
+        // The tracks this run adds stand in the MKV beside those the video had, or replace them.
+        $leftOut = TracksLeftOut::between(
+            $source->getValue(),
+            $output->getValue(),
+            removedSubtitles: ($keepsExisting ? 0 : TracksLeftOut::subtitleTracks($source->getValue())) - $embedded,
+        );
+
+        return $leftOut === ''
+            ? Result::success()
+            : Result::commandFailure("The MKV would hold fewer tracks than the video, so nothing was changed\n" . $leftOut . ' ' . self::CONVERT_FIRST)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -894,11 +937,11 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         return PathNormalizer::join(dirname($sidecar), SidecarFiles::targetName($name, basename($originalVideo), basename($installedVideo)));
     }
 
-    /** Move a consumed sidecar to trash and report whether the move succeeded. */
-    private function trashSidecar(string $path): bool
+    /** Moves a consumed sidecar to the trash and returns where it went, or null when it stayed. */
+    private function trashSidecar(string $path): ?string
     {
         if (!is_file(WindowsLongPath::forPhp($path))) {
-            return false;
+            return null;
         }
         $trashFileResult = $this->trashPathProvider->getTrashFile($path, TrashFolder::of(self::class))->log($this->resultHandler, __METHOD__);
         if ($trashFileResult->isFailure()) {
@@ -906,14 +949,14 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             // stays in place next to the video, and the line carries the reason.
             $this->logger->warning('The trash is unavailable, so the consumed sidecar stays in place: ' . LogText::path($path)
                 . '. ' . $trashFileResult->getMessage(), LogCategory::forClass(self::class));
-            return false;
+            return null;
         }
         $trashFile = $trashFileResult->getValue();
         $trashDir = dirname($trashFile);
         $folder = $this->fileTransfer->createDirectory($trashDir)->log($this->resultHandler, __METHOD__);
         if ($folder->isFailure()) {
             $this->logger->warning('Could not create trash dir for consumed sidecar: ' . LogText::path($trashDir), LogCategory::forClass(self::class));
-            return false;
+            return null;
         }
         $trashed = $this->fileTransfer->move($path, $trashFile, TransferOptions::labeled('trash-consumed-sidecar'))
             ->log($this->resultHandler, __METHOD__);
@@ -922,9 +965,9 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
                 'Could not trash consumed sidecar: ' . LogText::path($path) . ' - ' . $trashed->getMessage(),
                 LogCategory::forClass(self::class),
             );
-            return false;
+            return null;
         }
-        return true;
+        return $trashFile;
     }
 
     /**

@@ -30,7 +30,8 @@ A provider's data keeps changing after a title is first fetched: a new season, a
 5. It also fetches a slice of the titles fetched longest ago, once they are within 60 days of that limit, so a library fetched in one day is fetched again over 60 days rather than all on one day. See [The age refetch is spread over 60 days](#the-age-refetch-is-spread-over-60-days).
 6. It fetches every title that was fetched in a different language or certification country than {setting:metadata.provider_language} and {setting:metadata.certification_country} name now.
 7. After an upgrade to a version that keeps more of each provider's facts, such as a series' networks or a movie's budget, it fetches a slice of the titles each day for two weeks, a fifteenth of them on each run, until every title has been fetched once. A title fetched for another reason in those days leaves the slice. An upgrade that brings no new facts adds nothing to the run.
-8. It applies the metadata priority order again to the titles it updated.
+8. It asks TMDB which of its episodes each TVDB episode is, for the series Sonarr manages that Tabularr never asked this about. One run asks for up to half an hour, so a large library is done over several days. Tabularr goes by the answers to match the files of a series in TMDB's orders.
+9. It applies the metadata priority order again to the titles it updated.
 
 ### Undo
 

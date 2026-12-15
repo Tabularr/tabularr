@@ -36,6 +36,21 @@ final class EmbeddedTextManifestTest extends TestCase
         self::assertNull($this->manifest()->findTrack('999', 2));
     }
 
+    /**
+     * MediaInfo gives a track of a WebM a UID and ffprobe, which lists the tracks of every container
+     * but MKV, gives none, so the two are the same track by their place in the file.
+     */
+    public function testAUidFindsATrackTheExtractionListedWithoutOne(): void
+    {
+        $webm = EmbeddedTextManifest::fromExtraction(new EmbeddedTextKey(3, 100, 200), [
+            new EmbeddedTextTrack(3, null, 'webvtt', EmbeddedTextTrackKind::Text, 't3.vtt', 'vtt'),
+        ], 1790000000);
+
+        self::assertSame('t3.vtt', $webm->findTrack('7402181', 3)?->fileName);
+        self::assertNull($webm->findTrack('7402181', 2));
+        self::assertNull($webm->findTrack('7402181', null));
+    }
+
     public function testATrackWithoutAUidIsFoundByItsStreamOrder(): void
     {
         self::assertSame(EmbeddedTextTrackKind::Unsupported, $this->manifest()->findTrack(null, 6)?->kind);

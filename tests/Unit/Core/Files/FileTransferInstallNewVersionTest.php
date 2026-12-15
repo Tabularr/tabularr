@@ -19,6 +19,7 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 use Tests\Support\AssertsResults;
 use Tests\Support\Files\FakeFilePermissions;
+use Tests\Support\Files\WindowsFileHold;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -95,6 +96,36 @@ final class FileTransferInstallNewVersionTest extends TestCase
         self::assertFileExists($temp, 'The staging file stays for the orphan sweeper.');
         self::assertFileDoesNotExist($this->tempDir . '/new.mkv');
         self::assertFileDoesNotExist($overlong);
+    }
+
+    /**
+     * A video another program holds open cannot be moved on Windows, as when a player plays it.
+     * A conversion to MKV then leaves the video as it was and no MKV beside it.
+     */
+    public function testAnInstallUnderANewNameLeavesAnOriginalAnotherProgramHoldsOpen(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::markTestSkipped('Only Windows refuses to move a file another program holds open.');
+        }
+        $orig = $this->tempDir . '/movie.avi';
+        $temp = $this->tempDir . '/movie.tmp.mkv';
+        $trash = $this->tempDir . '/movie.trash.avi';
+        $newVersion = $this->tempDir . '/movie.mkv';
+        file_put_contents($orig, 'original');
+        file_put_contents($temp, 'output');
+        $hold = WindowsFileHold::open($orig, WindowsFileHold::SHARE_READ);
+        if ($hold === null) {
+            self::markTestSkipped('FFI cannot reach kernel32 in this PHP.');
+        }
+        self::assertTrue($hold->isHeld());
+
+        $result = $this->transfer->installNewVersion($orig, $temp, $trash, $newVersion);
+        $hold->release();
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('original', file_get_contents($orig));
+        self::assertFileDoesNotExist($newVersion);
+        self::assertFileDoesNotExist($trash);
     }
 
     /**

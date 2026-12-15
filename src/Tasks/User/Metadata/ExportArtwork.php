@@ -18,6 +18,7 @@ use App\Core\Utils\SettingsPath;
 use App\Library\Artwork\ArtworkExporter;
 use App\Library\Artwork\ArtworkExportOptions;
 use App\Library\Artwork\ArtworkExportResult;
+use App\Library\Files\TrashCopyRole;
 use App\Library\Models\ArtworkKind;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -290,9 +291,13 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
             $outcome->withOutput(new OutputFile($path, $kind));
         }
         // An image replaced at the same name went to the trash too, but its path now holds the
-        // new image, whose row stays live.
-        foreach (array_diff($result->trashed, $result->written) as $path) {
-            $outcome->withOutput(new OutputFile($path, OutputKind::TrashConsumed));
+        // new image, whose row stays live, so the item records the copy.
+        foreach ($result->trashed as $path => $trashPath) {
+            if (in_array($path, $result->written, true)) {
+                $taskRunFile->addTrashFile(TrashCopyRole::REPLACED, $trashPath, originalPath: $path);
+            } else {
+                $outcome->withOutput(new OutputFile($path, OutputKind::TrashConsumed, trashPath: $trashPath));
+            }
         }
         return Result::successWithObject($outcome->build());
     }

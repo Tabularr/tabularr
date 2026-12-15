@@ -144,6 +144,7 @@ $suggestionData = ViewEscape::jsonAttribute(['entries' => $languageEntries ?? []
                 <?php require __DIR__ . '/_section.php'; ?>
             <?php endforeach; ?>
             <?php require __DIR__ . '/_custom-rules.php'; ?>
+            <?php require __DIR__ . '/_convert.php'; ?>
         </form>
         <?php require __DIR__ . '/_result.php'; ?>
     </div>

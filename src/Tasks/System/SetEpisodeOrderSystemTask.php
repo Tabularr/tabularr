@@ -155,7 +155,7 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
             // The run keeps going while a server is still applying the new order, and reads those series again
             // soon after their change, so a card's Updating clears at the read that finds the server done.
             $queueUnread = false;
-            $shownAtLast = $this->followUps->readSoon(
+            $soon = $this->followUps->readSoon(
                 $connection,
                 $report->setIds,
                 static fn(string $message) => $reporter->emit('running', 99, $message, null, 'info'),
@@ -167,7 +167,7 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
                     usleep((int) ($seconds * 1_000_000));
                 },
             );
-            $report = $report->shownAtLast($shownAtLast);
+            $report = $report->afterSoonReads($soon);
         }
         $stopped = $this->deadline->runLimitFailure();
         if ($stopped !== null) {

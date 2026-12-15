@@ -206,7 +206,7 @@ final class LegacyEncoding
         $languages = new LanguageUtils();
         foreach (array_slice(array_reverse($segments), 0, self::NAME_SEGMENTS_READ) as $segment) {
             $code = $languages->normalizeToIso2(explode('-', $segment)[0]);
-            if ($code !== null && strtolower($code) !== 'hi') {
+            if ($code !== null && strtolower($code) !== 'hi' && !LanguageUtils::isFileNameWord($segment)) {
                 return strtolower($code);
             }
         }

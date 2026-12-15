@@ -312,6 +312,24 @@ describe('the Media page player', () => {
     });
 
     /** An audio file in DTS plays converted rather than offering only a download. */
+    it('shows None as the audio of a video without sound', async () => {
+        answer({...VIDEO_INFO, audio_tracks: []});
+
+        openPreviewModal(7, 'avi', 'Movie.avi');
+        await mountedPlayer();
+
+        expect(document.querySelector('.preview-audio-unknown')?.textContent).toBe('None');
+    });
+
+    it('shows Unknown as the audio while the MediaInfo of the video cannot be read', async () => {
+        vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('offline'))));
+
+        openPreviewModal(7, 'avi', 'Movie.avi');
+        await mountedPlayer();
+
+        expect(document.querySelector('.preview-audio-unknown')?.textContent).toBe('Unknown');
+    });
+
     it('converts an audio file the browser cannot decode', async () => {
         answer(DTS_INFO);
 

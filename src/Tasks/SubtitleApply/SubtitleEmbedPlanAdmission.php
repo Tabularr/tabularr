@@ -62,6 +62,12 @@ final readonly class SubtitleEmbedPlanAdmission
         return null;
     }
 
+    /** Whether the plan keeps this video's container in a run that converts other videos to MKV. */
+    public function keepsContainer(string $realPath): bool
+    {
+        return $this->isPlanRun() && $this->entry($realPath)?->keepsContainer === true;
+    }
+
     /**
      * The files the plan embeds into this video, in the shape the task's sidecar scan
      * returns, or null outside a plan run.

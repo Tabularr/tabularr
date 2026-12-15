@@ -36,7 +36,7 @@ final class FileMediaInfoControllerDatabaseTest extends ControllerDatabaseTest
             $this->service(FileMediaInfoController::class)->mediainfo($this->request($id)),
             200,
             ['ok' => true, 'data' => [
-                'needs_transcode' => false, 'audio_tracks' => [], 'video_codec' => null, 'video_mime' => null, 'container_mime' => $containerMime,
+                'needs_transcode' => false, 'audio_tracks' => [], 'video_codec' => null, 'video_mime' => null, 'container_mime' => $containerMime, 'needs_video_encode' => false,
             ], 'error' => null],
         );
     }
@@ -207,7 +207,7 @@ final class FileMediaInfoControllerDatabaseTest extends ControllerDatabaseTest
     private function assertEmptyPreview(\App\Web\Http\Response $response, ?string $containerMime = null): void
     {
         $this->assertJsonResponse($response, 200, ['ok' => true, 'data' => [
-            'needs_transcode' => false, 'audio_tracks' => [], 'video_codec' => null, 'video_mime' => null, 'container_mime' => $containerMime, 'text_tracks' => [],
+            'needs_transcode' => false, 'audio_tracks' => [], 'video_codec' => null, 'video_mime' => null, 'container_mime' => $containerMime, 'needs_video_encode' => false, 'text_tracks' => [],
         ], 'error' => null]);
     }
 

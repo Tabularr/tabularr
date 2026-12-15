@@ -22,6 +22,8 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\Streaming\HlsFfmpegCommandBuilder;
+use App\Streaming\HlsFirstSegment;
+use App\Streaming\HlsFirstSegmentState;
 use App\Streaming\HlsPlaylistBuilder;
 use App\Streaming\HlsProcessSupervisor;
 use App\Streaming\HlsRoot;
@@ -41,6 +43,9 @@ use App\Web\Services\Files\PlaybackSubjects;
 
 final class FileStreamController
 {
+    /** What the player says when the stream of a file holds no picture. */
+    public const string NO_PICTURE = 'This file cannot be previewed, because its video could not be turned into a stream that a browser can play.';
+
     public function __construct(
         private readonly MonotonicClock $monotonicClock,
         private readonly LoggerInterface         $logger,
@@ -58,6 +63,7 @@ final class FileStreamController
         private readonly ToolPathResolver $toolPaths,
         private readonly ToolAvailability $toolAvailability,
         private readonly DirectoryWriteAccess $directoryWriteAccess,
+        private readonly HlsFirstSegment $firstSegment,
     ) {}
 
     /**
@@ -497,6 +503,10 @@ final class FileStreamController
     /**
      * GET /ui/files/{mediaFileId}/hls/{audioTrack}/probe?sid=..., and the same under
      * /ui/staged/{id}/outputs/{index} and /ui/trash-copies/{id}
+     *
+     * Starts the session and answers once its first segment holds a picture. A segment that
+     * ffmpeg finished without one, or never wrote, is a stream no player can open, so the answer is
+     * a sentence the player shows.
      */
     public function hlsProbe(Request $request, PlaybackSource $source = PlaybackSource::LibraryFile): Response
     {
@@ -517,7 +527,7 @@ final class FileStreamController
         $hlsDir = $this->resolveHlsDir($subject->key, $audioTrackIndex, $sessionId, $subtitleTrackIndex, $subtitleBurnProfile, $videoMode);
         $playlistPath = $hlsDir . DIRECTORY_SEPARATOR . 'playlist.m3u8';
         $lockPath = $hlsDir . DIRECTORY_SEPARATOR . '.hls.lock';
-        $firstSeg = $hlsDir . DIRECTORY_SEPARATOR . 'seg_00000.ts';
+        $firstSeg = $hlsDir . DIRECTORY_SEPARATOR . HlsFirstSegment::FILE;
 
         if (!is_dir($hlsDir) && !@mkdir($hlsDir, 0775, true) && !is_dir($hlsDir)) {
             $this->logger->warning('hlsProbe mkdir_failed hls_dir=' . LogText::path($hlsDir), LogCategory::forClass(self::class));
@@ -554,7 +564,8 @@ final class FileStreamController
         ignore_user_abort(false);
         $probeStart = $this->monotonicClock->now();
         $deadline = $probeStart + 15.0;
-        while (!is_file($firstSeg) && $this->monotonicClock->now() < $deadline) {
+        $state = $this->firstSegment->state($hlsDir);
+        while ($state === HlsFirstSegmentState::Waiting && $this->monotonicClock->now() < $deadline) {
             if ($this->processSupervisor->isSessionCanceled($hlsDir)) {
                 $this->logger->debug('hlsProbe() canceled while waiting after '
                     . round(($this->monotonicClock->now() - $probeStart) * 1000) . 'ms', LogChannel::HLS);
@@ -566,10 +577,24 @@ final class FileStreamController
                 return ApiResponder::error('Client disconnected', 499, 'aborted');
             }
             usleep(250000);
-            clearstatcache(true, $firstSeg);
+            $state = $this->firstSegment->state($hlsDir);
         }
 
         $elapsed = round(($this->monotonicClock->now() - $probeStart) * 1000);
+
+        // Closing the player ends its ffmpeg too, so the session is asked whether it was canceled
+        // before its stream is called one that cannot play.
+        if ($state === HlsFirstSegmentState::NoPicture && $this->processSupervisor->isSessionCanceled($hlsDir)) {
+            return ApiResponder::error('Playback was canceled.', 409, 'hls_canceled');
+        }
+
+        if ($state === HlsFirstSegmentState::NoPicture) {
+            $this->processSupervisor->stopProcessFromLock($lockPath);
+            $this->logger->notice('hlsProbe first_segment_has_no_picture subject=' . $subject->key
+                . ' track=' . $audioTrackIndex . ' video=' . $videoMode->value, LogCategory::forClass(self::class));
+
+            return ApiResponder::error(self::NO_PICTURE, 422, 'no_picture');
+        }
 
         if (!is_file($firstSeg)) {
             $pid = $this->processSupervisor->readPidFromLock($lockPath);

@@ -74,6 +74,55 @@ class MkvSourceTracks
     }
 
     /**
+     * The id mkvmerge gives each track a caller knows from MediaInfo, by the caller's own key. A
+     * track mkvmerge does not read has no id, because a conversion leaves it out. The container's
+     * own track number pairs them where both tools report it for every track, and their order
+     * within a kind does where mkvmerge reads as many of that kind, or none. Any other count is a
+     * failure, because an edit could then land on the wrong track.
+     *
+     * @param list<array{key: int, kind: string, number: ?int}> $wanted in file order, with the kind as ffprobe names it
+     * @return Result<array<int, int>>
+     */
+    public function trackIds(string $path, array $wanted): Result
+    {
+        $identified = $this->mkvMerge->readFresh($path)->log($this->resultHandler, __METHOD__);
+        if ($identified->isFailure()) {
+            return Result::commandFailure('The tracks could not be read')->withCause($identified);
+        }
+        $tracks = self::knownTracks($identified->getValue()['tracks'] ?? null);
+        $byNumber = [];
+        $byKind = [];
+        foreach ($wanted as $track) {
+            if ($track['number'] !== null) {
+                $byNumber[$track['kind'] . $track['number']] = $track['key'];
+            }
+            $byKind[$track['kind']][] = $track['key'];
+        }
+        if ($tracks !== [] && array_all($tracks, static fn(array $track): bool => $track['number'] !== null && isset($byNumber[$track['kind'] . $track['number']]))) {
+            $ids = [];
+            foreach ($tracks as $track) {
+                $ids[$byNumber[$track['kind'] . $track['number']]] = $track['id'];
+            }
+
+            return Result::successWithArray($ids);
+        }
+        $ids = [];
+        foreach ($byKind as $kind => $keys) {
+            $read = array_values(array_filter($tracks, static fn(array $track): bool => $track['kind'] === $kind));
+            if ($read !== [] && count($read) !== count($keys)) {
+                return Result::invalidMetadataFailure(
+                    'MediaInfo and mkvmerge read a different number of ' . $kind . ' tracks in the video, so an edit could land on the wrong one.',
+                )->withCategory(LogCategory::forClass(self::class));
+            }
+            foreach ($read as $place => $track) {
+                $ids[$keys[$place]] = $track['id'];
+            }
+        }
+
+        return Result::successWithArray($ids);
+    }
+
+    /**
      * mkvmerge's identification of the source, with each track's title, language, default flag, and
      * forced flag as {@see options()} sets them. A Matroska file's is unchanged.
      *

@@ -430,6 +430,7 @@ class SchemaMigrator
             new Steps\V332ShortHeadersOverShortValues(),
             new Steps\V333ColumnWidthsLeftToAuto(),
             new Steps\V334TwoWideColumnsGetALimit(),
+            new Steps\V335SonarrEpisodeFileRecords(),
             new Steps\V336SeriesTypes(),
         ];
     }

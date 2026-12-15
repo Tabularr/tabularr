@@ -581,7 +581,7 @@ class TaskLifecycleService
             }
         }
         $ids = array_values(array_filter(array_map(static fn(mixed $entry): int => is_array($entry) ? Cast::toInt($entry['media_file_id'] ?? 0) : 0, $entries), static fn(int $id): bool => $id > 0));
-        $compiled = $this->trackEditLaunchPlanner->compile($presets, $ids, readsDetailedFirst: $readsDetailedFirst);
+        $compiled = $this->trackEditLaunchPlanner->compile($presets, $ids, readsDetailedFirst: $readsDetailedFirst, runOptions: $job->taskOptions());
 
         return $compiled->isFailure()
             ? $compiled

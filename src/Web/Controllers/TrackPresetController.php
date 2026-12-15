@@ -20,6 +20,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\TrackEdit\Recipe\TrackRecipeCodec;
 use App\Tasks\TrackEdit\Recipe\TrackRecipeRemoval;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
+use App\Tasks\TrackEdit\TrackEditConversion;
 use App\Tasks\User\Convert\EditTracks;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -101,6 +102,7 @@ final class TrackPresetController
             $request->getStringInput('file_ids'),
             $preset instanceof TaskPreset ? $preset->description ?? '' : '',
             $request->getStringInput('hand_edits'),
+            TrackEditConversion::isOn($options),
         ));
     }
 
@@ -160,6 +162,7 @@ final class TrackPresetController
             $request->getStringInput('file_ids'),
             $preset === null || $description !== '' ? $description : $preset->description ?? '',
             $request->getStringInput('hand_edits'),
+            $preset !== null && TrackEditConversion::isOn($preset->options),
         ));
     }
 
@@ -185,6 +188,7 @@ final class TrackPresetController
             $request->getStringInput('_file_ids'),
             VisibleText::clean($request->getStringInput('_description')),
             $request->getStringInput('_hand_edits'),
+            TrackEditConversion::isOn($request->getBodyParams()),
         ));
     }
 
@@ -196,7 +200,7 @@ final class TrackPresetController
      * @param array<string, mixed> $state
      * @phpstan-param FormState $state
      */
-    private function renderBuilder(?TaskPreset $preset, array $state, string $name, bool $standalone, string $fileIds, string $description, string $handEdits = ''): string
+    private function renderBuilder(?TaskPreset $preset, array $state, string $name, bool $standalone, string $fileIds, string $description, string $handEdits = '', bool $convertsToMkv = false): string
     {
         $sampleFiles = $standalone ? [] : $this->sampleFiles->files($this->fileIds($fileIds));
         $sampleFile = $standalone ? $this->sampleFiles->remembered() : ($sampleFiles[0] ?? null);
@@ -219,6 +223,7 @@ final class TrackPresetController
             'csrfToken'       => $this->csrfService->ensureSessionToken(),
             'standalone'      => $standalone,
             'handEdits'       => $standalone ? '' : $handEdits,
+            'convertsToMkv'   => $convertsToMkv,
         ] + $this->resultData(TrackPresetFormMapper::toRecipe($state), $sampleFile['id'] ?? 0, $standalone ? '' : $handEdits));
 
         return '<div id="track-preset-builder-modal" class="modal-backdrop" data-track-preset-backdrop>'
@@ -535,7 +540,11 @@ final class TrackPresetController
     private function validatedOptions(Request $request, string $name, array $existing): array|Response
     {
         $options = $existing;
-        $options['track_recipe'] = TrackPresetFormMapper::toRecipe(TrackPresetFormMapper::state($request->getBodyParams()));
+        $posted = $request->getBodyParams();
+        $options['track_recipe'] = TrackPresetFormMapper::toRecipe(TrackPresetFormMapper::state($posted));
+        if (array_key_exists(TrackEditConversion::OPTION, $posted)) {
+            $options[TrackEditConversion::OPTION] = TrackEditConversion::isOn($posted);
+        }
         $validated = TrackRecipeCodec::normalizeOptions($options, $this->trackRecipeParser)
             ->log($this->resultHandler, __METHOD__);
         if ($validated->isFailure()) {

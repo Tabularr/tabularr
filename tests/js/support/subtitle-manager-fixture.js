@@ -5,12 +5,12 @@
  */
 
 /**
- * @param {{id: string, key: string, origin: string, language: string, label: string, refuse?: string, image?: boolean}} track
+ * @param {{id: string, key: string, origin: string, language: string, label: string, refuse?: string, converts?: string, image?: boolean}} track
  */
 function trackRow(track) {
     return `<div class="sm-row sm-row-track${track.image ? ' is-image' : ''}" role="treeitem" aria-level="2" aria-checked="false" tabindex="-1"
         data-source="${track.id}" data-key="${track.key}" data-origin="${track.origin}" data-language="${track.language}"
-        data-label="${track.label}" data-refuse="${track.refuse ?? ''}" data-action="subtitles.focus-track">
+        data-label="${track.label}" data-refuse="${track.refuse ?? ''}"${track.converts ? ` data-converts="${track.converts}"` : ''} data-action="subtitles.focus-track">
         <label class="checkbox-hit-area"><input type="checkbox" class="sm-check" tabindex="-1" data-action-change="subtitles.check-track"></label><span></span>
         <span class="sm-nm">${track.label}</span></div>`;
 }

@@ -53,7 +53,7 @@ class LanguageUtils
         'HU' => ['name' => 'Hungarian', 'aliases' => ['hungarian', 'hun']],
         'HY' => ['name' => 'Armenian', 'aliases' => ['armenian', 'hye', 'arm']],
         'ID' => ['name' => 'Indonesian', 'aliases' => ['indonesian', 'ind', 'bahasa indonesia']],
-        'IS' => ['name' => 'Icelandic', 'aliases' => ['icelandic', 'isl']],
+        'IS' => ['name' => 'Icelandic', 'aliases' => ['icelandic', 'isl', 'ice']],
         'IT' => ['name' => 'Italian', 'aliases' => ['italian', 'ita']],
         'JA' => ['name' => 'Japanese', 'aliases' => ['japanese', 'jpn']],
         'KA' => ['name' => 'Georgian', 'aliases' => ['georgian', 'kat', 'geo']],
@@ -142,6 +142,25 @@ class LanguageUtils
 
     /** The tags that name a language or a variety of their own, which {@see normalizeToIso2()} reduces to a wider one. */
     private const array OWN_TAGS = ['yue' => 'yue', 'cmn' => 'cmn', 'pob' => 'pt-br', 'zhtw' => 'zh-tw'];
+
+    /**
+     * The codes of {@see LANGUAGE_MAP} that a file name does not name a language with, because each
+     * is a word that titles hold, as `Black.Ice.srt` holds `ice`. A track's own tag still counts.
+     */
+    private const array FILE_NAME_WORDS = ['ice'];
+
+    /**
+     * The tags Tabularr learned to read after it had stored tracks that carry them, by the uppercase
+     * ISO 639-1 code each one names. Such a track has no normalized language on record until its
+     * file is read again.
+     */
+    private const array TAGS_STORED_UNREAD = ['ice' => 'IS'];
+
+    /**
+     * The language each written form of it belongs to, by lowercase ISO 639-1 code. Files are mostly
+     * tagged with the form, as a Norwegian film's tracks are tagged `nb`, and titles with the language.
+     */
+    private const array WRITTEN_FORMS = ['nb' => 'no', 'nn' => 'no'];
 
     /**
      * ISO 639-2 codes that name no language, with their names. They are offered by the
@@ -425,6 +444,55 @@ class LanguageUtils
         }
 
         return $language . '-' . $rest;
+    }
+
+    /**
+     * The written forms a language holds, such as `nb` and `nn` for `no`, by lowercase ISO 639-1
+     * code. A form holds none, because Bokmål is not Nynorsk.
+     *
+     * @return list<string>
+     */
+    public function writtenFormsOf(string $code): array
+    {
+        return array_map(strval(...), array_keys(self::WRITTEN_FORMS, strtolower($code), true));
+    }
+
+    /**
+     * The tags that a track stored before Tabularr read them may carry with no normalized language,
+     * such as `ice` for `IS`, so a search asks for the tag itself too.
+     *
+     * @param string $iso2 an uppercase ISO 639-1 code
+     * @return list<string>
+     */
+    public function tagsStoredUnreadFor(string $iso2): array
+    {
+        return array_map(strval(...), array_keys(self::TAGS_STORED_UNREAD, $iso2, true));
+    }
+
+    /** Whether a part of a file name is a word of its title although a track's tag spelled so names a language. */
+    public static function isFileNameWord(string $segment): bool
+    {
+        return in_array(strtolower(trim($segment)), self::FILE_NAME_WORDS, true);
+    }
+
+    /** The language a lowercase code is a written form of, such as `no` for `nb`, or the code itself. */
+    public function wholeLanguageOf(string $code): string
+    {
+        return self::WRITTEN_FORMS[$code] ?? $code;
+    }
+
+    /**
+     * The other tags that {@see wholeTag()} reads as a lowercase regional tag, such as `pob` for
+     * `pt-br` and `zhtw` for `zh-tw`.
+     *
+     * @return list<string>
+     */
+    public function otherTagsFor(string $regionalTag): array
+    {
+        return array_values(array_filter(
+            array_map(strval(...), array_keys(self::OWN_TAGS, $regionalTag, true)),
+            static fn(string $tag): bool => $tag !== $regionalTag,
+        ));
     }
 
     /**

@@ -379,8 +379,9 @@ final class HxSwapModesArePinnedTest extends TestCase
         // A server's cell whose only read of the series is Set Episode Order's kept read, or whose dialog read the server, replaces itself with the counts of that read.
         'partials/review-matches-server-cell.php' => [
             ['hx-target=this', 'outerHTML'],
-            // A count of files the server shows wrong opens the dialog of those files.
-            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
+            // A count of files the server shows wrong opens the dialog of those files, into the dialog anchor;
+            // the button's own id keeps the focus on it when the dialog closes.
+            ['id=(php)', 'innerHTML'],
         ],
         // The Set panel's sentence asks for itself again each time the Set dialog reads the series.
         'partials/review-matches-would-show.php' => [

@@ -31,33 +31,28 @@ final readonly class EmbeddedTextManifest
     }
 
     /**
-     * The track a caller names by its UID, or by its stream order when it has no UID.
+     * The track a caller names by its UID, or by its stream order when the caller or the track at
+     * that position has no UID.
      *
-     * A UID that matches nothing finds nothing, even when the stream order would match,
-     * because a different UID at that position is a different track.
+     * A UID that matches nothing finds no track with another UID, even at the same stream order,
+     * because it is a different track. The extraction reads a UID from an MKV alone, so a track of
+     * a WebM, which MediaInfo gives one, is found by its stream order.
      */
     public function findTrack(?string $uniqueId, ?int $streamOrder): ?EmbeddedTextTrack
     {
-        if ($uniqueId !== null && $uniqueId !== '') {
+        $named = $uniqueId !== null && $uniqueId !== '';
+        if ($named) {
             foreach ($this->tracks as $track) {
                 if ($track->uniqueId === $uniqueId) {
                     return $track;
                 }
             }
-
-            return null;
         }
+        $track = $streamOrder === null
+            ? null
+            : array_find($this->tracks, static fn(EmbeddedTextTrack $track): bool => $track->streamOrder === $streamOrder);
 
-        if ($streamOrder === null) {
-            return null;
-        }
-        foreach ($this->tracks as $track) {
-            if ($track->streamOrder === $streamOrder) {
-                return $track;
-            }
-        }
-
-        return null;
+        return $named && $track !== null && (string) $track->uniqueId !== '' ? null : $track;
     }
 
     /** @return Result<string> */

@@ -111,6 +111,8 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: the name of the bound parameter that stops a count, whose value comes from SettingsRegistry::FILTER_INDEX_SEEK_MAX_ROWS, not a value anyone tunes.',
         'Library/Files/MediaFileRepository.php::DELETED_BETWEEN_LIMIT'
             => 'STAY: a bound on rows that retired together within a minute, which a restore reads to find the files set aside with a video, not a value anyone tunes.',
+        'Tasks/TrackEdit/TrackEditConversion.php::DEFAULT'
+            => 'STAY: the default of the Edit Tracks option Convert Unsupported Videos to MKV, which the schema of the task, its launch, and the dialog read from the class that owns the option.',
         'Core/Utils/SubtitleNameLabels.php::DEFAULT'
             => 'STAY: the word a subtitle file name uses for a default subtitle, a naming convention of other programs, not a value anyone tunes.',
         'Core/Files/FileTransfer.php::COMPARE_CHUNK_BYTES'

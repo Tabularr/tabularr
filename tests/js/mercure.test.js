@@ -389,12 +389,19 @@ describe('provider.matches.changed → the counts of Metadata Matches follow a d
             lastPort().deliver('provider.matches.changed', '{"version":1,"event_type":"provider.matches.changed","title_ids":[7,12]}');
             lastPort().deliver('provider.matches.changed', '{"version":1,"event_type":"provider.matches.changed"}');
             lastPort().deliver('provider.matches.changed', '{"version":1,"event_type":"provider.matches.changed","title_ids":[7],"redraw":true}');
+            lastPort().deliver('provider.matches.changed', '{"version":1,"event_type":"provider.matches.changed","title_ids":[7],"redraw":true,"applying":true}');
         } finally {
             document.body.removeEventListener('provider-matches-changed', record);
         }
 
-        // A run of Set Episode Order in Plex asks that a view showing one of its series be drawn again.
-        expect(details).toEqual([{titleIds: [7, 12], redraw: false}, {titleIds: [], redraw: false}, {titleIds: [7], redraw: true}]);
+        // A run of Set Episode Order in Plex asks that a view showing one of its series be drawn again,
+        // and while the server applies the order, that the tab which started the run draw it too.
+        expect(details).toEqual([
+            {titleIds: [7, 12], redraw: false, applying: false},
+            {titleIds: [], redraw: false, applying: false},
+            {titleIds: [7], redraw: true, applying: false},
+            {titleIds: [7], redraw: true, applying: true},
+        ]);
     });
 });
 

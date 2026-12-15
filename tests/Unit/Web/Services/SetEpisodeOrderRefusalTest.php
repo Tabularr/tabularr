@@ -46,6 +46,36 @@ final class SetEpisodeOrderRefusalTest extends EpisodeOrderDatabaseTest
         );
     }
 
+    /**
+     * A card asks Plex nothing, so for a series whose item Plex shows under a new GUID its panel says only
+     * that, and names another show with the Fix Match step only once a sync found that the GUID is one
+     * (lab guest 1325, 2026-12-15: the panel said another show beside a dialog that could not check).
+     */
+    public function testACardSaysANewIdIsAnotherShowOnlyOnceASyncFoundSo(): void
+    {
+        $this->read('order:tvdbDvd');
+        $this->exec("UPDATE mediaserver_titles SET guid = 'plex://show/feedface' WHERE remote_id = '900'");
+
+        self::assertSame('Plex shows this series under a new ID. The next sync of Plex checks whether it is still the same show.', $this->onTheCard());
+
+        self::assertSucceeded($this->sameShowAnswers()->keep(2, '900', $this->orders->guid, 'tmdb:1', \App\MediaServer\EpisodeOrders\SameShowAnswerRepository::FAILED));
+        self::assertStringContainsString('under a new ID', $this->onTheCard(), 'A check that failed found no other show.');
+
+        self::assertSucceeded($this->sameShowAnswers()->keep(2, '900', $this->orders->guid, 'tmdb:1', \App\MediaServer\EpisodeOrders\SameShowAnswerRepository::ANOTHER));
+        self::assertSame('Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.', $this->onTheCard());
+    }
+
+    private function onTheCard(): string
+    {
+        $connection = $this->service()->connection('plex-1');
+        self::assertNotNull($connection);
+        $asked = count($this->orders->reads);
+        $read = self::assertSucceeded($this->service()->readMany($connection, [1 => OrderWish::of('order:tvdbDvd')], keptOnly: true));
+        self::assertCount($asked, $this->orders->reads, 'A card asks Plex nothing.');
+
+        return OrderPrediction::sentences(self::assertSucceeded($read[1]), 'Plex');
+    }
+
     public function testAServerThatDidNotAnswerIsNoRefusal(): void
     {
         $this->orders->away = true;

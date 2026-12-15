@@ -24,6 +24,12 @@ final readonly class HeldEpisode
     public const string UNCOMPARED = 'uncompared';
 
     /**
+     * The file holds several episodes and the server shows it as fewer, as Jellyfin and Emby show a file
+     * of two episodes as one item, so nothing says whether it shows each of them right.
+     */
+    public const string SEVERAL = 'several';
+
+    /**
      * @param string $name The episode title a person knows it by: for a file Sonarr manages, the one
      *                     Sonarr gives the episode it has the file on, and for any other file the
      *                     episode its own file name gives, '' when nothing names it.
@@ -54,6 +60,8 @@ final readonly class HeldEpisode
      *                                where Sonarr does not manage the file.
      * @param int $entryId The media entry of the episode, which Choose Episodes opens on.
      * @param bool $managed Whether Sonarr manages the file, so it is on the episode Sonarr has it on.
+     * @param bool $numberedOther Whether the file's name numbers another episode than the one Sonarr has it on,
+     *                            so Rename in Sonarr gives it the right number.
      */
     public function __construct(
         public string $name,
@@ -70,6 +78,7 @@ final readonly class HeldEpisode
         public ?string $sonarrName = null,
         public int $entryId = 0,
         public bool $managed = false,
+        public bool $numberedOther = false,
     ) {}
 
     /**

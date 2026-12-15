@@ -48,6 +48,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Processing — Edit Tracks edits an AVI, a MOV, or a WebM by converting it to MKV.** The Edit
+  Tracks dialog lists the tracks of these videos and edits them like any other. While the list holds
+  one, the check Convert Unsupported Videos to MKV says which formats it is for. With the check on,
+  Apply Edits converts each such video you edited, with its edits, in one run, and without it, Apply
+  Edits asks first. The video and the audio are not encoded again, a video with no edit stays as it
+  is, and the original goes to the trash. An MP4 takes the same way when it cannot hold the edit,
+  because the edit leaves it without a Default track. Run Task has the same option for Edit Tracks
+  under Advanced, off by default. A preset keeps it under Advanced below the rules in the Tracks
+  Preset Builder, so a schedule or a trigger can convert and edit in one run. A WMV, an ASF, or a DV
+  video cannot be converted to MKV, so Tabularr does not offer it and says so.
+- **Processing — Edit Subtitles embeds into an M4V, a MOV, an AVI, or a WebM.** Embed into the Video
+  was refused for these formats, and for an image-based subtitle and an MP4. It now asks whether to
+  convert the video to MKV, says which formats and how many videos that is, and says what happens to
+  the originals. Going back changes nothing. An MP4 that takes its subtitle as it is stays an MP4 in
+  the same run. Label and Move to Trash ask the same for a subtitle track inside a MOV, an AVI, or a
+  WebM.
+- **MediaInfo — A track tagged `ice` is Icelandic.** Tabularr showed such a track as an unknown
+  language, and a language option with Icelandic in it did not cover the track. In a file name, `ice`
+  is still read as the word, so `Black.Ice.srt` is not an Icelandic subtitle.
 - **Tasks — Save Posters saves the posters of new titles before you open a page.** After a library
   scan or a Get Latest run, Tabularr starts the new system task Save Posters, which saves the
   poster of each title the run fetched, the newest title first, so Recently Added finds its posters
@@ -202,6 +221,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — A language option covers every way the language is written.** Remove Audio Tracks and
+  Remove Subtitle Tracks now remove a track they kept before: with `pt-BR` in their list of languages
+  to remove, a track tagged `pob` goes too, and with `zh-TW`, one tagged `zhtw`. In every other task
+  with a language option, `no` now covers Norwegian Bokmål and Nynorsk, which are tagged `nb` and `nn`.
+  So with `no` among the languages to keep, Remove Audio in Other Languages and Remove Subtitles in
+  Other Languages keep these tracks, where they removed them. With `no` among their languages, Extract
+  Audio, Extract Subtitles, Embed Subtitles, Check Actual Subtitle Language, and the tasks that clean,
+  fix, convert, retime, or trim subtitles now work on them. A filter by Language = no finds their files
+  as well.
 - **UI — The columns of the column presets fit their values.** Most columns of the column presets that
   come with Tabularr had a fixed width, which cut the languages, formats, and bitrates of a file with
   several audio or subtitle tracks. They are Auto now, so they widen to show them, up to the column's
@@ -320,6 +348,10 @@ All notable changes to this project are documented here. The format follows
   of a run names what it counts in its first count, as "Completed: 4 title folders checked, 4
   changed." in place of "Completed: of 4 title folders, 4 were checked and 4 changed.", and a Task
   Dashboard row that shows only such counts names them too, as "1,100 title folders blocked".
+- **Library — The TMDB links of the episodes Sonarr manages arrive over the first days after the
+  update.** Each daily refresh of TMDB asks the links of the series that have none yet, up to half an
+  hour of requests a day, rather than waiting until each series is fetched again months later. A new
+  series gets its links when it is first filled, as before.
 - **Tasks — The Task Monitor lists one row for each season or title of a task that works on whole
   seasons or titles.** Rename Title Folders to Match Media Manager, Find Renamed Title Folders, Ask
   Connections to Rescan, Delete Title, Lock and Unlock Titles and Summaries in Media Servers, Write
@@ -377,6 +409,27 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The preview plays an AVI whose video it could not copy.** An AVI with HEVC or H.264 video
+  and B-frames, as most encoders write it, showed "Cannot read properties of null" in place of the
+  video, because an AVI does not store when each picture is shown. The preview now asks to convert
+  such a video while you watch, as it does for a video your browser cannot decode. An AVI without
+  B-frames still plays with no conversion. When the stream of any file holds no picture, the player
+  says that the file cannot be previewed, and it no longer shows errors of its own.
+- **Processing — Embed Subtitles no longer loses a track when it converts a video to MKV.** With
+  Convert Video to MKV on, a MOV whose own text subtitles cannot be copied into an MKV was replaced
+  by an MKV without them. The video now stays as it is, and the run says why and what to do next.
+- **Tasks — A file beside a video that a task moves to the trash is recorded with its run.** Embed
+  Subtitles moved each subtitle file it embedded to the trash without recording it, and Tabularr
+  started Record Trash Moves afterward to do that. Each subtitle file is now listed with the run
+  that moved it, where you can restore it. The same holds for an image that Write Artwork Files
+  replaces or removes, and for a file that Rename Subtitle Files, Upload Subtitles, or Upload Files
+  replaces.
+- **UI — Edit Subtitles shows the lines of a subtitle track inside a WebM.** It could not
+  find the track before, so it showed none of its lines.
+- **UI — The preview plays a video without sound that it converts.** Such a video did not start when
+  your browser needed it converted.
+- **UI — The headings of Edit Title Tags have their space again.** This library stood right under the
+  search box, and its icon nearly touched the words.
 - **UI — A page full of new posters no longer leaves empty frames.** Tabularr fetches one new
   poster at a time, and a page gave up on a poster after asking three times, so Recently Added
   could show a few posters and empty frames for the rest until you refreshed it. Every page now
@@ -631,6 +684,41 @@ All notable changes to this project are documented here. The format follows
   last row left no connection chosen and said that no connection tag waited while another
   connection's tags still did; the connection now stays chosen with 0, and the list says that no
   tag of it waits.
+- **Connections — Set Episode Order says what the server shows once its card stops saying
+  Updating.** Where the read a minute after the change found the server still showing the same files
+  as before, the run's closing line and toast name those files, as the card and Set in Media Servers
+  do, rather than saying the server is still applying the order. A run that stops early, because
+  another Set Episode Order waits, it was canceled, or its time ran out, has Finish Media Server
+  Reads read the series a minute after the change, as its line says, not 90 seconds after it. While
+  the run reads the series, an open card says Updating without a reload, in the tab that started the
+  run too, and its tooltip names the run's next read.
+- **UI — Closing the dialog of the files a server shows wrong puts the focus back on the cell that
+  opened it.** Closing the dialog opened from the Jellyfin or Emby cell of a card left the focus on the
+  Plex cell.
+- **Connections — A series that Plex gave a new ID costs one check, and the Set Episode Order dialog
+  says what the check finds.** A series Plex moved to another show had Plex's list of its order read
+  again at every Get Latest from Media Servers. Tabularr now keeps what the check found and reads the
+  list again only when Plex gives the series another ID, when the episodes TMDB or TVDB lists for the
+  series change, or after a week. The Set Episode Order dialog reads the list
+  itself and says whether the new ID is another show, the same show that the next sync takes, or that
+  Tabularr could not check and why, where it said the series matched another show even when the check
+  had failed. An Episode Matching card says that the series matches another show only once a sync found
+  so. A failed check is a warning on the Events page.
+- **Library — A file Sonarr manages is on the episode Sonarr has it on, whatever number its file name
+  holds.** Where Sonarr keeps a release's own file name and a file was imported onto another episode,
+  Tabularr placed the file on the episode its name numbers. Tabularr now keeps which file Sonarr has
+  on each episode, a database update that the next Get Latest from Media Managers fills in, places
+  the file on Sonarr's episode, and offers Rename in Sonarr for a file whose name numbers another
+  episode than the one Sonarr has it on. Reorder Files shows such a file on Sonarr's episode too. A
+  Plex, Jellyfin, or Emby server that shows the file as the episode its name numbers is no longer
+  counted as showing it right. While Rename Episodes is unchecked in Sonarr, Rename in Sonarr says
+  that Sonarr keeps the file names, rather than that it renames the files.
+- **Connections — A media server's cell counts the same files as the dialog it opens.** The dialog
+  listed each subtitle file beside a video as a file the server misses. A file of two episodes, which
+  Jellyfin and Emby show as one, counted as a missing episode in the cell, while its dialog said that
+  the file is not in Sonarr. An episode that Jellyfin shows as "Episode 1" with its air date counted as
+  missing in the dialog. Each now counts the same in both, and the dialog says why Tabularr cannot
+  check a file of two episodes.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
   title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
   listed the file's old record as skipped and the file again at the end of the list with its
