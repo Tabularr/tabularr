@@ -27,15 +27,17 @@ use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\Tasks\Batch\DetailedMediaInfoCheck;
 use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Execution\History\TaskRunHistory;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Plans\TrackEditEntry;
 use App\Tasks\Plans\TrackEditPlan;
+use App\Tasks\Staging\StagingSkips;
 use App\Tasks\TrackEdit\TrackEditApplier;
+use App\Tasks\TrackEdit\TrackEditConverter;
 use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
 use App\Tasks\TrackEdit\TrackEditRepeatGuard;
-use App\Tasks\TrackEdit\TrackEditConverter;
 use App\Tasks\TrackEdit\TrackEditStartPlanner;
 use App\Tasks\TrackEdit\TrackLanguageNormalizer;
 use App\Tasks\TrackEdit\TrackPropertyRecorder;
@@ -139,7 +141,7 @@ final class TrackEditFastReadPlanTest extends TestCase
         $recorder = self::createStub(TrackPropertyRecorder::class);
         $recorder->method('read')->willReturn(Result::successWithArray([]));
         $applier = new TrackEditApplier(self::createStub(MkvPropEditProcessor::class), $merge, self::createStub(FfmpegProcessor::class), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class), $recorder, $normalizer, new TrackSourceMatcher($normalizer));
-        $task = new EditTracks($config, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class), $registry, $applier, $mediainfo, new TrackEditLeftStatesFactory()->guard(new TrackRecipes()), self::createStub(TrackEditStartPlanner::class), self::createStub(TrackEditConverter::class), TrackEditConversionFactory::create(), new TaskRunOptions());
+        $task = new EditTracks($config, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class), $registry, $applier, $mediainfo, new TrackEditLeftStatesFactory()->guard(new TrackRecipes()), self::createStub(TrackEditStartPlanner::class), self::createStub(TrackEditConverter::class), TrackEditConversionFactory::create(), new TaskRunOptions(), self::createStub(StagingSkips::class), self::createStub(TaskRunHistory::class));
 
         $result = $task->processItem(new TaskRunFile($path));
         self::assertTrue($result->isSuccess(), $result->getMessage());

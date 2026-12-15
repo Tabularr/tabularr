@@ -39,11 +39,13 @@ use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\History\TaskRunHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Plans\TrackEditEntry;
 use App\Tasks\Plans\TrackEditPlan;
 use App\Tasks\Plans\TrackEditPresetSkip;
+use App\Tasks\Staging\StagingSkips;
 use App\Tasks\TrackEdit\Compiler\TrackCompilationNoteCode;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackEditApplier;
@@ -184,6 +186,8 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         private readonly TrackEditConverter $converter,
         private readonly TrackEditConversion $conversion,
         private readonly TaskRunOptions $taskRunOptions,
+        private readonly StagingSkips $stagingSkips,
+        private readonly TaskRunHistory $taskRunHistory,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -205,7 +209,11 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         return parent::prepareDiscovery();
     }
 
-    /** Says once, before the first file, how many videos the run converts, which the launch counted in its plan. */
+    /**
+     * Says once, before the first file, how many videos the run converts, which the launch counted
+     * in its plan. A video whose last output waits in Staged Files, or was rejected, is skipped
+     * rather than converted, so it is not counted.
+     */
     #[\Override]
     protected function beforeBatch(BatchContext $batch): void
     {
@@ -214,7 +222,8 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
             return;
         }
         $this->saidConversions = true;
-        $videos = count(array_filter($plan->entries(), static fn(TrackEditEntry $entry): bool => $entry->converts));
+        $skips = $this->stagingSkips->forTask($this->taskRunHistory->currentTaskKey());
+        $videos = count(array_filter($plan->entries(), static fn(TrackEditEntry $entry): bool => $entry->converts && $skips->reportFor($entry->mediaFileId) === null));
         if ($videos > 0) {
             $this->logger->info(CountFormatter::withNoun($videos, 'video', 'videos') . match (true) {
                 $this->runOptions->isDryRun() => ' would be converted to MKV with ' . ($videos === 1 ? 'its' : 'their') . ' edits.',

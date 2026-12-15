@@ -218,6 +218,11 @@
     --modal-form-key-width: 12rem;
 }
 
+/* A switch takes a click on itself alone, not on the rest of its full-width row. */
+.tpb-setting .modal-form-control > .switch {
+    align-self: flex-start;
+}
+
 /* A setting on Leave as is is one line: its label and its segmented control. */
 .tpb-setting:where([data-checked="leave"]) .modal-form-desc {
     display: none;

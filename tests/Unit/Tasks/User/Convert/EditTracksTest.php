@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\User\Convert;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
@@ -27,21 +28,25 @@ use App\MediaProcessing\Pipeline\Services\MkvSourceTracks;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Execution\History\TaskRunHistory;
 use App\Tasks\Execution\TaskDeadline;
-use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Plans\TrackEditEntry;
+use App\Tasks\Plans\TrackEditPlan;
 use App\Tasks\Plans\TrackEditPresetSkip;
 use App\Tasks\Plans\TrackEditRepeatCheck;
 use App\Tasks\Plans\TrackSpec;
 use App\Tasks\Plans\TrackTitleEdit;
+use App\Tasks\Staging\StagingSkips;
+use App\Tasks\Staging\StagingSkipSet;
 use App\Tasks\TrackEdit\Compiler\TrackCompilationNoteCode;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackEditApplier;
 use App\Tasks\TrackEdit\TrackEditConversion;
-use App\Tasks\TrackEdit\TrackEditSecondRun;
 use App\Tasks\TrackEdit\TrackEditConverter;
+use App\Tasks\TrackEdit\TrackEditSecondRun;
 use App\Tasks\TrackEdit\TrackEditStartPlanner;
 use App\Tasks\TrackEdit\TrackFlagEdit;
 use App\Tasks\TrackEdit\TrackLanguageNormalizer;
@@ -53,6 +58,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Tasks\PlanSource;
 use Tests\Support\Tasks\TrackEditConversionFactory;
 use Tests\Support\Tasks\TrackEditLeftStatesFactory;
@@ -85,11 +91,11 @@ final class EditTracksTest extends TestCase
         $this->runOptions->method('isDryRun')->willReturnCallback(fn(): bool => $this->dryRun);
     }
 
-    private function task(?TrackEditApplier $applier = null, ?TrackEditConverter $converter = null): EditTracks
+    private function task(?TrackEditApplier $applier = null, ?TrackEditConverter $converter = null, ?LoggerInterface $logger = null, ?StagingSkips $skips = null): EditTracks
     {
         return new EditTracks(
             $this->config,
-            self::createStub(LoggerInterface::class),
+            $logger ?? self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             $this->registry,
             $applier ?? $this->applier(),
@@ -99,6 +105,8 @@ final class EditTracksTest extends TestCase
             $converter ?? self::createStub(TrackEditConverter::class),
             TrackEditConversionFactory::create(),
             $this->taskRunOptions,
+            $skips ?? self::createConfiguredStub(StagingSkips::class, ['forTask' => new StagingSkipSet()]),
+            self::createStub(TaskRunHistory::class),
         );
     }
 
@@ -163,6 +171,39 @@ final class EditTracksTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         return $outcome;
+    }
+
+    /** The video whose last output waits in Staged Files is skipped, so the count leaves it out. */
+    public function testTheRunSaysHowManyVideosItConverts(): void
+    {
+        $this->taskRunOptions->initialize([TrackEditConversion::OPTION => true]);
+        $flags = array_fill_keys(['default', 'forced', 'enabled', 'hearing_impaired', 'visual_impaired', 'commentary', 'original'], 'leave');
+        $entry = static fn(int $id, string $path, bool $converts): array => [
+            'media_file_id' => $id,
+            'path' => $path,
+            'container' => pathinfo($path, PATHINFO_EXTENSION),
+            'tracks' => [['source_stream_order' => 0, 'uid' => null, 'stream_kind' => 'video', 'language_edit' => 'en', 'title_edit' => ['operation' => 'leave', 'value' => ''], 'flags' => $flags]],
+            'source' => [['source_stream_order' => 0, 'uid' => '', 'stream_kind' => 'video', 'language' => '', 'title' => '']],
+        ] + ($converts ? ['converts' => true] : []);
+        $parsed = TrackEditPlan::fromArray(['version' => 2, 'entries' => [
+            $entry(1, 'D:/m/a.avi', true),
+            $entry(2, 'D:/m/b.mov', true),
+            $entry(3, 'D:/m/c.mkv', false),
+        ]]);
+        self::assertTrue($parsed->isSuccess(), $parsed->getMessage());
+        $this->registry->initialize($parsed->getValue(), []);
+        $say = function (bool $dryRun, StagingSkipSet $skips): array {
+            $this->dryRun = $dryRun;
+            $logger = new SpyLogger();
+            $task = $this->task(logger: $logger, skips: self::createConfiguredStub(StagingSkips::class, ['forTask' => $skips]));
+            (new \ReflectionMethod($task, 'beforeBatch'))->invoke($task, new BatchContext([]));
+
+            return $logger->messagesAt(LogLevel::Info);
+        };
+
+        self::assertSame(['2 videos are converted to MKV with their edits.'], $say(false, new StagingSkipSet()));
+        self::assertSame(['1 video would be converted to MKV with its edits.'], $say(true, new StagingSkipSet([2 => true])));
+        self::assertSame([], $say(false, new StagingSkipSet([1 => true, 2 => true])));
     }
 
     public function testSkipsWhenMediaInfoMissing(): void
